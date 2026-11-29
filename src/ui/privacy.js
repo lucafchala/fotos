@@ -76,7 +76,7 @@ export function privacyHTML() {
   </header>
   <main>
     <h1>Política de Privacidade</h1>
-    <p class="updated">Atualizada em 17 de novembro de 2026</p>
+    <p class="updated">Atualizada em 28 de novembro de 2026</p>
 
     <p class="intro">Esta política explica como os dados pessoais são tratados no site <strong>fotos.lucafchala.com</strong>, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).</p>
 
@@ -122,6 +122,7 @@ export function privacyHTML() {
     <ul>
       <li><strong>Só com o seu consentimento.</strong> A busca só começa depois que você marca que concorda, a cada vez. A selfie é reduzida no seu aparelho, enviada à <strong>Amazon Rekognition</strong> (Amazon Web Services, região de São Paulo) só para a comparação e <strong>não é guardada</strong> nem pelo site nem pela Amazon.</li>
       <li><strong>O índice do álbum.</strong> Para a comparação, cada rosto das fotos do álbum vira um código numérico (um “vetor”), guardado na Amazon Rekognition. O código não traz nome nem identifica ninguém sozinho: só diz em qual foto há um rosto parecido. Ele é montado a partir das fotos públicas do álbum e acompanha o álbum: foto oculta ou removida sai do índice.</li>
+      <li><strong>Quem aparece nas fotos.</strong> O índice inclui o rosto de quem aparece nas fotos públicas do álbum, mesmo de quem nunca usou a busca. Esse tratamento se apoia no consentimento específico do titular ou, no caso de menores, do responsável legal (art. 11, I, e art. 14, §1º, da LGPD), coletado no termo de autorização de imagem (<a href="/legal/autorizacao-de-imagem">modelos</a>), e qualquer pessoa pode sair da busca a qualquer momento pelo link <em>“Não quero aparecer na busca”</em>.</li>
       <li><strong>Você pode sair da busca.</strong> Pelo link <em>“Não quero aparecer na busca”</em>, no mesmo botão, você envia uma selfie e o site tira o seu rosto do índice; ninguém mais acha as suas fotos pela busca, nem as que chegarem depois: a cada leva de fotos novas, os rostos parecidos com o seu são apagados do índice antes de a busca os mostrar. Para isso o seu rosto fica guardado, só para esse fim, até o fim do álbum. O site não guarda quais eram as suas fotos. Como o pedido aceita qualquer foto de rosto, o responsável vê a data de cada saída (nunca a foto) e pode desfazer uma que tenha sido feita por outra pessoa no seu lugar. Também pode pedir por <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a>.</li>
       <li><strong>Resultado aproximado.</strong> A comparação é automática e pode errar para os dois lados; ela não identifica pessoas por nome e não toma decisão nenhuma sobre você.</li>
       <li><strong>Use só com o seu rosto.</strong> Procurar outra pessoa sem a autorização dela não é permitido: a busca existe para cada um achar as próprias fotos.</li>
