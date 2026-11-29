@@ -447,9 +447,10 @@ export function descreveRenovacao(event) {
   return `a lista se renova sozinha a cada ${rotulo}`;
 }
 
-/** @param {{ galeriaAtualizacaoAuto?: unknown, galeriaPeriodo?: unknown, slug?: string, galeriaCreditos?: string }} event @param {number} maxChamadas */
+/** @param {{ galeriaAtualizacaoAuto?: unknown, galeriaPeriodo?: unknown, slug?: string, galeriaCreditos?: string, galeriaCapitulos?: boolean, galeriaOrdem?: string }} event @param {number} maxChamadas */
 export function opcoesBasicasDaLista(event, maxChamadas) {
-  return { creditos: event.galeriaCreditos || '', maxChamadas, snapshot: true, slug: String(event.slug || ''), ...politicaDaGaleria(event) };
+  // A ordem das subpastas só vale aqui no modo de página única; por capítulos ela ordena os capítulos (comOrdemDoDono).
+  return { creditos: event.galeriaCreditos || '', ordem: event.galeriaCapitulos ? '' : String(event.galeriaOrdem || ''), maxChamadas, snapshot: true, slug: String(event.slug || ''), ...politicaDaGaleria(event) };
 }
 
 /**
@@ -466,13 +467,56 @@ export function opcoesBasicasDaLista(event, maxChamadas) {
  * grava sempre).
  * @param {{ GOOGLE_DRIVE_API_KEY?: string, CONSENT_DB?: D1Database }} env
  * @param {{ id: string, resourceKey: string }} pasta
- * @param {{ atualizar?: boolean, maxChamadas?: number, creditos?: string, auto?: boolean, periodo?: number, snapshot?: boolean, slug?: string, ctx?: { waitUntil?: (p: Promise<any>) => void }, aoMudar?: (env: any, anterior: ListagemDrive, nova: ListagemDrive) => Promise<void> }} [opts] `aoMudar`: chamado quando a lista relida difere da foto durável anterior (detecção de fotos sumidas, sumiram.js); `maxChamadas`:
+ * @param {{ atualizar?: boolean, ordem?: string, maxChamadas?: number, creditos?: string, auto?: boolean, periodo?: number, snapshot?: boolean, slug?: string, ctx?: { waitUntil?: (p: Promise<any>) => void }, aoMudar?: (env: any, anterior: ListagemDrive, nova: ListagemDrive) => Promise<void> }} [opts] `aoMudar`: chamado quando a lista relida difere da foto durável anterior (detecção de fotos sumidas, sumiram.js); `maxChamadas`:
  *   teto de páginas da API nesta pasta (a do Instagram usa um menor, para as
  *   duas listas frias caberem nas 50 subrequisições da invocação); `creditos`:
  *   o campo "Créditos por pasta" do projeto (vazio = padrão)
  * @returns {Promise<ListagemDrive>}
  */
-export async function listaPasta(env, pasta, { atualizar = false, maxChamadas = GALERIA_MAX_CHAMADAS, creditos = '', auto = true, periodo = GALERIA_LISTA_TTL_S, snapshot = false, slug = '', aoMudar, ctx } = {}) {
+export async function listaPasta(env, pasta, opts = {}) {
+  const dados = await listaPastaBase(env, pasta, opts);
+  return opts.ordem ? comOrdemDasSecoes(dados, opts.ordem) : dados;
+}
+
+/**
+ * A ordem das SEÇÕES (subpastas) que o dono escolheu em `galeriaOrdem`, no modo
+ * de página única: a raiz primeiro, depois as seções que casam com as linhas,
+ * na ordem escrita, e o resto como estava. Uma linha casa com a seção inteira
+ * ou com a pasta de primeiro nível dela ("Imprensa" leva "Imprensa/Dia 1"),
+ * sem maiúscula nem acento. A cópia reordenada é lembrada por listagem, para o
+ * resto do código seguir comparando a MESMA lista (o casamento "para redes").
+ * @param {ListagemDrive} dados
+ * @param {unknown} ordem
+ * @returns {ListagemDrive}
+ */
+export function comOrdemDasSecoes(dados, ordem) {
+  const linhas = String(ordem == null ? '' : ordem).split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 60);
+  if (!linhas.length || !dados || !Array.isArray(dados.secoes) || dados.secoes.length < 2) return dados;
+  const texto = linhas.join('\n');
+  let porOrdem = copiasOrdenadas.get(dados);
+  if (!porOrdem) { porOrdem = new Map(); copiasOrdenadas.set(dados, porOrdem); }
+  const feita = porOrdem.get(texto);
+  if (feita) return feita;
+  const chave = (/** @type {string} */ t) => slugBaseDeCapitulo(nomeDeCapitulo(t));
+  const restantes = [...dados.secoes];
+  const raiz = restantes.filter(sc => sc.caminho === '');
+  let resto = restantes.filter(sc => sc.caminho !== '');
+  /** @type {SecaoDrive[]} */
+  const frente = [];
+  for (const l of linhas) {
+    const k = chave(l);
+    const casam = resto.filter(sc => chave(sc.caminho) === k || chave(String(sc.caminho).split('/')[0]) === k);
+    if (casam.length) { frente.push(...casam); resto = resto.filter(sc => !casam.includes(sc)); }
+  }
+  const resultado = frente.length ? { ...dados, secoes: [...raiz, ...frente, ...resto] } : dados;
+  porOrdem.set(texto, resultado);
+  return resultado;
+}
+/** @type {WeakMap<ListagemDrive, Map<string, ListagemDrive>>} */
+const copiasOrdenadas = new WeakMap();
+
+/** @param {any} env @param {any} pasta @param {any} [opts] @returns {Promise<ListagemDrive>} */
+async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxChamadas = GALERIA_MAX_CHAMADAS, creditos = '', auto = true, periodo = GALERIA_LISTA_TTL_S, snapshot = false, slug = '', aoMudar, ctx } = {}) {
   const chave = (env.GOOGLE_DRIVE_API_KEY || '').trim();
   if (!chave) {
     throw new DriveError('chave-ausente', 'Falta a chave da Drive API (GOOGLE_DRIVE_API_KEY).');
@@ -1346,7 +1390,7 @@ export function casaRedes(galeria, ig) {
 
 /** @param {ListagemDrive} galeria @param {ListagemDrive} ig */
 const chaveCasamento = (galeria, ig) =>
-  `https://fotos.invalid/__galeria/redes/${galeria.pasta}/${ig.pasta}/${Date.parse(galeria.em) || 0}/${Date.parse(ig.em) || 0}/r2`;
+  `https://fotos.invalid/__galeria/redes/${galeria.pasta}/${ig.pasta}/${Date.parse(galeria.em) || 0}/${Date.parse(ig.em) || 0}/${hashCreditos(galeria.secoes.map(sc => sc.caminho).join('|'))}/r2`;
 // `/r2` (v3.7.2): a regra de casamento mudou (marca no meio do nome); o que foi
 // guardado com a regra antiga não vale mais.
 

@@ -1949,6 +1949,28 @@ export function youtubeMaisFrom(v) {
   return out;
 }
 
+// As tags acima do título da página do projeto (`tagsTopo`, texto, uma por
+// linha). Duas são do site: `data` e `vídeos` (a data do projeto e "Com
+// vídeos"); qualquer outra linha é uma tag de texto livre. A ordem das linhas
+// é a ordem na página, e linha omitida some. Campo vazio = o padrão de sempre
+// (data e vídeos), então projeto antigo não muda.
+export const TAGS_TOPO_MAX = 8;
+/**
+ * @param {unknown} v
+ * @returns {{ tipo: 'data' | 'videos' | 'texto', texto: string }[]}
+ */
+export function tagsTopoFrom(v) {
+  const linhas = (typeof v === 'string' ? v.split(/\r?\n/) : [])
+    .map(l => l.replace(/\p{Cc}/gu, '').trim().slice(0, 40)).filter(Boolean).slice(0, TAGS_TOPO_MAX);
+  if (!linhas.length) return [{ tipo: 'data', texto: '' }, { tipo: 'videos', texto: '' }];
+  return linhas.map(l => {
+    const k = l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return k === 'data' ? { tipo: /** @type {const} */ ('data'), texto: '' }
+      : k === 'videos' || k === 'com videos' ? { tipo: /** @type {const} */ ('videos'), texto: '' }
+      : { tipo: /** @type {const} */ ('texto'), texto: l };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Remoção de metadados (EXIF/GPS/XMP) das imagens enviadas
 // ---------------------------------------------------------------------------

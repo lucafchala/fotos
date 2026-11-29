@@ -210,13 +210,13 @@ describe('playlists do YouTube em "Mais vídeos"', async () => {
       .toEqual([{ id: L, vertical: false, lista: true }]);
   });
 
-  it('a página mostra a fachada da playlist sem iframe nem pedir miniatura ao Google', () => {
+  it('a página mostra só o link "Ver playlist no YouTube": sem player, sem fachada, sem miniatura', () => {
     const html = pagina({ id: 'x', slug: 'x', title: 'X', accessType: 'public', photos: [],
       youtubeMais: [{ id: L, vertical: false, lista: true }] }, '2026', null);
-    expect(html).toContain(`data-lista="${L}" data-alvo="yt-mais-0"`);
-    expect(html).toContain(`href="https://www.youtube.com/playlist?list=${L}"`);
+    expect(html).toContain(`class="mv-lista" href="https://www.youtube.com/playlist?list=${L}" target="_blank" rel="noopener"`);
+    expect(html).toContain('Ver playlist no YouTube');
+    expect(html).not.toContain(`data-lista=`);
     expect(html).not.toContain(`i.ytimg.com/vi/${L}`);
     expect(html).not.toMatch(/<iframe/);
   });
 });
-

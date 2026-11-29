@@ -1,6 +1,6 @@
 // Ordem das subpastas do Drive escolhida pelo dono (`galeriaOrdem`).
 import { describe, it, expect } from 'vitest';
-import { comOrdemDoDono } from '../src/drive.js';
+import { comOrdemDoDono, comOrdemDasSecoes, opcoesBasicasDaLista } from '../src/drive.js';
 import { normalizeEventFields } from '../src/index.js';
 import { DEFAULT_EVENT } from '../src/config.js';
 
@@ -34,5 +34,27 @@ describe('galeriaOrdem no projeto', () => {
   it('o painel manda o texto e ele é limpo; atualização sem o campo mantém', () => {
     expect(normalizeEventFields({ galeriaOrdem: ' A \r\n\n B\u0000 ' }, DEFAULT_EVENT, []).galeriaOrdem).toBe('A\nB');
     expect(normalizeEventFields({ title: 'x' }, { galeriaOrdem: 'A' }, []).galeriaOrdem).toBe('A');
+  });
+});
+
+describe('comOrdemDasSecoes (galeria de página única)', () => {
+  const sec = caminho => ({ caminho, fotos: [[caminho + '1']] });
+  const lista = { v: 3, pasta: 'p', em: '2026-01-01T00:00:00Z', truncada: false, total: 4, videos: 0, outros: 0, rk: {}, aut: [], ch: 1,
+    secoes: [sec(''), sec('Imprensa'), sec('Imprensa/Dia 2'), sec('Minhas fotos')] };
+  const caminhos = d => d.secoes.map(s => s.caminho);
+  it('a raiz fica primeiro, as citadas depois, e a pasta de primeiro nível leva as filhas', () => {
+    expect(caminhos(comOrdemDasSecoes(lista, 'minhas fotos\nimprensa'))).toEqual(['', 'Minhas fotos', 'Imprensa', 'Imprensa/Dia 2']);
+  });
+  it('devolve a MESMA cópia nas chamadas seguintes (o casamento "para redes" compara por identidade)', () => {
+    expect(comOrdemDasSecoes(lista, 'Minhas fotos')).toBe(comOrdemDasSecoes(lista, 'Minhas fotos'));
+  });
+  it('sem ordem, ou sem pasta que case, devolve a lista como veio; o original não muda', () => {
+    expect(comOrdemDasSecoes(lista, '')).toBe(lista);
+    expect(comOrdemDasSecoes(lista, 'nada')).toBe(lista);
+    expect(caminhos(lista)).toEqual(['', 'Imprensa', 'Imprensa/Dia 2', 'Minhas fotos']);
+  });
+  it('o projeto manda a ordem à listagem só no modo de página única', () => {
+    expect(opcoesBasicasDaLista({ galeriaOrdem: 'A' }, 30).ordem).toBe('A');
+    expect(opcoesBasicasDaLista({ galeriaOrdem: 'A', galeriaCapitulos: true }, 30).ordem).toBe('');
   });
 });

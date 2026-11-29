@@ -18,7 +18,21 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
-## [5.1.0] — ainda não publicada
+## [5.2.0] — ainda não publicada
+
+Menor: o campo "Ordem das pastas" (5.1.0) só valia com "Galeria por
+capítulos" ligado, e ficava dentro do bloco "Álbum Entre Nós", onde ninguém de
+outro projeto o procuraria. Agora fica em "Fotos e Drive", ao lado do toggle de
+capítulos, e também ordena as seções da galeria de página única (a pasta de
+primeiro nível leva as filhas; a raiz continua primeiro).
+
+Mais duas mudanças pequenas, pedidas pelo dono:
+
+- Playlist em "Mais vídeos" virou só o link **Ver playlist no YouTube** (sem player).
+- Campo **Tags no topo da página** ("Página do projeto"): escolhe quais tags aparecem
+  acima do título e em que ordem; vazio mantém data e "Com vídeos".
+
+## [5.1.0]
 
 Menor: duas funções novas no painel, sem nada a fazer para quem já usa.
 
