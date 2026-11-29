@@ -44,7 +44,7 @@ Worker e a opção estar marcada no projeto.
        "Effect": "Allow",
        "Action": [
          "rekognition:SearchFacesByImage", "rekognition:SearchFaces", "rekognition:IndexFaces", "rekognition:DeleteFaces",
-         "rekognition:ListFaces", "rekognition:CreateCollection"
+         "rekognition:ListFaces", "rekognition:CreateCollection", "rekognition:DeleteCollection"
        ],
        "Resource": "arn:aws:rekognition:sa-east-1:<CONTA>:collection/fotos-*"
      }]
