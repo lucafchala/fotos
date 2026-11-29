@@ -175,10 +175,18 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         <h2 class="mv-titulo">Mais vídeos</h2>
         <div class="mv-grade">${maisVideos.map((v, i) => `
           <div class="mv${v.vertical ? ' mv-vertical' : ''}" id="yt-mais-${i}">
-            <a class="yt-facade" href="https://www.youtube.com/watch?v=${escape(v.id)}" target="_blank" rel="noopener" data-action="playVideo" data-yt="${escape(v.id)}" data-alvo="yt-mais-${i}" aria-label="Assistir ao vídeo ${i + 2} de ${escape(event.title)}">
+            ${v.lista
+              // Playlist: o YouTube não dá miniatura sem a API, então a fachada
+              // é um painel escuro com o play e o rótulo. O player (videoseries)
+              // entra no clique, como nos vídeos.
+              ? `<a class="yt-facade yt-lista" href="https://www.youtube.com/playlist?list=${escape(v.id)}" target="_blank" rel="noopener" data-action="playVideo" data-lista="${escape(v.id)}" data-alvo="yt-mais-${i}" aria-label="Assistir à playlist ${i + 2} de ${escape(event.title)}">
+              <span class="yt-lista-rotulo">Playlist</span>
+              <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
+            </a>`
+              : `<a class="yt-facade" href="https://www.youtube.com/watch?v=${escape(v.id)}" target="_blank" rel="noopener" data-action="playVideo" data-yt="${escape(v.id)}" data-alvo="yt-mais-${i}" aria-label="Assistir ao vídeo ${i + 2} de ${escape(event.title)}">
               <img src="https://i.ytimg.com/vi/${escape(v.id)}/hqdefault.jpg" alt="" loading="lazy" decoding="async" data-onerror="heroImgError">
               <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
-            </a>
+            </a>`}
           </div>`).join('')}
         </div>
       </section>`
@@ -339,6 +347,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .mv-vertical{aspect-ratio:9/16;max-width:280px}
     .mv .yt-facade,.mv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
     .mv img{width:100%;height:100%;object-fit:cover;display:block}
+    .yt-lista{background:linear-gradient(135deg,#1c1c1c,#000)}
+    .yt-lista-rotulo{position:absolute;left:.75rem;bottom:.625rem;font-size:.8125rem;font-weight:500;color:#fff;opacity:.85}
     .hero-video .yt-facade,.hero-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
     .hero-video img{width:100%;height:100%;max-height:none;object-fit:cover;cursor:pointer}
     .yt-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;transition:background .18s,transform .18s;backdrop-filter:blur(4px)}
@@ -1013,11 +1023,15 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     // escreve depois de validar o formato.
     function playVideo(el) {
       var id = el.dataset.yt;
+      var lista = el.dataset.lista;
       // A capa troca o #yt-hero; os demais vídeos (#209), a própria caixa.
       var hero = document.getElementById(el.dataset.alvo || 'yt-hero');
-      if (!hero || !/^[A-Za-z0-9_-]{11}$/.test(id || '')) return;
+      var ehLista = !!lista && /^(PL|UU|FL|OL)[A-Za-z0-9_-]{10,60}$/.test(lista);
+      if (!hero || !(ehLista || /^[A-Za-z0-9_-]{11}$/.test(id || ''))) return;
       var f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
+      f.src = ehLista
+        ? 'https://www.youtube-nocookie.com/embed/videoseries?list=' + lista + '&autoplay=1&rel=0&playsinline=1'
+        : 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
       f.title = el.getAttribute('aria-label') || 'Vídeo';
       f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
       f.allowFullscreen = true;

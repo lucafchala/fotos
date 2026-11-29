@@ -164,7 +164,7 @@ Abra o evento em **Editar**. Os atalhos no topo levam a cada bloco.
 | Campo | Para que serve |
 |---|---|
 | Vídeo do YouTube na página | Toca no topo da página do projeto, no lugar das capas. Use "Não listado". |
-| Mais vídeos do YouTube | Até 5, um link por linha, abaixo da descrição. |
+| Mais vídeos do YouTube | Até 5, um link por linha, abaixo da descrição. Aceita também links de **playlist** (`youtube.com/playlist?list=…`). |
 | Link do Drive só com os vídeos | Pasta só de vídeos. Dá ao projeto o selo "Vídeos". |
 
 ### Acesso e LGPD

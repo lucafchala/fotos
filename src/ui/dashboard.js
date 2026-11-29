@@ -1259,8 +1259,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           </div>
           <div class="field">
             <label for="f-youtube-mais">Mais vídeos do YouTube <span class="dica-rotulo">(opcional, até 5)</span></label>
-            <div class="field-hint" style="margin-bottom:.625rem">Um link por linha. Aparecem abaixo da descrição, cada um com play. Link de <strong>Shorts</strong> já sai vertical; para outro vídeo vertical, escreva <code>vertical</code> no fim da linha.</div>
-            <textarea id="f-youtube-mais" rows="3" placeholder="https://youtu.be/...&#10;https://youtube.com/shorts/..."></textarea>
+            <div class="field-hint" style="margin-bottom:.625rem">Um link por linha, de vídeo ou de <strong>playlist</strong> (<code>youtube.com/playlist?list=…</code>). Aparecem abaixo da descrição, cada um com play. Link de <strong>Shorts</strong> já sai vertical; para outro vídeo vertical, escreva <code>vertical</code> no fim da linha.</div>
+            <textarea id="f-youtube-mais" rows="3" placeholder="https://youtu.be/...&#10;https://youtube.com/playlist?list=..."></textarea>
           </div>
           <div class="field">
             <label for="f-drive-videos">Link do Drive só com os vídeos <span class="dica-rotulo">(opcional)</span></label>
@@ -2053,7 +2053,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       // Vertical volta como link de Shorts: o servidor o reconhece como
       // vertical, então editar e salvar sem mexer não perde a proporção.
       document.getElementById('f-youtube-mais').value = e && Array.isArray(e.youtubeMais)
-        ? e.youtubeMais.map(v => v.vertical ? 'https://www.youtube.com/shorts/' + v.id : 'https://youtu.be/' + v.id).join('\\n')
+        ? e.youtubeMais.map(v => v.lista ? 'https://www.youtube.com/playlist?list=' + v.id : v.vertical ? 'https://www.youtube.com/shorts/' + v.id : 'https://youtu.be/' + v.id).join('\\n')
         : '';
       document.getElementById('f-date').value = e ? (e.date || '') : '';
       document.getElementById('f-credits').value = e ? (e.eventCredits || '') : '';
