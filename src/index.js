@@ -1,6 +1,6 @@
 import { chaveVapid, endpointValido, inscreve, desinscreve, marcaFotosNovas, enviaPendentes, apagaInscricoes, SERVICE_WORKER } from './aviso.js';
 import { registraSaida, listaSaidas, desfazUmaSaida, geracaoDoIndice, marcaIndiceParaApagar, cancelaApagarIndice, indiceSeraApagadoEm, apagaIndiceDoAlbum, apagaIndicesVencidos } from './saidas.js';
-import { lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
+import { varrePreviasVelhas, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
 import { galleryHTML } from './ui/gallery.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow, avisaIndexNow } from './indexnow.js';
 import { eventHTML } from './ui/event.js';
@@ -534,6 +534,8 @@ const worker = {
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
     if (indexNowLigado(env) && ehPassadaDoIndexNow(event)) ctx.waitUntil(indexNowDoCron(env));
     if (!ehExecucaoDiaria(event)) return;
+    // Miniaturas do R2 que ninguém pede há 30 dias (src/foto-rota.js).
+    ctx.waitUntil(varrePreviasVelhas(env).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} miniatura(s) sem uso apagadas`); }).catch(e => console.error('r2: varredura falhou', e)));
     // Carimbo do último disparo diário: o /api/healthz (e o painel de status)
     // detectam um agendamento morto em silêncio — um job parado não emite erro.
     ctx.waitUntil(env.FOTOS.put('cron:last', new Date().toISOString()).catch(e => console.error('cron heartbeat failed', e)));

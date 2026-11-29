@@ -28,6 +28,10 @@ Menor: duas funções novas no painel, sem nada a fazer para quem já usa.
 - **Ordem das subpastas do Drive** (campo "Ordem das pastas", no bloco do álbum
   por capítulos): um nome por linha, e as pastas citadas vêm primeiro no índice.
   Só reordena; os endereços dos capítulos não mudam.
+- **Miniaturas no R2 expiram.** A cópia de uma miniatura (`w/…`) vale 30 dias:
+  quem ainda é pedido é regravado na metade do prazo, quem ninguém pede some na
+  varredura diária do cron e, se alguém pedir de novo, volta do Google. Os
+  originais (`o/…`, inclusive a pré-cópia do álbum) não expiram.
 
 ## [5.0.0] — ainda não publicada
 

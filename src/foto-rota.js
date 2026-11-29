@@ -219,9 +219,18 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
   // 1. R2, quando existir.
   if (env.FOTOS_R2) {
     try {
-      const obj = await env.FOTOS_R2.get(`w/${alvo.id}/${alvo.w}.${alvo.jpeg ? 'jpg' : 'webp'}`);
+      const chaveR2 = `w/${alvo.id}/${alvo.w}.${alvo.jpeg ? 'jpg' : 'webp'}`;
+      let obj = await env.FOTOS_R2.get(chaveR2);
       if (obj) {
         const tipoR2 = alvo.jpeg ? 'image/jpeg' : 'image/webp';
+        // Miniatura que alguém ainda pede, mas já passou da metade do prazo:
+        // regrava (renova o `uploaded`), para a varredura só apagar o que
+        // ninguém pede. Uma regravação por miniatura a cada meio prazo.
+        if (guarda && precisaRenovar(obj.uploaded)) {
+          const bytes = await obj.arrayBuffer();
+          ctx.waitUntil(Promise.resolve(env.FOTOS_R2.put(chaveR2, bytes, { httpMetadata: { contentType: tipoR2 } })).catch((/** @type {unknown} */ e) => console.error('foto: renovar a cópia do R2 falhou', e)));
+          obj = { body: new Response(bytes).body };
+        }
         if (cache && guarda) {
           const [paraQuemPediu, paraOCache] = obj.body.tee();
           ctx.waitUntil(cache.put(chave, new Response(paraOCache, { headers: cabecalhos(tipoR2, 'r2') })).catch(() => {}));
@@ -264,6 +273,60 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
       .catch((/** @type {unknown} */ e) => console.error('foto: cópia no R2 falhou', e)));
   }
   return res;
+}
+
+// Validade das miniaturas no R2 (`w/…`): derivam do Drive e se refazem em
+// uma ida ao Google, então não precisam ficar para sempre. Quem é pedido
+// renova a cópia (respondeFoto); quem ninguém pede some na varredura diária
+// (varrePreviasVelhas) e, se alguém pedir de novo, volta do Google. Os
+// originais (`o/…`) NÃO entram: são o seguro contra a cota do Drive
+// (pré-cópia de um álbum que vai a público).
+export const R2_PREVIA_VALIDADE_MS = 30 * 24 * 3600 * 1000;
+/** @param {Date | number | undefined} uploaded */
+function precisaRenovar(uploaded) {
+  const t = uploaded instanceof Date ? uploaded.getTime() : Number(uploaded);
+  return Number.isFinite(t) && Date.now() - t > R2_PREVIA_VALIDADE_MS / 2;
+}
+const VARREDURA_PAGINAS = 30;
+
+/**
+ * Apaga do R2 as miniaturas (`w/…`) com mais de R2_PREVIA_VALIDADE_MS. Até
+ * VARREDURA_PAGINAS páginas de 1000 por chamada; se o bucket tem mais, o
+ * cursor fica no KV (`r2:varredura`) e a próxima chamada continua dali.
+ * @param {{ FOTOS_R2?: any, FOTOS?: any }} env
+ * @param {number} [agora]
+ * @returns {Promise<{ apagadas: number, vistas: number }>}
+ */
+export async function varrePreviasVelhas(env, agora = Date.now()) {
+  if (!env || !env.FOTOS_R2) return { apagadas: 0, vistas: 0 };
+  let cursor;
+  if (env.FOTOS) {
+    try { cursor = (await env.FOTOS.get('r2:varredura')) || undefined; } catch { cursor = undefined; }
+  }
+  let apagadas = 0, vistas = 0, paginas = 0;
+  /** @type {boolean} */
+  let truncada;
+  do {
+    /** @type {any} */
+    const pagina = await env.FOTOS_R2.list({ prefix: 'w/', limit: 1000, ...(cursor ? { cursor } : {}) });
+    const velhas = [];
+    for (const o of pagina.objects || []) {
+      vistas++;
+      const t = o.uploaded instanceof Date ? o.uploaded.getTime() : Number(o.uploaded);
+      if (Number.isFinite(t) && agora - t > R2_PREVIA_VALIDADE_MS) velhas.push(o.key);
+    }
+    if (velhas.length) { await env.FOTOS_R2.delete(velhas); apagadas += velhas.length; }
+    truncada = !!pagina.truncated;
+    cursor = truncada ? pagina.cursor : undefined;
+    paginas++;
+  } while (truncada && paginas < VARREDURA_PAGINAS);
+  if (env.FOTOS) {
+    try {
+      if (truncada && cursor) await env.FOTOS.put('r2:varredura', cursor);
+      else await env.FOTOS.delete('r2:varredura');
+    } catch (e) { console.error('r2: cursor da varredura não gravou', e); }
+  }
+  return { apagadas, vistas };
 }
 
 /** Original maior que isto (vídeo longo) não vai para o R2: fica no Drive. */
