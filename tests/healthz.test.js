@@ -217,6 +217,20 @@ describe('scheduled() — daily retention cron', () => {
     expect(fetch).toHaveBeenCalledTimes(1); // sendErrorAlert fired for the failed prune task
   });
 
+  it('o índice de rostos marcado e vencido fica guardado: o cron só registra, sem chamar a AWS nem degradar', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+    const kv = fakeKV({ 'rosto-apagar:album': JSON.stringify({ motivo: 'excluido', quando: 1 }) });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const env = { FOTOS: kv, AWS_ACCESS_KEY_ID: 'AKIDEXAMPLE', AWS_SECRET_ACCESS_KEY: 's' };
+    const ctx = fakeCtx();
+    await worker.scheduled({}, env, ctx);
+    await ctx.settle();
+    expect(log.mock.calls.some(c => String(c[0]).includes('ficam guardados'))).toBe(true);
+    expect(/** @type {any} */ (fetch).mock.calls.some((/** @type {any[]} */ c) => String(c[0]).includes('rekognition'))).toBe(false);
+    expect(await kv.get('rosto-apagar:album')).not.toBeNull();
+    log.mockRestore();
+  });
+
   it('never throws out of scheduled() itself even when every task fails', async () => {
     const env = {
       FOTOS: { get: () => Promise.reject(new Error('kv down')), put: () => Promise.reject(new Error('kv down')) },

@@ -7,11 +7,11 @@
 //     quem saiu — na régua mais baixa da busca, não na mais alta;
 //  2. o dono vê as saídas no painel e desfaz uma (alguém tirou outra pessoa);
 //     há um teto por dia no site inteiro, com UM alerta ao dono;
-//  3. excluir o projeto apaga as coleções na AWS e as inscrições de aviso;
-//     desligar a busca apaga o índice depois do prazo, e religar cancela.
+//  3. excluir o projeto ou desligar a busca NÃO apaga o índice (regra do
+//     dono, ROSTO_APAGA_INDICE): fica a marca; as inscrições de aviso saem.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken } from '../src/index.js';
-import { buscaPorRosto, atualizaPorFaces, sairDaBusca, colecoes, MARCA_SAIU } from '../src/rosto.js';
+import { buscaPorRosto, atualizaPorFaces, sairDaBusca, colecoes, apagaColecoes, MARCA_SAIU } from '../src/rosto.js';
 import { apagaIndicesVencidos, listaSaidas, marcaIndiceParaApagar } from '../src/saidas.js';
 import { inscreve } from '../src/aviso.js';
 import { saveEvents } from '../src/utils.js';
@@ -470,7 +470,10 @@ describe('2 e 3. as rotas', () => {
     expect(emails[0].subject).toContain('saídas da busca');
   }, 60_000);
 
-  it('excluir o projeto apaga as duas coleções na AWS, as saídas, as inscrições de aviso e as marcas no KV', async () => {
+  // ROSTO_APAGA_INDICE = false (regra do dono, 29/11/2026): o site nunca
+  // apaga o índice. A lógica de apagar segue testada em
+  // tests/saidas-regras.test.js, com `podeApagar` explícito.
+  it('excluir o projeto NÃO apaga o índice nem a lista de quem saiu: fica a marca, e as inscrições de aviso saem', async () => {
     await publico('A');
     aws.semeia(C.sair, 'saiu', ['alguem-de-antes']);
     await env.FOTOS.put(`rosto-sair:${SLUG}`, '1');
@@ -478,56 +481,52 @@ describe('2 e 3. as rotas', () => {
     await inscreve(env, SLUG, { endpoint: 'https://fcm.googleapis.com/fcm/send/A', keys: chaves });
     await inscreve(env, SLUG, { endpoint: 'https://web.push.apple.com/B', keys: chaves });
     await inscreve(env, 'outro-album', { endpoint: 'https://fcm.googleapis.com/fcm/send/C', keys: chaves });
-    await env.FOTOS.put(`aviso:pendente:${SLUG}`, '{}');
     expect((await dono('/api/events/1', { method: 'DELETE' })).status).toBe(200);
-    expect(aws.rostos(C.principal)).toBeNull();
-    expect(aws.rostos(C.sair)).toBeNull();
-    const sobrou = [...env.FOTOS.m.keys()].filter(k => /^(rosto-|aviso:(sub|pendente|envio|ultimo))/.test(k));
-    // Só fica a inscrição do OUTRO álbum.
-    expect(sobrou).toHaveLength(1);
-    expect(sobrou[0]).toMatch(/^aviso:sub:outro-album:/);
+    expect(aws.ops('DeleteCollection')).toEqual([]);
+    expect(aws.rostos(C.principal)).not.toBeNull();
+    expect(aws.rostos(C.sair)).not.toBeNull();
+    expect(env.FOTOS.m.has(`rosto-sair:${SLUG}`)).toBe(true);
+    expect(env.FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(true);
+    const avisos = [...env.FOTOS.m.keys()].filter(k => k.startsWith('aviso:sub:'));
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatch(/^aviso:sub:outro-album:/);
   });
 
-  it('excluir com a AWS fora do ar: o projeto sai, o índice fica marcado, e o cron apaga depois', async () => {
-    aws.falha('DeleteCollection', () => aws.erro('InternalServerError', 500));
+  it('o cron não apaga o índice marcado: conta como retido, não como falha, e não chama a AWS', async () => {
     expect((await dono('/api/events/1', { method: 'DELETE' })).status).toBe(200);
+    expect(await apagaIndicesVencidos(env, CRED)).toEqual({ apagados: 0, falhas: 0, semChave: 0, retidos: 1 });
+    expect(aws.ops('DeleteCollection')).toEqual([]);
     expect(aws.rostos(C.principal)).not.toBeNull();
     expect(env.FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(true);
-    // O cron com a AWS ainda fora: segue marcado, e conta a falha.
-    expect(await apagaIndicesVencidos(env, CRED)).toEqual({ apagados: 0, falhas: 1, semChave: 0 });
-    expect(env.FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(true);
-    aws.semFalhas();
-    expect(await apagaIndicesVencidos(env, CRED)).toEqual({ apagados: 1, falhas: 0, semChave: 0 });
-    expect(aws.rostos(C.principal)).toBeNull();
-    expect(env.FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(false);
   });
 
-  it('desligar a busca: o índice é apagado depois do prazo, não antes; religar cancela', async () => {
+  it('nem chamada direta apaga: apagaColecoes recusa antes de chegar à AWS', async () => {
+    await expect(apagaColecoes(CRED, SLUG)).rejects.toThrow(/bloqueado/);
+    expect(aws.ops('DeleteCollection')).toEqual([]);
+  });
+
+  it('desligar a busca: o índice fica guardado, o painel diz isso, e religar tira a marca', async () => {
     const salva = (/** @type {boolean} */ buscaRosto) => dono('/api/events/1', { method: 'PUT', body: JSON.stringify({ ...EVENTO, buscaRosto }) });
-    const agora = Date.now();
     const H = 3600_000;
     expect((await salva(false)).status).toBe(200);
     const lista = await (await dono(`/api/rosto/saidas?slug=${SLUG}`)).json();
-    expect(lista.apagaEm).toBeGreaterThan(agora + (ROSTO_APAGA_APOS_DESLIGAR_H - 1) * H);
+    expect(lista.apagaEm).toBeGreaterThan(0);
+    expect(lista.apagaBloqueado).toBe(true);
     // O indexador é avisado na hora: não indexa mais rosto.
     const estado = await (await worker.fetch(new Request(`${SITE}/api/busca/estado?slug=${SLUG}`, { headers: { 'X-Rosto-Indexador': 't'.repeat(40) } }), env, ctx)).json();
     expect(estado.rosto).toBe(false);
-    // Antes do prazo o cron não apaga.
-    expect(await apagaIndicesVencidos(env, CRED, agora + (ROSTO_APAGA_APOS_DESLIGAR_H - 1) * H)).toEqual({ apagados: 0, falhas: 0, semChave: 0 });
+    // Passado o prazo, o cron só conta.
+    expect(await apagaIndicesVencidos(env, CRED, Date.now() + (ROSTO_APAGA_APOS_DESLIGAR_H + 1) * H)).toEqual({ apagados: 0, falhas: 0, semChave: 0, retidos: 1 });
     expect(aws.rostos(C.principal)).not.toBeNull();
-    // Religou: a marca sai, e nem depois do prazo o índice é apagado.
+    // Religou: a marca sai.
     expect((await salva(true)).status).toBe(200);
-    expect(await apagaIndicesVencidos(env, CRED, agora + (ROSTO_APAGA_APOS_DESLIGAR_H + 1) * H)).toEqual({ apagados: 0, falhas: 0, semChave: 0 });
-    expect(aws.rostos(C.principal)).not.toBeNull();
-    // Desligou de vez: passado o prazo, apaga.
-    expect((await salva(false)).status).toBe(200);
-    expect(await apagaIndicesVencidos(env, CRED, Date.now() + (ROSTO_APAGA_APOS_DESLIGAR_H + 1) * H)).toEqual({ apagados: 1, falhas: 0, semChave: 0 });
-    expect(aws.rostos(C.principal)).toBeNull();
+    expect(env.FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(false);
+    expect(aws.ops('DeleteCollection')).toEqual([]);
   });
 
-  it('sem as chaves da AWS no Worker o índice marcado não some da lista: fica contado', async () => {
+  it('sem as chaves da AWS no Worker (e apagar liberado) o índice marcado não some da lista: fica contado', async () => {
     await marcaIndiceParaApagar(env, SLUG, 'excluido');
-    expect(await apagaIndicesVencidos(env, null)).toEqual({ apagados: 0, falhas: 0, semChave: 1 });
+    expect(await apagaIndicesVencidos(env, null, Date.now(), { podeApagar: true })).toEqual({ apagados: 0, falhas: 0, semChave: 1, retidos: 0 });
     expect(env.FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(true);
   });
 

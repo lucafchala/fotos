@@ -25,7 +25,7 @@
 // Ver docs/ROSTO.md (por que a Rekognition, custos, LGPD).
 
 import { rekognition, ErroAws } from './aws.js';
-import { ROSTO_REGIAO_PADRAO, ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_LIMIAR_SAIR, ROSTO_MAX_RESULTADOS, ROSTO_IMAGEM_MAX_B64, ROSTO_SEMENTES, ROSTO_SEMENTE_MIN, ROSTO_LIMIAR_SEMENTE } from './config.js';
+import { ROSTO_REGIAO_PADRAO, ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_LIMIAR_SAIR, ROSTO_MAX_RESULTADOS, ROSTO_IMAGEM_MAX_B64, ROSTO_SEMENTES, ROSTO_SEMENTE_MIN, ROSTO_LIMIAR_SEMENTE, ROSTO_APAGA_INDICE } from './config.js';
 
 export { ErroAws };
 
@@ -345,11 +345,14 @@ export async function desfazSaida(cred, slug, marca, opcoes = {}) {
  * Apaga as duas coleções de um álbum (o índice de rostos e a de quem saiu):
  * projeto excluído, ou busca pelo rosto desligada. Coleção que não existe é
  * sucesso. Lança em qualquer outra falha (quem chama tenta de novo depois).
+ * Bloqueado por ROSTO_APAGA_INDICE (regra do dono): lança antes de chegar à
+ * AWS, mesmo que alguém chame direto.
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
- * @param {{ fetch?: typeof fetch }} [opcoes]
+ * @param {{ fetch?: typeof fetch, podeApagar?: boolean }} [opcoes]
  */
 export async function apagaColecoes(cred, slug, opcoes = {}) {
+  if (!(opcoes.podeApagar ?? ROSTO_APAGA_INDICE)) throw new Error('apagar o índice de rostos está bloqueado (ROSTO_APAGA_INDICE)');
   const c = colecoes(slug);
   for (const CollectionId of [c.principal, c.sair]) {
     try {
