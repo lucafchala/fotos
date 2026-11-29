@@ -575,7 +575,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 //     docs/legal, só testes, só CI. Não sobe número.
 // Na dúvida entre dois níveis, o maior: número a mais custa nada, e número a
 // menos esconde do dono que havia algo para ele fazer.
-export const VERSAO = '4.9.1';
+export const VERSAO = '5.0.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -706,8 +706,18 @@ export const ROSTO_FOTOS_POR_DIA = 2000;
 // Busca pelo rosto desligada no painel: o índice (os rostos de todo mundo) é
 // apagado depois deste prazo, não na hora. Religar antes cancela. Um clique
 // errado no painel não pode custar o índice inteiro e a lista de quem saiu; e
-// projeto EXCLUÍDO não espera: apaga na hora.
+// projeto EXCLUÍDO não espera: a marca vence na hora. Desde a 5.0.0 a marca só
+// é contada: ver ROSTO_APAGA_INDICE, logo abaixo.
 export const ROSTO_APAGA_APOS_DESLIGAR_H = 72;
+// O site NÃO apaga o índice de rostos de um álbum (as coleções na
+// Rekognition): regra do dono, 29/11/2026. Reindexar o álbum inteiro custa
+// dinheiro e dias, e um índice apagado não volta. Com `false`, projeto
+// excluído e busca desligada só deixam a marca `rosto-apagar:<slug>` (o
+// painel diz que o índice fica guardado), nada chama DeleteCollection e o
+// usuário da AWS do Worker não precisa da permissão. Apagar um índice, se um
+// dia for preciso, é ação manual do dono no console da AWS. Os rostos de quem
+// SAI da busca continuam saindo (DeleteFaces): é o direito do titular.
+export const ROSTO_APAGA_INDICE = false;
 
 // Lançamento marcado de um álbum (v3.5): até quantos dias à frente o painel
 // aceita marcar. Mais que isso é engano de digitação (ano errado).

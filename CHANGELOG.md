@@ -18,6 +18,28 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [5.0.0] — ainda não publicada
+
+Maior: muda o que o visitante aceita (termo de autorização e Política de
+Privacidade) e deixa de valer a promessa de apagar o índice de rostos.
+Pedido do dono, 29/11/2026: lançar com a busca pelo rosto ligada.
+
+- **Termo de autorização de imagem:** nova finalidade "d) busca pelo rosto no
+  álbum do evento" nos modelos de adulto e de menor, e na declaração da
+  instituição. O ROPA passa a dar como base legal do índice dos retratados o
+  consentimento específico do titular ou do responsável (art. 11, I; art. 14,
+  §1º). A Política ganha o item "Quem aparece nas fotos".
+- **O site não apaga mais o índice de rostos** (`ROSTO_APAGA_INDICE = false`
+  em `src/config.js`). Projeto excluído ou busca desligada param o indexador
+  e a busca, mas as coleções ficam na AWS; o cron só conta as marcas vencidas
+  ("retidos", no log), sem `DeleteCollection` e sem alerta. Isso acaba com o
+  aviso diário "índice de rostos por apagar — 2 com falha na AWS". O painel
+  diz que o índice fica guardado. Quem sai da busca continua tendo os rostos
+  apagados na hora. A Política, o ROPA, a política de retenção, o RIPD e o
+  `docs/ROSTO.md` dizem isso: o índice não tem prazo.
+- **O dono não precisa fazer nada na AWS:** o usuário `fotos-rosto` segue sem
+  `rekognition:DeleteCollection`, e não deve ganhar essa permissão.
+
 ## [4.9.1] — ainda não publicada
 
 Correção: os crons do `wrangler.toml` passam a chegar à Cloudflare.

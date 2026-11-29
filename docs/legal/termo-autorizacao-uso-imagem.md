@@ -32,6 +32,12 @@ responsável legal pelo menor retratado.
 > c) publicação editorial, jornalística, cultural e educacional — jornais,
 >    publicações estudantis, zines, livros, catálogos, exposições, concursos e
 >    obras coletivas.
+>    d) busca pelo rosto no álbum do evento: meu rosto nas fotos públicas do
+>    álbum vira um código numérico (dado biométrico, art. 11 da LGPD),
+>    guardado na Amazon Rekognition (região de São Paulo), para que cada
+>    pessoa ache as próprias fotos enviando uma selfie. O código não traz nome,
+>    não é usado para outra finalidade e não tem prazo para ser apagado; posso
+>    sair da busca a qualquer momento, e então o meu rosto sai do índice.
 >
 > **2. Finalidades NÃO autorizadas por este termo**
 > Venda ou licenciamento comercial da imagem a terceiros, e uso publicitário de
@@ -96,6 +102,15 @@ responsável legal pelo menor retratado.
 > *Se autorizada, especifique a(s) publicação(ões) conhecida(s):*
 > \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
 >
+> ( ) **d) Busca pelo rosto no álbum do evento** — o rosto do(a) menor nas
+> fotos públicas do álbum vira um código numérico (**dado biométrico**, dado
+> pessoal sensível, art. 11 da LGPD), guardado na Amazon Rekognition (região de
+> São Paulo), para que cada pessoa ache as próprias fotos enviando uma selfie.
+> O código não traz nome, não é usado para nenhuma outra finalidade e não tem
+> prazo para ser apagado; o responsável pode tirar o(a) menor da busca a
+> qualquer momento, e então o rosto dele(a) sai do índice. Sem esta marcação, o rosto
+> do(a) menor não deve estar na busca.
+>
 > **2. NÃO autorizado por este termo**
 > Venda ou licenciamento comercial da imagem, uso publicitário de produtos ou
 > serviços de terceiros, e qualquer uso que possa expor o(a) menor a
@@ -149,6 +164,8 @@ alguém.
 > ( ) divulgação do trabalho do fotógrafo (portfólio e site profissional)
 > ( ) publicação em veículos da instituição — nomear: \_\_\_\_\_\_\_\_\_\_\_\_\_\_\_
 > ( ) publicação editorial externa
+> ( ) busca pelo rosto no álbum do evento (dado biométrico, art. 11 da LGPD),
+>     com autorização específica e destacada dos responsáveis para essa finalidade
 >
 > **3.** Que manterá as autorizações arquivadas e as **disponibilizará ao
 > fotógrafo mediante solicitação**, inclusive para instrução de eventual
