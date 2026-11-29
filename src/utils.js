@@ -1871,33 +1871,80 @@ export function youtubeIdFrom(v) {
 // também ao restore. Link de Shorts é vertical sem precisar dizer: o YouTube
 // não informa a proporção sem a API, mas o formato do link informa.
 export const MAX_VIDEOS_EXTRAS = 5;
+
+// Playlist do YouTube em `youtubeMais`: { id: <ID da lista>, vertical: false,
+// lista: true }. O ID da lista (PL…, UU…, FL…, OL…) tem outro tamanho que o de
+// vídeo (11), então uma versão anterior do código — que o deploy pode
+// restaurar sozinho — descarta o item em vez de montar um src errado. Só
+// entra link que É a lista (`/playlist?list=` ou `/embed/videoseries?list=`)
+// ou o próprio ID: `watch?v=X&list=Y` segue sendo o vídeo X, como sempre foi.
+// Mix automático (RD…) não entra: o player embutido não o toca.
+const YT_LISTA = /^(?:PL|UU|FL|OL)[A-Za-z0-9_-]{10,60}$/;
 /**
  * @param {unknown} v
- * @returns {{ id: string, vertical: boolean }[]}
+ * @returns {string}
+ */
+export function youtubeListaIdFrom(v) {
+  const s = String(v ?? '').trim().slice(0, 2048);
+  if (YT_LISTA.test(s)) return s;
+  let u;
+  try { u = new URL(/^[a-z]+:\/\//i.test(s) ? s : `https://${s}`); } catch { return ''; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+  const host = u.hostname.toLowerCase();
+  if (!YT_HOSTS.has(host) || host === 'youtu.be') return '';
+  const partes = u.pathname.split('/').filter(Boolean);
+  const ehLista = (partes.length === 1 && partes[0] === 'playlist')
+    || (partes.length === 2 && partes[0] === 'embed' && partes[1] === 'videoseries');
+  const id = ehLista ? u.searchParams.get('list') : '';
+  return id && YT_LISTA.test(id) ? id : '';
+}
+
+// Os vídeos além da capa (#209), em `youtubeMais`: [{ id, vertical, lista? }].
+// Campo NOVO ao lado de `youtubeId`, e não uma lista no lugar dele, de propósito: o
+// deploy reverte sozinho quando o smoke reprova, e a versão anterior continua
+// lendo `youtubeId` e ignorando o resto — com a capa virando lista, uma
+// reversão apagaria o vídeo de capa de todo projeto que o tivesse.
+//
+// Aceita o que o painel manda (links colados, um por linha, com " vertical"
+// opcional no fim) e o que já está gravado ({ id, vertical, lista? }), então serve
+// também ao restore. Link de Shorts é vertical sem precisar dizer: o YouTube
+// não informa a proporção sem a API, mas o formato do link informa.
+/**
+ * @param {unknown} v
+ * @returns {{ id: string, vertical: boolean, lista?: true }[]}
  */
 export function youtubeMaisFrom(v) {
   const itens = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/\r?\n/) : [];
-  /** @type {{ id: string, vertical: boolean }[]} */
+  /** @type {{ id: string, vertical: boolean, lista?: true }[]} */
   const out = [];
   const vistos = new Set();
   for (const item of itens.slice(0, 50)) {
     if (out.length >= MAX_VIDEOS_EXTRAS) break;
     let id = '';
     let vertical = false;
+    let lista = false;
     if (item && typeof item === 'object' && !Array.isArray(item)) {
       const o = /** @type {Record<string, unknown>} */ (item);
-      id = typeof o.id === 'string' && YT_ID.test(o.id) ? o.id : '';
-      vertical = o.vertical === true;
+      if (o.lista === true) {
+        id = typeof o.id === 'string' && YT_LISTA.test(o.id) ? o.id : '';
+        lista = !!id;
+      } else {
+        id = typeof o.id === 'string' && YT_ID.test(o.id) ? o.id : '';
+        vertical = o.vertical === true;
+      }
     } else if (typeof item === 'string') {
       let s = item.trim().slice(0, 2048);
       const sufixo = s.match(/\s+vertical$/i);
       if (sufixo) { vertical = true; s = s.slice(0, sufixo.index).trim(); }
-      id = youtubeIdFrom(s);
-      if (/\/shorts\//i.test(s)) vertical = true;
+      id = youtubeListaIdFrom(s);
+      if (id) { lista = true; vertical = false; } else {
+        id = youtubeIdFrom(s);
+        if (/\/shorts\//i.test(s)) vertical = true;
+      }
     }
     if (!id || vistos.has(id)) continue;
     vistos.add(id);
-    out.push({ id, vertical });
+    out.push(lista ? { id, vertical: false, lista: true } : { id, vertical });
   }
   return out;
 }

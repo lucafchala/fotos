@@ -165,3 +165,58 @@ describe('mais vídeos do YouTube (#209)', async () => {
     expect(pagina({ ...base, comingSoon: true, youtubeMais: [{ id: B, vertical: false }] }, '2026', null)).not.toContain('class="mais-videos"');
   });
 });
+
+// Playlists em `youtubeMais`: guardadas como { id, vertical:false, lista:true }.
+describe('playlists do YouTube em "Mais vídeos"', async () => {
+  const { youtubeMaisFrom, youtubeListaIdFrom } = await import('../src/utils.js');
+  const { eventHTML: pagina } = await import('../src/ui/event.js');
+  const L = 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf';
+  const A = 'aaaaaaaaaaa';
+
+  it.each([
+    [L],
+    [`https://www.youtube.com/playlist?list=${L}`],
+    [`https://youtube.com/playlist?list=${L}&si=x`],
+    [`https://www.youtube.com/embed/videoseries?list=${L}`],
+  ])('extrai a lista de %s', entrada => {
+    expect(youtubeListaIdFrom(entrada)).toBe(L);
+  });
+
+  it.each([
+    [''],
+    [`https://www.youtube.com/watch?v=${A}&list=${L}`], // é o vídeo, como sempre foi
+    [`https://youtu.be/${A}?list=${L}`],
+    [`https://evil.example/playlist?list=${L}`],
+    [`https://youtube.com.evil.example/playlist?list=${L}`],
+    ['https://www.youtube.com/playlist?list=RDdQw4w9WgXcQ'], // mix automático não toca embutido
+    [`https://www.youtube.com/playlist?list=${L}"onerror="x`],
+    ['https://www.youtube.com/playlist'],
+    [null],
+  ])('recusa %s como lista', entrada => {
+    expect(youtubeListaIdFrom(entrada)).toBe('');
+  });
+
+  it('mistura vídeo e lista; link de watch com list= segue sendo o vídeo; repetição cai', () => {
+    expect(youtubeMaisFrom([
+      `https://youtu.be/${A}`,
+      `https://www.youtube.com/playlist?list=${L}`,
+      `https://www.youtube.com/watch?v=${A}&list=${L}`,
+      `https://www.youtube.com/playlist?list=${L} vertical`,
+    ])).toEqual([{ id: A, vertical: false }, { id: L, vertical: false, lista: true }]);
+  });
+
+  it('o formato gravado volta inteiro (restore) e lixo marcado como lista é descartado', () => {
+    expect(youtubeMaisFrom([{ id: L, vertical: true, lista: true }, { id: A, lista: true }, { id: L.slice(0, 5), lista: true }]))
+      .toEqual([{ id: L, vertical: false, lista: true }]);
+  });
+
+  it('a página mostra a fachada da playlist sem iframe nem pedir miniatura ao Google', () => {
+    const html = pagina({ id: 'x', slug: 'x', title: 'X', accessType: 'public', photos: [],
+      youtubeMais: [{ id: L, vertical: false, lista: true }] }, '2026', null);
+    expect(html).toContain(`data-lista="${L}" data-alvo="yt-mais-0"`);
+    expect(html).toContain(`href="https://www.youtube.com/playlist?list=${L}"`);
+    expect(html).not.toContain(`i.ytimg.com/vi/${L}`);
+    expect(html).not.toMatch(/<iframe/);
+  });
+});
+

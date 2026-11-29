@@ -1521,6 +1521,33 @@ function montaCapitulos(pastas) {
   });
 }
 
+/**
+ * A ordem escolhida pelo dono (`galeriaOrdem`: um nome de pasta por linha): as
+ * pastas citadas vêm primeiro, na ordem em que foram escritas; as demais
+ * seguem na ordem de sempre. Casa pelo nome como a página o mostra ou pelo
+ * nome cru da pasta, sem maiúscula nem acento, então "Minhas fotos" casa com
+ * "01 - minhas_fotos". Linha que não casa com pasta nenhuma é ignorada (a
+ * pasta pode ter sido renomeada), e o slug de cada capítulo não muda: só a
+ * ordem do índice e o anterior/próximo.
+ * @param {CapitulosDrive} dados
+ * @param {unknown} ordem
+ * @returns {CapitulosDrive}
+ */
+export function comOrdemDoDono(dados, ordem) {
+  const linhas = String(ordem == null ? '' : ordem).split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 60);
+  if (!linhas.length || !dados || !Array.isArray(dados.caps)) return dados;
+  const chave = (/** @type {string} */ t) => slugBaseDeCapitulo(nomeDeCapitulo(t));
+  const restantes = [...dados.caps];
+  /** @type {Capitulo[]} */
+  const frente = [];
+  for (const l of linhas) {
+    const k = chave(l);
+    const i = restantes.findIndex(c => chave(c.nome) === k || chave(c.bruto) === k);
+    if (i >= 0) frente.push(...restantes.splice(i, 1));
+  }
+  return frente.length ? { ...dados, caps: [...frente, ...restantes] } : dados;
+}
+
 /** @type {Map<string, { em: number, dados: CapitulosDrive }>} */
 const memoriaCaps = new Map();
 /** @param {string} id */
@@ -1858,7 +1885,7 @@ export async function alvoDaGaleria(env, event, capSlug = '', atualizar = false,
   }
   let caps;
   try {
-    caps = await listaCapitulos(env, raiz, { atualizar, ctx, slug: String(event.slug || ''), ...politicaDaGaleria(event) });
+    caps = comOrdemDoDono(await listaCapitulos(env, raiz, { atualizar, ctx, slug: String(event.slug || ''), ...politicaDaGaleria(event) }), event.galeriaOrdem);
   } catch (e) {
     if (!(e instanceof DriveError)) throw e;
     return { kind: 'erro', codigo: e.codigo, mensagem: e.message };

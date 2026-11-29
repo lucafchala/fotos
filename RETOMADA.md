@@ -705,6 +705,21 @@ verdade contra uma API falsa e confere que os segredos e os bindings da prévia
 vão na publicação. Foi assim, em 12/10/2026, que "o script não funciona" virou
 "o build não rodou o script".
 
+### 5.17-a. R2: a miniatura expira, o original não
+
+As miniaturas (`w/<id>/<largura>.webp|jpg`) se refazem com uma ida ao Google,
+então têm validade de 30 dias (`R2_PREVIA_VALIDADE_MS`, `src/foto-rota.js`). O
+R2 não guarda "último acesso", e gravar um por leitura custaria uma escrita por
+foto vista; por isso o uso renova **pela idade**: ao servir uma miniatura com
+mais de 15 dias, `respondeFoto` a regrava (o `uploaded` volta a zero), e a
+varredura diária do cron (`varrePreviasVelhas`, no `scheduled`) apaga o que
+passou de 30. Quem ninguém pede some; quem alguém pede de novo volta do
+Google. Até 30 mil objetos por execução; sobrando, o cursor fica em
+`r2:varredura` no KV. **Os originais (`o/<id>`) não entram de propósito**: são o
+seguro contra a cota do Drive (`src/precopia.js`), e apagá-los desfaria a
+pré-cópia de um álbum que vai a público. Os vídeos tocados na galeria também
+ficam em `o/`, então seguem no bucket até o teto (`R2_LIMITE_GB`).
+
 ### 5.17-b. Backup: o JSON do painel tem teto; o registro inteiro sai pelo `wrangler d1 export`
 
 Desde o backup v3, *Ajustes → Baixar backup JSON* leva também o registro de

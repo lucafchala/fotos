@@ -1259,8 +1259,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           </div>
           <div class="field">
             <label for="f-youtube-mais">Mais vídeos do YouTube <span class="dica-rotulo">(opcional, até 5)</span></label>
-            <div class="field-hint" style="margin-bottom:.625rem">Um link por linha. Aparecem abaixo da descrição, cada um com play. Link de <strong>Shorts</strong> já sai vertical; para outro vídeo vertical, escreva <code>vertical</code> no fim da linha.</div>
-            <textarea id="f-youtube-mais" rows="3" placeholder="https://youtu.be/...&#10;https://youtube.com/shorts/..."></textarea>
+            <div class="field-hint" style="margin-bottom:.625rem">Um link por linha, de vídeo ou de <strong>playlist</strong> (<code>youtube.com/playlist?list=…</code>). Aparecem abaixo da descrição, cada um com play. Link de <strong>Shorts</strong> já sai vertical; para outro vídeo vertical, escreva <code>vertical</code> no fim da linha.</div>
+            <textarea id="f-youtube-mais" rows="3" placeholder="https://youtu.be/...&#10;https://youtube.com/playlist?list=..."></textarea>
           </div>
           <div class="field">
             <label for="f-drive-videos">Link do Drive só com os vídeos <span class="dica-rotulo">(opcional)</span></label>
@@ -1308,6 +1308,11 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <label for="f-abertura">Texto de abertura do álbum <span class="dica-rotulo">(opcional, galeria por capítulos)</span></label>
             <div class="field-hint" id="dica-abertura" style="margin-bottom:.625rem">Preenchido, o índice da galeria ganha uma <strong>abertura</strong>: mosaico com as capas dos eventos, o título grande, este texto, os números do álbum e os botões <em>Ver os eventos</em> e <em>Mandar suas fotos</em> (este só em álbum público). Parágrafos separados por uma linha em branco, sem formatação. Até 2000 caracteres. Vazio = o índice simples.</div>
             <textarea id="f-abertura" rows="5" maxlength="2000" aria-describedby="dica-abertura" style="width:100%"></textarea>
+          </div>
+          <div class="field">
+            <label for="f-ordem">Ordem das pastas <span class="dica-rotulo">(opcional, galeria por capítulos)</span></label>
+            <div class="field-hint" id="dica-ordem" style="margin-bottom:.625rem">Um nome de subpasta do Drive por linha, na ordem em que devem aparecer no álbum. As pastas citadas vêm primeiro; as que ficarem de fora seguem na ordem de sempre (anos do mais novo ao mais velho, depois o nome). Não precisa acertar maiúscula nem acento. Nome que não existe é ignorado.</div>
+            <textarea id="f-ordem" rows="4" maxlength="7200" placeholder="Minhas fotos&#10;Imprensa" aria-describedby="dica-ordem" style="width:100%"></textarea>
           </div>
           <div class="field">
             <label for="f-estilo">Estilo da abertura</label>
@@ -2030,6 +2035,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-drive').value = e ? (e.driveUrl || '') : '';
       document.getElementById('f-drive-ig').value = e ? (e.driveUrlInstagram || '') : '';
       document.getElementById('f-creditos').value = e ? (e.galeriaCreditos || '') : '';
+      document.getElementById('f-ordem').value = e ? (e.galeriaOrdem || '') : '';
       document.getElementById('f-abertura').value = e ? (e.galeriaAbertura || '') : '';
       document.getElementById('f-estilo').value = (e && e.galeriaEstilo) || 'mosaico';
       document.getElementById('f-recado').value = e ? (e.galeriaRecado || '') : '';
@@ -2053,7 +2059,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       // Vertical volta como link de Shorts: o servidor o reconhece como
       // vertical, então editar e salvar sem mexer não perde a proporção.
       document.getElementById('f-youtube-mais').value = e && Array.isArray(e.youtubeMais)
-        ? e.youtubeMais.map(v => v.vertical ? 'https://www.youtube.com/shorts/' + v.id : 'https://youtu.be/' + v.id).join('\\n')
+        ? e.youtubeMais.map(v => v.lista ? 'https://www.youtube.com/playlist?list=' + v.id : v.vertical ? 'https://www.youtube.com/shorts/' + v.id : 'https://youtu.be/' + v.id).join('\\n')
         : '';
       document.getElementById('f-date').value = e ? (e.date || '') : '';
       document.getElementById('f-credits').value = e ? (e.eventCredits || '') : '';
@@ -2119,7 +2125,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         // perguntava nada, e o rascunho de sessão expirada voltava sem ela.
         slug: val('f-slug'),
         title: val('f-title'), long: val('f-long'), drive: val('f-drive'),
-        driveIg: val('f-drive-ig'), creditos: val('f-creditos'), abertura: val('f-abertura'), estilo: val('f-estilo'), recado: val('f-recado'), pixChave: val('f-pix-chave'), pixNome: val('f-pix-nome'), pixCidade: val('f-pix-cidade'), nomesAmigaveis: chk('f-nomes-amigaveis'), galeriaCapitulos: chk('f-galeria-capitulos'), buscaRosto: chk('f-busca-rosto'), buscaTexto: chk('f-busca-texto'), destaqueMaximo: chk('f-destaque-maximo'), galeriaAuto: chk('f-galeria-auto'), galeriaPeriodo: val('f-galeria-periodo'), driveVideos: val('f-drive-videos'), youtube: val('f-youtube'), youtubeMais: val('f-youtube-mais'), date: val('f-date'), credits: val('f-credits'), purl: val('f-purl'),
+        driveIg: val('f-drive-ig'), creditos: val('f-creditos'), ordem: val('f-ordem'), abertura: val('f-abertura'), estilo: val('f-estilo'), recado: val('f-recado'), pixChave: val('f-pix-chave'), pixNome: val('f-pix-nome'), pixCidade: val('f-pix-cidade'), nomesAmigaveis: chk('f-nomes-amigaveis'), galeriaCapitulos: chk('f-galeria-capitulos'), buscaRosto: chk('f-busca-rosto'), buscaTexto: chk('f-busca-texto'), destaqueMaximo: chk('f-destaque-maximo'), galeriaAuto: chk('f-galeria-auto'), galeriaPeriodo: val('f-galeria-periodo'), driveVideos: val('f-drive-videos'), youtube: val('f-youtube'), youtubeMais: val('f-youtube-mais'), date: val('f-date'), credits: val('f-credits'), purl: val('f-purl'),
         promised: val('f-promised'),
         visible: chk('f-visible'), comingSoon: chk('f-comingsoon'), lancarEm: val('f-lancar-em'), lancarContagem: chk('f-lancar-contagem'), status: val('f-status'),
         accessType: val('f-access'), category: val('f-category'), notes: val('f-notes'),
@@ -2174,7 +2180,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
       if (!d.editingId) set('f-slug', f.slug); // na edição o slug é só leitura
       set('f-title', f.title); set('f-long', f.long); set('f-drive', f.drive);
-      set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-texto', f.buscaTexto); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
+      set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ordem', f.ordem); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-texto', f.buscaTexto); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
       set('f-purl', f.purl); set('f-promised', f.promised); set('f-status', f.status); set('f-access', f.accessType);
       set('f-category', f.category); set('f-notes', f.notes); set('f-alert-expires', f.alertExpires);
       set('f-alert-kind', f.alertKind || 'fotos');
@@ -2449,6 +2455,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         driveUrl: drive,
         driveUrlInstagram: document.getElementById('f-drive-ig').value.trim(),
         galeriaCreditos: document.getElementById('f-creditos').value,
+        galeriaOrdem: document.getElementById('f-ordem').value,
         galeriaAbertura: document.getElementById('f-abertura').value,
         galeriaEstilo: document.getElementById('f-estilo').value,
         galeriaRecado: document.getElementById('f-recado').value,

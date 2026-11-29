@@ -18,6 +18,21 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [5.1.0] — ainda não publicada
+
+Menor: duas funções novas no painel, sem nada a fazer para quem já usa.
+
+- **Playlists do YouTube em "Mais vídeos".** Cole o link `youtube.com/playlist?list=…`
+  numa linha; a página mostra uma fachada com play e o player só carrega no
+  clique. Link `watch?v=…&list=…` continua sendo o vídeo. Detalhe: `docs/PAINEL.md`.
+- **Ordem das subpastas do Drive** (campo "Ordem das pastas", no bloco do álbum
+  por capítulos): um nome por linha, e as pastas citadas vêm primeiro no índice.
+  Só reordena; os endereços dos capítulos não mudam.
+- **Miniaturas no R2 expiram.** A cópia de uma miniatura (`w/…`) vale 30 dias:
+  quem ainda é pedido é regravado na metade do prazo, quem ninguém pede some na
+  varredura diária do cron e, se alguém pedir de novo, volta do Google. Os
+  originais (`o/…`, inclusive a pré-cópia do álbum) não expiram.
+
 ## [5.0.0] — ainda não publicada
 
 Maior: muda o que o visitante aceita (termo de autorização e Política de
