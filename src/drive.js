@@ -216,6 +216,24 @@ export function parseCreditos(v) {
 }
 
 /**
+ * A ordem dos botões de fotógrafo do filtro: quem está nas linhas de "Créditos
+ * por pasta" vem na ordem das linhas (quem quer ser o primeiro escreve a sua
+ * linha primeiro); os autores que não estão ali (crédito assinado, ver
+ * `percorre`) vêm depois, na ordem de sempre. Devolve os índices de `autores`.
+ * @param {string[]} autores
+ * @param {unknown} creditos o campo do projeto
+ * @returns {number[]}
+ */
+export function ordemDosAutores(autores, creditos) {
+  const nomes = [...parseCreditos(creditos).values()];
+  const posicao = (/** @type {number} */ i) => {
+    const k = nomes.indexOf(autores[i]);
+    return k < 0 ? nomes.length + i : k;
+  };
+  return autores.map((_, i) => i).sort((a, b) => posicao(a) - posicao(b));
+}
+
+/**
  * O e-mail cadastrado para um autor (o primeiro, se o mesmo nome aparece em
  * mais de uma pasta), ou '' — só para o servidor avisar a autora; nunca vai
  * para a página.

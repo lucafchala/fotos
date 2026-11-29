@@ -18,7 +18,13 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
-## [5.2.0] — ainda não publicada
+## [5.2.1] — ainda não publicada
+
+Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
+de "Créditos por pasta" (antes, a ordem em que as pastas apareciam no Drive).
+Para ser o primeiro, escreva a sua linha primeiro.
+
+## [5.2.0]
 
 Menor: o campo "Ordem das pastas" (5.1.0) só valia com "Galeria por
 capítulos" ligado, e ficava dentro do bloco "Álbum Entre Nós", onde ninguém de

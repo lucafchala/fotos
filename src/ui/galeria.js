@@ -30,7 +30,7 @@
 import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, enderecoDoAlbum, safeUrl, formatDatePT, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, ogImageFor, previewDescription, isRestrictedAccess, PERSON_LD } from '../utils.js';
 import { VENDOR } from '../content/vendor.js';
 import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN } from '../config.js';
-import { ehVideo } from '../drive.js';
+import { ehVideo, ordemDosAutores } from '../drive.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { honeypotFieldHTML, HONEYPOT_CSS, ASSINATURA_CURTA_LEN } from '../security.js';
 import { urlLh3, descreveRenovacao } from '../drive.js';
@@ -258,6 +258,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
   const linhaAutores = variosAutores ? `Fotos: ${listaComE(autoresUsados.map(i => autores[i] || AUTOR_PADRAO))}` : '';
   // O crédito no topo da página (v3.7.1, pedido do dono: mais destaque para
   // quem fotografou): sempre que há foto, mesmo com um fotógrafo só.
+  const ordemAutores = ordemDosAutores(autores, event.galeriaCreditos);
   const nomesDosAutores = autoresUsados.map(i => autores[i] || AUTOR_PADRAO);
   // O alt de cada foto, igual ao do script da página: "<evento> — foto i de n".
   const altFoto = (/** @type {number} */ i) => `${titulo} — foto ${i + 1} de ${total}`;
@@ -417,6 +418,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     // assinatura leva espaços; sem o segredo no Worker, '' (nenhuma).
     secoes: listagem.secoes.map(s => ({ ...nomeDaSecao(s), fotos: s.fotos.map(fotoDaPagina), as: assinaturasDaSecao(s.fotos, assina) })),
     autores,
+    // A ordem dos botões do filtro de fotógrafo (índices de `autores`).
+    ordemAutores,
     // Prefixo do nome do arquivo de cada seção (na ordem de `secoes`).
     amigavel: nomes && listagemBruta ? listagem.secoes.map(sec => nomes.pre[listagemBruta.secoes.findIndex(b => b.caminho === sec.caminho)] || '') : null,
     // Fotos novas (#250): a origem dos minutos de f[10] e a duração da sessão.
@@ -783,7 +786,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
 ${marca ? '' : `<a class="g-btn g-bug" href="/suporte" title="Algo deu errado? Fale com a gente" aria-label="Reportar um problema na galeria"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1V6a3 3 0 016 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 014-4h4a4 4 0 014 4v3c0 3.3-2.7 6-6 6zM12 20v-9M6.5 13H2M22 13h-4.5M6 7.6C4.1 7.4 3 5.9 3 4M18 7.6c1.9-.2 3-1.7 3-3.6M6 17.4C4.1 17.6 3 19.1 3 21M18 17.4c1.9.2 3 1.7 3 3.6"/></svg></a>`}
       </div>
     </div>
-    ${listagem ? chipsProntosHTML(listagem, autores) : ''}
+    ${listagem ? chipsProntosHTML(listagem, autores, ordemAutores) : ''}
   </header>
   ${capitulo && capitulo.eventos && capitulo.eventos.length > 1 ? faixaDeEventos(base, capitulo) : capitulo ? navCapitulos(base, capitulo, 'topo') : ''}
   ${avisos.map(a => `<p class="g-aviso">${escape(a)}</p>`).join('\n  ')}
@@ -994,9 +997,11 @@ export const GRADE_RESERVA_MIN = 40;
  * página em que só elas existem, a faixa continua abrindo depois.
  * @param {import('../drive.js').ListagemDrive} listagem
  * @param {string[]} autores
+ * @param {number[]} [ordem] índices de `autores` na ordem dos botões (ordemDosAutores)
+ * @param {number[]} [ordem] índices de `autores` na ordem dos botões (ordemDosAutores)
  * @returns {string}
  */
-export function chipsProntosHTML(listagem, autores) {
+export function chipsProntosHTML(listagem, autores, ordem = []) {
   const secoes = listagem.secoes.map(s => ({ ...nomeDaSecao(s), n: s.fotos.length }));
   const total = secoes.reduce((t, s) => t + s.n, 0);
   const chip = (/** @type {string} */ nome, /** @type {number} */ n, /** @type {string} */ attrs) =>
@@ -1017,7 +1022,8 @@ export function chipsProntosHTML(listagem, autores) {
   const porAutor = new Map();
   for (const s of listagem.secoes) for (const f of s.fotos) porAutor.set(f[5] || 0, (porAutor.get(f[5] || 0) || 0) + 1);
   if (porAutor.size > 1) {
-    const cadaAutor = [...porAutor.keys()].sort((a, b) => a - b).map(k => chip(autores[k] || 'Fotos', porAutor.get(k) || 0, ` data-acao="filtro-autor" data-aut="${k}" aria-pressed="false"`));
+    const posAutor = (/** @type {number} */ k) => { const i = ordem.indexOf(k); return i < 0 ? ordem.length + k : i; };
+    const cadaAutor = [...porAutor.keys()].sort((a, b) => posAutor(a) - posAutor(b)).map(k => chip(autores[k] || 'Fotos', porAutor.get(k) || 0, ` data-acao="filtro-autor" data-aut="${k}" aria-pressed="false"`));
     partes.push(`<span class="g-chips-grupo" role="group" aria-label="Fotógrafo">${chip('Todos', total, ' data-acao="filtro-autor" data-aut="-1" aria-pressed="true"')}${cadaAutor.join('')}</span>`);
   }
   return `<nav class="g-chips" id="g-chips" aria-label="Seções, fotógrafos e favoritas"${partes.length ? '' : ' hidden'}>${partes.join('')}</nav>`;
@@ -1136,7 +1142,7 @@ const SCRIPT = `
   const dadosEl = document.getElementById('g-dados');
   const main = document.getElementById('g-main');
   if (!dadosEl || !main) return;
-  /** @type {{ slug: string, cap: string, titulo: string, amigavel: string[] | null, tentativasMini: number, secoes: { nome: string, fotos: any[][], as?: string }[], autores: string[], cr0: number, sessao: number, larguras: number[], grade: number[], drive: string, dono: boolean, ocultas: string[], pendentes: string[], remocao: { token: string, ts: string } | null, lightbox: string, core: string, css: string }} */
+  /** @type {{ slug: string, cap: string, titulo: string, amigavel: string[] | null, tentativasMini: number, secoes: { nome: string, fotos: any[][], as?: string }[], autores: string[], ordemAutores: number[], cr0: number, sessao: number, larguras: number[], grade: number[], drive: string, dono: boolean, ocultas: string[], pendentes: string[], remocao: { token: string, ts: string } | null, lightbox: string, core: string, css: string }} */
   const D = JSON.parse(dadosEl.textContent || '{}');
   // Campos novos (v3.8.0) lidos por um apelido sem tipo fixo.
   const DX = /** @type {any} */ (D);
@@ -2154,7 +2160,8 @@ const SCRIPT = `
   function autoresDaPagina() {
     const n = {};
     fotos.forEach(function (f) { n[f.autor] = (n[f.autor] || 0) + 1; });
-    return Object.keys(n).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return { k: k, n: n[k] }; });
+    const pos = function (k) { const i = (D.ordemAutores || []).indexOf(k); return i < 0 ? 1000 + k : i; };
+    return Object.keys(n).map(Number).sort(function (a, b) { return pos(a) - pos(b); }).map(function (k) { return { k: k, n: n[k] }; });
   }
   function chipsAutores() {
     const l = autoresDaPagina();
