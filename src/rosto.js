@@ -345,10 +345,10 @@ export async function desfazSaida(cred, slug, marca, opcoes = {}) {
  * Apaga as duas coleções de um álbum (o índice de rostos e a de quem saiu):
  * projeto excluído, ou busca pelo rosto desligada. Coleção que não existe é
  * sucesso. Lança em qualquer outra falha (quem chama tenta de novo depois).
- * @param {import('./aws.js').CredAws} cred
- * @param {string} slug
  * Bloqueado por ROSTO_APAGA_INDICE (regra do dono): lança antes de chegar à
  * AWS, mesmo que alguém chame direto.
+ * @param {import('./aws.js').CredAws} cred
+ * @param {string} slug
  * @param {{ fetch?: typeof fetch, podeApagar?: boolean }} [opcoes]
  */
 export async function apagaColecoes(cred, slug, opcoes = {}) {

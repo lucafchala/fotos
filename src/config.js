@@ -706,7 +706,8 @@ export const ROSTO_FOTOS_POR_DIA = 2000;
 // Busca pelo rosto desligada no painel: o índice (os rostos de todo mundo) é
 // apagado depois deste prazo, não na hora. Religar antes cancela. Um clique
 // errado no painel não pode custar o índice inteiro e a lista de quem saiu; e
-// projeto EXCLUÍDO não espera: apaga na hora.
+// projeto EXCLUÍDO não espera: a marca vence na hora. Desde a 5.0.0 a marca só
+// é contada: ver ROSTO_APAGA_INDICE, logo abaixo.
 export const ROSTO_APAGA_APOS_DESLIGAR_H = 72;
 // O site NÃO apaga o índice de rostos de um álbum (as coleções na
 // Rekognition): regra do dono, 29/11/2026. Reindexar o álbum inteiro custa
