@@ -1,4 +1,4 @@
-import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, hojeEmSaoPaulo, youtubeMaisFrom, sizedDriveThumb, driveSrcset, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
+import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, sizedDriveThumb, driveSrcset, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
 import { faixaDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY } from '../config.js';
@@ -174,15 +174,10 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     ? `<section class="mais-videos" aria-label="Mais vídeos">
         <h2 class="mv-titulo">Mais vídeos</h2>
         <div class="mv-grade">${maisVideos.map((v, i) => `
-          <div class="mv${v.vertical ? ' mv-vertical' : ''}" id="yt-mais-${i}">
+          <div class="mv${v.lista ? ' mv-link' : v.vertical ? ' mv-vertical' : ''}" id="yt-mais-${i}">
             ${v.lista
-              // Playlist: o YouTube não dá miniatura sem a API, então a fachada
-              // é um painel escuro com o play e o rótulo. O player (videoseries)
-              // entra no clique, como nos vídeos.
-              ? `<a class="yt-facade yt-lista" href="https://www.youtube.com/playlist?list=${escape(v.id)}" target="_blank" rel="noopener" data-action="playVideo" data-lista="${escape(v.id)}" data-alvo="yt-mais-${i}" aria-label="Assistir à playlist ${i + 2} de ${escape(event.title)}">
-              <span class="yt-lista-rotulo">Playlist</span>
-              <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
-            </a>`
+              // Playlist: só o link para o YouTube, sem player nem miniatura.
+              ? `<a class="mv-lista" href="https://www.youtube.com/playlist?list=${escape(v.id)}" target="_blank" rel="noopener">${iconPlay()} Ver playlist no YouTube</a>`
               : `<a class="yt-facade" href="https://www.youtube.com/watch?v=${escape(v.id)}" target="_blank" rel="noopener" data-action="playVideo" data-yt="${escape(v.id)}" data-alvo="yt-mais-${i}" aria-label="Assistir ao vídeo ${i + 2} de ${escape(event.title)}">
               <img src="https://i.ytimg.com/vi/${escape(v.id)}/hqdefault.jpg" alt="" loading="lazy" decoding="async" data-onerror="heroImgError">
               <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
@@ -191,6 +186,15 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         </div>
       </section>`
     : '';
+
+  // As tags acima do título: a data e "Com vídeos" por padrão; o dono escolhe
+  // quais e em que ordem (`tagsTopo`, uma por linha; ver tagsTopoFrom).
+  const temVideos = (hasVideos || ytId || maisVideos.length) && !event.comingSoon;
+  const tagsDoTopo = tagsTopoFrom(event.tagsTopo).map(t => {
+    if (t.tipo === 'data') return event.date ? `<span class="date-chip">${escape(formatDateCurta(event.date))}</span>` : '';
+    if (t.tipo === 'videos') return temVideos ? `<span class="video-chip">${iconPlay()} Com vídeos</span>` : '';
+    return `<span class="tag-chip">${escape(t.texto)}</span>`;
+  }).join('\n      ');
 
   const heroHTML = videoHeroHTML && !event.comingSoon
     ? videoHeroHTML
@@ -347,8 +351,10 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .mv-vertical{aspect-ratio:9/16;max-width:280px}
     .mv .yt-facade,.mv iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
     .mv img{width:100%;height:100%;object-fit:cover;display:block}
-    .yt-lista{background:linear-gradient(135deg,#1c1c1c,#000)}
-    .yt-lista-rotulo{position:absolute;left:.75rem;bottom:.625rem;font-size:.8125rem;font-weight:500;color:#fff;opacity:.85}
+    .mv.mv-link{aspect-ratio:auto;background:none;border-radius:0;overflow:visible}
+    .mv-lista{display:inline-flex;align-items:center;gap:.5rem;font-size:.875rem;font-weight:500;color:var(--text);text-decoration:none;padding:.75rem 1rem;min-height:44px;border:1px solid var(--border,rgba(128,128,128,.4));border-radius:10px}
+    .mv-lista:hover,.mv-lista:focus-visible{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .mv-lista svg{width:12px;height:12px}
     .hero-video .yt-facade,.hero-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
     .hero-video img{width:100%;height:100%;max-height:none;object-fit:cover;cursor:pointer}
     .yt-play{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;transition:background .18s,transform .18s;backdrop-filter:blur(4px)}
@@ -382,6 +388,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     /* content */
     main{max-width:680px;margin:0 auto;padding:2.25rem 1.5rem 2.5rem}
     .meta{margin-bottom:.75rem;display:flex;align-items:center;gap:.5rem 1rem;flex-wrap:wrap}
+    .tag-chip{font-size:.8125rem;font-weight:500;letter-spacing:0;white-space:nowrap;color:var(--text-muted)}
     .date-chip{font-size:.8125rem;font-weight:400;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text-dim)}
     .video-chip{display:inline-flex;align-items:center;gap:.375rem;font-size:.8125rem;font-weight:500;letter-spacing:0;color:var(--text-muted)}
     .video-chip svg{width:10px;height:10px}
@@ -606,8 +613,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
 
   <main>
     <div class="meta">
-      ${event.date ? `<span class="date-chip">${escape(formatDateCurta(event.date))}</span>` : ''}
-      ${(hasVideos || ytId || maisVideos.length) && !event.comingSoon ? `<span class="video-chip">${iconPlay()} Com vídeos</span>` : ''}
+      ${tagsDoTopo}
     </div>
     <h1>${escape(event.title)}</h1>
     ${event.longDescription ? `<div class="desc">${escape(event.longDescription)}</div>` : ''}
@@ -1023,15 +1029,11 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     // escreve depois de validar o formato.
     function playVideo(el) {
       var id = el.dataset.yt;
-      var lista = el.dataset.lista;
       // A capa troca o #yt-hero; os demais vídeos (#209), a própria caixa.
       var hero = document.getElementById(el.dataset.alvo || 'yt-hero');
-      var ehLista = !!lista && /^(PL|UU|FL|OL)[A-Za-z0-9_-]{10,60}$/.test(lista);
-      if (!hero || !(ehLista || /^[A-Za-z0-9_-]{11}$/.test(id || ''))) return;
+      if (!hero || !/^[A-Za-z0-9_-]{11}$/.test(id || '')) return;
       var f = document.createElement('iframe');
-      f.src = ehLista
-        ? 'https://www.youtube-nocookie.com/embed/videoseries?list=' + lista + '&autoplay=1&rel=0&playsinline=1'
-        : 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
+      f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1';
       f.title = el.getAttribute('aria-label') || 'Vídeo';
       f.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
       f.allowFullscreen = true;
