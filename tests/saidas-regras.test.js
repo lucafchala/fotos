@@ -15,7 +15,7 @@
 //    de um álbum DEPOIS do prazo (busca desligada: o dono tem horas para
 //    religar sem perder o índice).
 import { describe, it, expect } from 'vitest';
-import { registraSaida, listaSaidas, desfazUmaSaida, geracaoDoIndice, marcaIndiceParaApagar, indiceSeraApagadoEm, apagaIndicesVencidos } from '../src/saidas.js';
+import { registraSaida, listaSaidas, desfazUmaSaida, geracaoDoIndice, marcaIndiceParaApagar, indiceSeraApagadoEm, apagaIndicesVencidos, apagaIndiceDoAlbum } from '../src/saidas.js';
 import { ROSTO_APAGA_APOS_DESLIGAR_H } from '../src/config.js';
 
 const SLUG = 'album';
@@ -220,6 +220,26 @@ describe('o fim do índice de um álbum', () => {
     expect(await apagaIndicesVencidos({ FOTOS }, CRED, 1, { fetch: a.fetch })).toEqual({ apagados: 0, falhas: 0, semChave: 0, retidos: 1 });
     expect(a.chamadas).toEqual([]);
     expect(FOTOS.m.has(chave(ID(1)))).toBe(true);
+    expect(FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(true);
+  });
+
+  it('liberado: a AWS fora conta como falha e deixa tudo marcado; coleção que não existe é sucesso', async () => {
+    const FOTOS = kv();
+    await marcaIndiceParaApagar({ FOTOS }, SLUG, 'excluido', 0);
+    const fora = /** @type {any} */ (async () => new Response(JSON.stringify({ __type: 'InternalServerError', message: 'fora' }), { status: 500, headers: { 'Content-Type': 'application/x-amz-json-1.1' } }));
+    expect(await apagaIndicesVencidos({ FOTOS }, CRED, 1, { fetch: fora, podeApagar: true })).toEqual({ apagados: 0, falhas: 1, semChave: 0, retidos: 0 });
+    expect(FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(true);
+    const sumiu = /** @type {any} */ (async () => new Response(JSON.stringify({ __type: 'ResourceNotFoundException', message: 'não existe' }), { status: 400, headers: { 'Content-Type': 'application/x-amz-json-1.1' } }));
+    expect(await apagaIndicesVencidos({ FOTOS }, CRED, 1, { fetch: sumiu, podeApagar: true })).toEqual({ apagados: 1, falhas: 0, semChave: 0, retidos: 0 });
+    expect(FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(false);
+  });
+
+  it('bloqueado, apagaIndiceDoAlbum devolve false e não toca no KV', async () => {
+    const FOTOS = kv();
+    const a = aws();
+    await marcaIndiceParaApagar({ FOTOS }, SLUG, 'excluido', 0);
+    expect(await apagaIndiceDoAlbum({ FOTOS }, CRED, SLUG, { fetch: a.fetch })).toBe(false);
+    expect(a.chamadas).toEqual([]);
     expect(FOTOS.m.has(`rosto-apagar:${SLUG}`)).toBe(true);
   });
 
