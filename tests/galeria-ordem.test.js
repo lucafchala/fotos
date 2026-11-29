@@ -1,6 +1,7 @@
 // Ordem das subpastas do Drive escolhida pelo dono (`galeriaOrdem`).
 import { describe, it, expect } from 'vitest';
-import { comOrdemDoDono, comOrdemDasSecoes, opcoesBasicasDaLista } from '../src/drive.js';
+import { comOrdemDoDono, comOrdemDasSecoes, opcoesBasicasDaLista, ordemDosAutores } from '../src/drive.js';
+import { chipsProntosHTML } from '../src/ui/galeria.js';
 import { normalizeEventFields } from '../src/index.js';
 import { DEFAULT_EVENT } from '../src/config.js';
 
@@ -56,5 +57,21 @@ describe('comOrdemDasSecoes (galeria de página única)', () => {
   it('o projeto manda a ordem à listagem só no modo de página única', () => {
     expect(opcoesBasicasDaLista({ galeriaOrdem: 'A' }, 30).ordem).toBe('A');
     expect(opcoesBasicasDaLista({ galeriaOrdem: 'A', galeriaCapitulos: true }, 30).ordem).toBe('');
+  });
+});
+
+describe('ordem dos botões de fotógrafo', () => {
+  it('quem está nos créditos segue a ordem das linhas; os de fora vão depois', () => {
+    const autores = ['Mag', 'Luca', 'Visitante'];
+    expect(ordemDosAutores(autores, 'mag = Mag\nluca = Luca')).toEqual([0, 1, 2]);
+    expect(ordemDosAutores(autores, 'luca = Luca\nmag = Mag')).toEqual([1, 0, 2]);
+    expect(ordemDosAutores(['A', 'B'], '')).toEqual([0, 1]);
+  });
+  it('o filtro da página sai na ordem pedida', () => {
+    const fotos = i => ({ fotos: [[`f${i}`, 10, 10, 'a.jpg', 1, i]] });
+    const lista = { secoes: [{ caminho: '', ...fotos(0) }, { caminho: 'x', ...fotos(1) }] };
+    const nomes = html => [...html.matchAll(/data-aut="(\d)"/g)].map(m => m[1]);
+    expect(nomes(chipsProntosHTML(lista, ['Mag', 'Luca']))).toEqual(['0', '1']);
+    expect(nomes(chipsProntosHTML(lista, ['Mag', 'Luca'], [1, 0]))).toEqual(['1', '0']);
   });
 });
