@@ -44,7 +44,7 @@ Worker e a opção estar marcada no projeto.
        "Effect": "Allow",
        "Action": [
          "rekognition:SearchFacesByImage", "rekognition:SearchFaces", "rekognition:IndexFaces", "rekognition:DeleteFaces",
-         "rekognition:ListFaces", "rekognition:CreateCollection", "rekognition:DeleteCollection"
+         "rekognition:ListFaces", "rekognition:CreateCollection"
        ],
        "Resource": "arn:aws:rekognition:sa-east-1:<CONTA>:collection/fotos-*"
      }]
@@ -131,7 +131,7 @@ feito para reduzir o risco:
 - qualquer pessoa sai da busca sozinha, na hora, e as fotos novas também deixam de mostrá-la;
 - a busca nunca dá nome a ninguém, e os textos dizem "pode ser você";
 - foto oculta ou removida sai do índice na próxima execução do indexador;
-- o índice é apagado no fim do álbum.
+- o índice não tem prazo: o site nunca apaga uma coleção (`ROSTO_APAGA_INDICE`, v4.9.2).
 
 **Antes de ligar:**
 
@@ -161,9 +161,9 @@ O indexador processa no máximo `ROSTO_FOTOS_POR_DIA` fotos por dia (UTC) em cad
 ## Desligar e apagar
 
 - **Desligar no site:** desmarque a opção no projeto. Ou, para todos os projetos de uma vez, apague os secrets da AWS no Worker.
-- **O que o site faz sozinho (v3.8.9):** com a opção desmarcada, o indexador para de indexar rostos na execução seguinte (o site diz a ele), e o índice é apagado 72 horas depois, pelo cron diário (`ROSTO_APAGA_APOS_DESLIGAR_H`). Religar e salvar antes disso cancela. **Excluir o projeto** apaga as duas coleções na hora. Para isso o usuário da AWS do Worker precisa da permissão `rekognition:DeleteCollection` (além de `DeleteFaces`, `IndexFaces`, `SearchFaces`, `SearchFacesByImage` e `CreateCollection`); sem ela, o `/api/healthz` acusa "índice de rostos por apagar" todo dia.
+- **O que o site faz sozinho:** com a opção desmarcada, o indexador para de indexar rostos na execução seguinte (o site diz a ele) e a busca deixa de responder. **O índice fica** (v4.9.2, `ROSTO_APAGA_INDICE = false`, regra do dono de 29/11/2026): desligar a busca ou excluir o projeto só grava a marca `rosto-apagar:<slug>`, e o cron diário só conta as vencidas ("retidos", no log), sem chamar a AWS. O usuário da AWS do Worker **não** tem nem deve ter `rekognition:DeleteCollection`. Religar e salvar tira a marca.
 - **Parar o indexador:** apague a variável `ROSTO_SLUGS`.
-- **Apagar o índice e quem saiu à mão** (AWS CloudShell, na região de São Paulo):
+- **Apagar o índice e quem saiu à mão** — só por decisão do dono, que é quem roda (AWS CloudShell, na região de São Paulo):
 
   ```bash
   aws rekognition delete-collection --collection-id fotos-entrenos2026 --region sa-east-1

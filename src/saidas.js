@@ -19,7 +19,7 @@
 // rostos recortados do álbum tira os outros da busca. O teto do dia
 // (ROSTO_SAIR_POR_DIA) limita o estrago; a lista com "desfazer" o conserta.
 import { apagaColecoes, desfazSaida } from './rosto.js';
-import { ROSTO_APAGA_APOS_DESLIGAR_H } from './config.js';
+import { ROSTO_APAGA_APOS_DESLIGAR_H, ROSTO_APAGA_INDICE } from './config.js';
 
 const FACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -146,25 +146,33 @@ async function apagaPrefixo(env, prefix) {
  * @param {{ FOTOS: any }} env
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
- * @param {{ fetch?: typeof fetch }} [opcoes]
+ * @param {{ fetch?: typeof fetch, podeApagar?: boolean }} [opcoes] `podeApagar`
+ *   só nos testes; no site vale ROSTO_APAGA_INDICE.
+ * @returns {Promise<boolean>} false: apagar está bloqueado, e nada mudou (nem
+ *   na AWS, nem no KV: a lista de quem saiu fica junto com o índice).
  */
 export async function apagaIndiceDoAlbum(env, cred, slug, opcoes = {}) {
+  if (!(opcoes.podeApagar ?? ROSTO_APAGA_INDICE)) return false;
   await apagaColecoes(cred, slug, opcoes);
   await apagaPrefixo(env, prefixoDasSaidas(slug));
   for (const k of [`rosto-sair:${slug}`, `rosto-geracao:${slug}`, `rosto-novas:${slug}`, `rosto-apagar:${slug}`]) await env.FOTOS.delete(k);
+  return true;
 }
 
 /**
  * O cron: apaga os índices marcados cujo prazo venceu. Nunca lança; o que
  * falhou fica marcado para a próxima passada, e volta na lista de falhas.
+ * Com ROSTO_APAGA_INDICE = false nada é apagado: os vencidos só são contados
+ * em `retidos` (não é falha, e não chega à AWS).
  * @param {{ FOTOS: any }} env
  * @param {import('./aws.js').CredAws | null} cred
  * @param {number} [agora]
- * @param {{ fetch?: typeof fetch }} [opcoes]
- * @returns {Promise<{ apagados: number, falhas: number, semChave: number }>}
+ * @param {{ fetch?: typeof fetch, podeApagar?: boolean }} [opcoes]
+ * @returns {Promise<{ apagados: number, falhas: number, semChave: number, retidos: number }>}
  */
 export async function apagaIndicesVencidos(env, cred, agora = Date.now(), opcoes = {}) {
-  let apagados = 0, falhas = 0, semChave = 0;
+  let apagados = 0, falhas = 0, semChave = 0, retidos = 0;
+  const podeApagar = opcoes.podeApagar ?? ROSTO_APAGA_INDICE;
   /** @type {string[]} */
   const nomes = [];
   try {
@@ -177,21 +185,22 @@ export async function apagaIndicesVencidos(env, cred, agora = Date.now(), opcoes
     } while (cursor);
   } catch (e) {
     console.error('rosto: não listou os índices a apagar', e);
-    return { apagados, falhas: 1, semChave };
+    return { apagados, falhas: 1, semChave, retidos };
   }
   for (const nome of nomes) {
     const slug = nome.slice('rosto-apagar:'.length);
     try {
       const j = JSON.parse((await env.FOTOS.get(nome)) || 'null');
       if (!j || !(Number(j.quando) <= agora)) continue;
+      if (!podeApagar) { retidos++; continue; }
       // Sem as chaves da AWS não há como apagar: fica marcado (e contado).
       if (!cred) { semChave++; continue; }
-      await apagaIndiceDoAlbum(env, cred, slug, opcoes);
+      await apagaIndiceDoAlbum(env, cred, slug, { ...opcoes, podeApagar });
       apagados++;
     } catch (e) {
       falhas++;
       console.error('rosto: não apagou um índice marcado', e);
     }
   }
-  return { apagados, falhas, semChave };
+  return { apagados, falhas, semChave, retidos };
 }

@@ -35,8 +35,9 @@ responsável legal pelo menor retratado.
 >    d) busca pelo rosto no álbum do evento: meu rosto nas fotos públicas do
 >    álbum vira um código numérico (dado biométrico, art. 11 da LGPD),
 >    guardado na Amazon Rekognition (região de São Paulo), para que cada
->    pessoa ache as próprias fotos enviando uma selfie. O código não traz nome
->    e é apagado quando o álbum é excluído ou a busca é desligada.
+>    pessoa ache as próprias fotos enviando uma selfie. O código não traz nome,
+>    não é usado para outra finalidade e não tem prazo para ser apagado; posso
+>    sair da busca a qualquer momento, e então o meu rosto sai do índice.
 >
 > **2. Finalidades NÃO autorizadas por este termo**
 > Venda ou licenciamento comercial da imagem a terceiros, e uso publicitário de
@@ -105,8 +106,9 @@ responsável legal pelo menor retratado.
 > fotos públicas do álbum vira um código numérico (**dado biométrico**, dado
 > pessoal sensível, art. 11 da LGPD), guardado na Amazon Rekognition (região de
 > São Paulo), para que cada pessoa ache as próprias fotos enviando uma selfie.
-> O código não traz nome, não é usado para nenhuma outra finalidade e é apagado
-> quando o álbum é excluído ou a busca é desligada. Sem esta marcação, o rosto
+> O código não traz nome, não é usado para nenhuma outra finalidade e não tem
+> prazo para ser apagado; o responsável pode tirar o(a) menor da busca a
+> qualquer momento, e então o rosto dele(a) sai do índice. Sem esta marcação, o rosto
 > do(a) menor não deve estar na busca.
 >
 > **2. NÃO autorizado por este termo**

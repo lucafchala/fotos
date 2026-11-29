@@ -1911,7 +1911,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         const quandoBR = function(t) { return new Date(t).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
         if (r.apagaEm) {
           const fim = document.createElement('div');
-          fim.textContent = 'Busca desligada: o índice de rostos deste álbum será apagado em ' + quandoBR(r.apagaEm) + '. Religar a busca e salvar cancela.';
+          fim.textContent = r.apagaBloqueado
+            ? 'Busca desligada: o índice de rostos deste álbum fica guardado (o site não apaga índices). Religar a busca e salvar tira a marca.'
+            : 'Busca desligada: o índice de rostos deste álbum será apagado em ' + quandoBR(r.apagaEm) + '. Religar a busca e salvar cancela.';
           caixa.appendChild(fim);
         }
         // Erros do indexador com a mensagem inteira (R1): o log do Actions é
