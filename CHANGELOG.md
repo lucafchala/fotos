@@ -18,6 +18,15 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [6.0.6] — ainda não publicada
+
+Correção (texto): no pedido de remoção, na página do evento e na galeria, o
+botão de enviar fica desligado até a verificação de segurança terminar, e nada
+dizia por quê. Agora uma linha abaixo do formulário diz "O envio libera assim
+que a verificação de segurança terminar. Leva alguns segundos." e some quando
+o botão liga. Se a verificação falhar na página do evento, a linha diz o que
+fazer. Revisão de UI/UX de 30/11/2026.
+
 ## [6.0.1] — ainda não publicada
 
 Correção (acessibilidade): o formulário **Solicitar remoção de foto** da
