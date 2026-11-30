@@ -18,6 +18,29 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [5.2.6] — ainda não publicada
+
+Correção: a rota das fotos (`/f/`) confere se a foto ainda está na listagem
+do álbum, e as fotos que sumem do Drive passam a ser conferidas até o fim.
+
+- **`/f/` e foto apagada.** Antes, uma foto apagada do Drive sem ser ocultada
+  seguia saindo pelo endereço já compartilhado (a cópia no R2 era renovada a
+  cada pedido). Agora a rota confere o id contra a lista durável da galeria
+  (D1, uma consulta por `slug`, sem chamar o Drive; o "está na lista" fica 60 s
+  na memória do isolate). Fora da lista = o mesmo 404 de rota inexistente.
+  Projeto sem lista durável ainda (ou sem D1, ou D1 fora) não bloqueia: sem a
+  lista não há como saber, e derrubar a galeria seria pior. Ficam de fora as
+  "Fotos de capa" escolhidas pelo dono e o indexador.
+- **Sumidas em fila.** Antes, mais de 10 fotos sumidas numa releitura = nenhuma
+  conferida, e como a lista durável avançava, nunca mais. Agora toda foto que
+  some entra numa fila (D1, migração `0006`, tabela `galeria_sumidas_pendentes`)
+  e é conferida em lotes de até 10 por passada: pela releitura que viu o
+  sumiço e pelo cron de 5 em 5 minutos. "Indefinida" (o Drive não respondeu)
+  é tentada de novo a cada hora, até 8 vezes, e depois registra no healthz.
+  Confirmada a saída do álbum (apagada ou movida), as miniaturas `w/` saem do
+  R2; foto movida deixa o original `o/` onde está. Nada na Rekognition muda.
+- A migração `0006` é aplicada pelo deploy (`scripts/d1-migrate.mjs`).
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas

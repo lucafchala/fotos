@@ -16,6 +16,7 @@ import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta, ehVideo, liveDe, temVideo, achaArquivo } from '../src/drive.js';
 import { saveEvents } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
+import { d1Sqlite } from './helpers/d1.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const RAIZ = 'MIDIA_PASTA_0001';
@@ -304,6 +305,7 @@ describe('vídeo e a detecção de sumiços', () => {
     const anterior = JSON.parse(JSON.stringify(nova));
     anterior.secoes[0].fotos.push(['VIDEO_C_00001', 1920, 1080, 'passeio.mp4', 9000000, 0, 0, 75]);
     fetch.mockClear();
+    env.CONSENT_DB = d1Sqlite(); // a fila de conferência (v5.2.6) é durável: precisa do D1
     await detectaSumidas(env, { evento: { slug: 'midia', title: 'Mídia' }, capitulo: '', maxChamadas: 40 }, anterior, nova);
     const consultados = fetch.mock.calls.map(c => String(typeof c[0] === 'string' ? c[0] : c[0].url));
     expect(consultados.some(u => u.includes('VIDEO_C_00001'))).toBe(true);

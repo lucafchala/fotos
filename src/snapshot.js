@@ -9,7 +9,7 @@
 // Custo de subrequisição (conta do plano gratuito, src/config.js): cada
 // operação no D1 conta como uma. Ler = 1; gravar = 1; marcar como conferida = 1.
 
-import { GALERIA_SNAPSHOT_CONFERE_S } from './config.js';
+import { FOTO_ALBUM_MEM_S, GALERIA_SNAPSHOT_CONFERE_S } from './config.js';
 
 /** @typedef {{ CONSENT_DB?: D1Database }} EnvSnapshot */
 
@@ -145,5 +145,53 @@ export async function apagaSnapshotsDoProjeto(env, slug) {
     await env.CONSENT_DB.prepare('DELETE FROM galeria_snapshot WHERE slug = ?').bind(slug).run();
   } catch (e) {
     console.error('galeria: apagar a foto da lista falhou', e);
+  }
+}
+
+/** Fotos já confirmadas no álbum, por isolate: `slug/id` → vale até (ms). */
+const noAlbumMem = new Map();
+const NO_ALBUM_MEM_MAX = 4000;
+
+/** Esquece a memória do isolate (testes). */
+export function limpaMemoDoAlbum() { noAlbumMem.clear(); }
+
+/**
+ * A foto está na listagem durável do álbum? (v5.2.6; a rota /f/ pergunta antes
+ * de servir.) Uma consulta pela coluna `slug` (indexada) que procura o id,
+ * entre aspas, no JSON de cada pasta do projeto: não chama o Drive, não traz o
+ * JSON (volta só um 0/1 por pasta) e uma pasta é uma linha. As linhas de
+ * capítulos (`c:…`) guardam só a lista de pastas, não fotos.
+ *
+ * `true` = está; `false` = o projeto TEM foto durável e a foto não está nela
+ * (apagada ou movida no Drive); `null` = não dá para dizer (sem D1, sem foto
+ * durável do projeto ainda, ou D1 falhou): quem chama NÃO bloqueia. Falhar
+ * aberto só nesses casos é de propósito: sem a lista não há como saber, e
+ * derrubar a galeria inteira por isso seria pior que servir uma foto apagada
+ * até a próxima leitura.
+ * Só o "está" é lembrado (FOTO_ALBUM_MEM_S): foto nova que entrou no Drive e
+ * ainda não foi lida volta a ser consultada a cada pedido, então aparece assim
+ * que a lista for relida.
+ * @param {EnvSnapshot} env
+ * @param {string} slug
+ * @param {string} id
+ * @returns {Promise<boolean | null>}
+ */
+export async function fotoNoSnapshot(env, slug, id) {
+  if (!env.CONSENT_DB || !slug || !id) return null;
+  const k = `${slug}/${id}`;
+  const ate = noAlbumMem.get(k);
+  if (ate && ate > Date.now()) return true;
+  try {
+    const r = await env.CONSENT_DB.prepare("SELECT instr(dados, ?) > 0 AS tem FROM galeria_snapshot WHERE slug = ? AND chave NOT LIKE 'c:%'")
+      .bind(`"${id}"`, slug).all();
+    const linhas = r && Array.isArray(r.results) ? r.results : [];
+    if (!linhas.length) return null;
+    if (!linhas.some(l => Number(l.tem) === 1)) return false;
+    if (noAlbumMem.size >= NO_ALBUM_MEM_MAX) noAlbumMem.clear();
+    noAlbumMem.set(k, Date.now() + FOTO_ALBUM_MEM_S * 1000);
+    return true;
+  } catch (e) {
+    console.error('galeria: conferência da foto na lista durável falhou', e);
+    return null;
   }
 }
