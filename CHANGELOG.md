@@ -30,6 +30,15 @@ falha na leitura de rótulos não cobrar a indexação de novo. O script antigo 
 Worker novo (e o contrário) funcionam juntos durante o deploy. Detalhes em
 `docs/ROSTO.md`.
 
+Também: "Desfazer saída" deixa de apagar o índice de rostos inteiro. O site
+guarda, em cada saída nova, a lista das fotos de onde saíram rostos (só no
+servidor, nunca no navegador); desfazer reindexa só essas fotos, sem subir a
+geração (antes: 5.013 fotos a 300 por dia, cerca de 17 dias de busca
+incompleta). Saída anterior a esta versão não tem a lista: o desfazer não faz
+nada sozinho e o painel pede uma confirmação, com a estimativa de dias, para
+refazer o índice inteiro. Por ser dado de pessoas que saíram, a lista está
+descrita em `docs/ROSTO.md` para revisão no RIPD/ROPA.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas

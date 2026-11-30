@@ -247,14 +247,23 @@ export async function atualizaPorFaces(cred, slug, faces, ocultas, opcoes = {}) 
  * @param {(op: string, corpo: Record<string, unknown>) => Promise<any>} chama
  * @param {string} colecao
  * @param {string} marca FaceId da marca
+ * @param {Set<string>} [fotos] se vier, recebe o ExternalImageId das fotos de
+ *   onde os rostos saíram (v5.2.7): é o que o "desfazer" usa para reindexar só
+ *   elas. Nunca vai para log nem para a resposta de uma rota pública.
  * @returns {Promise<number>} quantos rostos saíram
  */
-export async function apagaParecidosComAMarca(chama, colecao, marca) {
+export async function apagaParecidosComAMarca(chama, colecao, marca, fotos) {
   const r = await chama('SearchFaces', { CollectionId: colecao, FaceId: marca, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR_SAIR });
   const ids = [...new Set((Array.isArray(r.FaceMatches) ? r.FaceMatches : [])
     .filter((/** @type {any} */ m) => m && m.Face && !ehMarcaDeSaida(m.Face))
     .map((/** @type {any} */ m) => m.Face.FaceId)
     .filter((/** @type {unknown} */ id) => typeof id === 'string' && FACE_ID.test(id)))];
+  if (fotos) {
+    for (const m of Array.isArray(r.FaceMatches) ? r.FaceMatches : []) {
+      const ext = m && m.Face && !ehMarcaDeSaida(m.Face) ? m.Face.ExternalImageId : null;
+      if (lerIdExterno(ext)) fotos.add(/** @type {string} */ (ext));
+    }
+  }
   for (let i = 0; i < ids.length; i += 4096) await chama('DeleteFaces', { CollectionId: colecao, FaceIds: ids.slice(i, i + 4096) });
   return ids.length;
 }
@@ -266,11 +275,17 @@ export async function apagaParecidosComAMarca(chama, colecao, marca) {
  * @param {(op: string, corpo: Record<string, unknown>) => Promise<any>} chama
  * @param {string} colecao
  * @param {string[]} marcas FaceIds
+ * @param {Map<string, Set<string>>} [porMarca] se vier, recebe, por marca, as
+ *   fotos de onde saíram rostos (o site as junta à lista da saída)
  * @returns {Promise<number>}
  */
-export async function limpaRostosDeQuemSaiu(chama, colecao, marcas) {
+export async function limpaRostosDeQuemSaiu(chama, colecao, marcas, porMarca) {
   let n = 0;
-  for (const m of marcas) n += await apagaParecidosComAMarca(chama, colecao, m);
+  for (const m of marcas) {
+    const fotos = porMarca ? new Set(porMarca.get(m) || []) : undefined;
+    n += await apagaParecidosComAMarca(chama, colecao, m, fotos);
+    if (porMarca && fotos && fotos.size) porMarca.set(m, fotos);
+  }
   return n;
 }
 
@@ -281,7 +296,7 @@ export async function limpaRostosDeQuemSaiu(chama, colecao, marcas) {
  * @param {string} slug
  * @param {string} imagem base64
  * @param {{ fetch?: typeof fetch }} [opcoes]
- * @returns {Promise<{ tipo: 'ok', removidas: number, marca: string, repetida: boolean } | { tipo: 'sem-rosto' }>}
+ * @returns {Promise<{ tipo: 'ok', removidas: number, marca: string, repetida: boolean, fotos: string[] } | { tipo: 'sem-rosto' }>}
  */
 export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
   const c = colecoes(slug);
@@ -318,14 +333,15 @@ export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
     if (!face || typeof face.FaceId !== 'string') return { tipo: 'sem-rosto' };
     marca = face.FaceId;
   }
-  const removidas = await apagaParecidosComAMarca(chama, c.principal, marca);
-  return { tipo: 'ok', removidas, marca, repetida: !!jaTem };
+  const fotos = new Set();
+  const removidas = await apagaParecidosComAMarca(chama, c.principal, marca, fotos);
+  return { tipo: 'ok', removidas, marca, repetida: !!jaTem, fotos: [...fotos] };
 }
 
 /**
  * O dono desfaz uma saída (alguém tirou outra pessoa da busca): apaga a marca.
- * Os rostos que a saída apagou voltam quando o indexador refizer o índice
- * (quem chama pede isso: ver `pedeReindexacao`).
+ * Os rostos que a saída apagou voltam quando o indexador reindexar as fotos
+ * onde eles estavam (quem chama as marca: ver `desfazUmaSaida`).
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
  * @param {string} marca FaceId

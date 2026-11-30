@@ -278,7 +278,10 @@ const idDaVista = k => k.slice(k.lastIndexOf(':') + 1);
  * @param {{ FOTOS: any, CONSENT_DB?: any }} env
  * @param {string} slug
  * @param {unknown} corpo o que o cliente mandou
- * @param {{ pedida: number, agora?: Date }} o `pedida`: rosto-geracao do dono
+ * @param {{ pedida: number, agora?: Date, pendentes?: Set<string> }} o `pedida`:
+ *   rosto-geracao do dono; `pendentes`: as fotos que o dono mandou reindexar
+ *   (rosto-reindexar), que não podem estar em `vistas` enquanto não forem
+ *   reindexadas (v5.2.7)
  * @returns {Promise<EstadoDoIndexador>} o que foi gravado
  */
 export async function mesclaEstadoDoIndexador(env, slug, corpo, o) {
@@ -317,7 +320,9 @@ export async function mesclaEstadoDoIndexador(env, slug, corpo, o) {
   const d = une(guardado.descritas, cli.descritas, resta);
   for (const k of [...v.conjunto]) if (esquecidas.has(k) || esquecidas.has(idDaVista(k))) v.conjunto.delete(k);
   for (const id of [...d.conjunto]) if (esquecidas.has(id)) d.conjunto.delete(id);
-  const novas = new Set([...v.entraram.map(idDaVista), ...d.entraram]);
+  // Fotos na fila de reindexação (um "desfazer saída"): não estão vistas.
+  if (o.pendentes) for (const k of o.pendentes) v.conjunto.delete(k);
+  const novas = new Set([...v.entraram.filter(k => v.conjunto.has(k)).map(idDaVista), ...d.entraram]);
 
   return gravaEstadoDoIndexador(env, slug, {
     vistas: [...v.conjunto], descritas: [...d.conjunto], qualidade, geracao,

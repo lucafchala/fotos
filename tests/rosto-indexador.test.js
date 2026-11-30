@@ -335,7 +335,7 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, vistas: 2, descritas: 1 });
     const lido = await (await pede(`/api/busca/estado?slug=${SLUG}`, { token: TOKEN })).json();
-    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: hojeEmSaoPaulo(), hoje: hojeEmSaoPaulo(), noDia: 2, quentes: [], quentesLarguras: '', origem: 'guardado', geracaoPedida: 0, rosto: false });
+    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: hojeEmSaoPaulo(), hoje: hojeEmSaoPaulo(), noDia: 2, reindexar: [], quentes: [], quentesLarguras: '', origem: 'guardado', geracaoPedida: 0, rosto: false });
   });
 
   it('sem estado guardado, monta do que o banco da busca já sabe — a troca não reprocessa o álbum', async () => {

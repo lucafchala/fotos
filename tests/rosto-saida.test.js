@@ -12,10 +12,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken } from '../src/index.js';
 import { buscaPorRosto, atualizaPorFaces, sairDaBusca, colecoes, apagaColecoes, MARCA_SAIU } from '../src/rosto.js';
-import { apagaIndicesVencidos, listaSaidas, marcaIndiceParaApagar } from '../src/saidas.js';
+import { apagaIndicesVencidos, listaSaidas, marcaIndiceParaApagar, registraSaida, juntaFotosDaSaida, fotosParaReindexar, tiraDaFilaDeReindexar } from '../src/saidas.js';
 import { inscreve } from '../src/aviso.js';
 import { saveEvents } from '../src/utils.js';
-import { ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_LIMIAR_SAIR, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_APOS_DESLIGAR_H, AVISO_INSCRICAO_TTL_S } from '../src/config.js';
+import { ROSTO_SAIDA_FOTOS_MAX, ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_LIMIAR_SAIR, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_APOS_DESLIGAR_H, AVISO_INSCRICAO_TTL_S } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { rekognitionFalsa } from './helpers/rekognition.js';
 
@@ -136,6 +136,8 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
   let fotos;
   /** @type {string[]} */
   let log;
+  /** @type {any[]} o que o indexador gravou no estado, em ordem */
+  let posts = [];
 
   // A assinatura de cada foto na página (8 caracteres por foto, num campo só).
   const assinatura = (/** @type {string} */ id) => `S${id.slice(-4)}xyz`;
@@ -147,6 +149,7 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
 
   beforeEach(() => {
     log = [];
+    posts = [];
     pedidosDeFoto = [];
     fotoHttp = 200;
     vi.spyOn(console, 'log').mockImplementation((...a) => { log.push(a.map(String).join(' ')); });
@@ -166,7 +169,7 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
       const url = new URL(typeof input === 'string' ? input : input.url);
       if (url.origin === SITE) {
         if (url.pathname === '/api/busca/estado') {
-          if (init.method === 'POST') { estado = { ...estado, ...JSON.parse(init.body), origem: 'guardado' }; return Response.json({ ok: true }); }
+          if (init.method === 'POST') { const corpo = JSON.parse(init.body); posts.push(corpo); estado = { ...estado, ...corpo, origem: 'guardado' }; return Response.json({ ok: true }); }
           return Response.json(estado);
         }
         if (url.pathname === '/api/busca/indexar') return Response.json({ ok: true, marcadas: 0, escondidas: 0 });
@@ -285,6 +288,46 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
     estado = { ...estado, geracaoPedida: 1 };
     await indexa();
     expect(noIndice('ana')).toEqual([`${CAP}:${F(1)}`]);
+  });
+
+  it('fila de reindexação (v5.2.7): só as fotos da fila perdem os rostos e são indexadas de novo, sem refazer o índice, e o site é avisado', async () => {
+    await indexa();
+    const indexadas = aws.ops('IndexFaces').length;
+    const apagadas = aws.ops('DeleteFaces').length;
+    estado = { ...estado, reindexar: [`${CAP}:${F(1)}`] };
+    posts = [];
+    await indexa();
+    // Uma foto reindexada (a F2 não é tocada) e os rostos de uma foto apagados.
+    expect(aws.ops('IndexFaces').length).toBe(indexadas + 1);
+    expect(aws.ops('DeleteFaces').length).toBe(apagadas + 1);
+    expect(noIndice('ana')).toEqual([`${CAP}:${F(1)}`]);
+    expect(noIndice('bia')).toEqual([`${CAP}:${F(1)}`, `${CAP}:${F(2)}`]);
+    expect(posts.some(p => (p.reindexado || []).includes(`${CAP}:${F(1)}`))).toBe(true);
+    expect(estado.geracao).toBe(0);
+    // O log continua só com contagens.
+    expect(log.join('\n')).toContain('1 fotos na fila para reindexar');
+    expect(log.join('\n')).not.toContain('FOTO_');
+  });
+
+  it('a fila vai na frente do teto do dia, e foto da fila que já saiu do álbum sai da fila sem indexar nada', async () => {
+    vi.stubEnv('ROSTO_MAX_DIA', '1');
+    await indexa();
+    estado = { ...estado, dia: '', noDia: 0, reindexar: [`${CAP}:${F(2)}`, `${CAP}:${F(9)}`] };
+    posts = [];
+    await indexa();
+    expect(noIndice('bia')).toEqual([`${CAP}:${F(1)}`, `${CAP}:${F(2)}`]);
+    const reindexados = posts.flatMap(p => p.reindexado || []);
+    expect(reindexados).toEqual(expect.arrayContaining([`${CAP}:${F(2)}`, `${CAP}:${F(9)}`]));
+  });
+
+  it('o indexador diz ao site de quais fotos apagou rostos de quem saiu (limpas), para a lista da saída crescer', async () => {
+    await indexa();
+    const r = /** @type {any} */ (await sai('A'));
+    fotos = [F(1), F(2), F(3)];
+    posts = [];
+    await indexa();
+    const limpas = posts.map(p => p.limpas).filter(l => l && Object.keys(l).length);
+    expect(limpas).toEqual([{ [r.marca]: [`${CAP}:${F(3)}`] }]);
   });
 
   it('a marca não é tratada como foto que saiu do álbum', async () => {
@@ -426,9 +469,13 @@ describe('2 e 3. as rotas', () => {
     expect(await res.json()).toEqual({ ok: true, removidas: 2 });
     expect(marcas()).toHaveLength(1);
     const lista = await listaSaidas(env, SLUG);
-    expect(lista).toEqual([{ id: marcas()[0].id, em: expect.any(Number), removidas: 2 }]);
-    // O que o KV guarda de uma saída: a data e a contagem. Nenhum ID de foto.
-    expect(JSON.stringify([...env.FOTOS.m.entries()].filter(([k]) => k.startsWith('rosto-saiu:')))).not.toContain('FOTO_');
+    expect(lista).toEqual([{ id: marcas()[0].id, em: expect.any(Number), removidas: 2, fotos: 2 }]);
+    // Desde a 5.2.7 o KV guarda a lista das fotos da saída (só para o desfazer
+    // reindexar essas), mas ela NUNCA sai do site: nem no painel do dono.
+    expect(JSON.stringify([...env.FOTOS.m.entries()].filter(([k]) => k.startsWith('rosto-saiu:')))).toContain('FOTO_');
+    const painel = await (await dono(`/api/rosto/saidas?slug=${SLUG}`)).text();
+    expect(painel).not.toContain('FOTO_');
+    expect(JSON.parse(painel).saidas).toEqual([{ id: marcas()[0].id, em: expect.any(Number), removidas: 2, fotos: 2 }]);
     const busca = await (await publico('A', '203.0.113.9', '/api/rosto/buscar')).json();
     expect(busca).toMatchObject({ ok: true, saiu: true, resultados: [] });
     // A coleção antiga não é consultada por quem saiu pela marca nova.
@@ -445,18 +492,62 @@ describe('2 e 3. as rotas', () => {
     expect(lista.tetoDoDia).toBe(ROSTO_SAIR_POR_DIA);
   });
 
-  it('desfazer: a marca sai, a anotação some, o indexador recebe o pedido de refazer o índice, e a pessoa volta a buscar', async () => {
+  const estadoDoIndexador = async () => (await worker.fetch(new Request(`${SITE}/api/busca/estado?slug=${SLUG}`, { headers: { 'X-Rosto-Indexador': 't'.repeat(40) } }), env, ctx)).json();
+
+  it('desfazer (v5.2.7): a marca sai, a anotação some e SÓ as fotos da saída vão para a fila do indexador; a geração do índice não sobe', async () => {
     await publico('A');
     const id = marcas()[0].id;
     const res = await dono('/api/rosto/desfazer', { method: 'POST', body: JSON.stringify({ slug: SLUG, id }) });
     expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, fotos: 2, reindexaTudo: false });
     expect(marcas()).toHaveLength(0);
     expect(await listaSaidas(env, SLUG)).toEqual([]);
-    const estado = await (await worker.fetch(new Request(`${SITE}/api/busca/estado?slug=${SLUG}`, { headers: { 'X-Rosto-Indexador': 't'.repeat(40) } }), env, ctx)).json();
-    expect(estado).toMatchObject({ geracaoPedida: 1, rosto: true });
+    const estado = await estadoDoIndexador();
+    expect(estado).toMatchObject({ geracaoPedida: 0, rosto: true });
+    expect(estado.reindexar.sort()).toEqual([`cap:${F(1)}`, `cap:${F(2)}`]);
+    expect(env.FOTOS.m.has(`rosto-geracao:${SLUG}`)).toBe(false);
     expect((await (await publico('A', '203.0.113.9', '/api/rosto/buscar')).json()).saiu).toBe(false);
     // De novo: já não existe.
     expect((await dono('/api/rosto/desfazer', { method: 'POST', body: JSON.stringify({ slug: SLUG, id }) })).status).toBe(404);
+  });
+
+  it('as fotos da fila não contam como vistas até o indexador dizer que reindexou (reindexado); aí saem da fila', async () => {
+    await publico('A');
+    await dono('/api/rosto/desfazer', { method: 'POST', body: JSON.stringify({ slug: SLUG, id: marcas()[0].id }) });
+    const manda = (/** @type {any} */ corpo) => worker.fetch(new Request(`${SITE}/api/busca/estado`, { method: 'POST', headers: { 'X-Rosto-Indexador': 't'.repeat(40), 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: SLUG, ...corpo }) }), env, ctx);
+    // O cliente (ou um antigo) devolve as duas como vistas: o site não aceita.
+    await manda({ vistas: [`cap:${F(1)}`, `cap:${F(2)}`, `cap:${F(3)}`] });
+    let estado = await estadoDoIndexador();
+    expect(estado.vistas).toEqual([`cap:${F(3)}`]);
+    expect(estado.reindexar).toHaveLength(2);
+    // Reindexou uma: sai da fila e passa a contar.
+    await manda({ vistas: [`cap:${F(1)}`], reindexado: [`cap:${F(1)}`] });
+    estado = await estadoDoIndexador();
+    expect(estado.reindexar).toEqual([`cap:${F(2)}`]);
+    expect(estado.vistas.sort()).toEqual([`cap:${F(1)}`, `cap:${F(3)}`]);
+    await manda({ vistas: [], reindexado: [`cap:${F(2)}`] });
+    expect(env.FOTOS.m.has(`rosto-reindexar:${SLUG}`)).toBe(false);
+  });
+
+  it('saída anterior à 5.2.7 (sem lista): desfazer NÃO muda nada e responde sem-lista com a estimativa; só com reindexarTudo refaz o índice inteiro', async () => {
+    await publico('A');
+    const id = marcas()[0].id;
+    const chave = `rosto-saiu:${SLUG}:${id}`;
+    const antes = env.FOTOS.m.get(chave);
+    env.FOTOS.m.set(chave, { v: '1', m: { t: antes.m.t, n: antes.m.n } });
+    expect(await listaSaidas(env, SLUG)).toEqual([{ id, em: antes.m.t, removidas: 2, fotos: null }]);
+    const res = await dono('/api/rosto/desfazer', { method: 'POST', body: JSON.stringify({ slug: SLUG, id }) });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ ok: false, erro: 'sem-lista', dias: expect.any(Number) });
+    expect(marcas()).toHaveLength(1);
+    expect(env.FOTOS.m.has(chave)).toBe(true);
+    expect(env.FOTOS.m.has(`rosto-geracao:${SLUG}`)).toBe(false);
+    expect((await estadoDoIndexador()).geracaoPedida).toBe(0);
+    expect((await (await dono(`/api/rosto/saidas?slug=${SLUG}`)).json()).diasRefazerTudo).toBeGreaterThanOrEqual(1);
+    const ok = await dono('/api/rosto/desfazer', { method: 'POST', body: JSON.stringify({ slug: SLUG, id, reindexarTudo: true }) });
+    expect(await ok.json()).toEqual({ ok: true, fotos: 0, reindexaTudo: true });
+    expect(marcas()).toHaveLength(0);
+    expect((await estadoDoIndexador()).geracaoPedida).toBe(1);
   });
 
   it('desfazer não apaga um rosto qualquer do índice: só o que está na lista de saídas deste álbum', async () => {
@@ -550,5 +641,66 @@ describe('2 e 3. as rotas', () => {
     const [chave] = [...env.FOTOS.m.keys()].filter(k => k.startsWith('aviso:sub:'));
     expect(env.FOTOS.m.get(chave).ttl).toBe(AVISO_INSCRICAO_TTL_S);
     expect(AVISO_INSCRICAO_TTL_S).toBeGreaterThanOrEqual(365 * 86400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('4. a lista de fotos da saída (v5.2.7)', () => {
+  const MARCA = '11111111-aaaa-bbbb-cccc-111111111111';
+  const fotosDe = (/** @type {number} */ n, de = 0) => Array.from({ length: n }, (_, i) => `cap:FOTO_${String(de + i).padStart(8, '0')}`);
+  /** @type {any} */ let env;
+  beforeEach(() => { env = { FOTOS: kv() }; });
+  const chave = `rosto-saiu:${SLUG}:${MARCA}`;
+
+  it('a mesma pessoa de novo soma rostos e fotos e mantém a primeira data; ids inválidos não entram', async () => {
+    await registraSaida(env, SLUG, MARCA, 2, 1000, [...fotosDe(2), 'lixo', '../x']);
+    await registraSaida(env, SLUG, MARCA, 1, 2000, fotosDe(2, 1));
+    expect(JSON.parse(env.FOTOS.m.get(chave).v)).toEqual({ v: 2, fotos: fotosDe(3) });
+    expect(env.FOTOS.m.get(chave).m).toEqual({ t: 1000, n: 3, f: 3 });
+  });
+
+  it('se a anterior não tinha lista, a nova também fica sem: lista parcial engana', async () => {
+    env.FOTOS.m.set(chave, { v: '1', m: { t: 1, n: 2 } });
+    await registraSaida(env, SLUG, MARCA, 1, 2000, fotosDe(2));
+    expect(env.FOTOS.m.get(chave)).toMatchObject({ v: '1', m: { t: 1, n: 3 } });
+  });
+
+  it('lista acima do teto vira "sem lista" (o desfazer volta a pedir confirmação)', async () => {
+    await registraSaida(env, SLUG, MARCA, 1, 1000, fotosDe(ROSTO_SAIDA_FOTOS_MAX + 1));
+    expect(env.FOTOS.m.get(chave)).toMatchObject({ v: '1', m: { t: 1000, n: 1 } });
+  });
+
+  it('juntaFotosDaSaida: o indexador soma as fotos novas; saída sem lista ou inexistente é ignorada; passou do teto, perde a lista', async () => {
+    await registraSaida(env, SLUG, MARCA, 1, 1000, fotosDe(2));
+    await juntaFotosDaSaida(env, SLUG, { [MARCA]: fotosDe(2, 1), 'lixo': fotosDe(1), '22222222-aaaa-bbbb-cccc-222222222222': fotosDe(1) });
+    expect(JSON.parse(env.FOTOS.m.get(chave).v).fotos).toEqual(fotosDe(3));
+    await juntaFotosDaSaida(env, SLUG, { [MARCA]: fotosDe(3) });
+    expect(env.FOTOS.m.get(chave).m.f).toBe(3);
+    await juntaFotosDaSaida(env, SLUG, { [MARCA]: fotosDe(ROSTO_SAIDA_FOTOS_MAX, 100) });
+    expect(env.FOTOS.m.get(chave)).toMatchObject({ v: '1', m: { t: 1000, n: 1 } });
+    await juntaFotosDaSaida(env, SLUG, { [MARCA]: fotosDe(2) });
+    expect(env.FOTOS.m.get(chave).v).toBe('1');
+    await juntaFotosDaSaida(env, SLUG, null);
+  });
+
+  it('a fila de reindexação: lê, tira as feitas, apaga a chave quando esvazia', async () => {
+    expect(await fotosParaReindexar(env, SLUG)).toEqual([]);
+    env.FOTOS.m.set(`rosto-reindexar:${SLUG}`, { v: 'não é json' });
+    expect(await fotosParaReindexar(env, SLUG)).toEqual([]);
+    env.FOTOS.m.set(`rosto-reindexar:${SLUG}`, { v: JSON.stringify(fotosDe(3)) });
+    await tiraDaFilaDeReindexar(env, SLUG, []);
+    await tiraDaFilaDeReindexar(env, SLUG, fotosDe(1));
+    expect(await fotosParaReindexar(env, SLUG)).toEqual(fotosDe(3).slice(1));
+    await tiraDaFilaDeReindexar(env, SLUG, fotosDe(3));
+    expect(env.FOTOS.m.has(`rosto-reindexar:${SLUG}`)).toBe(false);
+  });
+
+  it('o valor da saída com lista inválida (JSON quebrado ou v diferente) conta como sem lista', async () => {
+    env.FOTOS.m.set(chave, { v: '{quebrado', m: { t: 1, n: 1 } });
+    await registraSaida(env, SLUG, MARCA, 1, 2000, fotosDe(1));
+    expect(env.FOTOS.m.get(chave).v).toBe('1');
+    env.FOTOS.m.set(chave, { v: JSON.stringify({ v: 9, fotos: fotosDe(1) }), m: { t: 1, n: 1 } });
+    await registraSaida(env, SLUG, MARCA, 1, 2000, fotosDe(1));
+    expect(env.FOTOS.m.get(chave).v).toBe('1');
   });
 });

@@ -1953,18 +1953,20 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         ul.style.cssText = 'padding-left:1.1rem;margin:0';
         r.saidas.forEach(function(sd) {
           const li = document.createElement('li');
-          li.textContent = quandoBR(sd.em) + ' — ' + sd.removidas + (sd.removidas === 1 ? ' rosto apagado ' : ' rostos apagados ');
+          li.textContent = quandoBR(sd.em) + ' — ' + sd.removidas + (sd.removidas === 1 ? ' rosto apagado ' : ' rostos apagados ')
+            + (sd.fotos === null ? '(sem a lista das fotos: saída anterior à 5.2.7) ' : '(' + sd.fotos + (sd.fotos === 1 ? ' foto' : ' fotos') + ') ');
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'btn-sm';
           b.textContent = 'Desfazer';
           b.dataset.onclick = 'desfazSaida';
           b.dataset.id = sd.id;
+          if (sd.fotos === null) b.dataset.dias = String(r.diasRefazerTudo || 1);
           li.appendChild(b);
           ul.appendChild(li);
         });
         const aviso = document.createElement('div');
-        aviso.textContent = 'Desfazer é para quando alguém tirou OUTRA pessoa da busca. A pessoa volta a ser achada depois que o indexador refizer o índice do álbum inteiro (uma indexação paga por foto; ver docs/ROSTO.md). Limite de ' + r.tetoDoDia + ' saídas por dia no site.';
+        aviso.textContent = 'Desfazer é para quando alguém tirou OUTRA pessoa da busca. A pessoa volta a ser achada quando o indexador reindexar só as fotos dela (as da lista, sem refazer o índice). Saída sem a lista das fotos só desfaz com uma confirmação que refaz o índice inteiro, o que leva dias (ver docs/ROSTO.md). Limite de ' + r.tetoDoDia + ' saídas por dia no site.';
         caixa.appendChild(ul);
         caixa.appendChild(aviso);
       } catch (err) {
@@ -1977,12 +1979,17 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     async function desfazSaida(btn) {
       const ev = events.find(x => x.id === editingId);
       if (!ev) return;
-      const ok = await confirmDialog({ title: 'Desfazer saída da busca', message: 'A pessoa volta a aparecer na busca pelo rosto, e o indexador refaz o índice do álbum inteiro (custa uma indexação por foto). Use só quando alguém tirou outra pessoa da busca.', confirmLabel: 'Desfazer', danger: true });
+      // Saída sem a lista das fotos (anterior à 5.2.7): só refaz o índice
+      // inteiro, e isso só com esta confirmação, que diz quanto tempo leva.
+      const semLista = !!btn.dataset.dias;
+      const ok = await confirmDialog(semLista
+        ? { title: 'Refazer o índice inteiro?', message: 'Esta saída é anterior ao registro das fotos: não dá para reindexar só as dela. Desfazer apaga todos os rostos do índice e indexa o álbum de novo, no teto do dia, o que leva cerca de ' + btn.dataset.dias + ' dias, com a busca incompleta nesse tempo (e uma indexação paga por foto). Se não for urgente, deixe como está.', confirmLabel: 'Refazer o índice inteiro', danger: true }
+        : { title: 'Desfazer saída da busca', message: 'A pessoa volta a aparecer na busca pelo rosto: o indexador reindexa só as fotos onde ela estava, na próxima execução. Use só quando alguém tirou outra pessoa da busca.', confirmLabel: 'Desfazer', danger: true });
       if (!ok) return;
       btn.disabled = true;
       try {
-        await api('POST', '/api/rosto/desfazer', { slug: ev.slug, id: btn.dataset.id });
-        toast('Saída desfeita. O indexador refaz o índice na próxima execução.');
+        await api('POST', '/api/rosto/desfazer', semLista ? { slug: ev.slug, id: btn.dataset.id, reindexarTudo: true } : { slug: ev.slug, id: btn.dataset.id });
+        toast(semLista ? 'Saída desfeita. O indexador refaz o índice inteiro aos poucos.' : 'Saída desfeita. O indexador reindexa as fotos dela na próxima execução.');
         await carregaSaidas(document.getElementById('f-saidas-btn'));
       } catch (err) {
         btn.disabled = false;

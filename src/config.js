@@ -716,6 +716,14 @@ export const ROSTO_QUALIDADE = 'NONE';
 // que o dono pode pedir por um dia (8.000 na primeira indexação), para quem
 // tem o token não marcar o álbum inteiro como "visto" de uma vez.
 export const ROSTO_ESTADO_ADICOES_DIA = 10000;
+// Fotos de uma saída da busca que o site guarda para o "desfazer" (v5.2.7): um
+// álbum de 5.013 fotos cabe inteiro. Passou disso, a lista é cortada e o
+// desfazer volta a precisar de confirmação (ver src/saidas.js).
+export const ROSTO_SAIDA_FOTOS_MAX = 5000;
+// Estimativa, em fotos por dia, de quanto o indexador reindexa em produção
+// (ROSTO_MAX_DIA=300). Só serve para o painel dizer quantos dias leva refazer o
+// índice inteiro, quando uma saída antiga não tem a lista de fotos.
+export const ROSTO_REINDEXA_POR_DIA_ESTIMADO = 300;
 // Busca pelo rosto desligada no painel: o índice (os rostos de todo mundo) é
 // apagado depois deste prazo, não na hora. Religar antes cancela. Um clique
 // errado no painel não pode custar o índice inteiro e a lista de quem saiu; e
