@@ -798,7 +798,7 @@ ${marca ? '' : `<a class="g-btn g-bug" href="/suporte" title="Algo deu errado? F
     <p>${escape(erro.mensagem)}</p>
     ${conserto.passos.length ? `<ol>${conserto.passos.map(p => `<li>${p}</li>`).join('')}</ol>` : ''}
   </section>` : ''}
-  ${listagem && !total ? '<section class="g-vazio"><h2>Ainda não há fotos aqui</h2><p>As fotos deste evento ainda não chegaram. Volte mais tarde: quando entrarem, aparecem nesta página.</p></section>' : ''}
+  ${listagem && !total ? '<section class="g-vazio" aria-labelledby="g-vazio-titulo"><h2 id="g-vazio-titulo">Ainda não há fotos aqui</h2><p>As fotos deste evento ainda não chegaram. Volte mais tarde: quando entrarem, aparecem nesta página.</p></section>' : ''}
   <main id="g-main" aria-label="Fotos"${listagem && listagem.total >= GRADE_RESERVA_MIN ? ' class="g-reserva"' : ''}>${fileiraPronta}</main>
   ${capitulo && listagem ? navCapitulos(base, capitulo, 'fim', marca ? '' : slug) : ''}
   ${marca ? `<footer class="g-fim"><div class="aj-rodape">${botaoDeAjudaHTML(base)}</div><a href="https://fotos.lucafchala.com/suporte">Algo deu errado? Fale com a gente</a></footer>` : ''}

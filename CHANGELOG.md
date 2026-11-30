@@ -28,7 +28,9 @@ chegaram. Volte mais tarde: quando entrarem, aparecem nesta página.", sem a
 cor de erro. Na home, a busca sem resultado dizia "0 projetos encontrados" e,
 logo abaixo, "Nenhum evento encontrado". Agora usa um nome só e aponta a
 saída: "Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar
-filtros”." Revisão de UI/UX de 30/11/2026.
+filtros”." O aviso de "sem fotos" também ganhou nome de região, para quem
+navega por leitor de tela chegar a ele pelos marcos da página. Revisão de
+UI/UX de 30/11/2026.
 
 ## [5.2.1] — ainda não publicada
 

@@ -18,7 +18,7 @@ describe('galeria ou capítulo sem fotos', () => {
   for (const [nome, extra] of [['galeria de página única', {}], ['capítulo do álbum', { capituloNome: 'Festa', capitulo }]]) {
     it(`${nome}: mensagem neutra e em português de gente, não a caixa de erro`, () => {
       const html = galeriaHTML({ event: evento, listagem: VAZIA, listagemBruta: VAZIA, erro: null, nonce: 'NONCE', dono: false, formToken: '', ...extra });
-      expect(html).toContain('<section class="g-vazio"><h2>Ainda não há fotos aqui</h2>');
+      expect(html).toContain('<section class="g-vazio" aria-labelledby="g-vazio-titulo"><h2 id="g-vazio-titulo">Ainda não há fotos aqui</h2>');
       expect(html).not.toContain('<section class="g-erro"');
       expect(html).not.toMatch(/O Drive respondeu|subpastas lidas/);
     });
