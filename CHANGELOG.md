@@ -18,6 +18,18 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [6.0.2] — ainda não publicada
+
+Correção (texto): um capítulo do álbum ainda sem fotos, ou uma galeria com a
+pasta vazia, aparecia na caixa vermelha de erro com texto de técnico ("O
+Drive respondeu, mas não há imagens nesta pasta (nem nas subpastas lidas)").
+Agora diz "Ainda não há fotos aqui. As fotos deste evento ainda não
+chegaram. Volte mais tarde: quando entrarem, aparecem nesta página.", sem a
+cor de erro. Na home, a busca sem resultado dizia "0 projetos encontrados" e,
+logo abaixo, "Nenhum evento encontrado". Agora usa um nome só e aponta a
+saída: "Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar
+filtros”." Revisão de UI/UX de 30/11/2026.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
