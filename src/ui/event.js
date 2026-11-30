@@ -533,7 +533,9 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     /* removal modal */
     .rem-intro{font-size:.875rem;color:var(--text-muted);line-height:1.6;margin-bottom:1.5rem}
     .rem-field{display:flex;flex-direction:column;gap:.45rem;margin-bottom:1.125rem}
-    .rem-field label{font-size:.875rem;font-weight:500;letter-spacing:0;color:var(--text-muted)}
+    .rem-field label,.rem-lbl{font-size:.875rem;font-weight:500;letter-spacing:0;color:var(--text-muted)}
+    .rem-obrig{color:var(--err-text,#c0392b)}
+    .modal-head h2:focus{outline:none}
     .rem-field input[type=text],.rem-field input[type=email],.rem-field input[type=tel],.rem-field input[type=url],.rem-field input[type=number],.rem-field textarea{width:100%;background:var(--bg-card);border:1px solid var(--border-dim);color:var(--text);padding:.75rem .875rem;border-radius:8px;font-size:.875rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
     .rem-field input:focus,.rem-field textarea:focus{border-color:var(--bg-card-border)}
     /* o "outline:none" acima vencia o :focus-visible global: o anel volta, igual ao do site */
@@ -819,9 +821,9 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
 
   <!-- REMOVAL MODAL -->
   <div class="modal-ov" id="rem-modal">
-    <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Solicitar remoção de foto">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="rem-titulo">
       <div class="modal-head">
-        <h2>Solicitar remoção de foto</h2>
+        <h2 id="rem-titulo" tabindex="-1">Solicitar remoção de foto</h2>
         <button class="m-close" data-action="closeRemModal" aria-label="Fechar">
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -831,8 +833,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         <p class="rem-intro">Identificou uma foto que quer remover? Preencha com suas informações de contato — analisaremos o pedido e você receberá uma confirmação por e-mail. <strong style="color:var(--text-muted)">Respondemos em até 15 dias.</strong></p>
 
         <div class="rem-field">
-          <label>Identificar a foto por</label>
-          <div class="radio-group">
+          <span class="rem-lbl" id="rem-method-lbl">Identificar a foto por</span>
+          <div class="radio-group" role="radiogroup" aria-labelledby="rem-method-lbl">
             <label class="radio-opt">
               <input type="radio" name="rem-method" value="number" checked data-onchange="updateRemMethod">
               <span>Número da foto na pasta do Drive</span>
@@ -849,15 +851,15 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         </div>
 
         <div id="rem-number-field" class="rem-field">
-          <label>Número da foto</label>
+          <label for="rem-number">Número da foto</label>
           <input type="number" id="rem-number" min="1" placeholder="Ex: 12">
         </div>
         <div id="rem-url-field" class="rem-field" style="display:none">
-          <label>Link da foto</label>
+          <label for="rem-url">Link da foto</label>
           <input type="url" id="rem-url" placeholder="https://drive.google.com/...">
         </div>
         <div id="rem-upload-field" class="rem-field" style="display:none">
-          <label>Foto</label>
+          <label for="rem-file">Foto</label>
           <!-- Lista explícita, e não image/*: o servidor recusa o que não
                consegue limpar de metadados, e a lista é exatamente o que o
                strip sabe limpar hoje. HEIC entra desde que o strip aprendeu
@@ -867,15 +869,15 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         </div>
 
         <div class="rem-field">
-          <label>E-mail <span style="color:#c0392b">*</span></label>
-          <input type="email" id="rem-email" placeholder="seu@email.com" autocomplete="email">
+          <label for="rem-email">E-mail <span class="rem-obrig" aria-hidden="true">*</span></label>
+          <input type="email" id="rem-email" placeholder="seu@email.com" autocomplete="email" required aria-describedby="rem-error">
         </div>
         <div class="rem-field">
-          <label>Telefone <span style="color:#c0392b">*</span> <span style="color:var(--text-dim);font-size:.65rem">(com DDD)</span></label>
-          <input type="tel" id="rem-phone" placeholder="(11) 99999-9999" autocomplete="tel">
+          <label for="rem-phone">Telefone <span class="rem-obrig" aria-hidden="true">*</span> <span style="color:var(--text-dim);font-size:.65rem">(com DDD)</span></label>
+          <input type="tel" id="rem-phone" placeholder="(11) 99999-9999" autocomplete="tel" required aria-describedby="rem-error">
         </div>
         <div class="rem-field">
-          <label>Motivo <span style="color:var(--text-dim)">(opcional)</span></label>
+          <label for="rem-message">Motivo <span style="color:var(--text-dim)">(opcional)</span></label>
           <textarea id="rem-message" placeholder="Descreva o motivo do pedido…"></textarea>
         </div>
 
@@ -889,17 +891,17 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         </div>
         ${honeypotFieldHTML()}
         <div id="rem-turnstile" style="margin-top:1rem"></div>
-        <div id="rem-error" class="form-error" style="display:none"></div>
+        <div id="rem-error" class="form-error" role="alert" style="display:none"></div>
         <div class="rem-sheet-foot">
           <button class="btn-rem-cancel" data-action="closeRemModal">Cancelar</button>
           <button class="btn-rem-submit" id="rem-submit" data-action="submitRemoval" disabled>Enviar solicitação</button>
         </div>
       </div>
 
-      <div id="rem-success" class="rem-success" style="display:none">
+      <div id="rem-success" class="rem-success" tabindex="-1" style="display:none">
         <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" display="block" style="margin:0 auto"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
         Solicitação enviada!<br>
-        <span style="font-size:.8rem;color:var(--ok-text-muted)">Analisaremos o pedido em breve.</span>
+        <span style="font-size:.8rem;color:var(--ok-text-muted)">Respondemos em até 15 dias, no e-mail que você informou.</span>
       </div>
     </div>
   </div>
@@ -1061,7 +1063,9 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
       // Modal-scrim clicks: only when the click lands on the scrim itself
       // (not the sheet) — the check the old per-modal ovClick() helpers did.
       if (t.id === 'modal') { closeModal(); return; }
-      if (t.id === 'rem-modal') { closeRemModal(); return; }
+      // Tocar fora do formulário de remoção só fecha se nada foi digitado:
+      // no celular o toque fora é acidental e apagaria um formulário longo.
+      if (t.id === 'rem-modal') { if (!remTemDados()) closeRemModal(); return; }
       if (t.id === 'soon-modal') { closeSoonModal(); return; }
       if (t.id === 'lightbox') { closeLightbox(); return; }
       if (t.id === 'lb-img' && !lbZoomed && lbForaDaFoto(t, e.clientX, e.clientY)) { closeLightbox(); return; }
@@ -1956,12 +1960,12 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     function remError(msg, fieldId) {
       const box = document.getElementById('rem-error');
       if (box) { box.textContent = msg; box.style.display = ''; }
-      if (fieldId) { const f = document.getElementById(fieldId); if (f) { f.classList.add('bad'); f.focus(); } }
+      if (fieldId) { const f = document.getElementById(fieldId); if (f) { f.classList.add('bad'); f.setAttribute('aria-invalid', 'true'); f.focus(); } }
     }
     function clearRemError() {
       const box = document.getElementById('rem-error');
       if (box) { box.textContent = ''; box.style.display = 'none'; }
-      ['rem-number','rem-url','rem-email','rem-phone'].forEach(function(id){ const f=document.getElementById(id); if(f) f.classList.remove('bad'); });
+      ['rem-number','rem-url','rem-email','rem-phone'].forEach(function(id){ const f=document.getElementById(id); if(f) { f.classList.remove('bad'); f.removeAttribute('aria-invalid'); } });
     }
     function openRemModal() {
       lastFocused = document.activeElement;
@@ -1975,6 +1979,10 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
       document.getElementById('rem-modal').classList.add('open');
       document.body.style.overflow = 'hidden';
       updateStickyCta();
+      // O foco entra no diálogo (no título), senão o Tab segue pela página de
+      // trás e o leitor de tela não anuncia o formulário.
+      const tit = document.getElementById('rem-titulo');
+      if (tit) tit.focus();
       setTimeout(() => comTurnstile(() => {
         // No Turnstile (blocked by an ad-blocker / privacy extension): this form
         // requires server-side verification, so warn the visitor and keep submit
@@ -1990,6 +1998,11 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
           });
         }
       }), 80);
+    }
+    function remTemDados() {
+      if (document.getElementById('rem-success').style.display === 'block') return false;
+      return ['rem-number','rem-url','rem-email','rem-phone','rem-message'].some(function(id){ const f=document.getElementById(id); return f && f.value.trim() !== ''; })
+        || !!((document.getElementById('rem-file') || {}).files || []).length;
     }
     function closeRemModal() {
       document.getElementById('rem-modal').classList.remove('open');
@@ -2074,7 +2087,11 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         });
         if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || 'Erro ao enviar.'); }
         document.getElementById('rem-form').style.display = 'none';
-        document.getElementById('rem-success').style.display = 'block';
+        const ok = document.getElementById('rem-success');
+        ok.style.display = 'block';
+        // O botão que tinha o foco sumiu com o formulário: o foco vai para a
+        // confirmação, que o leitor de tela lê.
+        ok.focus();
         remTsToken = '';
         if (remWidgetId !== null && typeof turnstile !== 'undefined') { turnstile.reset(remWidgetId); }
       } catch(err) {

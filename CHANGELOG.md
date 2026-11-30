@@ -133,6 +133,17 @@ indexá-las de novo. Nenhum deles existe mais:
 A foto **oculta** no painel continua saindo do índice na execução seguinte,
 até com uma página do álbum sem a lista. RIPD, ROPA e política de retenção
 atualizados. `tests/rosto-indice-nunca-apaga.test.js` reprova cada caminho.
+## [6.0.1] — ainda não publicada
+
+Correção (acessibilidade): o formulário **Solicitar remoção de foto** da
+página do evento agora funciona com teclado e leitor de tela. Ao abrir, o
+foco entra no diálogo (antes o Tab seguia pela página de trás). Cada campo
+tem rótulo ligado (o leitor de tela lia só o exemplo cinza), o erro é
+anunciado e marca o campo, e a confirmação recebe o foco e diz o prazo:
+"Respondemos em até 15 dias, no e-mail que você informou". Tocar fora do
+formulário não o fecha mais quando há algo digitado: no celular, esse toque
+quase sempre é sem querer e apagava tudo. O asterisco de obrigatório segue o
+tema claro ou escuro. Revisão de UI/UX de 30/11/2026.
 
 ## [5.2.1] — ainda não publicada
 ## [5.2.8] — ainda não publicada
