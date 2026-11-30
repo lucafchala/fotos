@@ -11,7 +11,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { degradedHealth, resetDegraded } from '../src/utils.js';
+import { degradedHealth, resetDegraded, hashPassword } from '../src/utils.js';
 
 const TOKEN = 'a'.repeat(64);
 const PEDIDO = {
@@ -107,21 +107,23 @@ describe('resolver pedido de remoção', () => {
 
 describe('troca de senha com o KV recusando a gravação', () => {
   it('responde 503 dizendo que a senha antiga continua valendo, e não derruba sessões', async () => {
+    // A troca pede a senha atual (v5.2.3): o hash guardado é o dela, de verdade.
+    const antigo = await hashPassword('senha atual de teste 2026');
     const kv = fakeKV({
       [`admin_session:${TOKEN}`]: JSON.stringify({ createdAt: Date.now() }),
       'admin_session:outra': JSON.stringify({ createdAt: Date.now() }),
-      admin_password: 'hash-antigo',
+      admin_password: antigo,
     });
     const apagadas = /** @type {string[]} */ ([]);
     kv.put = async () => { throw new Error('KV PUT failed: 429 Too Many Requests'); };
     kv.delete = async (/** @type {string} */ k) => { apagadas.push(k); };
 
-    const res = await chama({ FOTOS: kv }, '/api/settings/password', 'PUT', { password: 'uma frase longa de teste 2026' });
+    const res = await chama({ FOTOS: kv }, '/api/settings/password', 'PUT', { atual: 'senha atual de teste 2026', password: 'uma frase longa de teste 2026' });
     const corpo = await res.json();
 
     expect(res.status).toBe(503);
     expect(corpo.error).toMatch(/senha antiga continua valendo/);
-    expect(kv._store.get('admin_password')).toBe('hash-antigo');
+    expect(kv._store.get('admin_password')).toBe(antigo);
     expect(apagadas, 'sem senha nova, derrubar sessões só deslogaria o dono').toEqual([]);
     expect(degradedHealth().map(p => p.label).join()).toMatch(/KV/);
   });

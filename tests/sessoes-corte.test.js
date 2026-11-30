@@ -19,8 +19,12 @@ import { createHash } from 'node:crypto';
 import worker, { handleChangePassword, handleRevokeOtherSessions } from '../src/index.js';
 import {
   verifySession, encerraOutrasSessoes, degradedHealth, resetDegraded,
-  CORTE_DE_SESSOES_KEY, SESSION_TTL_SECS, clientFingerprint,
+  CORTE_DE_SESSOES_KEY, SESSION_TTL_SECS, clientFingerprint, hashPassword,
 } from '../src/utils.js';
+
+// A troca de senha pede a atual (v5.2.3): o KV de cada teste ganha o hash dela.
+const SENHA_ATUAL = 'senha atual de teste 2026';
+const HASH_ATUAL = await hashPassword(SENHA_ATUAL);
 
 const DONO = 'a'.repeat(64);      // quem pede o corte
 const LADRAO = 'b'.repeat(64);    // um aparelho que o dono quer fora
@@ -316,11 +320,11 @@ describe('POST /api/sessions/revoke-others', () => {
 // ---------------------------------------------------------------------------
 describe('troca de senha e o marcador', () => {
   const trocar = (/** @type {ReturnType<typeof kv>} */ FOTOS, token = DONO) => handleChangePassword(
-    pedido(token, '/api/settings/password', {
+    (FOTOS._store.set('admin_password', HASH_ATUAL), pedido(token, '/api/settings/password', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: 'uma frase longa de teste 2026' }),
-    }),
+      body: JSON.stringify({ atual: SENHA_ATUAL, password: 'uma frase longa de teste 2026' }),
+    })),
     /** @type {any} */ ({ FOTOS }),
     /** @type {any} */ ({ waitUntil() {} }),
   );

@@ -1071,6 +1071,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <h3>Trocar a senha do painel</h3>
           <p class="bloco-desc">Mínimo de ${PASSWORD_MIN_LENGTH} caracteres. Use três tipos de caractere (minúscula, maiúscula, número, símbolo) — ou uma frase com 20+ caracteres, que dispensa a mistura.</p>
           <div class="field" style="margin-top:1rem">
+            <label for="cur-pass">Senha atual</label>
+            <input type="password" id="cur-pass" placeholder="••••••••" autocomplete="current-password">
+          </div>
+          <div class="field">
             <label for="new-pass">Nova senha</label>
             <input type="password" id="new-pass" placeholder="••••••••" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}">
           </div>
@@ -3892,8 +3896,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
 
     // ---- Change password ----
     async function changePassword() {
+      const p0 = document.getElementById('cur-pass').value;
       const p1 = document.getElementById('new-pass').value;
       const p2 = document.getElementById('new-pass2').value;
+      if (!p0) return toast('Digite a senha atual.', 'err');
       if (!p1) return toast('Digite a nova senha.', 'err');
       if (p1 !== p2) return toast('As senhas não coincidem.', 'err');
       // Interpola PASSWORD_MIN_LENGTH (security.js) para não divergir do mínimo
@@ -3908,7 +3914,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       });
       if (!ok) return;
       try {
-        await api('PUT', '/api/settings/password', { password: p1 });
+        await api('PUT', '/api/settings/password', { atual: p0, password: p1 });
+        document.getElementById('cur-pass').value = '';
         document.getElementById('new-pass').value = '';
         document.getElementById('new-pass2').value = '';
         toast('Senha alterada com sucesso!', 'ok');

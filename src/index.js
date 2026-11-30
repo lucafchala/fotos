@@ -1299,6 +1299,18 @@ function paginaDeAviso(conteudo) {
 // Login
 // ---------------------------------------------------------------------------
 /**
+ * Os limites de tentativa de senha do painel, por IP: o de rajada (10 em
+ * 10 min) e o diário (60). Valem para o login e para a troca de senha (v5.2.3):
+ * quem tem só o cookie não ganha ali um segundo jeito de testar senhas.
+ * @param {Env} env
+ * @param {string} ip
+ */
+async function tentativaDeSenhaPermitida(env, ip) {
+  if (!await checkRateLimit(env, ip, 'login', 10, 600)) return false;
+  return checkRateLimit(env, ip, 'login-day', 60, 86400);
+}
+
+/**
  * @param {Request} request
  * @param {Env} env
  * @param {ExecutionContext} ctx
@@ -1312,15 +1324,9 @@ export async function handleLogin(request, env, ctx) {
   // quando deixa passar, então rodar os dois sempre gastaria o orçamento
   // diário dez vezes mais rápido a cada rajada — um IP compartilhado (NAT
   // de escola/operadora) trancaria o painel por 24h com um minuto de tráfego.
-  const burstOk = await checkRateLimit(env, ip, 'login', 10, 600);
-  if (!burstOk) {
-    // Sem noteFailedLogin aqui: tentativa já barrada pelo limite não conta
-    // de novo como falha (o alerta já saiu, ou sairá, pelas que passaram).
-    return redirect('/dashboard?error=1');
-  }
-  if (!await checkRateLimit(env, ip, 'login-day', 60, 86400)) {
-    return redirect('/dashboard?error=1');
-  }
+  // Sem noteFailedLogin aqui: tentativa já barrada pelo limite não conta
+  // de novo como falha (o alerta já saiu, ou sairá, pelas que passaram).
+  if (!await tentativaDeSenhaPermitida(env, ip)) return redirect('/dashboard?error=1');
 
   let body;
   try {
@@ -2594,6 +2600,27 @@ export async function handleChangePassword(request, env, ctx) {
 
   const body = await readJsonBody(request);
   if (!body) return jsonErr('JSON inválido.', 400);
+
+  // A senha ATUAL (v5.2.3; OWASP ASVS 5.0, V6.2.3). Sem ela, um cookie de
+  // sessão roubado (válido por até 24 h) bastava para trocar a senha, e a
+  // troca derruba as outras sessões: o ladrão ficava com o painel e o dono,
+  // fora dele. Os mesmos limites e o mesmo alerta de força bruta do login.
+  const atual = typeof body.atual === 'string' ? body.atual : '';
+  if (!atual) return jsonErr('Digite a senha atual.', 400);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!await tentativaDeSenhaPermitida(env, ip)) return jsonErr('Muitas tentativas. Espere alguns minutos e tente de novo.', 429);
+  let stored;
+  try {
+    stored = await getAdminHash(env);
+  } catch (e) {
+    noteKvFailure('leitura', e, 'troca de senha do painel');
+    return jsonErr('A senha não foi trocada: o banco de dados do site não respondeu. A senha antiga continua valendo — tente de novo em alguns minutos.', 503);
+  }
+  if (!stored || !await verifyPassword(atual, stored)) {
+    ctx?.waitUntil(noteFailedLogin(env, request, ip).catch(() => {}));
+    // 403, não 401: o painel trata 401 como "sessão vencida" e manda ao login.
+    return jsonErr('A senha atual não confere.', 403);
+  }
 
   const { password } = body;
   // O painel dá acesso a dados pessoais (consentimento, pedidos de remoção

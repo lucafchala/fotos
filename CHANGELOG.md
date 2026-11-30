@@ -18,7 +18,21 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
-## [5.2.1] — ainda não publicada
+## [5.2.3] — ainda não publicada
+
+Correção (segurança): trocar a senha do painel pede a senha **atual**. Antes,
+`PUT /api/settings/password` só conferia a sessão. Com um cookie roubado
+(válido por até 24 h), bastava mandar a senha nova, e a troca derruba as
+outras sessões: quem ficava fora do painel era o dono. Agora o painel tem o
+campo "Senha atual". O servidor responde 400 sem ela e 403 com ela errada (não
+401, que o painel lê como sessão vencida). A tentativa errada conta para o
+alerta de força bruta do login e para os mesmos limites por IP (10 em 10 min,
+60 por dia), agora numa função só, `tentativaDeSenhaPermitida`, usada pelos
+dois caminhos. OWASP ASVS 5.0, V6.2.3. Achado da revisão máxima de 29/11/2026.
+O número pula a 5.2.2, que é a do PR do teto do corpo (#362). Se este entrar
+antes, vira 5.2.2.
+
+## [5.2.1]
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
 de "Créditos por pasta" (antes, a ordem em que as pastas apareciam no Drive).

@@ -3,7 +3,7 @@ import {
   checkRateLimit, ipParaLimite, getEvents, saveEvents, getCategories, DEFAULT_CATEGORIES, getAgenda,
   MAX_CATEGORIES, MAX_CATEGORY_LEN,
   degradedHealth, resetDegraded, noteDegraded,
-  bumpCounter, readCounter, readCounters, deleteCounters,
+  bumpCounter, readCounter, readCounters, deleteCounters, hashPassword,
 } from '../src/utils.js';
 import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';
@@ -644,6 +644,7 @@ describe('troca de senha quando a varredura de sessões falha', () => {
 
   function kvComDeleteQuebrado() {
     const kv = fakeKV({
+      admin_password: HASH_ATUAL,
       [`admin_session:${TOKEN}`]: JSON.stringify({ createdAt: Date.now() }),
       'admin_session:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc': JSON.stringify({ createdAt: Date.now() }),
     });
@@ -655,16 +656,22 @@ describe('troca de senha quando a varredura de sessões falha', () => {
     return new Request('https://fotos.lucafchala.com/api/settings/password', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Cookie: `__Host-session=${TOKEN}` },
-      body: JSON.stringify({ password: 'uma frase longa de teste 2026' }),
+      body: JSON.stringify({ atual: 'senha atual de teste 2026', password: 'uma frase longa de teste 2026' }),
     });
   }
+
+  let HASH_ATUAL = '';
+  beforeEach(async () => { HASH_ATUAL ||= await hashPassword('senha atual de teste 2026'); });
 
   it('registra a degradação em vez de só logar', async () => {
     const { handleChangePassword } = await import('../src/index.js');
     const { degradedHealth: lidos, resetDegraded: limpa } = await import('../src/utils.js');
     limpa();
 
-    const res = await handleChangePassword(pedido(), { FOTOS: kvComDeleteQuebrado() });
+    // Com os Durable Objects: a troca de senha passa pelo limite de tentativas
+    // do login (v5.2.3), e sem o DO o limite falha aberto e conta uma degradação
+    // a mais — a deste teste é a das sessões.
+    const res = await handleChangePassword(pedido(), withDurableObjects({ FOTOS: kvComDeleteQuebrado() }));
 
     // A senha nova vale: a troca em si deu certo e não é desfeita.
     expect(res.status).toBe(200);

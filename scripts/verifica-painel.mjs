@@ -827,6 +827,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         const ajustes = await varreFoco(page, '#tab-settings', '#agenda-texto');
         registra(ajustes.semAnel.length === 0 && ajustes.paradas > 15, `${rotulo}: no Tab, toda parada de Ajustes mostra o contorno de foco, sem corte (${ajustes.paradas} paradas)`, ajustes.semAnel);
       }
+      // A troca pede a senha atual (v5.2.3).
+      await page.fill('#cur-pass', SENHA_DE_TESTE);
       await page.fill('#new-pass', SENHA_NOVA);
       await page.fill('#new-pass2', SENHA_NOVA);
       await aciona(page.locator('[data-onclick="changePassword"]'), toque);
