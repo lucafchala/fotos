@@ -39,7 +39,7 @@ import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, url
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
 const GALERIA_PASSE_SECS = 12 * 60 * 60;
 import { ehPrevia, fetchDaPrevia } from './previa.js';
-import { apagaSnapshotsDoProjeto } from './snapshot.js';
+import { apagaSnapshotsDoProjeto, galeriasVaziasNoSnapshot } from './snapshot.js';
 import { opcoesDaLista, listaApagadas, apagaApagadasDoProjeto } from './sumiram.js';
 import { listaPedidos, lePedido, gravaPedido, regravaPedido, migraLegado, podaResolvidos } from './pedidos.js';
 import {
@@ -557,7 +557,7 @@ const worker = {
     ctx.waitUntil(apagaIndicesVencidos(env, credAws(env)).then(r => {
       if (r.retidos) console.log(`rosto: ${r.retidos} índice(s) marcados para apagar ficam guardados (ROSTO_APAGA_INDICE = false)`);
       if (r.falhas || r.semChave) noteDegraded('índice de rostos por apagar', `${r.falhas} com falha na AWS, ${r.semChave} sem as chaves da AWS no Worker; a próxima passada diária tenta de novo`);
-    }));
+    }).catch(e => noteDegraded('índice de rostos por apagar falhou', '', e)));
     // A faxina das cópias de fotos ocultas no R2 (v3.8.8): ver a função.
     ctx.waitUntil(faxinaDasOcultasNoR2(env).catch(e => noteDegraded('faxina das fotos ocultas no R2 falhou', '', e)));
   },
@@ -802,9 +802,10 @@ async function handleGallery(env, nonce) {
  * galeria de cada álbum indexável do domínio principal. UMA lista para o
  * sitemap e para o IndexNow (urlsDoIndexNow) — o que um anuncia, o outro avisa.
  * @param {Evento[]} events
+ * @param {Set<string>} [vazias] slugs das galerias vazias (galeriasVaziasDoSnapshot): saem do sitemap, como já saem do índice de imagens
  * @returns {{ loc: string, lastmod: string }[]}
  */
-function paginasDoSitemap(events) {
+function paginasDoSitemap(events, vazias = new Set()) {
   // accessType 'private'/'family' são gate de auto-declaração (não confidencial
   // — SECURITY.md), mas o próprio gate existe para restringir a
   // membro/participante, e um sitemap público é a forma mais barata de um
@@ -825,10 +826,28 @@ function paginasDoSitemap(events) {
   // (handleSitemapGaleria), para este aqui nunca chamar o Drive.
   // Álbum com domínio próprio (entrenos2026.com) fica de fora: o sitemap dele
   // é anunciado no robots.txt do domínio, com os endereços de lá.
-  for (const e of events.filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL)) {
+  for (const e of events.filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL && !vazias.has(x.slug))) {
     paginas.push({ loc: `${SITE_URL}/galeria/${e.slug}`, lastmod: lastmodOf(e) });
   }
   return paginas;
+}
+
+/**
+ * Os slugs das galerias indexáveis que a foto durável (D1) mostra vazias: a
+ * página delas é `noindex` e o sitemap de imagens dá 404, então não entram nos
+ * sitemaps. Uma consulta ao D1, nenhuma chamada ao Drive. Galeria por
+ * capítulos fica de fora (a raiz não guarda fotos; cada capítulo decide).
+ * @param {Env} env
+ * @param {Evento[]} events
+ */
+async function galeriasVaziasDoSnapshot(env, events) {
+  /** @type {{ slug: string, pasta: string }[]} */
+  const galerias = [];
+  for (const e of events) {
+    const pasta = !e.galeriaCapitulos && galeriaIndexavel(e) ? pastaDoDrive(e.driveUrl) : null;
+    if (pasta) galerias.push({ slug: e.slug, pasta: pasta.id });
+  }
+  return galeriasVaziasNoSnapshot(env, galerias);
 }
 
 /**
@@ -837,7 +856,8 @@ function paginasDoSitemap(events) {
 async function handleSitemap(env) {
   // loc e lastmod escapados: um `&` solto (via restore de backup) torna o XML
   // malformado e o Google descarta o sitemap inteiro.
-  const urls = paginasDoSitemap(await getEvents(env))
+  const events = await getEvents(env);
+  const urls = paginasDoSitemap(events, await galeriasVaziasDoSnapshot(env, events))
     .map(p => `  <url><loc>${escape(p.loc)}</loc>${p.lastmod ? `<lastmod>${escape(p.lastmod)}</lastmod>` : ''}</url>`);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
   return new Response(xml, {
@@ -858,7 +878,7 @@ async function handleSitemap(env) {
  * @returns {Promise<string[] | null>}
  */
 export async function urlsDoIndexNow(env, events) {
-  const urls = paginasDoSitemap(events).map(p => p.loc);
+  const urls = paginasDoSitemap(events, await galeriasVaziasDoSnapshot(env, events)).map(p => p.loc);
   for (const e of events.filter(galeriaIndexavel)) {
     if (origemDoAlbum(e.slug) !== SITE_URL) urls.push(enderecoDoAlbum(e.slug));
     if (!e.galeriaCapitulos) continue;
@@ -897,7 +917,9 @@ const SITEMAP_IMAGENS_POR_URL = 1000;
  */
 async function handleSitemapGalerias(env) {
   // Sem os álbuns de domínio próprio (ver handleSitemap).
-  const events = (await getEvents(env)).filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL);
+  const todos = await getEvents(env);
+  const vazias = await galeriasVaziasDoSnapshot(env, todos);
+  const events = todos.filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL && !vazias.has(x.slug));
   /** @type {string[]} */
   const itens = [];
   const entrada = (/** @type {string} */ loc, /** @type {Evento} */ e) => {

@@ -28,6 +28,7 @@
 // assinatura, só larguras de uma lista fechada (cache finito por foto) e só
 // imagem como resposta.
 import { r2TemEspaco } from './r2-limite.js';
+import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS } from './config.js';
 import { idDriveValido } from './drive.js';
 import { assinaCurta, confereCurta } from './security.js';
 
@@ -246,7 +247,7 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
   const origem = `https://lh3.googleusercontent.com/d/${alvo.id}=w${alvo.w}${alvo.jpeg ? '' : '-rw'}`;
   let r;
   try {
-    r = await f(origem, guarda ? { cf: { cacheEverything: true, cacheTtl: FOTO_CACHE_S } } : {});
+    r = await f(origem, { signal: AbortSignal.timeout(PRAZO_FOTO_GOOGLE_MS), ...(guarda ? { cf: { cacheEverything: true, cacheTtl: FOTO_CACHE_S } } : {}) });
   } catch {
     return new Response('Foto indisponível agora.', { status: 502, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
@@ -455,7 +456,7 @@ export async function copiaOriginalParaR2(env, id, url, headers, tamanho, tipo, 
   // O teto do bucket (src/r2-limite.js): cheio, o original segue no Google.
   if (!(await r2TemEspaco(env, tamanho))) return false;
   try {
-    const r = await f(url, { headers });
+    const r = await f(url, { headers, signal: AbortSignal.timeout(PRAZO_COPIA_ORIGINAL_MS) });
     if (!r.ok || !r.body) return false;
     await env.FOTOS_R2.put(`o/${id}`, r.body, { httpMetadata: { contentType: tipo } });
     return true;

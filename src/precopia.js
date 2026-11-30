@@ -31,7 +31,7 @@
 import { alvoDaGaleria, listaPasta, pastaInstagram, politicaDoInstagram, planoPago, normalizaOcultas, urlOriginal, erroDaApi, idDriveValido, DriveError } from './drive.js';
 import { opcoesDaLista } from './sumiram.js';
 import { R2_ORIGINAL_MAX } from './foto-rota.js';
-import { GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO } from './config.js';
+import { GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO, PRAZO_COPIA_ORIGINAL_MS } from './config.js';
 import { usoAtualizado, gravaUsoDoR2, limiteDoR2 } from './r2-limite.js';
 
 export const PRECOPIA_POR_VEZ = 30;
@@ -106,7 +106,7 @@ async function copiaUm(env, arq, f) {
   const headers = {};
   if (arq.rk) headers['X-Goog-Drive-Resource-Keys'] = `${arq.id}/${arq.rk}`;
   try {
-    const r = await f(urlOriginal(arq.id, (env.GOOGLE_DRIVE_API_KEY || '').trim()), { headers });
+    const r = await f(urlOriginal(arq.id, (env.GOOGLE_DRIVE_API_KEY || '').trim()), { headers, signal: AbortSignal.timeout(PRAZO_COPIA_ORIGINAL_MS) });
     if (!r.ok || !r.body) {
       const erro = await erroDaApi(r);
       if (erro.codigo === 'limite') return 'limite';

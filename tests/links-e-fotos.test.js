@@ -146,7 +146,7 @@ describe('R2 (v3.8.3): cópia na primeira vez, leitura depois', () => {
     const corpo = new Response('ORIGINAL').body;
     const f = vi.fn(async () => new Response(corpo, { headers: { 'Content-Length': '8' } }));
     expect(await copiaOriginalParaR2(env, ID, 'https://drive/x', { A: '1' }, 8, 'image/jpeg', /** @type {any} */ (f))).toBe(true);
-    expect(f).toHaveBeenCalledWith('https://drive/x', { headers: { A: '1' } });
+    expect(f).toHaveBeenCalledWith('https://drive/x', { headers: { A: '1' }, signal: expect.anything() });
     expect(env.FOTOS_R2.put).toHaveBeenCalledWith(`o/${ID}`, expect.anything(), { httpMetadata: { contentType: 'image/jpeg' } });
     expect(await copiaOriginalParaR2(env, ID, 'https://drive/x', {}, R2_ORIGINAL_MAX + 1, 'video/mp4', /** @type {any} */ (f))).toBe(false);
     expect(await copiaOriginalParaR2(env, ID, 'https://drive/x', {}, 0, 'image/jpeg', /** @type {any} */ (f))).toBe(false);

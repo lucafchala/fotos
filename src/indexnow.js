@@ -19,6 +19,7 @@
 // com o resto da conta).
 
 import { ehPrevia } from './utils.js';
+import { PRAZO_REDE_CURTO_MS } from './config.js';
 
 // A chave do IndexNow é PÚBLICA por desenho: o buscador confere que ela está
 // em https://<host>/<chave>.txt para saber que o aviso veio do dono do site.
@@ -142,6 +143,7 @@ export async function avisaIndexNow(env, urlsAgora, buscar = fetch) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json; charset=utf-8' },
           body: JSON.stringify({ host, key: INDEXNOW_CHAVE, keyLocation: `https://${host}${INDEXNOW_CAMINHO}`, urlList }),
+          signal: AbortSignal.timeout(PRAZO_REDE_CURTO_MS),
         });
         if (r.status !== 200 && r.status !== 202) { falhas.push(`${host}: HTTP ${r.status}`); recusados.add(host); }
       } catch (e) {

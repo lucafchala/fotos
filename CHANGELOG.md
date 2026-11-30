@@ -63,6 +63,19 @@ não tem. Achado da revisão máxima de 29/11/2026. O número pula a 5.2.2 e a
 livre.
 
 ## [5.2.1]
+## [5.2.5] — ainda não publicada
+
+Correção, três itens pequenos de uma revisão: (1) a galeria cujo último retrato
+da pasta está vazio sai do `sitemap.xml` e do índice de sitemaps de imagens
+(antes, o sitemap dela dava 404 e o Search Console acusava); a página segue
+`noindex`, e a galeria volta ao sitemap quando tiver fotos. (2) O campo de busca
+da home e os campos do formulário de remoção ganham o anel de foco do resto do
+site no teclado. (3) As chamadas de saída que não tinham prazo (aviso por push,
+Rekognition, IndexNow, miniatura no Google e cópia de originais para o R2)
+passam a ter; a cópia de um original, que pode ter até 512 MB, tem 10 minutos.
+Uma falha da faxina diária dos índices de rostos agora aparece no healthz.
+
+## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
 de "Créditos por pasta" (antes, a ordem em que as pastas apareciam no Drive).

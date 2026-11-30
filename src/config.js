@@ -141,6 +141,14 @@ export const GALERIA_VIDEO_BUCKET = { capacity: 6000, perHour: 20000 };
 //  - avisos por e-mail (autor-aviso 1/foto/tipo/dia + teto diário da conta,
 //    sumiram-aviso-dia): por foto e por conta, nunca por IP.
 export const DOWNLOAD_RETENTATIVA_MS = 500;
+
+// Prazos das chamadas de saída que não tinham (o mesmo padrão do Drive, 8 s, e
+// do e-mail, 10 s): sem `signal`, um servidor mudo prendia a invocação até o
+// Cloudflare cortar. A cópia de um original para o R2 (até 512 MB) é o
+// download longo: o prazo vale para o corpo inteiro, não só para o cabeçalho.
+export const PRAZO_REDE_CURTO_MS = 10_000;
+export const PRAZO_FOTO_GOOGLE_MS = 15_000;
+export const PRAZO_COPIA_ORIGINAL_MS = 10 * 60_000;
 export const DOWNLOAD_OCUPADO_MIN_S = 20;
 export const DOWNLOAD_OCUPADO_MAX_S = 60;
 

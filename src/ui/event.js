@@ -536,6 +536,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .rem-field label{font-size:.875rem;font-weight:500;letter-spacing:0;color:var(--text-muted)}
     .rem-field input[type=text],.rem-field input[type=email],.rem-field input[type=tel],.rem-field input[type=url],.rem-field input[type=number],.rem-field textarea{width:100%;background:var(--bg-card);border:1px solid var(--border-dim);color:var(--text);padding:.75rem .875rem;border-radius:8px;font-size:.875rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
     .rem-field input:focus,.rem-field textarea:focus{border-color:var(--bg-card-border)}
+    /* o "outline:none" acima vencia o :focus-visible global: o anel volta, igual ao do site */
+    .rem-field input:focus-visible,.rem-field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     .rem-field input.bad,.rem-field textarea.bad{border-color:var(--err-border)}
     .rem-field textarea{resize:vertical;min-height:80px;line-height:1.5}
     .rem-field input[type=file]{color:var(--text-muted);font-size:.8rem;width:100%}
