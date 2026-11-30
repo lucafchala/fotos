@@ -54,6 +54,11 @@ máquinas, cada uma com metade da taxa.
 [k6](https://k6.io/) instalado na máquina do dono. Salve como
 `ensaio.js` fora do repositório (ele não faz parte do site) e rode
 `k6 run -e BASE=https://<a-previa> -e SLUG=<slug-do-album> ensaio.js`.
+Com a prévia atrás do Access, acrescente `-e CF_ID=... -e CF_SECRET=...` (o
+token de serviço). Pelo GitHub, o workflow **Ensaio de carga**
+(`.github/workflows/ensaio-de-carga.yml`) faz isso sozinho: tira o script
+deste documento, só aceita os endereços `preview.` e lê o token dos secrets
+`CF_ACCESS_CLIENT_ID` e `CF_ACCESS_CLIENT_SECRET`.
 
 ```js
 import http from 'k6/http';
@@ -61,6 +66,10 @@ import { check, sleep } from 'k6';
 
 const BASE = __ENV.BASE;
 const SLUG = __ENV.SLUG;
+// Prévia atrás do Access: o token de serviço vai nos cabeçalhos (CF_ID e
+// CF_SECRET). Vazios, nenhum cabeçalho é mandado.
+const ACESSO = __ENV.CF_ID ? { 'CF-Access-Client-Id': __ENV.CF_ID, 'CF-Access-Client-Secret': __ENV.CF_SECRET } : {};
+const req = (tipo, extra) => Object.assign({ tags: { tipo }, headers: ACESSO }, extra);
 
 // --- extração (o teste tests/ensaio-de-carga.test.js roda estas funções contra o HTML do código) ---
 /** Os eventos do álbum: só os cartões de evento (data-cap), não /numeros nem /ajuda. */
@@ -103,7 +112,7 @@ export const options = {
 
 export default function () {
   // 1. O álbum: os eventos saem dos cartões da própria página.
-  const album = http.get(`${BASE}/galeria/${SLUG}`, { tags: { tipo: 'pagina' } });
+  const album = http.get(`${BASE}/galeria/${SLUG}`, req('pagina'));
   check(album, { 'álbum 200': r => r.status === 200 });
   const eventos = eventosDoAlbum(album.body || '');
   if (!eventos.length) return;
@@ -112,23 +121,23 @@ export default function () {
 
   // 2. O evento e 30 miniaturas (largura 400 da grade, WebP), cada uma com a
   // assinatura dela, a partir de um ponto ao acaso da lista.
-  const ev = http.get(`${BASE}/galeria/${SLUG}/${cap}`, { tags: { tipo: 'pagina' } });
+  const ev = http.get(`${BASE}/galeria/${SLUG}/${cap}`, req('pagina'));
   check(ev, { 'evento 200': r => r.status === 200 });
   const fotos = fotosDoEvento(ev.body || '');
   if (!fotos.length) return;
   const ini = Math.floor(Math.random() * Math.max(1, fotos.length - 30));
   const vistas = fotos.slice(ini, ini + 30);
-  http.batch(vistas.map(f => ['GET', `${BASE}/f/${f.id}/400?k=${f.k}`, null, { tags: { tipo: 'miniatura' } }]));
+  http.batch(vistas.map(f => ['GET', `${BASE}/f/${f.id}/400?k=${f.k}`, null, req('miniatura')]));
   sleep(2);
 
   // 3. Três downloads de fotos diferentes, cada um com a sonda antes, como a página faz.
   for (let i = 0; i < 3; i++) {
     const f = fotos[Math.floor(Math.random() * fotos.length)];
     const base = `${BASE}/galeria/${SLUG}/${cap}/baixar/${f.id}?v=max`;
-    const sonda = http.get(`${base}&p=1&c=0`, { tags: { tipo: 'sonda' } });
+    const sonda = http.get(`${base}&p=1&c=0`, req('sonda'));
     check(sonda, { 'sonda 204/429/503': r => [204, 429, 503].includes(r.status) });
     if (sonda.status !== 204) continue;
-    const baixa = http.get(base, { tags: { tipo: 'download' }, responseType: 'none' });
+    const baixa = http.get(base, req('download', { responseType: 'none' }));
     check(baixa, { 'download 200/429/503': r => [200, 429, 503].includes(r.status) });
     sleep(1);
   }
