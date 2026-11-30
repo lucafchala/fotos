@@ -2823,6 +2823,9 @@ const SCRIPT = `
   let sincronizaCapaUi = function () {};
   function registraUi() {
     const pswp = lightbox.pswp;
+    // O PhotoSwipe põe role=dialog no .pswp sem nome: o leitor de tela dizia só
+    // "diálogo". Revisão de UI/UX de 30/11/2026 (axe: aria-dialog-name).
+    if (pswp.element) pswp.element.setAttribute('aria-label', 'Fotos em tela cheia');
     pswp.ui.registerElement({
       name: 'g-fav', order: 7, isButton: true, title: 'Favoritar (F)', html: ICONE_CORACAO_PSWP,
       onInit: function (el, p) {

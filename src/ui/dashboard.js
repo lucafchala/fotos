@@ -87,7 +87,7 @@ export function loginHTML(opts = {}, nonce = '') {
   </style>
 </head>
 <body>
-  <div class="box">
+  <main class="box">
     <div class="logo"><span>fotos · <strong>Luca F. Chala</strong></span></div>
     <h1>Painel administrativo</h1>
     <p class="subtitle">Entre para gerenciar os projetos.</p>
@@ -117,7 +117,7 @@ export function loginHTML(opts = {}, nonce = '') {
       if(window.__loginTsBlocked)avisoBloqueio();
       setTimeout(function(){if(typeof turnstile==='undefined'||window.__loginTsBlocked){avisoBloqueio();onLoginTs();}},5000);
     </script>
-  </div>
+  </main>
 </body>
 </html>`;
 }
@@ -994,7 +994,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         mesma página de novo no mesmo navegador não soma. Por isso o número não se
         mexe quando você testa recarregando — é assim de propósito.
       </p>
-      <div class="bloco-tabela"><div id="metrics-body"><p class="empty">Carregando…</p></div></div>
+      <div class="bloco-tabela" tabindex="0" role="region" aria-label="Tabela de métricas"><div id="metrics-body"><p class="empty">Carregando…</p></div></div>
     </div>
     </div>
   </section>

@@ -304,7 +304,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         --border-dim:#ddd9d4; --border-dim-2:#c8c2ba; --border-hair:#e5e1db;
         --footer-link:#6b6460; --accent:#8a6428; --accent-hover:#a67d38; --cta-bg:#8a6428; --cta-text:#faf7f3;
         --thumb-bg:#e8e2da;
-        --ok-bg:#eaf6ea; --ok-border:#b8dab8; --ok-text:#2e7d32; --ok-text-strong:#1b5e20; --ok-text-muted:#3d8b41; --ok-dot:#2e7d32;
+        --ok-bg:#eaf6ea; --ok-border:#b8dab8; --ok-text:#2a702e; --ok-text-strong:#1b5e20; --ok-text-muted:#2f7533; --ok-dot:#2e7d32;
         --err-bg:#fdecec; --err-border:#f2c6c6; --err-text:#b3261e; --err-text-strong:#8c1d18;
         --warn-bg:#fdf3dc; --warn-border:#e8d1a0; --warn-text:#7a5a17; --warn-text-strong:#5c4310;
         --disabled-bg:#e5e1db; --disabled-border:#ddd9d4; --disabled-text:#9a9490; --disabled-text-2:#8a8480;
@@ -603,13 +603,13 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     </div>
   </div>` : ''}
 
-  <div class="hero-stage">
+  <header class="hero-stage">
     ${heroHTML}
     <a href="/" class="back-pill" aria-label="Voltar para todos os projetos">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
       <span>Todos os projetos</span>
     </a>
-  </div>
+  </header>
 
   <main>
     <div class="meta">
@@ -931,10 +931,10 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     <div class="c-count" id="lb-count" style="display:none"></div>
   </div>
 
-  <div class="cookie-notice" id="cookie-notice">
+  <aside class="cookie-notice" id="cookie-notice" aria-label="Aviso de cookies">
     <span>Usamos cookies essenciais e medição anônima de acesso. <a href="/privacidade">Saiba mais</a>.</span>
     <button id="cookie-ok" type="button">Entendi</button>
-  </div>
+  </aside>
   <script nonce="${nonce}">
     // Daqui até o fecha-script tudo vive dentro de um template literal: uma
     // crase solta, em comentário ou string, encerra a string e quebra o módulo.

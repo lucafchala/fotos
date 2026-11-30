@@ -430,10 +430,10 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   </footer>
 
   ${popupDestaqueHTML(destaque, nonce)}
-  <div class="cookie-notice" id="cookie-notice">
+  <aside class="cookie-notice" id="cookie-notice" aria-label="Aviso de cookies">
     <span>Usamos cookies essenciais e medição anônima de acesso. <a href="/privacidade">Saiba mais</a>.</span>
     <button id="cookie-ok" type="button">Entendi</button>
-  </div>
+  </aside>
 
   <script nonce="${nonce}">
     // Daqui até o fecha-script tudo vive dentro de um template literal: uma

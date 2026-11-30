@@ -57,7 +57,7 @@ export function aboutHTML(agenda = '', nonce = '') {
         --bg-page:#f0ece8; --text:#1a1715; --text-2:#4a4744; --text-heading:#2a2521; --text-strong:#332d28;
         --text-muted:#6b6460; --text-dim:#66605b; --text-dim-2:#6b6560; --border-dim:#ddd9d4; --border-hair:#e5e1db;
         --footer-link:#6b6460; --accent:#8a6428;
-        --ok-border:#b8dab8; --ok-text:#2e7d32; --ok-border-hover:#8fc491; --ok-text-hover:#1b5e20; --ok-bg-hover:#eaf6ea;
+        --ok-border:#b8dab8; --ok-text:#2a702e; --ok-border-hover:#8fc491; --ok-text-hover:#1b5e20; --ok-bg-hover:#eaf6ea;
         --btn-border:#ddd9d4; --btn-text:#6b6460; --btn-border-hover:#b8b2ab; --btn-text-hover:#332d28; --btn-bg-hover:#fff;
       }
     }
@@ -79,6 +79,9 @@ export function aboutHTML(agenda = '', nonce = '') {
     strong{color:var(--text-strong);font-weight:500}
     a{color:var(--accent);text-decoration:none}
     a:hover{text-decoration:underline}
+    /* Link no meio do texto: a cor sozinha não basta (1,7:1 contra o texto em
+       volta; WCAG 1.4.1). Sublinhado sempre. */
+    main p a,.note a{text-decoration:underline;text-underline-offset:.18em}
     .intro{font-size:1rem;color:var(--text-muted);line-height:1.7;margin-bottom:.5rem}
     .cta{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1.25rem}
     .cta-btn{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 1rem;border-radius:10px;font-size:.875rem;font-weight:500;text-decoration:none;letter-spacing:0;transition:border-color .16s var(--ease),color .16s var(--ease),background .16s var(--ease);white-space:nowrap;border:1px solid}
