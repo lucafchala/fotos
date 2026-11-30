@@ -1,0 +1,102 @@
+name: Ensaio de carga
+
+# Roda o ensaio de docs/ENSAIO-DE-CARGA.md (k6, ~1.020 pessoas em 60 s) contra
+# a PRÉVIA. Nunca contra produção: o passo "Confere o endereço" só aceita os
+# endereços preview. das prévias. Só roda à mão (workflow_dispatch). Não tem
+# agendamento e não se repete, então não há como virar gasto contínuo.
+#
+# A prévia fica atrás do Cloudflare Access. O token de serviço (criado pelo
+# dono em Zero Trust > Access > Service Auth, com uma política "Service Auth"
+# só na aplicação da prévia) fica nos secrets CF_ACCESS_CLIENT_ID e
+# CF_ACCESS_CLIENT_SECRET. Sem eles, o job para no primeiro passo.
+#
+# OS LOGS DESTE WORKFLOW SÃO PÚBLICOS (repositório público). O k6 roda com
+# --log-output=none, e o resumo dele só traz contagens e tempos por tipo de
+# pedido, nunca endereços com IDs de fotos. Não acrescente aqui um passo que
+# imprima a página, um endereço /f/ ou um cabeçalho.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Endereço da prévia (só preview.fotos.lucafchala.com ou preview.entrenos2026.com)'
+        type: string
+        default: 'https://preview.fotos.lucafchala.com'
+      slug:
+        description: 'Slug do álbum na prévia'
+        type: string
+        default: 'entrenos2026'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ensaio-de-carga
+  cancel-in-progress: false
+
+jobs:
+  ensaio:
+    name: k6 contra a prévia
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE: ${{ inputs.base }}
+      SLUG: ${{ inputs.slug }}
+      CF_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      CF_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Confere o endereço e o token
+        run: |
+          if ! printf '%s' "$BASE" | grep -Eq '^https://preview\.(fotos\.lucafchala\.com|entrenos2026\.com)$'; then
+            echo "::error::base tem de ser https://preview.fotos.lucafchala.com ou https://preview.entrenos2026.com (nunca produção)."
+            exit 1
+          fi
+          if ! printf '%s' "$SLUG" | grep -Eq '^[a-z0-9-]{1,60}$'; then
+            echo "::error::slug inválido."
+            exit 1
+          fi
+          if [ -z "$CF_ID" ] || [ -z "$CF_SECRET" ]; then
+            echo "::error::faltam os secrets CF_ACCESS_CLIENT_ID e CF_ACCESS_CLIENT_SECRET (token de serviço do Access da prévia)."
+            exit 1
+          fi
+
+      # Sem o token certo, o Access devolve a página de login com 200 depois do
+      # redirecionamento, e o ensaio mediria a página de login. Por isso o
+      # healthz tem de responder JSON da prévia antes.
+      - name: A prévia responde pelo Access
+        run: |
+          code=$(curl -s -o healthz.json -w '%{http_code}' --max-redirs 0 \
+            -H "CF-Access-Client-Id: $CF_ID" -H "CF-Access-Client-Secret: $CF_SECRET" "$BASE/api/healthz")
+          if [ "$code" != "200" ] || ! python3 -c "import json;d=json.load(open('healthz.json'));print('versão da prévia:', d['versaoSite'])"; then
+            echo "::error::a prévia não respondeu o healthz (HTTP $code). Confira o token de serviço e a política Service Auth da prévia."
+            exit 1
+          fi
+
+      - name: Instala o k6 (v2.4.0, checksum conferido)
+        run: |
+          curl -sSfL -o k6.tgz https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz
+          echo "5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87  k6.tgz" | sha256sum -c -
+          tar xzf k6.tgz
+          mv k6-v2.4.0-linux-amd64/k6 ./k6
+
+      # O script sai do próprio documento, como no tests/ensaio-de-carga.test.js:
+      # uma cópia só, que não diverge.
+      - name: Tira o script do documento
+        run: |
+          python3 - <<'EOF'
+          d = open('docs/ENSAIO-DE-CARGA.md', encoding='utf-8').read()
+          i = d.index('```js\n') + 6
+          open('ensaio.js', 'w', encoding='utf-8').write(d[i:d.index('```\n', i)])
+          EOF
+
+      - name: Roda o ensaio
+        run: ./k6 run --log-output=none -e BASE="$BASE" -e SLUG="$SLUG" -e CF_ID="$CF_ID" -e CF_SECRET="$CF_SECRET" ensaio.js
+
+      - name: Healthz da prévia depois do ensaio
+        if: always()
+        run: |
+          curl -s --max-redirs 0 -H "CF-Access-Client-Id: $CF_ID" -H "CF-Access-Client-Secret: $CF_SECRET" "$BASE/api/healthz" \
+            | python3 -c "import json,sys;d=json.load(sys.stdin);print('ok:', d.get('ok'));print('problemas:', len((d.get('selftest') or {}).get('problems') or []))"
