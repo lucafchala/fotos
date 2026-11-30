@@ -8,8 +8,10 @@
 //                               guarda em quais fotos a pessoa aparecia: seria
 //                               manter exatamente o que ela pediu para apagar.
 //   rosto-geracao:<slug>        quantas vezes o dono pediu para refazer o índice
-//                               (desfazer uma saída). O indexador compara com a
-//                               que ele já fez.
+//                               (desfazer uma saída, antes da 6.0.0). Desde a 6.0.0
+//                               nada sobe este número e o indexador não o usa
+//                               para apagar nada: o índice nunca é refeito
+//                               sozinho (regra do dono, 30/11/2026).
 //   rosto-apagar:<slug>         o índice deste álbum deve ser apagado a partir
 //                               de `quando` (projeto excluído: já; busca
 //                               desligada: ROSTO_APAGA_APOS_DESLIGAR_H depois).
@@ -77,9 +79,12 @@ export async function geracaoDoIndice(env, slug) {
 }
 
 /**
- * O dono desfaz uma saída: a marca sai do índice, a anotação some e o
- * indexador é avisado para refazer o índice (só assim os rostos que a saída
- * apagou voltam: o site não guardou quais eram).
+ * O dono desfaz uma saída: a marca sai do índice e a anotação some. A pessoa
+ * volta a ser achada nas fotos que entrarem daqui em diante. Os rostos que a
+ * saída apagou NÃO voltam sozinhos (v6.0.0): o site não guarda em quais fotos
+ * a pessoa estava, e trazê-los de volta seria apagar e indexar de novo o
+ * álbum inteiro — que antes da 6.0.0 este clique fazia, e que agora só acontece
+ * por decisão explícita do dono, fora do site.
  * @param {{ FOTOS: any }} env
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
@@ -93,7 +98,6 @@ export async function desfazUmaSaida(env, cred, slug, marca, opcoes = {}) {
   // Só o que está na lista deste álbum: o id não vira um "apague este rosto".
   if ((await env.FOTOS.get(chave)) === null) return false;
   await desfazSaida(cred, slug, marca, opcoes);
-  await env.FOTOS.put(`rosto-geracao:${slug}`, String((await geracaoDoIndice(env, slug)) + 1));
   await env.FOTOS.delete(chave);
   return true;
 }

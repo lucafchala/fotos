@@ -269,7 +269,7 @@ Rosto é dado sensível (art. 5º, II, e art. 11), e o álbum tem menores (R3).
 | **Sair da busca**: o titular envia uma selfie e os rostos parecidos saem do índice na hora; as fotos que chegarem depois também não o mostram. O rosto de quem saiu fica guardado só para isso | `/api/rosto/sair` |
 | A busca não identifica ninguém por nome e não decide nada; o texto diz "pode ser você" | página do álbum |
 | Dados na região de **São Paulo**; opt-out de treino de IA da AWS ativado | `docs/ROSTO.md` |
-| Foto oculta ou removida sai do índice na execução seguinte do indexador | `scripts/rosto-indexa.mjs` |
+| Foto oculta sai do índice na execução seguinte do indexador. Foto removida do álbum sai da busca na execução seguinte; os rostos dela saem do índice depois de 30 dias fora (v6.0.0) | `scripts/rosto-indexa.mjs`, `ROSTO_AUSENTE_DIAS` |
 | O índice **não tem prazo** (v4.9.2): o site não apaga coleções; busca desligada ou projeto excluído param o indexador e a busca; apagar é ação manual do controlador. **Risco residual:** guarda de biometria sem prazo (art. 16 da LGPD) | `ROSTO_APAGA_INDICE`, `docs/ROSTO.md`, "Desligar e apagar" |
 | Antes do lançamento do álbum, só o controlador (logado) e quem ele escolheu para testar (a prévia com senha) usam a busca | `buscaRostoAtiva`, `temPrevia` |
 | A saída vale para as fotos que chegam depois: o indexador apaga os rostos parecidos com os de quem saiu na mesma execução que os indexou, e a busca não mostra nada a quem saiu, na régua mais baixa dela | `limpaRostosDeQuemSaiu`, `confereSaida` (`src/rosto.js`); `tests/rosto-saida.test.js` |

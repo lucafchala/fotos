@@ -18,6 +18,31 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [6.0.0] — ainda não publicada
+
+Maior (algo deixa de valer): o índice de rostos **nunca é apagado sozinho**.
+Regra do dono, 30/11/2026: reindexar o álbum de 5.013 fotos custa dinheiro e
+cerca de 17 dias de busca quase vazia. Até aqui, quatro caminhos apagavam
+rostos de fotos que continuavam no álbum, e a execução seguinte pagava para
+indexá-las de novo. Nenhum deles existe mais:
+
+- filtro de qualidade diferente guardado no estado: apagava o índice inteiro;
+- **desfazer uma saída** no painel: pedia para refazer o índice inteiro. Agora
+  só tira a marca, e a pessoa volta a ser achada **nas fotos novas**. As fotos
+  de antes da saída não voltam (é o que deixa de valer);
+- pasta de capítulo renomeada: o capítulo inteiro era apagado e reindexado.
+  Agora a foto vira "movida", e as duas buscas a mostram no capítulo de hoje;
+- foto que sumia da lista (subpasta que perdeu o compartilhamento, falha do
+  Drive): os rostos eram apagados na hora. Agora ela sai das buscas na
+  execução seguinte, os rostos ficam, e se ela voltar nada é indexado de novo.
+  Só depois de 30 dias fora (`ROSTO_AUSENTE_DIAS`) os rostos saem do índice.
+  Com 20 fotos ou mais sumindo de uma vez, o painel avisa em "erros do
+  indexador".
+
+A foto **oculta** no painel continua saindo do índice na execução seguinte,
+até com uma página do álbum sem a lista. RIPD, ROPA e política de retenção
+atualizados. `tests/rosto-indice-nunca-apaga.test.js` reprova cada caminho.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas

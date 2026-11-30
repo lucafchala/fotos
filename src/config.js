@@ -575,7 +575,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 //     docs/legal, só testes, só CI. Não sobe número.
 // Na dúvida entre dois níveis, o maior: número a mais custa nada, e número a
 // menos esconde do dono que havia algo para ele fazer.
-export const VERSAO = '5.2.1';
+export const VERSAO = '6.0.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -718,6 +718,18 @@ export const ROSTO_APAGA_APOS_DESLIGAR_H = 72;
 // dia for preciso, é ação manual do dono no console da AWS. Os rostos de quem
 // SAI da busca continuam saindo (DeleteFaces): é o direito do titular.
 export const ROSTO_APAGA_INDICE = false;
+// Foto que SUMIU do álbum sem ser ocultada (apagada ou movida para fora da
+// pasta, pasta que perdeu o compartilhamento, falha do Drive que veio como
+// lista "inteira", pasta de capítulo renomeada) NÃO tem os rostos apagados na
+// hora (v6.0.0, regra do dono de 30/11/2026: o índice nunca é refeito porque
+// algo se apagou sozinho). Ela sai dos resultados das duas buscas já na
+// execução seguinte do indexador, e os rostos e a descrição ficam guardados:
+// se voltar, nada é pago de novo. Fora do álbum por este prazo, os rostos são
+// apagados (o índice acompanha o álbum). Foto OCULTA no painel sai na hora.
+export const ROSTO_AUSENTE_DIAS = 30;
+// Quantas fotos sumindo de uma vez viram aviso no painel (o erro do
+// indexador): sinal de pasta sem acesso ou de capítulo renomeado.
+export const ROSTO_AUSENTES_AVISO = 20;
 
 // Lançamento marcado de um álbum (v3.5): até quantos dias à frente o painel
 // aceita marcar. Mais que isso é engano de digitação (ano errado).
