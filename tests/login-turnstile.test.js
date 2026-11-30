@@ -198,3 +198,87 @@ describe('página de login', () => {
     expect(html).not.toContain('Senha incorreta');
   });
 });
+
+// v5.2.8: o token do widget invisível vencia com a página aberta (gerenciador
+// de senhas, aba em segundo plano) e o login recusava o dono. O script da
+// página roda aqui com um DOM e um turnstile de mentira.
+describe('token velho é trocado antes do envio (v5.2.8)', () => {
+  /** @param {number} agora */
+  function montaPagina(agora) {
+    const html = loginHTML({}, 'NONCE');
+    const scripts = [...html.matchAll(/<script nonce="NONCE">([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const codigo = scripts[scripts.length - 1];
+    /** @type {Record<string, Function>} */
+    const ouvintes = {};
+    const botao = { disabled: true };
+    const form = {
+      enviado: 0,
+      submit() { this.enviado++; },
+      addEventListener(/** @type {string} */ ev, /** @type {Function} */ fn) { ouvintes['form:' + ev] = fn; },
+    };
+    const doc = {
+      visibilityState: 'visible',
+      getElementById(/** @type {string} */ id) { return id === 'login-btn' ? botao : id === 'login-form' ? form : { style: {} }; },
+      querySelector(/** @type {string} */ sel) { return sel === 'form' ? form : null; },
+      addEventListener(/** @type {string} */ ev, /** @type {Function} */ fn) { ouvintes['doc:' + ev] = fn; },
+    };
+    const relogio = { agora };
+    const turnstile = { resets: 0, reset() { this.resets++; } };
+    const win = {};
+    const fn = new Function('document', 'window', 'turnstile', 'Date', 'setTimeout',
+      codigo + '\nreturn { onLoginTs, onLoginTsExpirou };');
+    const api = fn(doc, win, turnstile, { now: () => relogio.agora }, () => {});
+    return { api, ouvintes, botao, form, turnstile, relogio, doc };
+  }
+
+  it('token novo: o envio segue sem trocar', () => {
+    const p = montaPagina(1_000_000);
+    p.api.onLoginTs();
+    p.relogio.agora += 60_000;
+    const e = { prevented: false, preventDefault() { this.prevented = true; } };
+    p.ouvintes['form:submit'](e);
+    expect(e.prevented).toBe(false);
+    expect(p.turnstile.resets).toBe(0);
+  });
+
+  it('token com mais de 4 min: segura o envio, pede outro e envia quando ele chega', () => {
+    const p = montaPagina(1_000_000);
+    p.api.onLoginTs();
+    p.relogio.agora += 250_000;
+    const e = { prevented: false, preventDefault() { this.prevented = true; } };
+    p.ouvintes['form:submit'](e);
+    expect(e.prevented).toBe(true);
+    expect(p.turnstile.resets).toBe(1);
+    expect(p.botao.disabled).toBe(true);
+    p.api.onLoginTs();
+    expect(p.form.enviado).toBe(1);
+    expect(p.botao.disabled).toBe(false);
+  });
+
+  it('token vencido pelo widget: pede outro em vez de só travar o botão', () => {
+    const p = montaPagina(1_000_000);
+    p.api.onLoginTs();
+    p.api.onLoginTsExpirou();
+    expect(p.turnstile.resets).toBe(1);
+    expect(p.botao.disabled).toBe(true);
+  });
+
+  it('a aba volta para a frente com token velho: pede outro', () => {
+    const p = montaPagina(1_000_000);
+    p.api.onLoginTs();
+    p.relogio.agora += 300_000;
+    p.ouvintes['doc:visibilitychange']();
+    expect(p.turnstile.resets).toBe(1);
+  });
+
+  it('o servidor registra o motivo da recusa, sem o token', async () => {
+    siteverify(() => Response.json({ success: false, 'error-codes': ['timeout-or-duplicate'] }));
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const res = await handleLogin(loginReq(SENHA, 'tok-secreto-123'), /** @type {any} */ (envCom()), /** @type {any} */ (ctx()));
+    expect(res.headers.get('Location')).toBe('/dashboard?error=ts');
+    const linhas = aviso.mock.calls.map(c => c.join(' ')).join('\n');
+    expect(linhas).toContain('timeout-or-duplicate');
+    expect(linhas).not.toContain('tok-secreto-123');
+    aviso.mockRestore();
+  });
+});

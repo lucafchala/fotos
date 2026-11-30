@@ -3731,6 +3731,10 @@ async function checkTurnstile(token, env) {
     noteDegraded('Turnstile recusou a configuração', `siteverify: ${codigos.join(', ')}`);
     return 'indisponivel';
   }
+  // O motivo da recusa (ex.: timeout-or-duplicate = token vencido ou já
+  // usado) vai para o log, sem o token: sem ele não dava para saber por que o
+  // login do painel recusou o dono em 30/11/2026.
+  console.warn(`Turnstile recusou o token: ${codigos.length ? codigos.join(', ') : 'sem código'}`);
   return 'recusado';
 }
 

@@ -98,6 +98,19 @@ do álbum, e as fotos que sumem do Drive passam a ser conferidas até o fim.
 - A migração `0006` é aplicada pelo deploy (`scripts/d1-migrate.mjs`).
 
 ## [5.2.1] — ainda não publicada
+## [5.2.8] — ainda não publicada
+
+Correção: o login do painel deixa de recusar o dono com "a verificação
+anti-robô não passou" quando a página fica aberta alguns minutos (gerenciador
+de senhas, aba em segundo plano). O token do Turnstile, que vale 5 minutos e é
+invisível, agora é trocado antes do envio quando tem mais de 4 minutos, quando
+vence e quando a aba volta para a frente. O servidor passa a registrar o motivo
+da recusa (por exemplo `timeout-or-duplicate`), sem o token. A mensagem da
+tela deixa de falar num "quadro de verificação" que o widget invisível não
+mostra. Os números 5.2.2 a 5.2.7 estão reservados por PRs abertos; se este
+entrar antes, a versão é renumerada.
+
+## [5.2.1]
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
 de "Créditos por pasta" (antes, a ordem em que as pastas apareciam no Drive).
