@@ -18,6 +18,22 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [6.0.5] — ainda não publicada
+
+Correção (texto do painel):
+
+- Rótulos de campo, títulos dos grupos de Ajustes, selos de status, cabeçalho
+  da tabela de métricas e selos dos pedidos saem das MAIÚSCULAS espaçadas e
+  ficam em caixa normal, um pouco maiores. O selo de status tinha 9 px e passa
+  a 11,5 px.
+- Os campos de senha não mostram mais "••••••••", que parecia uma senha já
+  preenchida.
+- A ajuda da aba Pedidos virou uma lista curta, em vez de um parágrafo de 80
+  palavras.
+- A dica da galeria automática não fala mais em "D1" nem em "cache".
+
+Revisão de UI/UX de 30/11/2026.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
