@@ -94,9 +94,9 @@ export function loginHTML(opts = {}, nonce = '') {
     ${indisponivel
       ? `<div class="error-msg" role="alert">Não foi possível entrar agora: o banco de dados do site não respondeu. Sua senha não foi recusada — tente de novo em alguns minutos.</div>`
       : verificacao
-        ? `<div class="error-msg" role="alert">Não deu para entrar: a verificação anti-robô não passou. Recarregue a página e tente de novo — se o quadro de verificação não aparecer, desative o bloqueador de anúncios para este site.</div>`
+        ? `<div class="error-msg" role="alert">Não deu para entrar: a verificação anti-robô não passou. Recarregue a página e entre logo em seguida. A verificação é automática e não mostra nada na tela; se ela não carregar, desative o bloqueador de anúncios para este site.</div>`
         : error ? `<div class="error-msg" role="alert">Senha incorreta. Tente novamente.</div>` : ''}
-    <form method="POST" action="/dashboard/login">
+    <form method="POST" action="/dashboard/login" id="login-form">
       <div class="field">
         <label for="password">Senha</label>
         <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="••••••••" autofocus>
@@ -109,8 +109,24 @@ export function loginHTML(opts = {}, nonce = '') {
     <script nonce="${nonce}">
       function loginBtn(){return document.getElementById('login-btn');}
       function avisoBloqueio(){var a=document.getElementById('login-adblock');if(a)a.style.display='';}
-      function onLoginTs(){var b=loginBtn();if(b)b.disabled=false;}
-      function onLoginTsExpirou(){var b=loginBtn();if(b)b.disabled=true;}
+      // O token do Turnstile vale 5 min e só pode ser usado uma vez. O widget
+      // é invisível: com a aba esperando o gerenciador de senhas (ou em
+      // segundo plano, onde o navegador atrasa os timers), o token vencia e o
+      // login caía em "verificação anti-robô não passou" (30/11/2026). Agora
+      // um token com mais de LOGIN_TS_VELHO_MS é trocado antes do envio, ao
+      // vencer e quando a aba volta para a frente.
+      var LOGIN_TS_VELHO_MS=240000,loginTsEm=0,loginEnviaAoRenovar=false;
+      function loginTsVelho(){return !loginTsEm||Date.now()-loginTsEm>LOGIN_TS_VELHO_MS;}
+      function loginTsRenova(){loginTsEm=0;var b=loginBtn();if(b)b.disabled=true;try{if(typeof turnstile!=='undefined')turnstile.reset();}catch(e){}}
+      function onLoginTs(){loginTsEm=Date.now();var b=loginBtn();if(b)b.disabled=false;if(loginEnviaAoRenovar){loginEnviaAoRenovar=false;var f=document.querySelector('form');if(f)f.submit();}}
+      function onLoginTsExpirou(){loginTsRenova();}
+      document.getElementById('login-form').addEventListener('submit',function(e){
+        if(typeof turnstile==='undefined'||window.__loginTsBlocked)return;
+        if(loginTsVelho()){e.preventDefault();loginEnviaAoRenovar=true;loginTsRenova();}
+      });
+      document.addEventListener('visibilitychange',function(){
+        if(document.visibilityState==='visible'&&loginTsEm&&loginTsVelho())loginTsRenova();
+      });
       // Erro do widget não pode deixar o dono num botão morto: o botão volta
       // (o servidor responde com a mensagem certa) e o aviso aparece.
       function onLoginTsErro(){onLoginTs();avisoBloqueio();}
