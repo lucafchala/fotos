@@ -18,6 +18,18 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [6.0.3] — ainda não publicada
+
+Correção: em "Mandar suas fotos", quando os créditos marcam uma pasta de
+envio (`!`) que não está dentro de nenhum evento, a lista vem vazia. A
+janela dizia "Não consegui carregar a lista de eventos agora" e oferecia um
+"Tentar de novo" que nunca dava certo. Agora a lista vazia leva à pasta do
+álbum, como diz `docs/ALBUM.md` ("sem pasta de envio, o botão abre a pasta
+do álbum"). Se a lista chega vazia antes do toque, o botão já abre a pasta
+direto. Na falha de verdade (o Drive fora do ar), a janela também oferece
+"Abrir a pasta do álbum" ao lado de "Tentar de novo". Revisão de UI/UX de
+30/11/2026.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas

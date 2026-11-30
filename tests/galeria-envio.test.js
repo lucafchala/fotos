@@ -357,6 +357,7 @@ class El {
   querySelector(/** @type {string} */ s) {
     if (s === 'a') return this.todos().find(c => c.tagName === 'A') || null;
     if (s === '[data-env="fechar"]') return this.todos().find(c => c.attrs['data-env'] === 'fechar') || null;
+    if (s === '.al-env-raiz') return this.todos().find(c => c.className === 'al-env-raiz') || null;
     throw new Error(`seletor não simulado: ${s}`);
   }
   /** O texto visível de uma opção (nome + subtítulo). */
@@ -365,10 +366,13 @@ class El {
 
 function montaDOM(/** @type {string[]} */ ordemDosCards) {
   const fechar = new El('button', { 'data-env': 'fechar' });
+  const raiz = new El('p');
+  raiz.className = 'al-env-raiz';
   const d = new El('dialog', { 'data-slug': 'entrenos2026' });
   d.appendChild(fechar);
+  d.appendChild(raiz);
   const ids = { 'al-env': d, 'al-env-lista': new El('ul'), 'al-env-t': new El('p'), 'al-env-msg': new El('p'), 'al-env-voltar': new El('button') };
-  const botao = new El('a', { 'data-acao': 'mandar-fotos' });
+  const botao = Object.assign(new El('a', { 'data-acao': 'mandar-fotos' }), { href: PASTA_DO_ALBUM });
   const cards = ordemDosCards.map(c => new El('a', { 'data-cap': c }));
   const document = {
     querySelector: (/** @type {string} */ s) => (s === '[data-acao="mandar-fotos"]' ? botao : null),
@@ -376,7 +380,7 @@ function montaDOM(/** @type {string[]} */ ordemDosCards) {
     querySelectorAll: (/** @type {string} */ s) => (s === '.ix-card[data-cap]' ? cards : []),
     createElement: (/** @type {string} */ t) => new El(t),
   };
-  return { document, botao, ...ids };
+  return { document, botao, raiz, ...ids };
 }
 
 /** Roda o script com o DOM simulado e um fetch dado. */
@@ -386,6 +390,7 @@ function roda(/** @type {string[]} */ cards, /** @type {Function} */ fetch) {
   return dom;
 }
 const espera = () => new Promise(r => setTimeout(r, 0));
+const PASTA_DO_ALBUM = 'https://drive.google.com/drive/folders/RAIZ_ALBUM_0001';
 const PASTAS = [
   { evento: 'Formatura', cap: 'formatura', rotulo: '', url: 'https://drive.google.com/drive/folders/ENVIO_A_00001' },
   { evento: 'Interclasse', cap: 'interclasse', rotulo: '2025', url: 'https://drive.google.com/drive/folders/ENVIO_B25_001' },
@@ -438,13 +443,45 @@ describe('o script do diálogo', () => {
     expect(dom['al-env'].open).toBe(false);
   });
 
-  it('se a lista não vem, explica e oferece "Tentar de novo" (v3.7.2)', async () => {
-    for (const resposta of [async () => ({ ok: false, json: async () => ({}) }), async () => ({ ok: true, json: async () => ({ pastas: [] }) }), async () => { throw new Error('rede'); }]) {
+  it('se a lista não vem, explica, oferece a pasta do álbum e "Tentar de novo" (v3.7.2)', async () => {
+    for (const resposta of [async () => ({ ok: false, json: async () => ({}) }), async () => ({ ok: true, json: async () => ({}) }), async () => { throw new Error('rede'); }]) {
       const dom = roda([], resposta);
       dom.botao.dispara('click', {});
       await espera(); await espera();
       expect(dom['al-env-msg'].textContent).toContain('Não consegui carregar a lista de eventos agora.');
-      expect(dom['al-env-lista'].children).toHaveLength(1);
+      const ops = dom['al-env-lista'].children.map(li => li.children[0]);
+      expect(ops.map(o => o.tagName)).toEqual(['A', 'BUTTON']);
+      expect(ops[0]).toMatchObject({ href: PASTA_DO_ALBUM, target: '_blank' });
+      expect(ops[1].texto).toContain('Tentar de novo');
+      // O "Não achou o evento? Abrir a pasta do álbum" de baixo seria o mesmo link duas vezes.
+      expect(dom.raiz.hidden).toBe(true);
     }
+  });
+
+  // Revisão de UI/UX de 30/11/2026: lista VAZIA não é falha. O servidor responde
+  // 503 quando o Drive falha; `{ pastas: [] }` quer dizer que os créditos marcam
+  // uma pasta de envio ("!") que não está dentro de nenhum evento. Antes, a
+  // pessoa via "Não consegui carregar" e um "Tentar de novo" que nunca dava
+  // certo. Como diz docs/ALBUM.md: sem pasta de envio, o botão abre a pasta do álbum.
+  it('lista vazia: o diálogo leva à pasta do álbum, sem "Tentar de novo"', async () => {
+    const dom = roda([], async () => ({ ok: true, json: async () => ({ pastas: [] }) }));
+    dom.botao.dispara('click', {});
+    await espera(); await espera();
+    expect(dom['al-env-msg'].textContent).toBe('');
+    const ops = dom['al-env-lista'].children.map(li => li.children[0]);
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({ tagName: 'A', href: PASTA_DO_ALBUM, target: '_blank', rel: 'nofollow noopener' });
+    expect(ops[0].texto).toContain('Abrir a pasta do álbum');
+  });
+
+  it('lista vazia já conhecida antes do toque: o botão segue como link para a pasta do álbum', async () => {
+    const pedidos = [];
+    const dom = roda([], async (/** @type {string} */ u) => { pedidos.push(u); return { ok: true, json: async () => ({ pastas: [] }) }; });
+    dom.botao.dispara('focus');
+    await espera(); await espera();
+    const e = dom.botao.dispara('click', {});
+    expect(e.prevenido).toBeUndefined();
+    expect(dom['al-env'].open).toBe(false);
+    expect(pedidos).toHaveLength(1);
   });
 });
