@@ -127,6 +127,13 @@ export async function apagaBuscaDoProjeto(env, slug) {
 /**
  * As fotos do álbum com TODOS os termos (no texto ou nas coisas), sem as
  * ocultas. Uma consulta ao D1, com palavra inteira (" 10 " não acha "100").
+ *
+ * `instr`, não `LIKE` (v5.2.4): o D1 recusa um padrão de LIKE com mais de 50
+ * bytes, e `% termo %` passava disso a partir de 47 letras. Um visitante que
+ * digitasse uma palavra longa recebia 503 e marcava a busca como degradada no
+ * /api/healthz. O resultado é o mesmo: os termos e as colunas já chegam
+ * normalizados (só a-z, 0-9 e espaço), então não há caixa nem curinga para o
+ * LIKE tratar. Ver tests/workers/busca-like.workers.test.js.
  * @param {D1Database} db
  * @param {string} slug
  * @param {string[]} termos
@@ -135,9 +142,9 @@ export async function apagaBuscaDoProjeto(env, slug) {
  */
 export async function buscaNasFotos(db, slug, termos, ocultas) {
   if (!termos.length) return [];
-  const cond = termos.map(() => "(' ' || texto || ' ' || coisas || ' ') LIKE ?").join(' AND ');
+  const cond = termos.map(() => "instr(' ' || texto || ' ' || coisas || ' ', ?) > 0").join(' AND ');
   const r = await db.prepare(`SELECT foto, cap FROM busca_foto WHERE slug = ? AND ${cond} LIMIT ?`)
-    .bind(slug, ...termos.map(t => `% ${t} %`), BUSCA_MAX_RESULTADOS + ocultas.size)
+    .bind(slug, ...termos.map(t => ` ${t} `), BUSCA_MAX_RESULTADOS + ocultas.size)
     .all();
   /** @type {{ cap: string, id: string }[]} */
   const out = [];

@@ -46,6 +46,21 @@ alerta de força bruta do login e para os mesmos limites por IP (10 em 10 min,
 dois caminhos. OWASP ASVS 5.0, V6.2.3. Achado da revisão máxima de 29/11/2026.
 O número pula a 5.2.2, que é a do PR do teto do corpo (#362). Se este entrar
 antes, vira 5.2.2.
+## [5.2.4] — ainda não publicada
+
+Correção: a busca nas fotos não quebra mais com uma palavra longa. O D1
+recusa um padrão de `LIKE` com mais de 50 bytes, e a busca montava
+`% termo %` para cada termo, que aceita até 120 caracteres. Uma palavra de 47
+letras ou mais, digitada por qualquer visitante, virava 503 ("A busca não
+respondeu agora") e marcava "busca nas fotos falhou" no `/api/healthz`, um
+alarme falso que qualquer um podia disparar. A consulta passa a usar
+`instr()`, que não tem esse limite. O resultado não muda: os termos e as
+colunas já chegam normalizados (só a-z, 0-9 e espaço), então segue a palavra
+inteira, com todos os termos. `tests/workers/busca-like.workers.test.js`
+roda no D1 de verdade (workerd), que tem o limite; o SQLite da suíte `unit`
+não tem. Achado da revisão máxima de 29/11/2026. O número pula a 5.2.2 e a
+5.2.3, que são as do #362 e do #363. Se este entrar antes, vira a próxima
+livre.
 
 ## [5.2.1]
 
