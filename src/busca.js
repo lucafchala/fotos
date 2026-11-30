@@ -255,6 +255,22 @@ export async function leEstadoDoIndexador(env, slug) {
  */
 export async function gravaEstadoDoIndexador(env, slug, estado) {
   const limpo = estadoDoIndexadorLimpo(estado);
+  // O teto do dia (ROSTO_FOTOS_POR_DIA) é a conta `dia`/`noDia`, e quem a
+  // manda é o indexador. Sem esta conferência, quem tivesse o token do
+  // indexador zerava a conta (`noDia: 0`, ou um `dia` que não é hoje) a cada
+  // execução, e o indexador voltava a pagar o teto inteiro de novo. No mesmo
+  // dia (UTC, o do script) a conta só sobe; um dia que não é hoje não apaga a
+  // de hoje, e um dia no futuro não vale.
+  const hoje = new Date().toISOString().slice(0, 10);
+  let antes = null;
+  try { antes = estadoDoIndexadorLimpo(JSON.parse(await env.FOTOS.get(chaveDoEstado(slug)) || 'null')); } catch { /* ilegível: sem conta anterior */ }
+  if (antes && antes.dia === hoje) {
+    limpo.noDia = Math.max(antes.noDia, limpo.dia === hoje ? limpo.noDia : 0);
+    limpo.dia = hoje;
+  } else if (limpo.dia > hoje) {
+    limpo.dia = '';
+    limpo.noDia = 0;
+  }
   await env.FOTOS.put(chaveDoEstado(slug), JSON.stringify({ v: 1, em: new Date().toISOString(), ...limpo }));
   await gravaAjusteDoAlbum(env, slug, limpo);
   return limpo;

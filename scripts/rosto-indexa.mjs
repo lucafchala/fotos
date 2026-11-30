@@ -577,16 +577,22 @@ export async function principal() {
     let parou = false;
     /** @param {string} k @param {string} id */
     const processa = async (k, id) => {
+      /** @type {Promise<any> | null} */
+      let indexa = null;
       try {
         const bytes = await miniatura(id);
         const imagem = { Bytes: base64(bytes) };
-        const [res, texto, rotulos, moderacao] = await Promise.all([
-          !faltaRosto(id) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] }),
+        // A foto fica "vista" assim que o IndexFaces responde, mesmo que uma
+        // leitura da descrição falhe depois: senão a próxima execução pagava
+        // o IndexFaces de novo (a foto sem rosto não aparece no ListFaces).
+        indexa = !faltaRosto(id) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] })
+          .then(/** @param {any} r */ r => { rostos += (r && r.FaceRecords || []).length; vistas.add(k); return r; });
+        const [, texto, rotulos, moderacao] = await Promise.all([
+          indexa,
           descrever && leituras.has('texto') && !descritas.has(id) ? aws(cred, 'DetectText', { Image: imagem }) : null,
           descrever && leituras.has('coisas') && !descritas.has(id) ? aws(cred, 'DetectLabels', { Image: imagem, MaxLabels: 30, MinConfidence: 70 }) : null,
           descrever && leituras.has('moderacao') && !descritas.has(id) ? aws(cred, 'DetectModerationLabels', { Image: imagem, MinConfidence: 70 }) : null,
         ]);
-        if (res) { rostos += (res.FaceRecords || []).length; vistas.add(k); }
         if (texto || rotulos || moderacao) {
           const d = descreveFoto({ texto, rotulos, moderacao });
           const i = info.get(id) || { cap: '', autor: '' };
@@ -594,6 +600,9 @@ export async function principal() {
           descritas.add(id);
         }
       } catch (e) {
+        // Uma leitura falhou antes de o IndexFaces responder: espera por ele,
+        // para a marca de "vista" entrar no estado gravado logo a seguir.
+        if (indexa) await indexa.catch(() => null);
         // Só o TIPO entra na contagem: a chave da foto e a mensagem não vão ao log.
         const tipo = tipoDoErro(e);
         falhas.set(tipo, (falhas.get(tipo) || 0) + 1);

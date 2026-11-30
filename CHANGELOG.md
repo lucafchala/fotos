@@ -96,6 +96,19 @@ do álbum, e as fotos que sumem do Drive passam a ser conferidas até o fim.
   Confirmada a saída do álbum (apagada ou movida), as miniaturas `w/` saem do
   R2; foto movida deixa o original `o/` onde está. Nada na Rekognition muda.
 - A migração `0006` é aplicada pelo deploy (`scripts/d1-migrate.mjs`).
+## [6.0.7] — ainda não publicada
+
+Correção (custo da AWS): o indexador não paga a mesma coisa duas vezes.
+
+- uma foto cujo IndexFaces respondeu fica marcada como vista mesmo quando uma
+  leitura da busca nas fotos (texto, coisas ou moderação) falha. Antes, a foto
+  sem rosto era mandada ao IndexFaces de novo na execução seguinte;
+- a conta do dia (o teto de fotos por dia) só sobe no mesmo dia. Um estado
+  gravado com `noDia: 0`, com um dia passado ou com um dia no futuro não
+  devolve mais o teto inteiro ao indexador.
+
+`tests/rosto-nao-cobra-de-novo.test.js` reprova o código anterior.
+
 ## [6.0.0] — ainda não publicada
 
 Maior (algo deixa de valer): o índice de rostos **nunca é apagado sozinho**.
