@@ -46,6 +46,7 @@ import {
   getEvents, saveEvents, getCategories, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN,
   getAgenda, saveAgenda, limpaAgenda, getUltimoBackup, registraUltimoBackup,
   hashPassword, verifyPassword, generateToken, sha256Hex,
+  CorpoGrandeDemais, lerCorpo, lerTexto, lerFormulario,
   verifySession, encerraOutrasSessoes, escape, validateSlug, origemDoAlbum, baseDaGaleria, counterStub, enderecoDoAlbum, enderecoDoEvento, albumLancado, albumSurpresa, albumAbertoAoPublico, albumListado, timingSafeEqual, RESERVED_SLUGS, generateId, checkRateLimit, takeToken, devolveToken,
   noteKvFailure, noteDegraded, degradacoesDeTodos, guardaDegradacoes, toCount, errMessage,
   bumpCounter, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
@@ -81,6 +82,7 @@ import {
   PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, GALERIA_VIDEO_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
   ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_PASSE_TTL_SECS,
   ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO,
+  CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
   PALETA_ALBUM,
 } from './config.js';
 
@@ -502,6 +504,9 @@ const worker = {
 
       return notFound();
     } catch (err) {
+      // Corpo acima do teto (lerCorpo, v5.2.2): é o visitante mandando demais,
+      // não o site quebrando — 413, sem log de erro nem e-mail ao dono.
+      if (err instanceof CorpoGrandeDemais) return jsonErr('Pedido grande demais.', 413);
       console.error(err);
       // Best-effort admin alert — never lets an alerting failure affect the
       // response the visitor actually gets (fire-and-forget, own try/catch
@@ -1324,7 +1329,7 @@ export async function handleLogin(request, env, ctx) {
 
   let body;
   try {
-    const text = await request.text();
+    const text = await lerTexto(request, CORPO_FORMULARIO_MAX);
     body = Object.fromEntries(new URLSearchParams(text));
   } catch {
     return redirect('/dashboard?error=1');
@@ -2455,7 +2460,7 @@ export async function handleSupportRequest(request, env, nonce, ctx) {
   let name, email, message, tsToken, consent, honeypot, formToken;
   const ct = request.headers.get('Content-Type') || '';
   if (ct.includes('application/x-www-form-urlencoded') || ct.includes('multipart/form-data')) {
-    const fd = await request.formData().catch(() => null);
+    const fd = await lerFormulario(request, CORPO_FORMULARIO_MAX).catch(() => null);
     if (!fd) return page(false, 'Erro ao processar formulário.', {}, 400);
     name = String(fd.get('name') || '').trim().slice(0, 120);
     email = String(fd.get('email') || '').trim().slice(0, 200);
@@ -3578,7 +3583,9 @@ export async function handleCspReport(request, env) {
   if (Math.random() >= CSP_REPORT_SAMPLE_RATE) return done();
 
   let raw;
-  try { raw = await request.text(); } catch { return done(); }
+  // Com teto (v5.2.2): o relatório que passa de CSP_REPORT_MAX_BYTES é
+  // descartado sem ser lido inteiro.
+  try { raw = await lerTexto(request, CSP_REPORT_MAX_BYTES); } catch { return done(); }
   if (!raw || raw.length > CSP_REPORT_MAX_BYTES) return done();
 
   let parsed;
@@ -4364,7 +4371,16 @@ export async function handleEnvioParte(request, env, ctx, url) {
   if (Number.isFinite(declarado) && declarado > ENVIO_PARTE_MAX_BYTES) return erroDeEnvio('Parte grande demais.', 'parte', 413);
   const limite = await takeToken(env, ip, 'envio-parte', ENVIO_PARTE_IP_BUCKET);
   if (!limite.ok) return tooManyRequests(limite.retryAfter);
-  const bytes = new Uint8Array(await request.arrayBuffer());
+  // Sem Content-Length (corpo em partes), a conferência acima não vale nada:
+  // lerCorpo para de ler no primeiro byte além do teto (v5.2.2).
+  /** @type {Uint8Array} */
+  let bytes;
+  try {
+    bytes = await lerCorpo(request, ENVIO_PARTE_MAX_BYTES);
+  } catch (e) {
+    if (e instanceof CorpoGrandeDemais) return erroDeEnvio('Parte grande demais.', 'parte', 413);
+    throw e;
+  }
   const n = bytes.byteLength;
   if (!n) return jsonErr('Parte vazia.', 400);
   if (n > ENVIO_PARTE_MAX_BYTES) return erroDeEnvio('Parte grande demais.', 'parte', 413);
@@ -4578,7 +4594,7 @@ export async function handleEditoraEntrar(request, env) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   /** @type {Record<string, string>} */
   let corpo;
-  try { corpo = Object.fromEntries(new URLSearchParams(await request.text())); } catch { corpo = {}; }
+  try { corpo = Object.fromEntries(new URLSearchParams(await lerTexto(request, CORPO_FORMULARIO_MAX))); } catch { corpo = {}; }
   const slug = corpo.slug || '';
   const volta = (/** @type {string} */ q) => new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: `/entrar?${q}`, 'Cache-Control': 'no-store' } });
   if (!validateSlug(slug)) return volta('erro=1');
@@ -4679,7 +4695,7 @@ function indexadorAutorizado(request, env) {
 export async function handleBuscaEstado(request, env, url) {
   if (!indexadorAutorizado(request, env)) return notFound();
   const grava = request.method === 'POST';
-  const body = grava ? await readJsonBody(request) : null;
+  const body = grava ? await readJsonBody(request, CORPO_INDEXADOR_MAX) : null;
   if (grava && !body) return jsonErr('JSON inválido.', 400);
   const slug = grava ? /** @type {Record<string, any>} */ (body).slug : url.searchParams.get('slug') || '';
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
@@ -4710,7 +4726,7 @@ export async function handleBuscaEstado(request, env, url) {
  */
 export async function handleBuscaErro(request, env) {
   if (!indexadorAutorizado(request, env)) return notFound();
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, CORPO_INDEXADOR_MAX);
   if (!body) return jsonErr('JSON inválido.', 400);
   const slug = body.slug == null || body.slug === '' ? '' : body.slug;
   if (slug && !validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
@@ -4777,7 +4793,7 @@ export async function handleBuscaIndexar(request, env, ctx) {
   if (!indexadorAutorizado(request, env)) return notFound();
   const db = env.CONSENT_DB;
   if (!db) return jsonErr('Banco indisponível.', 503);
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, CORPO_INDEXADOR_MAX);
   if (!body) return jsonErr('JSON inválido.', 400);
   const slug = body.slug;
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
@@ -5142,13 +5158,25 @@ async function checkAuth(request, env) {
 // um 500 e queimavam a janela de 15 min do alerta de erro, escondendo uma falha
 // de verdade que acontecesse em seguida. Array também fica de fora: nenhum
 // handler espera um, e `[].slug` é `undefined` silencioso.
+//
+// O corpo tem teto (v5.2.2): `max`, ou CORPO_JSON_MAX. Acima dele,
+// CorpoGrandeDemais sobe até o roteador, que responde 413 — de propósito não
+// vira `null`, para o visitante não ler "JSON inválido" num JSON válido.
 /**
  * @param {Request} request
+ * @param {number} [max]
  * @returns {Promise<Record<string, any>|null>}
  */
-async function readJsonBody(request) {
+async function readJsonBody(request, max = CORPO_JSON_MAX) {
+  let texto;
   try {
-    const body = await request.json();
+    texto = await lerTexto(request, max);
+  } catch (e) {
+    if (e instanceof CorpoGrandeDemais) throw e;
+    return null;
+  }
+  try {
+    const body = JSON.parse(texto);
     if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
     return /** @type {Record<string, any>} */ (body);
   } catch {
@@ -6965,7 +6993,7 @@ export async function handleGetBackup(request, env, ctx, headOnly = false) {
 async function handleRestoreBackup(request, env) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, CORPO_BACKUP_MAX);
   if (!body) return jsonErr('JSON inválido.', 400);
   if (!Array.isArray(body.events)) return jsonErr('Backup inválido: campo "events" ausente.', 400);
 
