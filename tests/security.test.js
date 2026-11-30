@@ -1071,6 +1071,12 @@ describe('markdown dos documentos legais', () => {
     expect(html).not.toContain('<a ');
   });
 
+  it('never emits a link to GitHub hidden behind %XX', () => {
+    const { html } = renderMarkdown('[x](https://gith%75b.com/lucafchala/fotos)');
+    expect(html).not.toContain('<a ');
+    expect(html).not.toMatch(/gith%75b/i);
+  });
+
   it('rewrites sibling document links to site routes', () => {
     expect(renderMarkdown('[ROPA](./ROPA.md)').html).toContain('href="/legal/registro-de-operacoes"');
     expect(renderMarkdown('[Segurança](../../SECURITY.md)').html).toContain('href="/legal/politica-de-seguranca"');

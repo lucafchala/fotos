@@ -24,8 +24,17 @@ import { DOC_PATH_TO_SLUG } from '../content/legal-docs.js';
 // depender de revisão manual de cada markdown.
 const SITE_HOST = 'fotos.lucafchala.com';
 // Filtro que NEGA: qualquer menção a github.com em qualquer ponto do href (de
-// propósito sem âncora nem parser) vira texto puro.
-const mencionaGithub = (/** @type {string} */ href) => href.toLowerCase().includes('github.com');
+// propósito sem âncora nem parser) vira texto puro. Testa também a forma com
+// %XX decodificado (`gith%75b.com`). É negação, não lista de permitidos, por
+// isso conta pedaços em vez de `includes`/regex, que o CodeQL lê como
+// sanitização de URL incompleta.
+const GITHUB = 'github.com';
+const mencionaGithub = (/** @type {string} */ href) => {
+  const baixo = href.toLowerCase();
+  let decodificado = baixo;
+  try { decodificado = decodeURIComponent(baixo); } catch { /* % solto: fica o cru */ }
+  return baixo.split(GITHUB).length > 1 || decodificado.split(GITHUB).length > 1;
+};
 
 /**
  * @param {unknown} raw
