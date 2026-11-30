@@ -5771,7 +5771,7 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
     event, listagem, erro, nonce, dono: !!dono, indexavel, redes, avisoRedes, formToken, listagemBruta, assina,
     capituloNome: capitulo ? capitulo.nome : '', host: new URL(request.url).hostname, fotoDoLink: url.searchParams.get('foto') || '',
     ...(dono && dataDoEvento ? { dataDoEvento } : {}),
-    ...(alvo.kind === 'ok' && capitulo ? { capitulo: { slug: capitulo.slug, nome: capitulo.nome, anterior: resumoNav(alvo.anterior), proximo: resumoNav(alvo.proximo), eventos: eventosDaFaixa } } : {}),
+    ...(alvo.kind === 'ok' && capitulo ? { capitulo: { slug: capitulo.slug, nome: capitulo.nome, ...vizinhosNaFaixa(eventosDaFaixa, capitulo.slug, resumoNav(alvo.anterior), resumoNav(alvo.proximo)), eventos: eventosDaFaixa } } : {}),
     ...(dono ? { ocultas, pendentes: normalizaPendentes(event.ocultasPendentes, ocultas).map(p => p.id) } : {}),
   });
   /** @type {Response} */
@@ -5804,6 +5804,23 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
 /** Nome e slug de um capítulo vizinho, para a navegação. @param {import('./drive.js').Capitulo | null} c */
 function resumoNav(c) {
   return c ? { slug: c.slug, nome: c.nome } : null;
+}
+
+/**
+ * O anterior e o próximo do capítulo na MESMA ordem do contador "N de 25" (a
+ * faixa, por ano). Antes as setas de baixo seguiam a ordem das pastas e o
+ * contador a da faixa: "Festa Junina" era o 25 de 25 e tinha próximo.
+ * Sem faixa (um evento só, ou o capítulo fora dela), vale a ordem das pastas.
+ * @param {{ slug: string, nome: string }[]} faixa
+ * @param {string} slug
+ * @param {{ slug: string, nome: string } | null} anterior
+ * @param {{ slug: string, nome: string } | null} proximo
+ */
+export function vizinhosNaFaixa(faixa, slug, anterior, proximo) {
+  const i = faixa.findIndex(e => e.slug === slug);
+  if (faixa.length < 2 || i < 0) return { anterior, proximo };
+  const nav = (/** @type {{ slug: string, nome: string } | undefined} */ e) => (e ? { slug: e.slug, nome: e.nome } : null);
+  return { anterior: nav(faixa[i - 1]), proximo: nav(faixa[i + 1]) };
 }
 
 /**
