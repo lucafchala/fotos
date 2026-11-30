@@ -194,6 +194,19 @@ nos dois temas:
 - Página do evento, tema claro: os verdes de "ok" (faixa de fotos novas e
   confirmação do pedido de remoção) passam de 4,36:1 e 3,8:1 para mais de
   5:1.
+## [6.0.5] — ainda não publicada
+
+Correção (texto do painel):
+
+- Rótulos de campo, títulos dos grupos de Ajustes, selos de status, cabeçalho
+  da tabela de métricas e selos dos pedidos saem das MAIÚSCULAS espaçadas e
+  ficam em caixa normal, um pouco maiores. O selo de status tinha 9 px e passa
+  a 11,5 px.
+- Os campos de senha não mostram mais "••••••••", que parecia uma senha já
+  preenchida.
+- A ajuda da aba Pedidos virou uma lista curta, em vez de um parágrafo de 80
+  palavras.
+- A dica da galeria automática não fala mais em "D1" nem em "cache".
 
 Revisão de UI/UX de 30/11/2026.
 
