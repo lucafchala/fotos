@@ -23,7 +23,9 @@ import { DOC_PATH_TO_SLUG } from '../content/legal-docs.js';
 // quebrado, qualquer coisa apontando pro GitHub — vira texto puro, sem
 // depender de revisão manual de cada markdown.
 const SITE_HOST = 'fotos.lucafchala.com';
-const GITHUB_RE = /github\.com/i;
+// Filtro que NEGA: qualquer menção a github.com em qualquer ponto do href (de
+// propósito sem âncora nem parser) vira texto puro.
+const mencionaGithub = (/** @type {string} */ href) => href.toLowerCase().includes('github.com');
 
 /**
  * @param {unknown} raw
@@ -38,7 +40,7 @@ export function resolveDocHref(raw) {
 
   // Substring match deliberado: é regra de negação, então pegar demais é
   // seguro (vira texto puro); pegar de menos, não.
-  if (GITHUB_RE.test(href)) return null;
+  if (mencionaGithub(href)) return null;
 
   // Documento irmão, em qualquer das formas relativas que os markdowns usam.
   // Object.hasOwn antes de indexar, pelo mesmo motivo do `?tema=` em index.js:

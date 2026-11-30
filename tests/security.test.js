@@ -1233,7 +1233,7 @@ describe('páginas dos documentos legais', () => {
   // uma volta pelo CI para descobrir.
   it('consoleGreetingScript não repete a URL do GitHub fora do rodapé', () => {
     const script = consoleGreetingScript('n0nce');
-    expect(script).not.toMatch(/github\.com/i);
+    expect(script.toLowerCase()).not.toContain('github.com');
     // E continua emitindo algo — a regressão óbvia oposta seria "corrigir"
     // isto esvaziando a função.
     expect(script).toContain('<script');

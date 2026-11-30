@@ -204,7 +204,7 @@ export async function sobeWorker(o = {}) {
  * @param {string} [senha] a semeada, se não disser outra
  */
 export async function entraNoPainel(page, base, senha = SENHA_DE_TESTE) {
-  await page.route(/challenges\.cloudflare\.com/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  await page.route(/^https:\/\/challenges\.cloudflare\.com\//, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
   await page.goto(base + '/dashboard');
   await page.fill('input[type="password"]', senha);
   // O formulário DO LOGIN, não "o primeiro da página": numa prévia, a faixa

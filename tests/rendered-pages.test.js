@@ -94,7 +94,7 @@ describe('dicas de conexão no cabeçalho', () => {
     // Nem <link>, nem preconnect, nem @import: qualquer menção levaria o IP
     // do visitante de volta a um terceiro que os documentos legais já dizem
     // ter sido eliminado.
-    expect(paginas()[nome]).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    for (const h of ['fonts.googleapis.com', 'fonts.gstatic.com']) expect(paginas()[nome]).not.toContain(h);
   });
 
   it('a galeria preconecta ao host das miniaturas', () => {

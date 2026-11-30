@@ -221,7 +221,7 @@ async function aparelho(o = {}) {
   vigiaCsp(page, estado.csp);
   page.on('request', r => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/envio/')) estado.pedidos.push(`${r.method()} ${u.pathname}`); });
   if (process.env.VERIFICA_DEBUG) page.on('response', async r => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/envio/')) console.log('DEBUG', r.status(), u.pathname, (await r.text().catch(() => '')).slice(0, 200)); });
-  await page.route(/challenges\.cloudflare\.com/, r => r.fulfill({ contentType: 'text/javascript', body: TURNSTILE_FALSO }));
+  await page.route(/^https:\/\/challenges\.cloudflare\.com\//, r => r.fulfill({ contentType: 'text/javascript', body: TURNSTILE_FALSO }));
   return { ctx, page, estado };
 }
 

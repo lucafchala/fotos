@@ -111,7 +111,7 @@ describe('cabeçalhos para o player', () => {
     const diretiva = (/** @type {string} */ nome) => csp.split('; ').find(d => d.startsWith(nome + ' ')) || '';
     expect(diretiva('frame-src')).toBe('frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com');
     expect(diretiva('img-src')).toContain('https://i.ytimg.com');
-    expect(csp).not.toMatch(/https:\/\/(www\.)?youtube\.com/);
+    for (const h of ['https://youtube.com', 'https://www.youtube.com']) expect(csp).not.toContain(h);
     expect(diretiva('media-src')).toBe("media-src 'none'");
   });
 

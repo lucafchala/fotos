@@ -1373,7 +1373,7 @@ describe('download: limite por IP (balde de fichas no RateLimiter)', () => {
     expect((await visitante(URL_DL)).status).toBe(429);
     expect((await visitante(URL_DL, { ip: '203.0.113.8' })).status).toBe(200);
     env.RATELIMIT._resetCalls();
-    expect((await get(URL_DL.replace('formatura/baixar', 'formatura/baixar'))).status).toBe(200);
+    expect((await get(URL_DL)).status).toBe(200);
     expect(env.RATELIMIT._calls()).toEqual([]);
   });
 
