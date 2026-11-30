@@ -11,7 +11,8 @@
 // português e em inglês, normalizadas) e os rótulos de moderação. Nenhum rosto,
 // nenhuma imagem, nenhum dado de visitante. Ver docs/ROSTO.md e o RIPD.
 
-import { BUSCA_MAX_RESULTADOS, BUSCA_TEXTO_CONFIANCA_MIN, BUSCA_COISA_CONFIANCA_MIN, BUSCA_MODERACAO_CONFIANCA_MIN, BUSCA_MODERACAO_ESCONDE } from './config.js';
+import { hojeEmSaoPaulo } from './utils.js';
+import { ROSTO_QUALIDADE, ROSTO_ESTADO_ADICOES_DIA, BUSCA_MAX_RESULTADOS, BUSCA_TEXTO_CONFIANCA_MIN, BUSCA_COISA_CONFIANCA_MIN, BUSCA_MODERACAO_CONFIANCA_MIN, BUSCA_MODERACAO_ESCONDE } from './config.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
 const CAP_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -241,6 +242,88 @@ export async function gravaEstadoDoIndexador(env, slug, estado) {
   const limpo = estadoDoIndexadorLimpo(estado);
   await env.FOTOS.put(chaveDoEstado(slug), JSON.stringify({ v: 1, em: new Date().toISOString(), ...limpo }));
   return limpo;
+}
+
+// ---------------------------------------------------------------------------
+// O estado é do SERVIDOR (v5.2.7)
+// ---------------------------------------------------------------------------
+// Até a 5.2.6 o POST /api/busca/estado gravava o que o cliente mandasse. Quem
+// tinha o ROSTO_INDEXADOR_TOKEN (um segredo do Actions) decidia: uma `qualidade`
+// diferente fazia o indexador chamar DeleteFaces no índice inteiro; `vistas`
+// cheio fazia nada ser indexado; `noDia: 0` zerava o teto do dia. Agora:
+//  - `qualidade`: só vale a do servidor (ROSTO_QUALIDADE). O cliente informa
+//    com qual indexou; se for outra, é ignorada.
+//  - `geracao`: nunca passa do último pedido do dono (rosto-geracao) nem anda
+//    para trás.
+//  - `vistas` e `descritas`: o servidor FAZ A UNIÃO com o que já tem, até o
+//    teto de tamanho e até ROSTO_ESTADO_ADICOES_DIA novas por dia. O cliente
+//    não "esquece": fotos que saíram do álbum vão em `esquecidas`, e o refazer
+//    legítimo (filtro novo ou pedido do dono) é o próprio servidor que
+//    reconhece e zera.
+//  - `dia`/`noDia`: contados aqui, no fuso de São Paulo, pelas fotos que
+//    entram no conjunto. O que o cliente manda nesses campos é ignorado.
+// O cliente antigo segue funcionando (os campos que o servidor não aceita são
+// ignorados); o limite que sobra é de quem tem o token marcar fotos como vistas
+// sem indexá-las, no máximo ROSTO_ESTADO_ADICOES_DIA por dia (tokens separados
+// para ler e gravar são o próximo passo).
+
+/** O dia de hoje do contador do teto (São Paulo). */
+export const diaDoTeto = () => hojeEmSaoPaulo();
+
+/** @param {string} k */
+const idDaVista = k => k.slice(k.lastIndexOf(':') + 1);
+
+/**
+ * Funde o que o cliente informou com o que o servidor já tem.
+ * @param {{ FOTOS: any, CONSENT_DB?: any }} env
+ * @param {string} slug
+ * @param {unknown} corpo o que o cliente mandou
+ * @param {{ pedida: number, agora?: Date }} o `pedida`: rosto-geracao do dono
+ * @returns {Promise<EstadoDoIndexador>} o que foi gravado
+ */
+export async function mesclaEstadoDoIndexador(env, slug, corpo, o) {
+  const guardado = await leEstadoDoIndexador(env, slug);
+  const cli = estadoDoIndexadorLimpo(corpo);
+  const bruto = corpo && typeof corpo === 'object' ? /** @type {Record<string, unknown>} */ (corpo) : {};
+  const hoje = hojeEmSaoPaulo(o.agora);
+  const tem = guardado.origem === 'guardado';
+
+  // Qualidade e geração: o servidor decide.
+  const qualidadeAntes = tem ? guardado.qualidade : '';
+  const geracaoAntes = tem ? guardado.geracao : o.pedida;
+  const qualidade = cli.qualidade === ROSTO_QUALIDADE ? ROSTO_QUALIDADE : qualidadeAntes;
+  const geracao = Math.min(Math.max(cli.geracao, geracaoAntes), o.pedida);
+  // O índice foi refeito (filtro novo, ou o pedido do dono que o indexador
+  // acabou de atender): só aqui o conjunto de fotos vistas recomeça.
+  const refeito = (!!qualidadeAntes && qualidade !== qualidadeAntes) || geracao > geracaoAntes;
+
+  // O teto do dia, contado aqui.
+  const jaHoje = guardado.dia === hoje ? guardado.noDia : 0;
+  const resta = Math.max(0, ROSTO_ESTADO_ADICOES_DIA - jaHoje);
+
+  /** @param {string[]} antes @param {string[]} novas @param {number} teto */
+  const une = (antes, novas, teto) => {
+    const conjunto = new Set(antes);
+    /** @type {string[]} */
+    const entraram = [];
+    for (const x of novas) {
+      if (conjunto.size >= ESTADO_MAX_ITENS || entraram.length >= teto) break;
+      if (!conjunto.has(x)) { conjunto.add(x); entraram.push(x); }
+    }
+    return { conjunto, entraram };
+  };
+  const esquecidas = new Set((Array.isArray(bruto.esquecidas) ? bruto.esquecidas : []).filter(x => typeof x === 'string' && (VISTA_RE.test(x) || ID_RE.test(x))).slice(0, ESTADO_MAX_ITENS));
+  const v = une(refeito ? [] : guardado.vistas, cli.vistas, resta);
+  const d = une(guardado.descritas, cli.descritas, resta);
+  for (const k of [...v.conjunto]) if (esquecidas.has(k) || esquecidas.has(idDaVista(k))) v.conjunto.delete(k);
+  for (const id of [...d.conjunto]) if (esquecidas.has(id)) d.conjunto.delete(id);
+  const novas = new Set([...v.entraram.map(idDaVista), ...d.entraram]);
+
+  return gravaEstadoDoIndexador(env, slug, {
+    vistas: [...v.conjunto], descritas: [...d.conjunto], qualidade, geracao,
+    limpar: cli.limpar, dia: hoje, noDia: jaHoje + novas.size,
+    quentes: cli.quentes, quentesLarguras: cli.quentesLarguras,
+  });
 }
 
 /** Projeto apagado: o estado do indexador vai junto. @param {{ FOTOS: any }} env @param {string} slug */

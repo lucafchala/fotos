@@ -373,7 +373,8 @@ describe('limiares da busca pelo rosto (v3.7.3: na dúvida, mostrar)', () => {
     const rosto = await readFile(new URL('../src/rosto.js', import.meta.url), 'utf8');
     expect(rosto).toMatch(/CollectionId: c\.principal, Image, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR_BUSCA, QualityFilter: 'NONE'/);
     const idx = await readFile(new URL('../scripts/rosto-indexa.mjs', import.meta.url), 'utf8');
-    expect(idx).toContain("const QUALIDADE = 'NONE';");
+    expect(idx).toContain('const QUALIDADE = ROSTO_QUALIDADE;');
+    expect(await readFile(new URL('../src/config.js', import.meta.url), 'utf8')).toContain("export const ROSTO_QUALIDADE = 'NONE';");
     expect(idx).toContain('QualityFilter: QUALIDADE');
   });
 });

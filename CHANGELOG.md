@@ -18,6 +18,18 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [5.2.7] — ainda não publicada
+
+Segurança e custo do indexador de rostos. O estado do indexador passa a ser do
+servidor: o `POST /api/busca/estado` (com o `ROSTO_INDEXADOR_TOKEN`) só informa
+as fotos vistas, e o site faz a união com teto. A qualidade do filtro, a
+geração e o teto do dia (fuso de São Paulo) deixam de ser aceitos do cliente;
+antes, quem tinha o token podia mandar o indexador apagar o índice inteiro. O
+indexador também marca a foto como vista logo após o `IndexFaces`, para uma
+falha na leitura de rótulos não cobrar a indexação de novo. O script antigo e o
+Worker novo (e o contrário) funcionam juntos durante o deploy. Detalhes em
+`docs/ROSTO.md`.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas

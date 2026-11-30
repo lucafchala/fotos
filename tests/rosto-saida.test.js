@@ -357,6 +357,21 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
     expect(estado.quentes.sort()).toEqual([F(1), F(2)]);
   });
 
+  it('IndexFaces que deu certo já foi cobrado: se o DetectLabels falha na mesma foto, a próxima execução não indexa de novo (v5.2.7)', async () => {
+    vi.stubEnv('ROSTO_DESCREVER', '');
+    vi.stubEnv('ROSTO_LEITURAS', 'coisas');
+    aws.falha('DetectLabels', () => new Response(JSON.stringify({ __type: 'AccessDeniedException', message: 'x' }), { status: 400 }));
+    await indexa();
+    const cobradas = aws.ops('IndexFaces').length;
+    expect(cobradas).toBe(2);
+    expect(estado.vistas.sort()).toEqual([`${CAP}:${F(1)}`, `${CAP}:${F(2)}`]);
+    aws.semFalhas();
+    await indexa();
+    expect(aws.ops('IndexFaces').length).toBe(cobradas);
+    // A leitura que falhou, essa sim, foi refeita.
+    expect(aws.ops('DetectLabels').length).toBeGreaterThan(2);
+  });
+
   it('busca pelo rosto desligada no painel: nenhum rosto é indexado e a coleção nem é criada', async () => {
     estado = { ...estado, rosto: false };
     await indexa();

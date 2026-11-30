@@ -12,7 +12,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { ErroAws } from '../src/aws.js';
 import { estadoDoIndexadorLimpo, errosDoIndexadorLimpos, leErrosDoIndexador } from '../src/busca.js';
-import { AQUECE_LARGURAS } from '../src/config.js';
+import { AQUECE_LARGURAS, ROSTO_QUALIDADE, ROSTO_ESTADO_ADICOES_DIA } from '../src/config.js';
+import { hojeEmSaoPaulo } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 
@@ -334,7 +335,7 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, vistas: 2, descritas: 1 });
     const lido = await (await pede(`/api/busca/estado?slug=${SLUG}`, { token: TOKEN })).json();
-    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', origem: 'guardado', geracaoPedida: 0, rosto: false });
+    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: hojeEmSaoPaulo(), hoje: hojeEmSaoPaulo(), noDia: 2, quentes: [], quentesLarguras: '', origem: 'guardado', geracaoPedida: 0, rosto: false });
   });
 
   it('sem estado guardado, monta do que o banco da busca já sabe — a troca não reprocessa o álbum', async () => {
@@ -376,5 +377,123 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(estadoDoIndexadorLimpo({ vistas: 'x', descritas: {}, qualidade: 'none', geracao: -3, limpar: 'sim', dia: 'ontem', noDia: -1 })).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '' });
     const muitas = Array.from({ length: 20050 }, (_, i) => `:FOTO_${String(i).padStart(8, '0')}`);
     expect(estadoDoIndexadorLimpo({ vistas: muitas }).vistas).toHaveLength(20000);
+  });
+
+  describe('o estado é do servidor (v5.2.7): o cliente informa as fotos que viu, e só', () => {
+    const guarda = (/** @type {any} */ parte) => env.FOTOS._store.set(`rosto-estado:${SLUG}`, JSON.stringify({ v: 1, vistas: [], descritas: [], qualidade: 'NONE', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ...parte }));
+    const le = async () => (await pede(`/api/busca/estado?slug=${SLUG}`, { token: TOKEN })).json();
+    const manda = (/** @type {any} */ body) => pede('/api/busca/estado', { token: TOKEN, body: { slug: SLUG, ...body } });
+    const ids = (/** @type {number} */ n, /** @type {number} */ de = 0) => Array.from({ length: n }, (_, i) => `${CAP_A}:FOTO_${String(de + i).padStart(8, '0')}`);
+
+    it('uma qualidade diferente da do servidor é ignorada: o indexador não recebe um pedido para apagar o índice inteiro', async () => {
+      guarda({ vistas: [`${CAP_A}:${F(1)}`] });
+      await manda({ vistas: [`${CAP_A}:${F(1)}`], qualidade: 'LOW' });
+      const lido = await le();
+      expect(lido.qualidade).toBe(ROSTO_QUALIDADE);
+      expect(lido.vistas).toEqual([`${CAP_A}:${F(1)}`]);
+    });
+
+    it('sem marca guardada, a qualidade de fora também não vira marca (nem "perder o estado" é um jeito de pedir reindexação)', async () => {
+      await manda({ vistas: [], qualidade: 'HIGH' });
+      expect((await le()).qualidade).toBe('');
+    });
+
+    it('filtro novo no servidor: o cliente que reindexou grava a marca nova e só então as fotos vistas recomeçam', async () => {
+      guarda({ qualidade: 'AUTO', vistas: [`${CAP_A}:${F(1)}`, `${CAP_A}:${F(2)}`] });
+      // Antes de o indexador refazer: informar a marca velha (ou outra qualquer) não muda nada.
+      await manda({ vistas: [`${CAP_A}:${F(1)}`], qualidade: 'AUTO' });
+      expect((await le()).qualidade).toBe('AUTO');
+      // Refez com o filtro do servidor: marca nova, e o conjunto recomeça do que ele já indexou de novo.
+      await manda({ vistas: [`${CAP_A}:${F(3)}`], qualidade: ROSTO_QUALIDADE });
+      const lido = await le();
+      expect(lido.qualidade).toBe(ROSTO_QUALIDADE);
+      expect(lido.vistas).toEqual([`${CAP_A}:${F(3)}`]);
+    });
+
+    it('vistas só crescem: mandar a lista vazia ou menor não faz o servidor esquecer', async () => {
+      guarda({ vistas: [`${CAP_A}:${F(1)}`, `${CAP_A}:${F(2)}`], descritas: [F(1)] });
+      await manda({ vistas: [], descritas: [] });
+      await manda({ vistas: [`${CAP_A}:${F(3)}`] });
+      const lido = await le();
+      expect(lido.vistas.sort()).toEqual([`${CAP_A}:${F(1)}`, `${CAP_A}:${F(2)}`, `${CAP_A}:${F(3)}`]);
+      expect(lido.descritas).toEqual([F(1)]);
+    });
+
+    it('o que saiu do álbum sai do conjunto só pela lista de esquecidas', async () => {
+      guarda({ vistas: [`${CAP_A}:${F(1)}`, `${CAP_A}:${F(2)}`], descritas: [F(1), F(2)] });
+      await manda({ esquecidas: [`${CAP_A}:${F(1)}`] });
+      const lido = await le();
+      expect(lido.vistas).toEqual([`${CAP_A}:${F(2)}`]);
+      expect(lido.descritas).toEqual([F(1), F(2)]);
+      // Esquecer a foto pelo id tira a descrição e também a vista dela.
+      await manda({ esquecidas: [F(2), F(1)] });
+      const depois = await le();
+      expect(depois.vistas).toEqual([]);
+      expect(depois.descritas).toEqual([]);
+    });
+
+    it('o teto de tamanho vale: o cliente não infla o conjunto, e as fotos que o servidor já tinha ficam', async () => {
+      guarda({ vistas: ids(10) });
+      await manda({ vistas: ids(30000, 1000) });
+      const lido = await le();
+      expect(lido.vistas.length).toBeLessThanOrEqual(20000);
+      expect(lido.vistas).toEqual(expect.arrayContaining(ids(10)));
+    });
+
+    it('o servidor aceita no máximo ROSTO_ESTADO_ADICOES_DIA fotos novas por dia, e conta o dia ele mesmo', async () => {
+      await manda({ vistas: ids(ROSTO_ESTADO_ADICOES_DIA + 500), noDia: 0, dia: '1999-01-01' });
+      const lido = await le();
+      expect(lido.vistas.length).toBe(ROSTO_ESTADO_ADICOES_DIA);
+      expect(lido.noDia).toBe(ROSTO_ESTADO_ADICOES_DIA);
+      expect(lido.dia).toBe(hojeEmSaoPaulo());
+      // Mais um POST no mesmo dia não tem mais o que somar.
+      await manda({ vistas: ids(50, 90000) });
+      expect((await le()).vistas.length).toBe(ROSTO_ESTADO_ADICOES_DIA);
+    });
+
+    it('noDia: 0 e dia de outro dia, vindos de fora, não zeram o teto do dia', async () => {
+      guarda({ dia: hojeEmSaoPaulo(), noDia: 250, vistas: ids(250) });
+      await manda({ vistas: ids(250), noDia: 0, dia: '2000-01-01' });
+      const lido = await le();
+      expect(lido.noDia).toBe(250);
+      expect(lido.dia).toBe(hojeEmSaoPaulo());
+    });
+
+    it('o dia é o de São Paulo: às 23h30 de lá ainda é o dia que não virou; passando da meia-noite a conta recomeça', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date('2026-11-30T02:30:00Z')); // 29/11 23:30 em São Paulo (UTC já é dia 30)
+        await manda({ vistas: ids(3) });
+        let lido = await le();
+        expect(lido).toMatchObject({ dia: '2026-11-29', hoje: '2026-11-29', noDia: 3 });
+        vi.setSystemTime(new Date('2026-11-30T03:30:00Z')); // 00:30 do dia 30 em São Paulo
+        lido = await le();
+        expect(lido).toMatchObject({ dia: '2026-11-30', noDia: 0 });
+        await manda({ vistas: ids(2, 100) });
+        expect((await le()).noDia).toBe(2);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('geração: nunca passa do pedido do dono nem anda para trás; só o pedido atendido recomeça o conjunto', async () => {
+      guarda({ geracao: 0, vistas: ids(5) });
+      await manda({ geracao: 99, vistas: [] });
+      // Sem pedido do dono (rosto-geracao = 0), 99 vira 0 e nada recomeça.
+      let lido = await le();
+      expect(lido.geracao).toBe(0);
+      expect(lido.vistas).toEqual(expect.arrayContaining(ids(5)));
+      env.FOTOS._store.set(`rosto-geracao:${SLUG}`, '2');
+      await manda({ geracao: 99, vistas: [] });
+      lido = await le();
+      expect(lido.geracao).toBe(2);
+      expect(lido.vistas).toEqual([]);
+      await manda({ geracao: 0, vistas: ids(2) });
+      expect((await le()).geracao).toBe(2);
+    });
+
+    it('o cliente antigo (sem esquecidas, com qualidade, geração, dia e noDia próprios) continua gravando, e o servidor ignora o que não confia', async () => {
+      const res = await manda({ vistas: [`${CAP_A}:${F(1)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: true, dia: '2020-02-02', noDia: 7, quentes: [F(1)], quentesLarguras: '400,800' });
+      expect(res.status).toBe(200);
+      expect(await le()).toMatchObject({ vistas: [`${CAP_A}:${F(1)}`], descritas: [F(1)], qualidade: 'NONE', limpar: true, noDia: 1, dia: hojeEmSaoPaulo(), quentes: [F(1)], quentesLarguras: '400,800' });
+    });
   });
 });

@@ -59,7 +59,7 @@ import {
 } from './utils.js';
 import { chavePixValida } from './pix.js';
 import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, ehAcelerado } from './rosto.js';
-import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador } from './busca.js';
+import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, mesclaEstadoDoIndexador, diaDoTeto, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
@@ -4686,7 +4686,9 @@ export async function handleBuscaEstado(request, env, url) {
   const eventos = await getEvents(env);
   if (!eventos.some(e => e.slug === slug)) return jsonErr('Projeto não encontrado.', 404);
   if (grava) {
-    const gravado = await gravaEstadoDoIndexador(env, slug, body);
+    // O servidor funde e decide (v5.2.7, src/busca.js): o que o cliente manda
+    // em qualidade, geração, dia e noDia não vale; vistas e descritas só entram.
+    const gravado = await mesclaEstadoDoIndexador(env, slug, body, { pedida: await geracaoDoIndice(env, slug) });
     return jsonOk({ ok: true, vistas: gravado.vistas.length, descritas: gravado.descritas.length });
   }
   // Além do estado: se a busca pelo rosto está LIGADA neste projeto (desligada,
@@ -4697,7 +4699,11 @@ export async function handleBuscaEstado(request, env, url) {
   const estado = await leEstadoDoIndexador(env, slug);
   // Estado perdido adota o pedido de hoje, como o filtro de qualidade: perder
   // o estado não pode custar o índice inteiro.
-  return jsonOk({ ...estado, geracao: estado.origem === 'guardado' ? estado.geracao : pedida, geracaoPedida: pedida, rosto: evento.buscaRosto === true });
+  // `hoje` e a conta do dia são do servidor (São Paulo): o indexador usa estes,
+  // e o que ele grava de volta nesses campos é ignorado.
+  const hoje = diaDoTeto();
+  const noDia = estado.dia === hoje ? estado.noDia : 0;
+  return jsonOk({ ...estado, dia: hoje, noDia, hoje, geracao: estado.origem === 'guardado' ? estado.geracao : pedida, geracaoPedida: pedida, rosto: evento.buscaRosto === true });
 }
 
 /**

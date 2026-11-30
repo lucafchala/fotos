@@ -575,7 +575,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 //     docs/legal, só testes, só CI. Não sobe número.
 // Na dúvida entre dois níveis, o maior: número a mais custa nada, e número a
 // menos esconde do dono que havia algo para ele fazer.
-export const VERSAO = '5.2.1';
+export const VERSAO = '5.2.7';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -703,6 +703,19 @@ export const GALERIA_MINIATURA_TENTATIVAS = 2;
 // seguinte, e o log do indexador diz. Para a primeira indexação de um álbum
 // grande, a variável ROSTO_MAX_DIA do workflow sobe o teto naquele dia.
 export const ROSTO_FOTOS_POR_DIA = 2000;
+// O filtro de qualidade do IndexFaces (v5.2.7). Mora AQUI, e não no cliente:
+// o servidor é quem decide com qual filtro o índice foi montado. O indexador
+// (scripts/rosto-indexa.mjs) importa este valor; o estado guardado no site só
+// aceita a marca de qualidade igual a ele. Trocar o valor apaga os rostos e
+// indexa de novo (DeleteFaces, nunca DeleteCollection): é decisão de código,
+// revisada num PR, e não algo que um POST ao estado consiga provocar.
+export const ROSTO_QUALIDADE = 'NONE';
+// Quantas fotos novas o estado guardado no site aceita por dia (fuso de São
+// Paulo), no máximo. O teto de verdade do indexador é ROSTO_MAX_DIA (variável
+// do repositório) / ROSTO_FOTOS_POR_DIA; este é o teto do SERVIDOR, acima do
+// que o dono pode pedir por um dia (8.000 na primeira indexação), para quem
+// tem o token não marcar o álbum inteiro como "visto" de uma vez.
+export const ROSTO_ESTADO_ADICOES_DIA = 10000;
 // Busca pelo rosto desligada no painel: o índice (os rostos de todo mundo) é
 // apagado depois deste prazo, não na hora. Religar antes cancela. Um clique
 // errado no painel não pode custar o índice inteiro e a lista de quem saiu; e

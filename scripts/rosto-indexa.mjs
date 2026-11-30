@@ -51,14 +51,16 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { rekognition, base64, ErroAws } from '../src/aws.js';
 import { colecoes, idExterno, lerIdExterno, MARCA_SAIU, limpaRostosDeQuemSaiu } from '../src/rosto.js';
-import { ROSTO_REGIAO_PADRAO, BUSCA_LOTE_MAX, ROSTO_FOTOS_POR_DIA, AQUECE_LARGURAS, AQUECE_FOTOS_POR_EXECUCAO } from '../src/config.js';
+import { ROSTO_REGIAO_PADRAO, ROSTO_QUALIDADE, BUSCA_LOTE_MAX, ROSTO_FOTOS_POR_DIA, AQUECE_LARGURAS, AQUECE_FOTOS_POR_EXECUCAO } from '../src/config.js';
 import { ASSINATURA_CURTA_LEN } from '../src/security.js';
 
 // Filtro de qualidade do IndexFaces. NONE (v3.7.3): todo rosto que a Amazon
 // detecta entra, até o pequeno, de lado, tremido ou no escuro — melhor um
-// rosto ruim no índice que uma foto da pessoa que a busca não acha. Trocar
-// este valor reindexa os rostos uma vez (ver `#qualidade` no estado).
-const QUALIDADE = 'NONE';
+// rosto ruim no índice que uma foto da pessoa que a busca não acha. O valor
+// mora em src/config.js (ROSTO_QUALIDADE, v5.2.7): o site é quem decide, e só
+// aceita no estado guardado a marca igual a ele. Trocar o valor lá reindexa os
+// rostos uma vez (ver `qualidade` no estado).
+const QUALIDADE = ROSTO_QUALIDADE;
 import { descreveFoto } from '../src/busca.js';
 
 const UA = 'fotos-rosto-indexador/1.0 (bot; +https://github.com/lucafchala/fotos)';
@@ -243,14 +245,19 @@ async function enviaBusca(site, slug, itens, remover) {
 // O estado: no site (com o token) ou num arquivo local (sem ele)
 // ---------------------------------------------------------------------------
 /**
- * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, geracaoPedida: number, rosto: boolean }} Estado
+ * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, geracaoPedida: number, rosto: boolean, hoje: string, esquecidas: Set<string> }} Estado
  *   `geracao` e `limpar` são guardados; `geracaoPedida` e `rosto` só
  *   vêm do site (quantas vezes o dono pediu para refazer o índice, e se a busca
  *   pelo rosto está ligada no painel) e não são gravados de volta.
+ *   Desde a 5.2.7 o SERVIDOR decide `qualidade`, `geracao`, `dia` e `noDia` (o
+ *   que o cliente manda neles é ignorado) e funde `vistas` e `descritas` com o
+ *   que já tem: o que sai do álbum vai em `esquecidas`, que o cliente zera
+ *   depois de enviar. `hoje` é o dia do servidor (São Paulo); sem ele (servidor
+ *   antigo), vale o dia UTC de antes.
  */
 
 /** @param {Estado} e */
-const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras });
+const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras, esquecidas: [...e.esquecidas].sort() });
 
 /**
  * Onde o estado de um álbum é lido e gravado. Grava só quando mudou (uma
@@ -289,6 +296,8 @@ function guardaDoEstado(o) {
         quentesLarguras: bruto && typeof bruto.quentesLarguras === 'string' ? bruto.quentesLarguras : '',
         geracao: numero(bruto && bruto.geracao), limpar: !!bruto && bruto.limpar === true,
         geracaoPedida: numero(bruto && bruto.geracaoPedida),
+        hoje: bruto && typeof bruto.hoje === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(bruto.hoje) ? bruto.hoje : new Date().toISOString().slice(0, 10),
+        esquecidas: new Set(/** @type {string[]} */ ([])),
         // Só um `false` dito pelo site desliga: site antigo (sem o campo) segue indexando.
         rosto: !(bruto && bruto.rosto === false),
       };
@@ -303,7 +312,7 @@ function guardaDoEstado(o) {
         const r = await fetch(`${o.site}/api/busca/estado`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'X-Rosto-Indexador': o.token },
-          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras }),
+          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, esquecidas: [...estado.esquecidas] }),
         });
         if (!r.ok) throw new ErroDoIndexador(`gravação do estado HTTP ${r.status}`);
       } else {
@@ -311,7 +320,9 @@ function guardaDoEstado(o) {
         doArquivo = a;
         await writeFile(o.arquivo, JSON.stringify(a));
       }
-      gravado = texto;
+      // O servidor já recebeu o que saiu do álbum: não manda de novo.
+      estado.esquecidas.clear();
+      gravado = textoDoEstado(estado);
     },
   };
 }
@@ -487,7 +498,9 @@ export async function principal() {
     const faltaRosto = (/** @type {string} */ k) => comRosto && !vistas.has(k);
     // O teto do dia (ROSTO_FOTOS_POR_DIA): o que esta execução ainda pode
     // processar hoje (UTC). A conta é gravada com o progresso.
-    const hoje = new Date().toISOString().slice(0, 10);
+    // O dia e a conta do teto são do servidor (v5.2.7, fuso de São Paulo); sem
+    // eles (servidor antigo) vale o dia UTC, como antes.
+    const hoje = estado.hoje;
     const jaHoje = estado.dia === hoje ? estado.noDia : 0;
     const restaHoje = Math.max(0, maxDia - jaHoje);
     const pendentes = [...fotos].filter(([k, id]) => faltaRosto(k) || (descrever && !descritas.has(id)));
@@ -513,13 +526,17 @@ export async function principal() {
       try {
         const bytes = await miniatura(id);
         const imagem = { Bytes: base64(bytes) };
-        const [res, texto, rotulos, moderacao] = await Promise.all([
-          !faltaRosto(k) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] }),
+        // A foto vira "vista" assim que o IndexFaces dá certo (já foi cobrado):
+        // se o DetectLabels (ou outra leitura) falhar na mesma foto, a próxima
+        // execução refaz só a leitura que falhou, não o IndexFaces.
+        const indexa = !faltaRosto(k) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] })
+          .then(r => { rostos += (r.FaceRecords || []).length; vistas.add(k); return r; });
+        const [, texto, rotulos, moderacao] = await Promise.all([
+          indexa,
           descrever && leituras.has('texto') && !descritas.has(id) ? aws(cred, 'DetectText', { Image: imagem }) : null,
           descrever && leituras.has('coisas') && !descritas.has(id) ? aws(cred, 'DetectLabels', { Image: imagem, MaxLabels: 30, MinConfidence: 70 }) : null,
           descrever && leituras.has('moderacao') && !descritas.has(id) ? aws(cred, 'DetectModerationLabels', { Image: imagem, MinConfidence: 70 }) : null,
         ]);
-        if (res) { rostos += (res.FaceRecords || []).length; vistas.add(k); }
         if (texto || rotulos || moderacao) {
           const d = descreveFoto({ texto, rotulos, moderacao });
           const i = info.get(id) || { cap: '', autor: '' };
@@ -575,8 +592,8 @@ export async function principal() {
     }
     // Esquece o que saiu do álbum (se voltar, é indexado de novo).
     if (completo) {
-      for (const k of [...vistas]) if (!fotos.has(k)) vistas.delete(k);
-      for (const id of [...descritas]) if (!idsNoAlbum.has(id)) descritas.delete(id);
+      for (const k of [...vistas]) if (!fotos.has(k)) { vistas.delete(k); estado.esquecidas.add(k); }
+      for (const id of [...descritas]) if (!idsNoAlbum.has(id)) { descritas.delete(id); estado.esquecidas.add(id); }
       for (const id of [...estado.quentes]) if (!idsNoAlbum.has(id)) estado.quentes.delete(id);
     }
     // Aquece as miniaturas no R2 do site (ver AQUECE_LARGURAS): cada foto que
