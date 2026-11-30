@@ -575,7 +575,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 //     docs/legal, só testes, só CI. Não sobe número.
 // Na dúvida entre dois níveis, o maior: número a mais custa nada, e número a
 // menos esconde do dono que havia algo para ele fazer.
-export const VERSAO = '5.2.1';
+export const VERSAO = '5.2.2';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -767,6 +767,22 @@ export const ENVIO_PARTE_MULTIPLO = 256 * 1024;
 export const ENVIO_PARTE_BYTES = 4 * 1024 * 1024;
 export const ENVIO_PARTE_MIN_BYTES = 1024 * 1024;
 export const ENVIO_PARTE_TETO_BYTES = 16 * 1024 * 1024;
+// Teto do corpo de cada pedido (v5.2.2, revisão de 29/11/2026). O corpo é lido
+// inteiro na memória do isolate (128 MB, dividida com os pedidos que ele
+// atende ao mesmo tempo), e antes desta versão só a parte de envio tinha teto:
+// um POST anônimo de 90 MB em /api/drive-link era lido e interpretado inteiro.
+// `lerCorpo` (src/utils.js) para de ler ao passar do teto, com ou sem
+// Content-Length, e o roteador responde 413.
+// - JSON: o maior corpo legítimo de visitante é a selfie da busca pelo rosto
+//   (ROSTO_IMAGEM_MAX_B64, 400 mil caracteres); o maior do painel, um projeto.
+export const CORPO_JSON_MAX = 1024 * 1024;
+// - Formulário (login, editora, suporte): campos curtos, sem arquivo.
+export const CORPO_FORMULARIO_MAX = 64 * 1024;
+// - Restaurar backup (só o dono): projetos e consentimentos de anos.
+export const CORPO_BACKUP_MAX = 32 * 1024 * 1024;
+// - O indexador (token próprio): o estado de um álbum e os textos de um lote.
+export const CORPO_INDEXADOR_MAX = 8 * 1024 * 1024;
+
 // O que o servidor aceita num pedido só: o corpo é lido inteiro na memória do
 // Worker (128 MB) antes de seguir para o Google, e a Cloudflare corta pedidos
 // acima de 100 MB. 32 MiB deixa folga nos dois.

@@ -18,7 +18,23 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
-## [5.2.1] — ainda não publicada
+## [5.2.2] — ainda não publicada
+
+Correção (segurança): todo corpo de pedido tem teto. Antes, só a parte de
+envio conferia o tamanho, e só pelo `Content-Length`. Um POST anônimo de
+dezenas de MB em `/api/drive-link`, `/api/aviso/inscrever`, no login ou no
+relatório de CSP era lido e interpretado inteiro na memória do Worker, que
+os pedidos simultâneos dividem. Agora `lerCorpo` (`src/utils.js`) recusa o
+`Content-Length` acima do teto sem ler nada e, sem `Content-Length` (corpo em
+partes), para no primeiro byte além dele. O roteador responde 413, sem e-mail
+de erro ao dono. Os tetos (`CORPO_*` em `src/config.js`): JSON 1 MiB, que
+cabe a selfie da busca pelo rosto; formulário 64 KiB; restaurar backup
+32 MiB; indexador 8 MiB; parte de envio 32 MiB, como antes, agora valendo
+também sem `Content-Length`. `tests/corpo-limite.test.js` também reprova
+qualquer leitura nova de `request.json()`/`text()`/`formData()`/
+`arrayBuffer()` fora de `lerCorpo`. Achado da revisão máxima de 29/11/2026.
+
+## [5.2.1]
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
 de "Créditos por pasta" (antes, a ordem em que as pastas apareciam no Drive).
