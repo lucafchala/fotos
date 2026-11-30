@@ -177,6 +177,25 @@ do álbum"). Se a lista chega vazia antes do toque, o botão já abre a pasta
 direto. Na falha de verdade (o Drive fora do ar), a janela também oferece
 "Abrir a pasta do álbum" ao lado de "Tentar de novo". Revisão de UI/UX de
 30/11/2026.
+## [6.0.4] — ainda não publicada
+
+Correção (acessibilidade), pelo que o axe acusou nas telas, a 390 e 1280 px,
+nos dois temas:
+
+- O visualizador de fotos tem nome ("Fotos em tela cheia"): o leitor de
+  tela dizia só "diálogo".
+- A tabela de métricas do painel, que rola de lado no celular, recebe foco:
+  quem usa teclado não conseguia rolá-la.
+- O login do painel ganhou `<main>`. O aviso de cookies e a capa da página
+  do evento entraram em regiões (`<aside>` e `<header>`).
+- /sobre: o botão do WhatsApp passa de 4,36:1 para 5,17:1 no tema claro, e
+  os links no meio do texto são sublinhados (antes, só a cor os separava do
+  texto, a 1,7:1).
+- Página do evento, tema claro: os verdes de "ok" (faixa de fotos novas e
+  confirmação do pedido de remoção) passam de 4,36:1 e 3,8:1 para mais de
+  5:1.
+
+Revisão de UI/UX de 30/11/2026.
 
 ## [5.2.1] — ainda não publicada
 ## [5.2.8] — ainda não publicada

@@ -5,13 +5,13 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const PAGINAS = ['event', 'gallery', 'galeria', 'about', 'support', 'privacy', 'terms', 'gear', 'legal', 'doc'];
-const TEXTOS = ['text', 'text-2', 'text-muted', 'text-dim', 'text-dim-2', 'text-ph', 'footer-link'];
+const TEXTOS = ['text', 'text-2', 'text-muted', 'text-dim', 'text-dim-2', 'text-ph', 'footer-link', 'ok-text', 'ok-text-muted'];
 // A galeria tem tokens que só servem de borda (text-dim no :hover) e o dourado
 // (accent) usado como COR DE TEXTO na etiqueta "Prévia": nela, só se mede o que
 // de fato é usado como `color:`, e o accent entra na conta (o axe pegou os dois
 // abaixo de 4,5:1 no tema claro, sobre o cartão #e5e1db).
 const SO_OS_USADOS_COMO_TEXTO = new Set(['galeria']);
-const FUNDOS = /^bg-(page|card|card-2|input)$/;
+const FUNDOS = /^(bg-(page|card|card-2|input)|ok-bg)$/;
 
 const lum = (/** @type {string} */ hex) => {
   let h = hex.replace('#', '');
