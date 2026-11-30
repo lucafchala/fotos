@@ -166,6 +166,17 @@ saída: "Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar
 filtros”." O aviso de "sem fotos" também ganhou nome de região, para quem
 navega por leitor de tela chegar a ele pelos marcos da página. Revisão de
 UI/UX de 30/11/2026.
+## [6.0.3] — ainda não publicada
+
+Correção: em "Mandar suas fotos", quando os créditos marcam uma pasta de
+envio (`!`) que não está dentro de nenhum evento, a lista vem vazia. A
+janela dizia "Não consegui carregar a lista de eventos agora" e oferecia um
+"Tentar de novo" que nunca dava certo. Agora a lista vazia leva à pasta do
+álbum, como diz `docs/ALBUM.md` ("sem pasta de envio, o botão abre a pasta
+do álbum"). Se a lista chega vazia antes do toque, o botão já abre a pasta
+direto. Na falha de verdade (o Drive fora do ar), a janela também oferece
+"Abrir a pasta do álbum" ao lado de "Tentar de novo". Revisão de UI/UX de
+30/11/2026.
 
 ## [5.2.1] — ainda não publicada
 ## [5.2.8] — ainda não publicada
