@@ -153,6 +153,19 @@ anunciado e marca o campo, e a confirmação recebe o foco e diz o prazo:
 formulário não o fecha mais quando há algo digitado: no celular, esse toque
 quase sempre é sem querer e apagava tudo. O asterisco de obrigatório segue o
 tema claro ou escuro. Revisão de UI/UX de 30/11/2026.
+## [6.0.2] — ainda não publicada
+
+Correção (texto): um capítulo do álbum ainda sem fotos, ou uma galeria com a
+pasta vazia, aparecia na caixa vermelha de erro com texto de técnico ("O
+Drive respondeu, mas não há imagens nesta pasta (nem nas subpastas lidas)").
+Agora diz "Ainda não há fotos aqui. As fotos deste evento ainda não
+chegaram. Volte mais tarde: quando entrarem, aparecem nesta página.", sem a
+cor de erro. Na home, a busca sem resultado dizia "0 projetos encontrados" e,
+logo abaixo, "Nenhum evento encontrado". Agora usa um nome só e aponta a
+saída: "Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar
+filtros”." O aviso de "sem fotos" também ganhou nome de região, para quem
+navega por leitor de tela chegar a ele pelos marcos da página. Revisão de
+UI/UX de 30/11/2026.
 
 ## [5.2.1] — ainda não publicada
 ## [5.2.8] — ainda não publicada

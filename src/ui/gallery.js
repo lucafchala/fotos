@@ -423,7 +423,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     ${cartaoDestaqueHTML(destaque)}
     ${controlsHTML}
     <div class="grid">${cards}</div>
-    <p class="empty" id="no-results" style="display:none">Nenhum evento encontrado</p>
+    <p class="empty" id="no-results" style="display:none">Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar filtros”.</p>
     ${rest.length > INITIAL ? `<button id="load-more" class="load-more">Carregar mais</button>` : ''}
   </main>
   <footer>
