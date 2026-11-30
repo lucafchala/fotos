@@ -20,7 +20,8 @@ describe('o script do ensaio de carga', () => {
   it('usa um executor que existe no k6 e chega a 1.000 pessoas', () => {
     const ex = js.match(/executor: '([a-z-]+)'/);
     expect(ex && ex[1]).toBe('constant-arrival-rate');
-    const rate = Number((js.match(/rate: (\d+)/) || [])[1]);
+    expect(js).toMatch(/rate: TAXA,/);
+    const rate = Number((js.match(/const TAXA = Number\(__ENV\.TAXA\) \|\| (\d+);/) || [])[1]);
     const dur = Number((js.match(/duration: '(\d+)s'/) || [])[1]);
     expect(rate * dur).toBeGreaterThanOrEqual(1000);
   });
