@@ -34,6 +34,16 @@ Duas regras de CONTEÚDO, além da sintaxe (#164):
    `${UUID_RE:?}` (vazia, a regex casaria com tudo), só em passo que a
    enxerga, e separa UUID de lixo — inclusive de um valor de DUAS linhas, que
    `grep` aprovaria olhando só a primeira.
+
+E uma regra de ORIGEM (revisão de 29/11/2026):
+
+3. Todo `uses:` de fora do repositório aponta para um commit (40 caracteres
+   hexadecimais), nunca para uma etiqueta ou um ramo. A etiqueta `@v7` é um
+   ponteiro que o dono da action pode mover, e o código novo roda no job com
+   os secrets dele. O previa-permanente.yml usava `actions/checkout@v7` e
+   `actions/setup-node@v7` num job com o token da Cloudflare, enquanto todos
+   os outros workflows já fixavam o commit. A versão legível vai no
+   comentário (`@<sha> # v7.0.1`).
 """
 import glob
 import re
@@ -51,6 +61,15 @@ ARQUIVOS = sys.argv[1:] or sorted(glob.glob('.github/workflows/*.yml'))
 
 # `inputs.x` e `github.event.inputs.x` — o `\b` pega os dois.
 RE_INPUT_NO_SHELL = re.compile(r'\$\{\{[^}]*\binputs\.')
+
+# Regra 3: `dono/repo[/caminho]@<commit de 40 hex>`. Local (`./…`) e imagem
+# Docker por digest (`docker://…@sha256:…`) também valem: nenhum dos dois é um
+# ponteiro que outra pessoa pode mover.
+RE_USES_FIXO = re.compile(r'^(?:\./.+|docker://[^@\s]+@sha256:[0-9a-f]{64}|[\w.-]+/[\w.-]+(?:/[\w./-]+)?@[0-9a-f]{40})$')
+
+
+def uses_fixo(valor):
+    return bool(RE_USES_FIXO.match(str(valor).strip()))
 
 UUID_BOM = '0e65efc8-c701-47b1-9b50-21108d826fce'
 UUID_RUINS = [
@@ -70,6 +89,7 @@ def casa(regex, valor):
 
 falhas = 0
 blocos = 0
+acoes = 0
 
 
 def falha(rotulo, motivo):
@@ -85,6 +105,15 @@ for arquivo in ARQUIVOS:
     env_workflow = doc.get('env') or {}
     for nome_job, job in (doc.get('jobs') or {}).items():
         env_job = {**env_workflow, **(job.get('env') or {})}
+
+        # Regra 3, no job que chama um workflow reutilizável e em cada passo.
+        usos = [(f'{arquivo} :: {nome_job} :: uses do job', job['uses'])] if job.get('uses') else []
+        usos += [(f'{arquivo} :: {nome_job} :: {p.get("name") or p["uses"]}', p['uses'])
+                 for p in (job.get('steps') or []) if p.get('uses')]
+        for rotulo_uso, valor in usos:
+            acoes += 1
+            if not uses_fixo(valor):
+                falha(rotulo_uso, f'`uses: {valor}` não está fixado por commit — use `@<sha de 40> # vX.Y.Z` (regra 3)')
 
         if 'UUID_RE' in (job.get('env') or {}):
             regex = str(job['env']['UUID_RE'])
@@ -128,6 +157,10 @@ for arquivo in ARQUIVOS:
 # um verificador que não verifica nada passa sempre, e é pior que não existir.
 if blocos == 0:
     sys.exit('FALHA: nenhum bloco `run:` encontrado. O parser quebrou?')
+# O mesmo para a regra 3: os workflows usam actions de fora (checkout, ao
+# menos); zero quer dizer que a leitura dos `uses:` quebrou.
+if acoes == 0 and not sys.argv[1:]:
+    sys.exit('FALHA: nenhum `uses:` encontrado. O parser quebrou?')
 
-print(f'\n{blocos} bloco(s) `run:` conferidos, {falhas} problema(s).')
+print(f'\n{blocos} bloco(s) `run:` e {acoes} `uses:` conferidos, {falhas} problema(s).')
 sys.exit(1 if falhas else 0)
