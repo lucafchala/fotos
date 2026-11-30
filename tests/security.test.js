@@ -1741,7 +1741,7 @@ describe('precedência do cookie de sessão', () => {
   // legado e apagava o do próprio admin — trocar a senha deslogava quem trocou.
   it('a troca de senha preserva a sessão do __Host-, não a do cookie legado', async () => {
     const store = kv({
-      admin_password: 'pbkdf2:1:00:00',
+      admin_password: await hashPassword('senha atual de teste 2026'),
       [`admin_session:${TOKEN_NOVO}`]: sessaoValida(),
       [`admin_session:${TOKEN_LIXO}`]: sessaoValida(),
     });
@@ -1754,7 +1754,7 @@ describe('precedência do cookie de sessão', () => {
       new Request('https://fotos.lucafchala.com/api/settings/password', {
         method: 'PUT',
         headers: { Cookie: cookie, 'Content-Type': 'application/json', 'User-Agent': 'ua-de-teste' },
-        body: JSON.stringify({ password: 'uma-senha-longa-e-boa-42' }),
+        body: JSON.stringify({ atual: 'senha atual de teste 2026', password: 'uma-senha-longa-e-boa-42' }),
       }),
       { FOTOS: store },
       { waitUntil() {} },
