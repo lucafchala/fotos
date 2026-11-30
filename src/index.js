@@ -1,5 +1,5 @@
 import { chaveVapid, endpointValido, inscreve, desinscreve, marcaFotosNovas, enviaPendentes, apagaInscricoes, SERVICE_WORKER } from './aviso.js';
-import { registraSaida, listaSaidas, desfazUmaSaida, diasParaRefazerTudo, fotosParaReindexar, tiraDaFilaDeReindexar, juntaFotosDaSaida, geracaoDoIndice, marcaIndiceParaApagar, cancelaApagarIndice, indiceSeraApagadoEm, apagaIndiceDoAlbum, apagaIndicesVencidos } from './saidas.js';
+import { registraSaida, listaSaidas, desfazUmaSaida, geracaoDoIndice, marcaIndiceParaApagar, cancelaApagarIndice, indiceSeraApagadoEm, apagaIndiceDoAlbum, apagaIndicesVencidos } from './saidas.js';
 import { varrePreviasVelhas, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
 import { galleryHTML } from './ui/gallery.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow, avisaIndexNow } from './indexnow.js';
@@ -3961,8 +3961,7 @@ export async function handleRosto(request, env, acao) {
       if (r.tipo === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
       // A anotação que o painel lista (a data e a contagem; nunca as fotos).
       // A saída já vale sem ela: a marca está no índice.
-      // `r.fotos` (v5.2.7) é a lista que o desfazer usa; nunca vai ao navegador.
-      try { await registraSaida(env, slug, r.marca, r.removidas, Date.now(), r.fotos); } catch (e) { noteDegraded('busca pelo rosto: saída não anotada para o painel', 'a saída vale; só não aparece na lista', e); }
+      try { await registraSaida(env, slug, r.marca, r.removidas); } catch (e) { noteDegraded('busca pelo rosto: saída não anotada para o painel', 'a saída vale; só não aparece na lista', e); }
       const res = jsonOk({ ok: true, removidas: r.removidas });
       res.headers.set('Cache-Control', 'no-store');
       return res;
@@ -4689,16 +4688,7 @@ export async function handleBuscaEstado(request, env, url) {
   if (grava) {
     // O servidor funde e decide (v5.2.7, src/busca.js): o que o cliente manda
     // em qualidade, geração, dia e noDia não vale; vistas e descritas só entram.
-    // As fotos de uma saída desfeita ficam numa fila (rosto-reindexar): o
-    // indexador diz quais já reindexou (`reindexado`) e o site as tira da fila;
-    // as que sobram não contam como vistas. `limpas` (marca → fotos) são as
-    // fotos de onde o indexador apagou rostos de quem saiu: entram na lista
-    // dessa saída, para o desfazer reindexar também elas.
-    const corpo = /** @type {Record<string, any>} */ (body);
-    await tiraDaFilaDeReindexar(env, slug, corpo.reindexado);
-    const pendentes = new Set(await fotosParaReindexar(env, slug));
-    const gravado = await mesclaEstadoDoIndexador(env, slug, corpo, { pedida: await geracaoDoIndice(env, slug), pendentes });
-    if (corpo.limpas && typeof corpo.limpas === 'object') await juntaFotosDaSaida(env, slug, corpo.limpas);
+    const gravado = await mesclaEstadoDoIndexador(env, slug, body, { pedida: await geracaoDoIndice(env, slug) });
     return jsonOk({ ok: true, vistas: gravado.vistas.length, descritas: gravado.descritas.length });
   }
   // Além do estado: se a busca pelo rosto está LIGADA neste projeto (desligada,
@@ -4713,12 +4703,7 @@ export async function handleBuscaEstado(request, env, url) {
   // e o que ele grava de volta nesses campos é ignorado.
   const hoje = diaDoTeto();
   const noDia = estado.dia === hoje ? estado.noDia : 0;
-  // As fotos que o dono mandou reindexar (desfazer saída, v5.2.7): saem de
-  // `vistas` e vão em `reindexar`, que o indexador apaga e indexa primeiro.
-  const reindexar = await fotosParaReindexar(env, slug);
-  const fila = new Set(reindexar);
-  estado.vistas = estado.vistas.filter(k => !fila.has(k));
-  return jsonOk({ ...estado, reindexar, dia: hoje, noDia, hoje, geracao: estado.origem === 'guardado' ? estado.geracao : pedida, geracaoPedida: pedida, rosto: evento.buscaRosto === true });
+  return jsonOk({ ...estado, dia: hoje, noDia, hoje, geracao: estado.origem === 'guardado' ? estado.geracao : pedida, geracaoPedida: pedida, rosto: evento.buscaRosto === true });
 }
 
 /**
@@ -4755,18 +4740,15 @@ export async function handleRostoSaidas(request, env, url) {
   // Os erros do indexador deste álbum e os que pararam a execução antes de
   // chegar a um álbum (slug vazio), com a mensagem inteira: só o dono vê (R1).
   const errosIndexador = (await leErrosDoIndexador(env)).filter(e => e && (e.slug === slug || e.slug === ''));
-  const res = jsonOk({ saidas: await listaSaidas(env, slug), apagaEm: await indiceSeraApagadoEm(env, slug), apagaBloqueado: !ROSTO_APAGA_INDICE, tetoDoDia: ROSTO_SAIR_POR_DIA, diasRefazerTudo: await diasParaRefazerTudo(env, slug), errosIndexador });
+  const res = jsonOk({ saidas: await listaSaidas(env, slug), apagaEm: await indiceSeraApagadoEm(env, slug), apagaBloqueado: !ROSTO_APAGA_INDICE, tetoDoDia: ROSTO_SAIR_POR_DIA, errosIndexador });
   res.headers.set('Cache-Control', 'no-store');
   return res;
 }
 
 /**
- * POST /api/rosto/desfazer { slug, id, reindexarTudo? } — só o dono: desfaz UMA
- * saída (alguém tirou outra pessoa da busca). A marca sai do índice e o
- * indexador reindexa SÓ as fotos que a saída guardou (v5.2.7), sem refazer o
- * índice. Saída sem lista de fotos (anterior à 5.2.7): 409 `sem-lista`, com a
- * estimativa de dias, e nada muda; só `reindexarTudo: true` (confirmação do
- * dono) refaz o índice inteiro, como antes.
+ * POST /api/rosto/desfazer { slug, id } — só o dono: desfaz UMA saída (alguém
+ * tirou outra pessoa da busca). A marca sai do índice e o indexador refaz o
+ * índice do álbum na próxima execução (custa uma indexação por foto).
  * @param {Request} request
  * @param {Env} env
  */
@@ -4778,19 +4760,13 @@ export async function handleRostoDesfazer(request, env) {
   if (!validateSlug(body.slug)) return jsonErr('Projeto inválido.', 400);
   const cred = credAws(env);
   if (!cred) return jsonErr('As chaves da AWS não estão no Worker.', 503);
-  /** @type {Awaited<ReturnType<typeof desfazUmaSaida>>} */
-  let r;
   try {
-    r = await desfazUmaSaida(env, cred, body.slug, String(body.id || ''), { reindexarTudo: body.reindexarTudo === true });
+    if (!await desfazUmaSaida(env, cred, body.slug, String(body.id || ''))) return jsonErr('Saída não encontrada.', 404);
   } catch (e) {
     noteDegraded('desfazer saída da busca falhou', errMessage(e).replace(/\s+/g, ' ').slice(0, 160), e);
     return jsonErr('A AWS não respondeu agora. Tente de novo em alguns minutos.', 503);
   }
-  if (r.tipo === 'nao-existe') return jsonErr('Saída não encontrada.', 404);
-  // Saída anterior à 5.2.7 não tem a lista de fotos: nada foi feito. O painel
-  // mostra a estimativa de dias e só repete com `reindexarTudo: true`.
-  if (r.tipo === 'sem-lista') return Response.json({ ok: false, erro: 'sem-lista', dias: r.dias, error: 'Esta saída é anterior ao registro das fotos: não dá para reindexar só as dela.' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
-  return jsonOk({ ok: true, fotos: r.fotos, reindexaTudo: r.reindexaTudo });
+  return jsonOk({ ok: true });
 }
 
 /**

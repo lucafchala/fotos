@@ -245,7 +245,7 @@ async function enviaBusca(site, slug, itens, remover) {
 // O estado: no site (com o token) ou num arquivo local (sem ele)
 // ---------------------------------------------------------------------------
 /**
- * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, geracaoPedida: number, rosto: boolean, hoje: string, esquecidas: Set<string>, reindexar: Set<string>, reindexado: Set<string>, limpas: Map<string, Set<string>> }} Estado
+ * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, geracaoPedida: number, rosto: boolean, hoje: string, esquecidas: Set<string> }} Estado
  *   `geracao` e `limpar` são guardados; `geracaoPedida` e `rosto` só
  *   vêm do site (quantas vezes o dono pediu para refazer o índice, e se a busca
  *   pelo rosto está ligada no painel) e não são gravados de volta.
@@ -254,15 +254,10 @@ async function enviaBusca(site, slug, itens, remover) {
  *   que já tem: o que sai do álbum vai em `esquecidas`, que o cliente zera
  *   depois de enviar. `hoje` é o dia do servidor (São Paulo); sem ele (servidor
  *   antigo), vale o dia UTC de antes.
- *   `reindexar` (v5.2.7): as fotos que o dono mandou reindexar (desfazer uma
- *   saída); o indexador apaga só os rostos delas e as indexa primeiro, e conta
- *   em `reindexado` as que terminou (o site as tira da fila). `limpas`: marca →
- *   fotos de onde ele apagou rostos de quem saiu (o site as junta à saída).
- *   Os dois são do cliente para o servidor e zeram depois de enviados.
  */
 
 /** @param {Estado} e */
-const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras, esquecidas: [...e.esquecidas].sort(), reindexado: [...e.reindexado].sort(), limpas: [...e.limpas].map(([m, f]) => [m, [...f].sort()]).sort() });
+const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras, esquecidas: [...e.esquecidas].sort() });
 
 /**
  * Onde o estado de um álbum é lido e gravado. Grava só quando mudou (uma
@@ -303,9 +298,6 @@ function guardaDoEstado(o) {
         geracaoPedida: numero(bruto && bruto.geracaoPedida),
         hoje: bruto && typeof bruto.hoje === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(bruto.hoje) ? bruto.hoje : new Date().toISOString().slice(0, 10),
         esquecidas: new Set(/** @type {string[]} */ ([])),
-        reindexar: new Set(Array.isArray(bruto && bruto.reindexar) ? bruto.reindexar.filter((/** @type {unknown} */ x) => typeof x === 'string') : []),
-        reindexado: new Set(/** @type {string[]} */ ([])),
-        limpas: /** @type {Map<string, Set<string>>} */ (new Map()),
         // Só um `false` dito pelo site desliga: site antigo (sem o campo) segue indexando.
         rosto: !(bruto && bruto.rosto === false),
       };
@@ -320,7 +312,7 @@ function guardaDoEstado(o) {
         const r = await fetch(`${o.site}/api/busca/estado`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'X-Rosto-Indexador': o.token },
-          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, esquecidas: [...estado.esquecidas], reindexado: [...estado.reindexado], limpas: Object.fromEntries([...estado.limpas].map(([m, f]) => [m, [...f]])) }),
+          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, esquecidas: [...estado.esquecidas] }),
         });
         if (!r.ok) throw new ErroDoIndexador(`gravação do estado HTTP ${r.status}`);
       } else {
@@ -330,8 +322,6 @@ function guardaDoEstado(o) {
       }
       // O servidor já recebeu o que saiu do álbum: não manda de novo.
       estado.esquecidas.clear();
-      estado.reindexado.clear();
-      estado.limpas.clear();
       gravado = textoDoEstado(estado);
     },
   };
@@ -491,17 +481,6 @@ export async function principal() {
     for (const k of indexados.keys()) vistas.add(k);
     const descritas = estado.descritas;
 
-    // O dono desfez uma saída (v5.2.7): só as fotos dela voltam. Apaga os
-    // rostos DESSAS fotos (nunca os do índice todo) e as tira de `vistas`: elas
-    // entram primeiro na fila de indexação, abaixo. As que já não estão no
-    // álbum não têm o que reindexar: saem da fila.
-    if (comRosto && estado.reindexar.size) {
-      const faces = [...estado.reindexar].flatMap(k => indexados.get(k) || []);
-      for (let i = 0; i < faces.length; i += 4096) await aws(cred, 'DeleteFaces', { CollectionId: col, FaceIds: faces.slice(i, i + 4096) });
-      for (const k of estado.reindexar) { indexados.delete(k); vistas.delete(k); if (completo && !fotos.has(k)) estado.reindexado.add(k); }
-      console.log(`${album}: ${estado.reindexar.size} fotos na fila para reindexar (saída desfeita): ${faces.length} rostos apagados.`);
-    }
-
     // Saíram do álbum (ocultas, apagadas, movidas de capítulo): apaga os rostos.
     // Só com o álbum lido INTEIRO (ver o topo).
     if (!comRosto) {
@@ -524,9 +503,7 @@ export async function principal() {
     const hoje = estado.hoje;
     const jaHoje = estado.dia === hoje ? estado.noDia : 0;
     const restaHoje = Math.max(0, maxDia - jaHoje);
-    // As fotos da fila de reindexação vão primeiro: assim o teto do dia não as deixa para depois das outras.
-    const pendentes = [...fotos].filter(([k, id]) => faltaRosto(k) || (descrever && !descritas.has(id)))
-      .sort((a, b) => Number(estado.reindexar.has(b[0])) - Number(estado.reindexar.has(a[0])));
+    const pendentes = [...fotos].filter(([k, id]) => faltaRosto(k) || (descrever && !descritas.has(id)));
     const novas = pendentes.slice(0, Math.min(maxNovas, restaHoje));
     if (pendentes.length > novas.length && restaHoje < maxNovas) console.log(`${album}: teto do dia (${maxDia} fotos): ${pendentes.length - novas.length} ficam para depois.`);
     // Só quem vai processar algo mexe na conta: execução sem foto nova não grava nada.
@@ -553,7 +530,7 @@ export async function principal() {
         // se o DetectLabels (ou outra leitura) falhar na mesma foto, a próxima
         // execução refaz só a leitura que falhou, não o IndexFaces.
         const indexa = !faltaRosto(k) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] })
-          .then(r => { rostos += (r.FaceRecords || []).length; vistas.add(k); if (estado.reindexar.has(k)) estado.reindexado.add(k); return r; });
+          .then(r => { rostos += (r.FaceRecords || []).length; vistas.add(k); return r; });
         const [, texto, rotulos, moderacao] = await Promise.all([
           indexa,
           descrever && leituras.has('texto') && !descritas.has(id) ? aws(cred, 'DetectText', { Image: imagem }) : null,
@@ -609,10 +586,7 @@ export async function principal() {
     // site, só apaga o que já estava no índice naquele instante).
     if (comRosto && (rostos > 0 || estado.limpar)) {
       const marcas = (await rostosIndexados(cred, col)).get(MARCA_SAIU) || [];
-      /** @type {Map<string, Set<string>>} */
-      const porMarca = new Map();
-      const limpos = await limpaRostosDeQuemSaiu((op, corpo) => aws(cred, op, corpo), col, marcas, porMarca);
-      for (const [m, f] of porMarca) estado.limpas.set(m, f);
+      const limpos = await limpaRostosDeQuemSaiu((op, corpo) => aws(cred, op, corpo), col, marcas);
       estado.limpar = false;
       if (limpos) console.log(`${album}: ${limpos} rostos apagados (de quem saiu da busca).`);
     }

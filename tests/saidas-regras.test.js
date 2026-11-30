@@ -119,16 +119,16 @@ describe('listaSaidas', () => {
     await registraSaida({ FOTOS }, 'album2', ID(4), 9, 9000); // outro álbum, prefixo parecido
     await FOTOS.put(chave('lixo'), '1', { metadata: { t: 8000, n: 1 } }); // gravada à mão
     expect(await listaSaidas({ FOTOS }, SLUG)).toEqual([
-      { id: ID(2), em: 3000, removidas: 1, fotos: null },
-      { id: ID(3), em: 2000, removidas: 7, fotos: null },
-      { id: ID(1), em: 1000, removidas: 4, fotos: null },
+      { id: ID(2), em: 3000, removidas: 1 },
+      { id: ID(3), em: 2000, removidas: 7 },
+      { id: ID(1), em: 1000, removidas: 4 },
     ]);
   });
 
   it('anotação sem metadados aparece com data e contagem zero', async () => {
     const FOTOS = kv();
     await FOTOS.put(chave(ID(1)), '1');
-    expect(await listaSaidas({ FOTOS }, SLUG)).toEqual([{ id: ID(1), em: 0, removidas: 0, fotos: null }]);
+    expect(await listaSaidas({ FOTOS }, SLUG)).toEqual([{ id: ID(1), em: 0, removidas: 0 }]);
   });
 
   it('lê todas as páginas da lista do KV', async () => {
@@ -140,43 +140,21 @@ describe('listaSaidas', () => {
 });
 
 describe('desfazUmaSaida', () => {
-  it('desfaz uma saída com lista: tira a marca na AWS, enfileira só as fotos dela, NÃO sobe a geração e apaga a anotação', async () => {
-    const FOTOS = kv();
-    const a = aws();
-    await registraSaida({ FOTOS }, SLUG, ID(1), 4, 1000, ['cap:FOTO_00000001', 'cap:FOTO_00000002']);
-    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, ID(1), { fetch: a.fetch })).toEqual({ tipo: 'ok', fotos: 2, reindexaTudo: false });
-    expect(a.chamadas).toEqual(['RekognitionService.DeleteFaces']);
-    expect(await geracaoDoIndice({ FOTOS }, SLUG)).toBe(0);
-    expect(JSON.parse(FOTOS.m.get(`rosto-reindexar:${SLUG}`)?.v || '[]')).toEqual(['cap:FOTO_00000001', 'cap:FOTO_00000002']);
-    expect(FOTOS.m.has(chave(ID(1)))).toBe(false);
-  });
-
-  it('saída sem lista: nada muda (nem a marca na AWS) sem a confirmação; com ela, o comportamento antigo, a geração sobe', async () => {
+  it('desfaz uma saída da lista: tira a marca na AWS, sobe a geração do índice e apaga a anotação', async () => {
     const FOTOS = kv();
     const a = aws();
     await registraSaida({ FOTOS }, SLUG, ID(1), 4, 1000);
-    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, ID(1), { fetch: a.fetch })).toEqual({ tipo: 'sem-lista', dias: 1 });
-    expect(a.chamadas).toEqual([]);
-    expect(await geracaoDoIndice({ FOTOS }, SLUG)).toBe(0);
-    expect(FOTOS.m.has(chave(ID(1)))).toBe(true);
-    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, ID(1), { fetch: a.fetch, reindexarTudo: true })).toEqual({ tipo: 'ok', fotos: 0, reindexaTudo: true });
+    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, ID(1), { fetch: a.fetch })).toBe(true);
     expect(a.chamadas).toEqual(['RekognitionService.DeleteFaces']);
     expect(await geracaoDoIndice({ FOTOS }, SLUG)).toBe(1);
     expect(FOTOS.m.has(chave(ID(1)))).toBe(false);
-  });
-
-  it('a estimativa de dias para refazer tudo é o número de fotos vistas dividido pelo ritmo do dia, no mínimo 1', async () => {
-    const FOTOS = kv();
-    FOTOS.m.set(`rosto-estado:${SLUG}`, { v: JSON.stringify({ v: 1, vistas: Array.from({ length: 5013 }, (_, i) => `cap:FOTO_${String(i).padStart(8, '0')}`) }) });
-    await registraSaida({ FOTOS }, SLUG, ID(1), 4, 1000);
-    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, ID(1), { fetch: aws().fetch })).toEqual({ tipo: 'sem-lista', dias: 17 });
   });
 
   it('um id que não está na lista deste álbum não chega à AWS', async () => {
     const FOTOS = kv();
     const a = aws();
     await registraSaida({ FOTOS }, 'album2', ID(1), 4, 1000);
-    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, ID(1), { fetch: a.fetch })).toEqual({ tipo: 'nao-existe' });
+    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, ID(1), { fetch: a.fetch })).toBe(false);
     expect(a.chamadas).toEqual([]);
     expect(await geracaoDoIndice({ FOTOS }, SLUG)).toBe(0);
   });
@@ -185,7 +163,7 @@ describe('desfazUmaSaida', () => {
     const FOTOS = kv();
     const a = aws();
     await FOTOS.put(chave('lixo'), '1', { metadata: { t: 1000, n: 1 } });
-    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, 'lixo', { fetch: a.fetch })).toEqual({ tipo: 'nao-existe' });
+    expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, 'lixo', { fetch: a.fetch })).toBe(false);
     expect(a.chamadas).toEqual([]);
     expect(await geracaoDoIndice({ FOTOS }, SLUG)).toBe(0);
     expect(FOTOS.m.has(chave('lixo'))).toBe(true);
