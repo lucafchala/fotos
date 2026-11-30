@@ -140,13 +140,13 @@ describe('listaSaidas', () => {
 });
 
 describe('desfazUmaSaida', () => {
-  it('desfaz uma saída da lista: tira a marca na AWS, sobe a geração do índice e apaga a anotação', async () => {
+  it('desfaz uma saída da lista: tira a marca na AWS e apaga a anotação, SEM pedir para refazer o índice (6.0.0)', async () => {
     const FOTOS = kv();
     const a = aws();
     await registraSaida({ FOTOS }, SLUG, ID(1), 4, 1000);
     expect(await desfazUmaSaida({ FOTOS }, CRED, SLUG, ID(1), { fetch: a.fetch })).toBe(true);
     expect(a.chamadas).toEqual(['RekognitionService.DeleteFaces']);
-    expect(await geracaoDoIndice({ FOTOS }, SLUG)).toBe(1);
+    expect(await geracaoDoIndice({ FOTOS }, SLUG)).toBe(0);
     expect(FOTOS.m.has(chave(ID(1)))).toBe(false);
   });
 

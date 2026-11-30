@@ -60,7 +60,7 @@ import {
 } from './utils.js';
 import { chavePixValida } from './pix.js';
 import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, ehAcelerado } from './rosto.js';
-import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador } from './busca.js';
+import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
@@ -4057,8 +4057,9 @@ export async function handleRosto(request, env, acao) {
     }
     fichaGlobal = true;
     if (acao === 'atualizar') {
-      const a = await atualizaPorFaces(cred, slug, body.faces, normalizaOcultas(/** @type {any} */ (evento).fotosOcultas));
-      const res = jsonOk({ ok: true, resultados: await comChaveDaFoto(env, slug, a.resultados) });
+      const ajuste = await ajusteDoAlbum(env, slug);
+      const a = await atualizaPorFaces(cred, slug, body.faces, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora]);
+      const res = jsonOk({ ok: true, resultados: await comChaveDaFoto(env, slug, comOAlbumDeHoje(a.resultados, ajuste)) });
       res.headers.set('Cache-Control', 'no-store');
       return res;
     }
@@ -4067,9 +4068,13 @@ export async function handleRosto(request, env, acao) {
     // mostrar quem saiu. Quem saiu desde a 3.8.9 é marca no próprio índice.
     let temSair = true;
     try { temSair = (await env.FOTOS.get(`rosto-sair:${slug}`, { cacheTtl: 60 })) !== null; } catch { temSair = true; }
-    const r = await buscaPorRosto(cred, slug, body.imagem, normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), { temSair });
+    // As fotos que sumiram do álbum guardam os rostos no índice por um tempo
+    // (v6.0.0, ROSTO_AUSENTE_DIAS) e saem do resultado aqui, como as ocultas;
+    // a que mudou de capítulo ganha o capítulo de hoje.
+    const ajuste = await ajusteDoAlbum(env, slug);
+    const r = await buscaPorRosto(cred, slug, body.imagem, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora], { temSair });
     if (r.tipo === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
-    const res = jsonOk({ ok: true, saiu: r.tipo === 'saiu', semIndice: r.tipo === 'sem-indice', resultados: r.tipo === 'ok' ? await comChaveDaFoto(env, slug, r.resultados) : [], faces: r.tipo === 'ok' ? r.faces || [] : [] });
+    const res = jsonOk({ ok: true, saiu: r.tipo === 'saiu', semIndice: r.tipo === 'sem-indice', resultados: r.tipo === 'ok' ? await comChaveDaFoto(env, slug, comOAlbumDeHoje(r.resultados, ajuste)) : [], faces: r.tipo === 'ok' ? r.faces || [] : [] });
     res.headers.set('Cache-Control', 'no-store');
     return res;
   } catch (e) {
@@ -4719,7 +4724,13 @@ export async function handleBusca(request, env, url) {
   /** @type {{ cap: string, id: string }[]} */
   let resultados;
   try {
-    resultados = termos.length ? await buscaNasFotos(/** @type {D1Database} */ (env.CONSENT_DB), slug, termos, new Set(normalizaOcultas(/** @type {any} */ (evento).fotosOcultas))) : [];
+    if (termos.length) {
+      // As fotos que sumiram do álbum continuam na tabela (v6.0.0: nada é
+      // apagado só porque sumiu) e saem aqui; a movida ganha o capítulo de hoje.
+      const ajuste = await ajusteDoAlbum(env, slug);
+      const fora = new Set([...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora]);
+      resultados = comOAlbumDeHoje(await buscaNasFotos(/** @type {D1Database} */ (env.CONSENT_DB), slug, termos, fora), ajuste);
+    } else resultados = [];
   } catch (e) {
     noteDegraded('busca nas fotos falhou', String(slug), e);
     return jsonErr('A busca não respondeu agora. Tente de novo em instantes.', 503);
@@ -4782,14 +4793,14 @@ export async function handleBuscaEstado(request, env, url) {
     return jsonOk({ ok: true, vistas: gravado.vistas.length, descritas: gravado.descritas.length });
   }
   // Além do estado: se a busca pelo rosto está LIGADA neste projeto (desligada,
-  // o indexador não indexa rosto nenhum, e o índice é apagado: v3.8.9) e
-  // quantas vezes o dono pediu para refazer o índice.
+  // o indexador não indexa rosto nenhum) e as fotos OCULTAS no painel — só
+  // estas saem do índice na hora (v6.0.0); a que só sumiu da lista espera
+  // ROSTO_AUSENTE_DIAS. `geracao`/`geracaoPedida` seguem na resposta para o
+  // indexador antigo, mas desde a 6.0.0 nada as usa para apagar o índice.
   const evento = /** @type {any} */ (eventos.find(e => e.slug === slug));
   const pedida = await geracaoDoIndice(env, slug);
   const estado = await leEstadoDoIndexador(env, slug);
-  // Estado perdido adota o pedido de hoje, como o filtro de qualidade: perder
-  // o estado não pode custar o índice inteiro.
-  return jsonOk({ ...estado, geracao: estado.origem === 'guardado' ? estado.geracao : pedida, geracaoPedida: pedida, rosto: evento.buscaRosto === true });
+  return jsonOk({ ...estado, geracao: Math.max(estado.geracao, pedida), geracaoPedida: pedida, rosto: evento.buscaRosto === true, ocultas: normalizaOcultas(evento.fotosOcultas) });
 }
 
 /**

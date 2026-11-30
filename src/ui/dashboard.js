@@ -1997,12 +1997,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     async function desfazSaida(btn) {
       const ev = events.find(x => x.id === editingId);
       if (!ev) return;
-      const ok = await confirmDialog({ title: 'Desfazer saída da busca', message: 'A pessoa volta a aparecer na busca pelo rosto, e o indexador refaz o índice do álbum inteiro (custa uma indexação por foto). Use só quando alguém tirou outra pessoa da busca.', confirmLabel: 'Desfazer', danger: true });
+      const ok = await confirmDialog({ title: 'Desfazer saída da busca', message: 'A pessoa volta a aparecer na busca pelo rosto nas fotos que entrarem daqui em diante. As fotos de antes da saída não voltam: o índice não é refeito. Use só quando alguém tirou outra pessoa da busca.', confirmLabel: 'Desfazer', danger: true });
       if (!ok) return;
       btn.disabled = true;
       try {
         await api('POST', '/api/rosto/desfazer', { slug: ev.slug, id: btn.dataset.id });
-        toast('Saída desfeita. O indexador refaz o índice na próxima execução.');
+        toast('Saída desfeita. A pessoa volta a ser achada nas fotos novas.');
         await carregaSaidas(document.getElementById('f-saidas-btn'));
       } catch (err) {
         btn.disabled = false;

@@ -223,23 +223,25 @@ describe('3. perder o estado ou ler o álbum pela metade não apaga o índice', 
     expect(m.estadosGravados.at(-1).qualidade).toBe('NONE');
   });
 
-  it('marca guardada e DIFERENTE: aí sim, apaga uma vez e indexa de novo', async () => {
+  it('marca guardada e DIFERENTE (o filtro mudou): desde a 6.0.0, NADA é apagado nem indexado de novo', async () => {
     const m = mundo({ estado: { ...ESTADO, qualidade: 'LOW' }, indexadas: TODAS });
     await (await indexador()).principal();
-    expect(m.ops('DeleteFaces')).toHaveLength(1);
-    expect(m.ops('DeleteFaces')[0].corpo.FaceIds.sort()).toEqual(['f1', 'f2', 'f3', 'f4']);
-    expect(m.ops('IndexFaces')).toHaveLength(4);
+    expect(m.ops('DeleteFaces')).toEqual([]);
+    expect(m.ops('IndexFaces')).toEqual([]);
+    expect(m.estadosGravados.at(-1).qualidade).toBe('NONE');
   });
 
-  it('álbum lido inteiro e uma foto saiu: o rosto dela é apagado e ela sai da busca', async () => {
+  it('álbum lido inteiro e uma foto sumiu: os rostos FICAM (6.0.0), ela vira ausente e o site a tira das buscas', async () => {
     const m = mundo({
       estado: ESTADO, indexadas: TODAS,
       paginas: { '': paginaDoIndice([CAP_A, CAP_B]), [CAP_A]: paginaDoEvento(CAP_A, [F(1), F(2)]), [CAP_B]: paginaDoEvento(CAP_B, [F(3)]) },
     });
     await (await indexador()).principal();
-    expect(m.ops('DeleteFaces').map(c => c.corpo.FaceIds)).toEqual([['f4']]);
-    expect(m.enviosDaBusca.flatMap(e => e.remover)).toEqual([F(4)]);
-    expect(m.estadosGravados.at(-1).vistas).not.toContain(`${CAP_B}:${F(4)}`);
+    expect(m.ops('DeleteFaces')).toEqual([]);
+    expect(m.enviosDaBusca.flatMap(e => e.remover || [])).toEqual([]);
+    const final = m.estadosGravados.at(-1);
+    expect(final.vistas).toContain(`${CAP_B}:${F(4)}`);
+    expect(final.ausentes).toEqual([`${F(4)}@${new Date().toISOString().slice(0, 10)}`]);
   });
 
   it('uma página veio sem a lista de fotos (o Drive falhou): nada é apagado, e o estado fica como estava', async () => {
@@ -251,7 +253,7 @@ describe('3. perder o estado ou ler o álbum pela metade não apaga o índice', 
     expect(m.ops('DeleteFaces')).toEqual([]);
     expect(m.enviosDaBusca.flatMap(e => e.remover || [])).toEqual([]);
     expect(m.estadosGravados).toEqual([]);
-    expect(log.join('\n')).toContain('leitura incompleta do álbum; nada é apagado nesta execução.');
+    expect(log.join('\n')).toContain('leitura incompleta do álbum; nenhuma foto é dada como fora do álbum nesta execução.');
   });
 
   it('o álbum veio VAZIO (o índice não listou evento nenhum): nada é apagado', async () => {
@@ -334,7 +336,7 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, vistas: 2, descritas: 1 });
     const lido = await (await pede(`/api/busca/estado?slug=${SLUG}`, { token: TOKEN })).json();
-    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', origem: 'guardado', geracaoPedida: 0, rosto: false });
+    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], origem: 'guardado', geracaoPedida: 0, rosto: false, ocultas: [] });
   });
 
   it('sem estado guardado, monta do que o banco da busca já sabe — a troca não reprocessa o álbum', async () => {
@@ -372,8 +374,8 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
   });
 
   it('estadoDoIndexadorLimpo: forma, repetição e teto', () => {
-    expect(estadoDoIndexadorLimpo(null)).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '' });
-    expect(estadoDoIndexadorLimpo({ vistas: 'x', descritas: {}, qualidade: 'none', geracao: -3, limpar: 'sim', dia: 'ontem', noDia: -1 })).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '' });
+    expect(estadoDoIndexadorLimpo(null)).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [] });
+    expect(estadoDoIndexadorLimpo({ vistas: 'x', descritas: {}, qualidade: 'none', geracao: -3, limpar: 'sim', dia: 'ontem', noDia: -1, ausentes: ['x@2026-01-01', `${F(1)}@ontem`, `${F(2)}@2026-11-30`], movidas: ['../x', `${CAP_A}:${F(1)}`] })).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [`${F(2)}@2026-11-30`], movidas: [`${CAP_A}:${F(1)}`] });
     const muitas = Array.from({ length: 20050 }, (_, i) => `:FOTO_${String(i).padStart(8, '0')}`);
     expect(estadoDoIndexadorLimpo({ vistas: muitas }).vistas).toHaveLength(20000);
   });
