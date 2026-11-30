@@ -12,3 +12,5 @@ a main.
   bloqueada, por isso a tela fica parada)
 - pr4-*: /sobre, contraste do botão do WhatsApp e links sublinhados
 - pr5-*: painel, rótulos em caixa normal e textos sem jargão
+- pr6-*: pedido de remoção, linha que explica o botão desligado durante a
+  verificação de segurança (Turnstile falso que demora 1,5 s)
