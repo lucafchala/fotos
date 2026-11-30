@@ -1071,6 +1071,12 @@ describe('markdown dos documentos legais', () => {
     expect(html).not.toContain('<a ');
   });
 
+  it('never emits a link to GitHub hidden behind %XX', () => {
+    const { html } = renderMarkdown('[x](https://gith%75b.com/lucafchala/fotos)');
+    expect(html).not.toContain('<a ');
+    expect(html).not.toMatch(/gith%75b/i);
+  });
+
   it('rewrites sibling document links to site routes', () => {
     expect(renderMarkdown('[ROPA](./ROPA.md)').html).toContain('href="/legal/registro-de-operacoes"');
     expect(renderMarkdown('[Segurança](../../SECURITY.md)').html).toContain('href="/legal/politica-de-seguranca"');
@@ -1233,7 +1239,7 @@ describe('páginas dos documentos legais', () => {
   // uma volta pelo CI para descobrir.
   it('consoleGreetingScript não repete a URL do GitHub fora do rodapé', () => {
     const script = consoleGreetingScript('n0nce');
-    expect(script).not.toMatch(/github\.com/i);
+    expect(script.toLowerCase()).not.toContain('github.com');
     // E continua emitindo algo — a regressão óbvia oposta seria "corrigir"
     // isto esvaziando a função.
     expect(script).toContain('<script');

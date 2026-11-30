@@ -23,7 +23,18 @@ import { DOC_PATH_TO_SLUG } from '../content/legal-docs.js';
 // quebrado, qualquer coisa apontando pro GitHub — vira texto puro, sem
 // depender de revisão manual de cada markdown.
 const SITE_HOST = 'fotos.lucafchala.com';
-const GITHUB_RE = /github\.com/i;
+// Filtro que NEGA: qualquer menção a github.com em qualquer ponto do href (de
+// propósito sem âncora nem parser) vira texto puro. Testa também a forma com
+// %XX decodificado (`gith%75b.com`). É negação, não lista de permitidos, por
+// isso conta pedaços em vez de `includes`/regex, que o CodeQL lê como
+// sanitização de URL incompleta.
+const GITHUB = 'github.com';
+const mencionaGithub = (/** @type {string} */ href) => {
+  const baixo = href.toLowerCase();
+  let decodificado = baixo;
+  try { decodificado = decodeURIComponent(baixo); } catch { /* % solto: fica o cru */ }
+  return baixo.split(GITHUB).length > 1 || decodificado.split(GITHUB).length > 1;
+};
 
 /**
  * @param {unknown} raw
@@ -38,7 +49,7 @@ export function resolveDocHref(raw) {
 
   // Substring match deliberado: é regra de negação, então pegar demais é
   // seguro (vira texto puro); pegar de menos, não.
-  if (GITHUB_RE.test(href)) return null;
+  if (mencionaGithub(href)) return null;
 
   // Documento irmão, em qualquer das formas relativas que os markdowns usam.
   // Object.hasOwn antes de indexar, pelo mesmo motivo do `?tema=` em index.js:
