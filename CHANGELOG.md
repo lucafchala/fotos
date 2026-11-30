@@ -133,6 +133,15 @@ indexá-las de novo. Nenhum deles existe mais:
 A foto **oculta** no painel continua saindo do índice na execução seguinte,
 até com uma página do álbum sem a lista. RIPD, ROPA e política de retenção
 atualizados. `tests/rosto-indice-nunca-apaga.test.js` reprova cada caminho.
+## [6.0.6] — ainda não publicada
+
+Correção (texto): no pedido de remoção, na página do evento e na galeria, o
+botão de enviar fica desligado até a verificação de segurança terminar, e nada
+dizia por quê. Agora uma linha abaixo do formulário diz "O envio libera assim
+que a verificação de segurança terminar. Leva alguns segundos." e some quando
+o botão liga. Se a verificação falhar na página do evento, a linha diz o que
+fazer. Revisão de UI/UX de 30/11/2026.
+
 ## [6.0.1] — ainda não publicada
 
 Correção (acessibilidade): o formulário **Solicitar remoção de foto** da

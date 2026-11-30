@@ -732,6 +732,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-rem [aria-invalid="true"]{border-color:var(--err-text)}
     .g-rem-ts{margin-top:.9rem;min-height:65px}
     .g-rem-erro{font-size:.82rem;color:var(--err-text);min-height:1.2em;margin-top:.6rem}
+    .g-rem-espera{font-size:.78rem;line-height:1.5;color:var(--text-muted);margin-top:.5rem}
     .g-rem-priv{font-size:.74rem;line-height:1.5;color:var(--text-muted);margin-top:.6rem}
     .g-rem-priv a{color:var(--text-2)}
     .g-rem-acoes{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.9rem}
@@ -828,11 +829,12 @@ ${marca ? '' : `<a class="g-btn g-bug" href="/suporte" title="Algo deu errado? F
         <textarea id="g-rem-msg" maxlength="1000"></textarea>
         ${honeypotFieldHTML()}
         <div class="g-rem-ts" id="g-rem-ts"></div>
+        <p class="g-rem-espera" id="g-rem-espera" aria-live="polite" hidden>O envio libera assim que a verificação de segurança terminar. Leva alguns segundos.</p>
         <p class="g-rem-erro" id="g-rem-erro" role="alert"></p>
         <p class="g-rem-priv">Usamos seu e-mail só para responder a este pedido. <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</p>
         <div class="g-rem-acoes">
           <button type="button" class="g-btn" data-acao="fechar-rem">Cancelar</button>
-          <button type="submit" class="g-btn g-prim" id="g-rem-enviar" disabled>Enviar pedido</button>
+          <button type="submit" class="g-btn g-prim" id="g-rem-enviar" aria-describedby="g-rem-espera" disabled>Enviar pedido</button>
         </div>
       </form>
       <div class="g-rem-ok" id="g-rem-ok" hidden>
@@ -3690,6 +3692,10 @@ const SCRIPT = `
   }
   function remAtualizaBotao() {
     if (remEnviar) remEnviar.disabled = remEnviando || !remToken;
+    // Diz por que o botão está desligado enquanto a verificação não termina
+    // (sem Turnstile, quem fala é a mensagem de erro).
+    const espera = document.getElementById('g-rem-espera');
+    if (espera) espera.hidden = remEnviando || !!remToken || tsEstado === 'falhou';
   }
 
   function abreRemocao(f) {
@@ -3715,6 +3721,7 @@ const SCRIPT = `
       // recusaria o envio, então o aviso vem antes e o botão fica desligado.
       if (typeof window.turnstile === 'undefined') {
         remMostraErro('A verificação de segurança não carregou (um bloqueador pode estar impedindo). Desative-o para este site ou escreva para privacidade@lucafchala.com.');
+        remAtualizaBotao();
         return;
       }
       if (remWidget !== null) { window.turnstile.reset(remWidget); return; }

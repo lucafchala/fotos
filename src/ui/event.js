@@ -562,6 +562,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .btn-rem-cancel:hover{border-color:var(--bg-card-border)}
     .btn-rem-submit{flex:2;background:var(--cta-bg);color:var(--cta-text);border:none;padding:.8rem;border-radius:8px;font-size:.875rem;font-weight:600;cursor:pointer;transition:opacity .18s}
     .btn-rem-submit:disabled{opacity:.5;cursor:not-allowed}
+    .rem-espera{font-size:.78rem;color:var(--text-muted);line-height:1.5;margin-top:.75rem}
     .btn-rem-submit:not(:disabled):hover{opacity:.88}
     .rem-success{text-align:center;padding:2rem 0;color:var(--ok-text);font-size:.9rem;line-height:1.7}
     .rem-success svg{margin-bottom:.75rem;color:var(--ok-dot)}
@@ -892,9 +893,10 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         ${honeypotFieldHTML()}
         <div id="rem-turnstile" style="margin-top:1rem"></div>
         <div id="rem-error" class="form-error" role="alert" style="display:none"></div>
+        <p id="rem-espera" class="rem-espera" aria-live="polite" hidden></p>
         <div class="rem-sheet-foot">
           <button class="btn-rem-cancel" data-action="closeRemModal">Cancelar</button>
-          <button class="btn-rem-submit" id="rem-submit" data-action="submitRemoval" disabled>Enviar solicitação</button>
+          <button class="btn-rem-submit" id="rem-submit" data-action="submitRemoval" aria-describedby="rem-espera" disabled>Enviar solicitação</button>
         </div>
       </div>
 
@@ -1967,6 +1969,16 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
       if (box) { box.textContent = ''; box.style.display = 'none'; }
       ['rem-number','rem-url','rem-email','rem-phone'].forEach(function(id){ const f=document.getElementById(id); if(f) { f.classList.remove('bad'); f.removeAttribute('aria-invalid'); } });
     }
+    // Enquanto a verificação de segurança (Turnstile) não termina, o botão de
+    // enviar fica desligado; sem esta linha, nada dizia por quê.
+    const REM_ESPERA = 'O envio libera assim que a verificação de segurança terminar. Leva alguns segundos.';
+    const REM_TS_ERRO = 'A verificação de segurança não passou. Ela tenta de novo sozinha; se demorar, feche e abra o formulário.';
+    function remEspera(txt) {
+      const el = document.getElementById('rem-espera');
+      if (!el) return;
+      el.textContent = txt;
+      el.hidden = !txt;
+    }
     function openRemModal() {
       lastFocused = document.activeElement;
       clearRemError();
@@ -1976,6 +1988,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
       remTsToken = '';
       const btn = document.getElementById('rem-submit');
       if (btn) btn.disabled = true;
+      remEspera(REM_ESPERA);
       document.getElementById('rem-modal').classList.add('open');
       document.body.style.overflow = 'hidden';
       updateStickyCta();
@@ -1987,14 +2000,14 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         // No Turnstile (blocked by an ad-blocker / privacy extension): this form
         // requires server-side verification, so warn the visitor and keep submit
         // disabled rather than letting every attempt fail with a 403.
-        if (tsUnavailable()) { showAdblockWarn('rem-adblock'); if (btn) btn.disabled = true; return; }
+        if (tsUnavailable()) { showAdblockWarn('rem-adblock'); if (btn) btn.disabled = true; remEspera(''); return; }
         if (remWidgetId !== null) { turnstile.reset(remWidgetId); }
         else {
           remWidgetId = turnstile.render('#rem-turnstile', {
             sitekey: TS_SITEKEY,
-            callback: (token) => { remTsToken = token; if (btn) btn.disabled = false; },
-            'error-callback': () => { remTsToken = ''; if (btn) btn.disabled = true; },
-            'expired-callback': () => { remTsToken = ''; if (btn) btn.disabled = true; },
+            callback: (token) => { remTsToken = token; if (btn) btn.disabled = false; remEspera(''); },
+            'error-callback': () => { remTsToken = ''; if (btn) btn.disabled = true; remEspera(REM_TS_ERRO); },
+            'expired-callback': () => { remTsToken = ''; if (btn) btn.disabled = true; remEspera(REM_ESPERA); },
           });
         }
       }), 80);
@@ -2101,6 +2114,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         // a stale token. The widget's callback re-enables the button.
         remTsToken = '';
         if (remWidgetId !== null && typeof turnstile !== 'undefined') {
+          remEspera(REM_ESPERA);
           turnstile.reset(remWidgetId);
         } else {
           btn.disabled = false;
