@@ -276,6 +276,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     .search-input{flex:1;min-width:0;max-width:340px;min-height:44px;background:var(--bg-input);border:1px solid var(--bg-card-border);color:var(--text);padding:.5rem 1rem;border-radius:10px;font-family:inherit;font-size:1rem;outline:none;transition:border-color .16s var(--ease);-webkit-appearance:none}
     .search-input::placeholder{color:var(--text-ph)}
     .search-input:focus{border-color:var(--accent)}
+    /* o "outline:none" acima vencia o :focus-visible global: o anel volta, igual ao do site */
+    .search-input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     .filters-btn{flex-shrink:0;display:inline-flex;align-items:center;gap:.5rem;min-height:44px;background:var(--bg-card);border:1px solid var(--bg-card-border);color:var(--text-muted);padding:0 1rem;border-radius:10px;font-size:.875rem;font-weight:500;letter-spacing:0;cursor:pointer;transition:border-color .16s var(--ease),color .16s var(--ease);white-space:nowrap;font-family:inherit}
     .filters-chev{flex-shrink:0;transition:transform .2s var(--ease)}
     .filters-btn[aria-expanded="true"] .filters-chev{transform:rotate(180deg)}

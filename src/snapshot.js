@@ -147,3 +147,33 @@ export async function apagaSnapshotsDoProjeto(env, slug) {
     console.error('galeria: apagar a foto da lista falhou', e);
   }
 }
+
+/**
+ * Quais galerias a foto durável (D1) mostra VAZIAS: a linha da pasta tem
+ * `total` 0 e não foi cortada pelo teto de chamadas. Uma consulta só, sem ir
+ * ao Drive: serve para tirar dos sitemaps a galeria que a página já marca
+ * `noindex` (o sitemap dela daria 404). Sem D1, sem linha ou com falha, devolve
+ * vazio (a galeria segue listada, como antes). Até 90 pastas por consulta.
+ * @param {EnvSnapshot} env
+ * @param {{ slug: string, pasta: string }[]} galerias o slug e o id da pasta raiz do Drive
+ * @returns {Promise<Set<string>>} os slugs das galerias vazias
+ */
+export async function galeriasVaziasNoSnapshot(env, galerias) {
+  /** @type {Set<string>} */
+  const vazias = new Set();
+  const alvo = galerias.slice(0, 90);
+  if (!env.CONSENT_DB || !alvo.length) return vazias;
+  try {
+    const { results } = await env.CONSENT_DB.prepare(
+      `SELECT chave, slug FROM galeria_snapshot WHERE chave IN (${alvo.map(() => '?').join(',')}) `
+      + "AND json_extract(dados, '$.total') = 0 AND json_extract(dados, '$.truncada') = 0",
+    ).bind(...alvo.map(g => g.pasta)).all();
+    for (const r of results || []) {
+      const g = alvo.find(x => x.pasta === r.chave && x.slug === r.slug);
+      if (g) vazias.add(g.slug);
+    }
+  } catch (e) {
+    console.error('galeria: leitura das galerias vazias falhou', e);
+  }
+  return vazias;
+}

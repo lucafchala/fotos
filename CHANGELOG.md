@@ -18,6 +18,18 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [5.2.5] — ainda não publicada
+
+Correção, três itens pequenos de uma revisão: (1) a galeria cujo último retrato
+da pasta está vazio sai do `sitemap.xml` e do índice de sitemaps de imagens
+(antes, o sitemap dela dava 404 e o Search Console acusava); a página segue
+`noindex`, e a galeria volta ao sitemap quando tiver fotos. (2) O campo de busca
+da home e os campos do formulário de remoção ganham o anel de foco do resto do
+site no teclado. (3) As chamadas de saída que não tinham prazo (aviso por push,
+Rekognition, IndexNow, miniatura no Google e cópia de originais para o R2)
+passam a ter; a cópia de um original, que pode ter até 512 MB, tem 10 minutos.
+Uma falha da faxina diária dos índices de rostos agora aparece no healthz.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
