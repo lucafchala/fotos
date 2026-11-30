@@ -476,15 +476,16 @@ export async function copiaOriginalParaR2(env, id, url, headers, tamanho, tipo, 
  * cópia não pode passar calada).
  * @param {{ FOTOS_R2?: any }} env
  * @param {Iterable<string>} ids
+ * @param {{ originais?: boolean }} [opts] `originais: false` poupa o `o/<id>`
  * @returns {Promise<number>} quantos objetos foram apagados
  */
-export async function apagaCopiasDaFoto(env, ids) {
+export async function apagaCopiasDaFoto(env, ids, { originais = true } = {}) {
   if (!env || !env.FOTOS_R2) return 0;
   const lista = [...new Set(ids)].filter(id => typeof id === 'string' && idDriveValido(id));
   let apagados = 0;
   for (const id of lista) {
     /** @type {string[]} */
-    const chaves = [`o/${id}`];
+    const chaves = originais ? [`o/${id}`] : [];
     /** @type {string | undefined} */
     let cursor;
     do {
@@ -497,4 +498,16 @@ export async function apagaCopiasDaFoto(env, ids) {
     apagados += chaves.length;
   }
   return apagados;
+}
+
+/**
+ * Só as miniaturas (`w/<id>/…`): a foto saiu do álbum (apagada ou movida no
+ * Drive) e a rota /f/ não a serve mais; o original (`o/<id>`) NÃO é tocado.
+ * Mesmas regras de `apagaCopiasDaFoto` (lança se o R2 recusar).
+ * @param {{ FOTOS_R2?: any }} env
+ * @param {Iterable<string>} ids
+ * @returns {Promise<number>}
+ */
+export function apagaMiniaturasDaFoto(env, ids) {
+  return apagaCopiasDaFoto(env, ids, { originais: false });
 }

@@ -195,15 +195,31 @@ export const AUTOR_AVISO_DIA = 20;
 //
 // Conta de subrequisições: a detecção roda DENTRO da releitura e só gasta a
 // folga que a listagem deixou do próprio teto (GALERIA_MAX_CHAMADAS menos as
-// páginas usadas, menos 1 de leitura extra da foto durável): 3 ficam
-// reservadas (ficha do teto, envio ao dono, gravação no D1), depois as
-// conferências (no máximo SUMIRAM_CONFERIR_MAX) e, por fim, 2 por cópia a
-// autor. Sem folga, nada é conferido e o healthz registra. Por construção a
-// soma nunca passa do teto da listagem, então a conta de 49/48 acima vale.
+// páginas usadas, menos 1 de leitura extra da foto durável): 4 ficam
+// reservadas (entrar na fila e ler o lote, gravar o resultado, ficha do teto,
+// envio ao dono), depois as conferências (no máximo SUMIRAM_CONFERIR_MAX por
+// passada; o que passar disso fica na fila, tabela `galeria_sumidas_pendentes`)
+// e, por fim, 2 por cópia a autor. Com folga de 1 a 3 só entra na fila (1);
+// sem folga nenhuma o healthz registra. Por construção a soma nunca passa do
+// teto da listagem, então a conta de 49/48 acima vale.
 export const SUMIRAM_AVISO_DIA = 10;
 // Quantas fotos sumidas uma releitura confere uma a uma no Drive (`files.get`,
-// uma subrequisição cada). Mais que isso: só a contagem, sem nomes.
+// uma subrequisição cada). Mais que isso fica na fila para as passadas
+// seguintes (a releitura que vê mudança e o cron de 5 em 5 minutos).
 export const SUMIRAM_CONFERIR_MAX = 10;
+// Tentativas por foto quando o Drive não responde de forma conclusiva
+// ("indefinida": limite, 5xx, tempo), com SUMIRAM_RETENTA_MIN minutos entre
+// elas. Esgotadas, a foto sai da fila e o healthz registra: ela já não está
+// na foto durável da galeria, então a rota /f/ não a serve de qualquer jeito.
+export const SUMIRAM_TENTATIVAS_MAX = 8;
+export const SUMIRAM_RETENTA_MIN = 60;
+// Teto de fotos que uma passada põe na fila (D1: um comando por foto).
+export const SUMIRAM_FILA_MAX = 300;
+// A rota /f/ confere se a foto ainda está na listagem durável da galeria (D1).
+// O que já foi confirmado fica na memória do isolate por este tempo; foto
+// que não está lá é consultada de novo a cada pedido (para uma foto nova entrar
+// assim que a lista for relida).
+export const FOTO_ALBUM_MEM_S = 60;
 // Dias que o painel guarda "Fotos apagadas recentemente" (id, nome, autor,
 // capítulo, seção e data de captura; sem e-mail nem dado de visitante).
 export const SUMIRAM_RETENCAO_DIAS = 30;

@@ -39,8 +39,8 @@ import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, url
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
 const GALERIA_PASSE_SECS = 12 * 60 * 60;
 import { ehPrevia, fetchDaPrevia } from './previa.js';
-import { apagaSnapshotsDoProjeto, galeriasVaziasNoSnapshot } from './snapshot.js';
-import { opcoesDaLista, listaApagadas, apagaApagadasDoProjeto } from './sumiram.js';
+import { apagaSnapshotsDoProjeto, galeriasVaziasNoSnapshot, fotoNoSnapshot } from './snapshot.js';
+import { opcoesDaLista, listaApagadas, apagaApagadasDoProjeto, retomaSumidas } from './sumiram.js';
 import { listaPedidos, lePedido, gravaPedido, regravaPedido, migraLegado, podaResolvidos } from './pedidos.js';
 import {
   getEvents, saveEvents, getCategories, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN,
@@ -536,6 +536,8 @@ const worker = {
     ctx.waitUntil(getEvents(env).then(evs => precopiaAlbuns(env, evs)).catch(e => console.error('precopia falhou', e)));
     // Aviso de fotos novas no celular (v3.8.4): o que estiver pendente, em lotes.
     ctx.waitUntil(avisosDoCron(env).catch(e => console.error('aviso falhou', e)));
+    // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
+    ctx.waitUntil(getEvents(env).then(evs => retomaSumidas(env, evs)).catch(e => noteDegraded('fotos sumidas: fila não andou', '', e)));
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
     if (indexNowLigado(env) && ehPassadaDoIndexNow(event)) ctx.waitUntil(indexNowDoCron(env));
     if (!ehExecucaoDiaria(event)) return;
@@ -674,6 +676,18 @@ function fotoNaoEncontrada() {
 }
 
 /**
+ * A foto é uma das capas que o dono escolheu para o projeto ("Fotos de capa" e
+ * a capa de cada evento)? Elas não precisam estar na lista do álbum.
+ * @param {Record<string, any>} evento
+ * @param {string} id
+ */
+function fotoDeCapaDoEvento(evento, id) {
+  if ((Array.isArray(evento.photos) ? evento.photos : []).some((/** @type {unknown} */ u) => idDaCapa(u) === id)) return true;
+  const por = evento.capasEventos && typeof evento.capasEventos === 'object' ? Object.values(evento.capasEventos) : [];
+  return por.some(v => v === id);
+}
+
+/**
  * @param {Request} request
  * @param {Env} env
  * @param {ExecutionContext} ctx
@@ -693,6 +707,15 @@ export async function handleFoto(request, env, ctx, url, path) {
     // 2. O álbum. A lista de projetos vem da memória do isolate (30 s).
     const evento = (await getEvents(env)).find(e => e.slug === chave.slug);
     if (!evento) return fotoNaoEncontrada();
+    // 2b. A foto ainda está na listagem do álbum? (v5.2.6) A conferência é
+    // contra a foto durável do D1 (snapshot.js), nunca contra o Drive: foto
+    // apagada ou movida no Drive sai da lista na releitura seguinte e daqui
+    // deixa de sair, mesmo com o endereço já compartilhado e a cópia no R2.
+    // Sem foto durável do projeto (ainda não lida, sem D1, D1 fora) NÃO bloqueia
+    // (`null`). Ficam de fora as fotos de capa que o dono escolheu (podem ser de
+    // qualquer lugar) e o indexador (aquece o R2 com o token dele).
+    if (!fotoDeCapaDoEvento(evento, alvo.id) && !indexadorAutorizado(request, env)
+      && await fotoNoSnapshot(env, evento.slug, alvo.id) === false) return fotoNaoEncontrada();
     const oculta = normalizaOcultas(evento.fotosOcultas).includes(alvo.id);
     const aberto = albumAbertoAoPublico(evento);
     if (!oculta && aberto) return await respondeFoto(request, env, ctx, alvo);

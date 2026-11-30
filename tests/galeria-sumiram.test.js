@@ -14,9 +14,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
-import { saveEvents, degradedHealth, resetDegraded } from '../src/utils.js';
-import { SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_RETENCAO_DIAS } from '../src/config.js';
+import { saveEvents, getEvents, degradedHealth, resetDegraded } from '../src/utils.js';
+import { SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_RETENCAO_DIAS, SUMIRAM_TENTATIVAS_MAX, SUMIRAM_RETENTA_MIN } from '../src/config.js';
 import { ctxColetor } from './helpers/ctx.js';
+import { r2Falso } from './helpers/r2.js';
+import { retomaSumidas } from '../src/sumiram.js';
+import { assinadorDeFotos } from '../src/foto-rota.js';
+import { limpaMemoDoAlbum } from '../src/snapshot.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite, d1Contado } from './helpers/d1.js';
 import { GALERIA_MAX_CHAMADAS } from '../src/config.js';
@@ -60,6 +64,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-05T12:00:00Z'));
   limpaCacheDrive();
+  limpaMemoDoAlbum();
   resetDegraded();
   destino = {};
   consultas = [];
@@ -217,19 +222,6 @@ describe('foto apagada', () => {
     arvore[RAIZ] = arvore[RAIZ].filter(x => x !== f);
     await relê();
     expect(doDono().length).toBe(1);
-  });
-
-  it('mais do que o máximo: só a contagem, sem consulta por foto e sem linhas', async () => {
-    const muitas = Array.from({ length: SUMIRAM_CONFERIR_MAX + 3 }, (_, i) => arq(idFoto(100 + i), `m${i}.jpg`));
-    arvore[RAIZ] = [...arvore[RAIZ], ...muitas];
-    await abre();
-    arvore[RAIZ] = arvore[RAIZ].filter(f => !muitas.includes(f));
-    await relê();
-    expect(consultas).toEqual([]);
-    expect(linhas()).toEqual([]);
-    expect(doDono().length).toBe(1);
-    expect(doDono()[0].subject).toContain(`${SUMIRAM_CONFERIR_MAX + 3} fotos sumiram`);
-    expect(doDono()[0].html).toContain(String(SUMIRAM_CONFERIR_MAX + 3));
   });
 
   it('exatamente o máximo: confere uma a uma e lista todas num único e-mail', async () => {
@@ -416,5 +408,148 @@ describe('capítulo', () => {
     await abreCap();
     expect(linhas().map(l => [l.foto_id, l.capitulo])).toEqual([[idFoto(1), 'Cerimonia']]);
     expect(doDono()[0].html).toContain('Cerimonia');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// v5.2.6: a fila de conferência. Antes, mais que SUMIRAM_CONFERIR_MAX sumidas
+// numa passada = nenhuma conferida, e a foto durável avançava: nunca mais.
+// ---------------------------------------------------------------------------
+const fila = () => d1.sqlite.prepare('SELECT foto_id, tentativas, proxima FROM galeria_sumidas_pendentes ORDER BY foto_id').all();
+const cron = async () => { const n = await retomaSumidas(env, await getEvents(env)); return n; };
+const somem = async (n, base = 100) => {
+  const muitas = Array.from({ length: n }, (_, i) => arq(idFoto(base + i), `m${base + i}.jpg`));
+  arvore[RAIZ] = [...arvore[RAIZ], ...muitas];
+  await abre();
+  arvore[RAIZ] = arvore[RAIZ].filter(f => !muitas.includes(f));
+  return muitas;
+};
+const fotoR2 = id => [`w/${id}/480.webp`, `w/${id}/960.webp`, `w/${id}/480.jpg`];
+
+describe('fila de conferência (v5.2.6)', () => {
+  it('mais que o máximo: confere um lote, guarda o resto e o cron termina sem a pasta mudar', async () => {
+    const muitas = await somem(SUMIRAM_CONFERIR_MAX + 3);
+    await relê();
+    // Um lote conferido, o resto guardado (antes: nenhuma consulta, nada guardado).
+    expect(consultas.length).toBe(SUMIRAM_CONFERIR_MAX);
+    expect(linhas().length).toBe(SUMIRAM_CONFERIR_MAX);
+    expect(fila().length).toBe(3);
+    expect(doDono().length).toBe(1);
+    expect(doDono()[0].subject).toContain(`${SUMIRAM_CONFERIR_MAX + 3} fotos sumiram`);
+    // A pasta não mudou mais: só o cron anda a fila.
+    await relê();
+    expect(consultas.length).toBe(SUMIRAM_CONFERIR_MAX);
+    expect(await cron()).toBe(3);
+    expect(consultas.length).toBe(SUMIRAM_CONFERIR_MAX + 3);
+    expect(linhas().map(l => l.foto_id).sort()).toEqual(muitas.map(m => m.id).sort());
+    expect(fila()).toEqual([]);
+    // O aviso do cron traz só as 3 confirmadas agora.
+    expect(doDono().length).toBe(2);
+    expect(doDono()[1].subject).toContain('3 fotos sumiram');
+    // Fila vazia: nada mais a fazer (e nenhuma consulta nova).
+    expect(await cron()).toBe(0);
+    expect(consultas.length).toBe(SUMIRAM_CONFERIR_MAX + 3);
+  });
+
+  it('o cron do Worker (scheduled) anda a fila', async () => {
+    await somem(SUMIRAM_CONFERIR_MAX + 2);
+    await relê();
+    expect(fila().length).toBe(2);
+    const ctx = ctxColetor();
+    await worker.scheduled({ scheduledTime: Date.now(), cron: '*/5 * * * *' }, env, ctx);
+    await ctx.drena();
+    expect(fila()).toEqual([]);
+    expect(linhas().length).toBe(SUMIRAM_CONFERIR_MAX + 2);
+  });
+
+  it('indefinida (o Drive não respondeu): continua na fila e é tentada de novo, com intervalo', async () => {
+    await abre();
+    destino[idFoto(1)] = 'erro';
+    arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== idFoto(1));
+    await relê();
+    expect(linhas()).toEqual([]);
+    expect(fila().map(f => [f.foto_id, f.tentativas])).toEqual([[idFoto(1), 1]]);
+    // Antes do intervalo o cron nem consulta.
+    const n = consultas.length;
+    await cron();
+    expect(consultas.length).toBe(n);
+    // O Drive voltou: passado o intervalo, a foto é conferida e confirmada.
+    destino[idFoto(1)] = 'apagada';
+    avanca((SUMIRAM_RETENTA_MIN + 1) * MIN);
+    expect(await cron()).toBe(1);
+    expect(linhas().map(l => l.foto_id)).toEqual([idFoto(1)]);
+    expect(fila()).toEqual([]);
+  });
+
+  it('indefinida para sempre: desiste depois de SUMIRAM_TENTATIVAS_MAX e registra no healthz', async () => {
+    await abre();
+    destino[idFoto(1)] = 'erro';
+    arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== idFoto(1));
+    await relê();
+    for (let i = 1; i < SUMIRAM_TENTATIVAS_MAX; i++) {
+      expect(fila().length, `tentativa ${i}`).toBe(1);
+      avanca((SUMIRAM_RETENTA_MIN + 1) * MIN);
+      await cron();
+    }
+    expect(fila()).toEqual([]);
+    expect(linhas()).toEqual([]);
+    expect(degradedHealth().some(d => d.label === 'fotos sumidas sem conferência')).toBe(true);
+  });
+
+  it('movida: tira só as miniaturas (w/) do R2; o original (o/) e as outras fotos ficam', async () => {
+    const r2 = r2Falso({
+      ...Object.fromEntries(fotoR2(idFoto(1)).map(k => [k, 'x'])), [`o/${idFoto(1)}`]: 'original',
+      ...Object.fromEntries(fotoR2(idFoto(2)).map(k => [k, 'y'])),
+    });
+    env.FOTOS_R2 = r2;
+    await abre();
+    destino[idFoto(1)] = 'movida';
+    arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== idFoto(1));
+    await relê();
+    expect([...r2.objetos.keys()].filter(k => k.startsWith(`w/${idFoto(1)}/`))).toEqual([]);
+    expect(r2.objetos.has(`o/${idFoto(1)}`)).toBe(true);
+    expect([...r2.objetos.keys()].filter(k => k.startsWith(`w/${idFoto(2)}/`)).length).toBe(3);
+    expect(linhas()).toEqual([]); // movida: sem aviso
+    expect(fila()).toEqual([]);
+  });
+
+  it('apagada: as miniaturas saem do R2 e a foto deixa de sair pelo endereço já compartilhado', async () => {
+    const r2 = r2Falso(Object.fromEntries(fotoR2(idFoto(1)).map(k => [k, 'x'])));
+    env.FOTOS_R2 = r2;
+    await abre();
+    const assina = await assinadorDeFotos('s'.repeat(48), 'festa', [idFoto(1)]);
+    const url = `/f/${idFoto(1)}/480?k=${assina(idFoto(1))}`;
+    const pede = async () => (await worker.fetch(new Request(SITE + url, { headers: { 'CF-Connecting-IP': '203.0.113.9' } }), env, { waitUntil() {} })).status;
+    expect(await pede()).toBe(200); // ainda na lista: sai do R2
+    arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== idFoto(1));
+    await relê();
+    expect([...r2.objetos.keys()].filter(k => k.startsWith('w/'))).toEqual([]);
+    expect(await pede()).toBe(404);
+  });
+
+  it('o R2 recusou apagar: a foto fica na fila e a passada seguinte tenta de novo', async () => {
+    const r2 = r2Falso(Object.fromEntries(fotoR2(idFoto(1)).map(k => [k, 'x'])));
+    const lista = r2.list;
+    r2.list = async () => { throw new Error('R2 fora'); };
+    env.FOTOS_R2 = r2;
+    await abre();
+    arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== idFoto(1));
+    await relê();
+    expect(linhas()).toEqual([]);
+    expect(fila().map(f => f.foto_id)).toEqual([idFoto(1)]);
+    r2.list = lista;
+    avanca((SUMIRAM_RETENTA_MIN + 1) * MIN);
+    await cron();
+    expect(fila()).toEqual([]);
+    expect(linhas().map(l => l.foto_id)).toEqual([idFoto(1)]);
+    expect([...r2.objetos.keys()].filter(k => k.startsWith('w/'))).toEqual([]);
+  });
+
+  it('projeto apagado: o cron descarta a fila dele; apagar o projeto também a limpa', async () => {
+    await somem(SUMIRAM_CONFERIR_MAX + 2);
+    await relê();
+    expect(fila().length).toBe(2);
+    expect(await retomaSumidas(env, [])).toBe(0);
+    expect(fila()).toEqual([]);
   });
 });
