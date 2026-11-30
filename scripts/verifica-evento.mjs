@@ -571,6 +571,44 @@ try {
     await ctx.close();
   }
 
+  // ---- 7b. Formulário de remoção: diálogo acessível -------------------------
+  // Revisão de UI/UX de 30/11/2026: o foco não entrava no diálogo (o Tab seguia
+  // pela página de trás), os campos não tinham rótulo ligado (o leitor de tela
+  // lia só o placeholder), o erro não era anunciado e tocar fora apagava o
+  // que a pessoa tinha digitado.
+  {
+    const { ctx, page, estado } = await abre();
+    const abrir = page.locator('[data-action="openRemModal"]').first();
+    await abrir.scrollIntoViewIfNeeded();
+    await abrir.click();
+    await page.waitForTimeout(300);
+    const foco = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    registra(foco === 'rem-titulo', 'remoção: ao abrir, o foco vai para o título do diálogo', foco);
+    const nomes = await page.evaluate(() => ['rem-number', 'rem-url', 'rem-file', 'rem-email', 'rem-phone', 'rem-message']
+      .map(id => { const el = /** @type {HTMLInputElement} */ (document.getElementById(id)); return [id, el && el.labels ? el.labels.length : 0]; }));
+    registra(nomes.every(([, n]) => n === 1), 'remoção: cada campo tem um <label for> (nome acessível que não é o placeholder)', nomes);
+    const alerta = await page.evaluate(() => document.getElementById('rem-error')?.getAttribute('role'));
+    registra(alerta === 'alert', 'remoção: a caixa de erro é anunciada (role=alert)', alerta);
+    await page.fill('#rem-email', 'alguem@exemplo.com');
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(200);
+    const aberto = await page.evaluate(() => document.getElementById('rem-modal')?.classList.contains('open'));
+    registra(aberto === true, 'remoção: tocar fora não fecha (nem apaga) um formulário já preenchido', aberto);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    const volta = await page.evaluate(() => ({ aberto: document.getElementById('rem-modal')?.classList.contains('open'), foco: document.activeElement && document.activeElement.getAttribute('data-action') }));
+    registra(volta.aberto === false && volta.foco === 'openRemModal', 'remoção: Esc fecha e o foco volta ao link que abriu', volta);
+    await abrir.click();
+    await page.waitForTimeout(200);
+    await page.fill('#rem-email', '');
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(200);
+    const fechou = await page.evaluate(() => document.getElementById('rem-modal')?.classList.contains('open'));
+    registra(fechou === false, 'remoção: com o formulário vazio, tocar fora fecha', fechou);
+    registra(estado.erros.length === 0, 'remoção: sem erro de JS', estado.erros);
+    await ctx.close();
+  }
+
   // ---- 8. O veredito da CSP, de todas as páginas abertas -----------------------
   const acusadas = abertas.filter(a => a.csp.length);
   registra(abertas.length > 0 && acusadas.length === 0, `nenhuma mensagem de CSP no console, nas ${abertas.length} páginas abertas`, acusadas);

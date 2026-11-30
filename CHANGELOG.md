@@ -18,6 +18,18 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [6.0.1] — ainda não publicada
+
+Correção (acessibilidade): o formulário **Solicitar remoção de foto** da
+página do evento agora funciona com teclado e leitor de tela. Ao abrir, o
+foco entra no diálogo (antes o Tab seguia pela página de trás). Cada campo
+tem rótulo ligado (o leitor de tela lia só o exemplo cinza), o erro é
+anunciado e marca o campo, e a confirmação recebe o foco e diz o prazo:
+"Respondemos em até 15 dias, no e-mail que você informou". Tocar fora do
+formulário não o fecha mais quando há algo digitado: no celular, esse toque
+quase sempre é sem querer e apagava tudo. O asterisco de obrigatório segue o
+tema claro ou escuro. Revisão de UI/UX de 30/11/2026.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
