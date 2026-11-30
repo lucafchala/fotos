@@ -1096,7 +1096,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <p class="bloco-desc">Mínimo de ${PASSWORD_MIN_LENGTH} caracteres. Use três tipos de caractere (minúscula, maiúscula, número, símbolo) — ou uma frase com 20+ caracteres, que dispensa a mistura.</p>
           <div class="field" style="margin-top:1rem">
             <label for="cur-pass">Senha atual</label>
-            <input type="password" id="cur-pass" placeholder="••••••••" autocomplete="current-password">
+            <input type="password" id="cur-pass" autocomplete="current-password">
           </div>
           <div class="field">
             <label for="new-pass">Nova senha</label>
