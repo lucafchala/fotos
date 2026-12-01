@@ -768,10 +768,22 @@ await cenario('Link direto', async () => {
 // A folha entra com transição (opacidade e posição, 0,2 s): o axe medido no
 // meio dela lê cores misturadas com o fundo (contraste 4,36 no CI, run
 // 44073828414). Espera as animações da folha acabarem antes de medir.
-const folhaAssentada = (/** @type {import('playwright-core').Page} */ page) => page.waitForFunction(() => {
+// A folha entra com @starting-style: a transição pode começar um quadro DEPOIS
+// do "abriu", e aí "nenhuma animação rodando" passava com a folha ainda meio
+// transparente (o axe media o texto sobre o fundo misturado ao escuro, 4,36:1;
+// issue #350). Agora a folha e o conteúdo têm de estar com opacidade 1, sem
+// animação rodando, em dois quadros seguidos.
+const folhaAssentada = async (/** @type {import('playwright-core').Page} */ page) => { await page.evaluate(() => { /** @type {any} */ (window).__folhaQuadros = 0; }); return page.waitForFunction(() => {
   const f = document.getElementById('g-folha');
-  return !!f && f.getAnimations({ subtree: true }).every(a => a.playState !== 'running');
-}, null, { timeout: 3000 });
+  const c = f && f.querySelector('.g-folha-c');
+  const w = /** @type {any} */ (window);
+  const parada = !!f && !!c && !f.hidden
+    && getComputedStyle(f).opacity === '1' && getComputedStyle(c).opacity === '1'
+    && f.getAnimations({ subtree: true }).every(a => a.playState !== 'running');
+  if (!parada) { w.__folhaQuadros = 0; return false; }
+  w.__folhaQuadros = (w.__folhaQuadros || 0) + 1;
+  return w.__folhaQuadros >= 2;
+}, null, { timeout: 3000, polling: 'raf' }); };
 const urlDe = (/** @type {import('playwright-core').Download} */ d) => { const u = new URL(d.url()); return u.pathname + u.search; };
 for (const [nome, opcoes] of /** @type {const} */ ([
   ['Computador', {}],
