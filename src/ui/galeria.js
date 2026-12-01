@@ -169,6 +169,21 @@ function assinaturasDaSecao(fotos, assina) {
 }
 
 /**
+ * "Sobre o projeto" no topo da galeria (01/12/2026): a descrição e os
+ * créditos da página do projeto, recolhidos, para o cartão da página inicial
+ * cair direto nas fotos sem perder o contexto. A página do projeto continua
+ * no link (vídeos, Instagram).
+ * @param {import('../utils.js').Evento} event
+ * @param {string} slug
+ */
+function sobreOProjeto(event, slug) {
+  const desc = typeof event.longDescription === 'string' ? event.longDescription.trim() : '';
+  const cred = typeof event.eventCredits === 'string' ? event.eventCredits.trim() : '';
+  if (!desc && !cred) return '';
+  return `<details class="g-sobre"><summary>Sobre o projeto</summary>${desc ? `<p>${escape(desc)}</p>` : ''}${cred ? `<p>Em colaboração com <strong>${escape(cred)}</strong></p>` : ''}<p><a href="/${escape(slug)}">Página do projeto</a></p></details>`;
+}
+
+/**
  * @param {{
  *   event: import('../utils.js').Evento,
  *   listagem: import('../drive.js').ListagemDrive | null,
@@ -663,7 +678,18 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-aviso-flut{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100020;background:#111;color:#f0ebe5;font-size:.82rem;padding:.55rem .9rem;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateX(-50%) translateY(8px);transition:opacity .2s var(--sai),transform .2s var(--sai)}
     .g-aviso-flut.on{opacity:1;transform:translateX(-50%)}
     /* Visualizador: legenda. */
+    .g-sobre{margin-top:.45rem;font-size:.85rem;color:var(--text-2);max-width:62ch}
+    .g-sobre summary{cursor:pointer;color:var(--text-muted);list-style:none;display:inline-flex;align-items:center;gap:.3rem;min-height:32px}
+    .g-sobre summary::-webkit-details-marker{display:none}
+    .g-sobre summary::after{content:'';width:.4rem;height:.4rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+    .g-sobre[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
+    .g-sobre p{line-height:1.55;margin:.35rem 0 0;white-space:pre-line}
+    .g-sobre a{color:var(--text)}
     .pswp{--pswp-bg:#000}
+    /* Toque duplo = favoritar (01/12/2026): o coração que salta no ponto tocado. */
+    .g-pop{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;pointer-events:none;z-index:20;color:#ff3b5c;animation:g-pop .8s cubic-bezier(.2,.7,.3,1) forwards}
+    .g-pop svg{position:static;width:100%;height:100%;fill:currentColor;filter:drop-shadow(0 2px 10px rgba(0,0,0,.45))}
+    @keyframes g-pop{0%{transform:scale(.3);opacity:0}18%{transform:scale(1.12);opacity:1}35%{transform:scale(.95)}70%{transform:scale(1);opacity:1}100%{transform:scale(1.05) translateY(-14px);opacity:0}}
     .pswp__g-legenda{position:absolute;left:0;right:0;bottom:0;padding:1.6rem 1rem calc(.9rem + env(safe-area-inset-bottom));text-align:center;font:500 13px/1.4 'Inter',sans-serif;color:#e8e3dd;background:linear-gradient(transparent,rgba(0,0,0,.55));pointer-events:none;transition:opacity .25s}
     .pswp:not(.pswp--ui-visible) .pswp__g-legenda{opacity:0}
     /* O CSS do PhotoSwipe põe pointer-events:auto em .pswp__hide-on-close com a
@@ -779,14 +805,15 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
       <div class="g-tit">
         ${capitulo
     ? `<a class="g-voltar" href="${escape(caminhoBase)}"><span aria-hidden="true">←</span> Todos os eventos</a>`
-    : `<a class="g-voltar" href="/${escape(slug)}"><span aria-hidden="true">‹</span> Página do projeto</a>`}
+    : `<a class="g-voltar" href="/"><span aria-hidden="true">‹</span> Todos os projetos</a>`}
         <h1 id="g-h1" tabindex="-1">${escape(capitulo ? `${titulo} · ${capitulo.nome}` : titulo)}</h1>
         ${meta ? `<p class="g-meta">${escape(meta)}</p>` : ''}
         ${nomesDosAutores.length && total ? `<p class="g-autores"><span class="g-autores-k">Fotos de</span> ${escape(listaComE(nomesDosAutores))}</p>` : ''}
+        ${capitulo ? '' : sobreOProjeto(event, slug)}
       </div>
       <div class="g-acoes">
         ${listagem && total ? '<button type="button" class="g-btn g-prim" data-acao="baixar-tudo">Baixar tudo</button>' : ''}
-        ${listagem && total ? '<button type="button" class="g-btn" data-acao="compartilhar" aria-label="Compartilhar a página do projeto"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Compartilhar</span></button>' : ''}
+        ${listagem && total ? '<button type="button" class="g-btn" data-acao="compartilhar" aria-label="Compartilhar a galeria"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Compartilhar</span></button>' : ''}
 ${marca ? '' : `<a class="g-btn g-bug" href="/suporte" title="Algo deu errado? Fale com a gente" aria-label="Reportar um problema na galeria"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1V6a3 3 0 016 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 014-4h4a4 4 0 014 4v3c0 3.3-2.7 6-6 6zM12 20v-9M6.5 13H2M22 13h-4.5M6 7.6C4.1 7.4 3 5.9 3 4M18 7.6c1.9-.2 3-1.7 3-3.6M6 17.4C4.1 17.6 3 19.1 3 21M18 17.4c1.9.2 3 1.7 3 3.6"/></svg></a>`}
       </div>
     </div>
@@ -803,7 +830,7 @@ ${marca ? '' : `<a class="g-btn g-bug" href="/suporte" title="Algo deu errado? F
   <main id="g-main" aria-label="Fotos"${listagem && listagem.total >= GRADE_RESERVA_MIN ? ' class="g-reserva"' : ''}>${fileiraPronta}</main>
   ${capitulo && listagem ? navCapitulos(base, capitulo, 'fim', marca ? '' : slug) : ''}
   ${marca ? `<footer class="g-fim"><div class="aj-rodape">${botaoDeAjudaHTML(base)}</div><a href="https://fotos.lucafchala.com/suporte">Algo deu errado? Fale com a gente</a></footer>` : ''}
-  <noscript><p class="g-aviso">A galeria precisa de JavaScript. ${drive ? `<a href="${escape(drive)}" rel="nofollow">Abrir a pasta no Drive</a>.` : ''}</p></noscript>
+  <noscript><p class="g-aviso">A galeria precisa de JavaScript.</p></noscript>
   <button type="button" class="g-topo" id="g-topo" data-acao="topo" aria-label="Voltar ao topo"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M12 5.5 5.5 12l1.4 1.4 4.1-4.1V19h2V9.3l4.1 4.1 1.4-1.4z" fill="currentColor"/></svg></button>
   <div class="g-folha" id="g-folha" hidden role="dialog" aria-modal="true" aria-labelledby="g-folha-t">
     <div class="g-folha-c">
@@ -2687,8 +2714,8 @@ const SCRIPT = `
         errorMsg: 'A foto não carregou.',
         indexIndicatorSep: ' de ',
         // O dono tem um botão a mais (ocultar). Em celular estreito, a lupa
-        // sai para a barra caber sem espremer o contador: ali o zoom é pinça
-        // e toque duplo.
+        // sai para a barra caber sem espremer o contador: ali o zoom é a
+        // pinça (o toque duplo favorita).
         zoom: !(D.dono && toqueEstreito()),
       });
       lightbox.addFilter('numItems', function () { return vistas.length; });
@@ -2717,6 +2744,29 @@ const SCRIPT = `
       lightbox.on('contentDestroy', function (e) {
         const el = e.content.element;
         if (el && el.gPlayer) { el.gPlayer.destroi(); el.gPlayer = null; }
+      });
+      // Toque duplo (celular) e clique duplo (computador) = favoritar
+      // (01/12/2026), como nas redes: só GUARDA, nunca tira (tirar é o
+      // coração da barra ou F), e um coração salta no ponto. O zoom fica na
+      // pinça, na roda do mouse, na lupa e no clique simples do computador.
+      lightbox.on('doubleTapAction', function (e) {
+        e.preventDefault();
+        curteAqui(e.point);
+      });
+      // Clique simples espera um instante para ver se vem o segundo: só então
+      // amplia (ou fecha a foto que não amplia), como o 'zoom-or-close' padrão.
+      let cliqueEspera = 0;
+      lightbox.on('imageClickAction', function (e) {
+        e.preventDefault();
+        const pt = e.point ? { x: e.point.x, y: e.point.y } : null;
+        if (cliqueEspera) { clearTimeout(cliqueEspera); cliqueEspera = 0; curteAqui(pt); return; }
+        cliqueEspera = setTimeout(function () {
+          cliqueEspera = 0;
+          const p = lightbox && lightbox.pswp;
+          if (!p) return;
+          const sl = p.currSlide;
+          if (sl && sl.isZoomable()) sl.toggleZoom(pt || undefined); else p.close();
+        }, 260);
       });
       // Toque no vídeo = pausa/continua (no lugar de esconder a barra).
       lightbox.on('tapAction', function (e) {
@@ -2823,6 +2873,25 @@ const SCRIPT = `
     }).catch(function (e) {
       avisa(e && e.message ? e.message : 'Não deu para gravar. Tente de novo.');
     }).then(function () { ocultando = false; });
+  }
+  /** Favorita a foto aberta pelo toque duplo e mostra o coração no ponto. */
+  function curteAqui(pt) {
+    const p = lightbox && lightbox.pswp;
+    if (!p) return;
+    const f = vistas[p.currIndex];
+    if (!f) return;
+    if (!fav.has(f.id)) { alternaFav(f); sincronizaFavUi(); }
+    if (reduz() || !p.element) return;
+    const c = document.createElement('span');
+    c.className = 'g-pop';
+    c.setAttribute('aria-hidden', 'true');
+    c.innerHTML = ICONE_CORACAO_PSWP;
+    c.style.left = (pt ? pt.x : innerWidth / 2) + 'px';
+    c.style.top = (pt ? pt.y : innerHeight / 2) + 'px';
+    p.element.appendChild(c);
+    const tira = function () { if (c.parentNode) c.parentNode.removeChild(c); };
+    c.addEventListener('animationend', tira);
+    setTimeout(tira, 1500);
   }
   /** @type {() => void} */
   let sincronizaCapaUi = function () {};
@@ -3630,7 +3699,8 @@ const SCRIPT = `
   // Compartilhar a PÁGINA DO PROJETO (não a galeria): é o link que o dono
   // divulga, com a capa e o resumo certos nas redes.
   function compartilhaPagina() {
-    const url = location.origin + '/' + encodeURIComponent(D.slug);
+    // A própria galeria (01/12/2026): quem recebe o link cai direto nas fotos.
+    const url = location.origin + location.pathname;
     const h1 = document.getElementById('g-h1');
     const titulo = h1 ? (h1.textContent || '') : document.title;
     if (navigator.share) {

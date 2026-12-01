@@ -10,7 +10,7 @@ e sem etapa de build.
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (ainda fechado: mostra "em breve" até o
   lançamento).
-- Versão atual: **6.0.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.1.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -29,8 +29,8 @@ e sem etapa de build.
 - **Página do projeto.** Capa em carrossel, descrição, data, créditos e o botão
   "Ver e baixar as fotos", que abre uma janela com o passo a passo e o botão
   da galeria, igual em projetos públicos e de família (nos de família o aceite
-  fica dentro dela). O Google Drive fica como opção secundária, para quem
-  prefere abrir a pasta.
+  fica dentro dela). Desde a 6.1.0 o cartão de um projeto público com fotos
+  leva direto à galeria, e a página do projeto não oferece mais o Drive.
 - **Galeria própria.** As fotos da pasta do Drive dentro do site, em grade
   justificada na proporção real, sem recorte. O visualizador abre na resolução
   física da tela, tem zoom até o original, teclado e link direto para uma foto
@@ -63,7 +63,9 @@ e sem etapa de build.
   iPhone e no iPad, "Salvar no Fotos" abre a folha do sistema com o arquivo
   exato, e "Baixar arquivo" salva no app Arquivos.
 - **Favoritas.** O coração é a única marca (desde a 4.4.0 a antiga "Seleção",
-  o ✓, faz parte das favoritas). Com o filtro "Favoritas" ligado, o topo
+  o ✓, faz parte das favoritas). No visualizador, o toque duplo (ou o clique
+  duplo) favorita a foto e um coração salta no ponto (6.1.0); o zoom fica na
+  pinça, na lupa e no clique simples. Com o filtro "Favoritas" ligado, o topo
   oferece "Baixar" e "Compartilhar"; este manda um link `#sel=…` com até 300
   fotos. As favoritas ficam só no aparelho, e o link compartilhado não é
   gravado no servidor; álbuns de família e privados continuam pedindo o passe.
@@ -381,7 +383,7 @@ npm run build:icons
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.0. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.1. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint, como verificar. |

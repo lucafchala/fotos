@@ -21,6 +21,29 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.0] — ainda não publicada
+
+Menor: **a galeria vem primeiro, sem passar pelo Drive.**
+
+- **O cartão abre a galeria.** Na página inicial, o cartão de um projeto
+  público com pasta de fotos leva direto a `/galeria/<projeto>`. Família,
+  privado e "Em breve" continuam abrindo a página do projeto.
+- **"Sobre o projeto" dentro da galeria.** A descrição, a colaboração e o link
+  para a página do projeto ficam num bloco que abre e fecha, abaixo dos
+  créditos. O link de volta diz "Todos os projetos".
+- **Toque duplo favorita.** No visualizador, o toque duplo (ou o clique duplo
+  no computador) marca a foto como favorita e um coração salta no ponto, como
+  nas redes. Não desmarca: quem desmarca é o coração da barra. O zoom fica no
+  clique simples, na lupa e na pinça.
+- **Sem caminho para o Drive.** Saíram o "Prefere o Google Drive? Abrir no
+  Drive" da página do projeto, a troca "Ver as fotos aqui no site", a nota da
+  página de envio e o link do Drive sem JavaScript. O dono continua com
+  "Abrir no Drive" na faixa dele.
+- O link "Compartilhar a galeria" manda o endereço sem `?foto=` nem filtros.
+
+`tests/galeria-direta.test.js`; `npm run verifica:galeria` (clique duplo no
+computador, toque duplo e pinça no iPhone).
+
 ## [6.0.11] — ainda não publicada
 
 Correção: **a data de cada evento do álbum respeita o ano escrito no nome da

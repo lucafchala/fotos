@@ -199,7 +199,6 @@ export function enviarHTML(p) {
       <p class="ev-nota" id="ev-dica">Deixe esta página aberta até terminar. Se a internet cair ou você sair do navegador, o envio continua de onde parou quando você voltar.</p>
     </section>
 
-    <p class="ev-nota">Prefere o Google Drive? <a href="${escape(p.urlPasta)}" target="_blank" rel="nofollow noopener">Abrir a pasta do álbum</a>.</p>
     <footer class="ev-fim">${footerLegalLinksHTML(marca ? 'https://fotos.lucafchala.com' : '')}</footer>
   </main>
   <script type="application/json" id="ev-dados" nonce="${nonce}">${jsonParaScript(dados)}</script>
