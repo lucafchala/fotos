@@ -124,10 +124,11 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   (6.0.0). Guia, custos e LGPD: [docs/ROSTO.md](./docs/ROSTO.md).
 - **Procurar nas fotos.** Busca por texto (o número da camisa, uma faixa) e
   por coisas que aparecem nas fotos.
-- **Mandar suas fotos.** A turma envia fotos e vídeos pelo próprio álbum
-  (`/enviar`), sem abrir o Drive, com crédito de quem enviou
-  ([docs/ENVIO.md](./docs/ENVIO.md)). Sem pasta de envio, o botão abre a pasta
-  do álbum.
+- **Mandar suas fotos.** O botão leva cada pessoa à pasta de envio certa do
+  Drive, por evento. Sem pasta de envio, abre a pasta do álbum. O envio pelo
+  próprio site (`/enviar`, sem abrir o Drive, com crédito de quem enviou) está
+  pronto no código, mas fica desligado até o dono configurar o OAuth do Google
+  (#320, [docs/ENVIO.md](./docs/ENVIO.md)).
 - **Créditos por pasta.** Cada subpasta tem o seu fotógrafo; o filtro de
   fotógrafos segue a ordem das linhas dos créditos (5.2.1).
 - **Lançamento.** Até o dono lançar (agora ou com dia e hora marcados), nada do
