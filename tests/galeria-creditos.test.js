@@ -155,7 +155,8 @@ describe('listaPasta com pastas de autor', () => {
     expect(d.aut).toEqual(['Luca F. Chala']);
     const festa = d.secoes.find(s => s.nome === 'Festa');
     expect(ids(festa)).toEqual(['FESTA_FOTO_001', 'FESTA_FOTO_002']);
-    expect(d.secoes.map(s => s.nome)).toEqual(['', ' MAG ', 'Festa', 'mág', 'Nivel2']);
+    // seções pela hora da primeira foto (ordenaSecoesPorData), não pelo nome
+    expect(d.secoes.map(s => s.nome)).toEqual(['', ' MAG ', 'mág', 'Festa', 'Nivel2']);
   });
 
   it('autor dentro de Festa (acento e maiúscula não contam) entra na seção Festa', async () => {

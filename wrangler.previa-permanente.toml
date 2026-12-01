@@ -39,6 +39,9 @@ routes = [
 
 [vars]
 AMBIENTE = "previa"
+# Mesmo plano de produção (a conta é Workers Paid): sem isto a prévia lê
+# menos páginas do Drive que produção e o ensaio de carga mede outra coisa.
+WORKERS_PLANO = "pago"
 
 [[kv_namespaces]]
 binding = "FOTOS"

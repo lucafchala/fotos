@@ -21,6 +21,38 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.2] — ainda não publicada
+
+Correção: **as seções de um capítulo seguem a ordem dos dias.** Num capítulo
+com subpastas (como "Shows no recreio"), as seções vinham pela ordem do nome
+da pasta, e "Dia 10" passava na frente de "Dia 2". Agora vêm pela foto mais
+antiga de cada uma (a hora da captura, do EXIF); subpasta sem nenhuma hora vai
+para o fim, e empate fica na ordem do nome. A ordem que o dono escreve no
+painel continua valendo por cima.
+
+Correção: **vídeo que começa preto não vira um quadrado preto na grade.** A
+miniatura de vídeo que o Drive entrega é o primeiro quadro, e muito vídeo
+começa no escuro (no FNUSC, 6 deles). O navegador agora mede o brilho da
+miniatura (reduzida a 8×8, sem pedido nenhum a mais) e, se for quase toda
+preta, mostra um bloco com o play no meio, com a duração no canto. Foto
+escura de verdade não muda: só vale para vídeo.
+
+Por dentro:
+- A prévia (de PR e a permanente) passa a rodar como produção, com
+  `WORKERS_PLANO = "pago"`: o plano é da conta, e a prévia no modo grátis lia
+  menos páginas do Drive ("Lista parcial") e não usava o objeto `resumos` da
+  6.1.1, então o ensaio de carga media outra coisa.
+- O gate de dependências ganhou adiamento com prazo (`ADIADOS`, em
+  `scripts/audita-dependencias.mjs`): o aviso crítico do cross-spawn
+  (GHSA-ghv9-86vm-4v8m, só Windows, só ferramenta de desenvolvimento) vira
+  aviso até 08/12/2026, porque as versões corrigidas tinham menos de 3 dias.
+  Depois disso reprova sozinho. Nunca vale para o que vai ao ar.
+- A rota do vídeo diz de onde ele saiu (`X-Fonte: r2` ou `drive`) e quanto
+  custou cada etapa (`Server-Timing`), para medir em produção o vídeo que
+  trava: em 01/12, cada trecho pedido levava de 0,8 a 7 s para começar.
+- Saiu o código morto da troca Drive/galeria na janela do projeto (as ações
+  `modoDrive`/`modoGaleria` e o estilo `.modo-troca`), sem botão desde a 6.1.0.
+
 ## [6.1.1] — ainda não publicada
 
 Correção: **o índice do álbum mostra o ano de todo evento já aberto.** No

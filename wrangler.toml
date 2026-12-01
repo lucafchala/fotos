@@ -72,7 +72,8 @@ preview_urls = true
 # pastas grandes inteiras (tetos GALERIA_*_PAGO em src/config.js). Trocar para
 # "pago" SÓ DEPOIS de assinar o Workers Paid: no plano grátis, os tetos maiores
 # estourariam o limite de 50 subrequisições e a galeria quebraria. A prévia não
-# herda (fica no padrão grátis).
+# herda: declara o seu em [previews.vars] (pago desde 01/12/2026; o plano é da
+# conta, e a prévia grátis lia menos que produção e mostrava "Lista parcial").
 [vars]
 WORKERS_PLANO = "pago"
 # IndexNow (v3.11.0, src/indexnow.js): o cron avisa Bing, Yandex e cia. do que
@@ -255,6 +256,7 @@ persist = true
 # roda em prévia.
 [previews.vars]
 AMBIENTE = "previa"
+WORKERS_PLANO = "pago"
 
 [[previews.kv_namespaces]]
 binding = "FOTOS"
