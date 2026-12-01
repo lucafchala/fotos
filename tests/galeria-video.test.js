@@ -241,6 +241,9 @@ describe('o vídeo e o R2', () => {
   it('o play do começo (bytes=0-) copia para o R2; o seguinte sai de lá, sem o Google', async () => {
     const r = await req(V, { Range: 'bytes=0-' });
     expect(r.status).toBe(206);
+    // Diagnóstico: de onde saiu e quanto custou cada etapa.
+    expect(r.headers.get('X-Fonte')).toBe('drive');
+    expect(r.headers.get('Server-Timing')).toMatch(/^checagem;dur=\d+, drive;dur=\d+$/);
     await r.text();
     expect(env.FOTOS_R2.gravadas).toEqual(['o/VIDEO_REEL_001']);
     rangesNoGoogle = [];
@@ -249,6 +252,8 @@ describe('o vídeo e o R2', () => {
     expect(s.headers.get('Content-Range')).toBe('bytes 10-14/20');
     expect(s.headers.get('Content-Length')).toBe('5');
     expect(await s.text()).toBe('abcde');
+    expect(s.headers.get('X-Fonte')).toBe('r2');
+    expect(s.headers.get('Server-Timing')).toMatch(/^checagem;dur=\d+, r2;dur=\d+$/);
     expect(rangesNoGoogle).toEqual([]);
     const fora = await req(V, { Range: 'bytes=20-' });
     expect(fora.status).toBe(416);

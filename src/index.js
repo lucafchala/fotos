@@ -6166,6 +6166,15 @@ export async function handleGaleriaVideo(request, env, slug, fileId, ctx, capSlu
  * @param {string} [capSlug]
  */
 async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
+  // Diagnóstico (#vídeo travando, 01/12/2026): de onde o vídeo saiu e quanto
+  // custou cada etapa, no Server-Timing e em X-Fonte (só números, nada do arquivo).
+  const t0 = Date.now();
+  /** @param {Response} res @param {string} fonte @param {number} tChecagem @param {number} [tFonte] */
+  const marca = (res, fonte, tChecagem, tFonte = Date.now()) => {
+    res.headers.set('X-Fonte', fonte);
+    res.headers.set('Server-Timing', `checagem;dur=${tChecagem - t0}, ${fonte};dur=${tFonte - tChecagem}`);
+    return res;
+  };
   if (!await podeVerGaleria(request, env, slug)) return notFound();
   if (!idDriveValido(fileId)) return notFound();
   const event = (await getEvents(env)).find(e => e.slug === slug);
@@ -6198,9 +6207,10 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
   const video = achado.foto;
   if (!dono && normalizaOcultas(event.fotosOcultas).includes(video[0])) return notFound();
 
+  const tChecagem = Date.now();
   const doR2 = await videoDoR2(env, video[0], intervalo);
   if (doR2 === 'fora') return foraDoArquivo(Number(video[4]) || 0);
-  if (doR2) return respostaDeVideo(doR2.body, doR2.tipo, doR2.total, doR2.fatia);
+  if (doR2) return marca(respostaDeVideo(doR2.body, doR2.tipo, doR2.total, doR2.fatia), 'r2', tChecagem);
 
   /** @type {Record<string, string>} */
   const headers = {};
@@ -6251,7 +6261,7 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
   const doComeco = !intervalo || ('offset' in intervalo && intervalo.offset === 0 && (intervalo.length === undefined || intervalo.length > 2));
   const total = totalDoArquivo(up) || Number(video[4]) || 0;
   if (doComeco && env.FOTOS_R2 && ctx) ctx.waitUntil(copiaOriginalParaR2(env, video[0], alvo, headers, total, tipo));
-  return new Response(up.body, { status: up.status === 206 ? 206 : 200, headers: h });
+  return marca(new Response(up.body, { status: up.status === 206 ? 206 : 200, headers: h }), 'drive', tChecagem);
 }
 
 /**

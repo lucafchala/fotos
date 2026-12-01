@@ -47,6 +47,9 @@ Por dentro:
   (GHSA-ghv9-86vm-4v8m, só Windows, só ferramenta de desenvolvimento) vira
   aviso até 08/12/2026, porque as versões corrigidas tinham menos de 3 dias.
   Depois disso reprova sozinho. Nunca vale para o que vai ao ar.
+- A rota do vídeo diz de onde ele saiu (`X-Fonte: r2` ou `drive`) e quanto
+  custou cada etapa (`Server-Timing`), para medir em produção o vídeo que
+  trava: em 01/12, cada trecho pedido levava de 0,8 a 7 s para começar.
 - Saiu o código morto da troca Drive/galeria na janela do projeto (as ações
   `modoDrive`/`modoGaleria` e o estilo `.modo-troca`), sem botão desde a 6.1.0.
 
