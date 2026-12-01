@@ -696,6 +696,14 @@ await cenario('Visualizador no desktop', async () => {
   await espera(page, 700);
   registra(!(await page.locator('.pswp--open').count()) && new URL(page.url()).pathname === '/galeria/formatura' && !page.url().includes('foto='),
     'Desktop: voltar com a foto aberta fecha a foto e fica na galeria', page.url());
+  // 6.0.9: o voltar dado DURANTE a animação de abertura (o PhotoSwipe ignora
+  // close() nessa hora) também fecha a foto, quando a abertura termina.
+  await page.locator('.g-t').nth(4).click();
+  await page.waitForSelector('.pswp--open');
+  await page.evaluate(() => history.back());
+  await espera(page, 1500);
+  registra(!(await page.locator('.pswp--open').count()) && new URL(page.url()).pathname === '/galeria/formatura' && !page.url().includes('foto='),
+    'Desktop: voltar logo ao abrir a foto (na animação) também fecha a foto', page.url());
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Desktop: visualizador sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   if (PRINTS) {
     await page.locator('.g-t').nth(1).click();

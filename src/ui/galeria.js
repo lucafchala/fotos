@@ -2022,7 +2022,7 @@ const SCRIPT = `
     const gosto = fav.has(f.id);
     f.el.classList.toggle('fav', gosto);
     // O coração é só visual (aria-hidden): o leitor de tela ouve o estado no nome.
-    f.el.setAttribute('aria-label', (f.video ? 'Vídeo ' : f.live ? 'Live Photo ' : 'Foto ') + semExt(f.nome) + (f.nova ? ', nova' : '') + (gosto ? ', favorita' : ''));
+    f.el.setAttribute('aria-label', (f.video ? 'Vídeo ' : f.live ? 'Live Photo ' : 'Foto ') + semExt(f.nome) + (f.video && f.dur > 0 ? ', ' + fmtDur(f.dur) : '') + (f.nova ? ', nova' : '') + (gosto ? ', favorita' : ''));
   }
 
   /** @returns {boolean} se a foto ficou favorita */
@@ -3885,8 +3885,19 @@ const SCRIPT = `
   window.addEventListener('popstate', function () {
     if (folha && !folha.hidden && !noTopo('folha')) fechaFolha(true);
     if (rem && rem.open && !noTopo('rem')) fechaRemocao(true);
-    if (lightbox && lightbox.pswp && !noTopo('foto') && !noTopo('folha') && !noTopo('rem')) lightbox.pswp.close();
+    if (lightbox && lightbox.pswp && !noTopo('foto') && !noTopo('folha') && !noTopo('rem')) fechaVisualizador(lightbox.pswp);
   });
+  // Durante a animação de abertura, close() do PhotoSwipe marca o visualizador
+  // como "fechando" mas o opener recusa fechar (isOpening): um Voltar dado logo
+  // depois de abrir a foto deixava o visualizador aberto e travado. Espera a
+  // abertura terminar e fecha.
+  function fechaVisualizador(pswp) {
+    if (pswp.opener && pswp.opener.isOpening) {
+      pswp.on('openingAnimationEnd', function () { if (!noTopo('foto')) pswp.close(); });
+      return;
+    }
+    pswp.close();
+  }
 
   // ---- Início ----
   detectaWebp(function () {
