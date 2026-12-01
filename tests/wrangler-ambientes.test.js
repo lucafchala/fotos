@@ -81,6 +81,11 @@ describe('bloco [previews] do wrangler.toml', () => {
     expect(marcas.map(l => `[${l.secao}] ${l.linha}`)).toEqual(['[previews.vars] AMBIENTE = "previa"']);
   });
 
+  it('a prévia roda no mesmo plano de produção (WORKERS_PLANO = "pago" nos dois)', () => {
+    expect(na('vars')).toContain('WORKERS_PLANO = "pago"');
+    expect(na('previews.vars')).toContain('WORKERS_PLANO = "pago"');
+  });
+
   it('todo binding que o código lê está declarado para as prévias', () => {
     expect(na('previews.kv_namespaces')).toContain('binding = "FOTOS"');
     expect(na('previews.d1_databases')).toContain('binding = "CONSENT_DB"');

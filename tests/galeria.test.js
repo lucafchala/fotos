@@ -1690,3 +1690,14 @@ describe('ordenaSecao: pela hora da captura', () => {
     expect(ordenaSecao([f('b.jpg', 1), f('a.jpg', 1), f('z.jpg', 0, 50)]).map(x => x[3])).toEqual(['z.jpg', 'a.jpg', 'b.jpg']);
   });
 });
+
+describe('ordenaSecoesPorData: as seções na ordem dos dias', () => {
+  /** @param {string} caminho @param {...number} horas */
+  const sec = (caminho, ...horas) => ({ nome: caminho, caminho, fotos: horas.map((h, i) => /** @type {any} */ ([`ID_${caminho}_${i}`.padEnd(12, '0'), 1, 1, `f${i}.jpg`, 0, 0, h || undefined])) });
+  it('raiz primeiro; depois a captura mais antiga de cada seção; sem hora no fim; empate pelo nome', async () => {
+    const { ordenaSecoesPorData } = await import('../src/drive.js');
+    const lista = [sec('Dia 10', 20250310100000), sec('Sem data', 0), sec('Dia 2', 20250302090000, 20250301080000), sec('', 0), sec('B', 20250305000000), sec('A', 20250305000000), sec('Outra sem data', 0)];
+    expect(ordenaSecoesPorData(lista).map(s => s.caminho)).toEqual(['', 'Dia 2', 'A', 'B', 'Dia 10', 'Outra sem data', 'Sem data']);
+    expect(lista[0].caminho).toBe('Dia 10');
+  });
+});

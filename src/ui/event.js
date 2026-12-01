@@ -507,7 +507,6 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     #modal:not(.modo-galeria) .so-galeria,#modal.modo-galeria .so-drive{display:none}
     #modal.modo-galeria.galeria-livre .gate-aceite{display:none}
     .guia-tamanhos{margin-top:.875rem}
-    .modo-troca{text-align:center;margin-top:.5rem}
     .drive-consent-note{font-size:.8rem;color:var(--text-dim);line-height:1.5;margin-top:.875rem}
     .drive-consent-note a{color:var(--footer-link)}
     .drive-locked .btn-drive-go,.drive-locked .btn-drive-opt{background:var(--disabled-bg);border-color:var(--disabled-border);color:var(--disabled-text);cursor:not-allowed}
@@ -1073,8 +1072,6 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         case 'openSoonModal': openSoonModal(); break;
         case 'openModal': openModal('drive'); break;
         case 'openGaleria': e.preventDefault(); openModal('galeria'); break;
-        case 'modoDrive': setModoModal('drive'); break;
-        case 'modoGaleria': setModoModal('galeria'); break;
         case 'galeriaLink': onGaleriaLinkClick(e); break;
         case 'closeModal': closeModal(); break;
         case 'doNativeShare': doNativeShare(); break;

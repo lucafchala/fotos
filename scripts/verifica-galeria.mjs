@@ -136,7 +136,8 @@ async function imagem(id, pedida, webp) {
   for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
   const h1 = n % 360, h2 = (h1 + 40) % 360;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h1},35%,38%)"/><stop offset="1" stop-color="hsl(${h2},45%,62%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.62}" cy="${h * 0.42}" r="${Math.min(w, h) * 0.18}" fill="hsla(${h2},60%,85%,.55)"/></svg>`;
-  let pipe = sharp(Buffer.from(svg));
+  // Id com PRETO: o 1º quadro de um vídeo que começa no escuro (FNUSC).
+  let pipe = sharp(Buffer.from(id.includes('PRETO') ? `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#060606"/></svg>` : svg));
   pipe = webp ? pipe.webp({ quality: 70 }) : pipe.jpeg({ quality: 75 });
   const corpo = await pipe.toBuffer();
   imagens.set(chave, corpo);
@@ -1861,6 +1862,26 @@ const LISTAGEM_MIDIA = {
   total: 3, videos: 1, outros: 0, rk: {}, secoes: [{ nome: '', caminho: '', fotos: MIDIA_FOTOS }],
 };
 const PAGINA_MIDIA = await paginaAssinada({ event: EVENTO, listagem: LISTAGEM_MIDIA, erro: null, nonce: NONCE });
+// Vídeo que começa preto: a miniatura vira o bloco com play, não um quadrado
+// preto; o vídeo com imagem e a foto escura de verdade (não é vídeo) ficam.
+const ESCURO_FOTOS = /** @type {import('../src/drive.js').FotoDrive[]} */ ([
+  ['VIDEOPRETO_00001', 1920, 1080, 'abertura.mp4', 9_000_000, 0, 0, 12],
+  ['VIDEOCLARO_00001', 1920, 1080, 'show.mp4', 9_000_000, 0, 0, 30],
+  ['FOTOPRETO_000001', 4032, 3024, 'noite.jpg', 3_000_000, 0, 20261105143000],
+]);
+for (const f of ESCURO_FOTOS) POR_ID.set(f[0], /** @type {any} */ (f));
+if (sharp) await cenario('Vídeo com 1º quadro preto', async () => {
+  const pagina = await paginaAssinada({ event: EVENTO, listagem: { v: /** @type {3} */ (3), pasta: 'RAIZ_PASTA_0001', em: '2026-10-10T12:00:00.000Z', truncada: false, total: 3, videos: 2, outros: 0, rk: {}, secoes: [{ nome: '', caminho: '', fotos: ESCURO_FOTOS }] }, erro: null, nonce: NONCE });
+  const { ctx, page } = await abre({ pagina, viewport: { width: 1440, height: 900 }, dpr: 1 });
+  await page.waitForFunction(() => document.querySelectorAll('.g-t img.ok').length === 3, null, { timeout: 8000 }).catch(() => {});
+  const marcas = await page.evaluate(() => [...document.querySelectorAll('.g-t')].map(a => a.classList.contains('g-escura')));
+  registra(JSON.stringify(marcas) === JSON.stringify([true, false, false]),
+    'Vídeo que começa preto: a miniatura vira o bloco com play; vídeo com imagem e foto escura ficam como estão', marcas);
+  const play = await page.evaluate(() => { const a = document.querySelector('.g-t.g-escura'); return a ? getComputedStyle(a, '::after').backgroundImage.includes('svg') : false; });
+  registra(play, 'Vídeo que começa preto: o bloco mostra o play no meio', play);
+  await ctx.close();
+});
+
 for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([['desktop', { width: 1440, height: 900 }, 1, false], ['iPhone 390', { width: 390, height: 844 }, 3, true]])) {
   await cenario(`Vídeo: ${nome}`, async () => {
     const { ctx, page, estado } = await abre({ pagina: PAGINA_MIDIA, viewport, dpr, toque, driveFrame: true });

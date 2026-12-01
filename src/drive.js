@@ -893,11 +893,12 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
   total -= pareados;
   videos -= pareados;
   for (const s of secoes.values()) s.fotos = ordenaSecao(s.fotos);
-  // Raiz primeiro, depois as subpastas em ordem natural; seção vazia some (uma
-  // pasta só de subpastas não deixa um título solto sem foto embaixo).
-  const lista = [...secoes.values()]
-    .filter(s => s.fotos.length > 0)
-    .sort((a, b) => (a.caminho === '' ? -1 : b.caminho === '' ? 1 : ordemNatural(a.caminho, b.caminho)));
+  // Raiz primeiro, depois as subpastas pela hora da primeira foto (a captura
+  // mais antiga: "Shows no recreio" segue a ordem dos dias); subpasta sem
+  // nenhuma hora vai depois das datadas, e empate cai na ordem natural do nome.
+  // A ordem que o dono escreve (comOrdemDasSecoes) continua valendo por cima.
+  // Seção vazia some (uma pasta só de subpastas não deixa um título solto).
+  const lista = ordenaSecoesPorData([...secoes.values()].filter(s => s.fotos.length > 0));
 
   return { v: 3, pasta: raiz.id, em: new Date().toISOString(), truncada, secoes: lista, total, videos, outros, rk, aut, ch: chamadas, ...(semAcesso ? { sa: semAcesso } : {}) };
 }
@@ -961,6 +962,28 @@ function pareiaLive(secoes) {
     secao.fotos = resto;
   }
   return pareados;
+}
+
+/**
+ * Raiz primeiro; as outras seções pela menor hora de captura (índice 6), as
+ * sem hora no fim; empate ou sem hora: ordem natural do caminho.
+ * @param {SecaoDrive[]} lista
+ * @returns {SecaoDrive[]}
+ */
+export function ordenaSecoesPorData(lista) {
+  /** @type {Map<SecaoDrive, number>} */
+  const primeira = new Map();
+  for (const s of lista) {
+    let min = Infinity;
+    for (const f of s.fotos) { const h = f[6] || 0; if (h && h < min) min = h; }
+    primeira.set(s, min);
+  }
+  return [...lista].sort((a, b) => {
+    if (a.caminho === '') return -1;
+    if (b.caminho === '') return 1;
+    const ha = /** @type {number} */ (primeira.get(a)), hb = /** @type {number} */ (primeira.get(b));
+    return ha !== hb ? (ha < hb ? -1 : 1) : ordemNatural(a.caminho, b.caminho);
+  });
 }
 
 /**

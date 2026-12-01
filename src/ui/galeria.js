@@ -627,6 +627,12 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-t .g-play,.g-t .g-live{position:absolute;right:6px;bottom:6px;display:inline-flex;align-items:center;gap:.3rem;padding:.18rem .5rem;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;font-size:.72rem;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
     .g-t .g-live{font-size:.62rem;font-weight:700;letter-spacing:.12em}
     .g-t .g-play::before{content:"";border-left:7px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent}
+    /* Vídeo cuja miniatura do Drive é o 1º quadro, todo preto (o vídeo começa
+       no escuro, como no FNUSC): em vez de um quadrado preto, um bloco com
+       o play grande. A detecção é no navegador (ehEscura). */
+    .g-t.g-escura{background:linear-gradient(135deg,var(--bg-card-2),var(--bg-card))}
+    .g-t.g-escura img.ok{opacity:0}
+    .g-t.g-escura::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(0,0,0,.45) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7v10l8-5z' fill='%23fff'/%3E%3C/svg%3E") center/24px no-repeat;pointer-events:none}
     .g-t.sem-mini{background:var(--bg-card-2)}
     .g-t.sem-mini img{display:none}
     .g-t.sem-mini::after{content:attr(data-ext);position:absolute;inset:0;display:grid;place-items:center;color:var(--text-muted);font-size:.8rem;font-weight:600;letter-spacing:.12em}
@@ -1948,6 +1954,8 @@ const SCRIPT = `
 
   function carregou(f) {
     f.img.classList.add('ok');
+    // Uma medida por vídeo; o bloco pode ser refeito (esvazia), a marca volta.
+    if (f.video) { if (f._luz === undefined) f._luz = ehEscura(f.img); if (f._luz) f.el.classList.add('g-escura'); }
     if (f._subindo) {
       const ms = performance.now() - f._subindo;
       f._subindo = 0;
@@ -1964,6 +1972,27 @@ const SCRIPT = `
       f.h = Math.round(f.img.naturalHeight * k);
       agendaDiagrama();
     }
+  }
+
+  // A miniatura de vídeo é o 1º quadro, e muito vídeo começa preto. Reduz a
+  // imagem a 8×8 e olha o brilho: quase tudo perto do preto = sem conteúdo.
+  // A miniatura vem do próprio site (/f/), então o canvas pode ler os pixels;
+  // se não puder (navegador que bloqueia), fica como está.
+  let telaLuz = null;
+  function ehEscura(img) {
+    try {
+      if (!telaLuz) { telaLuz = document.createElement('canvas'); telaLuz.width = telaLuz.height = 8; }
+      const cx = telaLuz.getContext('2d', { willReadFrequently: true });
+      if (!cx || !img.naturalWidth) return false;
+      cx.drawImage(img, 0, 0, 8, 8);
+      const px = cx.getImageData(0, 0, 8, 8).data;
+      let soma = 0, max = 0;
+      for (let k = 0; k < px.length; k += 4) {
+        const y = 0.2126 * px[k] + 0.7152 * px[k + 1] + 0.0722 * px[k + 2];
+        soma += y; if (y > max) max = y;
+      }
+      return soma / 64 < 14 && max < 40;
+    } catch (_) { return false; }
   }
 
   // ---- Favoritas ----

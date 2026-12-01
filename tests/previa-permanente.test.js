@@ -80,6 +80,7 @@ describe('prévia permanente: configuração', () => {
   it('é outro Worker, com a entrada da prévia e a marca de prévia', () => {
     expect(MODELO).toMatch(/^name = "fotos-previa-permanente"$/m);
     expect(MODELO).toMatch(/^main = "src\/previa-permanente\.js"$/m);
+    expect(MODELO).toMatch(/^WORKERS_PLANO = "pago"$/m);
     expect(MODELO).toMatch(/^AMBIENTE = "previa"$/m);
   });
 
