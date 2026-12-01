@@ -12,7 +12,9 @@
 //     sempre (o "fora da lista" não é lembrado) e o "está na lista" vale por
 //     FOTO_ALBUM_MEM_S, para a rota quente não ir ao D1 a cada miniatura;
 //  5. as capas escolhidas pelo dono e o indexador não dependem da lista;
-//  6. a consulta é uma ida ao D1 por pedido, por índice (`slug`), sem trazer o JSON.
+//  6. as consultas vão pelo índice (`slug`): os ids do álbum uma vez por
+//     FOTO_ALBUM_MEM_S no isolate (01/12/2026), e a consulta exata só para o
+//     id que não está neles (a foto nova, a apagada).
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
@@ -178,18 +180,36 @@ describe('foto nova e rota quente', () => {
     expect((await pede(NA_LISTA)).status).toBe(404);
   });
 
-  it('a consulta usa o índice por `slug` e não traz o JSON da lista', async () => {
+  it('as consultas usam o índice por `slug`: os ids do álbum uma vez, e a exata só para o id que não está neles', async () => {
     guarda('RAIZ_PASTA_0001', [NA_LISTA]);
     /** @type {string[]} */
     const sqls = [];
     const prepare = d1.prepare.bind(d1);
     env.CONSENT_DB = { ...d1, prepare: (/** @type {string} */ sql) => { sqls.push(sql); return prepare(sql); } };
-    await pede(FORA);
+    expect((await pede(NA_LISTA)).status).toBe(200);
+    expect((await pede(FORA)).status).toBe(404);
     const q = sqls.filter(s => /galeria_snapshot/.test(s));
-    expect(q.length).toBe(1);
-    expect(q[0]).toMatch(/WHERE slug = \?/);
-    expect(q[0]).toMatch(/^SELECT instr\(dados, \?\) > 0 AS tem FROM/);
-    const plano = d1.sqlite.prepare(`EXPLAIN QUERY PLAN ${q[0]}`).all('"x"', 'festa').map((/** @type {any} */ r) => r.detail).join(' ');
-    expect(plano).toMatch(/idx_galeria_snapshot_slug/);
+    expect(q.length).toBe(2);
+    expect(q[0]).toMatch(/^SELECT dados FROM galeria_snapshot WHERE slug = \?/);
+    expect(q[1]).toMatch(/^SELECT instr\(dados, \?\) > 0 AS tem FROM/);
+    for (const [sql, args] of [[q[0], ['festa']], [q[1], ['"x"', 'festa']]]) {
+      const plano = d1.sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args).map((/** @type {any} */ r) => r.detail).join(' ');
+      expect(plano).toMatch(/idx_galeria_snapshot_slug/);
+    }
+  });
+
+  // 01/12/2026: no ensaio de carga com os 25 capítulos lidos, a consulta por
+  // foto fazia fila no D1 (mediana das miniaturas de ~195 ms para ~706 ms).
+  it('uma rajada de miniaturas diferentes do álbum é UMA ida ao D1 no isolate', async () => {
+    const c = d1Contado();
+    d1 = c.db;
+    env.CONSENT_DB = d1;
+    const ids = Array.from({ length: 40 }, (_, i) => `FOTO_RAJADA_${String(i).padStart(4, '0')}`);
+    guarda('RAIZ_PASTA_0001', ids.slice(0, 20));
+    guarda('RAIZ_PASTA_0002', ids.slice(20));
+    const antes = c.n();
+    const st = await Promise.all(ids.map(id => pede(id).then(r => r.status)));
+    expect(st.every(x => x === 200)).toBe(true);
+    expect(c.n() - antes).toBe(1);
   });
 });

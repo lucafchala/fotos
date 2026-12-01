@@ -21,6 +21,29 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.1] — ainda não publicada
+
+Correção: **o índice do álbum mostra o ano de todo evento já aberto.** No
+ensaio de 30/11, depois de abrir os 25 capítulos, só 6 ganharam ano no índice;
+os outros ficaram em "Sem data" com a data certa no topo do capítulo. O resumo
+de todos os capítulos era um mapa só, lido (às vezes velho), mudado e regravado
+por quem abria um capítulo: dois abertos juntos, e a última gravação apagava a
+outra. Agora cada capítulo tem a sua chave no Durable Object (`resumos`), e o
+mapa antigo do KV só preenche o capítulo que ainda não passou por lá. Só no
+Workers Paid (produção): no modo grátis da prévia, as duas chamadas a mais
+estourariam as 49 subrequisições da página fria.
+
+Correção (desempenho): **miniaturas rápidas com o álbum inteiro lido.** A
+conferência "a foto ainda está no álbum?" (5.2.6) fazia uma consulta ao D1 por
+miniatura, varrendo a lista de todos os capítulos; com os 25 lidos, o D1 fazia
+fila, e a mediana das miniaturas no ensaio de carga foi de ~195 ms para
+~706 ms (p95 1,26 s). Agora cada isolate lê os ids do álbum uma vez por minuto;
+só a foto que não está neles (a nova, a apagada) vai à consulta exata, como
+antes.
+
+`tests/resumo-objeto.test.js`, `tests/foto-no-album.test.js` (rajada de 40
+miniaturas = uma ida ao D1), `tests/workers/counters.workers.test.js`.
+
 ## [6.1.0] — ainda não publicada
 
 Menor: **a galeria vem primeiro, sem passar pelo Drive.**
