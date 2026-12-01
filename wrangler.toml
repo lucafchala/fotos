@@ -109,7 +109,8 @@ migrations_dir = "migrations"
 
 # Cópia das fotos no Cloudflare R2 (v3.8.3, src/foto-rota.js): a miniatura e
 # o original vão para lá na primeira vez que alguém os pede; daí em diante
-# saem de lá, sem chamar o Google. Só em produção: a prévia não tem R2 (lê do
+# saem de lá, sem chamar o Google. Sem uso por 7 dias, somem (varreR2); o
+# álbum pré-copiado só depois do lançamento (01/12/2026). Só em produção: a prévia não tem R2 (lê do
 # Google, como antes). O bucket é criado no painel da Cloudflare ANTES deste
 # binding ir ao ar, senão o deploy falha.
 [[r2_buckets]]
