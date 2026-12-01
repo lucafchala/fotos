@@ -29,10 +29,14 @@ Se o site estiver fora do ar, pule para "Quando algo está quebrado".
 
 ## 2. O que este projeto é, em cinco linhas
 
-Galeria pública de fotos, num **único Cloudflare Worker**. Sem framework, sem
-build de front-end, sem servidor. Os dados moram em **Workers KV** (chave-valor)
-e o log de consentimento em **D1** (SQLite). As fotos ficam no **Google Drive** —
-o site nunca as hospeda, só libera o link depois de anti-robô e aceite dos Termos.
+Galeria de fotos do fotógrafo e o álbum colaborativo da Turma 2026
+(`entrenos2026.com`), num **único Cloudflare Worker** (Workers Paid). Sem
+framework, sem build de front-end, sem servidor. Os dados moram em **Workers
+KV** (chave-valor), **D1** (consentimento, lista guardada das galerias) e
+**Durable Objects** (contadores e limites). As fotos vêm do **Google Drive**, que
+é a origem; o site guarda cópias no **R2** para aguentar o pico. A busca pelo
+rosto usa a **Amazon Rekognition**, com um indexador no GitHub Actions, e o
+índice de rostos nunca é apagado sozinho (`docs/ROSTO.md`).
 
 O código é ES modules puro, servido de `src/index.js`. **Não existe processo de
 build**: o que está no arquivo é o que roda.
@@ -44,7 +48,7 @@ build**: o que está no arquivo é o que roda.
 ```bash
 git pull
 npm ci
-npm test          # ~950 testes em duas suítes (node + workerd), ~50 s — out/2026
+npm test          # ~2.700 testes em duas suítes (node + workerd), alguns minutos — dez/2026
 npm run lint
 ```
 
@@ -491,9 +495,12 @@ O que já mordeu, ou morderia:
 - **Download da galeria tem limite por IP** (`GALERIA_BAIXAR_BUCKET`, ficha no
   `RateLimiter`, dono isento, falha aberta); `?c=0` lê sem contar (nunca muda o
   arquivo servido); robôs conhecidos (`ehRobo`) não contam visita nem abertura.
-- **Plano gratuito = 50 subrequests por invocação.** Uma pasta com muitas
-  subpastas e páginas estouraria; a varredura para em `GALERIA_MAX_CHAMADAS`
-  (30) e a página avisa que a lista é parcial.
+- **Teto de leituras do Drive por página.** No plano gratuito eram 50
+  subrequests por invocação e a varredura parava em `GALERIA_MAX_CHAMADAS`
+  (30). No Workers Paid (`WORKERS_PLANO = "pago"`, desde 07/11/2026) valem os
+  tetos `GALERIA_*_PAGO` (`src/config.js`). Acima deles, a página continua
+  avisando que a lista é parcial. "Lista parcial" com o teto longe costuma ser
+  a lista guardada antiga: "Atualizar agora" no painel resolve.
 - **O arquivo baixado é SEMPRE o do Drive, com o nome do Drive (v3.0).** O
   site não redimensiona (nada de `lh3` em download; `GALERIA_LADO_REDES` e
   `larguraRedes` não existem mais), não renomeia (sem prefixo de slug nem
@@ -774,9 +781,11 @@ imprimir nada, e uma mutação "escapava" só porque o processo morria.
 ### 5.19. Pico de acessos na galeria: o que cada visitante custa (item 1g)
 
 Medido por `tests/galeria-pico.test.js` (rode `MEDE_CPU=1 npx vitest run tests/galeria-pico.test.js` para ver
-os números de CPU). O plano gratuito limita **100 mil requisições/dia** ao
-Worker e **100 mil linhas escritas/dia** aos Durable Objects, e ~1000
-escritas de KV/dia na conta.
+os números de CPU). Os números abaixo foram medidos contra o plano gratuito
+(**100 mil requisições/dia** ao Worker, **100 mil linhas escritas/dia** aos
+Durable Objects e ~1000 escritas de KV/dia na conta). Desde 07/11/2026 o site
+está no Workers Paid, e o estouro vira cobrança, não parada: a conta por
+visitante continua sendo a que decide.
 
 **Requisições ao Worker por visitante** (as miniaturas e as fotos do
 visualizador vão direto ao `lh3.googleusercontent.com`; não passam pelo Worker):
@@ -1151,13 +1160,22 @@ Pedido do dono: "quero a galeria indexada em tudo". O "Fora dos buscadores"
      falhar, escreva o teste que falta em vez de baixar o número.
 4. Mexeu em UI, CSP ou rota? **Abra num navegador.** Ver `docs/VERIFICACAO.md`.
 5. Mexeu em `docs/legal/`? `npm run build:legal`.
-6. **Versão.** Mudou o que vai ao ar? Suba `VERSAO` (`src/config.js`) e o
-   `version` do `package.json` juntos e escreva a seção nova no topo do
-   `CHANGELOG.md` — uma vez por PR, "ainda não publicada" até o merge. Maior,
-   menor ou correção: a regra está no comentário de `VERSAO`. Só README,
-   testes ou CI não sobem número. A versão do site (o que mudou) não é a
-   implantação da Cloudflare (`versao.id` no healthz, usada no rollback) nem a
-   etiqueta `deploy-…` do git; o mesmo comentário explica as três.
+6. **Versão.** Quem usa o site vai notar? Então suba `VERSAO`
+   (`src/config.js`) e o `version` do `package.json` juntos e escreva a seção
+   nova no topo do `CHANGELOG.md`, "ainda não publicada" até o merge. Um
+   número por merge na `main`: um PR de integração com vários PRs ganha um
+   número só. **Maior é raro** (impacto grande e visível para quem usa);
+   menor é função nova ou visível; correção é defeito, texto, acessibilidade,
+   desempenho ou segurança. O que ninguém nota não sobe número e entra em
+   "Por dentro", na seção atual. Na dúvida, o nível menor. A regra inteira
+   está no comentário de `VERSAO`. A versão do site não é a implantação da
+   Cloudflare (`versao.id` no healthz, usada no rollback) nem a etiqueta
+   `deploy-…` do git; o mesmo comentário explica as três.
+6b. **README.** Toda mudança que quem usa nota (MAIOR ou MENOR, e correção
+   que muda como algo funciona) atualiza o `README.md` no mesmo PR: a lista
+   "O que o site faz" e a linha "Versão atual". O README ficou parado na
+   3.1.0 enquanto o site chegava à 6.0.8. `tests/versao.test.js` reprova
+   quando o MAIOR.MENOR do README difere do de `VERSAO`.
 7. PR. A CI roda testes, lint, invariantes de segurança, CodeQL e auditoria de
    dependências. O CodeQL só analisa PR com base na `main` — PR empilhado
    passa sem ele até a base ser trocada (`docs/BRANCHES.md`).

@@ -16,6 +16,7 @@ import { withDurableObjects } from './helpers/do.js';
 
 const pacote = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 
 // semver.org, sem pré-lançamento nem metadado: o site não publica "-beta".
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -59,5 +60,16 @@ describe('versão do site (VERSAO)', () => {
     const corpo = /** @type {any} */ (await res.json());
     expect(corpo.versaoSite).toBe(VERSAO);
     expect(corpo.versao).toEqual({ id: '6a9c2f1e-4b7d-4f0a-9e3c-2d8b1a7f5e40', tag: '3aba593', em: '2026-10-17T00:00:00.000Z' });
+  });
+
+  // Regra do dono (01/12/2026): o README ficou na 3.1.0 enquanto o site ia à
+  // 6.0.8. Toda MAIOR ou MENOR muda o que o site faz, e o README diz o que o
+  // site faz: se a linha da versão não acompanha, a lista também não.
+  it('o README diz a versão atual (MAIOR.MENOR) e a lista do CHANGELOG vai até ela', () => {
+    const [maior, menor] = partes(VERSAO);
+    expect(readme, 'atualize o README.md: a linha "Versão atual" e a lista "O que o site faz"')
+      .toContain(`Versão atual: **${maior}.${menor}.x**`);
+    expect(readme, 'a tabela de documentos do README diz até que versão vai o CHANGELOG')
+      .toContain(`da 2.0.0 à ${maior}.${menor}`);
   });
 });

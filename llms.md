@@ -235,6 +235,12 @@ no #178.
    lista o que foi e o que não foi verificado (testes, navegador de verdade, o
    que só rodou com dado simulado). O `TODO.md` segue a sua regra própria
    (item fechado se apaga); esta regra é sobre os demais documentos.
+8. **README sempre em dia (regra do dono, 01/12/2026).** Mudou algo que quem
+   usa nota? O `README.md` muda no mesmo PR: a lista "O que o site faz", a
+   linha "Versão atual" e a tabela de documentos. Ele já ficou três versões
+   maiores para trás. `tests/versao.test.js` pega o número; a lista é com
+   você. Versão: o número só sobe quando quem usa nota, e MAIOR é raro (regra
+   no comentário de `VERSAO`, em `src/config.js`).
 
 Documentação e código do site nunca devem ficar em commits misturados só por
 conveniência — mas duas mudanças pequenas e relacionadas no mesmo branch/PR

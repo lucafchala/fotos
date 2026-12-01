@@ -126,7 +126,7 @@ Cuidado: **Visível na galeria** desligado só deixa o projeto "oculto", e quem 
 ### Como conferir se está tudo no ar
 
 1. Abra fotos.lucafchala.com/api/healthz.
-2. Procure o campo `versaoSite`. A versão atual do código é **3.8.0** (também aparece em Ajustes, no fim, em "Versão").
+2. Procure o campo `versaoSite`. A versão do código está no topo do `CHANGELOG.md` e no README (também aparece em Ajustes, no fim, em "Versão").
 3. Se o número é o esperado, o site publicado é o novo. Se a versão é a antiga, a publicação ainda não terminou: espere 1 a 2 minutos depois que o Deploy terminar e confira de novo.
 
 ## O que é cada bloco do formulário
