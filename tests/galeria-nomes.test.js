@@ -113,8 +113,9 @@ describe('download com nomes amigáveis', () => {
   it('colisão ganha -2 pela ordem da listagem; sem data entra o número da foto (3 dígitos)', async () => {
     // A e C têm a mesma hora, autor e extensão (jpeg e jpg → jpg)
     expect(nomeDe(await baixa('FOTO_C_0000001'))).toBe('Formatura 2026 - Luca F. Chala - 2026-03-14 10h22m33-2.jpg');
-    // B: sem data; a seção raiz ordena as com data primeiro (A, C, E) e B vem depois: 4ª
-    expect(nomeDe(await baixa('FOTO_B_0000001'))).toBe('Formatura 2026 - Luca F. Chala - 004.heic');
+    // B: sem data; pega a hora da foto anterior do mesmo autor pelo nome
+    // (ordenaSecao, 01/12/2026) e fica junto dela: 3ª
+    expect(nomeDe(await baixa('FOTO_B_0000001'))).toBe('Formatura 2026 - Luca F. Chala - 003.heic');
   });
 
   it('seção entra no nome (proibidos viram espaço); autor da pasta de autor; seção com um nome só', async () => {

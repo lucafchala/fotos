@@ -137,7 +137,7 @@ function get(path, { logado = true, accept = '*/*' } = {}) {
   }), env, ctx);
 }
 /** A chave do cache sem o hash dos créditos (/c<hash>) do final. */
-const semHash = k => k.replace(/\/c[0-9a-z]+$/, '');
+const semHash = k => k.replace(/\/c[0-9a-z]+(\/o2)?$/, "$1");
 const chamadasDrive = () => chamadas.filter(c => c.url.startsWith('https://www.googleapis.com/drive/v3/files?'));
 
 // ---------------------------------------------------------------------------
@@ -212,7 +212,7 @@ describe('listaPasta — a pasta lida pela Drive API', () => {
     vi.stubGlobal('caches', caches);
     const primeira = await listaPasta(env, { id: RAIZ, resourceKey: '' });
     // A chave leva o teto e o hash dos créditos (v3.1).
-    expect([...caches._store.keys()].map(semHash)).toEqual([`https://fotos.invalid/__galeria/${RAIZ}/m${GALERIA_MAX_CHAMADAS}`]);
+    expect([...caches._store.keys()].map(semHash)).toEqual([`https://fotos.invalid/__galeria/${RAIZ}/m${GALERIA_MAX_CHAMADAS}/o2`]);
     limpaCacheDrive(); // isolate novo: a memória some, a Cache API do data center fica
     const n = chamadas.length;
     const segunda = await listaPasta(env, { id: RAIZ, resourceKey: '' });
@@ -1497,8 +1497,8 @@ describe('listaPasta: o teto de páginas faz parte da chave do cache', () => {
     const grande = await listaPasta(env, { id: RAIZ, resourceKey: '' });
     expect(grande.total).toBeGreaterThan(pequena.total);
     expect([...caches._store.keys()].map(semHash).sort()).toEqual([
-      `https://fotos.invalid/__galeria/${RAIZ}/m${GALERIA_MAX_CHAMADAS}`,
-      `https://fotos.invalid/__galeria/${RAIZ}/m${GALERIA_MAX_CHAMADAS_IG}`,
+      `https://fotos.invalid/__galeria/${RAIZ}/m${GALERIA_MAX_CHAMADAS}/o2`,
+      `https://fotos.invalid/__galeria/${RAIZ}/m${GALERIA_MAX_CHAMADAS_IG}/o2`,
     ].sort());
     limpaCacheDrive();
     const n = chamadas.length;
@@ -1668,5 +1668,25 @@ describe('casaRedes: custo de CPU com 6000 fotos de cada lado', () => {
     await casaRedesCacheado(g3, monta('INS', i => `f${i}.jpg`));
     expect([...caches._store.keys()].filter(k => k.includes('/__galeria/redes/'))).toHaveLength(2);
     expect(GALERIA_LISTA_TTL_S).toBeGreaterThan(0);
+  });
+});
+
+// 01/12/2026 (pedido do dono): a galeria mostra as fotos pela hora da captura.
+describe('ordenaSecao: pela hora da captura', () => {
+  /** @param {string} nome @param {number} autor @param {number} [hora] @returns {any} */
+  const f = (nome, autor, hora) => { const x = [nome, 1, 1, nome, 1, autor]; if (hora) x[6] = hora; return x; };
+  it('um autor só: a hora manda, não o nome', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    expect(ordenaSecao([f('IMG_0001.JPG', 0, 300), f('IMG_0002.JPG', 0, 100), f('IMG_0003.JPG', 0, 200)]).map(x => x[3]))
+      .toEqual(['IMG_0002.JPG', 'IMG_0003.JPG', 'IMG_0001.JPG']);
+  });
+  it('vídeo sem hora fica logo depois da foto anterior do mesmo autor', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    const ordem = ordenaSecao([f('IMG_0001.JPG', 0, 100), f('IMG_0003.JPG', 0, 300), f('IMG_0002.MOV', 0), f('DSC_0001.JPG', 1, 200), f('DSC_0000.MP4', 1)]).map(x => x[3]);
+    expect(ordem).toEqual(['IMG_0001.JPG', 'IMG_0002.MOV', 'DSC_0000.MP4', 'DSC_0001.JPG', 'IMG_0003.JPG']);
+  });
+  it('autor sem hora nenhuma: no fim, pela ordem do nome', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    expect(ordenaSecao([f('b.jpg', 1), f('a.jpg', 1), f('z.jpg', 0, 50)]).map(x => x[3])).toEqual(['z.jpg', 'a.jpg', 'b.jpg']);
   });
 });

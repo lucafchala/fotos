@@ -21,6 +21,20 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.0.10] — ainda não publicada
+
+Correção: **as fotos aparecem na ordem em que foram feitas**, pela hora da
+captura, em toda galeria. Antes isso só valia quando a pasta misturava
+fotógrafos; com um fotógrafo só, a ordem era a do nome do arquivo.
+
+- O vídeo (o Drive não dá a hora em que foi gravado) e a foto sem data entram
+  logo depois do arquivo anterior do mesmo fotógrafo pela ordem do nome: o
+  IMG_1234.MOV fica junto do IMG_1233.JPG.
+- As listas guardadas no cache, na ordem antiga, deixam de valer (`/o2`), e a
+  próxima visita de cada pasta refaz a lista.
+
+`tests/galeria.test.js` ("ordenaSecao: pela hora da captura").
+
 ## [6.0.9] — ainda não publicada
 
 Correção, achados da auditoria de caminhos de 01/12/2026:
