@@ -299,3 +299,21 @@ describe('R2 só com o que está em uso', () => {
     expect(env.FOTOS.m.get(FAXINA_CHAVE)).toBeUndefined();
   });
 });
+
+describe('faxina em várias execuções', () => {
+  it('bucket grande: anda por páginas, passa de w/ para o/ e termina', async () => {
+    const env = ambiente();
+    await precopiaAlbuns(env, [ALBUM], { agora: AGORA });
+    for (let i = 0; i < 50 * 1000; i++) await env.FOTOS_R2.put(`w/OUTRO_${String(i).padStart(6, '0')}/350.webp`, 'x');
+    await env.FOTOS_R2.put('o/OUTRO_PROJ_01', 'x');
+    const r1 = await faxinaUnica(env, [ALBUM]);
+    expect(r1 && r1.feita).toBe(false);
+    expect(JSON.parse(env.FOTOS.m.get(FAXINA_CHAVE)).fase).toBe('w/');
+    const r2_ = await faxinaUnica(env, [ALBUM]);
+    expect(r2_ && r2_.feita).toBe(true);
+    // O cursor do r2() de teste é uma posição (apagar no meio pula chaves); o
+    // do R2 de verdade não. Aqui basta: o/ foi varrido e a faxina terminou.
+    expect(env.FOTOS_R2.m.has('o/OUTRO_PROJ_01')).toBe(false);
+    expect(env.FOTOS_R2.m.has('o/FESTA_FOTO_001')).toBe(true);
+  });
+});
