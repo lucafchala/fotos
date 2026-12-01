@@ -36,7 +36,8 @@ function fakeStorage() {
     // Devolve uma cópia: o Counter guarda o resultado de `list()` como espelho
     // em memória, e entregar o Map interno faria os dois virarem o mesmo
     // objeto — o dublê esconderia qualquer escrita que esquecesse o storage.
-    async list() { return new Map(m); },
+    // `prefix`, como o storage de verdade (o resumo dos capítulos lê por prefixo).
+    async list(o) { const pre = o && typeof o.prefix === 'string' ? o.prefix : ''; return new Map([...m].filter(([k]) => String(k).startsWith(pre))); },
     async deleteAll() { m.clear(); },
     // O alarme é o que devolve a limpeza automática que o `expirationTtl` do KV
     // fazia. Aqui ele é só REGISTRADO — a suíte `unit` afirma que foi armado, e

@@ -1758,6 +1758,19 @@ const chaveResumo = id => `https://fotos.invalid/__galeria/resumo/${id}/v2`;
 const chaveResumoKv = id => `resumo:${id}`;
 
 /**
+ * O objeto 'resumos' (classe Counter, 01/12/2026), onde cada capítulo tem a
+ * sua chave e duas gravações juntas não se apagam. null sem o binding e fora
+ * do Workers Paid: no modo grátis (a prévia), as duas chamadas a mais
+ * estourariam as 49 subrequisições da página fria de um capítulo.
+ * @param {any} env
+ */
+function objResumos(env) {
+  try {
+    return env && planoPago(env) && env.COUNTER && typeof env.COUNTER.idFromName === 'function' ? env.COUNTER.get(env.COUNTER.idFromName('resumos')) : null;
+  } catch { return null; }
+}
+
+/**
  * @param {string} raizId
  * @param {{ FOTOS?: any }} [env] com o KV, a reserva global (v3.7.3)
  * @returns {Promise<Record<string, ResumoCap>>}
@@ -1768,7 +1781,9 @@ export async function lerResumo(raizId, env = undefined) {
   // para um evento que voltou a ter fotos reaparecer para todos em minutos (um
   // resumo velho dizendo "0 fotos" escondia o evento por até 6 h).
   const pago = !!env && planoPago(env);
-  if (mem && Date.now() - mem.em < (pago ? RESUMO_MEM_PAGO_MS : RESUMO_MEM_MS)) return mem.mapa;
+  const obj = objResumos(env);
+  const curto = pago;
+  if (mem && Date.now() - mem.em < (curto ? RESUMO_MEM_PAGO_MS : RESUMO_MEM_MS)) return mem.mapa;
   const store = cacheStore();
   if (store) {
     try {
@@ -1790,24 +1805,38 @@ export async function lerResumo(raizId, env = undefined) {
   // Workers Paid: no grátis, a leitura e a escrita a mais estouram as 50
   // subrequisições da página fria de um evento.
   const kv = env && planoPago(env) && env.FOTOS;
+  /** @type {Record<string, ResumoCap> | null} */
+  let doKv = null;
   if (kv && typeof kv.get === 'function') {
     try {
       const bruto = await kv.get(chaveResumoKv(raizId), { cacheTtl: 300 });
       const j = bruto ? /** @type {any} */ (JSON.parse(bruto)) : null;
-      if (j && j.v === 1 && j.mapa && typeof j.mapa === 'object') {
-        memoriaResumo.set(raizId, { em: Date.now(), mapa: j.mapa });
-        if (store) {
-          try {
-            await store.put(chaveResumo(raizId), new Response(bruto, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${RESUMO_CACHE_PAGO_S}` } }));
-          } catch { /* best-effort */ }
-        }
-        return j.mapa;
-      }
+      if (j && j.v === 1 && j.mapa && typeof j.mapa === 'object') doKv = j.mapa;
     } catch (e) {
       console.error('galeria: leitura do resumo no KV falhou', e);
     }
   }
-  return mem ? mem.mapa : {};
+  // O objeto 'resumos' manda (01/12/2026); o mapa do KV (ou o que a memória
+  // tinha) só preenche o capítulo que ainda não passou por ele.
+  /** @type {Record<string, ResumoCap> | null} */
+  let doObj = null;
+  if (obj) {
+    try {
+      const m = await obj.resumos(raizId);
+      if (m && typeof m === 'object' && Object.keys(m).length) doObj = m;
+    } catch (e) {
+      console.error('galeria: leitura do resumo no objeto falhou', e);
+    }
+  }
+  if (!doKv && !doObj) return mem ? mem.mapa : {};
+  const mapa = { ...(doKv || (mem ? mem.mapa : {})), ...(doObj || {}) };
+  memoriaResumo.set(raizId, { em: Date.now(), mapa });
+  if (store) {
+    try {
+      await store.put(chaveResumo(raizId), new Response(JSON.stringify({ v: 1, mapa }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${RESUMO_CACHE_PAGO_S}` } }));
+    } catch { /* best-effort */ }
+  }
+  return mapa;
 }
 
 /** Por quanto tempo um evento lido vazio fica escondido do visitante. */
@@ -1888,10 +1917,21 @@ export async function registraResumo(raizId, capId, listagem, env = undefined) {
     if (dias.length) novo.dd = dias;
   }
   if (Object.keys(porAutor).length) novo.a = porAutor;
-  const mapa = { ...(await lerResumo(raizId, env)) };
-  const velho = mapa[capId];
+  const atual = await lerResumo(raizId, env);
+  const velho = atual[capId];
   if (velho && JSON.stringify(velho) === JSON.stringify(novo)) return;
-  mapa[capId] = novo;
+  let mapa = { ...atual, [capId]: novo };
+  // O objeto 'resumos' (01/12/2026) grava só este capítulo e devolve os dos
+  // outros como estão lá: o que outro isolate gravou agora não se perde.
+  const obj = objResumos(env);
+  if (obj) {
+    try {
+      const m = await obj.gravaResumoCap(raizId, capId, novo);
+      if (m && typeof m === 'object') mapa = { ...atual, ...m, [capId]: novo };
+    } catch (e) {
+      console.error('galeria: gravação do resumo no objeto falhou', e);
+    }
+  }
   memoriaResumo.set(raizId, { em: Date.now(), mapa });
   const corpo = JSON.stringify({ v: 1, mapa });
   const store = cacheStore();

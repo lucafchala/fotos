@@ -416,3 +416,31 @@ describe('RateLimiter.take — balde de fichas no runtime de verdade', () => {
     expect((await stub.take(1, 36000)).ok).toBe(false);
   });
 });
+
+// O resumo dos capítulos (01/12/2026): uma chave por capítulo, no objeto
+// 'resumos'. O mapa único, lido e regravado por quem abria um capítulo,
+// perdia capítulos quando dois eram abertos juntos.
+describe('Counter: resumo dos capítulos', () => {
+  const resumos = () => env.COUNTER.get(env.COUNTER.idFromName('resumos'));
+  const raiz = () => `RAIZ_${crypto.randomUUID().replace(/-/g, '')}`;
+
+  it('25 capítulos gravados juntos: nenhum se perde', async () => {
+    const r = raiz();
+    const stub = resumos();
+    await Promise.all(Array.from({ length: 25 }, (_, i) => stub.gravaResumoCap(r, `CAP_${i}`, { n: i + 1, capas: [], pm: 202600 + (i % 12) + 1 })));
+    const mapa = await stub.resumos(r);
+    expect(Object.keys(mapa)).toHaveLength(25);
+    expect(mapa.CAP_7).toEqual({ n: 8, capas: [], pm: 202608 });
+  });
+
+  it('um álbum não enxerga o outro, e id estranho não grava', async () => {
+    const a = raiz(), b = raiz();
+    const stub = resumos();
+    await stub.gravaResumoCap(a, 'CAP_1', { n: 1, capas: [] });
+    await stub.gravaResumoCap(b, 'CAP_2', { n: 2, capas: [] });
+    await stub.gravaResumoCap(a, 'x:y', { n: 9, capas: [] });
+    await stub.gravaResumoCap(a, 'CAP_3', null);
+    expect(await stub.resumos(a)).toEqual({ CAP_1: { n: 1, capas: [] } });
+    expect(await stub.resumos(b)).toEqual({ CAP_2: { n: 2, capas: [] } });
+  });
+});

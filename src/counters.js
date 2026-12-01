@@ -261,6 +261,52 @@ export class Counter extends DurableObject {
     const todas = await this.ctx.storage.list({ prefix: 'g:' });
     return [...todas].filter(([, v]) => v && agora - v.at <= ttlMs).map(([k, v]) => ({ label: k.slice(2), at: v.at, detail: v.detail }));
   }
+
+  // O resumo dos capítulos de um álbum (01/12/2026), no objeto 'resumos': UMA
+  // chave por capítulo (`r:<raiz>:<cap>`). Antes, o mapa do álbum inteiro era
+  // lido, mudado e regravado por quem abria um capítulo; dois capítulos
+  // abertos juntos (isolates diferentes, leitura velha da memória, da Cache
+  // API ou do KV) faziam a última gravação apagar a outra, e o índice ficava
+  // com "Sem data" em capítulos que o topo já datava. Aqui cada put é de uma
+  // chave só: não há o que perder.
+
+  /**
+   * Grava o resumo de UM capítulo e devolve o mapa do álbum inteiro.
+   * @param {string} raiz
+   * @param {string} cap
+   * @param {unknown} resumo
+   * @returns {Promise<Record<string, any>>}
+   */
+  async gravaResumoCap(raiz, cap, resumo) {
+    if (Counter.#idDrive(raiz) && Counter.#idDrive(cap) && resumo && typeof resumo === 'object' && !Array.isArray(resumo)) {
+      const k = `r:${raiz}:${cap}`;
+      this.#counts.set(k, resumo);
+      await this.ctx.storage.put(k, resumo);
+    }
+    return this.resumos(raiz);
+  }
+
+  /**
+   * O resumo de cada capítulo do álbum, { [cap]: ResumoCap }.
+   * @param {string} raiz
+   * @returns {Promise<Record<string, any>>}
+   */
+  async resumos(raiz) {
+    /** @type {Record<string, any>} */
+    const mapa = {};
+    if (!Counter.#idDrive(raiz)) return mapa;
+    const prefixo = `r:${raiz}:`;
+    /** @type {Map<string, any>} */
+    const todas = await this.ctx.storage.list({ prefix: prefixo });
+    for (const [k, v] of todas) mapa[k.slice(prefixo.length)] = v;
+    return mapa;
+  }
+
+  /** @param {unknown} v */
+  static #idDrive(v) {
+    return typeof v === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(v);
+  }
+
 }
 
 // Rate limit de janela fixa, um objeto por par (chave, IP). A troca em

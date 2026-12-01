@@ -182,8 +182,65 @@ export async function galeriasVaziasNoSnapshot(env, galerias) {
 const noAlbumMem = new Map();
 const NO_ALBUM_MEM_MAX = 4000;
 
+/**
+ * Os ids de cada álbum, por isolate (01/12/2026): UMA consulta por álbum a
+ * cada FOTO_ALBUM_MEM_S, em vez de uma por miniatura. No ensaio de carga com
+ * os 25 capítulos já lidos (cada um uma linha grande no D1), a consulta por
+ * foto varria todas as linhas a cada pedido, e o D1, um banco só, fazia fila:
+ * a mediana das miniaturas foi de ~195 ms (frio) a ~706 ms (quente).
+ * @type {Map<string, { ate: number, ids: Set<string> }>}
+ */
+const idsDoAlbumMem = new Map();
+/** @type {Map<string, Promise<Set<string> | null>>} */
+const idsEmVoo = new Map();
+const IDS_ALBUM_MAX = 20;
+/** Maior que isto (soma dos JSON do álbum), não guarda: segue por foto. */
+const IDS_ALBUM_MAX_BYTES = 16 * 1024 * 1024;
+const ID_NO_JSON = /"([A-Za-z0-9_-]{10,200})"/g;
+
 /** Esquece a memória do isolate (testes). */
-export function limpaMemoDoAlbum() { noAlbumMem.clear(); }
+export function limpaMemoDoAlbum() { noAlbumMem.clear(); idsDoAlbumMem.clear(); idsEmVoo.clear(); }
+
+/**
+ * Os ids (todo texto entre aspas com cara de id do Drive) da listagem durável
+ * do álbum, ou null (sem linhas, grande demais ou D1 fora). É o mesmo teste
+ * da consulta por foto (`instr(dados, '"<id>"')`), feito na memória.
+ * @param {EnvSnapshot} env
+ * @param {string} slug
+ * @returns {Promise<Set<string> | null>}
+ */
+function idsDoAlbum(env, slug) {
+  const mem = idsDoAlbumMem.get(slug);
+  if (mem && mem.ate > Date.now()) return Promise.resolve(mem.ids);
+  const voo = idsEmVoo.get(slug);
+  if (voo) return voo;
+  const p = (async () => {
+    try {
+      const r = await /** @type {any} */ (env.CONSENT_DB).prepare("SELECT dados FROM galeria_snapshot WHERE slug = ? AND chave NOT LIKE 'c:%'").bind(slug).all();
+      const linhas = r && Array.isArray(r.results) ? r.results : [];
+      if (!linhas.length) return null;
+      let bytes = 0;
+      /** @type {Set<string>} */
+      const ids = new Set();
+      for (const l of linhas) {
+        const d = typeof l.dados === 'string' ? l.dados : '';
+        bytes += d.length;
+        if (bytes > IDS_ALBUM_MAX_BYTES) return null;
+        for (const m of d.matchAll(ID_NO_JSON)) ids.add(m[1]);
+      }
+      if (idsDoAlbumMem.size >= IDS_ALBUM_MAX) idsDoAlbumMem.clear();
+      idsDoAlbumMem.set(slug, { ate: Date.now() + FOTO_ALBUM_MEM_S * 1000, ids });
+      return ids;
+    } catch (e) {
+      console.error('galeria: leitura dos ids do álbum falhou', e);
+      return null;
+    } finally {
+      idsEmVoo.delete(slug);
+    }
+  })();
+  idsEmVoo.set(slug, p);
+  return p;
+}
 
 /**
  * A foto está na listagem durável do álbum? (v5.2.6; a rota /f/ pergunta antes
@@ -211,6 +268,11 @@ export async function fotoNoSnapshot(env, slug, id) {
   const k = `${slug}/${id}`;
   const ate = noAlbumMem.get(k);
   if (ate && ate > Date.now()) return true;
+  // O caso comum: o id está no conjunto do álbum (uma consulta por minuto).
+  // Fora dele (foto que acabou de entrar ou que saiu), a consulta exata,
+  // como antes: a nova aparece assim que a lista é relida, e a apagada some.
+  const ids = await idsDoAlbum(env, slug);
+  if (ids && ids.has(id)) return true;
   try {
     const r = await env.CONSENT_DB.prepare("SELECT instr(dados, ?) > 0 AS tem FROM galeria_snapshot WHERE slug = ? AND chave NOT LIKE 'c:%'")
       .bind(`"${id}"`, slug).all();
