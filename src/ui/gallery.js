@@ -1,5 +1,6 @@
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, PERSON_LD, formatDateCurta, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
+import { escape, PERSON_LD, formatDateCurta, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado, isRestrictedAccess } from '../utils.js';
+import { pastaDoDrive } from '../drive.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 const INITIAL = 12; // cards shown before "Carregar mais"
@@ -80,6 +81,13 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     return `<picture>${source}<img src="${src}"${responsive} ${attrs}></picture>`;
   };
 
+  // O cartão cai direto na galeria (01/12/2026, "o caminho até a galeria é
+  // prolixo"): projeto público com pasta do Drive abre as fotos; a descrição
+  // e os créditos ficam no "Sobre o projeto" do topo dela. Restrito (portão),
+  // "em breve" e projeto sem pasta continuam na página do projeto.
+  /** @param {import('../utils.js').Evento} e */
+  const destinoDoCartao = e => (!e.comingSoon && !isRestrictedAccess(e) && pastaDoDrive(e.driveUrl) ? `/galeria/${e.slug}` : `/${e.slug}`);
+
   /**
    * @param {import('../utils.js').Evento} e
    * @param {{ hidden?: boolean, featured?: boolean, pinned?: boolean, priority?: boolean, year?: string }} [opts]
@@ -105,7 +113,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
       hidden ? 'hidden' : '',
     ].filter(Boolean).join(' ');
     return `
-      <a href="/${escape(e.slug)}" class="${cls}"${(featured || isPinned) ? '' : ' data-card'} data-title="${title}" data-cat="${catLower}" data-year="${escape(year)}">
+      <a href="${escape(destinoDoCartao(e))}" class="${cls}"${(featured || isPinned) ? '' : ' data-card'} data-title="${title}" data-cat="${catLower}" data-year="${escape(year)}">
         <div class="thumb${thumb && !e.comingSoon ? ' loading' : ''}"${thumb && !e.comingSoon ? ' aria-busy="true"' : ''}>
           ${e.comingSoon
             ? thumb

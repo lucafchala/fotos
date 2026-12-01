@@ -113,8 +113,9 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
   const galeriaPublica = !restrictedAccess && !event.comingSoon && !!pastaDoDrive(event.driveUrl);
   // Galeria própria em qualquer acesso (4.7.0): público e família ganham o
   // MESMO botão "Ver e baixar as fotos", que abre a janela no modo galeria.
-  // Nos restritos o portão (aceite) fica dentro dela e libera o passe; o
-  // Drive vira a opção "Prefere o Google Drive?" nos dois.
+  // Nos restritos o portão (aceite) fica dentro dela e libera o passe. Desde
+  // 01/12/2026 (pedido do dono) não há mais caminho para o Drive aqui: a
+  // galeria já serve todos os projetos.
   const temGaleria = !event.comingSoon && !!pastaDoDrive(event.driveUrl);
   const ogDescription = previewDescription([
     event.comingSoon ? 'Em breve' : '',
@@ -636,8 +637,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
               : '<button type="button" class="btn-drive" data-action="openGaleria">'}
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
             Ver e baixar as fotos
-          ${galeriaPublica ? '</a>' : '</button>'}
-          <button type="button" class="btn-drive-alt" data-action="openModal">Prefere o Google Drive? Abrir no Drive</button>`
+          ${galeriaPublica ? '</a>' : '</button>'}`
           : `<button class="btn-drive" data-action="openModal">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
             ${ctaLabel}
@@ -811,10 +811,6 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
             </a>`}
         </div>
         <p class="drive-dl-tip so-drive">No Drive, selecione todas as fotos (ícone ⋮ ou Ctrl/Cmd+A) e use <strong>"Fazer download"</strong> para baixar tudo de uma vez em um .zip.</p>
-        ${temGaleria ? `<div class="modo-troca">
-          <button type="button" class="btn-drive-alt so-galeria" data-action="modoDrive">Prefere o Google Drive? Abrir no Drive</button>
-          <button type="button" class="btn-drive-alt so-drive" data-action="modoGaleria">Ver as fotos aqui no site</button>
-        </div>` : ''}
         <p class="drive-consent-note gate-aceite">Ao acessar, registramos data, hora e dados técnicos do acesso para comprovação, conforme a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</p>
       </div>
     </div>

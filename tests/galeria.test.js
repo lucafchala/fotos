@@ -1264,10 +1264,10 @@ describe('galeria pública no Google', () => {
     expect((await visitante('/galeria/formatura/baixar/FOTO_DEZ_00010?v=redes')).headers.get('X-Robots-Tag')).toMatch(/noindex/);
   });
 
-  it('links de download e do Drive levam rel="nofollow"', async () => {
+  it('links de download levam rel="nofollow"; visitante não tem link para o Drive', async () => {
     const html = await (await visitante('/galeria/formatura')).text();
     expect(html).not.toContain('id="g-folha-drive"');
-    expect(html).toMatch(/href="https:\/\/drive\.google\.com\/[^"]*" rel="nofollow">Abrir a pasta no Drive/);
+    expect(html).not.toMatch(/href="https:\/\/drive\.google\.com\//);
     // O <a download> que o script cria para o download.
     // O script vem como arquivo (#252), lido pela própria rota.
     const js = await (await visitante(/** @type {RegExpMatchArray} */ (html.match(/<script src="(\/galeria\.[0-9a-f]{10}\.js)"/))[1])).text();

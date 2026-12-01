@@ -1,6 +1,6 @@
 // Janela da galeria (4.7.0): o botão "Ver e baixar as fotos" abre uma janela
 // no modo galeria, com o passo a passo, tanto nos álbuns públicos quanto nos
-// de família. O Drive fica como "Prefere o Google Drive?" nos dois. Antes, o
+// de família. Desde 01/12/2026 não há mais caminho para o Drive. Antes, o
 // projeto de família mostrava só o botão do Drive, e a galeria aparecia
 // escondida dentro dele.
 import { describe, it, expect } from 'vitest';
@@ -15,7 +15,7 @@ describe('janela da galeria', () => {
   it('público: o botão principal abre a janela da galeria, com link de verdade sem JS', () => {
     const html = pagina(base);
     expect(html).toContain('<a class="btn-drive" href="/galeria/turma" data-action="openGaleria">');
-    expect(html).toContain('data-action="openModal">Prefere o Google Drive? Abrir no Drive');
+    expect(html).not.toContain('Prefere o Google Drive');
     expect(html).toContain('<button class="sticky-cta" id="sticky-cta" data-action="openGaleria">');
     // Os passos moraram na página na 4.6.0; agora só dentro da janela.
     const fora = html.replace(janela(html), '');
@@ -29,8 +29,8 @@ describe('janela da galeria', () => {
     expect(j).toContain('Para redes sociais');
     expect(j).toContain('Salvar no Fotos');
     expect(j).toMatch(/<a id="galeria-link" href="\/galeria\/turma" class="btn-drive-go so-galeria">/);
-    expect(j).toContain('data-action="modoDrive"');
-    expect(j).toContain('data-action="modoGaleria"');
+    expect(j).not.toContain('data-action="modoDrive"');
+    expect(j).not.toContain('data-action="modoGaleria"');
     expect(j).not.toContain('id="galeria-tip"');
   });
 
@@ -38,7 +38,7 @@ describe('janela da galeria', () => {
     const html = pagina({ ...base, accessType: 'family' });
     expect(html).toContain('<button type="button" class="btn-drive" data-action="openGaleria">');
     expect(html).toContain('Ver e baixar as fotos');
-    expect(html).toContain('data-action="openModal">Prefere o Google Drive? Abrir no Drive');
+    expect(html).not.toContain('Prefere o Google Drive');
     const j = janela(html);
     expect(j).not.toContain('galeria-livre');
     expect(j).toContain('class="passos-baixar"');

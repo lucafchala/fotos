@@ -704,6 +704,24 @@ await cenario('Visualizador no desktop', async () => {
   await espera(page, 1500);
   registra(!(await page.locator('.pswp--open').count()) && new URL(page.url()).pathname === '/galeria/formatura' && !page.url().includes('foto='),
     'Desktop: voltar logo ao abrir a foto (na animação) também fecha a foto', page.url());
+  // 01/12/2026: clique duplo na foto favorita (sem ampliar); clique simples amplia.
+  {
+    await espera(page, 500);
+    const favAntes = await page.locator('.g-t.fav').count();
+    await page.locator('.g-t').nth(5).click();
+    await page.waitForSelector('.pswp--open');
+    await espera(page, 900);
+    const img = page.locator('.pswp__item[aria-hidden="false"] img.pswp__img:not(.pswp__img--placeholder)').first();
+    await img.dblclick();
+    await espera(page, 700);
+    registra((await page.locator('.g-t.fav').count()) === favAntes + 1 && !(await page.locator('.pswp--zoomed-in').count()),
+      'Desktop: clique duplo favorita a foto e não amplia', { favAntes });
+    await img.click();
+    await espera(page, 900);
+    registra((await page.locator('.pswp--zoomed-in').count()) === 1, 'Desktop: clique simples ainda amplia');
+    await page.keyboard.press('Escape');
+    await espera(page, 700);
+  }
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Desktop: visualizador sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   if (PRINTS) {
     await page.locator('.g-t').nth(1).click();
@@ -721,14 +739,40 @@ await cenario('Visualizador no iPhone', async () => {
   const ini = await larguraAtualDoVisualizador(page);
   const escada = [...GALERIA_LARGURAS.filter(x => x < 6000), 6000];
   registra(ini.w === degrau(escada, ini.exibida * 3), 'iPhone: abre com os pixels FÍSICOS da tela (largura exibida × 3)', { pedida: ini.w, exibida: Math.round(ini.exibida) });
-  // Duplo toque amplia: a resolução tem de subir.
+  // Duplo toque FAVORITA (01/12/2026), como nas redes: o coração salta, a
+  // foto vira favorita e o zoom não muda.
   const box = await page.locator('.pswp').boundingBox();
   const cx = (box?.width || 390) / 2, cy = (box?.height || 844) / 2;
+  const favAntes = await page.locator('.g-t.fav').count();
   await page.touchscreen.tap(cx, cy);
   await page.waitForTimeout(90);
   await page.touchscreen.tap(cx, cy);
+  await espera(page, 200);
+  const pop = await page.locator('.pswp .g-pop').count();
+  await espera(page, 600);
+  registra((await page.locator('.g-t.fav').count()) === favAntes + 1 && pop === 1 && (await page.locator('.pswp__button--g-fav.on').count()) === 1,
+    'iPhone: duplo toque favorita a foto (coração no ponto e na barra)', { favAntes, pop });
+  // Um segundo duplo toque não tira a favorita (só o coração da barra tira).
+  await page.touchscreen.tap(cx, cy);
+  await page.waitForTimeout(90);
+  await page.touchscreen.tap(cx, cy);
+  await espera(page, 600);
+  registra((await page.locator('.g-t.fav').count()) === favAntes + 1, 'iPhone: duplo toque de novo não tira a favorita');
+  // O zoom vem da pinça (o dono, em celular estreito, não tem a lupa na
+  // barra): dois dedos se afastando, por toques de verdade (CDP).
+  {
+    const cdp = await ctx.newCDPSession(page);
+    const dedos = d => [{ x: cx - d, y: cy, id: 1 }, { x: cx + d, y: cy, id: 2 }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: dedos(30) });
+    for (let d = 40; d <= 160; d += 10) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: dedos(d) });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  }
   const zoom = await esperaLargura(page, ini.w + 1, 6000);
-  registra(zoom.w > ini.w, 'iPhone: duplo toque amplia e pede resolução maior', { antes: ini.w, depois: zoom.w });
+  registra(zoom.w > ini.w, 'iPhone: a pinça amplia e pede resolução maior', { antes: ini.w, depois: zoom.w });
   // v4.4.0: e a maior que a tela ampliada pede (pixels FÍSICOS), sem teto.
   await espera(page, 900);
   const ampliada = await esperaLargura(page, degrau(escada, (await larguraAtualDoVisualizador(page)).exibida * 3), 6000);
