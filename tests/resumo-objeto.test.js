@@ -76,3 +76,21 @@ describe('resumo dos capítulos no objeto', () => {
     expect(obj.chamadas).toBe(0);
   });
 });
+
+describe('o objeto resumos (Counter, no dublê)', () => {
+  it('grava por capítulo, lê por álbum e recusa id estranho; a página lê pelo objeto', async () => {
+    const { withDurableObjects } = await import('./helpers/do.js');
+    const env = withDurableObjects(/** @type {any} */ ({ WORKERS_PLANO: 'pago', FOTOS: kvVelho(null) }));
+    const obj = env.COUNTER.get(env.COUNTER.idFromName('resumos'));
+    await Promise.all(['CAP_1', 'CAP_2', 'CAP_3'].map((c, i) => obj.gravaResumoCap('RAIZ_E', c, { n: i + 1, capas: [] })));
+    await obj.gravaResumoCap('RAIZ_F', 'CAP_9', { n: 9, capas: [] });
+    await obj.gravaResumoCap('RAIZ_E', 'x:y', { n: 1, capas: [] });
+    await obj.gravaResumoCap('RAIZ_E', 'CAP_4', [1]);
+    await obj.gravaResumoCap('../', 'CAP_5', { n: 1, capas: [] });
+    expect(await obj.resumos('RAIZ_E')).toEqual({ CAP_1: { n: 1, capas: [] }, CAP_2: { n: 2, capas: [] }, CAP_3: { n: 3, capas: [] } });
+    expect(await obj.resumos('')).toEqual({});
+    await registraResumo('RAIZ_E', 'CAP_4', lista('F6', 20261104120000), env);
+    limpaCacheCapitulos();
+    expect(Object.keys(await lerResumo('RAIZ_E', env)).sort()).toEqual(['CAP_1', 'CAP_2', 'CAP_3', 'CAP_4']);
+  });
+});
