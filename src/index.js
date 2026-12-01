@@ -5751,7 +5751,8 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
     const resumoBruto = await lerResumo(alvo.raiz.id, env);
     const resumoFaixa = comDatasDoDono(resumoBruto, alvo.caps.caps, event.datasEventos);
     // Só o dono: o seletor "Ano do evento" (v3.9.0) mostra o ano automático.
-    const mesAuto = mesDoEvento(resumoBruto[capitulo.id]);
+    // "Automático" já conta o ano do nome da pasta (anoNoNome), como o visitante vê.
+    const mesAuto = mesDoEvento(comDatasDoDono(resumoBruto, alvo.caps.caps, null)[capitulo.id]);
     dataDoEvento = { atual: normalizaDatasEventos(event.datasEventos)[capitulo.slug] || '', auto: mesAuto ? String(Math.floor(mesAuto / 100)) : '' };
     eventosDaFaixa = ordemDaLinha(alvo.caps.caps, resumoFaixa)
       .filter(c => c.id === capitulo.id || dono || !capVazio(resumoFaixa[c.id]))

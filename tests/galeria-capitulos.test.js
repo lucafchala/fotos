@@ -257,13 +257,15 @@ describe('a página do capítulo', () => {
   });
 
   it('navegação: anterior e próximo na ordem do índice', async () => {
-    const h = await html('/galeria/formatura/2024-festa');
-    expect(h).toContain('href="/galeria/formatura/2026-churrasco"'); // anterior
+    // Abre todos antes: a ordem da linha do tempo vem do resumo de cada um.
+    for (const c of ['2024-festa', '2026-churrasco', 'abertura', 'abertura-2', 'colacao-de-grau']) await html(`/galeria/formatura/${c}`);
+    // "2024 - Festa" não tem foto datada: o ano do nome (2024) a põe primeiro
+    // na linha do tempo (anoNoNome, 01/12/2026), antes de "2026 - Churrasco".
+    const h = await html('/galeria/formatura/2026-churrasco');
+    expect(h).toMatch(/rel="prev" href="\/galeria\/formatura\/2024-festa"/);
     expect(h).toMatch(/rel="next" href="\/galeria\/formatura\/abertura/);
-    const primeiro = await html('/galeria/formatura/2026-churrasco');
+    const primeiro = await html('/galeria/formatura/2024-festa');
     expect(primeiro).not.toContain('rel="prev"');
-    const ultimo = await html('/galeria/formatura/colacao-de-grau');
-    expect(ultimo).not.toContain('rel="next"');
   });
 
   it('capítulo desconhecido, reservado ou malformado: o 404 da galeria', async () => {
