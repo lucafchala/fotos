@@ -64,8 +64,11 @@ const ev = (i, o) => ({
   category: 'Formatura', date: o.date, promisedDate: '', eventCredits: '',
   longDescription: 'Descrição.', photosAlert: { active: false, addedAt: null, expiresAfterHours: 24 },
 });
+// O projeto do portão tem link de ARQUIVO do Drive, não de pasta (01/12/2026):
+// sem galeria, o botão da página abre o portão do Drive, que é o que este
+// roteiro simula (lotado, normal). Projeto com galeria não leva mais ao Drive.
 const EVENTOS = [
-  ev(1, { slug: 'formatura-medicina-2026', title: 'Formatura Medicina 2026', date: '2026-10-04' }),
+  { ...ev(1, { slug: 'formatura-medicina-2026', title: 'Formatura Medicina 2026', date: '2026-10-04' }), driveUrl: 'https://drive.google.com/file/d/ARQUIVO_0000000001/view' },
   ev(2, { slug: 'piauifut-2026', title: 'PiauiFut+ 2026', date: '2026-09-14' }),
 ];
 const PEDIDO = {
