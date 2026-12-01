@@ -10,15 +10,21 @@ painel (barra lateral e *Ajustes → Sobre*), na faixa da prévia e em
 `versaoSite` no `/api/healthz`.
 
 **Como as versões funcionam** (a regra completa está no comentário de `VERSAO`,
-em `src/config.js`): versionamento semântico. **Maior** quando o dono precisa
-fazer algo ou algo deixa de valer (formato de dado, secret novo, o que o
-visitante aceita); **menor** para função nova; **correção** para o mesmo
-comportamento, melhor. PR que não muda o que vai ao ar não sobe número. O
-número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda não
-publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
-`package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
+em `src/config.js`; revista pelo dono em 01/12/2026). O número só sobe quando
+quem usa o site nota a mudança. **Maior** é raro: impacto grande e visível
+(um produto novo aberto ao público, um redesenho inteiro, uma função usada que
+sai). **Menor** é função nova ou mudança visível. **Correção** é defeito,
+texto, acessibilidade, desempenho ou segurança. O que ninguém nota (por
+dentro, testes, CI, docs, custo interno) não sobe número e entra na seção
+atual, em "Por dentro". Um número por merge na `main`: vários PRs integrados
+juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
+reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
+divergirem, e se o README ficar para trás.
 
-## [6.0.8] — ainda não publicada
+## [6.0.8] — 2026-11-30
+
+Os PRs #359 a #376 foram ao ar juntos nesta publicação (#377), de 5.2.2 a
+6.0.8. Pela regra de hoje, seria uma versão só.
 
 Correção: as setas de capítulo (anterior/próximo, no fim da página) seguem a
 mesma ordem do contador "N de 25" da faixa de eventos, a ordem por ano. Antes
@@ -26,7 +32,7 @@ elas seguiam a ordem das pastas do Drive, e o contador outra: "Festa Junina"
 era o 25 de 25 e ainda tinha próximo. Achado do Cowork de 30/11/2026.
 `tests/capitulo-vizinhos.test.js`.
 
-## [6.0.7] — ainda não publicada
+## [6.0.7] — 2026-11-30
 
 Correção (custo da AWS): o indexador não paga a mesma coisa duas vezes.
 
@@ -39,7 +45,7 @@ Correção (custo da AWS): o indexador não paga a mesma coisa duas vezes.
 
 `tests/rosto-nao-cobra-de-novo.test.js` reprova o código anterior.
 
-## [6.0.6] — ainda não publicada
+## [6.0.6] — 2026-11-30
 
 Correção (texto): no pedido de remoção, na página do evento e na galeria, o
 botão de enviar fica desligado até a verificação de segurança terminar, e nada
@@ -48,7 +54,7 @@ que a verificação de segurança terminar. Leva alguns segundos." e some quando
 o botão liga. Se a verificação falhar na página do evento, a linha diz o que
 fazer. Revisão de UI/UX de 30/11/2026.
 
-## [6.0.5] — ainda não publicada
+## [6.0.5] — 2026-11-30
 
 Correção (texto do painel):
 
@@ -64,7 +70,7 @@ Correção (texto do painel):
 
 Revisão de UI/UX de 30/11/2026.
 
-## [6.0.4] — ainda não publicada
+## [6.0.4] — 2026-11-30
 
 Correção (acessibilidade), pelo que o axe acusou nas telas, a 390 e 1280 px,
 nos dois temas:
@@ -82,7 +88,7 @@ nos dois temas:
   confirmação do pedido de remoção) passam de 4,36:1 e 3,8:1 para mais de
   5:1.
 
-## [6.0.3] — ainda não publicada
+## [6.0.3] — 2026-11-30
 
 Correção: em "Mandar suas fotos", quando os créditos marcam uma pasta de
 envio (`!`) que não está dentro de nenhum evento, a lista vem vazia. A
@@ -94,7 +100,7 @@ direto. Na falha de verdade (o Drive fora do ar), a janela também oferece
 "Abrir a pasta do álbum" ao lado de "Tentar de novo". Revisão de UI/UX de
 30/11/2026.
 
-## [6.0.2] — ainda não publicada
+## [6.0.2] — 2026-11-30
 
 Correção (texto): um capítulo do álbum ainda sem fotos, ou uma galeria com a
 pasta vazia, aparecia na caixa vermelha de erro com texto de técnico ("O
@@ -108,7 +114,7 @@ filtros”." O aviso de "sem fotos" também ganhou nome de região, para quem
 navega por leitor de tela chegar a ele pelos marcos da página. Revisão de
 UI/UX de 30/11/2026.
 
-## [6.0.1] — ainda não publicada
+## [6.0.1] — 2026-11-30
 
 Correção (acessibilidade): o formulário **Solicitar remoção de foto** da
 página do evento agora funciona com teclado e leitor de tela. Ao abrir, o
@@ -120,7 +126,7 @@ formulário não o fecha mais quando há algo digitado: no celular, esse toque
 quase sempre é sem querer e apagava tudo. O asterisco de obrigatório segue o
 tema claro ou escuro. Revisão de UI/UX de 30/11/2026.
 
-## [6.0.0] — ainda não publicada
+## [6.0.0] — 2026-11-30
 
 Maior (algo deixa de valer): o índice de rostos **nunca é apagado sozinho**.
 Regra do dono, 30/11/2026: reindexar o álbum de 5.013 fotos custa dinheiro e
@@ -145,7 +151,7 @@ A foto **oculta** no painel continua saindo do índice na execução seguinte,
 até com uma página do álbum sem a lista. RIPD, ROPA e política de retenção
 atualizados. `tests/rosto-indice-nunca-apaga.test.js` reprova cada caminho.
 
-## [5.2.8] — ainda não publicada
+## [5.2.8] — 2026-11-30
 
 Correção: o login do painel deixa de recusar o dono com "a verificação
 anti-robô não passou" quando a página fica aberta alguns minutos (gerenciador
@@ -157,7 +163,7 @@ tela deixa de falar num "quadro de verificação" que o widget invisível não
 mostra. Os números 5.2.2 a 5.2.7 estão reservados por PRs abertos; se este
 entrar antes, a versão é renumerada.
 
-## [5.2.6] — ainda não publicada
+## [5.2.6] — 2026-11-30
 
 Correção: a rota das fotos (`/f/`) confere se a foto ainda está na listagem
 do álbum, e as fotos que sumem do Drive passam a ser conferidas até o fim.
@@ -180,7 +186,7 @@ do álbum, e as fotos que sumem do Drive passam a ser conferidas até o fim.
   R2; foto movida deixa o original `o/` onde está. Nada na Rekognition muda.
 - A migração `0006` é aplicada pelo deploy (`scripts/d1-migrate.mjs`).
 
-## [5.2.5] — ainda não publicada
+## [5.2.5] — 2026-11-30
 
 Correção, três itens pequenos de uma revisão: (1) a galeria cujo último retrato
 da pasta está vazio sai do `sitemap.xml` e do índice de sitemaps de imagens
@@ -192,7 +198,7 @@ Rekognition, IndexNow, miniatura no Google e cópia de originais para o R2)
 passam a ter; a cópia de um original, que pode ter até 512 MB, tem 10 minutos.
 Uma falha da faxina diária dos índices de rostos agora aparece no healthz.
 
-## [5.2.4] — ainda não publicada
+## [5.2.4] — 2026-11-30
 
 Correção: a busca nas fotos não quebra mais com uma palavra longa. O D1
 recusa um padrão de `LIKE` com mais de 50 bytes, e a busca montava
@@ -208,7 +214,7 @@ não tem. Achado da revisão máxima de 29/11/2026. O número pula a 5.2.2 e a
 5.2.3, que são as do #362 e do #363. Se este entrar antes, vira a próxima
 livre.
 
-## [5.2.3] — ainda não publicada
+## [5.2.3] — 2026-11-30
 
 Correção (segurança): trocar a senha do painel pede a senha **atual**. Antes,
 `PUT /api/settings/password` só conferia a sessão. Com um cookie roubado
@@ -222,7 +228,7 @@ dois caminhos. OWASP ASVS 5.0, V6.2.3. Achado da revisão máxima de 29/11/2026.
 O número pula a 5.2.2, que é a do PR do teto do corpo (#362). Se este entrar
 antes, vira 5.2.2.
 
-## [5.2.2] — ainda não publicada
+## [5.2.2] — 2026-11-30
 
 Correção (segurança): todo corpo de pedido tem teto. Antes, só a parte de
 envio conferia o tamanho, e só pelo `Content-Length`. Um POST anônimo de
@@ -238,13 +244,13 @@ também sem `Content-Length`. `tests/corpo-limite.test.js` também reprova
 qualquer leitura nova de `request.json()`/`text()`/`formData()`/
 `arrayBuffer()` fora de `lerCorpo`. Achado da revisão máxima de 29/11/2026.
 
-## [5.2.1] — ainda não publicada
+## [5.2.1] — 2026-11-29
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas
 de "Créditos por pasta" (antes, a ordem em que as pastas apareciam no Drive).
 Para ser o primeiro, escreva a sua linha primeiro.
 
-## [5.2.0]
+## [5.2.0] — 2026-11-29
 
 Menor: o campo "Ordem das pastas" (5.1.0) só valia com "Galeria por
 capítulos" ligado, e ficava dentro do bloco "Álbum Entre Nós", onde ninguém de
@@ -258,7 +264,7 @@ Mais duas mudanças pequenas, pedidas pelo dono:
 - Campo **Tags no topo da página** ("Página do projeto"): escolhe quais tags aparecem
   acima do título e em que ordem; vazio mantém data e "Com vídeos".
 
-## [5.1.0]
+## [5.1.0] — 2026-11-29
 
 Menor: duas funções novas no painel, sem nada a fazer para quem já usa.
 
@@ -273,7 +279,7 @@ Menor: duas funções novas no painel, sem nada a fazer para quem já usa.
   varredura diária do cron e, se alguém pedir de novo, volta do Google. Os
   originais (`o/…`, inclusive a pré-cópia do álbum) não expiram.
 
-## [5.0.0] — ainda não publicada
+## [5.0.0] — 2026-11-29
 
 Maior: muda o que o visitante aceita (termo de autorização e Política de
 Privacidade) e deixa de valer a promessa de apagar o índice de rostos.
@@ -295,7 +301,7 @@ Pedido do dono, 29/11/2026: lançar com a busca pelo rosto ligada.
 - **O dono não precisa fazer nada na AWS:** o usuário `fotos-rosto` segue sem
   `rekognition:DeleteCollection`, e não deve ganhar essa permissão.
 
-## [4.9.1] — ainda não publicada
+## [4.9.1] — 2026-11-19
 
 Correção: os crons do `wrangler.toml` passam a chegar à Cloudflare.
 

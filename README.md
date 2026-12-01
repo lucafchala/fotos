@@ -1,16 +1,25 @@
 # fotos.lucafchala.com
 
 Site de entrega de fotos do fotógrafo **Luca F. Chala** — galeria pública,
-painel administrativo, Termos com autorização de uso de imagem (LGPD), pedidos
-de remoção, métricas, backup e PWA — rodando em **um único Cloudflare Worker**,
+álbum colaborativo com domínio próprio e busca pelo rosto, painel
+administrativo, Termos com autorização de uso de imagem (LGPD), pedidos de
+remoção, métricas, backup e PWA — rodando em **um único Cloudflare Worker**,
 com JavaScript puro e HTML renderizado no servidor, sem framework, sem bundler
 e sem etapa de build.
 
-- Produção: <https://fotos.lucafchala.com>
-- Versão atual: **3.1.0** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
+  <https://entrenos2026.com> (ainda fechado: mostra "em breve" até o
+  lançamento).
+- Versão atual: **6.0.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+  O número só sobe quando quem usa nota a mudança; a regra está no comentário
+  de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
 
 ## O que o site faz
+
+> **Mantenha este arquivo em dia.** Mudou algo que quem usa nota? Este README
+> muda no mesmo PR: a lista abaixo e a linha "Versão atual".
+> `tests/versao.test.js` reprova se a versão ficar para trás.
 
 ### Para quem visita
 
@@ -78,7 +87,10 @@ e sem etapa de build.
 - **Pedir remoção.** Link discreto sob a legenda da foto, com miniatura,
   e-mail, motivo (sou eu / menor de idade / outro) e mensagem opcional. O pedido
   vai ao painel e por e-mail ao dono; a foto continua na galeria até ele
-  decidir.
+  decidir. O formulário funciona com teclado e leitor de tela, e o botão de
+  enviar diz por que espera a verificação de segurança (6.0.x).
+- **Capítulo sem fotos não é erro.** Evento que ainda não recebeu fotos diz
+  "Ainda não há fotos aqui", sem a caixa vermelha.
 - **Prévia de link no WhatsApp.** Cartão Open Graph por capítulo e no índice,
   com capa e contagem. Em álbum de família ou privado o cartão sai genérico.
 - **PWA.** Manifest, ícones PNG e instalação como app a partir do `/dashboard`;
@@ -95,6 +107,37 @@ e sem etapa de build.
 - **Suporte e orçamento.** `/suporte` reúne WhatsApp, e-mail e formulário. O
   botão "Pedir orçamento" da página `/sobre` leva ao formulário com um modelo de
   mensagem já preenchido.
+
+### O álbum com página especial (`entrenos2026.com`)
+
+Um projeto com **Texto de abertura** vira um álbum com página própria e
+domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
+
+- **Abertura e linha do tempo.** Quatro estilos de abertura, os eventos em
+  ordem de ano, quem fotografou, recado final e Pix para apoiar o projeto.
+  Cada evento mora em `entrenos2026.com/<evento>`. A faixa de eventos mostra
+  "N de 25", e as setas de anterior/próximo seguem a mesma ordem (6.0.8).
+- **Busca pelo rosto.** A pessoa tira uma selfie e vê as fotos em que
+  aparece, em todos os eventos ("minhas fotos"). Usa a Amazon Rekognition
+  (São Paulo); o índice é montado por um indexador no GitHub Actions. Há
+  "Não quero aparecer na busca", e o índice de rostos nunca é apagado sozinho
+  (6.0.0). Guia, custos e LGPD: [docs/ROSTO.md](./docs/ROSTO.md).
+- **Procurar nas fotos.** Busca por texto (o número da camisa, uma faixa) e
+  por coisas que aparecem nas fotos.
+- **Mandar suas fotos.** A turma envia fotos e vídeos pelo próprio álbum
+  (`/enviar`), sem abrir o Drive, com crédito de quem enviou
+  ([docs/ENVIO.md](./docs/ENVIO.md)). Sem pasta de envio, o botão abre a pasta
+  do álbum.
+- **Créditos por pasta.** Cada subpasta tem o seu fotógrafo; o filtro de
+  fotógrafos segue a ordem das linhas dos créditos (5.2.1).
+- **Lançamento.** Até o dono lançar (agora ou com dia e hora marcados), nada do
+  álbum é público. Existe uma prévia com senha para quem testa, e a editora do
+  álbum tem acesso próprio ao painel.
+- **Extras.** "A turma em números" (`/numeros`), ajuda (`/ajuda`), aviso no
+  celular quando chegam fotos novas (Web Push) e o cartão "minhas fotos" para
+  os stories.
+- **Originais no R2.** Antes do lançamento, o cron copia os originais do álbum
+  para o Cloudflare R2. Quando muita gente baixa, a conta do Drive não trava.
 
 ### Para o dono
 
@@ -139,9 +182,16 @@ e sem etapa de build.
   de Turnstile, e-mail, portão lotado, banco fora, Drive e rede lenta.
 - **Ajustes do site.** Selo de agenda (frase curta no topo da galeria e da
   `/sobre`) e categorias que alimentam os filtros e o formulário.
-- **Conta e segurança.** Trocar a senha (revoga as outras sessões), sair dos
-  outros aparelhos, confirmações digitadas para ações sensíveis e limite de
-  tentativas de login por IP.
+- **Página do projeto.** "Mais vídeos" aceita vídeo e playlist do YouTube; o
+  campo "Ordem das pastas" ordena os capítulos e as seções; "Tags no topo da
+  página" escolhe o que aparece acima do título.
+- **Busca pelo rosto no painel.** Liga e desliga por projeto, mostra o estado
+  e os erros do indexador e a lista de quem saiu da busca.
+- **Conta e segurança.** Login com Turnstile invisível, que se renova sozinho
+  com a página aberta (5.2.8). Trocar a senha pede a senha atual e revoga as
+  outras sessões. Sair dos outros aparelhos, confirmações digitadas para ações
+  sensíveis, limite de tentativas de login por IP e teto de tamanho em todo
+  pedido.
 
 ### Privacidade e LGPD
 
@@ -191,11 +241,14 @@ e sem etapa de build.
   Fechar a janela de download encerra a fila e o aviso de baixo diz isso
   (#271).
   O botão do evento inteiro no Drive é a saída sem fila.
-- **Plano gratuito da Cloudflare.** A cota é de 100 mil requisições/dia ao
-  Worker, 100 mil linhas escritas/dia nos Durable Objects e cerca de 1.000
-  escritas de KV/dia. Um evento com 1.000 pessoas baixando 5 fotos cada gasta
-  cerca de 14 mil requisições, 14% da cota. Acima de ~5.000 pessoas no mesmo
-  dia, o caminho é o plano pago.
+- **Fotos pelo próprio site.** As miniaturas e as fotos do visualizador saem
+  de `/f/<id>/<largura>`, com cópia no Cloudflare R2 e no cache da
+  Cloudflare. Só fotos de álbum do site, assinadas, e nunca uma foto oculta
+  ou apagada do Drive.
+- **Workers Paid.** O site roda no plano pago da Cloudflare desde a 3.6.0, o
+  que libera pastas grandes inteiras e mais CPU por pedido. O ensaio de carga
+  ([docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md)) mede o pico antes de
+  um lançamento.
 - **Custo de CPU medido.** A requisição de um capítulo com 6.000 itens leva
   cerca de 6,4 ms, dentro da meta de 10 ms do plano.
 
@@ -210,7 +263,9 @@ Cloudflare Worker  (src/index.js)
    ├─ D1 (CONSENT_DB) ───── consentimento, snapshot da galeria, fotos apagadas
    ├─ Durable Objects ───── contadores, métricas, rate limit
    ├─ Cache API ─────────── lista do Drive em cache
+   ├─ R2 ───────────────── cópia de miniaturas e originais do álbum
    ├─ Drive API / lh3 ───── listagem, originais e miniaturas
+   ├─ Rekognition ───────── selfie (Worker) e índice (indexador)
    └─ Resend ────────────── e-mails transacionais
 ```
 
@@ -225,6 +280,11 @@ Cloudflare Worker  (src/index.js)
   visualizador vêm do `lh3.googleusercontent.com`.
 - O Resend envia pedidos de remoção, códigos de acesso, suporte e alertas.
 - A Cache API e o snapshot no D1 seguram a lista quando o Drive demora.
+- O R2 guarda a cópia das miniaturas (30 dias sem uso) e dos originais do
+  álbum, para o Google não ser chamado a cada visita.
+- O indexador da busca (`scripts/rosto-indexa.mjs`, no GitHub Actions) passa
+  pelas fotos novas, manda à Rekognition e grava o resultado no site. Ele
+  nunca apaga o índice de rostos sozinho.
 
 ## Começar
 
@@ -318,12 +378,17 @@ npm run build:icons
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 3.1.0. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.0. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint, como verificar. |
 | [docs/VERIFICACAO.md](./docs/VERIFICACAO.md) | Como rodar e dirigir o site de verdade, no navegador, em vez de confiar só nos testes. |
 | [docs/RELEASE.md](./docs/RELEASE.md) | Checklist de publicação, rollback e passos manuais na Cloudflare. |
+| [docs/ALBUM.md](./docs/ALBUM.md) | O álbum com página especial: domínio, lançamento, links, R2 e Pix. |
+| [docs/ROSTO.md](./docs/ROSTO.md) | Busca pelo rosto e nas fotos: indexador, custos, LGPD e o que nunca apagar. |
+| [docs/ENVIO.md](./docs/ENVIO.md) | "Mandar suas fotos" pelo site, sem abrir o Drive. |
+| [docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md) | Como medir o pico contra a prévia antes de um lançamento. |
+| [docs/MANUAL.md](./docs/MANUAL.md) | Manual de uso do painel, para o dono e a editora. |
 | [docs/BRANCHES.md](./docs/BRANCHES.md) | Branches, PR empilhado, Dependabot, "um merge por vez" e proteção da `main`. |
 | [docs/legal/](./docs/legal/) | Pacote de conformidade LGPD: ROPA, RIPD, LIA, retenção, transferência, direitos, incidentes e acessibilidade. |
 | [CLAUDE.md](./CLAUDE.md) / [llms.md](./llms.md) | Instruções para sessão de agente: ferramentas, verificação e o que não fazer. |

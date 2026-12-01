@@ -1151,13 +1151,22 @@ Pedido do dono: "quero a galeria indexada em tudo". O "Fora dos buscadores"
      falhar, escreva o teste que falta em vez de baixar o número.
 4. Mexeu em UI, CSP ou rota? **Abra num navegador.** Ver `docs/VERIFICACAO.md`.
 5. Mexeu em `docs/legal/`? `npm run build:legal`.
-6. **Versão.** Mudou o que vai ao ar? Suba `VERSAO` (`src/config.js`) e o
-   `version` do `package.json` juntos e escreva a seção nova no topo do
-   `CHANGELOG.md` — uma vez por PR, "ainda não publicada" até o merge. Maior,
-   menor ou correção: a regra está no comentário de `VERSAO`. Só README,
-   testes ou CI não sobem número. A versão do site (o que mudou) não é a
-   implantação da Cloudflare (`versao.id` no healthz, usada no rollback) nem a
-   etiqueta `deploy-…` do git; o mesmo comentário explica as três.
+6. **Versão.** Quem usa o site vai notar? Então suba `VERSAO`
+   (`src/config.js`) e o `version` do `package.json` juntos e escreva a seção
+   nova no topo do `CHANGELOG.md`, "ainda não publicada" até o merge. Um
+   número por merge na `main`: um PR de integração com vários PRs ganha um
+   número só. **Maior é raro** (impacto grande e visível para quem usa);
+   menor é função nova ou visível; correção é defeito, texto, acessibilidade,
+   desempenho ou segurança. O que ninguém nota não sobe número e entra em
+   "Por dentro", na seção atual. Na dúvida, o nível menor. A regra inteira
+   está no comentário de `VERSAO`. A versão do site não é a implantação da
+   Cloudflare (`versao.id` no healthz, usada no rollback) nem a etiqueta
+   `deploy-…` do git; o mesmo comentário explica as três.
+6b. **README.** Toda mudança que quem usa nota (MAIOR ou MENOR, e correção
+   que muda como algo funciona) atualiza o `README.md` no mesmo PR: a lista
+   "O que o site faz" e a linha "Versão atual". O README ficou parado na
+   3.1.0 enquanto o site chegava à 6.0.8. `tests/versao.test.js` reprova
+   quando o MAIOR.MENOR do README difere do de `VERSAO`.
 7. PR. A CI roda testes, lint, invariantes de segurança, CodeQL e auditoria de
    dependências. O CodeQL só analisa PR com base na `main` — PR empilhado
    passa sem ele até a base ser trocada (`docs/BRANCHES.md`).

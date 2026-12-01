@@ -32,14 +32,17 @@ Fixes #
 
 ## Versão
 
-<!-- Merge é deploy. Mudou o que vai ao ar? Suba VERSAO (src/config.js) e o
-     "version" do package.json juntos, e escreva a seção no topo do
-     CHANGELOG.md, "ainda não publicada". Maior / menor / correção: a regra
-     está no comentário de VERSAO. Só docs fora de docs/legal, testes ou CI:
-     não sobe. -->
+<!-- Merge é deploy. Quem usa o site vai notar? Suba VERSAO (src/config.js)
+     e o "version" do package.json juntos, e escreva a seção no topo do
+     CHANGELOG.md, "ainda não publicada". Maior é raro (impacto grande e
+     visível); menor é função nova; correção é defeito, texto,
+     acessibilidade, desempenho ou segurança. Ninguém nota: não sobe, vai em
+     "Por dentro" na seção atual. Na dúvida, o menor. Regra no comentário de
+     VERSAO. -->
 
 - [ ] Sobe para `x.y.z` (maior / menor / correção), com a seção no CHANGELOG.md
-- [ ] Não muda o que vai ao ar — sem versão nova
+- [ ] Ninguém nota — sem versão nova (anotado em "Por dentro", se for o caso)
+- [ ] README.md atualizado (obrigatório em maior e menor)
 
 ## Test plan (automatizado)
 

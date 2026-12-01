@@ -580,25 +580,34 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 //    que o .github/workflows/deploy.yml cria quando o smoke de produção
 //    passa: "o que foi ao ar, quando, e o que veio desde o anterior".
 //
-// Quando subir VERSAO. Merge na main é deploy, então o número sobe no PR, uma
-// vez por PR (não um por commit), junto com a seção dele no topo do
-// CHANGELOG.md, marcada "— ainda não publicada" até o merge. Enquanto a
-// versão não foi publicada, o que mais entrar no mesmo PR vai para a mesma
-// seção, sem número novo.
-//   - MAIOR (3.0.0): o dono precisa fazer algo para a versão funcionar, ou
-//     algo deixa de valer. Formato de dado gravado que muda (KV, D1, backup),
-//     secret ou binding novo obrigatório, mudança no que o visitante aceita
-//     (Termos, modelo de consentimento), função que sai. A 2.0.0 é a primeira
-//     com número: pedidos de remoção numa chave cada e métricas por dia.
-//   - MENOR (2.1.0): função nova que o dono ou o visitante veem, sem quebrar
-//     nada do que já existe.
-//   - CORREÇÃO (2.0.1): defeito corrigido, texto, acessibilidade,
-//     desempenho, dependência — o mesmo comportamento, melhor. Os documentos
-//     de docs/legal/ contam: o site os serve (src/content/legal-docs.js).
-//   - Nada: PR que não muda o que vai ao ar — só README e docs/ fora de
-//     docs/legal, só testes, só CI. Não sobe número.
-// Na dúvida entre dois níveis, o maior: número a mais custa nada, e número a
-// menos esconde do dono que havia algo para ele fazer.
+// Quando subir VERSAO. Regra do dono (01/12/2026): o número fala com quem
+// usa o site, e só sobe quando quem usa nota. Merge na main é deploy; o
+// número sobe uma vez por merge, junto com a seção dele no topo do
+// CHANGELOG.md ("— ainda não publicada" até o merge). Um PR de integração
+// que junta vários PRs ganha UM número só, no nível do maior item, e uma
+// seção só, não um número por PR.
+//   - MAIOR (7.0.0): impacto grande e visível para quem usa. O site passa a
+//     fazer algo bem diferente, ou deixa de fazer algo que as pessoas usavam:
+//     um produto novo aberto ao público (o lançamento de um álbum, a busca
+//     pelo rosto para todos), um redesenho inteiro, uma função usada que sai.
+//     É raro, poucas vezes por ano. Mudança por dentro nunca é MAIOR, por
+//     maior que seja o diff: formato de dado, regra do indexador, custo da AWS.
+//   - MENOR (6.1.0): função nova ou mudança que o visitante, o dono ou a
+//     editora notam: botão, tela, opção, fluxo novo, Termos com texto novo
+//     para aceitar.
+//   - CORREÇÃO (6.0.9): defeito que alguém via, texto, acessibilidade,
+//     desempenho que se sente, segurança. Os documentos de docs/legal/
+//     contam: o site os serve (src/content/legal-docs.js).
+//   - Nada: quem usa não nota. Refatoração, testes, CI, README e docs fora
+//     de docs/legal, custo interno, regra interna do indexador, dependência
+//     sem efeito visível. Não sobe número; entra na seção da versão atual do
+//     CHANGELOG, numa lista "Por dentro".
+// Ação do dono (secret novo, migração, permissão na AWS) não sobe o nível
+// por si: vai no começo da seção, numa linha "**O dono precisa:** ...".
+// Na dúvida entre dois níveis, o MENOR. Não reserve número para PR aberto:
+// o número é decidido no merge.
+// A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
+// regra antiga; pela de hoje teria sido "Nada".
 export const VERSAO = '6.0.8';
 
 // ---------------------------------------------------------------------------
