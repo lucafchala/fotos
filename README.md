@@ -283,8 +283,10 @@ Cloudflare Worker  (src/index.js)
   visualizador vêm do `lh3.googleusercontent.com`.
 - O Resend envia pedidos de remoção, códigos de acesso, suporte e alertas.
 - A Cache API e o snapshot no D1 seguram a lista quando o Drive demora.
-- O R2 guarda a cópia das miniaturas (30 dias sem uso) e dos originais do
-  álbum, para o Google não ser chamado a cada visita.
+- O R2 guarda só o que está em uso: a miniatura e o original vão para lá na
+  primeira vez que alguém os pede, e somem depois de 7 dias sem uso. O álbum
+  Entre Nós é copiado inteiro antes do lançamento (o seguro contra a cota do
+  Drive); depois do lançamento, segue a mesma regra dos 7 dias.
 - O indexador da busca (`scripts/rosto-indexa.mjs`, no GitHub Actions) passa
   pelas fotos novas, manda à Rekognition e grava o resultado no site. Ele
   nunca apaga o índice de rostos sozinho.
