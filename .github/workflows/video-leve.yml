@@ -1,7 +1,8 @@
 name: video-leve
 
 # Versões leves dos vídeos (v6.1.3, src/video-leve.js). À mão (Run workflow):
-# baixa cada vídeo dos álbuns em `vars.VIDEO_SLUGS` (vazia: `vars.ROSTO_SLUGS`)
+# baixa cada vídeo dos projetos em `vars.VIDEO_SLUGS` (vazia: `vars.ROSTO_SLUGS`;
+# na ordem: o primeiro tem o espaço do R2 primeiro; projeto sem galeria é pulado)
 # pelo próprio site, gera 1080p e 720p com o ffmpeg e grava no R2 pelo
 # /api/video-leve, com o mesmo ROSTO_INDEXADOR_TOKEN do indexador. O
 # repositório é público: os minutos do Actions não custam. Pode rodar de novo

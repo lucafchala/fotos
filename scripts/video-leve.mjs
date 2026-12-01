@@ -104,18 +104,28 @@ async function principal() {
   };
   const n = { videos: 0, prontos: 0, feitos: 0, falhas: 0, mb: 0 };
   const dir = await mkdtemp(join(tmpdir(), 'leve-'));
+  // Na ordem da lista: quem vem primeiro tem o espaço do R2 primeiro.
+  let semGaleria = 0;
+  let cheio = false;
   for (const slug of slugs) {
+    if (cheio) break;
     const base = `${site}/galeria/${slug}`;
-    const inicio = await pagina(base);
     /** @type {{ cap: string, id: string }[]} */
     const lista = [];
-    const unica = videosDaPagina(inicio);
-    if (unica) for (const id of unica) lista.push({ cap: '', id });
-    else {
-      for (const cap of capitulosDoIndice(inicio, slug)) {
-        const ids = videosDaPagina(await pagina(`${base}/${cap}`)) || [];
-        for (const id of ids) lista.push({ cap, id });
+    try {
+      const inicio = await pagina(base);
+      const unica = videosDaPagina(inicio);
+      if (unica) for (const id of unica) lista.push({ cap: '', id });
+      else {
+        for (const cap of capitulosDoIndice(inicio, slug)) {
+          const ids = videosDaPagina(await pagina(`${base}/${cap}`)) || [];
+          for (const id of ids) lista.push({ cap, id });
+        }
       }
+    } catch {
+      // Projeto sem galeria (só Drive) ou fora do ar: segue para o próximo.
+      semGaleria++;
+      continue;
     }
     for (const { cap, id } of lista) {
       n.videos++;
@@ -151,7 +161,7 @@ async function principal() {
         }
         n.feitos++;
       } catch (e) {
-        if (e instanceof Error && e.message === 'R2 cheio') { console.log('R2 no teto: parei.'); break; }
+        if (e instanceof Error && e.message === 'R2 cheio') { console.log('R2 no teto: parei.'); cheio = true; break; }
         n.falhas++;
         console.log(`falha: ${e instanceof Error ? e.message.replace(/[^a-zA-Z0-9 À-ú]/g, '').slice(0, 40) : 'erro'}`);
       } finally {
@@ -159,6 +169,7 @@ async function principal() {
       }
     }
   }
+  console.log(`projetos: ${slugs.length}; sem galeria: ${semGaleria}`);
   console.log(`vídeos: ${n.videos}; já prontos: ${n.prontos}; convertidos agora: ${n.feitos}; falhas: ${n.falhas}; enviados: ${Math.round(n.mb)} MB`);
   if (Date.now() > ateMs) console.log('Tempo esgotado: rode de novo para continuar.');
   if (n.falhas) process.exitCode = 1;
