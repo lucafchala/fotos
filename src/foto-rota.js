@@ -393,24 +393,26 @@ export function fatiaDoTotal(intervalo, total) {
  * @param {{ FOTOS_R2?: R2Bucket }} env
  * @param {string} id
  * @param {null | { offset: number, length?: number } | { suffix: number }} intervalo
+ * @param {string} [chave] a chave no R2 (padrão: o original, `o/<id>`; a
+ *   versão leve passa `v/<id>/<q>.mp4`, src/video-leve.js)
  * @returns {Promise<{ body: ReadableStream, total: number, tipo: string, fatia: { inicio: number, fim: number } | null } | 'fora' | null>}
  */
-export async function videoDoR2(env, id, intervalo) {
+export async function videoDoR2(env, id, intervalo, chave = `o/${id}`) {
   if (!env.FOTOS_R2) return null;
   try {
     // Sem intervalo, um get comum. Com intervalo, o head diz o tamanho antes:
     // pedir ao R2 um trecho que não existe é erro, e aqui vira 416.
     if (!intervalo) {
-      const o = await env.FOTOS_R2.get(`o/${id}`);
+      const o = await env.FOTOS_R2.get(chave);
       if (!o || !o.body) return null;
       return { body: o.body, total: Number(o.size) || 0, tipo: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream', fatia: null };
     }
-    const h = await env.FOTOS_R2.head(`o/${id}`);
+    const h = await env.FOTOS_R2.head(chave);
     if (!h) return null;
     const total = Number(h.size) || 0;
     const fatia = fatiaDoTotal(intervalo, total);
     if (!fatia) return 'fora';
-    const o = await env.FOTOS_R2.get(`o/${id}`, { range: { offset: fatia.inicio, length: fatia.fim - fatia.inicio + 1 } });
+    const o = await env.FOTOS_R2.get(chave, { range: { offset: fatia.inicio, length: fatia.fim - fatia.inicio + 1 } });
     if (!o || !o.body) return null;
     return { body: o.body, total, tipo: (h.httpMetadata && h.httpMetadata.contentType) || 'application/octet-stream', fatia };
   } catch (e) {
@@ -486,13 +488,17 @@ export async function apagaCopiasDaFoto(env, ids, { originais = true } = {}) {
   for (const id of lista) {
     /** @type {string[]} */
     const chaves = originais ? [`o/${id}`] : [];
-    /** @type {string | undefined} */
-    let cursor;
-    do {
-      const pagina = await env.FOTOS_R2.list({ prefix: `w/${id}/`, ...(cursor ? { cursor } : {}) });
-      for (const o of pagina.objects || []) chaves.push(o.key);
-      cursor = pagina.truncated ? pagina.cursor : undefined;
-    } while (cursor);
+    // As versões leves de um vídeo (`v/<id>/…`, src/video-leve.js) saem junto
+    // com o original.
+    for (const prefixo of originais ? [`w/${id}/`, `v/${id}/`] : [`w/${id}/`]) {
+      /** @type {string | undefined} */
+      let cursor;
+      do {
+        const pagina = await env.FOTOS_R2.list({ prefix: prefixo, ...(cursor ? { cursor } : {}) });
+        for (const o of pagina.objects || []) chaves.push(o.key);
+        cursor = pagina.truncated ? pagina.cursor : undefined;
+      } while (cursor);
+    }
     // O R2 apaga até 1000 chaves por chamada.
     for (let i = 0; i < chaves.length; i += 1000) await env.FOTOS_R2.delete(chaves.slice(i, i + 1000));
     apagados += chaves.length;

@@ -1927,8 +1927,10 @@ for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([['desktop', { 
     });
     registra(player.tem && player.tocando && player.mudo && player.inline && player.loop && !player.controls,
       `Vídeo ${nome}: o slide do vídeo toca sozinho, mudo, inline e em loop, sem os controles do navegador`, player);
-    registra(/\/galeria\/formatura\/video\/MIDIAVIDEO_00001$/.test(player.src || '') && /\/f\/MIDIAVIDEO_00001\/1280/.test(player.poster || ''),
-      `Vídeo ${nome}: o vídeo vem da rota do próprio site e o pôster é a miniatura`, { src: player.src, poster: player.poster });
+    // A versão leve (src/video-leve.js): 720p na tela estreita, 1080p no resto.
+    const qEsperada = /iPhone/.test(nome) ? '720' : '1080';
+    registra(new RegExp(`/galeria/formatura/video/MIDIAVIDEO_00001\\?q=${qEsperada}$`).test(player.src || '') && /\/f\/MIDIAVIDEO_00001\/1280/.test(player.poster || ''),
+      `Vídeo ${nome}: o vídeo vem da rota do próprio site, na qualidade da tela (?q=${qEsperada}), e o pôster é a miniatura`, { src: player.src, poster: player.poster });
     registra(estado.video.length > 0 && estado.video.every(x => x.id === 'MIDIAVIDEO_00001') && estado.video.some(x => /^bytes=0-/.test(x.range)),
       `Vídeo ${nome}: o navegador pede o vídeo com Range (é o que deixa pular e tocar no iPhone)`, estado.video);
     registra(player.iframes === 0 && estado.drive.length === 0, `Vídeo ${nome}: nada do Google Drive (nem iframe)`, { iframes: player.iframes, drive: estado.drive });

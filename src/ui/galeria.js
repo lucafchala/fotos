@@ -2402,8 +2402,15 @@ const SCRIPT = `
   const ID_DRIVE_RE = /^[A-Za-z0-9_-]{10,200}$/;
   let somLigado = false;
   try { somLigado = sessionStorage.getItem('g-som') === '1'; } catch (e) { /* sem storage: mudo */ }
+  // A versão leve do vídeo (src/video-leve.js): 720p em tela estreita ou rede
+  // lenta, 1080p no resto. Sem ela, o servidor entrega o original.
+  function qualidadeDoVideo() {
+    const c = navigator.connection;
+    const lenta = !!(c && (c.saveData || /(^|-)2g$|^3g$/.test(c.effectiveType || '')));
+    return lenta || Math.min(window.innerWidth, window.innerHeight) < 700 ? '720' : '1080';
+  }
   function urlVideo(f) {
-    return '/galeria/' + encodeURIComponent(D.slug) + (D.cap ? '/' + encodeURIComponent(D.cap) : '') + '/video/' + f.id;
+    return '/galeria/' + encodeURIComponent(D.slug) + (D.cap ? '/' + encodeURIComponent(D.cap) : '') + '/video/' + f.id + '?q=' + qualidadeDoVideo();
   }
   function mostraFachada(box, f) {
     if (box.gPlayer) { box.gPlayer.destroi(); box.gPlayer = null; }

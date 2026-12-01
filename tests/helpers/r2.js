@@ -12,6 +12,8 @@ export function r2Falso(inicial = {}) {
   const gravadas = [];
   /** @type {string[]} */
   const apagadas = [];
+  /** @type {Map<string, Map<number, string>>} */
+  const multipartes = new Map();
   return {
     objetos,
     gravadas,
@@ -36,6 +38,29 @@ export function r2Falso(inicial = {}) {
     },
     async delete(/** @type {string | string[]} */ k) {
       for (const chave of Array.isArray(k) ? k : [k]) { objetos.delete(chave); apagadas.push(chave); }
+    },
+    // Envio em partes (src/video-leve.js): as partes ficam até o `complete`.
+    async createMultipartUpload(/** @type {string} */ k, /** @type {any} */ opcoes = {}) {
+      return { uploadId: `u-${k}`, key: k, tipo: (opcoes.httpMetadata && opcoes.httpMetadata.contentType) || '' };
+    },
+    resumeMultipartUpload(/** @type {string} */ k, /** @type {string} */ u) {
+      /** @type {Map<number, string>} */
+      const partes = multipartes.get(u) || new Map();
+      multipartes.set(u, partes);
+      return {
+        async uploadPart(/** @type {number} */ n, /** @type {any} */ corpo) {
+          partes.set(n, typeof corpo === 'string' ? corpo : await new Response(corpo).text());
+          return { partNumber: n, etag: `e${n}` };
+        },
+        async complete(/** @type {{ partNumber: number, etag: string }[]} */ lista) {
+          const corpo = lista.map(p => partes.get(p.partNumber) || '').join('');
+          objetos.set(k, { corpo, tipo: 'video/mp4' });
+          gravadas.push(k);
+          multipartes.delete(u);
+          return { size: corpo.length };
+        },
+        async abort() { multipartes.delete(u); },
+      };
     },
     async list(/** @type {{ prefix?: string }} */ o = {}) {
       const prefixo = o.prefix || '';
