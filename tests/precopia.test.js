@@ -9,7 +9,8 @@
 //  6. o teto do bucket (src/r2-limite.js): medido pelo cron, falha fechado,
 //     a pré-cópia para antes dele e as outras gravações também.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { precopiaAlbuns, andamentoDaPrecopia, arquivosDaListagem, slugsDaPrecopia, PRECOPIA_POR_VEZ, PRECOPIA_A_CADA_MS } from '../src/precopia.js';
+import { precopiaAlbuns, andamentoDaPrecopia, arquivosDaListagem, slugsDaPrecopia, PRECOPIA_POR_VEZ, PRECOPIA_A_CADA_MS, marcoDosOriginais, faxinaUnica, FAXINA_CHAVE } from '../src/precopia.js';
+import { varreR2, R2_ORIGINAL_VALIDADE_MS } from '../src/foto-rota.js';
 import { limpaCacheDrive, limpaCacheCapitulos } from '../src/drive.js';
 import { limpaMemoDoR2, limiteDoR2, r2TemEspaco, resumoDoR2, R2_MEDIR_A_CADA_MS } from '../src/r2-limite.js';
 
@@ -23,6 +24,8 @@ const ALBUM = {
   driveUrl: 'https://drive.google.com/drive/folders/RAIZ_PASTA_0001',
   driveUrlInstagram: 'https://drive.google.com/drive/folders/PASTA_IG_00001',
   fotosOcultas: ['GALA_FOTO_0002'],
+  // O estado de hoje: ainda não lançado (lançado, a pré-cópia para).
+  comingSoon: true, visible: false,
 };
 
 /** @type {Record<string, any[]>} */
@@ -57,6 +60,7 @@ function r2() {
       const t = typeof corpo === 'string' ? corpo : await new Response(corpo).text();
       m.set(k, `${op && op.httpMetadata ? op.httpMetadata.contentType : ''}|${t}`);
     },
+    async delete(/** @type {string | string[]} */ ks) { for (const k of [].concat(/** @type {any} */ (ks))) m.delete(k); },
   };
 }
 /** @param {any} [extra] */
@@ -225,5 +229,91 @@ describe('teto do R2', () => {
     const env = ambiente();
     await env.FOTOS.put('precopia:entrenos2026', '{quebrado');
     expect(await andamentoDaPrecopia(env)).toEqual({ albuns: 1, completos: 0, copiados: 0, noR2: 0 });
+  });
+});
+
+// Pedido do dono, 01/12/2026: o R2 guarda só o que está em uso.
+describe('R2 só com o que está em uso', () => {
+  const LANCADO = { ...ALBUM, comingSoon: false, visible: true };
+
+  it('lançado, a pré-cópia para e grava o instante do lançamento (sem laço de cópia)', async () => {
+    const env = ambiente();
+    expect(await precopiaAlbuns(env, [LANCADO], { agora: AGORA })).toBeNull();
+    expect(baixados).toEqual([]);
+    expect(env.FOTOS.m.get('r2:lancado:entrenos2026')).toBe(String(AGORA));
+    // O instante não muda nas execuções seguintes.
+    await precopiaAlbuns(env, [LANCADO], { agora: AGORA + 86400_000 });
+    expect(env.FOTOS.m.get('r2:lancado:entrenos2026')).toBe(String(AGORA));
+  });
+
+  it('marcoDosOriginais: null antes do lançamento; depois, o instante do lançamento', async () => {
+    const env = ambiente();
+    expect(await marcoDosOriginais(env, [ALBUM], AGORA)).toBeNull();
+    expect(await marcoDosOriginais(env, [LANCADO], AGORA + 1000)).toBe(AGORA + 1000);
+    expect(await marcoDosOriginais(env, [LANCADO], AGORA + 9000)).toBe(AGORA + 1000);
+    expect(await marcoDosOriginais(ambiente({ R2_PRECOPIA_SLUGS: '' }), [], AGORA)).toBe(0);
+  });
+
+  it('varreR2: antes do lançamento nenhum original expira; depois, conta do lançamento', async () => {
+    const DIA = 86400_000;
+    const velho = new Date(AGORA - 100 * DIA);
+    const bucket = {
+      m: new Map([['o/A', velho], ['w/A/350.webp', velho], ['w/B/350.webp', new Date(AGORA - DIA)]]),
+      async list(/** @type {any} */ op) { return { objects: [...this.m.keys()].filter(k => k.startsWith(op.prefix)).map(key => ({ key, uploaded: this.m.get(key) })), truncated: false }; },
+      async delete(/** @type {string[]} */ ks) { for (const k of ks) this.m.delete(k); },
+    };
+    const env = { FOTOS_R2: bucket, FOTOS: kv() };
+    expect(await varreR2(env, AGORA, null)).toMatchObject({ apagadas: 1, originais: 0 });
+    expect([...bucket.m.keys()].sort()).toEqual(['o/A', 'w/B/350.webp']);
+    // Lançado há 3 dias: o original ainda vale.
+    expect(await varreR2(env, AGORA, AGORA - 3 * DIA)).toMatchObject({ originais: 0 });
+    // Lançado há mais que a validade, sem download: some.
+    expect(await varreR2(env, AGORA, AGORA - R2_ORIGINAL_VALIDADE_MS - DIA)).toMatchObject({ originais: 1 });
+    expect(bucket.m.has('o/A')).toBe(false);
+  });
+
+  it('faxina única: apaga tudo que não é do álbum, uma vez só', async () => {
+    const env = ambiente();
+    await precopiaAlbuns(env, [ALBUM], { agora: AGORA });
+    for (const k of ['o/OUTRO_PROJ_01', 'w/OUTRO_PROJ_01/350.webp', 'w/FESTA_FOTO_001/350.webp']) await env.FOTOS_R2.put(k, 'x');
+    const r = await faxinaUnica(env, [ALBUM]);
+    expect(r).toEqual({ apagadas: 2, feita: true });
+    expect([...env.FOTOS_R2.m.keys()].sort()).toEqual(['o/FESTA_FOTO_001', 'o/FESTA_FOTO_002', 'o/GALA_FOTO_0001', 'o/IG_FOTO_000001', 'w/FESTA_FOTO_001/350.webp']);
+    await env.FOTOS_R2.put('o/OUTRO_PROJ_02', 'x');
+    expect(await faxinaUnica(env, [ALBUM])).toBeNull();
+    expect(env.FOTOS_R2.m.has('o/OUTRO_PROJ_02')).toBe(true);
+  });
+
+  it('faxina falha fechada: pasta do álbum que não abre, nada apagado', async () => {
+    const env = ambiente();
+    await precopiaAlbuns(env, [ALBUM], { agora: AGORA });
+    await env.FOTOS_R2.put('o/OUTRO_PROJ_01', 'x');
+    limpaCacheDrive(); limpaCacheCapitulos();
+    delete ARVORE.CAP_GALA_00001;
+    ARVORE.RAIZ_PASTA_0001 = [pasta('CAP_FESTA_0001', 'Festa Junina')];
+    // Lista com menos da metade do que a pré-cópia contou: suspeita, não apaga.
+    ARVORE.CAP_FESTA_0001 = [];
+    ARVORE.PASTA_IG_00001 = [];
+    expect(await faxinaUnica(env, [ALBUM])).toBeNull();
+    expect(env.FOTOS_R2.m.size).toBe(5);
+    expect(env.FOTOS.m.get(FAXINA_CHAVE)).toBeUndefined();
+  });
+});
+
+describe('faxina em várias execuções', () => {
+  it('bucket grande: anda por páginas, passa de w/ para o/ e termina', async () => {
+    const env = ambiente();
+    await precopiaAlbuns(env, [ALBUM], { agora: AGORA });
+    for (let i = 0; i < 50 * 1000; i++) await env.FOTOS_R2.put(`w/OUTRO_${String(i).padStart(6, '0')}/350.webp`, 'x');
+    await env.FOTOS_R2.put('o/OUTRO_PROJ_01', 'x');
+    const r1 = await faxinaUnica(env, [ALBUM]);
+    expect(r1 && r1.feita).toBe(false);
+    expect(JSON.parse(env.FOTOS.m.get(FAXINA_CHAVE)).fase).toBe('w/');
+    const r2_ = await faxinaUnica(env, [ALBUM]);
+    expect(r2_ && r2_.feita).toBe(true);
+    // O cursor do r2() de teste é uma posição (apagar no meio pula chaves); o
+    // do R2 de verdade não. Aqui basta: o/ foi varrido e a faxina terminou.
+    expect(env.FOTOS_R2.m.has('o/OUTRO_PROJ_01')).toBe(false);
+    expect(env.FOTOS_R2.m.has('o/FESTA_FOTO_001')).toBe(true);
   });
 });
