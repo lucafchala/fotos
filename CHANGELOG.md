@@ -21,6 +21,20 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.0.9] — ainda não publicada
+
+Correção, achados da auditoria de caminhos de 01/12/2026:
+
+- **Voltar logo ao abrir uma foto fecha a foto.** Durante a animação de
+  abertura, o PhotoSwipe aceitava o pedido de fechar mas não fechava, e o
+  visualizador ficava aberto e travado sobre a galeria (o endereço já tinha
+  voltado). Agora o fechamento espera a abertura terminar.
+  `npm run verifica:galeria` ganhou o caso ("voltar logo ao abrir a foto").
+- **O vídeo diz a duração ao leitor de tela.** O nome acessível do vídeo na
+  grade ("Vídeo <nome>") não tinha a duração que aparece escrita nele
+  (WCAG 2.5.3, o axe marcava em `/festa-junina`). Agora é
+  "Vídeo <nome>, 1:23".
+
 ## [6.0.8] — 2026-11-30
 
 Os PRs #359 a #376 foram ao ar juntos nesta publicação (#377), de 5.2.2 a
