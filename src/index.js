@@ -1,6 +1,6 @@
 import { chaveVapid, endpointValido, inscreve, desinscreve, marcaFotosNovas, enviaPendentes, apagaInscricoes, SERVICE_WORKER } from './aviso.js';
 import { registraSaida, listaSaidas, desfazUmaSaida, geracaoDoIndice, marcaIndiceParaApagar, cancelaApagarIndice, indiceSeraApagadoEm, apagaIndiceDoAlbum, apagaIndicesVencidos } from './saidas.js';
-import { varrePreviasVelhas, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
+import { varreR2, renovaOriginal, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
 import { galleryHTML } from './ui/gallery.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow, avisaIndexNow } from './indexnow.js';
 import { eventHTML } from './ui/event.js';
@@ -26,7 +26,7 @@ import { nomeAmigavel } from './nomes.js';
 import { avisaAutor } from './avisoautor.js';
 import { qrLinhas } from './qr.js';
 import { aqueceAlbuns } from './aquece.js';
-import { precopiaAlbuns, andamentoDaPrecopia } from './precopia.js';
+import { precopiaAlbuns, andamentoDaPrecopia, marcoDosOriginais, faxinaUnica } from './precopia.js';
 import { resumoDoR2 } from './r2-limite.js';
 import { ordemDaLinha, mesDoEvento, idsDeFotoDoIndice, comDatasDoDono, DATA_DO_EVENTO_RE, idDaCapa } from './ui/album.js';
 import { enviarHTML } from './ui/enviar.js';
@@ -534,6 +534,8 @@ const worker = {
     // Pré-cópia dos originais para o R2 (v4.9.0, src/precopia.js): o álbum
     // inteiro copiado antes do lançamento, para o download nem chegar ao Google.
     ctx.waitUntil(getEvents(env).then(evs => precopiaAlbuns(env, evs)).catch(e => console.error('precopia falhou', e)));
+    // Faxina única do R2 (01/12/2026): roda a cada 5 min até terminar, e para.
+    ctx.waitUntil(getEvents(env).then(evs => faxinaUnica(env, evs)).catch(e => console.error('faxina do R2 falhou', e)));
     // Aviso de fotos novas no celular (v3.8.4): o que estiver pendente, em lotes.
     ctx.waitUntil(avisosDoCron(env).catch(e => console.error('aviso falhou', e)));
     // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
@@ -541,8 +543,8 @@ const worker = {
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
     if (indexNowLigado(env) && ehPassadaDoIndexNow(event)) ctx.waitUntil(indexNowDoCron(env));
     if (!ehExecucaoDiaria(event)) return;
-    // Miniaturas do R2 que ninguém pede há 30 dias (src/foto-rota.js).
-    ctx.waitUntil(varrePreviasVelhas(env).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} miniatura(s) sem uso apagadas`); }).catch(e => console.error('r2: varredura falhou', e)));
+    // Cópias do R2 que ninguém pede há 7 dias (src/foto-rota.js, varreR2).
+    ctx.waitUntil(getEvents(env).then(evs => marcoDosOriginais(env, evs)).then(marco => varreR2(env, Date.now(), marco)).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} cópia(s) sem uso apagadas (${r.originais} originais)`); }).catch(e => console.error('r2: varredura falhou', e)));
     // Carimbo do último disparo diário: o /api/healthz (e o painel de status)
     // detectam um agendamento morto em silêncio — um job parado não emite erro.
     ctx.waitUntil(env.FOTOS.put('cron:last', new Date().toISOString()).catch(e => console.error('cron heartbeat failed', e)));
@@ -6068,6 +6070,7 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   let up;
   if (doR2) {
     up = new Response(doR2.body, { headers: { 'Content-Type': doR2.tipo, ...(doR2.size ? { 'Content-Length': String(doR2.size) } : {}) } });
+    if (ctx) ctx.waitUntil(renovaOriginal(env, alvoFoto[0], doR2.uploaded));
   } else try {
     up = await buscaArquivo();
   } catch {
@@ -6200,7 +6203,10 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
 
   const doR2 = await videoDoR2(env, video[0], intervalo);
   if (doR2 === 'fora') return foraDoArquivo(Number(video[4]) || 0);
-  if (doR2) return respostaDeVideo(doR2.body, doR2.tipo, doR2.total, doR2.fatia);
+  if (doR2) {
+    if (ctx && (!doR2.fatia || doR2.fatia.inicio === 0)) ctx.waitUntil(renovaOriginal(env, video[0], doR2.uploaded));
+    return respostaDeVideo(doR2.body, doR2.tipo, doR2.total, doR2.fatia);
+  }
 
   /** @type {Record<string, string>} */
   const headers = {};

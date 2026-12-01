@@ -16,7 +16,10 @@
 //      vira aviso no resumo do job. Quando o conserto sair, o mesmo aviso passa
 //      a reprovar sozinho, sem ninguém lembrar de tirar exceção nenhuma.
 //
-// Não há lista de exceções. O "tem conserto?" vem da base de advisories do
+// Lista de exceções: só ADIAMENTOS com data de validade (ADIADOS, abaixo),
+// para ferramenta de desenvolvimento, quando a versão corrigida acabou de sair
+// e ainda não dá para confiar nela. Passada a data, o mesmo aviso volta a
+// reprovar sozinho. Nunca vale para o que vai ao ar. O "tem conserto?" vem da base de advisories do
 // GitHub (`first_patched_version`), não do `fixAvailable` do npm: o npm chama
 // de conserto até um rebaixamento de major (vitest 4 → 3.1.4), que não é.
 // Se a consulta ao GitHub falhar, o advisory conta como "tem conserto" e
@@ -31,6 +34,26 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const NIVEL = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 };
+
+/**
+ * Adiamentos com prazo: `ate` é o último dia (UTC) em que o aviso é só aviso.
+ * cross-spawn (01/12/2026): o ataque é só no Windows, por uma ferramenta de
+ * desenvolvimento (nada vai ao ar), e as versões corrigidas tinham menos de 3
+ * dias, cedo demais para trocar sem ver se a release é legítima.
+ * @type {{ ghsa: string, pacote: string, ate: string, porque: string }[]}
+ */
+export const ADIADOS = [
+  { ghsa: 'GHSA-ghv9-86vm-4v8m', pacote: 'cross-spawn', ate: '2026-12-08', porque: 'só Windows, só desenvolvimento; versões corrigidas recentes demais' },
+];
+
+/**
+ * O adiamento que vale hoje para o advisory, ou null.
+ * @param {string} ghsa @param {string} pacote @param {string} hoje AAAA-MM-DD
+ * @param {typeof ADIADOS} [lista]
+ */
+export function adiamento(ghsa, pacote, hoje, lista = ADIADOS) {
+  return lista.find(a => a.ghsa.toLowerCase() === ghsa.toLowerCase() && a.pacote === pacote && hoje <= a.ate) || null;
+}
 
 /**
  * Os advisories de um relatório `npm audit --json`, um por GHSA e pacote.
@@ -54,9 +77,9 @@ export function advisoriesDoRelatorio(relatorio) {
 
 /**
  * Decide o que reprova e o que é só aviso.
- * @param {{ prod: any, todos: any, temConserto: (ghsa: string, pacote: string) => boolean }} a
+ * @param {{ prod: any, todos: any, temConserto: (ghsa: string, pacote: string) => boolean, hoje?: string, adiados?: typeof ADIADOS }} a
  */
-export function decide({ prod, todos, temConserto }) {
+export function decide({ prod, todos, temConserto, hoje = new Date().toISOString().slice(0, 10), adiados = ADIADOS }) {
   const reprova = [];
   const avisos = [];
   const deProducao = new Set();
@@ -67,7 +90,9 @@ export function decide({ prod, todos, temConserto }) {
   for (const ad of advisoriesDoRelatorio(todos)) {
     if (deProducao.has(`${ad.ghsa}|${ad.pacote}`)) continue;
     if ((NIVEL[ad.severidade] ?? 4) < NIVEL.high) continue;
-    if (temConserto(ad.ghsa, ad.pacote)) reprova.push({ ...ad, motivo: 'tem versão corrigida: atualize' });
+    const adi = adiamento(ad.ghsa, ad.pacote, hoje, adiados);
+    if (adi) avisos.push({ ...ad, motivo: `adiado até ${adi.ate}: ${adi.porque}` });
+    else if (temConserto(ad.ghsa, ad.pacote)) reprova.push({ ...ad, motivo: 'tem versão corrigida: atualize' });
     else avisos.push({ ...ad, motivo: 'sem versão corrigida publicada' });
   }
   return { reprova, avisos };
@@ -110,7 +135,7 @@ function main() {
   const partes = ['## Dependências'];
   if (reprova.length) partes.push('', '**Reprovado:**', ...reprova.map(linha));
   if (avisos.length) {
-    partes.push('', '**Avisos (ferramentas de desenvolvimento, sem versão corrigida; voltam a reprovar quando o conserto sair):**', ...avisos.map(linha));
+    partes.push('', '**Avisos (ferramentas de desenvolvimento, sem versão corrigida ou adiadas com prazo; voltam a reprovar quando o conserto sair ou o prazo vencer):**', ...avisos.map(linha));
   }
   if (!reprova.length && !avisos.length) partes.push('', 'Nenhum aviso.');
   const texto = partes.join('\n');
