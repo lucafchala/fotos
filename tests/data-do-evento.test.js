@@ -6,7 +6,7 @@
 //  3. data inválida, evento sem resumo ou sem escolha: nada muda;
 //  4. a faixa do dono na página do evento tem o seletor "Ano do evento".
 import { describe, it, expect } from 'vitest';
-import { comDatasDoDono, ordemDaLinha, mesDoEvento } from '../src/ui/album.js';
+import { comDatasDoDono, ordemDaLinha, mesDoEvento, anoNoNome } from '../src/ui/album.js';
 import { galeriaHTML } from '../src/ui/galeria.js';
 import { normalizaDatasEventos } from '../src/index.js';
 
@@ -56,5 +56,42 @@ describe('o seletor na faixa do dono', () => {
   });
   it('visitante não vê', () => {
     expect(galeriaHTML({ ...base, dono: false })).not.toContain('id="g-ano"');
+  });
+});
+
+describe('o ano no nome da pasta (01/12/2026)', () => {
+  const capsAno = [
+    { id: 'T', slug: 'tribo-2025', nome: 'Dia da Tribo 2025' },
+    { id: 'F', slug: 'fest', nome: 'PiauíFest2025' },
+    { id: 'J', slug: 'junina', nome: 'Festa Junina 2026' },
+    { id: 'S', slug: 'sem', nome: 'Sem foto datada 2024' },
+    { id: 'D', slug: 'dois', nome: 'Viagem 2024-2025' },
+  ];
+  const r0 = {
+    T: { n: 9, capas: [], p: /** @type {[number, number]} */ ([202611, 202611]), pm: 202611 },
+    F: { n: 9, capas: [], p: /** @type {[number, number]} */ ([202610, 202610]), pm: 202610 },
+    J: { n: 9, capas: [], p: /** @type {[number, number]} */ ([202606, 202606]), pm: 202606 },
+    S: { n: 3, capas: [] },
+    D: { n: 3, capas: [], pm: 202611 },
+  };
+  it('fotos de outro ano ou sem data: vale o ano do nome, com o mês das fotos', () => {
+    const r = comDatasDoDono(r0, capsAno, undefined);
+    expect(mesDoEvento(r.T)).toBe(202511);
+    expect(r.T.rotulo).toBe('2025');
+    expect(mesDoEvento(r.F)).toBe(202510);
+    expect(mesDoEvento(r.S)).toBe(202401);
+    expect(r.J).toBe(r0.J);
+    expect(r.D).toBe(r0.D);
+    expect(r0.T.pm).toBe(202611);
+  });
+  it('a escolha do dono passa por cima do nome', () => {
+    expect(mesDoEvento(comDatasDoDono(r0, capsAno, { 'tribo-2025': '2023-04' }).T)).toBe(202304);
+  });
+  it('anoNoNome', () => {
+    expect(anoNoNome('Carnaval terceiro 2025')).toBe(2025);
+    expect(anoNoNome('Fantasia do terceiro 2025 + Colônia')).toBe(2025);
+    expect(anoNoNome('Banda do Clovis show recreio 28-08-26')).toBe(0);
+    expect(anoNoNome('Turma de 12345')).toBe(0);
+    expect(anoNoNome(undefined)).toBe(0);
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "fotos",
-  "version": "6.0.10",
+  "version": "6.0.11",
   "private": true,
   "type": "module",
   "engines": {
@@ -48,6 +48,7 @@
   "overrides": {
     "sharp": "^0.35.5",
     "undici": "^7.30.1",
+    "ws": "^8.23.1",
     "zod": "^4.6.6"
   }
 }

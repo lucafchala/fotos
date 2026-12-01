@@ -21,6 +21,19 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.0.11] — ainda não publicada
+
+Correção: **a data de cada evento do álbum respeita o ano escrito no nome da
+pasta** ("Dia da Tribo 2025", "Carnaval terceiro 2025"). Antes a data vinha só
+do relógio das fotos: câmera com o ano errado, foto de WhatsApp sem data ou
+pasta enviada depois punham o evento no ano errado da linha do tempo (ou em
+"Sem data"). Quando as fotos dizem outro ano, ou nenhum, vale o do nome, com o
+mês das fotos. A data escolhida pelo dono no painel continua passando por cima
+de tudo, e o "Automático" do seletor já mostra o ano do nome. Nome com dois
+anos ("2024-2025") não decide.
+
+`tests/data-do-evento.test.js` ("o ano no nome da pasta").
+
 ## [6.0.10] — ainda não publicada
 
 Correção: **as fotos aparecem na ordem em que foram feitas**, pela hora da
