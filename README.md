@@ -246,7 +246,7 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   de `/f/<id>/<largura>`, com cópia no Cloudflare R2 e no cache da
   Cloudflare. Só fotos de álbum do site, assinadas, e nunca uma foto oculta
   ou apagada do Drive.
-- **Workers Paid.** O site roda no plano pago da Cloudflare desde a 3.6.0, o
+- **Workers Paid.** O site roda no plano pago da Cloudflare desde 07/11/2026 (3.7.0), o
   que libera pastas grandes inteiras e mais CPU por pedido. O ensaio de carga
   ([docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md)) mede o pico antes de
   um lançamento.

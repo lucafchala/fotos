@@ -20,22 +20,24 @@ para merecer registro, ideias não comprometidas e decisões de não fazer.
 
 ---
 
-## Plano gratuito — a restrição que decide o resto
+## Cota e custo — a restrição que decide o resto
 
-> **O projeto segue no plano gratuito.** O Workers Paid **não** foi assinado
-> (ver `RETOMADA.md` §5.3): os contadores e o rate limit foram para Durable
-> Objects no próprio plano gratuito. [`docs/PLANO-PAGO.md`](./docs/PLANO-PAGO.md)
-> é o histórico daquela decisão e o roteiro caso ela volte, não um plano em
-> curso.
+> **O projeto está no Workers Paid desde 07/11/2026** (`WORKERS_PLANO = "pago"`
+> no `wrangler.toml`, desde a 3.7.0). [`docs/PLANO-PAGO.md`](./docs/PLANO-PAGO.md)
+> guarda o histórico da decisão e o que mudou. Os números desta seção são da
+> era do plano gratuito: ficam como medida de quanto cada visitante custa, não
+> como teto.
 
-**Enquanto isso, o projeto está no plano gratuito.** Isso não é nota de rodapé
-sobre custo — é a restrição de projeto mais forte que existe aqui, e qualquer
-item deste arquivo que a contrarie está errado, não a decisão.
+**O que muda com o pago:** no gratuito, estourar uma cota fazia as coisas
+**pararem**; no pago, elas **continuam e cobram**. A pergunta "quanto isso
+custa de cota?" continua vindo antes de "quanto isso melhora o site?", agora
+em dinheiro: escrita por visitante, repetição automática sem teto e laço no
+cron viram fatura. O mesmo vale para a AWS: cada foto indexada pela
+Rekognition custa, e **o índice de rostos nunca é apagado sozinho** (6.0.0),
+para não pagar duas vezes.
 
-**Na prática:** toda proposta passa por "quanto isso custa de cota?" antes de
-"quanto isso melhora o site?". Um recurso que gasta escrita em KV por visitante
-não é caro — é *inviável*, porque o custo cresce junto com o público contra um
-teto que não se mexe.
+**O que não muda com dinheiro:** 1 escrita por segundo na mesma chave do KV, e
+o teto do R2 que o próprio site se impõe (`R2_LIMITE_GB`).
 
 ### O orçamento, medido
 
@@ -136,7 +138,7 @@ Google, não o nosso: a Drive API recusa o original de um arquivo muito baixado
 redes*, que agora é o arquivo da pasta do Instagram pela Drive API (antes era o
 lh3, que seguia funcionando); o botão "Abrir no Drive" da folha é o escape.
 
-### O que acontece se estourar
+### O que acontece se estourar (no gratuito; no pago, vira cobrança)
 
 Nada de catastrófico, e isso é resultado de trabalho, não sorte:
 
@@ -515,8 +517,6 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
 
 ### Futuro distante
 
-- **Download em ZIP via Worker** — visitante não precisa entender o Drive.
-  Pesado em CPU/banda; só vale se o Drive virar problema.
 - **App nativo** (React Native ou Capacitor) — câmera direta, upload em massa,
   push. Hoje o PWA resolve.
 
@@ -527,11 +527,10 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
 - **Pagar por qualquer serviço da Cloudflare ALÉM do Workers Paid** — Cloudflare
   Images, Stream, plano Pro. Registrado aqui para não ser redescutido a cada
   aperto.
-  > O **Workers Paid** também não está nesta lista, mas **não foi assinado**
-  > (decisão do dono em 18/10/2026: só quando um limite *medido* apertar). Ver
-  > [`docs/PLANO-PAGO.md`](./docs/PLANO-PAGO.md), que traz o que ele compra —
-  > teto de CPU, requisições e escrita em KV sem limite diário — e o que **não**
-  > muda com dinheiro (o limite de 1 escrita/s por chave).
+  > O **Workers Paid** foi assinado em 07/11/2026, quando o limite medido
+  > apertou (pastas grandes do álbum saíam como "Lista parcial"). O R2 também
+  > está em uso, com teto próprio (`R2_LIMITE_GB`). Ver
+  > [`docs/PLANO-PAGO.md`](./docs/PLANO-PAGO.md).
   - **Cloudflare Images** vende transformação de imagem, que este site não faz —
     o Drive já devolve thumbnail no tamanho pedido (`sizedDriveThumb()`), e a
     hospedagem das capas cabe na franquia do R2.
@@ -545,8 +544,9 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
   > de ações do dono.
 - **Avaliações por estrelas** — foi implementado e removido a pedido do dono.
   Não reintroduzir sem necessidade nova.
-- **QR Code** — removido junto com a lib quebrada (e a entrada de CSP do
-  jsDelivr). Sem uso real.
+- **QR Code com biblioteca de terceiro** — removido junto com a lib quebrada
+  (e a entrada de CSP do jsDelivr). O QR voltou sem dependência, gerado pelo
+  próprio site (`src/qr.js`, no menu ⋯ do projeto no painel).
 - **Contagem de fotos** (manual + auto-contagem opcional via Google Drive API)
   — implementada e removida por completo a pedido: as fotos já vêm numeradas, o
   dado era redundante. Não reintroduzir sem necessidade nova.

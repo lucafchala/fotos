@@ -32,6 +32,14 @@ elas seguiam a ordem das pastas do Drive, e o contador outra: "Festa Junina"
 era o 25 de 25 e ainda tinha próximo. Achado do Cowork de 30/11/2026.
 `tests/capitulo-vizinhos.test.js`.
 
+**Por dentro** (depois da publicação, sem número novo, pela regra de
+01/12/2026):
+
+- README, RETOMADA, TODO, PLANO-PAGO, MANUAL, ALBUM e SECURITY em dia com o
+  site de hoje (Workers Paid desde 07/11/2026, R2, busca pelo rosto, álbum).
+  `tests/versao.test.js` reprova o README com versão antiga.
+- Regra de versão nova: o número só sobe quando quem usa nota, e MAIOR é raro.
+
 ## [6.0.7] — 2026-11-30
 
 Correção (custo da AWS): o indexador não paga a mesma coisa duas vezes.

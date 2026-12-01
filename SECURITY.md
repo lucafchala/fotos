@@ -280,6 +280,9 @@ account**, and a single day of real traffic reached that ceiling on its own.
 That is no longer the common case — the Durable Objects free tier allows 100,000
 rows written per day — but the handling stays, because the reason was never the
 quota.
+Since 2026-11-07 the site runs on the Workers Paid plan, where a spent quota is
+billed instead of refused; the handling still covers the other failures above
+(unreachable object, unset binding).
 
 Left unhandled, that exception propagated out of `checkRateLimit()` into the
 top-level `fetch()` catch and became a **500 on `/api/drive-link`** — photo

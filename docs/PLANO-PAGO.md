@@ -4,8 +4,14 @@ Este arquivo tem dois públicos: **você**, para comprar; e **qualquer sessão
 futura**, para terminar o serviço depois de comprado, sem precisar do histórico
 da conversa em que isto foi decidido.
 
-Enquanto o pagamento não acontecer, **nada aqui deve ser aplicado**: o código no
-`main` está correto para o plano gratuito e continua correto.
+> **Estado (01/12/2026): assinado em 07/11/2026.** O `wrangler.toml` usa
+> `WORKERS_PLANO = "pago"` desde a 3.7.0, e os tetos `GALERIA_*_PAGO` valem.
+> Este arquivo fica como histórico da decisão. Do roteiro da seção 5, o lado
+> do `fotos` está feito: a mensagem do healthz (5.3) e os documentos (5.4,
+> revistos em 01/12/2026). Os itens 5.1 e 5.2 são do repositório
+> `status.lucafchala.com` e não foram conferidos daqui. Se um dia o plano
+> voltar ao gratuito, troque `WORKERS_PLANO` para `"gratis"` **antes** de
+> cancelar.
 
 ---
 
