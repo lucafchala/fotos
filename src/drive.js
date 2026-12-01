@@ -289,7 +289,8 @@ const memoria = new Map();
 /** @param {string} id @param {number} maxChamadas @param {string} h */
 const chaveMemoria = (id, maxChamadas, h) => `${id}#${maxChamadas}#${h}`;
 /** @param {string} id @param {number} maxChamadas @param {string} h */
-const chaveCache = (id, maxChamadas, h) => `https://fotos.invalid/__galeria/${id}/m${maxChamadas}/c${h}`;
+// `/o2` (01/12/2026): a ordem por hora da captura; as cópias antigas, na ordem do nome, deixam de valer.
+const chaveCache = (id, maxChamadas, h) => `https://fotos.invalid/__galeria/${id}/m${maxChamadas}/c${h}/o2`;
 
 function cacheStore() {
   // Ausente no vitest e fora do runtime Workers — o cache é best-effort.
@@ -891,7 +892,7 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
   const pareados = pareiaLive(secoes.values());
   total -= pareados;
   videos -= pareados;
-  for (const s of secoes.values()) s.fotos.sort(ordemDaSecao(s.fotos));
+  for (const s of secoes.values()) s.fotos = ordenaSecao(s.fotos);
   // Raiz primeiro, depois as subpastas em ordem natural; seção vazia some (uma
   // pasta só de subpastas não deixa um título solto sem foto embaixo).
   const lista = [...secoes.values()]
@@ -963,22 +964,48 @@ function pareiaLive(secoes) {
 }
 
 /**
- * A ordem de uma seção: a de hoje (nome, natural) quando todas as fotos são do
- * mesmo autor; com autores misturados, pela hora da captura — é o que faz as
- * fotos de câmeras diferentes se intercalarem na ordem em que aconteceram — e
- * as sem hora por último, em ordem natural de nome.
+ * A ordem de uma seção (01/12/2026, pedido do dono): pela hora da captura,
+ * sempre, com um autor ou vários. Assim as fotos de câmeras diferentes se
+ * intercalam na ordem em que aconteceram.
+ * Quem não tem hora (o vídeo: o Drive não dá a hora de gravação; a foto sem
+ * EXIF) pega a hora do arquivo anterior do MESMO autor pela ordem do nome, ou
+ * a do seguinte, quando é o primeiro. É o que põe o IMG_1234.MOV logo depois
+ * do IMG_1233.JPG. Sem hora nenhuma no autor, a ordem do nome, no fim.
+ * Empate: a ordem do nome.
  * @param {FotoDrive[]} fotos
- * @returns {(a: FotoDrive, b: FotoDrive) => number}
+ * @returns {FotoDrive[]}
  */
-function ordemDaSecao(fotos) {
-  const misturada = fotos.some(f => (f[5] || 0) !== (fotos[0][5] || 0));
-  if (!misturada) return (a, b) => ordemNatural(a[3], b[3]);
-  return (a, b) => {
-    const ha = a[6] || 0, hb = b[6] || 0;
+export function ordenaSecao(fotos) {
+  const porNome = [...fotos].sort((a, b) => ordemNatural(a[3], b[3]));
+  /** @type {Map<FotoDrive, number>} */
+  const hora = new Map();
+  /** @type {Map<number, FotoDrive[]>} */
+  const porAutor = new Map();
+  for (const f of porNome) {
+    const a = f[5] || 0;
+    if (!porAutor.has(a)) porAutor.set(a, []);
+    /** @type {FotoDrive[]} */ (porAutor.get(a)).push(f);
+  }
+  for (const lista of porAutor.values()) {
+    let ultima = 0;
+    const semHoraAntes = [];
+    for (const f of lista) {
+      const h = f[6] || 0;
+      if (h) {
+        if (!ultima) for (const g of semHoraAntes) hora.set(g, h);
+        ultima = h;
+        hora.set(f, h);
+      } else if (ultima) hora.set(f, ultima);
+      else semHoraAntes.push(f);
+    }
+  }
+  const pos = new Map(porNome.map((f, i) => [f, i]));
+  return porNome.sort((a, b) => {
+    const ha = hora.get(a) || 0, hb = hora.get(b) || 0;
     if (ha && hb && ha !== hb) return ha - hb;
     if (!ha !== !hb) return ha ? -1 : 1;
-    return ordemNatural(a[3], b[3]);
-  };
+    return /** @type {number} */ (pos.get(a)) - /** @type {number} */ (pos.get(b));
+  });
 }
 
 /**
