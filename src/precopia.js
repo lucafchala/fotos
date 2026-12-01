@@ -33,6 +33,7 @@ import { opcoesDaLista } from './sumiram.js';
 import { R2_ORIGINAL_MAX } from './foto-rota.js';
 import { GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO, PRAZO_COPIA_ORIGINAL_MS } from './config.js';
 import { usoAtualizado, gravaUsoDoR2, limiteDoR2 } from './r2-limite.js';
+import { albumLancado } from './utils.js';
 
 export const PRECOPIA_POR_VEZ = 30;
 export const PRECOPIA_PARALELO = 4;
@@ -251,6 +252,11 @@ export async function precopiaAlbuns(env, eventos, op = {}) {
   for (const slug of slugsDaPrecopia(env)) {
     const evento = eventos.find(e => e && e.slug === slug);
     if (!evento || !evento.driveUrl) continue;
+    // Lançado, a pré-cópia para (01/12/2026): o seguro era para o pico do
+    // lançamento, e copiar de novo o que a varredura apagou por falta de uso
+    // seria gastar em laço. Daqui em diante, o original vai ao R2 no primeiro
+    // download, como em todo projeto.
+    if (albumLancado(evento)) { await marcaLancamento(env, slug, agora); continue; }
     const chave = `precopia:${slug}`;
     /** @type {any} */
     let estado;
@@ -285,4 +291,114 @@ export async function andamentoDaPrecopia(env) {
     } catch { /* estado ilegível: conta como não começado */ }
   }
   return fora;
+}
+
+/**
+ * Grava, uma vez, o instante em que o cron viu o álbum lançado (KV
+ * `r2:lancado:<slug>`). É dele que conta a validade dos originais pré-copiados.
+ * @param {any} env @param {string} slug @param {number} agora
+ * @returns {Promise<number>} o instante gravado (o de antes, se já havia)
+ */
+async function marcaLancamento(env, slug, agora) {
+  const chave = `r2:lancado:${slug}`;
+  const antes = Number(await env.FOTOS.get(chave));
+  if (Number.isFinite(antes) && antes > 0) return antes;
+  await env.FOTOS.put(chave, String(agora));
+  return agora;
+}
+
+/**
+ * De quando conta a validade dos originais no R2 (foto-rota.js, varreR2):
+ * `null` enquanto algum álbum de R2_PRECOPIA_SLUGS não foi lançado (nenhum
+ * original expira); senão, o último lançamento entre eles; 0 sem álbum
+ * pré-copiado (conta só a idade da cópia).
+ * @param {any} env @param {any[]} eventos @param {number} [agora]
+ * @returns {Promise<number | null>}
+ */
+export async function marcoDosOriginais(env, eventos, agora = Date.now()) {
+  if (!env || !env.FOTOS) return null;
+  let marco = 0;
+  for (const slug of slugsDaPrecopia(env)) {
+    const evento = (eventos || []).find(e => e && e.slug === slug);
+    if (!evento) continue;
+    if (!albumLancado(evento)) return null;
+    marco = Math.max(marco, await marcaLancamento(env, slug, agora));
+  }
+  return marco;
+}
+
+// ---- Faxina única (pedido do dono em 01/12/2026) ----
+// "Apague tudo menos o álbum, como se tivesse vencido": uma vez só, o cron tira
+// do R2 as miniaturas e os originais que NÃO são de um álbum pré-copiado. O
+// resto do site volta ao R2 sozinho, na primeira vez que alguém pedir.
+// Falha fechada: se a lista do álbum não abrir inteira (erro do Drive, ou
+// bem menos arquivos do que a pré-copia contou no R2), nada é apagado nesta
+// execução.
+export const FAXINA_CHAVE = 'r2:faxina:2026-12-01';
+const FAXINA_PAGINAS = 20;
+
+/**
+ * Os ids de todos os arquivos dos álbuns pré-copiados (com os ocultos: não é
+ * a faxina que decide sobre eles). `null` se alguma pasta não abriu.
+ * @param {any} env @param {any[]} eventos
+ * @returns {Promise<Set<string> | null>}
+ */
+async function idsDosAlbuns(env, eventos) {
+  const ids = new Set();
+  for (const slug of slugsDaPrecopia(env)) {
+    const evento = (eventos || []).find(e => e && e.slug === slug);
+    if (!evento || !evento.driveUrl) continue;
+    try {
+      for (const fonte of await fontesDoAlbum(env, evento)) {
+        for (const a of arquivosDaListagem(await fonte.lista(), new Set())) ids.add(a.id);
+      }
+    } catch (e) {
+      console.error(`faxina: ${slug} não abriu inteiro, nada apagado`, e instanceof Error ? e.message : e);
+      return null;
+    }
+  }
+  return ids;
+}
+
+/**
+ * Uma execução da faxina única. Anda por páginas (estado no KV) e, quando
+ * termina as duas pastas do bucket (`w/` e `o/`), grava FAXINA_CHAVE e nunca
+ * mais roda.
+ * @param {any} env @param {any[]} eventos
+ * @returns {Promise<{ apagadas: number, feita: boolean } | null>}
+ */
+export async function faxinaUnica(env, eventos) {
+  if (!env || !env.FOTOS_R2 || !env.FOTOS) return null;
+  /** @type {any} */
+  let estado;
+  try { estado = JSON.parse((await env.FOTOS.get(FAXINA_CHAVE)) || 'null'); } catch { estado = null; }
+  if (estado && estado.feita) return null;
+  estado = estado && (estado.fase === 'w/' || estado.fase === 'o/') ? estado : { fase: 'w/', cursor: '', apagadas: 0 };
+  const ids = await idsDosAlbuns(env, eventos);
+  if (!ids) return null;
+  // A pré-cópia contou quantos originais do álbum estão no R2; uma lista com
+  // bem menos que isso está incompleta.
+  let noR2 = 0;
+  for (const slug of slugsDaPrecopia(env)) {
+    try { noR2 = Math.max(noR2, Number((JSON.parse((await env.FOTOS.get(`precopia:${slug}`)) || 'null') || {}).noR2) || 0); } catch { /* sem estado */ }
+  }
+  if (ids.size < noR2 * 0.9) {
+    console.error(`faxina: a lista do álbum veio com ${ids.size} arquivos, a pré-cópia contou ${noR2}; nada apagado`);
+    return null;
+  }
+  let apagadas = 0;
+  for (let p = 0; p < FAXINA_PAGINAS; p++) {
+    /** @type {any} */
+    const pagina = await env.FOTOS_R2.list({ prefix: estado.fase, limit: 1000, ...(estado.cursor ? { cursor: estado.cursor } : {}) });
+    const fora = (pagina.objects || []).map((/** @type {any} */ o) => o.key).filter((/** @type {string} */ k) => !ids.has(k.slice(2).split('/')[0]));
+    if (fora.length) { await env.FOTOS_R2.delete(fora); apagadas += fora.length; }
+    if (pagina.truncated) { estado.cursor = pagina.cursor; continue; }
+    if (estado.fase === 'w/') { estado.fase = 'o/'; estado.cursor = ''; continue; }
+    estado.feita = true;
+    break;
+  }
+  estado.apagadas = (Number(estado.apagadas) || 0) + apagadas;
+  await env.FOTOS.put(FAXINA_CHAVE, JSON.stringify(estado));
+  console.log(`faxina do R2: ${apagadas} apagados nesta execução (${estado.apagadas} no total)${estado.feita ? ', terminou' : ''}`);
+  return { apagadas, feita: !!estado.feita };
 }
