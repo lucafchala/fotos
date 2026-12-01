@@ -542,7 +542,7 @@ describe('ocultasPendentes (campo antigo): validação e restore de backup antig
     const gravado = JSON.parse(env.FOTOS._store.get('events')).find(e => e.slug === 'novo-album');
     expect(gravado.fotosOcultas).toEqual([FOTO_A]);
     expect(gravado.ocultasPendentes.map(p => p.id)).toEqual([FOTO_A]);
-    expect(JSON.stringify(gravado)).not.toMatch(/<script>|<img|"><x>/);
+    expect(JSON.stringify(gravado)).not.toMatch(/<script>|<img|"><x>/i);
   });
 
   it('restore: ocultasPendentes sem fotosOcultas no mesmo evento é descartada', async () => {

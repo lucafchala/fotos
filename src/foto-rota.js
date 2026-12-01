@@ -28,6 +28,7 @@
 // assinatura, só larguras de uma lista fechada (cache finito por foto) e só
 // imagem como resposta.
 import { r2TemEspaco } from './r2-limite.js';
+import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS } from './config.js';
 import { idDriveValido } from './drive.js';
 import { assinaCurta, confereCurta } from './security.js';
 
@@ -246,7 +247,7 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
   const origem = `https://lh3.googleusercontent.com/d/${alvo.id}=w${alvo.w}${alvo.jpeg ? '' : '-rw'}`;
   let r;
   try {
-    r = await f(origem, guarda ? { cf: { cacheEverything: true, cacheTtl: FOTO_CACHE_S } } : {});
+    r = await f(origem, { signal: AbortSignal.timeout(PRAZO_FOTO_GOOGLE_MS), ...(guarda ? { cf: { cacheEverything: true, cacheTtl: FOTO_CACHE_S } } : {}) });
   } catch {
     return new Response('Foto indisponível agora.', { status: 502, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
@@ -455,7 +456,7 @@ export async function copiaOriginalParaR2(env, id, url, headers, tamanho, tipo, 
   // O teto do bucket (src/r2-limite.js): cheio, o original segue no Google.
   if (!(await r2TemEspaco(env, tamanho))) return false;
   try {
-    const r = await f(url, { headers });
+    const r = await f(url, { headers, signal: AbortSignal.timeout(PRAZO_COPIA_ORIGINAL_MS) });
     if (!r.ok || !r.body) return false;
     await env.FOTOS_R2.put(`o/${id}`, r.body, { httpMetadata: { contentType: tipo } });
     return true;
@@ -475,15 +476,16 @@ export async function copiaOriginalParaR2(env, id, url, headers, tamanho, tipo, 
  * cópia não pode passar calada).
  * @param {{ FOTOS_R2?: any }} env
  * @param {Iterable<string>} ids
+ * @param {{ originais?: boolean }} [opts] `originais: false` poupa o `o/<id>`
  * @returns {Promise<number>} quantos objetos foram apagados
  */
-export async function apagaCopiasDaFoto(env, ids) {
+export async function apagaCopiasDaFoto(env, ids, { originais = true } = {}) {
   if (!env || !env.FOTOS_R2) return 0;
   const lista = [...new Set(ids)].filter(id => typeof id === 'string' && idDriveValido(id));
   let apagados = 0;
   for (const id of lista) {
     /** @type {string[]} */
-    const chaves = [`o/${id}`];
+    const chaves = originais ? [`o/${id}`] : [];
     /** @type {string | undefined} */
     let cursor;
     do {
@@ -496,4 +498,16 @@ export async function apagaCopiasDaFoto(env, ids) {
     apagados += chaves.length;
   }
   return apagados;
+}
+
+/**
+ * Só as miniaturas (`w/<id>/…`): a foto saiu do álbum (apagada ou movida no
+ * Drive) e a rota /f/ não a serve mais; o original (`o/<id>`) NÃO é tocado.
+ * Mesmas regras de `apagaCopiasDaFoto` (lança se o R2 recusar).
+ * @param {{ FOTOS_R2?: any }} env
+ * @param {Iterable<string>} ids
+ * @returns {Promise<number>}
+ */
+export function apagaMiniaturasDaFoto(env, ids) {
+  return apagaCopiasDaFoto(env, ids, { originais: false });
 }

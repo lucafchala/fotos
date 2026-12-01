@@ -534,6 +534,11 @@ export const SCRIPT_ENVIO = `(function () {
   var slug = d.getAttribute('data-slug') || '';
   var pastas = null;
   var carregando = false;
+  // Lista vazia não é falha (o servidor responde 503 quando o Drive falha): os
+  // créditos marcam uma pasta de envio, mas nenhuma está dentro de um evento.
+  // Aí o botão volta a ser o que é sem JS: o link para a pasta do álbum.
+  var vazia = false;
+  var raiz = d.querySelector('.al-env-raiz');
   function limpa() { while (lista.firstChild) lista.removeChild(lista.firstChild); }
   function opcao(el, texto, sub) {
     el.className = 'al-env-op';
@@ -564,6 +569,7 @@ export const SCRIPT_ENVIO = `(function () {
   function eventos() {
     limpa();
     voltar.hidden = true;
+    if (raiz) raiz.hidden = false;
     msg.textContent = '';
     tit.textContent = 'Para qual evento?';
     var pos = {};
@@ -590,10 +596,22 @@ export const SCRIPT_ENVIO = `(function () {
     var primeiro = lista.querySelector('a');
     if (primeiro) primeiro.focus();
   }
+  function pastaDoAlbum(sub) {
+    if (raiz) raiz.hidden = true;
+    link('Abrir a pasta do álbum', a.href, sub);
+  }
+  function semPastas() {
+    limpa();
+    voltar.hidden = true;
+    tit.textContent = 'Mandar suas fotos';
+    msg.textContent = '';
+    pastaDoAlbum('As fotos vão para a pasta do álbum no Google Drive');
+  }
   function falhou() {
     limpa();
     tit.textContent = 'Mandar suas fotos';
-    msg.textContent = 'Não consegui carregar a lista de eventos agora.';
+    msg.textContent = 'Não consegui carregar a lista de eventos agora. Dá para mandar direto pela pasta do álbum.';
+    pastaDoAlbum('');
     botao('Tentar de novo', '', function () {
       limpa();
       msg.textContent = 'Carregando os eventos…';
@@ -611,14 +629,15 @@ export const SCRIPT_ENVIO = `(function () {
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (j) {
         carregando = false;
-        if (!j || !Array.isArray(j.pastas) || !j.pastas.length) { errou = true; if (d.open) falhou(); return; }
+        if (!j || !Array.isArray(j.pastas)) { errou = true; if (d.open) falhou(); return; }
+        if (!j.pastas.length) { vazia = true; if (d.open) semPastas(); return; }
         pastas = j.pastas;
         if (d.open) eventos();
       })
       .catch(function () { carregando = false; errou = true; if (d.open) falhou(); });
   }
   a.addEventListener('click', function (e) {
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || vazia) return;
     e.preventDefault();
     d.showModal();
     if (pastas) { eventos(); return; }

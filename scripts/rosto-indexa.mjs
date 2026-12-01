@@ -9,9 +9,10 @@
 //      lista de fotos do JSON `g-dados` — a mesma lista que o visitante vê,
 //      já sem as fotos ocultas e sem vídeo;
 //   2. cria a coleção `fotos-<slug>` na Rekognition, se faltar;
-//   3. indexa as fotos novas (miniatura de 2400 px, até 100 rostos, filtro de
-//      qualidade LOW para não perder rosto pequeno de foto de grupo) e apaga do índice os
-//      rostos das fotos que saíram do álbum.
+//   3. indexa as fotos novas (miniatura de 2400 px, até 100 rostos, sem filtro
+//      de qualidade para não perder rosto pequeno de foto de grupo) e apaga do
+//      índice os rostos das fotos OCULTAS no painel e das que estão fora do
+//      álbum há ROSTO_AUSENTE_DIAS.
 //
 // O ESTADO (quais fotos já foram vistas, inclusive as sem rosto, que a
 // Rekognition não guarda) mora no SITE desde a v3.8.8: GET e POST
@@ -38,6 +39,24 @@
 // apagava do índice os rostos do evento (ou do álbum todo), e a execução
 // seguinte pagava para indexar tudo de novo.
 //
+// O ÍNDICE NUNCA É APAGADO SOZINHO (v6.0.0, regra do dono de 30/11/2026: "nunca
+// pode ocorrer de refazer a indexação porque apagou sozinho"). Este script:
+//   - NÃO tem caminho que apague o índice inteiro. Antes da 6.0.0 apagava tudo e
+//     indexava de novo quando o filtro de qualidade mudava ou quando o dono
+//     desfazia uma saída da busca (cerca de 17 dias de busca vazia no álbum de
+//     5.013 fotos, e cada foto paga de novo);
+//   - reconhece a foto pelo ID do Drive, não pelo capítulo: pasta de capítulo
+//     renomeada ou foto movida de evento não apaga nem indexa nada de novo (o
+//     site corrige o capítulo nos resultados: `movidas`);
+//   - foto que só SUMIU da lista (apagada, movida para fora, pasta sem acesso,
+//     falha do Drive que veio como lista "inteira") guarda rostos e descrição
+//     por ROSTO_AUSENTE_DIAS e sai das buscas pelo site (`ausentes`); se
+//     voltar nesse prazo, nada é pago de novo. Só a foto OCULTA no painel (ação
+//     do dono, que a Política promete tirar do índice) sai na hora;
+//   - muitas fotos sumindo de uma vez (ROSTO_AUSENTES_AVISO) viram aviso no
+//     painel, para o dono conferir a pasta dentro do prazo.
+// tests/rosto-indice-nunca-apaga.test.js prova cada um destes pontos.
+//
 // Variáveis: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION (padrão
 // sa-east-1), ROSTO_SLUGS (os slugs dos álbuns, separados por vírgula),
 // ROSTO_SITE (padrão https://fotos.lucafchala.com), ROSTO_INDEXADOR_TOKEN (lê
@@ -51,13 +70,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { rekognition, base64, ErroAws } from '../src/aws.js';
 import { colecoes, idExterno, lerIdExterno, MARCA_SAIU, limpaRostosDeQuemSaiu } from '../src/rosto.js';
-import { ROSTO_REGIAO_PADRAO, BUSCA_LOTE_MAX, ROSTO_FOTOS_POR_DIA, AQUECE_LARGURAS, AQUECE_FOTOS_POR_EXECUCAO } from '../src/config.js';
+import { ROSTO_REGIAO_PADRAO, BUSCA_LOTE_MAX, ROSTO_FOTOS_POR_DIA, AQUECE_LARGURAS, AQUECE_FOTOS_POR_EXECUCAO, ROSTO_AUSENTE_DIAS, ROSTO_AUSENTES_AVISO } from '../src/config.js';
 import { ASSINATURA_CURTA_LEN } from '../src/security.js';
 
 // Filtro de qualidade do IndexFaces. NONE (v3.7.3): todo rosto que a Amazon
 // detecta entra, até o pequeno, de lado, tremido ou no escuro — melhor um
 // rosto ruim no índice que uma foto da pessoa que a busca não acha. Trocar
-// este valor reindexa os rostos uma vez (ver `#qualidade` no estado).
+// este valor vale só para as fotos que entrarem depois: desde a 6.0.0 nada é
+// apagado para indexar de novo (o estado ainda guarda `qualidade`, por
+// compatibilidade, mas ninguém a usa para apagar).
 const QUALIDADE = 'NONE';
 import { descreveFoto } from '../src/busca.js';
 
@@ -243,14 +264,29 @@ async function enviaBusca(site, slug, itens, remover) {
 // O estado: no site (com o token) ou num arquivo local (sem ele)
 // ---------------------------------------------------------------------------
 /**
- * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, geracaoPedida: number, rosto: boolean }} Estado
- *   `geracao` e `limpar` são guardados; `geracaoPedida` e `rosto` só
- *   vêm do site (quantas vezes o dono pediu para refazer o índice, e se a busca
- *   pelo rosto está ligada no painel) e não são gravados de volta.
+ * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, ausentes: Map<string, string>, movidas: Set<string>, geracaoPedida: number, rosto: boolean, ocultas: Set<string> }} Estado
+ *   `geracao` e `limpar` são guardados; `geracaoPedida`, `rosto` e `ocultas`
+ *   só vêm do site (o pedido antigo de refazer o índice, que desde a 6.0.0
+ *   nada usa; se a busca pelo rosto está ligada no painel; as fotos ocultas no
+ *   painel) e não são gravados de volta. `ausentes`: ID do Drive → o dia
+ *   (AAAA-MM-DD, UTC) em que a foto sumiu do álbum; `movidas`: a chave de hoje
+ *   (`capítulo:id`) das fotos indexadas noutro capítulo (v6.0.0).
  */
 
+/** @param {Map<string, string>} m */
+const listaDeAusentes = m => [...m].map(([id, dia]) => `${id}@${dia}`).sort();
+
 /** @param {Estado} e */
-const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras });
+const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras, ausentes: listaDeAusentes(e.ausentes), movidas: [...e.movidas].sort() });
+
+/**
+ * Dias inteiros entre duas datas AAAA-MM-DD (0 se alguma for inválida).
+ * @param {string} de @param {string} ate
+ */
+export function diasEntre(de, ate) {
+  const a = Date.parse(`${de}T00:00:00Z`), b = Date.parse(`${ate}T00:00:00Z`);
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.floor((b - a) / 86_400_000) : 0;
+}
 
 /**
  * Onde o estado de um álbum é lido e gravado. Grava só quando mudou (uma
@@ -278,7 +314,7 @@ function guardaDoEstado(o) {
         // O formato do arquivo é o de sempre: `<slug>`, `<slug>#busca`, `<slug>#qualidade`.
         // À mão não há painel a consultar: a busca vale como ligada e ninguém pediu para refazer.
         const extra = a[`${o.slug}#rosto`] && typeof a[`${o.slug}#rosto`] === 'object' ? a[`${o.slug}#rosto`] : {};
-        bruto = { vistas: a[o.slug], descritas: a[`${o.slug}#busca`], qualidade: a[`${o.slug}#qualidade`], geracao: extra.geracao, limpar: extra.limpar, dia: extra.dia, noDia: extra.noDia, quentes: extra.quentes, quentesLarguras: extra.quentesLarguras, geracaoPedida: extra.geracao, rosto: true };
+        bruto = { vistas: a[o.slug], descritas: a[`${o.slug}#busca`], qualidade: a[`${o.slug}#qualidade`], geracao: extra.geracao, limpar: extra.limpar, dia: extra.dia, noDia: extra.noDia, quentes: extra.quentes, quentesLarguras: extra.quentesLarguras, ausentes: extra.ausentes, movidas: extra.movidas, geracaoPedida: extra.geracao, rosto: true };
       }
       const lista = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : []);
       /** @type {Estado} */
@@ -291,6 +327,10 @@ function guardaDoEstado(o) {
         geracaoPedida: numero(bruto && bruto.geracaoPedida),
         // Só um `false` dito pelo site desliga: site antigo (sem o campo) segue indexando.
         rosto: !(bruto && bruto.rosto === false),
+        ausentes: new Map(lista(bruto && bruto.ausentes).map(x => x.split('@')).filter(p => p.length === 2 && ID_RE.test(p[0]) && /^\d{4}-\d{2}-\d{2}$/.test(p[1])).map(([id, dia]) => [id, dia])),
+        movidas: new Set(lista(bruto && bruto.movidas)),
+        // Site antigo (sem o campo) ou execução à mão: nenhuma foto sai na hora.
+        ocultas: new Set(lista(bruto && bruto.ocultas)),
       };
       gravado = textoDoEstado(estado);
       return estado;
@@ -303,11 +343,11 @@ function guardaDoEstado(o) {
         const r = await fetch(`${o.site}/api/busca/estado`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'X-Rosto-Indexador': o.token },
-          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras }),
+          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas] }),
         });
         if (!r.ok) throw new ErroDoIndexador(`gravação do estado HTTP ${r.status}`);
       } else {
-        const a = { ...(doArquivo || {}), [o.slug]: [...estado.vistas], [`${o.slug}#busca`]: [...estado.descritas], [`${o.slug}#qualidade`]: estado.qualidade, [`${o.slug}#rosto`]: { geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras } };
+        const a = { ...(doArquivo || {}), [o.slug]: [...estado.vistas], [`${o.slug}#busca`]: [...estado.descritas], [`${o.slug}#qualidade`]: estado.qualidade, [`${o.slug}#rosto`]: { geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas] } };
         doArquivo = a;
         await writeFile(o.arquivo, JSON.stringify(a));
       }
@@ -435,33 +475,15 @@ export async function principal() {
       }
     }
     /** @type {Map<string, string[]>} */
-    let indexados = comRosto ? await rostosIndexados(cred, col) : new Map();
+    const indexados = comRosto ? await rostosIndexados(cred, col) : new Map();
     // As marcas de quem saiu da busca (src/rosto.js) moram no mesmo índice e
-    // NUNCA são apagadas aqui: nem ao refazer o índice, nem como "foto que
-    // saiu do álbum". Só o dono as tira (desfazer, no painel).
+    // NUNCA são apagadas aqui. Só o dono as tira (desfazer, no painel).
     indexados.delete(MARCA_SAIU);
-    // Refazer o índice: apaga os rostos uma vez e indexa de novo, só a parte
-    // do rosto — texto, coisas e moderação já lidos não são lidos outra vez.
-    // Dois motivos:
-    //  - o filtro de qualidade mudou (v3.7.3: LOW → NONE, "pegar todos os
-    //    rostos, mesmo na dúvida");
-    //  - o dono desfez uma saída da busca (v3.8.9): os rostos que ela apagou só
-    //    voltam indexando de novo, porque o site não guarda quais eram.
-    // A marca é gravada logo depois de apagar: se a execução parar no meio, a
-    // próxima continua sem apagar de novo.
-    // Só com a marca GUARDADA e diferente (v3.8.8). Estado sem marca (perdido,
-    // ou vindo do banco) adota o filtro e o pedido de hoje e não apaga nada:
-    // perder o estado não pode custar o índice inteiro.
+    // O índice NUNCA é apagado de uma vez (v6.0.0; ver o topo). Antes da 6.0.0,
+    // aqui morava o "refazer o índice": filtro de qualidade novo ou saída
+    // desfeita no painel apagavam TODOS os rostos para indexar de novo. As
+    // duas marcas seguem gravadas, por compatibilidade, e nada as usa.
     if (comRosto) {
-      const filtroNovo = !!estado.qualidade && estado.qualidade !== QUALIDADE;
-      const refazer = estado.geracaoPedida > estado.geracao;
-      if (filtroNovo || refazer) {
-        const ids = [...indexados.values()].flat();
-        for (let i = 0; i < ids.length; i += 4096) await aws(cred, 'DeleteFaces', { CollectionId: col, FaceIds: ids.slice(i, i + 4096) });
-        if (ids.length) console.log(`${album}: ${filtroNovo ? 'filtro de qualidade novo' : 'pedido do painel para refazer o índice'}: ${ids.length} rostos apagados para indexar de novo.`);
-        indexados = new Map();
-        estado.vistas = new Set();
-      }
       estado.qualidade = QUALIDADE;
       estado.geracao = Math.max(estado.geracao, estado.geracaoPedida);
       await guarda.grava(estado);
@@ -469,35 +491,80 @@ export async function principal() {
     const vistas = estado.vistas;
     for (const k of indexados.keys()) vistas.add(k);
     const descritas = estado.descritas;
+    const idsNoAlbum = new Set(fotos.values());
+    // A foto é a do Drive (o ID), não a chave `capítulo:id`: o capítulo vem do
+    // nome da pasta e muda quando o dono a renomeia. As chaves com que cada
+    // foto foi processada (as dos rostos no índice e as de `vistas`):
+    /** @type {Map<string, string[]>} */
+    const chavesPorId = new Map();
+    for (const k of vistas) {
+      const x = lerIdExterno(k);
+      if (x) chavesPorId.set(x.id, [...(chavesPorId.get(x.id) || []), k]);
+    }
+    const hojeUtc = new Date().toISOString().slice(0, 10);
 
-    // Saíram do álbum (ocultas, apagadas, movidas de capítulo): apaga os rostos.
-    // Só com o álbum lido INTEIRO (ver o topo).
-    if (!comRosto) {
-      // nada a apagar: o índice não é deste script enquanto a busca está desligada
-    } else if (completo) {
-      const apagar = [...indexados].filter(([k]) => !fotos.has(k) && lerIdExterno(k)).flatMap(([, ids]) => ids);
-      for (let i = 0; i < apagar.length; i += 4096) await aws(cred, 'DeleteFaces', { CollectionId: col, FaceIds: apagar.slice(i, i + 4096) });
-      if (apagar.length) console.log(`${album}: ${apagar.length} rostos apagados (fotos que saíram do álbum).`);
-    } else {
-      console.log(`${album}: leitura incompleta do álbum; nada é apagado nesta execução.`);
+    // Quem sai do índice nesta execução: a foto OCULTA no painel (na hora: é
+    // o que a Política promete) e a que está fora do álbum há
+    // ROSTO_AUSENTE_DIAS. Foto que só sumiu da lista entra em `ausentes` e
+    // guarda rostos e descrição; o site já a tira das buscas.
+    /** @type {Set<string>} */
+    const saem = new Set();
+    let sumiramAgora = 0;
+    const processadas = new Set([...chavesPorId.keys(), ...descritas]);
+    for (const id of processadas) {
+      if (idsNoAlbum.has(id)) continue;
+      if (estado.ocultas.has(id)) { saem.add(id); continue; }
+      // "Saiu do álbum" só com o álbum lido INTEIRO (ver o topo).
+      if (!completo) continue;
+      const desde = estado.ausentes.get(id);
+      if (!desde) { estado.ausentes.set(id, hojeUtc); sumiramAgora++; } else if (diasEntre(desde, hojeUtc) >= ROSTO_AUSENTE_DIAS) saem.add(id);
+    }
+    // Voltou ao álbum (ou já saiu do índice): deixa de ser ausente.
+    for (const id of [...estado.ausentes.keys()]) if (idsNoAlbum.has(id) || saem.has(id) || !processadas.has(id)) estado.ausentes.delete(id);
+    // Mudou de capítulo: nada é apagado nem indexado de novo; o site troca o
+    // capítulo nos resultados. Só com o álbum inteiro (senão a lista sairia curta).
+    const movidasAntes = [...estado.movidas].sort().join('\n');
+    if (completo) {
+      estado.movidas = new Set();
+      for (const [k, id] of fotos) {
+        const chaves = chavesPorId.get(id);
+        if (chaves && !chaves.includes(k)) estado.movidas.add(k);
+      }
+    }
+    if (sumiramAgora) console.log(`${album}: ${sumiramAgora} fotos sumiram do álbum; rostos e descrição ficam guardados por ${ROSTO_AUSENTE_DIAS} dias (se voltarem, nada é refeito).`);
+    if (estado.movidas.size && [...estado.movidas].sort().join('\n') !== movidasAntes) console.log(`${album}: ${estado.movidas.size} fotos estão noutro capítulo (pasta renomeada ou foto movida); nada é apagado nem indexado de novo.`);
+    /** @type {{ tipo: string, mensagem: string, vezes: number }[]} */
+    const avisos = [];
+    if (sumiramAgora >= ROSTO_AUSENTES_AVISO) {
+      avisos.push({ tipo: 'fotos sumiram do álbum', vezes: sumiramAgora, mensagem: `${sumiramAgora} fotos sumiram do álbum de uma vez. Os rostos e a descrição delas ficam guardados por ${ROSTO_AUSENTE_DIAS} dias e elas já não aparecem nas buscas. Confira se a pasta (ou a subpasta de um autor) perdeu o compartilhamento ou foi movida: se as fotos voltarem nesse prazo, nada é indexado de novo.` });
     }
 
-    const idsNoAlbum = new Set(fotos.values());
+    if (comRosto && saem.size) {
+      const apagar = [...indexados].filter(([k]) => { const x = lerIdExterno(k); return !!x && saem.has(x.id); }).flatMap(([, ids]) => ids);
+      for (let i = 0; i < apagar.length; i += 4096) await aws(cred, 'DeleteFaces', { CollectionId: col, FaceIds: apagar.slice(i, i + 4096) });
+      if (apagar.length) console.log(`${album}: ${apagar.length} rostos apagados (fotos ocultas no painel, ou fora do álbum há ${ROSTO_AUSENTE_DIAS} dias).`);
+    }
+    if (!completo) console.log(`${album}: leitura incompleta do álbum; nenhuma foto é dada como fora do álbum nesta execução.`);
+    // Quem saiu do índice é esquecido: se voltar (o dono desfez o "ocultar"), é foto nova.
+    for (const id of saem) for (const k of chavesPorId.get(id) || []) vistas.delete(k);
+    /** @type {Set<string>} os IDs já processados que continuam no álbum */
+    const idsVistos = new Set([...chavesPorId.keys()].filter(id => !saem.has(id)));
+
     // Uma foto entra se falta o rosto OU (com a busca ligada) a descrição.
-    const faltaRosto = (/** @type {string} */ k) => comRosto && !vistas.has(k);
+    const faltaRosto = (/** @type {string} */ id) => comRosto && !idsVistos.has(id);
     // O teto do dia (ROSTO_FOTOS_POR_DIA): o que esta execução ainda pode
     // processar hoje (UTC). A conta é gravada com o progresso.
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeUtc;
     const jaHoje = estado.dia === hoje ? estado.noDia : 0;
     const restaHoje = Math.max(0, maxDia - jaHoje);
-    const pendentes = [...fotos].filter(([k, id]) => faltaRosto(k) || (descrever && !descritas.has(id)));
+    const pendentes = [...fotos].filter(([, id]) => faltaRosto(id) || (descrever && !descritas.has(id)));
     const novas = pendentes.slice(0, Math.min(maxNovas, restaHoje));
     if (pendentes.length > novas.length && restaHoje < maxNovas) console.log(`${album}: teto do dia (${maxDia} fotos): ${pendentes.length - novas.length} ficam para depois.`);
     // Só quem vai processar algo mexe na conta: execução sem foto nova não grava nada.
     if (novas.length) { estado.dia = hoje; estado.noDia = jaHoje; }
     // Vai indexar rostos: a limpeza dos de quem saiu da busca (no fim) fica
     // DEVIDA desde já, e gravada — se a execução cair no meio, a próxima limpa.
-    if (novas.some(([k]) => faltaRosto(k)) && !estado.limpar) { estado.limpar = true; await guarda.grava(estado); }
+    if (novas.some(([, id]) => faltaRosto(id)) && !estado.limpar) { estado.limpar = true; await guarda.grava(estado); }
     let rostos = 0;
     /** @type {Map<string, number>} as falhas, por tipo (nunca por foto) */
     const falhas = new Map();
@@ -510,16 +577,22 @@ export async function principal() {
     let parou = false;
     /** @param {string} k @param {string} id */
     const processa = async (k, id) => {
+      /** @type {Promise<any> | null} */
+      let indexa = null;
       try {
         const bytes = await miniatura(id);
         const imagem = { Bytes: base64(bytes) };
-        const [res, texto, rotulos, moderacao] = await Promise.all([
-          !faltaRosto(k) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] }),
+        // A foto fica "vista" assim que o IndexFaces responde, mesmo que uma
+        // leitura da descrição falhe depois: senão a próxima execução pagava
+        // o IndexFaces de novo (a foto sem rosto não aparece no ListFaces).
+        indexa = !faltaRosto(id) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] })
+          .then(/** @param {any} r */ r => { rostos += (r && r.FaceRecords || []).length; vistas.add(k); return r; });
+        const [, texto, rotulos, moderacao] = await Promise.all([
+          indexa,
           descrever && leituras.has('texto') && !descritas.has(id) ? aws(cred, 'DetectText', { Image: imagem }) : null,
           descrever && leituras.has('coisas') && !descritas.has(id) ? aws(cred, 'DetectLabels', { Image: imagem, MaxLabels: 30, MinConfidence: 70 }) : null,
           descrever && leituras.has('moderacao') && !descritas.has(id) ? aws(cred, 'DetectModerationLabels', { Image: imagem, MinConfidence: 70 }) : null,
         ]);
-        if (res) { rostos += (res.FaceRecords || []).length; vistas.add(k); }
         if (texto || rotulos || moderacao) {
           const d = descreveFoto({ texto, rotulos, moderacao });
           const i = info.get(id) || { cap: '', autor: '' };
@@ -527,6 +600,9 @@ export async function principal() {
           descritas.add(id);
         }
       } catch (e) {
+        // Uma leitura falhou antes de o IndexFaces responder: espera por ele,
+        // para a marca de "vista" entrar no estado gravado logo a seguir.
+        if (indexa) await indexa.catch(() => null);
         // Só o TIPO entra na contagem: a chave da foto e a mensagem não vão ao log.
         const tipo = tipoDoErro(e);
         falhas.set(tipo, (falhas.get(tipo) || 0) + 1);
@@ -555,9 +631,10 @@ export async function principal() {
     }
     await Promise.all(emCurso);
     if (parou) console.log(`${album}: limite de tempo: ${feitas} de ${novas.length} nesta execução; a próxima continua.`);
-    // O que sobrou do lote, e as fotos que saíram do álbum (a busca as esquece)
-    // — estas, só com o álbum lido inteiro.
-    const remover = descrever && completo ? [...descritas].filter(id => !idsNoAlbum.has(id)) : [];
+    // O que sobrou do lote, e as fotos que saíram do índice nesta execução (a
+    // busca nas fotos as esquece). A que só sumiu fica na tabela, e o site a
+    // tira dos resultados (`ausentes`).
+    const remover = [...saem].filter(id => descritas.has(id));
     if (lote.length || remover.length) {
       const r = await enviaBusca(site, slug, lote, remover);
       marcadas += r.marcadas; escondidas += r.escondidas;
@@ -573,12 +650,12 @@ export async function principal() {
       estado.limpar = false;
       if (limpos) console.log(`${album}: ${limpos} rostos apagados (de quem saiu da busca).`);
     }
-    // Esquece o que saiu do álbum (se voltar, é indexado de novo).
-    if (completo) {
-      for (const k of [...vistas]) if (!fotos.has(k)) vistas.delete(k);
-      for (const id of [...descritas]) if (!idsNoAlbum.has(id)) descritas.delete(id);
-      for (const id of [...estado.quentes]) if (!idsNoAlbum.has(id)) estado.quentes.delete(id);
-    }
+    // Esquece só o que saiu do índice (se voltar, é foto nova). A foto que só
+    // sumiu continua em `vistas` e `descritas`: voltando, nada é pago de novo.
+    for (const id of saem) descritas.delete(id);
+    // As miniaturas no R2 do site não custam AWS: a que saiu da lista é
+    // aquecida de novo se voltar.
+    if (completo) for (const id of [...estado.quentes]) if (!idsNoAlbum.has(id)) estado.quentes.delete(id);
     // Aquece as miniaturas no R2 do site (ver AQUECE_LARGURAS): cada foto que
     // ainda não foi aquecida é pedida ao site nas larguras do celular. Só com o
     // token (é ele que abre o álbum ainda fechado) e enquanto há tempo.
@@ -618,7 +695,7 @@ export async function principal() {
     const totalDeFalhas = [...falhas.values()].reduce((a, b) => a + b, 0);
     console.log(`${album}: ${feitas} fotos processadas, ${rostos} rostos indexados, ${totalDeFalhas} falhas.`);
     if (totalDeFalhas) console.log(`${album}: falhas por tipo: ${[...falhas].sort((a, b) => b[1] - a[1]).map(([t, q]) => `${t} × ${q}`).join(', ')}.`);
-    if (totalDeFalhas) await mandaErros(site, slug, [...falhas].sort((a, b) => b[1] - a[1]).map(([tipo, vezes]) => ({ tipo, vezes, mensagem: primeiraMensagem.get(tipo) || '' })));
+    if (totalDeFalhas || avisos.length) await mandaErros(site, slug, [...avisos, ...[...falhas].sort((a, b) => b[1] - a[1]).map(([tipo, vezes]) => ({ tipo, vezes, mensagem: primeiraMensagem.get(tipo) || '' }))]);
     if (descrever) console.log(`${album}: busca nas fotos: ${marcadas} marcadas pela moderação, ${escondidas} escondidas (da turma).`);
   }
 }

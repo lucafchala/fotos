@@ -39,13 +39,14 @@ import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, url
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
 const GALERIA_PASSE_SECS = 12 * 60 * 60;
 import { ehPrevia, fetchDaPrevia } from './previa.js';
-import { apagaSnapshotsDoProjeto } from './snapshot.js';
-import { opcoesDaLista, listaApagadas, apagaApagadasDoProjeto } from './sumiram.js';
+import { apagaSnapshotsDoProjeto, galeriasVaziasNoSnapshot, fotoNoSnapshot } from './snapshot.js';
+import { opcoesDaLista, listaApagadas, apagaApagadasDoProjeto, retomaSumidas } from './sumiram.js';
 import { listaPedidos, lePedido, gravaPedido, regravaPedido, migraLegado, podaResolvidos } from './pedidos.js';
 import {
   getEvents, saveEvents, getCategories, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN,
   getAgenda, saveAgenda, limpaAgenda, getUltimoBackup, registraUltimoBackup,
   hashPassword, verifyPassword, generateToken, sha256Hex,
+  CorpoGrandeDemais, lerCorpo, lerTexto, lerFormulario,
   verifySession, encerraOutrasSessoes, escape, validateSlug, origemDoAlbum, baseDaGaleria, counterStub, enderecoDoAlbum, enderecoDoEvento, albumLancado, albumSurpresa, albumAbertoAoPublico, albumListado, timingSafeEqual, RESERVED_SLUGS, generateId, checkRateLimit, takeToken, devolveToken,
   noteKvFailure, noteDegraded, degradacoesDeTodos, guardaDegradacoes, toCount, errMessage,
   bumpCounter, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
@@ -59,7 +60,7 @@ import {
 } from './utils.js';
 import { chavePixValida } from './pix.js';
 import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, ehAcelerado } from './rosto.js';
-import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador } from './busca.js';
+import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
@@ -81,6 +82,7 @@ import {
   PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, GALERIA_VIDEO_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
   ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_PASSE_TTL_SECS,
   ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO,
+  CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
   PALETA_ALBUM,
 } from './config.js';
 
@@ -502,6 +504,9 @@ const worker = {
 
       return notFound();
     } catch (err) {
+      // Corpo acima do teto (lerCorpo, v5.2.2): é o visitante mandando demais,
+      // não o site quebrando — 413, sem log de erro nem e-mail ao dono.
+      if (err instanceof CorpoGrandeDemais) return jsonErr('Pedido grande demais.', 413);
       console.error(err);
       // Best-effort admin alert — never lets an alerting failure affect the
       // response the visitor actually gets (fire-and-forget, own try/catch
@@ -531,6 +536,8 @@ const worker = {
     ctx.waitUntil(getEvents(env).then(evs => precopiaAlbuns(env, evs)).catch(e => console.error('precopia falhou', e)));
     // Aviso de fotos novas no celular (v3.8.4): o que estiver pendente, em lotes.
     ctx.waitUntil(avisosDoCron(env).catch(e => console.error('aviso falhou', e)));
+    // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
+    ctx.waitUntil(getEvents(env).then(evs => retomaSumidas(env, evs)).catch(e => noteDegraded('fotos sumidas: fila não andou', '', e)));
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
     if (indexNowLigado(env) && ehPassadaDoIndexNow(event)) ctx.waitUntil(indexNowDoCron(env));
     if (!ehExecucaoDiaria(event)) return;
@@ -552,7 +559,7 @@ const worker = {
     ctx.waitUntil(apagaIndicesVencidos(env, credAws(env)).then(r => {
       if (r.retidos) console.log(`rosto: ${r.retidos} índice(s) marcados para apagar ficam guardados (ROSTO_APAGA_INDICE = false)`);
       if (r.falhas || r.semChave) noteDegraded('índice de rostos por apagar', `${r.falhas} com falha na AWS, ${r.semChave} sem as chaves da AWS no Worker; a próxima passada diária tenta de novo`);
-    }));
+    }).catch(e => noteDegraded('índice de rostos por apagar falhou', '', e)));
     // A faxina das cópias de fotos ocultas no R2 (v3.8.8): ver a função.
     ctx.waitUntil(faxinaDasOcultasNoR2(env).catch(e => noteDegraded('faxina das fotos ocultas no R2 falhou', '', e)));
   },
@@ -669,6 +676,18 @@ function fotoNaoEncontrada() {
 }
 
 /**
+ * A foto é uma das capas que o dono escolheu para o projeto ("Fotos de capa" e
+ * a capa de cada evento)? Elas não precisam estar na lista do álbum.
+ * @param {Record<string, any>} evento
+ * @param {string} id
+ */
+function fotoDeCapaDoEvento(evento, id) {
+  if ((Array.isArray(evento.photos) ? evento.photos : []).some((/** @type {unknown} */ u) => idDaCapa(u) === id)) return true;
+  const por = evento.capasEventos && typeof evento.capasEventos === 'object' ? Object.values(evento.capasEventos) : [];
+  return por.some(v => v === id);
+}
+
+/**
  * @param {Request} request
  * @param {Env} env
  * @param {ExecutionContext} ctx
@@ -688,6 +707,15 @@ export async function handleFoto(request, env, ctx, url, path) {
     // 2. O álbum. A lista de projetos vem da memória do isolate (30 s).
     const evento = (await getEvents(env)).find(e => e.slug === chave.slug);
     if (!evento) return fotoNaoEncontrada();
+    // 2b. A foto ainda está na listagem do álbum? (v5.2.6) A conferência é
+    // contra a foto durável do D1 (snapshot.js), nunca contra o Drive: foto
+    // apagada ou movida no Drive sai da lista na releitura seguinte e daqui
+    // deixa de sair, mesmo com o endereço já compartilhado e a cópia no R2.
+    // Sem foto durável do projeto (ainda não lida, sem D1, D1 fora) NÃO bloqueia
+    // (`null`). Ficam de fora as fotos de capa que o dono escolheu (podem ser de
+    // qualquer lugar) e o indexador (aquece o R2 com o token dele).
+    if (!fotoDeCapaDoEvento(evento, alvo.id) && !indexadorAutorizado(request, env)
+      && await fotoNoSnapshot(env, evento.slug, alvo.id) === false) return fotoNaoEncontrada();
     const oculta = normalizaOcultas(evento.fotosOcultas).includes(alvo.id);
     const aberto = albumAbertoAoPublico(evento);
     if (!oculta && aberto) return await respondeFoto(request, env, ctx, alvo);
@@ -797,9 +825,10 @@ async function handleGallery(env, nonce) {
  * galeria de cada álbum indexável do domínio principal. UMA lista para o
  * sitemap e para o IndexNow (urlsDoIndexNow) — o que um anuncia, o outro avisa.
  * @param {Evento[]} events
+ * @param {Set<string>} [vazias] slugs das galerias vazias (galeriasVaziasDoSnapshot): saem do sitemap, como já saem do índice de imagens
  * @returns {{ loc: string, lastmod: string }[]}
  */
-function paginasDoSitemap(events) {
+function paginasDoSitemap(events, vazias = new Set()) {
   // accessType 'private'/'family' são gate de auto-declaração (não confidencial
   // — SECURITY.md), mas o próprio gate existe para restringir a
   // membro/participante, e um sitemap público é a forma mais barata de um
@@ -820,10 +849,28 @@ function paginasDoSitemap(events) {
   // (handleSitemapGaleria), para este aqui nunca chamar o Drive.
   // Álbum com domínio próprio (entrenos2026.com) fica de fora: o sitemap dele
   // é anunciado no robots.txt do domínio, com os endereços de lá.
-  for (const e of events.filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL)) {
+  for (const e of events.filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL && !vazias.has(x.slug))) {
     paginas.push({ loc: `${SITE_URL}/galeria/${e.slug}`, lastmod: lastmodOf(e) });
   }
   return paginas;
+}
+
+/**
+ * Os slugs das galerias indexáveis que a foto durável (D1) mostra vazias: a
+ * página delas é `noindex` e o sitemap de imagens dá 404, então não entram nos
+ * sitemaps. Uma consulta ao D1, nenhuma chamada ao Drive. Galeria por
+ * capítulos fica de fora (a raiz não guarda fotos; cada capítulo decide).
+ * @param {Env} env
+ * @param {Evento[]} events
+ */
+async function galeriasVaziasDoSnapshot(env, events) {
+  /** @type {{ slug: string, pasta: string }[]} */
+  const galerias = [];
+  for (const e of events) {
+    const pasta = !e.galeriaCapitulos && galeriaIndexavel(e) ? pastaDoDrive(e.driveUrl) : null;
+    if (pasta) galerias.push({ slug: e.slug, pasta: pasta.id });
+  }
+  return galeriasVaziasNoSnapshot(env, galerias);
 }
 
 /**
@@ -832,7 +879,8 @@ function paginasDoSitemap(events) {
 async function handleSitemap(env) {
   // loc e lastmod escapados: um `&` solto (via restore de backup) torna o XML
   // malformado e o Google descarta o sitemap inteiro.
-  const urls = paginasDoSitemap(await getEvents(env))
+  const events = await getEvents(env);
+  const urls = paginasDoSitemap(events, await galeriasVaziasDoSnapshot(env, events))
     .map(p => `  <url><loc>${escape(p.loc)}</loc>${p.lastmod ? `<lastmod>${escape(p.lastmod)}</lastmod>` : ''}</url>`);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
   return new Response(xml, {
@@ -853,7 +901,7 @@ async function handleSitemap(env) {
  * @returns {Promise<string[] | null>}
  */
 export async function urlsDoIndexNow(env, events) {
-  const urls = paginasDoSitemap(events).map(p => p.loc);
+  const urls = paginasDoSitemap(events, await galeriasVaziasDoSnapshot(env, events)).map(p => p.loc);
   for (const e of events.filter(galeriaIndexavel)) {
     if (origemDoAlbum(e.slug) !== SITE_URL) urls.push(enderecoDoAlbum(e.slug));
     if (!e.galeriaCapitulos) continue;
@@ -892,7 +940,9 @@ const SITEMAP_IMAGENS_POR_URL = 1000;
  */
 async function handleSitemapGalerias(env) {
   // Sem os álbuns de domínio próprio (ver handleSitemap).
-  const events = (await getEvents(env)).filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL);
+  const todos = await getEvents(env);
+  const vazias = await galeriasVaziasDoSnapshot(env, todos);
+  const events = todos.filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL && !vazias.has(x.slug));
   /** @type {string[]} */
   const itens = [];
   const entrada = (/** @type {string} */ loc, /** @type {Evento} */ e) => {
@@ -1299,6 +1349,18 @@ function paginaDeAviso(conteudo) {
 // Login
 // ---------------------------------------------------------------------------
 /**
+ * Os limites de tentativa de senha do painel, por IP: o de rajada (10 em
+ * 10 min) e o diário (60). Valem para o login e para a troca de senha (v5.2.3):
+ * quem tem só o cookie não ganha ali um segundo jeito de testar senhas.
+ * @param {Env} env
+ * @param {string} ip
+ */
+async function tentativaDeSenhaPermitida(env, ip) {
+  if (!await checkRateLimit(env, ip, 'login', 10, 600)) return false;
+  return checkRateLimit(env, ip, 'login-day', 60, 86400);
+}
+
+/**
  * @param {Request} request
  * @param {Env} env
  * @param {ExecutionContext} ctx
@@ -1312,19 +1374,13 @@ export async function handleLogin(request, env, ctx) {
   // quando deixa passar, então rodar os dois sempre gastaria o orçamento
   // diário dez vezes mais rápido a cada rajada — um IP compartilhado (NAT
   // de escola/operadora) trancaria o painel por 24h com um minuto de tráfego.
-  const burstOk = await checkRateLimit(env, ip, 'login', 10, 600);
-  if (!burstOk) {
-    // Sem noteFailedLogin aqui: tentativa já barrada pelo limite não conta
-    // de novo como falha (o alerta já saiu, ou sairá, pelas que passaram).
-    return redirect('/dashboard?error=1');
-  }
-  if (!await checkRateLimit(env, ip, 'login-day', 60, 86400)) {
-    return redirect('/dashboard?error=1');
-  }
+  // Sem noteFailedLogin aqui: tentativa já barrada pelo limite não conta
+  // de novo como falha (o alerta já saiu, ou sairá, pelas que passaram).
+  if (!await tentativaDeSenhaPermitida(env, ip)) return redirect('/dashboard?error=1');
 
   let body;
   try {
-    const text = await request.text();
+    const text = await lerTexto(request, CORPO_FORMULARIO_MAX);
     body = Object.fromEntries(new URLSearchParams(text));
   } catch {
     return redirect('/dashboard?error=1');
@@ -2455,7 +2511,7 @@ export async function handleSupportRequest(request, env, nonce, ctx) {
   let name, email, message, tsToken, consent, honeypot, formToken;
   const ct = request.headers.get('Content-Type') || '';
   if (ct.includes('application/x-www-form-urlencoded') || ct.includes('multipart/form-data')) {
-    const fd = await request.formData().catch(() => null);
+    const fd = await lerFormulario(request, CORPO_FORMULARIO_MAX).catch(() => null);
     if (!fd) return page(false, 'Erro ao processar formulário.', {}, 400);
     name = String(fd.get('name') || '').trim().slice(0, 120);
     email = String(fd.get('email') || '').trim().slice(0, 200);
@@ -2594,6 +2650,27 @@ export async function handleChangePassword(request, env, ctx) {
 
   const body = await readJsonBody(request);
   if (!body) return jsonErr('JSON inválido.', 400);
+
+  // A senha ATUAL (v5.2.3; OWASP ASVS 5.0, V6.2.3). Sem ela, um cookie de
+  // sessão roubado (válido por até 24 h) bastava para trocar a senha, e a
+  // troca derruba as outras sessões: o ladrão ficava com o painel e o dono,
+  // fora dele. Os mesmos limites e o mesmo alerta de força bruta do login.
+  const atual = typeof body.atual === 'string' ? body.atual : '';
+  if (!atual) return jsonErr('Digite a senha atual.', 400);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!await tentativaDeSenhaPermitida(env, ip)) return jsonErr('Muitas tentativas. Espere alguns minutos e tente de novo.', 429);
+  let stored;
+  try {
+    stored = await getAdminHash(env);
+  } catch (e) {
+    noteKvFailure('leitura', e, 'troca de senha do painel');
+    return jsonErr('A senha não foi trocada: o banco de dados do site não respondeu. A senha antiga continua valendo — tente de novo em alguns minutos.', 503);
+  }
+  if (!stored || !await verifyPassword(atual, stored)) {
+    ctx?.waitUntil(noteFailedLogin(env, request, ip).catch(() => {}));
+    // 403, não 401: o painel trata 401 como "sessão vencida" e manda ao login.
+    return jsonErr('A senha atual não confere.', 403);
+  }
 
   const { password } = body;
   // O painel dá acesso a dados pessoais (consentimento, pedidos de remoção
@@ -3578,7 +3655,9 @@ export async function handleCspReport(request, env) {
   if (Math.random() >= CSP_REPORT_SAMPLE_RATE) return done();
 
   let raw;
-  try { raw = await request.text(); } catch { return done(); }
+  // Com teto (v5.2.2): o relatório que passa de CSP_REPORT_MAX_BYTES é
+  // descartado sem ser lido inteiro.
+  try { raw = await lerTexto(request, CSP_REPORT_MAX_BYTES); } catch { return done(); }
   if (!raw || raw.length > CSP_REPORT_MAX_BYTES) return done();
 
   let parsed;
@@ -3652,6 +3731,10 @@ async function checkTurnstile(token, env) {
     noteDegraded('Turnstile recusou a configuração', `siteverify: ${codigos.join(', ')}`);
     return 'indisponivel';
   }
+  // O motivo da recusa (ex.: timeout-or-duplicate = token vencido ou já
+  // usado) vai para o log, sem o token: sem ele não dava para saber por que o
+  // login do painel recusou o dono em 30/11/2026.
+  console.warn(`Turnstile recusou o token: ${codigos.length ? codigos.join(', ') : 'sem código'}`);
   return 'recusado';
 }
 
@@ -3974,8 +4057,9 @@ export async function handleRosto(request, env, acao) {
     }
     fichaGlobal = true;
     if (acao === 'atualizar') {
-      const a = await atualizaPorFaces(cred, slug, body.faces, normalizaOcultas(/** @type {any} */ (evento).fotosOcultas));
-      const res = jsonOk({ ok: true, resultados: await comChaveDaFoto(env, slug, a.resultados) });
+      const ajuste = await ajusteDoAlbum(env, slug);
+      const a = await atualizaPorFaces(cred, slug, body.faces, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora]);
+      const res = jsonOk({ ok: true, resultados: await comChaveDaFoto(env, slug, comOAlbumDeHoje(a.resultados, ajuste)) });
       res.headers.set('Cache-Control', 'no-store');
       return res;
     }
@@ -3984,9 +4068,13 @@ export async function handleRosto(request, env, acao) {
     // mostrar quem saiu. Quem saiu desde a 3.8.9 é marca no próprio índice.
     let temSair = true;
     try { temSair = (await env.FOTOS.get(`rosto-sair:${slug}`, { cacheTtl: 60 })) !== null; } catch { temSair = true; }
-    const r = await buscaPorRosto(cred, slug, body.imagem, normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), { temSair });
+    // As fotos que sumiram do álbum guardam os rostos no índice por um tempo
+    // (v6.0.0, ROSTO_AUSENTE_DIAS) e saem do resultado aqui, como as ocultas;
+    // a que mudou de capítulo ganha o capítulo de hoje.
+    const ajuste = await ajusteDoAlbum(env, slug);
+    const r = await buscaPorRosto(cred, slug, body.imagem, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora], { temSair });
     if (r.tipo === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
-    const res = jsonOk({ ok: true, saiu: r.tipo === 'saiu', semIndice: r.tipo === 'sem-indice', resultados: r.tipo === 'ok' ? await comChaveDaFoto(env, slug, r.resultados) : [], faces: r.tipo === 'ok' ? r.faces || [] : [] });
+    const res = jsonOk({ ok: true, saiu: r.tipo === 'saiu', semIndice: r.tipo === 'sem-indice', resultados: r.tipo === 'ok' ? await comChaveDaFoto(env, slug, comOAlbumDeHoje(r.resultados, ajuste)) : [], faces: r.tipo === 'ok' ? r.faces || [] : [] });
     res.headers.set('Cache-Control', 'no-store');
     return res;
   } catch (e) {
@@ -4364,7 +4452,16 @@ export async function handleEnvioParte(request, env, ctx, url) {
   if (Number.isFinite(declarado) && declarado > ENVIO_PARTE_MAX_BYTES) return erroDeEnvio('Parte grande demais.', 'parte', 413);
   const limite = await takeToken(env, ip, 'envio-parte', ENVIO_PARTE_IP_BUCKET);
   if (!limite.ok) return tooManyRequests(limite.retryAfter);
-  const bytes = new Uint8Array(await request.arrayBuffer());
+  // Sem Content-Length (corpo em partes), a conferência acima não vale nada:
+  // lerCorpo para de ler no primeiro byte além do teto (v5.2.2).
+  /** @type {Uint8Array} */
+  let bytes;
+  try {
+    bytes = await lerCorpo(request, ENVIO_PARTE_MAX_BYTES);
+  } catch (e) {
+    if (e instanceof CorpoGrandeDemais) return erroDeEnvio('Parte grande demais.', 'parte', 413);
+    throw e;
+  }
   const n = bytes.byteLength;
   if (!n) return jsonErr('Parte vazia.', 400);
   if (n > ENVIO_PARTE_MAX_BYTES) return erroDeEnvio('Parte grande demais.', 'parte', 413);
@@ -4578,7 +4675,7 @@ export async function handleEditoraEntrar(request, env) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   /** @type {Record<string, string>} */
   let corpo;
-  try { corpo = Object.fromEntries(new URLSearchParams(await request.text())); } catch { corpo = {}; }
+  try { corpo = Object.fromEntries(new URLSearchParams(await lerTexto(request, CORPO_FORMULARIO_MAX))); } catch { corpo = {}; }
   const slug = corpo.slug || '';
   const volta = (/** @type {string} */ q) => new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: `/entrar?${q}`, 'Cache-Control': 'no-store' } });
   if (!validateSlug(slug)) return volta('erro=1');
@@ -4627,7 +4724,13 @@ export async function handleBusca(request, env, url) {
   /** @type {{ cap: string, id: string }[]} */
   let resultados;
   try {
-    resultados = termos.length ? await buscaNasFotos(/** @type {D1Database} */ (env.CONSENT_DB), slug, termos, new Set(normalizaOcultas(/** @type {any} */ (evento).fotosOcultas))) : [];
+    if (termos.length) {
+      // As fotos que sumiram do álbum continuam na tabela (v6.0.0: nada é
+      // apagado só porque sumiu) e saem aqui; a movida ganha o capítulo de hoje.
+      const ajuste = await ajusteDoAlbum(env, slug);
+      const fora = new Set([...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora]);
+      resultados = comOAlbumDeHoje(await buscaNasFotos(/** @type {D1Database} */ (env.CONSENT_DB), slug, termos, fora), ajuste);
+    } else resultados = [];
   } catch (e) {
     noteDegraded('busca nas fotos falhou', String(slug), e);
     return jsonErr('A busca não respondeu agora. Tente de novo em instantes.', 503);
@@ -4679,7 +4782,7 @@ function indexadorAutorizado(request, env) {
 export async function handleBuscaEstado(request, env, url) {
   if (!indexadorAutorizado(request, env)) return notFound();
   const grava = request.method === 'POST';
-  const body = grava ? await readJsonBody(request) : null;
+  const body = grava ? await readJsonBody(request, CORPO_INDEXADOR_MAX) : null;
   if (grava && !body) return jsonErr('JSON inválido.', 400);
   const slug = grava ? /** @type {Record<string, any>} */ (body).slug : url.searchParams.get('slug') || '';
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
@@ -4690,14 +4793,14 @@ export async function handleBuscaEstado(request, env, url) {
     return jsonOk({ ok: true, vistas: gravado.vistas.length, descritas: gravado.descritas.length });
   }
   // Além do estado: se a busca pelo rosto está LIGADA neste projeto (desligada,
-  // o indexador não indexa rosto nenhum, e o índice é apagado: v3.8.9) e
-  // quantas vezes o dono pediu para refazer o índice.
+  // o indexador não indexa rosto nenhum) e as fotos OCULTAS no painel — só
+  // estas saem do índice na hora (v6.0.0); a que só sumiu da lista espera
+  // ROSTO_AUSENTE_DIAS. `geracao`/`geracaoPedida` seguem na resposta para o
+  // indexador antigo, mas desde a 6.0.0 nada as usa para apagar o índice.
   const evento = /** @type {any} */ (eventos.find(e => e.slug === slug));
   const pedida = await geracaoDoIndice(env, slug);
   const estado = await leEstadoDoIndexador(env, slug);
-  // Estado perdido adota o pedido de hoje, como o filtro de qualidade: perder
-  // o estado não pode custar o índice inteiro.
-  return jsonOk({ ...estado, geracao: estado.origem === 'guardado' ? estado.geracao : pedida, geracaoPedida: pedida, rosto: evento.buscaRosto === true });
+  return jsonOk({ ...estado, geracao: Math.max(estado.geracao, pedida), geracaoPedida: pedida, rosto: evento.buscaRosto === true, ocultas: normalizaOcultas(evento.fotosOcultas) });
 }
 
 /**
@@ -4710,7 +4813,7 @@ export async function handleBuscaEstado(request, env, url) {
  */
 export async function handleBuscaErro(request, env) {
   if (!indexadorAutorizado(request, env)) return notFound();
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, CORPO_INDEXADOR_MAX);
   if (!body) return jsonErr('JSON inválido.', 400);
   const slug = body.slug == null || body.slug === '' ? '' : body.slug;
   if (slug && !validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
@@ -4777,7 +4880,7 @@ export async function handleBuscaIndexar(request, env, ctx) {
   if (!indexadorAutorizado(request, env)) return notFound();
   const db = env.CONSENT_DB;
   if (!db) return jsonErr('Banco indisponível.', 503);
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, CORPO_INDEXADOR_MAX);
   if (!body) return jsonErr('JSON inválido.', 400);
   const slug = body.slug;
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
@@ -5142,13 +5245,25 @@ async function checkAuth(request, env) {
 // um 500 e queimavam a janela de 15 min do alerta de erro, escondendo uma falha
 // de verdade que acontecesse em seguida. Array também fica de fora: nenhum
 // handler espera um, e `[].slug` é `undefined` silencioso.
+//
+// O corpo tem teto (v5.2.2): `max`, ou CORPO_JSON_MAX. Acima dele,
+// CorpoGrandeDemais sobe até o roteador, que responde 413 — de propósito não
+// vira `null`, para o visitante não ler "JSON inválido" num JSON válido.
 /**
  * @param {Request} request
+ * @param {number} [max]
  * @returns {Promise<Record<string, any>|null>}
  */
-async function readJsonBody(request) {
+async function readJsonBody(request, max = CORPO_JSON_MAX) {
+  let texto;
   try {
-    const body = await request.json();
+    texto = await lerTexto(request, max);
+  } catch (e) {
+    if (e instanceof CorpoGrandeDemais) throw e;
+    return null;
+  }
+  try {
+    const body = JSON.parse(texto);
     if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
     return /** @type {Record<string, any>} */ (body);
   } catch {
@@ -5656,7 +5771,7 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
     event, listagem, erro, nonce, dono: !!dono, indexavel, redes, avisoRedes, formToken, listagemBruta, assina,
     capituloNome: capitulo ? capitulo.nome : '', host: new URL(request.url).hostname, fotoDoLink: url.searchParams.get('foto') || '',
     ...(dono && dataDoEvento ? { dataDoEvento } : {}),
-    ...(alvo.kind === 'ok' && capitulo ? { capitulo: { slug: capitulo.slug, nome: capitulo.nome, anterior: resumoNav(alvo.anterior), proximo: resumoNav(alvo.proximo), eventos: eventosDaFaixa } } : {}),
+    ...(alvo.kind === 'ok' && capitulo ? { capitulo: { slug: capitulo.slug, nome: capitulo.nome, ...vizinhosNaFaixa(eventosDaFaixa, capitulo.slug, resumoNav(alvo.anterior), resumoNav(alvo.proximo)), eventos: eventosDaFaixa } } : {}),
     ...(dono ? { ocultas, pendentes: normalizaPendentes(event.ocultasPendentes, ocultas).map(p => p.id) } : {}),
   });
   /** @type {Response} */
@@ -5689,6 +5804,23 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
 /** Nome e slug de um capítulo vizinho, para a navegação. @param {import('./drive.js').Capitulo | null} c */
 function resumoNav(c) {
   return c ? { slug: c.slug, nome: c.nome } : null;
+}
+
+/**
+ * O anterior e o próximo do capítulo na MESMA ordem do contador "N de 25" (a
+ * faixa, por ano). Antes as setas de baixo seguiam a ordem das pastas e o
+ * contador a da faixa: "Festa Junina" era o 25 de 25 e tinha próximo.
+ * Sem faixa (um evento só, ou o capítulo fora dela), vale a ordem das pastas.
+ * @param {{ slug: string, nome: string }[]} faixa
+ * @param {string} slug
+ * @param {{ slug: string, nome: string } | null} anterior
+ * @param {{ slug: string, nome: string } | null} proximo
+ */
+export function vizinhosNaFaixa(faixa, slug, anterior, proximo) {
+  const i = faixa.findIndex(e => e.slug === slug);
+  if (faixa.length < 2 || i < 0) return { anterior, proximo };
+  const nav = (/** @type {{ slug: string, nome: string } | undefined} */ e) => (e ? { slug: e.slug, nome: e.nome } : null);
+  return { anterior: nav(faixa[i - 1]), proximo: nav(faixa[i + 1]) };
 }
 
 /**
@@ -6965,7 +7097,7 @@ export async function handleGetBackup(request, env, ctx, headOnly = false) {
 async function handleRestoreBackup(request, env) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, CORPO_BACKUP_MAX);
   if (!body) return jsonErr('JSON inválido.', 400);
   if (!Array.isArray(body.events)) return jsonErr('Backup inválido: campo "events" ausente.', 400);
 

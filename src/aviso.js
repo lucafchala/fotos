@@ -19,7 +19,7 @@
 // - O disparo: o indexador manda fotos novas → `marcaFotosNovas` junta por
 //   evento; o cron (a cada 5 min) manda no máximo um aviso por álbum a cada
 //   AVISO_INTERVALO_MS, em lotes de AVISO_LOTE inscrições por execução.
-import { AVISO_INTERVALO_MS, AVISO_LOTE, AVISO_HOSTS, AVISO_INSCRICAO_TTL_S, AVISO_RENOVA_DIAS, AVISO_RECUSAS_MAX } from './config.js';
+import { AVISO_INTERVALO_MS, PRAZO_REDE_CURTO_MS, AVISO_LOTE, AVISO_HOSTS, AVISO_INSCRICAO_TTL_S, AVISO_RENOVA_DIAS, AVISO_RECUSAS_MAX } from './config.js';
 
 const enc = new TextEncoder();
 
@@ -256,6 +256,7 @@ export async function mandaUm(chave, meta, aviso, f = fetch) {
     method: 'POST',
     headers: { TTL: '86400', Urgency: 'normal', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: await autorizacaoVapid(chave, meta.e) },
     body: corpo,
+    signal: AbortSignal.timeout(PRAZO_REDE_CURTO_MS),
   });
   return r.status;
 }

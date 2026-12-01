@@ -18,6 +18,226 @@ número sobe uma vez por PR, com a seção dele aqui no topo, marcada "ainda nã
 publicada" até o merge — merge é deploy. `tests/versao.test.js` reprova se
 `package.json`, `VERSAO` e a primeira seção deste arquivo divergirem.
 
+## [6.0.8] — ainda não publicada
+
+Correção: as setas de capítulo (anterior/próximo, no fim da página) seguem a
+mesma ordem do contador "N de 25" da faixa de eventos, a ordem por ano. Antes
+elas seguiam a ordem das pastas do Drive, e o contador outra: "Festa Junina"
+era o 25 de 25 e ainda tinha próximo. Achado do Cowork de 30/11/2026.
+`tests/capitulo-vizinhos.test.js`.
+
+## [6.0.7] — ainda não publicada
+
+Correção (custo da AWS): o indexador não paga a mesma coisa duas vezes.
+
+- uma foto cujo IndexFaces respondeu fica marcada como vista mesmo quando uma
+  leitura da busca nas fotos (texto, coisas ou moderação) falha. Antes, a foto
+  sem rosto era mandada ao IndexFaces de novo na execução seguinte;
+- a conta do dia (o teto de fotos por dia) só sobe no mesmo dia. Um estado
+  gravado com `noDia: 0`, com um dia passado ou com um dia no futuro não
+  devolve mais o teto inteiro ao indexador.
+
+`tests/rosto-nao-cobra-de-novo.test.js` reprova o código anterior.
+
+## [6.0.6] — ainda não publicada
+
+Correção (texto): no pedido de remoção, na página do evento e na galeria, o
+botão de enviar fica desligado até a verificação de segurança terminar, e nada
+dizia por quê. Agora uma linha abaixo do formulário diz "O envio libera assim
+que a verificação de segurança terminar. Leva alguns segundos." e some quando
+o botão liga. Se a verificação falhar na página do evento, a linha diz o que
+fazer. Revisão de UI/UX de 30/11/2026.
+
+## [6.0.5] — ainda não publicada
+
+Correção (texto do painel):
+
+- Rótulos de campo, títulos dos grupos de Ajustes, selos de status, cabeçalho
+  da tabela de métricas e selos dos pedidos saem das MAIÚSCULAS espaçadas e
+  ficam em caixa normal, um pouco maiores. O selo de status tinha 9 px e passa
+  a 11,5 px.
+- Os campos de senha não mostram mais "••••••••", que parecia uma senha já
+  preenchida.
+- A ajuda da aba Pedidos virou uma lista curta, em vez de um parágrafo de 80
+  palavras.
+- A dica da galeria automática não fala mais em "D1" nem em "cache".
+
+Revisão de UI/UX de 30/11/2026.
+
+## [6.0.4] — ainda não publicada
+
+Correção (acessibilidade), pelo que o axe acusou nas telas, a 390 e 1280 px,
+nos dois temas:
+
+- O visualizador de fotos tem nome ("Fotos em tela cheia"): o leitor de
+  tela dizia só "diálogo".
+- A tabela de métricas do painel, que rola de lado no celular, recebe foco:
+  quem usa teclado não conseguia rolá-la.
+- O login do painel ganhou `<main>`. O aviso de cookies e a capa da página
+  do evento entraram em regiões (`<aside>` e `<header>`).
+- /sobre: o botão do WhatsApp passa de 4,36:1 para 5,17:1 no tema claro, e
+  os links no meio do texto são sublinhados (antes, só a cor os separava do
+  texto, a 1,7:1).
+- Página do evento, tema claro: os verdes de "ok" (faixa de fotos novas e
+  confirmação do pedido de remoção) passam de 4,36:1 e 3,8:1 para mais de
+  5:1.
+
+## [6.0.3] — ainda não publicada
+
+Correção: em "Mandar suas fotos", quando os créditos marcam uma pasta de
+envio (`!`) que não está dentro de nenhum evento, a lista vem vazia. A
+janela dizia "Não consegui carregar a lista de eventos agora" e oferecia um
+"Tentar de novo" que nunca dava certo. Agora a lista vazia leva à pasta do
+álbum, como diz `docs/ALBUM.md` ("sem pasta de envio, o botão abre a pasta
+do álbum"). Se a lista chega vazia antes do toque, o botão já abre a pasta
+direto. Na falha de verdade (o Drive fora do ar), a janela também oferece
+"Abrir a pasta do álbum" ao lado de "Tentar de novo". Revisão de UI/UX de
+30/11/2026.
+
+## [6.0.2] — ainda não publicada
+
+Correção (texto): um capítulo do álbum ainda sem fotos, ou uma galeria com a
+pasta vazia, aparecia na caixa vermelha de erro com texto de técnico ("O
+Drive respondeu, mas não há imagens nesta pasta (nem nas subpastas lidas)").
+Agora diz "Ainda não há fotos aqui. As fotos deste evento ainda não
+chegaram. Volte mais tarde: quando entrarem, aparecem nesta página.", sem a
+cor de erro. Na home, a busca sem resultado dizia "0 projetos encontrados" e,
+logo abaixo, "Nenhum evento encontrado". Agora usa um nome só e aponta a
+saída: "Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar
+filtros”." O aviso de "sem fotos" também ganhou nome de região, para quem
+navega por leitor de tela chegar a ele pelos marcos da página. Revisão de
+UI/UX de 30/11/2026.
+
+## [6.0.1] — ainda não publicada
+
+Correção (acessibilidade): o formulário **Solicitar remoção de foto** da
+página do evento agora funciona com teclado e leitor de tela. Ao abrir, o
+foco entra no diálogo (antes o Tab seguia pela página de trás). Cada campo
+tem rótulo ligado (o leitor de tela lia só o exemplo cinza), o erro é
+anunciado e marca o campo, e a confirmação recebe o foco e diz o prazo:
+"Respondemos em até 15 dias, no e-mail que você informou". Tocar fora do
+formulário não o fecha mais quando há algo digitado: no celular, esse toque
+quase sempre é sem querer e apagava tudo. O asterisco de obrigatório segue o
+tema claro ou escuro. Revisão de UI/UX de 30/11/2026.
+
+## [6.0.0] — ainda não publicada
+
+Maior (algo deixa de valer): o índice de rostos **nunca é apagado sozinho**.
+Regra do dono, 30/11/2026: reindexar o álbum de 5.013 fotos custa dinheiro e
+cerca de 17 dias de busca quase vazia. Até aqui, quatro caminhos apagavam
+rostos de fotos que continuavam no álbum, e a execução seguinte pagava para
+indexá-las de novo. Nenhum deles existe mais:
+
+- filtro de qualidade diferente guardado no estado: apagava o índice inteiro;
+- **desfazer uma saída** no painel: pedia para refazer o índice inteiro. Agora
+  só tira a marca, e a pessoa volta a ser achada **nas fotos novas**. As fotos
+  de antes da saída não voltam (é o que deixa de valer);
+- pasta de capítulo renomeada: o capítulo inteiro era apagado e reindexado.
+  Agora a foto vira "movida", e as duas buscas a mostram no capítulo de hoje;
+- foto que sumia da lista (subpasta que perdeu o compartilhamento, falha do
+  Drive): os rostos eram apagados na hora. Agora ela sai das buscas na
+  execução seguinte, os rostos ficam, e se ela voltar nada é indexado de novo.
+  Só depois de 30 dias fora (`ROSTO_AUSENTE_DIAS`) os rostos saem do índice.
+  Com 20 fotos ou mais sumindo de uma vez, o painel avisa em "erros do
+  indexador".
+
+A foto **oculta** no painel continua saindo do índice na execução seguinte,
+até com uma página do álbum sem a lista. RIPD, ROPA e política de retenção
+atualizados. `tests/rosto-indice-nunca-apaga.test.js` reprova cada caminho.
+
+## [5.2.8] — ainda não publicada
+
+Correção: o login do painel deixa de recusar o dono com "a verificação
+anti-robô não passou" quando a página fica aberta alguns minutos (gerenciador
+de senhas, aba em segundo plano). O token do Turnstile, que vale 5 minutos e é
+invisível, agora é trocado antes do envio quando tem mais de 4 minutos, quando
+vence e quando a aba volta para a frente. O servidor passa a registrar o motivo
+da recusa (por exemplo `timeout-or-duplicate`), sem o token. A mensagem da
+tela deixa de falar num "quadro de verificação" que o widget invisível não
+mostra. Os números 5.2.2 a 5.2.7 estão reservados por PRs abertos; se este
+entrar antes, a versão é renumerada.
+
+## [5.2.6] — ainda não publicada
+
+Correção: a rota das fotos (`/f/`) confere se a foto ainda está na listagem
+do álbum, e as fotos que sumem do Drive passam a ser conferidas até o fim.
+
+- **`/f/` e foto apagada.** Antes, uma foto apagada do Drive sem ser ocultada
+  seguia saindo pelo endereço já compartilhado (a cópia no R2 era renovada a
+  cada pedido). Agora a rota confere o id contra a lista durável da galeria
+  (D1, uma consulta por `slug`, sem chamar o Drive; o "está na lista" fica 60 s
+  na memória do isolate). Fora da lista = o mesmo 404 de rota inexistente.
+  Projeto sem lista durável ainda (ou sem D1, ou D1 fora) não bloqueia: sem a
+  lista não há como saber, e derrubar a galeria seria pior. Ficam de fora as
+  "Fotos de capa" escolhidas pelo dono e o indexador.
+- **Sumidas em fila.** Antes, mais de 10 fotos sumidas numa releitura = nenhuma
+  conferida, e como a lista durável avançava, nunca mais. Agora toda foto que
+  some entra numa fila (D1, migração `0006`, tabela `galeria_sumidas_pendentes`)
+  e é conferida em lotes de até 10 por passada: pela releitura que viu o
+  sumiço e pelo cron de 5 em 5 minutos. "Indefinida" (o Drive não respondeu)
+  é tentada de novo a cada hora, até 8 vezes, e depois registra no healthz.
+  Confirmada a saída do álbum (apagada ou movida), as miniaturas `w/` saem do
+  R2; foto movida deixa o original `o/` onde está. Nada na Rekognition muda.
+- A migração `0006` é aplicada pelo deploy (`scripts/d1-migrate.mjs`).
+
+## [5.2.5] — ainda não publicada
+
+Correção, três itens pequenos de uma revisão: (1) a galeria cujo último retrato
+da pasta está vazio sai do `sitemap.xml` e do índice de sitemaps de imagens
+(antes, o sitemap dela dava 404 e o Search Console acusava); a página segue
+`noindex`, e a galeria volta ao sitemap quando tiver fotos. (2) O campo de busca
+da home e os campos do formulário de remoção ganham o anel de foco do resto do
+site no teclado. (3) As chamadas de saída que não tinham prazo (aviso por push,
+Rekognition, IndexNow, miniatura no Google e cópia de originais para o R2)
+passam a ter; a cópia de um original, que pode ter até 512 MB, tem 10 minutos.
+Uma falha da faxina diária dos índices de rostos agora aparece no healthz.
+
+## [5.2.4] — ainda não publicada
+
+Correção: a busca nas fotos não quebra mais com uma palavra longa. O D1
+recusa um padrão de `LIKE` com mais de 50 bytes, e a busca montava
+`% termo %` para cada termo, que aceita até 120 caracteres. Uma palavra de 47
+letras ou mais, digitada por qualquer visitante, virava 503 ("A busca não
+respondeu agora") e marcava "busca nas fotos falhou" no `/api/healthz`, um
+alarme falso que qualquer um podia disparar. A consulta passa a usar
+`instr()`, que não tem esse limite. O resultado não muda: os termos e as
+colunas já chegam normalizados (só a-z, 0-9 e espaço), então segue a palavra
+inteira, com todos os termos. `tests/workers/busca-like.workers.test.js`
+roda no D1 de verdade (workerd), que tem o limite; o SQLite da suíte `unit`
+não tem. Achado da revisão máxima de 29/11/2026. O número pula a 5.2.2 e a
+5.2.3, que são as do #362 e do #363. Se este entrar antes, vira a próxima
+livre.
+
+## [5.2.3] — ainda não publicada
+
+Correção (segurança): trocar a senha do painel pede a senha **atual**. Antes,
+`PUT /api/settings/password` só conferia a sessão. Com um cookie roubado
+(válido por até 24 h), bastava mandar a senha nova, e a troca derruba as
+outras sessões: quem ficava fora do painel era o dono. Agora o painel tem o
+campo "Senha atual". O servidor responde 400 sem ela e 403 com ela errada (não
+401, que o painel lê como sessão vencida). A tentativa errada conta para o
+alerta de força bruta do login e para os mesmos limites por IP (10 em 10 min,
+60 por dia), agora numa função só, `tentativaDeSenhaPermitida`, usada pelos
+dois caminhos. OWASP ASVS 5.0, V6.2.3. Achado da revisão máxima de 29/11/2026.
+O número pula a 5.2.2, que é a do PR do teto do corpo (#362). Se este entrar
+antes, vira 5.2.2.
+
+## [5.2.2] — ainda não publicada
+
+Correção (segurança): todo corpo de pedido tem teto. Antes, só a parte de
+envio conferia o tamanho, e só pelo `Content-Length`. Um POST anônimo de
+dezenas de MB em `/api/drive-link`, `/api/aviso/inscrever`, no login ou no
+relatório de CSP era lido e interpretado inteiro na memória do Worker, que
+os pedidos simultâneos dividem. Agora `lerCorpo` (`src/utils.js`) recusa o
+`Content-Length` acima do teto sem ler nada e, sem `Content-Length` (corpo em
+partes), para no primeiro byte além dele. O roteador responde 413, sem e-mail
+de erro ao dono. Os tetos (`CORPO_*` em `src/config.js`): JSON 1 MiB, que
+cabe a selfie da busca pelo rosto; formulário 64 KiB; restaurar backup
+32 MiB; indexador 8 MiB; parte de envio 32 MiB, como antes, agora valendo
+também sem `Content-Length`. `tests/corpo-limite.test.js` também reprova
+qualquer leitura nova de `request.json()`/`text()`/`formData()`/
+`arrayBuffer()` fora de `lerCorpo`. Achado da revisão máxima de 29/11/2026.
+
 ## [5.2.1] — ainda não publicada
 
 Correção: os botões de fotógrafo do filtro da galeria seguem a ordem das linhas

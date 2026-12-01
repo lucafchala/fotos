@@ -142,8 +142,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
     const estado = { erros: /** @type {string[]} */ ([]), csp: /** @type {string[]} */ ([]) };
     page.on('pageerror', e => estado.erros.push(String(e)));
     vigiaCsp(page, estado.csp);
-    await page.route(/lh3\.googleusercontent\.com/, r => r.fulfill({ contentType: 'image/png', body: PNG }));
-    await page.route(/challenges\.cloudflare\.com/, r => r.fulfill({ contentType: 'text/javascript', body: TURNSTILE_FALSO }));
+    await page.route(/^https:\/\/lh3\.googleusercontent\.com\//, r => r.fulfill({ contentType: 'image/png', body: PNG }));
+    await page.route(/^https:\/\/challenges\.cloudflare\.com\//, r => r.fulfill({ contentType: 'text/javascript', body: TURNSTILE_FALSO }));
     try {
       // ---- 1. A faixa e o menu -------------------------------------------
       await page.goto(w.url + EVENTO);
@@ -206,7 +206,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await noMenu(page, '[data-acao="normal"]', toque);
 
       // ---- 5. No painel: e-mail para o dono, métricas, limites -------------
-      await page.unroute(/challenges\.cloudflare\.com/);
+      await page.unroute(/^https:\/\/challenges\.cloudflare\.com\//);
       await entraNoPainel(page, w.url);
       const noPainel = await page.locator('nav.nav').count();
       registra(noPainel === 1, `${rotulo}: entra no painel da prévia`, '');

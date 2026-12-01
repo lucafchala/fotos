@@ -1,5 +1,5 @@
 import { TURNSTILE_SITE_KEY, VERSAO } from './config.js';
-import { ehPrevia, getEvents, ipParaLimite, counterStub, hojeEmSaoPaulo, diaMenos, escape } from './utils.js';
+import { ehPrevia, getEvents, ipParaLimite, counterStub, hojeEmSaoPaulo, diaMenos, escape, lerTexto } from './utils.js';
 
 export { ehPrevia };
 
@@ -473,7 +473,7 @@ async function acao(request, url, env, autenticado) {
     return new Response('Corpo grande demais.\n', { status: 413, headers: texto });
   } else {
     try {
-      const qual = new URLSearchParams((await request.text()).slice(0, 1024)).get('acao');
+      const qual = new URLSearchParams(await lerTexto(request, 1024)).get('acao');
       if (qual === 'metricas-exemplo') { await geraMetricasDeExemplo(env); aviso = 'metricas-geradas'; }
       else if (qual === 'metricas-apagar') { await apagaMetricas(env); aviso = 'metricas-apagadas'; }
       else if (qual === 'zerar-limites') { await zeraLimites(env, request); aviso = 'limites-zerados'; }

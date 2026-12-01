@@ -262,29 +262,33 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
     expect(naHoraDeIndexar.every(Boolean)).toBe(true);
   });
 
-  it('refazer o índice (filtro novo ou pedido do painel) nunca apaga a marca de quem saiu', async () => {
+  it('um pedido antigo de refazer o índice (de antes da 6.0.0) não apaga nada: nem a marca de quem saiu, nem os rostos', async () => {
     await indexa();
     await sai('A');
+    const antes = aws.ops('DeleteFaces').length;
+    const indexacoes = aws.ops('IndexFaces').length;
     estado = { ...estado, geracaoPedida: 1 };
     await indexa();
-    expect(log.join('\n')).toContain('pedido do painel para refazer o índice');
+    expect(log.join('\n')).not.toContain('refazer o índice');
     expect(noIndice('ana')).toEqual([MARCA_SAIU]);
     expect(noIndice('bia')).toEqual([`${CAP}:${F(1)}`, `${CAP}:${F(2)}`]);
-    expect(estado.geracao).toBe(1);
-    // Atendido uma vez: a execução seguinte não apaga de novo.
-    const apagadas = aws.ops('DeleteFaces').length;
-    await indexa();
-    expect(aws.ops('DeleteFaces').length).toBe(apagadas);
+    expect(aws.ops('DeleteFaces').length).toBe(antes);
+    expect(aws.ops('IndexFaces').length).toBe(indexacoes);
   });
 
-  it('depois de desfeita a saída, refazer o índice traz a pessoa de volta', async () => {
+  it('depois de desfeita a saída, a pessoa volta a ser achada nas fotos NOVAS; as antigas não são indexadas de novo', async () => {
     await indexa();
     const r = /** @type {any} */ (await sai('A'));
-    // O dono desfaz: a marca sai e o pedido de refazer sobe.
+    // O dono desfaz: só a marca sai (desfazSaida); nada pede para refazer o índice.
     aws.atende('https://rekognition.sa-east-1.amazonaws.com/', { headers: { 'X-Amz-Target': 'RekognitionService.DeleteFaces' }, body: JSON.stringify({ CollectionId: C.principal, FaceIds: [r.marca] }) });
-    estado = { ...estado, geracaoPedida: 1 };
+    const indexacoes = aws.ops('IndexFaces').length;
     await indexa();
-    expect(noIndice('ana')).toEqual([`${CAP}:${F(1)}`]);
+    expect(aws.ops('IndexFaces').length).toBe(indexacoes);
+    expect(noIndice('ana')).toEqual([]);
+    // Uma foto nova com a Ana: entra, e não é limpa (a marca já não existe).
+    fotos = [F(1), F(2), F(3)];
+    await indexa();
+    expect(noIndice('ana')).toEqual([`${CAP}:${F(3)}`]);
   });
 
   it('a marca não é tratada como foto que saiu do álbum', async () => {
@@ -430,7 +434,7 @@ describe('2 e 3. as rotas', () => {
     expect(lista.tetoDoDia).toBe(ROSTO_SAIR_POR_DIA);
   });
 
-  it('desfazer: a marca sai, a anotação some, o indexador recebe o pedido de refazer o índice, e a pessoa volta a buscar', async () => {
+  it('desfazer: a marca sai, a anotação some, NADA pede para refazer o índice (6.0.0), e a pessoa volta a buscar', async () => {
     await publico('A');
     const id = marcas()[0].id;
     const res = await dono('/api/rosto/desfazer', { method: 'POST', body: JSON.stringify({ slug: SLUG, id }) });
@@ -438,7 +442,8 @@ describe('2 e 3. as rotas', () => {
     expect(marcas()).toHaveLength(0);
     expect(await listaSaidas(env, SLUG)).toEqual([]);
     const estado = await (await worker.fetch(new Request(`${SITE}/api/busca/estado?slug=${SLUG}`, { headers: { 'X-Rosto-Indexador': 't'.repeat(40) } }), env, ctx)).json();
-    expect(estado).toMatchObject({ geracaoPedida: 1, rosto: true });
+    expect(estado).toMatchObject({ geracaoPedida: 0, rosto: true });
+    expect(await env.FOTOS.get(`rosto-geracao:${SLUG}`)).toBe(null);
     expect((await (await publico('A', '203.0.113.9', '/api/rosto/buscar')).json()).saiu).toBe(false);
     // De novo: já não existe.
     expect((await dono('/api/rosto/desfazer', { method: 'POST', body: JSON.stringify({ slug: SLUG, id }) })).status).toBe(404);

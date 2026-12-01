@@ -141,6 +141,14 @@ export const GALERIA_VIDEO_BUCKET = { capacity: 6000, perHour: 20000 };
 //  - avisos por e-mail (autor-aviso 1/foto/tipo/dia + teto diário da conta,
 //    sumiram-aviso-dia): por foto e por conta, nunca por IP.
 export const DOWNLOAD_RETENTATIVA_MS = 500;
+
+// Prazos das chamadas de saída que não tinham (o mesmo padrão do Drive, 8 s, e
+// do e-mail, 10 s): sem `signal`, um servidor mudo prendia a invocação até o
+// Cloudflare cortar. A cópia de um original para o R2 (até 512 MB) é o
+// download longo: o prazo vale para o corpo inteiro, não só para o cabeçalho.
+export const PRAZO_REDE_CURTO_MS = 10_000;
+export const PRAZO_FOTO_GOOGLE_MS = 15_000;
+export const PRAZO_COPIA_ORIGINAL_MS = 10 * 60_000;
 export const DOWNLOAD_OCUPADO_MIN_S = 20;
 export const DOWNLOAD_OCUPADO_MAX_S = 60;
 
@@ -187,15 +195,31 @@ export const AUTOR_AVISO_DIA = 20;
 //
 // Conta de subrequisições: a detecção roda DENTRO da releitura e só gasta a
 // folga que a listagem deixou do próprio teto (GALERIA_MAX_CHAMADAS menos as
-// páginas usadas, menos 1 de leitura extra da foto durável): 3 ficam
-// reservadas (ficha do teto, envio ao dono, gravação no D1), depois as
-// conferências (no máximo SUMIRAM_CONFERIR_MAX) e, por fim, 2 por cópia a
-// autor. Sem folga, nada é conferido e o healthz registra. Por construção a
-// soma nunca passa do teto da listagem, então a conta de 49/48 acima vale.
+// páginas usadas, menos 1 de leitura extra da foto durável): 4 ficam
+// reservadas (entrar na fila e ler o lote, gravar o resultado, ficha do teto,
+// envio ao dono), depois as conferências (no máximo SUMIRAM_CONFERIR_MAX por
+// passada; o que passar disso fica na fila, tabela `galeria_sumidas_pendentes`)
+// e, por fim, 2 por cópia a autor. Com folga de 1 a 3 só entra na fila (1);
+// sem folga nenhuma o healthz registra. Por construção a soma nunca passa do
+// teto da listagem, então a conta de 49/48 acima vale.
 export const SUMIRAM_AVISO_DIA = 10;
 // Quantas fotos sumidas uma releitura confere uma a uma no Drive (`files.get`,
-// uma subrequisição cada). Mais que isso: só a contagem, sem nomes.
+// uma subrequisição cada). Mais que isso fica na fila para as passadas
+// seguintes (a releitura que vê mudança e o cron de 5 em 5 minutos).
 export const SUMIRAM_CONFERIR_MAX = 10;
+// Tentativas por foto quando o Drive não responde de forma conclusiva
+// ("indefinida": limite, 5xx, tempo), com SUMIRAM_RETENTA_MIN minutos entre
+// elas. Esgotadas, a foto sai da fila e o healthz registra: ela já não está
+// na foto durável da galeria, então a rota /f/ não a serve de qualquer jeito.
+export const SUMIRAM_TENTATIVAS_MAX = 8;
+export const SUMIRAM_RETENTA_MIN = 60;
+// Teto de fotos que uma passada põe na fila (D1: um comando por foto).
+export const SUMIRAM_FILA_MAX = 300;
+// A rota /f/ confere se a foto ainda está na listagem durável da galeria (D1).
+// O que já foi confirmado fica na memória do isolate por este tempo; foto
+// que não está lá é consultada de novo a cada pedido (para uma foto nova entrar
+// assim que a lista for relida).
+export const FOTO_ALBUM_MEM_S = 60;
 // Dias que o painel guarda "Fotos apagadas recentemente" (id, nome, autor,
 // capítulo, seção e data de captura; sem e-mail nem dado de visitante).
 export const SUMIRAM_RETENCAO_DIAS = 30;
@@ -575,7 +599,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 //     docs/legal, só testes, só CI. Não sobe número.
 // Na dúvida entre dois níveis, o maior: número a mais custa nada, e número a
 // menos esconde do dono que havia algo para ele fazer.
-export const VERSAO = '5.2.1';
+export const VERSAO = '6.0.8';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -718,6 +742,18 @@ export const ROSTO_APAGA_APOS_DESLIGAR_H = 72;
 // dia for preciso, é ação manual do dono no console da AWS. Os rostos de quem
 // SAI da busca continuam saindo (DeleteFaces): é o direito do titular.
 export const ROSTO_APAGA_INDICE = false;
+// Foto que SUMIU do álbum sem ser ocultada (apagada ou movida para fora da
+// pasta, pasta que perdeu o compartilhamento, falha do Drive que veio como
+// lista "inteira", pasta de capítulo renomeada) NÃO tem os rostos apagados na
+// hora (v6.0.0, regra do dono de 30/11/2026: o índice nunca é refeito porque
+// algo se apagou sozinho). Ela sai dos resultados das duas buscas já na
+// execução seguinte do indexador, e os rostos e a descrição ficam guardados:
+// se voltar, nada é pago de novo. Fora do álbum por este prazo, os rostos são
+// apagados (o índice acompanha o álbum). Foto OCULTA no painel sai na hora.
+export const ROSTO_AUSENTE_DIAS = 30;
+// Quantas fotos sumindo de uma vez viram aviso no painel (o erro do
+// indexador): sinal de pasta sem acesso ou de capítulo renomeado.
+export const ROSTO_AUSENTES_AVISO = 20;
 
 // Lançamento marcado de um álbum (v3.5): até quantos dias à frente o painel
 // aceita marcar. Mais que isso é engano de digitação (ano errado).
@@ -767,6 +803,22 @@ export const ENVIO_PARTE_MULTIPLO = 256 * 1024;
 export const ENVIO_PARTE_BYTES = 4 * 1024 * 1024;
 export const ENVIO_PARTE_MIN_BYTES = 1024 * 1024;
 export const ENVIO_PARTE_TETO_BYTES = 16 * 1024 * 1024;
+// Teto do corpo de cada pedido (v5.2.2, revisão de 29/11/2026). O corpo é lido
+// inteiro na memória do isolate (128 MB, dividida com os pedidos que ele
+// atende ao mesmo tempo), e antes desta versão só a parte de envio tinha teto:
+// um POST anônimo de 90 MB em /api/drive-link era lido e interpretado inteiro.
+// `lerCorpo` (src/utils.js) para de ler ao passar do teto, com ou sem
+// Content-Length, e o roteador responde 413.
+// - JSON: o maior corpo legítimo de visitante é a selfie da busca pelo rosto
+//   (ROSTO_IMAGEM_MAX_B64, 400 mil caracteres); o maior do painel, um projeto.
+export const CORPO_JSON_MAX = 1024 * 1024;
+// - Formulário (login, editora, suporte): campos curtos, sem arquivo.
+export const CORPO_FORMULARIO_MAX = 64 * 1024;
+// - Restaurar backup (só o dono): projetos e consentimentos de anos.
+export const CORPO_BACKUP_MAX = 32 * 1024 * 1024;
+// - O indexador (token próprio): o estado de um álbum e os textos de um lote.
+export const CORPO_INDEXADOR_MAX = 8 * 1024 * 1024;
+
 // O que o servidor aceita num pedido só: o corpo é lido inteiro na memória do
 // Worker (128 MB) antes de seguir para o Google, e a Cloudflare corta pedidos
 // acima de 100 MB. 32 MiB deixa folga nos dois.

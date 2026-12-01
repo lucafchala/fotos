@@ -60,6 +60,13 @@ token de serviço). Pelo GitHub, o workflow **Ensaio de carga**
 deste documento, só aceita os endereços `preview.` e lê o token dos secrets
 `CF_ACCESS_CLIENT_ID` e `CF_ACCESS_CLIENT_SECRET`.
 
+**Na prévia permanente**, o R2 é um bucket próprio, que começa vazio, e não há
+cron nem pré-cópia. Por isso o workflow roda por padrão **sem downloads**
+(`downloads` desligado) e mede páginas e miniaturas. A ordem é: uma passada
+com `taxa` 2 (aquece as miniaturas no R2 da prévia, ~120 pessoas) e depois a
+de verdade com `taxa` 17. Os downloads do lançamento saem do R2 de produção,
+já copiado, e não têm como ser medidos na prévia sem copiar os ~80 GB.
+
 ```js
 import http from 'k6/http';
 import { check, sleep } from 'k6';
@@ -69,6 +76,12 @@ const SLUG = __ENV.SLUG;
 // Prévia atrás do Access: o token de serviço vai nos cabeçalhos (CF_ID e
 // CF_SECRET). Vazios, nenhum cabeçalho é mandado.
 const ACESSO = __ENV.CF_ID ? { 'CF-Access-Client-Id': __ENV.CF_ID, 'CF-Access-Client-Secret': __ENV.CF_SECRET } : {};
+// TAXA: chegadas por segundo (padrão 17, o lançamento). Numa prévia com o R2
+// vazio, rode antes com TAXA=2 para guardar as miniaturas no R2 dela.
+const TAXA = Number(__ENV.TAXA) || 17;
+// DOWNLOADS=0 pula os 3 downloads. A prévia não tem a pré-cópia (nem cron):
+// cada original viria do Google, e o ensaio mediria o Drive, não o site.
+const DOWNLOADS = __ENV.DOWNLOADS !== '0';
 const req = (tipo, extra) => Object.assign({ tags: { tipo }, headers: ACESSO }, extra);
 
 // --- extração (o teste tests/ensaio-de-carga.test.js roda estas funções contra o HTML do código) ---
@@ -100,7 +113,7 @@ function fotosDoEvento(html) {
 export const options = {
   scenarios: {
     // 17 chegadas por segundo durante 60 s = 1.020 pessoas.
-    lancamento: { executor: 'constant-arrival-rate', rate: 17, timeUnit: '1s', duration: '60s', preAllocatedVUs: 300, maxVUs: 1200 },
+    lancamento: { executor: 'constant-arrival-rate', rate: TAXA, timeUnit: '1s', duration: '60s', preAllocatedVUs: 300, maxVUs: 1200 },
   },
   thresholds: {
     'http_req_failed{tipo:pagina}': ['rate==0'],
@@ -131,7 +144,7 @@ export default function () {
   sleep(2);
 
   // 3. Três downloads de fotos diferentes, cada um com a sonda antes, como a página faz.
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (DOWNLOADS ? 3 : 0); i++) {
     const f = fotos[Math.floor(Math.random() * fotos.length)];
     const base = `${BASE}/galeria/${SLUG}/${cap}/baixar/${f.id}?v=max`;
     const sonda = http.get(`${base}&p=1&c=0`, req('sonda'));

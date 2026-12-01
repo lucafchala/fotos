@@ -75,7 +75,7 @@ export function loginHTML(opts = {}, nonce = '') {
     h1{font-size:1rem;font-weight:500;margin-bottom:.4rem;color:var(--text)}
     .subtitle{font-size:.8rem;color:var(--text3);margin-bottom:2rem}
     .field{display:flex;flex-direction:column;gap:.5rem;margin-bottom:1.25rem}
-    label{font-size:.75rem;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+    label{font-size:.8125rem;font-weight:500;color:var(--text3)}
     input[type=password]{width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.875rem 1rem;border-radius:var(--radius);font-size:1rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
     input[type=password]:focus{border-color:#444}
     .btn-primary{width:100%;background:var(--accent);color:#0a0a0a;padding:.9rem;border:none;border-radius:var(--radius);font-size:.9rem;font-weight:600;letter-spacing:.02em;margin-top:.5rem;transition:opacity .2s,transform .15s;-webkit-appearance:none}
@@ -87,19 +87,19 @@ export function loginHTML(opts = {}, nonce = '') {
   </style>
 </head>
 <body>
-  <div class="box">
+  <main class="box">
     <div class="logo"><span>fotos · <strong>Luca F. Chala</strong></span></div>
     <h1>Painel administrativo</h1>
     <p class="subtitle">Entre para gerenciar os projetos.</p>
     ${indisponivel
       ? `<div class="error-msg" role="alert">Não foi possível entrar agora: o banco de dados do site não respondeu. Sua senha não foi recusada — tente de novo em alguns minutos.</div>`
       : verificacao
-        ? `<div class="error-msg" role="alert">Não deu para entrar: a verificação anti-robô não passou. Recarregue a página e tente de novo — se o quadro de verificação não aparecer, desative o bloqueador de anúncios para este site.</div>`
+        ? `<div class="error-msg" role="alert">Não deu para entrar: a verificação anti-robô não passou. Recarregue a página e entre logo em seguida. A verificação é automática e não mostra nada na tela; se ela não carregar, desative o bloqueador de anúncios para este site.</div>`
         : error ? `<div class="error-msg" role="alert">Senha incorreta. Tente novamente.</div>` : ''}
-    <form method="POST" action="/dashboard/login">
+    <form method="POST" action="/dashboard/login" id="login-form">
       <div class="field">
         <label for="password">Senha</label>
-        <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="••••••••" autofocus>
+        <input type="password" id="password" name="password" required autocomplete="current-password" autofocus>
       </div>
       <div class="cf-turnstile" data-sitekey="${escape(TURNSTILE_SITE_KEY)}" data-callback="onLoginTs" data-error-callback="onLoginTsErro" data-expired-callback="onLoginTsExpirou"></div>
       <div class="aviso" id="login-adblock" role="alert" style="display:none">A verificação anti-robô não carregou — quase sempre é um bloqueador de anúncios. Desative-o para este site e recarregue a página.</div>
@@ -109,15 +109,31 @@ export function loginHTML(opts = {}, nonce = '') {
     <script nonce="${nonce}">
       function loginBtn(){return document.getElementById('login-btn');}
       function avisoBloqueio(){var a=document.getElementById('login-adblock');if(a)a.style.display='';}
-      function onLoginTs(){var b=loginBtn();if(b)b.disabled=false;}
-      function onLoginTsExpirou(){var b=loginBtn();if(b)b.disabled=true;}
+      // O token do Turnstile vale 5 min e só pode ser usado uma vez. O widget
+      // é invisível: com a aba esperando o gerenciador de senhas (ou em
+      // segundo plano, onde o navegador atrasa os timers), o token vencia e o
+      // login caía em "verificação anti-robô não passou" (30/11/2026). Agora
+      // um token com mais de LOGIN_TS_VELHO_MS é trocado antes do envio, ao
+      // vencer e quando a aba volta para a frente.
+      var LOGIN_TS_VELHO_MS=240000,loginTsEm=0,loginEnviaAoRenovar=false;
+      function loginTsVelho(){return !loginTsEm||Date.now()-loginTsEm>LOGIN_TS_VELHO_MS;}
+      function loginTsRenova(){loginTsEm=0;var b=loginBtn();if(b)b.disabled=true;try{if(typeof turnstile!=='undefined')turnstile.reset();}catch(e){}}
+      function onLoginTs(){loginTsEm=Date.now();var b=loginBtn();if(b)b.disabled=false;if(loginEnviaAoRenovar){loginEnviaAoRenovar=false;var f=document.querySelector('form');if(f)f.submit();}}
+      function onLoginTsExpirou(){loginTsRenova();}
+      document.getElementById('login-form').addEventListener('submit',function(e){
+        if(typeof turnstile==='undefined'||window.__loginTsBlocked)return;
+        if(loginTsVelho()){e.preventDefault();loginEnviaAoRenovar=true;loginTsRenova();}
+      });
+      document.addEventListener('visibilitychange',function(){
+        if(document.visibilityState==='visible'&&loginTsEm&&loginTsVelho())loginTsRenova();
+      });
       // Erro do widget não pode deixar o dono num botão morto: o botão volta
       // (o servidor responde com a mensagem certa) e o aviso aparece.
       function onLoginTsErro(){onLoginTs();avisoBloqueio();}
       if(window.__loginTsBlocked)avisoBloqueio();
       setTimeout(function(){if(typeof turnstile==='undefined'||window.__loginTsBlocked){avisoBloqueio();onLoginTs();}},5000);
     </script>
-  </div>
+  </main>
 </body>
 </html>`;
 }
@@ -360,6 +376,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .secao-cabeca{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem}
     .secao-cabeca h1{font-size:1.35rem;font-weight:600;letter-spacing:-.01em}
     .secao-sub{font-size:.8rem;color:var(--text3);margin-top:.2rem}
+    .secao-passos{margin:.45rem 0 0;padding-left:1.1rem;line-height:1.55}
+    .secao-passos li+li{margin-top:.2rem}
     .secao-acoes{display:flex;gap:.5rem;flex-wrap:wrap}
     /* blocos */
     .bloco{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:1.25rem;margin-bottom:1rem}
@@ -368,9 +386,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .bloco-desc{font-size:.78rem;color:var(--text3);line-height:1.55;margin-top:.25rem;max-width:68ch}
     .bloco.sensivel{border-color:rgba(192,57,43,.55)}
     .bloco.sensivel h3{color:var(--red-texto)}
-    .sensivel-aviso{display:inline-block;font-size:.65rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--red-texto);border:1px solid rgba(192,57,43,.5);border-radius:4px;padding:.15rem .45rem;margin-bottom:.6rem}
+    .sensivel-aviso{display:inline-block;font-size:.75rem;font-weight:600;color:var(--red-texto);border:1px solid rgba(192,57,43,.5);border-radius:4px;padding:.15rem .45rem;margin-bottom:.6rem}
     .grupo{margin-bottom:2rem}
-    .grupo-titulo{font-size:.7rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text3);margin:0 0 .75rem .15rem}
+    .grupo-titulo{font-size:.85rem;font-weight:600;color:var(--text3);margin:0 0 .75rem .15rem}
     /* minmax(0,1fr), e não 1fr: um campo de texto dentro de uma linha flex
        não encolhe abaixo da largura "natural" dele, e numa coluna 1fr isso
        alargava o bloco além da tela do celular — o navegador então afastava a
@@ -447,7 +465,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .metrics-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin-bottom:1rem}
     .resumo-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:1rem}
     .resumo-num{font-size:1.5rem;font-weight:600;line-height:1.1}
-    .resumo-lab{font-size:.68rem;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-top:.3rem}
+    .resumo-lab{font-size:.78rem;color:var(--text3);margin-top:.3rem}
     .resumo-det{font-size:.75rem;color:var(--text2);margin-top:.25rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     /* ---- Métricas v2 (#215) ----------------------------------------------
        Cores dos gráficos: a paleta validada para o fundo dos blocos (#141414)
@@ -524,7 +542,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       #metrics-body .views-bar{left:.5rem}
     }
     /* status badge */
-    .status-badge{display:inline-block;font-size:.58rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;padding:.15rem .45rem;border-radius:3px;margin-left:.4rem;vertical-align:middle;border:1px solid currentColor;line-height:1.4}
+    .status-badge{display:inline-block;font-size:.72rem;font-weight:600;padding:.15rem .45rem;border-radius:3px;margin-left:.4rem;vertical-align:middle;border:1px solid currentColor;line-height:1.4}
     .st-em-edicao{color:#c8880a;background:rgba(200,136,10,.08)}
     .st-em-revisao{color:#4a8ac8;background:rgba(74,138,200,.08)}
     .st-entregue{color:var(--verde-texto);background:rgba(74,154,74,.08)}
@@ -542,7 +560,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .st-acesso{color:#b48ad0;background:rgba(180,138,208,.08)}
     /* metrics table */
     .metrics-table{width:100%;border-collapse:collapse}
-    .metrics-table th{text-align:left;font-size:.7rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);padding:.5rem .75rem;border-bottom:1px solid var(--border)}
+    .metrics-table th{text-align:left;font-size:.78rem;font-weight:500;color:var(--text3);padding:.5rem .75rem;border-bottom:1px solid var(--border)}
     .metrics-table td{padding:.75rem;border-bottom:1px solid #161616;font-size:.85rem}
     .metrics-table tr:last-child td{border-bottom:none}
     .views-badge{background:var(--bg3);padding:.2rem .6rem;border-radius:20px;font-size:.75rem;font-weight:500;color:var(--text2)}
@@ -582,7 +600,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .bloco-form .field input,.bloco-form .field textarea,.bloco-form .field select,.bloco-form .slug-prefix{background:var(--bg)}
     /* form fields */
     .field{display:flex;flex-direction:column;gap:.45rem;margin-bottom:1.125rem}
-    .field label,.rotulo-campo{font-size:.7rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
+    .field label,.rotulo-campo{font-size:.8125rem;font-weight:500;color:var(--text3)}
     /* A dica dentro do rótulo — "(opcional)", "(só você vê)". Na cor do rótulo
        (era #555 fixo, 2,5:1 sobre o bloco); o que a separa é a caixa baixa. */
     .dica-rotulo{font-weight:400;text-transform:none;letter-spacing:.02em}
@@ -643,7 +661,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .req-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;margin-bottom:.5rem}
     .req-date{font-size:.68rem;color:var(--text3);white-space:nowrap;flex-shrink:0}
     .req-body{font-size:.8rem;color:var(--text2);line-height:1.55;display:flex;flex-direction:column;gap:.2rem}
-    .req-badge{display:inline-block;font-size:.65rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:.2rem .55rem;border-radius:4px;background:var(--bg3);color:var(--text3);margin-bottom:.4rem}
+    .req-badge{display:inline-block;font-size:.75rem;font-weight:600;padding:.2rem .55rem;border-radius:4px;background:var(--bg3);color:var(--text3);margin-bottom:.4rem}
     .req-foto{display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.5rem;font-size:.8rem;color:var(--text2);line-height:1.55}
     .req-foto img{width:80px;height:80px;object-fit:cover;border-radius:6px;background:var(--bg3);flex:none}
     .req-foto>div{display:flex;flex-direction:column;gap:.2rem;min-width:0;overflow-wrap:anywhere}
@@ -845,7 +863,13 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     <div class="secao-cabeca">
       <div>
         <h1 id="h-pedidos">Pedidos de remoção</h1>
-        <p class="secao-sub">De quem pediu para tirar uma foto do ar (LGPD). Pedidos pela galeria não escondem a foto: ela continua no ar até você decidir. “Remover da galeria” esconde a foto (em até 2 minutos) e “Manter na galeria” a deixa visível; nos dois casos a pessoa recebe a resposta por e-mail. Depois de remover, apague também a foto no Drive. Pedidos de outros tipos: tire a foto pelo olho (“Ocultar dos visitantes”) na galeria do projeto e marque como resolvido.</p>
+        <p class="secao-sub">De quem pediu para tirar uma foto do ar (LGPD). A foto continua no ar até você decidir.</p>
+        <ul class="secao-sub secao-passos">
+          <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos. Depois, apague também a foto no Drive.</li>
+          <li><strong>Manter na galeria</strong> deixa a foto visível.</li>
+          <li>Nos dois casos, a pessoa recebe a resposta por e-mail.</li>
+          <li>Pedido que não veio pela galeria: esconda a foto pelo olho (“Ocultar dos visitantes”) na galeria do projeto e marque como resolvido.</li>
+        </ul>
       </div>
     </div>
     <div id="requests-body"><p class="empty">Carregando…</p></div>
@@ -994,7 +1018,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         mesma página de novo no mesmo navegador não soma. Por isso o número não se
         mexe quando você testa recarregando — é assim de propósito.
       </p>
-      <div class="bloco-tabela"><div id="metrics-body"><p class="empty">Carregando…</p></div></div>
+      <div class="bloco-tabela" tabindex="0" role="region" aria-label="Tabela de métricas"><div id="metrics-body"><p class="empty">Carregando…</p></div></div>
     </div>
     </div>
   </section>
@@ -1071,12 +1095,16 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <h3>Trocar a senha do painel</h3>
           <p class="bloco-desc">Mínimo de ${PASSWORD_MIN_LENGTH} caracteres. Use três tipos de caractere (minúscula, maiúscula, número, símbolo) — ou uma frase com 20+ caracteres, que dispensa a mistura.</p>
           <div class="field" style="margin-top:1rem">
+            <label for="cur-pass">Senha atual</label>
+            <input type="password" id="cur-pass" autocomplete="current-password">
+          </div>
+          <div class="field">
             <label for="new-pass">Nova senha</label>
-            <input type="password" id="new-pass" placeholder="••••••••" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}">
+            <input type="password" id="new-pass" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}">
           </div>
           <div class="field">
             <label for="new-pass2">Confirmar senha</label>
-            <input type="password" id="new-pass2" placeholder="••••••••" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}">
+            <input type="password" id="new-pass2" autocomplete="new-password" minlength="${PASSWORD_MIN_LENGTH}">
           </div>
           <button class="btn-danger" data-onclick="changePassword">Salvar nova senha</button>
         </div>
@@ -1231,7 +1259,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-galeria-auto" style="margin-top:.5rem">Ligada, a galeria relê a pasta do Drive quando passa o <strong>período</strong> abaixo (só quando alguém abre a página). <strong>Desligada, a lista fica congelada</strong>: o que foi enviado ou apagado no Drive só aparece quando você toca em <em>Atualizar agora</em>. Como a pasta do Drive é colaborativa (qualquer pessoa com o link envia e apaga), congelar a lista é uma forma de moderar. A última lista fica guardada no servidor (D1), não some quando o cache expira.</div>
+            <div class="field-hint" id="dica-galeria-auto" style="margin-top:.5rem">Ligada, a galeria relê a pasta do Drive quando passa o <strong>período</strong> abaixo (só quando alguém abre a página). <strong>Desligada, a lista fica congelada</strong>: o que foi enviado ou apagado no Drive só aparece quando você toca em <em>Atualizar agora</em>. Como a pasta do Drive é colaborativa (qualquer pessoa com o link envia e apaga), congelar a lista é uma forma de moderar. A última lista fica guardada no site e não se perde com o tempo.</div>
             <label for="f-galeria-periodo" style="margin-top:.75rem">Período</label>
             <select id="f-galeria-periodo" aria-describedby="dica-galeria-auto">
               <option value="600">A cada 10 minutos</option>
@@ -1977,12 +2005,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     async function desfazSaida(btn) {
       const ev = events.find(x => x.id === editingId);
       if (!ev) return;
-      const ok = await confirmDialog({ title: 'Desfazer saída da busca', message: 'A pessoa volta a aparecer na busca pelo rosto, e o indexador refaz o índice do álbum inteiro (custa uma indexação por foto). Use só quando alguém tirou outra pessoa da busca.', confirmLabel: 'Desfazer', danger: true });
+      const ok = await confirmDialog({ title: 'Desfazer saída da busca', message: 'A pessoa volta a aparecer na busca pelo rosto nas fotos que entrarem daqui em diante. As fotos de antes da saída não voltam: o índice não é refeito. Use só quando alguém tirou outra pessoa da busca.', confirmLabel: 'Desfazer', danger: true });
       if (!ok) return;
       btn.disabled = true;
       try {
         await api('POST', '/api/rosto/desfazer', { slug: ev.slug, id: btn.dataset.id });
-        toast('Saída desfeita. O indexador refaz o índice na próxima execução.');
+        toast('Saída desfeita. A pessoa volta a ser achada nas fotos novas.');
         await carregaSaidas(document.getElementById('f-saidas-btn'));
       } catch (err) {
         btn.disabled = false;
@@ -2929,8 +2957,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         const renderReq = r => \`
           <div class="req-item \${r.resolved ? 'resolved' : ''}" id="req-\${esc(r.id)}">
             <div class="req-header">
-              <span class="req-badge \${r.resolved ? '' : 'pending'}">\${r.resolved ? 'resolvido' : 'pendente'}</span>
-              \${r.origem === 'galeria' && r.prioridade && !r.resolved ? '<span class="req-badge prio">prioridade</span>' : ''}
+              <span class="req-badge \${r.resolved ? '' : 'pending'}">\${r.resolved ? 'Resolvido' : 'Pendente'}</span>
+              \${r.origem === 'galeria' && r.prioridade && !r.resolved ? '<span class="req-badge prio">Prioridade</span>' : ''}
               <span class="req-date">\${r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR') : '—'}</span>
             </div>
             \${fotoGaleriaHTML(r)}
@@ -3892,8 +3920,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
 
     // ---- Change password ----
     async function changePassword() {
+      const p0 = document.getElementById('cur-pass').value;
       const p1 = document.getElementById('new-pass').value;
       const p2 = document.getElementById('new-pass2').value;
+      if (!p0) return toast('Digite a senha atual.', 'err');
       if (!p1) return toast('Digite a nova senha.', 'err');
       if (p1 !== p2) return toast('As senhas não coincidem.', 'err');
       // Interpola PASSWORD_MIN_LENGTH (security.js) para não divergir do mínimo
@@ -3908,7 +3938,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       });
       if (!ok) return;
       try {
-        await api('PUT', '/api/settings/password', { password: p1 });
+        await api('PUT', '/api/settings/password', { atual: p0, password: p1 });
+        document.getElementById('cur-pass').value = '';
         document.getElementById('new-pass').value = '';
         document.getElementById('new-pass2').value = '';
         toast('Senha alterada com sucesso!', 'ok');

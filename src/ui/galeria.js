@@ -554,6 +554,9 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-previa{margin:.9rem var(--pad) 0;font-size:.78rem;color:var(--text-muted);display:flex;gap:.5rem;align-items:center}
     .g-previa b{font-weight:600;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;font-size:.7rem;border:1px solid var(--accent);border-radius:4px;padding:.1rem .4rem}
     .g-aviso{margin:.75rem var(--pad) 0;padding:.7rem .9rem;border-radius:8px;font-size:.82rem;line-height:1.5;background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text)}
+    .g-vazio{max-width:40rem;margin:3rem auto;padding:1.5rem 1.6rem;text-align:center;color:var(--text-2);line-height:1.6}
+    .g-vazio h2{font-size:1.1rem;margin-bottom:.4rem;color:var(--text)}
+    .g-vazio p{font-size:.9rem}
     .g-erro{max-width:40rem;margin:3rem auto;padding:1.5rem 1.6rem;border-radius:12px;background:var(--err-bg);border:1px solid var(--err-border);color:var(--err-text);line-height:1.6}
     .g-erro h2{font-size:1.1rem;margin-bottom:.4rem;color:var(--text)}
     .g-erro p{font-size:.88rem;margin-bottom:.8rem}
@@ -732,6 +735,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-rem [aria-invalid="true"]{border-color:var(--err-text)}
     .g-rem-ts{margin-top:.9rem;min-height:65px}
     .g-rem-erro{font-size:.82rem;color:var(--err-text);min-height:1.2em;margin-top:.6rem}
+    .g-rem-espera{font-size:.78rem;line-height:1.5;color:var(--text-muted);margin-top:.5rem}
     .g-rem-priv{font-size:.74rem;line-height:1.5;color:var(--text-muted);margin-top:.6rem}
     .g-rem-priv a{color:var(--text-2)}
     .g-rem-acoes{display:flex;gap:.5rem;justify-content:flex-end;margin-top:.9rem}
@@ -795,7 +799,7 @@ ${marca ? '' : `<a class="g-btn g-bug" href="/suporte" title="Algo deu errado? F
     <p>${escape(erro.mensagem)}</p>
     ${conserto.passos.length ? `<ol>${conserto.passos.map(p => `<li>${p}</li>`).join('')}</ol>` : ''}
   </section>` : ''}
-  ${listagem && !total ? '<section class="g-erro"><h2>A pasta não tem fotos</h2><p>O Drive respondeu, mas não há imagens nesta pasta (nem nas subpastas lidas).</p></section>' : ''}
+  ${listagem && !total ? '<section class="g-vazio" aria-labelledby="g-vazio-titulo"><h2 id="g-vazio-titulo">Ainda não há fotos aqui</h2><p>As fotos deste evento ainda não chegaram. Volte mais tarde: quando entrarem, aparecem nesta página.</p></section>' : ''}
   <main id="g-main" aria-label="Fotos"${listagem && listagem.total >= GRADE_RESERVA_MIN ? ' class="g-reserva"' : ''}>${fileiraPronta}</main>
   ${capitulo && listagem ? navCapitulos(base, capitulo, 'fim', marca ? '' : slug) : ''}
   ${marca ? `<footer class="g-fim"><div class="aj-rodape">${botaoDeAjudaHTML(base)}</div><a href="https://fotos.lucafchala.com/suporte">Algo deu errado? Fale com a gente</a></footer>` : ''}
@@ -828,11 +832,12 @@ ${marca ? '' : `<a class="g-btn g-bug" href="/suporte" title="Algo deu errado? F
         <textarea id="g-rem-msg" maxlength="1000"></textarea>
         ${honeypotFieldHTML()}
         <div class="g-rem-ts" id="g-rem-ts"></div>
+        <p class="g-rem-espera" id="g-rem-espera" aria-live="polite" hidden>O envio libera assim que a verificação de segurança terminar. Leva alguns segundos.</p>
         <p class="g-rem-erro" id="g-rem-erro" role="alert"></p>
         <p class="g-rem-priv">Usamos seu e-mail só para responder a este pedido. <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</p>
         <div class="g-rem-acoes">
           <button type="button" class="g-btn" data-acao="fechar-rem">Cancelar</button>
-          <button type="submit" class="g-btn g-prim" id="g-rem-enviar" disabled>Enviar pedido</button>
+          <button type="submit" class="g-btn g-prim" id="g-rem-enviar" aria-describedby="g-rem-espera" disabled>Enviar pedido</button>
         </div>
       </form>
       <div class="g-rem-ok" id="g-rem-ok" hidden>
@@ -2823,6 +2828,9 @@ const SCRIPT = `
   let sincronizaCapaUi = function () {};
   function registraUi() {
     const pswp = lightbox.pswp;
+    // O PhotoSwipe põe role=dialog no .pswp sem nome: o leitor de tela dizia só
+    // "diálogo". Revisão de UI/UX de 30/11/2026 (axe: aria-dialog-name).
+    if (pswp.element) pswp.element.setAttribute('aria-label', 'Fotos em tela cheia');
     pswp.ui.registerElement({
       name: 'g-fav', order: 7, isButton: true, title: 'Favoritar (F)', html: ICONE_CORACAO_PSWP,
       onInit: function (el, p) {
@@ -3690,6 +3698,10 @@ const SCRIPT = `
   }
   function remAtualizaBotao() {
     if (remEnviar) remEnviar.disabled = remEnviando || !remToken;
+    // Diz por que o botão está desligado enquanto a verificação não termina
+    // (sem Turnstile, quem fala é a mensagem de erro).
+    const espera = document.getElementById('g-rem-espera');
+    if (espera) espera.hidden = remEnviando || !!remToken || tsEstado === 'falhou';
   }
 
   function abreRemocao(f) {
@@ -3715,6 +3727,7 @@ const SCRIPT = `
       // recusaria o envio, então o aviso vem antes e o botão fica desligado.
       if (typeof window.turnstile === 'undefined') {
         remMostraErro('A verificação de segurança não carregou (um bloqueador pode estar impedindo). Desative-o para este site ou escreva para privacidade@lucafchala.com.');
+        remAtualizaBotao();
         return;
       }
       if (remWidget !== null) { window.turnstile.reset(remWidget); return; }

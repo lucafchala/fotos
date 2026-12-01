@@ -127,6 +127,6 @@ describe('páginas e CSP', () => {
     const csp = contentSecurityPolicy('N');
     expect(csp).toContain("font-src 'self';");
     expect(csp).toContain("style-src 'self' 'unsafe-inline';");
-    expect(csp).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    for (const h of ['fonts.googleapis.com', 'fonts.gstatic.com']) expect(csp).not.toContain(h);
   });
 });

@@ -25,6 +25,14 @@ on:
         description: 'Slug do álbum na prévia'
         type: string
         default: 'entrenos2026'
+      taxa:
+        description: 'Pessoas por segundo, de 1 a 17 (17 = o lançamento; 2 = aquecer o R2 da prévia antes)'
+        type: string
+        default: '17'
+      downloads:
+        description: 'Fazer os 3 downloads por pessoa (desligado na prévia: sem pré-cópia, cada original viria do Google)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,6 +49,8 @@ jobs:
     env:
       BASE: ${{ inputs.base }}
       SLUG: ${{ inputs.slug }}
+      TAXA: ${{ inputs.taxa }}
+      DOWNLOADS: ${{ inputs.downloads && '1' || '0' }}
       CF_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
     steps:
@@ -56,6 +66,10 @@ jobs:
           fi
           if ! printf '%s' "$SLUG" | grep -Eq '^[a-z0-9-]{1,60}$'; then
             echo "::error::slug inválido."
+            exit 1
+          fi
+          if ! printf '%s' "$TAXA" | grep -Eq '^([1-9]|1[0-7])$'; then
+            echo "::error::taxa tem de ser de 1 a 17."
             exit 1
           fi
           if [ -z "$CF_ID" ] || [ -z "$CF_SECRET" ]; then
@@ -93,7 +107,7 @@ jobs:
           EOF
 
       - name: Roda o ensaio
-        run: ./k6 run --log-output=none -e BASE="$BASE" -e SLUG="$SLUG" -e CF_ID="$CF_ID" -e CF_SECRET="$CF_SECRET" ensaio.js
+        run: ./k6 run --log-output=none -e BASE="$BASE" -e SLUG="$SLUG" -e TAXA="$TAXA" -e DOWNLOADS="$DOWNLOADS" -e CF_ID="$CF_ID" -e CF_SECRET="$CF_SECRET" ensaio.js
 
       - name: Healthz da prévia depois do ensaio
         if: always()

@@ -1071,6 +1071,12 @@ describe('markdown dos documentos legais', () => {
     expect(html).not.toContain('<a ');
   });
 
+  it('never emits a link to GitHub hidden behind %XX', () => {
+    const { html } = renderMarkdown('[x](https://gith%75b.com/lucafchala/fotos)');
+    expect(html).not.toContain('<a ');
+    expect(html).not.toMatch(/gith%75b/i);
+  });
+
   it('rewrites sibling document links to site routes', () => {
     expect(renderMarkdown('[ROPA](./ROPA.md)').html).toContain('href="/legal/registro-de-operacoes"');
     expect(renderMarkdown('[Segurança](../../SECURITY.md)').html).toContain('href="/legal/politica-de-seguranca"');
@@ -1233,7 +1239,7 @@ describe('páginas dos documentos legais', () => {
   // uma volta pelo CI para descobrir.
   it('consoleGreetingScript não repete a URL do GitHub fora do rodapé', () => {
     const script = consoleGreetingScript('n0nce');
-    expect(script).not.toMatch(/github\.com/i);
+    expect(script.toLowerCase()).not.toContain('github.com');
     // E continua emitindo algo — a regressão óbvia oposta seria "corrigir"
     // isto esvaziando a função.
     expect(script).toContain('<script');
@@ -1735,7 +1741,7 @@ describe('precedência do cookie de sessão', () => {
   // legado e apagava o do próprio admin — trocar a senha deslogava quem trocou.
   it('a troca de senha preserva a sessão do __Host-, não a do cookie legado', async () => {
     const store = kv({
-      admin_password: 'pbkdf2:1:00:00',
+      admin_password: await hashPassword('senha atual de teste 2026'),
       [`admin_session:${TOKEN_NOVO}`]: sessaoValida(),
       [`admin_session:${TOKEN_LIXO}`]: sessaoValida(),
     });
@@ -1748,7 +1754,7 @@ describe('precedência do cookie de sessão', () => {
       new Request('https://fotos.lucafchala.com/api/settings/password', {
         method: 'PUT',
         headers: { Cookie: cookie, 'Content-Type': 'application/json', 'User-Agent': 'ua-de-teste' },
-        body: JSON.stringify({ password: 'uma-senha-longa-e-boa-42' }),
+        body: JSON.stringify({ atual: 'senha atual de teste 2026', password: 'uma-senha-longa-e-boa-42' }),
       }),
       { FOTOS: store },
       { waitUntil() {} },

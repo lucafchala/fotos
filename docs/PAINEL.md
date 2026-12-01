@@ -487,7 +487,7 @@ para o topo (a folha guardava a rolagem anterior).
 
 **Vídeos e Live Photos nas métricas (3.1, item 1f).** O download de um vídeo (ou do vídeo de um Live Photo) conta em "Fotos baixadas" como versão *tamanho máximo*; "para redes" não existe para vídeo. Abrir um vídeo no visualizador não conta como download.
 
-**Fotos apagadas recentemente** (botão no mesmo bloco da galeria, ao editar o evento): a cada releitura da lista, as fotos que estavam na foto durável anterior e sumiram são conferidas no Drive (`files.get`, no máximo 10 por releitura; listagem truncada não conclui nada). Inexistente ou na lixeira = **apagada**; ainda existe em outra pasta pública = **movida** (só log). Uma foto movida para uma pasta **sem acesso público** também dá 404 e entra como apagada: o e-mail e o painel avisam que pode ser só uma mudança de lugar (#269). Mais de 10 de uma vez: o e-mail traz só a contagem. Cada releitura com apagadas manda **um** e-mail-resumo ao dono (`ADMIN_EMAIL`; teto de 10/dia, depois só o painel e o healthz) e, para cada autor com e-mail nos créditos, uma cópia só com as fotos dele (teto `AUTOR_AVISO_DIA`). A mesma foto não é avisada duas vezes. A lista (tabela `galeria_apagadas`, migração `0004`) guarda id, nome do arquivo, autor, capítulo, seção e data de captura por **30 dias** e depois é apagada; não guarda e-mail, GPS nem dado de visitante. Apagar o projeto apaga as linhas dele. Arquivos apagados vão para a lixeira de quem é dono do arquivo: quem enviou pode reenviar.
+**Fotos apagadas recentemente** (botão no mesmo bloco da galeria, ao editar o evento): a cada releitura da lista, as fotos que estavam na foto durável anterior e sumiram são conferidas no Drive (`files.get`, em lotes de no máximo 10 por passada: o que não couber fica numa fila e o cron de 5 em 5 minutos continua; resposta inconclusiva do Drive é tentada de novo até 8 vezes; listagem truncada não conclui nada). Inexistente ou na lixeira = **apagada**; ainda existe em outra pasta pública = **movida** (só log). Uma foto movida para uma pasta **sem acesso público** também dá 404 e entra como apagada: o e-mail e o painel avisam que pode ser só uma mudança de lugar (#269). Mais de 10 de uma vez: o primeiro e-mail traz a contagem e os nomes conferidos, e cada lote seguinte confirmado manda o seu (tabela `galeria_sumidas_pendentes`, migração `0006`). Cada releitura com apagadas manda **um** e-mail-resumo ao dono (`ADMIN_EMAIL`; teto de 10/dia, depois só o painel e o healthz) e, para cada autor com e-mail nos créditos, uma cópia só com as fotos dele (teto `AUTOR_AVISO_DIA`). A mesma foto não é avisada duas vezes. A lista (tabela `galeria_apagadas`, migração `0004`) guarda id, nome do arquivo, autor, capítulo, seção e data de captura por **30 dias** e depois é apagada; não guarda e-mail, GPS nem dado de visitante. Apagar o projeto apaga as linhas dele. Arquivos apagados vão para a lixeira de quem é dono do arquivo: quem enviou pode reenviar.
 
 O `pinned` **não** está no formulário: é o item "Destacar" do menu.
 
@@ -850,7 +850,7 @@ site (`VERSAO`, `src/config.js`) e a lista do que ela trouxe.
 | **Dados** | Backup dos dados | **⬇ Baixar backup JSON** e a linha `#backup-ultimo` ("Último backup: …") | `GET /api/backup` | — |
 | | Exportar planilhas | **Consentimentos**, **Pedidos de remoção**, **Métricas: totais** e **Métricas por dia** (CSV) | `GET /api/consent/export` · `GET /api/removal-requests` · `GET /api/metrics` · `GET /api/metrics/diario?dias=180` | — |
 | | **Restaurar backup** *(sensível)* | arquivo `#restore-file` (`.json`) e **↩ Restaurar backup** | `POST /api/backup/restore` | digitar `RESTAURAR` |
-| **Conta** | **Trocar a senha do painel** *(sensível)* | `#new-pass`, `#new-pass2` e **Salvar nova senha** | `PUT /api/settings/password` `{ password }` | digitar `TROCAR` |
+| **Conta** | **Trocar a senha do painel** *(sensível)* | `#cur-pass` (senha atual, desde a 5.2.3), `#new-pass`, `#new-pass2` e **Salvar nova senha** | `PUT /api/settings/password` `{ atual, password }` | digitar `TROCAR` |
 | | Sair dos outros aparelhos | botão `data-onclick="revokeOtherSessions"` | `POST /api/sessions/revoke-others` | simples: "Encerrar sessões", sem digitar |
 | **Sobre** | Versão (`#bloco-versao`) | só leitura: "Versão X.Y.Z" e "O que esta versão trouxe" | — | — |
 
@@ -960,7 +960,7 @@ Nenhum endpoint mudou no redesenho; a v2.0 acrescentou o da série por dia
 | Criar categoria | `POST /api/categories` | `{ name }` | 201 `{ categories }`; 409 (repetida, ou 30 no máximo) |
 | Excluir categoria | `POST /api/categories/delete` | `{ name }` | `{ categories, cleared }` |
 | Salvar selo de agenda | `PUT /api/settings/agenda` | `{ texto }` | `{ texto }` já limpo |
-| Trocar a senha | `PUT /api/settings/password` | `{ password }` | `{ ok: true }`; 400 com o motivo da política |
+| Trocar a senha | `PUT /api/settings/password` | `{ atual, password }` | `{ ok: true }`; 400 sem a senha atual ou com o motivo da política; 403 com a senha atual errada (conta para o alerta de força bruta); 429 no limite de tentativas do login |
 | Sair dos outros aparelhos (`revokeOtherSessions`) | `POST /api/sessions/revoke-others` | — | `{ ok: true, encerradas }`; preserva a sessão atual e encerra as outras (noutro local, até 30 s); grava o marcador `admin_sessions_corte` no KV |
 | Baixar backup | `GET /api/backup` | — | arquivo `.json`, por `fetch` e blob; grava `backup:ultimo` (o lembrete de Ajustes → Dados; o `HEAD` não conta); 401 leva ao login (`vaiParaOLogin()`) |
 | Restaurar backup | `POST /api/backup/restore` | o JSON do backup | `{ ok, added, updated, skipped, total }`; no backup v2, também `categories` (a contagem gravada, não a lista), `categoriesDropped` (se passou de 30) e `removalRequestsAdded` — na prévia de PR, `removalRequestsSkipped` no lugar dos pedidos |
@@ -1057,7 +1057,7 @@ renomeie com `grep`: `#evt-list`, `#evt-count`, `#evt-search`,
 `#grafico-acessos`, `#dica-acessos`, `#acessos-legenda`, `#acessos-ver-tabela`,
 `#acessos-tabela`, `#acessos-anuncio`, `#grafico-semana`, `#semana-leitura`,
 `#grafico-portao`, `#metrics-ranking`, `#metrics-body`, `#metrics-export`,
-`#cat-list`, `#cat-new`, `#agenda-texto`, `#restore-file`, `#new-pass`,
+`#cat-list`, `#cat-new`, `#agenda-texto`, `#restore-file`, `#cur-pass`, `#new-pass`,
 `#new-pass2`, `#app`, `#overlay`, `#sheet`, `#submit-btn`, `#photo-list`,
 `#toast`, `#tab-<seção>`, `#evt-<id do evento>`, `#bf-<bloco>`, `#f-<campo>` e
 `[data-resumo]`.

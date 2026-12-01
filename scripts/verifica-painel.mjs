@@ -146,7 +146,7 @@ async function abre(viewport, dpr, toque, semente = SEMENTE) {
   page.on('pageerror', e => estado.erros.push(String(e)));
   vigiaCsp(page, estado.csp);
   // Miniaturas do lh3: um pixel basta (o painel não depende da imagem).
-  await page.route(/lh3\.googleusercontent\.com/, r => r.fulfill({ contentType: 'image/png', body: PIXEL }));
+  await page.route(/^https:\/\/lh3\.googleusercontent\.com\//, r => r.fulfill({ contentType: 'image/png', body: PIXEL }));
   await entraNoPainel(page, w.url);
   return { w, ctx, page, estado };
 }
@@ -827,6 +827,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         const ajustes = await varreFoco(page, '#tab-settings', '#agenda-texto');
         registra(ajustes.semAnel.length === 0 && ajustes.paradas > 15, `${rotulo}: no Tab, toda parada de Ajustes mostra o contorno de foco, sem corte (${ajustes.paradas} paradas)`, ajustes.semAnel);
       }
+      // A troca pede a senha atual (v5.2.3).
+      await page.fill('#cur-pass', SENHA_DE_TESTE);
       await page.fill('#new-pass', SENHA_NOVA);
       await page.fill('#new-pass2', SENHA_NOVA);
       await aciona(page.locator('[data-onclick="changePassword"]'), toque);
@@ -869,7 +871,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       try {
         const page2 = await ctx2.newPage();
         page2.on('pageerror', e => estado.erros.push('[2º aparelho] ' + String(e)));
-        await page2.route(/lh3\.googleusercontent\.com/, r => r.fulfill({ contentType: 'image/png', body: PIXEL }));
+        await page2.route(/^https:\/\/lh3\.googleusercontent\.com\//, r => r.fulfill({ contentType: 'image/png', body: PIXEL }));
         await entraNoPainel(page2, w.url, SENHA_NOVA);
         const comOsDois = sessoesNoKv();
         const chaveDoOutro = comOsDois.find(k => !desteAparelho.includes(k)) || '';
@@ -1250,9 +1252,9 @@ for (const escuro of [false, true]) {
       const erros = [];
       page.on('pageerror', e => erros.push(String(e)));
       vigiaCsp(page, csp);
-      await page.route(/lh3\.googleusercontent\.com/, r => r.fulfill({ contentType: 'image/png', body: PIXEL }));
+      await page.route(/^https:\/\/lh3\.googleusercontent\.com\//, r => r.fulfill({ contentType: 'image/png', body: PIXEL }));
       // Só a tela de login, antes de entrar (o widget do Turnstile não carrega aqui).
-      await page.route(/challenges\.cloudflare\.com/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+      await page.route(/^https:\/\/challenges\.cloudflare\.com\//, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
       await page.goto(w.url + '/dashboard');
       await espera(page, 500);
       await verificaAxe(page, registra, `painel: tela de login (${tema})`);

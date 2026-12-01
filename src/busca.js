@@ -127,6 +127,13 @@ export async function apagaBuscaDoProjeto(env, slug) {
 /**
  * As fotos do álbum com TODOS os termos (no texto ou nas coisas), sem as
  * ocultas. Uma consulta ao D1, com palavra inteira (" 10 " não acha "100").
+ *
+ * `instr`, não `LIKE` (v5.2.4): o D1 recusa um padrão de LIKE com mais de 50
+ * bytes, e `% termo %` passava disso a partir de 47 letras. Um visitante que
+ * digitasse uma palavra longa recebia 503 e marcava a busca como degradada no
+ * /api/healthz. O resultado é o mesmo: os termos e as colunas já chegam
+ * normalizados (só a-z, 0-9 e espaço), então não há caixa nem curinga para o
+ * LIKE tratar. Ver tests/workers/busca-like.workers.test.js.
  * @param {D1Database} db
  * @param {string} slug
  * @param {string[]} termos
@@ -135,9 +142,9 @@ export async function apagaBuscaDoProjeto(env, slug) {
  */
 export async function buscaNasFotos(db, slug, termos, ocultas) {
   if (!termos.length) return [];
-  const cond = termos.map(() => "(' ' || texto || ' ' || coisas || ' ') LIKE ?").join(' AND ');
+  const cond = termos.map(() => "instr(' ' || texto || ' ' || coisas || ' ', ?) > 0").join(' AND ');
   const r = await db.prepare(`SELECT foto, cap FROM busca_foto WHERE slug = ? AND ${cond} LIMIT ?`)
-    .bind(slug, ...termos.map(t => `% ${t} %`), BUSCA_MAX_RESULTADOS + ocultas.size)
+    .bind(slug, ...termos.map(t => ` ${t} `), BUSCA_MAX_RESULTADOS + ocultas.size)
     .all();
   /** @type {{ cap: string, id: string }[]} */
   const out = [];
@@ -170,19 +177,26 @@ export async function buscaNasFotos(db, slug, termos, ocultas) {
 const ESTADO_MAX_ITENS = 20000;
 const VISTA_RE = /^(?:[a-z0-9][a-z0-9-]{0,80})?:[A-Za-z0-9_-]{10,200}$/;
 const QUALIDADE_RE = /^[A-Z]{2,12}$/;
+const AUSENTE_RE = /^[A-Za-z0-9_-]{10,200}@\d{4}-\d{2}-\d{2}$/;
 
 /** @param {string} slug */
 const chaveDoEstado = slug => `rosto-estado:${slug}`;
 
 /**
- * @typedef {{ vistas: string[], descritas: string[], qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: string[], quentesLarguras: string }} EstadoDoIndexador
+ * @typedef {{ vistas: string[], descritas: string[], qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: string[], quentesLarguras: string, ausentes: string[], movidas: string[] }} EstadoDoIndexador
  *   `quentes`: fotos cujas miniaturas já estão no R2 (v3.8.11);
  *   `quentesLarguras`: as AQUECE_LARGURAS com que elas foram aquecidas (v3.9.3);
  *   `dia`/`noDia`: quantas fotos o indexador já processou no dia (UTC), para o
  *   teto ROSTO_FOTOS_POR_DIA;
  *   `geracao`: o último pedido do dono para refazer o índice que o
  *   indexador já atendeu; `limpar`: indexou rostos e ainda não limpou os de quem saiu
- *   (v3.8.9, ver src/rosto.js)
+ *   (v3.8.9, ver src/rosto.js);
+ *   `ausentes` (v6.0.0): `<id>@<AAAA-MM-DD>`, as fotos já processadas que
+ *   sumiram do álbum sem ser ocultadas, e o dia em que sumiram. Os rostos
+ *   ficam no índice até ROSTO_AUSENTE_DIAS; as buscas já não as mostram;
+ *   `movidas` (v6.0.0): `<capítulo>:<id>`, as fotos que hoje estão num
+ *   capítulo diferente daquele com que foram indexadas (pasta renomeada, foto
+ *   movida). Nada é refeito: as buscas corrigem o capítulo.
  */
 
 /** @param {unknown} v */
@@ -207,6 +221,8 @@ export function estadoDoIndexadorLimpo(v) {
     noDia: inteiro(o.noDia),
     quentes: limpa(o.quentes, ID_RE),
     quentesLarguras: typeof o.quentesLarguras === 'string' && /^[0-9,]{1,100}$/.test(o.quentesLarguras) ? o.quentesLarguras : '',
+    ausentes: limpa(o.ausentes, AUSENTE_RE),
+    movidas: limpa(o.movidas, VISTA_RE),
   };
 }
 
@@ -228,7 +244,7 @@ export async function leEstadoDoIndexador(env, slug) {
       return { ...estadoDoIndexadorLimpo({ vistas: linhas.map(l => `${l.cap || ''}:${l.foto}`), descritas: linhas.map(l => String(l.foto)) }), origem: 'banco' };
     }
   }
-  return { vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', origem: 'vazio' };
+  return { vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], origem: 'vazio' };
 }
 
 /**
@@ -239,8 +255,87 @@ export async function leEstadoDoIndexador(env, slug) {
  */
 export async function gravaEstadoDoIndexador(env, slug, estado) {
   const limpo = estadoDoIndexadorLimpo(estado);
+  // O teto do dia (ROSTO_FOTOS_POR_DIA) é a conta `dia`/`noDia`, e quem a
+  // manda é o indexador. Sem esta conferência, quem tivesse o token do
+  // indexador zerava a conta (`noDia: 0`, ou um `dia` que não é hoje) a cada
+  // execução, e o indexador voltava a pagar o teto inteiro de novo. No mesmo
+  // dia (UTC, o do script) a conta só sobe; um dia que não é hoje não apaga a
+  // de hoje, e um dia no futuro não vale.
+  const hoje = new Date().toISOString().slice(0, 10);
+  let antes = null;
+  try { antes = estadoDoIndexadorLimpo(JSON.parse(await env.FOTOS.get(chaveDoEstado(slug)) || 'null')); } catch { /* ilegível: sem conta anterior */ }
+  if (antes && antes.dia === hoje) {
+    limpo.noDia = Math.max(antes.noDia, limpo.dia === hoje ? limpo.noDia : 0);
+    limpo.dia = hoje;
+  } else if (limpo.dia > hoje) {
+    limpo.dia = '';
+    limpo.noDia = 0;
+  }
   await env.FOTOS.put(chaveDoEstado(slug), JSON.stringify({ v: 1, em: new Date().toISOString(), ...limpo }));
+  await gravaAjusteDoAlbum(env, slug, limpo);
   return limpo;
+}
+
+// ---------------------------------------------------------------------------
+// O ajuste das buscas ao álbum de hoje (v6.0.0)
+// ---------------------------------------------------------------------------
+// O índice de rostos e a tabela `busca_foto` guardam a foto com o capítulo de
+// quando ela foi processada, e o indexador não apaga nada só porque a foto
+// sumiu da lista (ver ROSTO_AUSENTE_DIAS). Quem acerta o resultado é o site,
+// na hora da busca: tira as fotos ausentes e troca o capítulo das movidas.
+// Mora numa chave pequena e separada (`rosto-album:<slug>`), para a busca não
+// ler o estado inteiro (milhares de fotos) a cada pedido; só é regravada
+// quando muda.
+
+/** @param {string} slug */
+const chaveDoAjuste = slug => `rosto-album:${slug}`;
+
+/**
+ * @param {{ FOTOS: any }} env
+ * @param {string} slug
+ * @param {EstadoDoIndexador} limpo
+ */
+async function gravaAjusteDoAlbum(env, slug, limpo) {
+  /** @type {Record<string, string>} */
+  const caps = {};
+  for (const k of limpo.movidas) { const i = k.lastIndexOf(':'); caps[k.slice(i + 1)] = k.slice(0, i); }
+  const texto = JSON.stringify({ fora: limpo.ausentes.map(a => a.slice(0, a.lastIndexOf('@'))).sort(), caps });
+  if ((await env.FOTOS.get(chaveDoAjuste(slug))) === texto) return;
+  await env.FOTOS.put(chaveDoAjuste(slug), texto);
+}
+
+/**
+ * O que a busca precisa saber do álbum de hoje. Falhou a leitura: nada a
+ * ajustar (o resultado sai como o índice o guarda, que é o de antes da 6.0.0).
+ * @param {{ FOTOS: any }} env
+ * @param {string} slug
+ * @returns {Promise<{ fora: Set<string>, caps: Map<string, string> }>}
+ */
+export async function ajusteDoAlbum(env, slug) {
+  try {
+    const j = JSON.parse((await env.FOTOS.get(chaveDoAjuste(slug), { cacheTtl: 60 })) || 'null');
+    const fora = new Set((j && Array.isArray(j.fora) ? j.fora : []).filter((/** @type {unknown} */ x) => typeof x === 'string' && ID_RE.test(x)));
+    /** @type {Map<string, string>} */
+    const caps = new Map();
+    if (j && j.caps && typeof j.caps === 'object') {
+      for (const [id, cap] of Object.entries(j.caps)) if (ID_RE.test(id) && typeof cap === 'string' && /^(?:[a-z0-9][a-z0-9-]{0,80})?$/.test(cap)) caps.set(id, cap);
+    }
+    return { fora, caps };
+  } catch {
+    return { fora: new Set(), caps: new Map() };
+  }
+}
+
+/**
+ * Resultados de busca com o álbum de hoje: sem as ausentes, com o capítulo
+ * atual das movidas.
+ * @template {{ cap: string, id: string }} T
+ * @param {T[]} resultados
+ * @param {{ fora: Set<string>, caps: Map<string, string> }} ajuste
+ * @returns {T[]}
+ */
+export function comOAlbumDeHoje(resultados, ajuste) {
+  return resultados.filter(r => !ajuste.fora.has(r.id)).map(r => (ajuste.caps.has(r.id) ? { ...r, cap: /** @type {string} */ (ajuste.caps.get(r.id)) } : r));
 }
 
 /** Projeto apagado: o estado do indexador vai junto. @param {{ FOTOS: any }} env @param {string} slug */

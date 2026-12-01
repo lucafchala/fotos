@@ -1,3 +1,4 @@
+import { PRAZO_REDE_CURTO_MS } from './config.js';
 // Chamada à API da Amazon Rekognition (busca pelo rosto, v3.2). Só o
 // necessário: assinatura SigV4 com WebCrypto (nenhuma dependência, funciona no
 // Worker e no Node do indexador) e um POST JSON por operação.
@@ -92,7 +93,7 @@ export async function rekognition(cred, operacao, corpo, opcoes = {}) {
     chave: cred.chave, segredo: cred.segredo, token: cred.token, agora: opcoes.agora,
     cabecalhos: { 'Content-Type': 'application/x-amz-json-1.1', 'X-Amz-Target': `RekognitionService.${operacao}` },
   });
-  const res = await (opcoes.fetch || fetch)(`https://${host}/`, { method: 'POST', headers: cabecalhos, body: json });
+  const res = await (opcoes.fetch || fetch)(`https://${host}/`, { method: 'POST', headers: cabecalhos, body: json, signal: AbortSignal.timeout(PRAZO_REDE_CURTO_MS) });
   const texto = await res.text();
   /** @type {any} */
   let dado;
