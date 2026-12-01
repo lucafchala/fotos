@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { advisoriesDoRelatorio, decide } from '../scripts/audita-dependencias.mjs';
+import { advisoriesDoRelatorio, decide, ADIADOS } from '../scripts/audita-dependencias.mjs';
 
 /** Relatório no formato do `npm audit --json` (v7+). */
 function relatorio(/** @type {{ nome: string, ghsa: string, sev: string }[]} */ itens) {
@@ -77,5 +77,31 @@ describe('o que vai ao ar não importa pacote do npm', () => {
       }
     }
     expect(ruins).toEqual([]);
+  });
+});
+
+describe('adiamento com prazo', () => {
+  const CS = { nome: 'cross-spawn', ghsa: 'GHSA-ghv9-86vm-4v8m', sev: 'critical' };
+  const lista = [{ ghsa: CS.ghsa, pacote: 'cross-spawn', ate: '2026-12-08', porque: 'teste' }];
+  it('dentro do prazo: aviso, mesmo com conserto publicado', () => {
+    const r = decide({ prod: vazio, todos: relatorio([CS]), temConserto: () => true, hoje: '2026-12-08', adiados: lista });
+    expect(r.reprova).toEqual([]);
+    expect(r.avisos.map((a) => a.motivo)).toEqual(['adiado até 2026-12-08: teste']);
+  });
+  it('passado o prazo, reprova sozinho', () => {
+    const r = decide({ prod: vazio, todos: relatorio([CS]), temConserto: () => true, hoje: '2026-12-09', adiados: lista });
+    expect(r.reprova.map((a) => a.pacote)).toEqual(['cross-spawn']);
+  });
+  it('não vale para o que vai ao ar', () => {
+    const r = decide({ prod: relatorio([CS]), todos: relatorio([CS]), temConserto: () => true, hoje: '2026-12-01', adiados: lista });
+    expect(r.reprova.map((a) => a.motivo)).toEqual(['vai ao ar']);
+  });
+  it('todo adiamento tem prazo de no máximo 30 dias a partir de hoje e um motivo', () => {
+    const limite = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    for (const a of ADIADOS) {
+      expect(a.ate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(a.ate <= limite).toBe(true);
+      expect(a.porque.length).toBeGreaterThan(5);
+    }
   });
 });

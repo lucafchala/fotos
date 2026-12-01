@@ -62,3 +62,40 @@ describe('miniatura pedida', () => {
     expect(b.puts).toEqual([]);
   });
 });
+
+// 01/12/2026: o original baixado renova a cópia (do R2 para o R2).
+describe('renovaOriginal', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(AGORA); });
+  afterEach(() => { vi.useRealTimers(); });
+  it('passou da metade da validade: regrava; nova: não mexe', async () => {
+    const { renovaOriginal, R2_ORIGINAL_VALIDADE_MS } = await import('../src/foto-rota.js');
+    const b = r2({ 'o/VELHO': R2_ORIGINAL_VALIDADE_MS / DIA, 'o/NOVO': 1 });
+    expect(await renovaOriginal({ FOTOS_R2: b }, 'VELHO', b.m.get('o/VELHO')?.uploaded)).toBe(true);
+    expect(await renovaOriginal({ FOTOS_R2: b }, 'NOVO', b.m.get('o/NOVO')?.uploaded)).toBe(false);
+    expect(b.puts).toEqual(['o/VELHO']);
+  });
+  it('sem R2, sumiu ou falhou: false, sem lançar', async () => {
+    const { renovaOriginal, R2_ORIGINAL_VALIDADE_MS } = await import('../src/foto-rota.js');
+    const velho = new Date(AGORA - R2_ORIGINAL_VALIDADE_MS);
+    expect(await renovaOriginal({}, 'X', velho)).toBe(false);
+    expect(await renovaOriginal({ FOTOS_R2: r2({}) }, 'X', velho)).toBe(false);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const quebrado = { get: async () => { throw new Error('R2 fora'); } };
+    expect(await renovaOriginal({ FOTOS_R2: quebrado }, 'X', velho)).toBe(false);
+  });
+  it('varreR2 anda por páginas e guarda o cursor de cada prefixo', async () => {
+    const { varreR2 } = await import('../src/foto-rota.js');
+    /** @type {Record<string, number>} */
+    const idades = {};
+    for (let i = 0; i < 31 * 1000 + 5; i++) idades[`w/F${String(i).padStart(6, '0')}/350.webp`] = 1;
+    const b = r2(idades);
+    /** @type {Map<string, string>} */
+    const kvm = new Map();
+    const FOTOS = { get: async (/** @type {string} */ k) => kvm.get(k) ?? null, put: async (/** @type {string} */ k, /** @type {string} */ v) => { kvm.set(k, v); }, delete: async (/** @type {string} */ k) => { kvm.delete(k); } };
+    const r = await varreR2({ FOTOS_R2: b, FOTOS }, AGORA, null);
+    expect(r.vistas).toBe(30 * 1000);
+    expect(kvm.has('r2:varredura')).toBe(true);
+    await varreR2({ FOTOS_R2: b, FOTOS }, AGORA, null);
+    expect(kvm.has('r2:varredura')).toBe(false);
+  });
+});
