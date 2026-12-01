@@ -35,6 +35,17 @@ fotógrafos; com um fotógrafo só, a ordem era a do nome do arquivo.
 
 `tests/galeria.test.js` ("ordenaSecao: pela hora da captura").
 
+Correção: **a data de cada evento do álbum respeita o ano escrito no nome da
+pasta** ("Dia da Tribo 2025", "Carnaval terceiro 2025"). Antes a data vinha só
+do relógio das fotos: câmera com o ano errado, foto de WhatsApp sem data ou
+pasta enviada depois punham o evento no ano errado da linha do tempo (ou em
+"Sem data"). Quando as fotos dizem outro ano, ou nenhum, vale o do nome, com o
+mês das fotos. A data escolhida pelo dono no painel continua passando por cima
+de tudo, e o "Automático" do seletor já mostra o ano do nome. Nome com dois
+anos ("2024-2025") não decide.
+
+`tests/data-do-evento.test.js` ("o ano no nome da pasta").
+
 ## [6.0.9] — ainda não publicada
 
 Correção, achados da auditoria de caminhos de 01/12/2026:
