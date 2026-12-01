@@ -35,7 +35,7 @@ fotógrafos; com um fotógrafo só, a ordem era a do nome do arquivo.
 
 `tests/galeria.test.js` ("ordenaSecao: pela hora da captura").
 
-## [6.0.9] — ainda não publicada
+## [6.0.9] — 2026-12-01
 
 Correção, achados da auditoria de caminhos de 01/12/2026:
 
@@ -48,6 +48,19 @@ Correção, achados da auditoria de caminhos de 01/12/2026:
   grade ("Vídeo <nome>") não tinha a duração que aparece escrita nele
   (WCAG 2.5.3, o axe marcava em `/festa-junina`). Agora é
   "Vídeo <nome>, 1:23".
+
+**Por dentro** (depois da publicação, sem número novo):
+
+- **O R2 guarda só o que está em uso** (pedido do dono, 01/12/2026):
+  - miniaturas e originais somem depois de **7 dias** sem ninguém pedir (as
+    miniaturas eram 30 dias; os originais ficavam para sempre). Quem é pedido
+    renova a cópia;
+  - o álbum Entre Nós continua copiado inteiro até o lançamento. Depois dele,
+    segue a mesma regra, contando do dia do lançamento, e a pré-cópia para
+    (senão ela copiaria de novo o que a varredura apagou: um gasto em laço);
+  - uma faxina única tira do R2 tudo que não é do álbum. Ela falha fechada:
+    se a lista do álbum não abrir inteira, nada é apagado.
+  - `tests/precopia.test.js` ("R2 só com o que está em uso").
 
 ## [6.0.8] — 2026-11-30
 
