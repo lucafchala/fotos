@@ -324,13 +324,14 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     associatedMedia: todasFotos.slice(0, LD_FOTOS).map((f, i) => {
       const nomeAutor = autores[f[5] || 0] || AUTOR_PADRAO;
       if (ehVideo(f)) {
-        // Vídeo (item 1f): a miniatura é a do Drive; o player só abre com um
-        // toque, então `embedUrl` é a página do player, não um arquivo.
+        // Vídeo (item 1f): o player é o do próprio site, aberto pela página
+        // com `?foto=`. Nada de endereço do Drive aqui (o dono pediu a
+        // galeria sem link para o Drive, nem nos dados para buscadores).
         return {
           '@type': 'VideoObject',
           name: altItem(f, i),
           thumbnailUrl: urlLh3(f[0], 800),
-          embedUrl: `https://drive.google.com/file/d/${f[0]}/preview`,
+          url: `${urlPagina}?foto=${encodeURIComponent(f[0])}`,
           ...(event.date ? { uploadDate: event.date } : {}),
           ...(f[7] ? { duration: duracaoIso(/** @type {number} */ (f[7])) } : {}),
           creator: nomeAutor === AUTOR_PADRAO ? PERSON_LD : { '@type': 'Person', name: nomeAutor },
@@ -2402,8 +2403,15 @@ const SCRIPT = `
   const ID_DRIVE_RE = /^[A-Za-z0-9_-]{10,200}$/;
   let somLigado = false;
   try { somLigado = sessionStorage.getItem('g-som') === '1'; } catch (e) { /* sem storage: mudo */ }
+  // A versão leve do vídeo (src/video-leve.js): 720p em tela estreita ou rede
+  // lenta, 1080p no resto. Sem ela, o servidor entrega o original.
+  function qualidadeDoVideo() {
+    const c = navigator.connection;
+    const lenta = !!(c && (c.saveData || /(^|-)2g$|^3g$/.test(c.effectiveType || '')));
+    return lenta || Math.min(window.innerWidth, window.innerHeight) < 700 ? '720' : '1080';
+  }
   function urlVideo(f) {
-    return '/galeria/' + encodeURIComponent(D.slug) + (D.cap ? '/' + encodeURIComponent(D.cap) : '') + '/video/' + f.id;
+    return '/galeria/' + encodeURIComponent(D.slug) + (D.cap ? '/' + encodeURIComponent(D.cap) : '') + '/video/' + f.id + '?q=' + qualidadeDoVideo();
   }
   function mostraFachada(box, f) {
     if (box.gPlayer) { box.gPlayer.destroi(); box.gPlayer = null; }

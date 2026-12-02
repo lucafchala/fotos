@@ -28,6 +28,7 @@ import { qrLinhas } from './qr.js';
 import { aqueceAlbuns } from './aquece.js';
 import { precopiaAlbuns, andamentoDaPrecopia, marcoDosOriginais, faxinaUnica } from './precopia.js';
 import { resumoDoR2 } from './r2-limite.js';
+import { handleVideoLeve, qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
 import { ordemDaLinha, mesDoEvento, idsDeFotoDoIndice, comDatasDoDono, DATA_DO_EVENTO_RE, idDaCapa } from './ui/album.js';
 import { enviarHTML } from './ui/enviar.js';
 import {
@@ -397,6 +398,11 @@ const worker = {
       if (path === '/api/busca/indexar' && method === 'POST') return await handleBuscaIndexar(request, env, ctx);
       if (path === '/api/busca/estado' && (method === 'GET' || method === 'POST')) return await handleBuscaEstado(request, env, url);
       if (path === '/api/busca/erro' && method === 'POST') return await handleBuscaErro(request, env);
+      // Versões leves dos vídeos (src/video-leve.js): só o workflow, com o token do indexador.
+      if (path === '/api/video-leve' && (method === 'GET' || method === 'POST' || method === 'PUT')) {
+        if (!indexadorAutorizado(request, env)) return notFound();
+        return await handleVideoLeve(request, env, url, { ok: jsonOk, erro: jsonErr });
+      }
       if (path === '/api/galeria/apagadas' && method === 'GET') return await handleGaleriaApagadas(request, env, url);
       if (path === '/api/galeria/envio' && method === 'GET') return await handleGaleriaEnvio(request, env, url, ctx);
       // Envio de fotos pelo site (v4.0.0): o passe, o começo de um arquivo, as
@@ -6187,30 +6193,58 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
   if (intervalo === 'invalido') return foraDoArquivo(0);
 
   const dono = await verifySession(env, request);
-  if (!dono) {
+  // O limite por IP protege o Google: só é tomado antes de ir à lista da pasta
+  // ou ao original. A versão leve (R2, src/video-leve.js) sai sem ele — o
+  // player faz dezenas de pedidos com Range por vídeo.
+  let limitado = !!dono;
+  const limita = async () => {
+    if (limitado) return null;
+    limitado = true;
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const limite = await takeToken(env, ip, 'galeria-video', GALERIA_VIDEO_BUCKET);
-    if (!limite.ok) return tooManyRequests(limite.retryAfter);
-  }
+    return limite.ok ? null : tooManyRequests(limite.retryAfter);
+  };
 
-  /** @type {import('./drive.js').ListagemDrive} */
-  let listagem;
-  const alvoLista = await alvoDaGaleria(env, event, capSlug, false, ctx);
-  if (alvoLista.kind === 'nao') return notFound();
-  if (alvoLista.kind === 'erro') return alvoLista.codigo === 'limite' || alvoLista.codigo === 'carregando' ? erroDriveNoDownload(request, new DriveError(alvoLista.codigo, alvoLista.mensagem)) : erroDownload(request, alvoLista.mensagem, 502);
-  if (!alvoLista.pasta) return notFound();
-  try {
-    listagem = await listaPasta(env, alvoLista.pasta, { ctx, ...opcoesDaLista(event, alvoLista.maxChamadas, alvoLista.capitulo) });
-  } catch (e) {
-    if (!(e instanceof DriveError)) throw e;
-    return erroDriveNoDownload(request, e);
+  /** @type {any[]} */
+  let video;
+  /** @type {string} */
+  let rk;
+  const memo = achadoNaMemoria(slug, capSlug, fileId);
+  if (memo) {
+    video = memo.video;
+    rk = memo.rk;
+  } else {
+    const barrado = await limita();
+    if (barrado) return barrado;
+    /** @type {import('./drive.js').ListagemDrive} */
+    let listagem;
+    const alvoLista = await alvoDaGaleria(env, event, capSlug, false, ctx);
+    if (alvoLista.kind === 'nao') return notFound();
+    if (alvoLista.kind === 'erro') return alvoLista.codigo === 'limite' || alvoLista.codigo === 'carregando' ? erroDriveNoDownload(request, new DriveError(alvoLista.codigo, alvoLista.mensagem)) : erroDownload(request, alvoLista.mensagem, 502);
+    if (!alvoLista.pasta) return notFound();
+    try {
+      listagem = await listaPasta(env, alvoLista.pasta, { ctx, ...opcoesDaLista(event, alvoLista.maxChamadas, alvoLista.capitulo) });
+    } catch (e) {
+      if (!(e instanceof DriveError)) throw e;
+      return erroDriveNoDownload(request, e);
+    }
+    const achado = achaArquivo(listagem, fileId);
+    if (!achado || achado.live || !ehVideo(achado.foto)) return notFound();
+    video = achado.foto;
+    rk = (listagem.rk && listagem.rk[video[0]]) || '';
+    guardaAchado(slug, capSlug, fileId, video, rk);
   }
-  const achado = achaArquivo(listagem, fileId);
-  if (!achado || achado.live || !ehVideo(achado.foto)) return notFound();
-  const video = achado.foto;
   if (!dono && normalizaOcultas(event.fotosOcultas).includes(video[0])) return notFound();
 
   const tChecagem = Date.now();
+  const q = qualidadeLeve(new URL(request.url).searchParams.get('q'));
+  if (q) {
+    const leve = await videoDoR2(env, video[0], intervalo, chaveLeve(video[0], q));
+    if (leve === 'fora') return foraDoArquivo(0);
+    if (leve) return marca(respostaDeVideo(leve.body, leve.tipo, leve.total, leve.fatia), 'leve', tChecagem);
+  }
+  const barrado = await limita();
+  if (barrado) return barrado;
   const doR2 = await videoDoR2(env, video[0], intervalo);
   if (doR2 === 'fora') return foraDoArquivo(Number(video[4]) || 0);
   if (doR2) {
@@ -6221,7 +6255,6 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
   /** @type {Record<string, string>} */
   const headers = {};
   const alvo = urlOriginal(video[0], (env.GOOGLE_DRIVE_API_KEY || '').trim());
-  const rk = listagem.rk && listagem.rk[video[0]];
   if (rk) headers['X-Goog-Drive-Resource-Keys'] = `${video[0]}/${rk}`;
   // O Range que vai ao Google é o que ESTE código montou a partir do
   // intervalo lido, nunca o cabeçalho cru do visitante.
@@ -6266,7 +6299,9 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
   // e logo pede o resto: a sonda de 2 bytes não dispara cópia.
   const doComeco = !intervalo || ('offset' in intervalo && intervalo.offset === 0 && (intervalo.length === undefined || intervalo.length > 2));
   const total = totalDoArquivo(up) || Number(video[4]) || 0;
-  if (doComeco && env.FOTOS_R2 && ctx) ctx.waitUntil(copiaOriginalParaR2(env, video[0], alvo, headers, total, tipo));
+  // O workflow das versões leves (src/video-leve.js) baixa o vídeo inteiro
+  // para converter: isso não é um play, e não pode encher o R2 de originais.
+  if (doComeco && env.FOTOS_R2 && ctx && !indexadorAutorizado(request, env)) ctx.waitUntil(copiaOriginalParaR2(env, video[0], alvo, headers, total, tipo));
   return marca(new Response(up.body, { status: up.status === 206 ? 206 : 200, headers: h }), 'drive', tChecagem);
 }
 

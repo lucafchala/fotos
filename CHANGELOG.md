@@ -21,6 +21,30 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.3] — ainda não publicada
+
+Correção: **o vídeo toca sem ficar carregando.** Os vídeos da câmera têm 50 a
+70 Mbps (4K): nem uma internet boa segurava, e cada pedaço passava antes por
+toda a conferência do álbum (~0,5 s cada). Agora um workflow do GitHub Actions
+(`video-leve.yml`, à mão; repositório público, sem custo) gera de cada vídeo
+uma versão de 1080p e uma de 720p (H.264, começa a tocar sem baixar o fim, sem
+o GPS do original) e guarda no R2 (`v/<id>/<q>.mp4`). O player pede 720p em
+tela estreita ou rede lenta e 1080p no resto; sem a versão leve, sai o
+original, como antes. O "Baixar" continua entregando o original.
+
+Por dentro:
+- `/api/video-leve` (src/video-leve.js) recebe as versões em partes, só com o
+  `ROSTO_INDEXADOR_TOKEN` (nenhum segredo novo); recusa se o R2 ficaria a menos
+  de 2 GB do teto. A varredura do R2 não toca `v/`; ocultar ou remover o vídeo
+  apaga `v/<id>/` junto com o original.
+- A rota de vídeo guarda por 60 s, por isolate, que o vídeo está na pasta (a
+  sessão, o álbum aberto e as ocultas seguem conferidos a cada pedido), e o
+  limite por IP só vale antes de ir ao Google.
+- O download do workflow não copia o original para o R2.
+- O script do workflow mede o vídeo pelo arquivo já aberto (alerta do CodeQL).
+- Os dados para buscadores (JSON-LD) da galeria não têm mais endereço do
+  Drive: o vídeo aponta para a própria página (`?foto=<id>`).
+
 ## [6.1.2] — ainda não publicada
 
 Correção: **as seções de um capítulo seguem a ordem dos dias.** Num capítulo

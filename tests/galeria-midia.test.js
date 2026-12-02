@@ -204,6 +204,12 @@ describe('a página da galeria com vídeos', () => {
     expect(html).toContain('"@type":"VideoObject"');
     expect(html).toContain('"duration":"PT1M15S"');
     expect(html).toContain('1 foto e 1 vídeo');
+    // Sem endereço do Drive nos dados para buscadores: o vídeo aponta para a
+    // própria página, que abre o player do site.
+    const ld = html.slice(html.indexOf('<script type="application/ld+json"'));
+    const json = ld.slice(ld.indexOf('>') + 1, ld.indexOf('</script>'));
+    expect(json).not.toContain('drive.google.com');
+    expect(json).toContain('?foto=VIDEO_C_00001');
   });
 
   it('o og:image nunca é um vídeo: usa a primeira foto', async () => {

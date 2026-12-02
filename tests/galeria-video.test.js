@@ -13,7 +13,8 @@ import { limpaMemoDoR2 } from '../src/r2-limite.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
-import { intervaloPedido, fatiaDoTotal, videoDoR2 } from '../src/foto-rota.js';
+import { intervaloPedido, fatiaDoTotal, videoDoR2, apagaCopiasDaFoto } from '../src/foto-rota.js';
+import { esqueceAchados, qualidadeLeve, chaveLeve } from '../src/video-leve.js';
 import { saveEvents } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { r2Falso } from './helpers/r2.js';
@@ -58,6 +59,7 @@ function respostaDoGoogle(range, tipo) {
 
 beforeEach(() => {
   limpaCacheDrive();
+  esqueceAchados();
   pend = [];
   rangesNoGoogle = [];
   ctx = { waitUntil: p => { pend.push(p); } };
@@ -273,6 +275,107 @@ describe('o vídeo e o R2', () => {
     await env.FOTOS_R2.put('o/VIDEO_REEL_001', CORPO, { httpMetadata: { contentType: 'video/mp4' } });
     await saveEvents(env, [evento({ fotosOcultas: ['VIDEO_REEL_001'] })]);
     expect((await req(V, { Range: 'bytes=0-' })).status).toBe(404);
+  });
+});
+
+describe('a versão leve do vídeo (src/video-leve.js)', () => {
+  const LEVE = 'LEVE-720p-curto';
+  beforeEach(async () => {
+    env.FOTOS_R2 = r2Falso();
+    await env.FOTOS.put('r2:uso', JSON.stringify({ bytes: 0, objetos: 0, em: Date.now() }));
+    limpaMemoDoR2();
+    await saveEvents(env, [evento()]);
+  });
+
+  it('qualidadeLeve só aceita 720 e 1080', () => {
+    expect(qualidadeLeve('720')).toBe('720');
+    expect(qualidadeLeve('1080')).toBe('1080');
+    for (const q of ['', null, '480', '720p', '../o']) expect(qualidadeLeve(q)).toBe('');
+    expect(chaveLeve('VIDEO_REEL_001', '720')).toBe('v/VIDEO_REEL_001/720.mp4');
+  });
+
+  it('com ?q= e a versão no R2: sai dela, com Range, sem o Google', async () => {
+    await env.FOTOS_R2.put('v/VIDEO_REEL_001/720.mp4', LEVE, { httpMetadata: { contentType: 'video/mp4' } });
+    const r = await req(`${V}?q=720`, { Range: 'bytes=0-3' });
+    expect(r.status).toBe(206);
+    expect(r.headers.get('X-Fonte')).toBe('leve');
+    expect(r.headers.get('Content-Range')).toBe(`bytes 0-3/${LEVE.length}`);
+    expect(await r.text()).toBe('LEVE');
+    expect(rangesNoGoogle).toEqual([]);
+    expect((await req(`${V}?q=720`, { Range: `bytes=${LEVE.length}-` })).status).toBe(416);
+  });
+
+  it('sem a versão pedida, ou ?q= estranho, sai o original', async () => {
+    await env.FOTOS_R2.put('v/VIDEO_REEL_001/720.mp4', LEVE, { httpMetadata: { contentType: 'video/mp4' } });
+    const r = await req(`${V}?q=1080`, { Range: 'bytes=0-3' });
+    expect(r.headers.get('X-Fonte')).toBe('drive');
+    expect(await r.text()).toBe('0123');
+    const s = await req(`${V}?q=../o`, { Range: 'bytes=0-3' });
+    expect(await s.text()).toBe('0123');
+  });
+
+  it('vídeo oculto não sai da versão leve', async () => {
+    await env.FOTOS_R2.put('v/VIDEO_REEL_001/720.mp4', LEVE, { httpMetadata: { contentType: 'video/mp4' } });
+    await (await req(`${V}?q=720`, { Range: 'bytes=0-3' })).text();
+    await saveEvents(env, [evento({ fotosOcultas: ['VIDEO_REEL_001'] })]);
+    expect((await req(`${V}?q=720`, { Range: 'bytes=0-3' })).status).toBe(404);
+  });
+
+  it('a lista da pasta fica na memória por pedido seguido; esquecida, o vídeo que saiu da pasta é 404', async () => {
+    await env.FOTOS_R2.put('v/VIDEO_REEL_001/720.mp4', LEVE, { httpMetadata: { contentType: 'video/mp4' } });
+    expect((await req(`${V}?q=720`, { Range: 'bytes=0-3' })).status).toBe(206);
+    arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== 'VIDEO_REEL_001');
+    limpaCacheDrive();
+    expect((await req(`${V}?q=720`, { Range: 'bytes=0-3' })).status).toBe(206);
+    esqueceAchados();
+    expect((await req(`${V}?q=720`, { Range: 'bytes=0-3' })).status).toBe(404);
+  });
+
+  it('apagar as cópias do vídeo leva as versões leves junto', async () => {
+    await env.FOTOS_R2.put('v/VIDEO_REEL_001/720.mp4', LEVE, {});
+    await env.FOTOS_R2.put('v/VIDEO_REEL_001/1080.mp4', LEVE, {});
+    await env.FOTOS_R2.put('o/VIDEO_REEL_001', CORPO, {});
+    await apagaCopiasDaFoto(env, ['VIDEO_REEL_001']);
+    expect([...env.FOTOS_R2.objetos.keys()]).toEqual([]);
+  });
+});
+
+describe('/api/video-leve (o workflow que gera as versões leves)', () => {
+  const TOKEN = 't'.repeat(40);
+  const api = (qs, method = 'GET', body, headers = {}) => worker.fetch(new Request(`${SITE}/api/video-leve?${qs}`, { method, body, headers: { 'X-Rosto-Indexador': TOKEN, ...headers } }), { ...env, ROSTO_INDEXADOR_TOKEN: TOKEN }, ctx);
+  beforeEach(async () => {
+    env.FOTOS_R2 = r2Falso();
+    await env.FOTOS.put('r2:uso', JSON.stringify({ bytes: 0, objetos: 0, em: Date.now() }));
+    limpaMemoDoR2();
+  });
+
+  it('sem o token (ou com outro) é 404', async () => {
+    expect((await worker.fetch(new Request(`${SITE}/api/video-leve?id=VIDEO_REEL_001&q=720`), { ...env, ROSTO_INDEXADOR_TOKEN: TOKEN }, ctx)).status).toBe(404);
+    expect((await api('id=VIDEO_REEL_001&q=720', 'GET', undefined, { 'X-Rosto-Indexador': 'x'.repeat(40) })).status).toBe(404);
+  });
+
+  it('id ou qualidade inválidos são 400', async () => {
+    expect((await api('id=..&q=720')).status).toBe(400);
+    expect((await api('id=VIDEO_REEL_001&q=480')).status).toBe(400);
+  });
+
+  it('envia em partes e depois diz que existe', async () => {
+    const qs = 'id=VIDEO_REEL_001&q=720';
+    expect(await (await api(qs)).json()).toEqual({ existe: false, tamanho: 0 });
+    const { u } = await (await api(`${qs}&acao=inicia&t=10`, 'POST')).json();
+    expect(u).toBeTruthy();
+    const p1 = await (await api(`${qs}&u=${u}&n=1`, 'PUT', 'abcde', { 'Content-Length': '5' })).json();
+    const p2 = await (await api(`${qs}&u=${u}&n=2`, 'PUT', 'fghij', { 'Content-Length': '5' })).json();
+    const fim = await api(`${qs}&acao=fim&u=${u}`, 'POST', JSON.stringify({ partes: [p1, p2] }), { 'Content-Type': 'application/json' });
+    expect(await fim.json()).toEqual({ ok: true, tamanho: 10 });
+    expect(await (await api(qs)).json()).toEqual({ existe: true, tamanho: 10 });
+    expect(env.FOTOS_R2.objetos.get('v/VIDEO_REEL_001/720.mp4').corpo).toBe('abcdefghij');
+  });
+
+  it('R2 cheio recusa o começo (507)', async () => {
+    await env.FOTOS.put('r2:uso', JSON.stringify({ bytes: 100 * 1024 ** 3, objetos: 1, em: Date.now() }));
+    limpaMemoDoR2();
+    expect((await api('id=VIDEO_REEL_001&q=720&acao=inicia&t=10', 'POST')).status).toBe(507);
   });
 });
 
