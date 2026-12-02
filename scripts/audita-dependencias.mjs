@@ -37,14 +37,11 @@ const NIVEL = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 };
 
 /**
  * Adiamentos com prazo: `ate` é o último dia (UTC) em que o aviso é só aviso.
- * cross-spawn (01/12/2026): o ataque é só no Windows, por uma ferramenta de
- * desenvolvimento (nada vai ao ar), e as versões corrigidas tinham menos de 3
- * dias, cedo demais para trocar sem ver se a release é legítima.
+ * Vazio desde 02/12/2026: o do cross-spawn (GHSA-ghv9-86vm-4v8m) saiu com a
+ * troca para a 7.1.2 (mesmo mantenedor, tag e commit de release no GitHub).
  * @type {{ ghsa: string, pacote: string, ate: string, porque: string }[]}
  */
-export const ADIADOS = [
-  { ghsa: 'GHSA-ghv9-86vm-4v8m', pacote: 'cross-spawn', ate: '2026-12-08', porque: 'só Windows, só desenvolvimento; versões corrigidas recentes demais' },
-];
+export const ADIADOS = [];
 
 /**
  * O adiamento que vale hoje para o advisory, ou null.

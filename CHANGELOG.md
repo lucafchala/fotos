@@ -21,6 +21,25 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.4] — ainda não publicada
+
+Correção: **passar as fotos no visualizador é instantâneo.** Cada foto aberta
+em tela cheia pedia uma largura que ainda não estava no R2 (no computador com
+tela retina, 3200 px) e ia ao Google na primeira vez: 0,7 a 2 s com a foto
+borrada até chegar. Agora, sem ampliar, o visualizador fica nas larguras já
+guardadas no R2 (até 2048 px; a cheia continua vindo ao ampliar) e carrega as
+6 fotos seguintes (e 2 anteriores), não 2.
+
+Por dentro:
+- `AQUECE_LARGURAS` ganha 1600 e 2048 (as do visualizador no computador): o
+  indexador reaquece o álbum (~0,6 MB a mais por foto no R2).
+- Workflow `video-leve`: o ensaio do ffmpeg chamava o `ffprobe` com dois
+  arquivos de uma vez, e ele só aceita um (a primeira execução parou ali).
+- `verifica:galeria`: cenário "Visualizador rápido (retina)".
+- `cross-spawn` 7.0.6 → 7.1.2 (só desenvolvimento; GHSA-ghv9-86vm-4v8m), e o
+  adiamento dele sai de `scripts/audita-dependencias.mjs` antes de vencer
+  (08/12).
+
 ## [6.1.3] — ainda não publicada
 
 Correção: **o vídeo toca sem ficar carregando.** Os vídeos da câmera têm 50 a
