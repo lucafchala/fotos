@@ -46,7 +46,7 @@ jobs:
             const r = spawnSync('ffmpeg', argsDoFfmpeg('/tmp/ensaio.mp4', SAIDAS.map(s => ({ ...s, arquivo: '/tmp/ensaio-' + s.q + '.mp4' }))), { stdio: 'inherit' });
             process.exit(r.status ?? 1);
           "
-          ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 /tmp/ensaio-1080.mp4 /tmp/ensaio-720.mp4
+          for f in /tmp/ensaio-1080.mp4 /tmp/ensaio-720.mp4; do ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$f"; done
       - name: Converte
         env:
           ROSTO_INDEXADOR_TOKEN: ${{ secrets.ROSTO_INDEXADOR_TOKEN }}

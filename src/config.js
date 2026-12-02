@@ -608,7 +608,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.1.3';
+export const VERSAO = '6.1.4';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -716,7 +716,10 @@ export const ROSTO_SAIR_POR_DIA = 60;
 // v3.9.3: + 300 e 1000 (grade no computador), 600 (grade no Android, medida
 // num Pixel 7) e 400 também é a das grades de "minhas fotos" e da busca. Mudar
 // esta lista faz o indexador reaquecer tudo (`quentesLarguras`).
-export const AQUECE_LARGURAS = [300, 400, 500, 600, 700, 800, 1000, 1200];
+// 02/12/2026: + 1600 e 2048, as do visor em tela cheia (computador com e sem
+// tela retina; no celular é a 1200). O visor não pede acima da maior daqui
+// sem ampliar (galeria.js, dadosSlide): passar as fotos não espera o Google.
+export const AQUECE_LARGURAS = [300, 400, 500, 600, 700, 800, 1000, 1200, 1600, 2048];
 // Fotos aquecidas por execução do indexador (cada uma são AQUECE_LARGURAS.length
 // pedidos ao site). v3.9.4: 600 → 3000. Com o agendamento real do GitHub
 // (a cada 4 a 8 h, não 10 min) 600 deixava o álbum frio por dias depois de

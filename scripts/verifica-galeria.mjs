@@ -650,6 +650,31 @@ await cenario('Tema escuro', async () => {
 });
 
 // ---- 2. Visualizador: resolução da tela e zoom que sobe a resolução --------
+await cenario('Visualizador rápido (retina)', async () => {
+  // 02/12/2026: passar as fotos não espera o Google. Sem ampliar, o visor fica
+  // nas larguras aquecidas no R2 (até a maior das AQUECE_LARGURAS): numa tela
+  // retina de 1440 a foto exibida pediria 3200, que nunca está lá.
+  const { ctx, page, estado } = await abre({ viewport: { width: 1440, height: 900 }, dpr: 2 });
+  const antes = estado.lh3.length;
+  await page.locator('.g-t').first().click();
+  await page.waitForSelector('.pswp--open', { timeout: 5000 });
+  await espera(page, 1500);
+  const teto = Math.max(...AQUECE_LARGURAS);
+  const ini = await larguraAtualDoVisualizador(page);
+  registra(ini.w === teto, `Retina: o visor abre na maior largura aquecida (${teto}), não acima`, { pedida: ini.w, exibida: Math.round(ini.exibida) });
+  const depois = estado.lh3.slice(antes);
+  const acima = depois.filter(x => x.w > teto && x.w !== 6000);
+  registra(acima.length === 0, 'Retina: sem ampliar, nenhuma foto é pedida acima do teto', acima);
+  const vizinhas = new Set(depois.filter(x => x.id !== 'RAIZFOTO_000000').map(x => x.id));
+  registra(['RAIZFOTO_000001', 'RAIZFOTO_000002', 'RAIZFOTO_000003'].every(id => vizinhas.has(id)), 'Retina: as 3 seguintes já carregam com a foto aberta', [...vizinhas]);
+  await page.mouse.move(720, 450);
+  for (let k = 0; k < 14; k++) { await page.mouse.wheel(0, -400); await page.waitForTimeout(60); }
+  const max = await esperaLargura(page, 6000, 6000);
+  registra(max.w === 6000, 'Retina: ampliando, sobe até o original', { pedida: max.w });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Retina: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
 await cenario('Visualizador no desktop', async () => {
   // Desktop: a foto 001 é 6000×4000; a tela tem 1440×900 em DPR 1.
   const { ctx, page, estado } = await abre({ viewport: { width: 1440, height: 900 }, dpr: 1 });

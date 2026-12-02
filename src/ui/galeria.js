@@ -29,7 +29,7 @@
 
 import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, enderecoDoAlbum, safeUrl, formatDatePT, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, ogImageFor, previewDescription, isRestrictedAccess, PERSON_LD } from '../utils.js';
 import { VENDOR } from '../content/vendor.js';
-import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN } from '../config.js';
+import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN } from '../config.js';
 import { ehVideo, ordemDosAutores } from '../drive.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { honeypotFieldHTML, HONEYPOT_CSS, ASSINATURA_CURTA_LEN } from '../security.js';
@@ -442,6 +442,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     cr0: EPOCA_CRIADA_MS,
     sessao: NOVAS_SESSAO_MIN,
     larguras: GALERIA_LARGURAS,
+    lbTeto: Math.max(...AQUECE_LARGURAS),
     grade: GALERIA_LARGURAS_GRADE,
     // A escada do teto de densidade das miniaturas (ver fatorMiniatura).
     dpr: MINIATURA_DPR_DEGRAUS.map(g => [g, fatorMiniatura(g)]),
@@ -1181,7 +1182,7 @@ const SCRIPT = `
   const dadosEl = document.getElementById('g-dados');
   const main = document.getElementById('g-main');
   if (!dadosEl || !main) return;
-  /** @type {{ slug: string, cap: string, titulo: string, amigavel: string[] | null, tentativasMini: number, secoes: { nome: string, fotos: any[][], as?: string }[], autores: string[], ordemAutores: number[], cr0: number, sessao: number, larguras: number[], grade: number[], drive: string, dono: boolean, ocultas: string[], pendentes: string[], remocao: { token: string, ts: string } | null, lightbox: string, core: string, css: string }} */
+  /** @type {{ slug: string, cap: string, titulo: string, amigavel: string[] | null, tentativasMini: number, secoes: { nome: string, fotos: any[][], as?: string }[], autores: string[], ordemAutores: number[], cr0: number, sessao: number, larguras: number[], lbTeto?: number, grade: number[], drive: string, dono: boolean, ocultas: string[], pendentes: string[], remocao: { token: string, ts: string } | null, lightbox: string, core: string, css: string }} */
   const D = JSON.parse(dadosEl.textContent || '{}');
   // Campos novos (v3.8.0) lidos por um apelido sem tipo fixo.
   const DX = /** @type {any} */ (D);
@@ -1278,6 +1279,8 @@ const SCRIPT = `
   const enderecoDaFoto = function (id) { return location.pathname + '?foto=' + codigoDe(id); };
   const semExt = function (n) { return String(n || '').replace(/[.][^.]+$/, ''); };
   const LONGO_ESTIMADO = 4096;
+  // O teto do visor sem ampliar (dadosSlide): a maior das AQUECE_LARGURAS.
+  const LB_TETO = D.lbTeto || 2048;
   const reduz = function () {
     try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
   };
@@ -2662,9 +2665,17 @@ const SCRIPT = `
         element: f.el,
       };
     }
+    // Passar as fotos rápido (02/12/2026): o visor fica nas larguras que o
+    // indexador já deixou no R2 (até LB_TETO, ver AQUECE_LARGURAS), que saem
+    // em ~50 ms; acima disso cada foto ia ao Google na primeira vez (0,7 a
+    // 2 s) e a foto aparecia borrada até chegar. A cheia só ao ampliar.
+    const leves = larguras.filter(function (x) { return x <= LB_TETO; });
+    if (!leves.length) leves.push(larguras[0]);
     return {
       src: lh3(f.id, Math.min(maior, 1600)),
-      srcset: conjunto(larguras),
+      srcset: conjunto(leves),
+      gCheio: leves.length < larguras.length ? conjunto(larguras) : '',
+      gSoAoAmpliar: true,
       width: f.w || LONGO_ESTIMADO,
       height: f.h || Math.round(LONGO_ESTIMADO / 1.5),
       msrc: f.img.currentSrc || undefined,
@@ -2725,7 +2736,7 @@ const SCRIPT = `
   // Só a foto que ficou na tela (700 ms): as vizinhas seguem baixas.
   /** @param {any} c */
   function agendaSubidaLb(c) {
-    if (!c || !c.data || !c.data.gCheio) return;
+    if (!c || !c.data || !c.data.gCheio || c.data.gSoAoAmpliar) return;
     setTimeout(function () {
       const pswp = lightbox && lightbox.pswp;
       if (pswp && pswp.currSlide && pswp.currSlide.content === c) sobeNoVisualizador(c);
@@ -2742,7 +2753,7 @@ const SCRIPT = `
         pswpModule: function () { return import(urlCore); },
         bgOpacity: 1,
         wheelToZoom: true,
-        preload: [1, 2],
+        preload: [1, 3],
         showHideAnimationType: 'zoom',
         closeTitle: 'Fechar (Esc)',
         zoomTitle: 'Ampliar (Z)',
@@ -3091,7 +3102,9 @@ const SCRIPT = `
     if (f) garanteNaGrade(f);
     preparaLightbox().then(function (lb) {
       // Rede ruim: a vizinha seguinte só, para não disputar com a aberta.
-      lb.options.preload = redeRuim ? [0, 1] : [1, 2];
+      // Com a rede boa, 3 à frente: quem passa rápido não alcança a que
+      // ainda está chegando (cada uma tem de 20 a 400 KB).
+      lb.options.preload = redeRuim ? [0, 1] : [1, 3];
       lb.loadAndOpen(Math.max(0, i));
     }).catch(function () {
       avisa('O visualizador não carregou. Recarregue a página.');
