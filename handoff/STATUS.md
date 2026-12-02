@@ -580,3 +580,9 @@ Regras lembradas: não mexer no Drive; dono/Cowork mergeiam; não apagar nada; n
 - 02/12 (dono): "ao clicar num projeto é pra abrir a página do projeto, não a galeria direto, e tire esse sobre o projeto da galeria". Feito no #400 (commit 6950552): cartão → `/<slug>` sempre; galeria sem "Sobre o projeto"; topo volta para "‹ Página do projeto". 2789 testes, lint, typecheck, verifica:galeria e verifica:celular ok (verifica:navegador precisa do servidor local; fica com o CI). Prompt H ganhou o H1g (merge do #400 depois do #397 e a conferência).
 - Dono: "não tá aparecendo filtro no meu celular". Esperado: o filtro está só no #400 (rascunho); produção segue na 6.1.4.
 - Item 3 (toast) continua sem resposta do dono sobre qual é.
+- 02/12 noite (dono), tudo no #400 (6.1.6):
+  - "Toast" era a janela "Ver e baixar as fotos": "Sem print" e "Marque @lucafchala" viraram destaques animados no topo; saiu o guia final "Para redes sociais / Salvar no Fotos".
+  - Entre Nós: saíram "Ver os eventos" e "Não quero aparecer na busca" da abertura; este mora só na janela do rosto, no topo, em destaque (com "A selfie não fica guardada"). Conferido claro e escuro.
+  - Visor: "Baixar" cobria o título no celular. Corrigido (texto acima da linha do botão; "Pedir remoção" à esquerda dela).
+  - "Quando baixo fica na pqp da galeria": causa CONFIRMADA em teste. Fechar o visor faz history.back() e o navegador restaurava a rolagem de quando o visor abriu (y 132 em vez da foto 43). Agora scrollRestoration "manual" com camada aberta, a grade vai para a foto que se via e o foco fica nela (returnFocus do PhotoSwipe desligado). Roteiro novo no verifica:galeria, que falhava antes.
+  - Marca d'água "só na print": impossível no navegador (nem Safari nem Chrome avisam do print; o print copia a tela). Alternativa oferecida ao dono: marca discreta sempre visível no visor, ausente no download. Esperando resposta.
