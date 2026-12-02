@@ -666,7 +666,8 @@ await cenario('Visualizador rápido (retina)', async () => {
   const acima = depois.filter(x => x.w > teto && x.w !== 6000);
   registra(acima.length === 0, 'Retina: sem ampliar, nenhuma foto é pedida acima do teto', acima);
   const vizinhas = new Set(depois.filter(x => x.id !== 'RAIZFOTO_000000').map(x => x.id));
-  registra(['RAIZFOTO_000001', 'RAIZFOTO_000002', 'RAIZFOTO_000003'].every(id => vizinhas.has(id)), 'Retina: as 3 seguintes já carregam com a foto aberta', [...vizinhas]);
+  const seguintes = [1, 2, 3, 4, 5, 6].map(n => `RAIZFOTO_00000${n}`);
+  registra(seguintes.every(id => vizinhas.has(id)), 'Retina: as 6 seguintes já carregam com a foto aberta', [...vizinhas]);
   await page.mouse.move(720, 450);
   for (let k = 0; k < 14; k++) { await page.mouse.wheel(0, -400); await page.waitForTimeout(60); }
   const max = await esperaLargura(page, 6000, 6000);

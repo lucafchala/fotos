@@ -2753,7 +2753,7 @@ const SCRIPT = `
         pswpModule: function () { return import(urlCore); },
         bgOpacity: 1,
         wheelToZoom: true,
-        preload: [1, 3],
+        preload: [2, 6],
         showHideAnimationType: 'zoom',
         closeTitle: 'Fechar (Esc)',
         zoomTitle: 'Ampliar (Z)',
@@ -3102,9 +3102,9 @@ const SCRIPT = `
     if (f) garanteNaGrade(f);
     preparaLightbox().then(function (lb) {
       // Rede ruim: a vizinha seguinte só, para não disputar com a aberta.
-      // Com a rede boa, 3 à frente: quem passa rápido não alcança a que
-      // ainda está chegando (cada uma tem de 20 a 400 KB).
-      lb.options.preload = redeRuim ? [0, 1] : [1, 3];
+      // Com a rede boa, 6 à frente e 2 atrás: quem passa rápido não alcança
+      // a que ainda está chegando (cada uma tem de 20 a 400 KB).
+      lb.options.preload = redeRuim ? [0, 1] : [2, 6];
       lb.loadAndOpen(Math.max(0, i));
     }).catch(function () {
       avisa('O visualizador não carregou. Recarregue a página.');

@@ -28,7 +28,7 @@ em tela cheia pedia uma largura que ainda não estava no R2 (no computador com
 tela retina, 3200 px) e ia ao Google na primeira vez: 0,7 a 2 s com a foto
 borrada até chegar. Agora, sem ampliar, o visualizador fica nas larguras já
 guardadas no R2 (até 2048 px; a cheia continua vindo ao ampliar) e carrega as
-3 fotos seguintes, não 2.
+6 fotos seguintes (e 2 anteriores), não 2.
 
 Por dentro:
 - `AQUECE_LARGURAS` ganha 1600 e 2048 (as do visualizador no computador): o
