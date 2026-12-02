@@ -41,6 +41,7 @@ Por dentro:
   sessão, o álbum aberto e as ocultas seguem conferidos a cada pedido), e o
   limite por IP só vale antes de ir ao Google.
 - O download do workflow não copia o original para o R2.
+- O script do workflow mede o vídeo pelo arquivo já aberto (alerta do CodeQL).
 - Os dados para buscadores (JSON-LD) da galeria não têm mais endereço do
   Drive: o vídeo aponta para a própria página (`?foto=<id>`).
 

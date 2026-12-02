@@ -14,7 +14,7 @@
 // álbum, de um capítulo, o ID de um vídeo ou a mensagem crua de um erro.
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { open, rm, stat, mkdtemp } from 'node:fs/promises';
+import { open, rm, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -141,13 +141,17 @@ async function principal() {
         await pipeline(Readable.fromWeb(/** @type {any} */ (r.body)), createWriteStream(entrada));
         await ffmpeg(argsDoFfmpeg(entrada, saidas));
         for (const s of saidas) {
-          const total = (await stat(s.arquivo)).size;
+          // Abre antes de medir: o tamanho vem do mesmo descritor que é lido
+          // (sem a corrida stat → open que o CodeQL aponta).
+          const fh = await open(s.arquivo);
           const qs = `id=${id}&q=${s.q}`;
-          const { u } = await api(`${qs}&acao=inicia&t=${total}`, { method: 'POST' });
           /** @type {{ n: number, etag: string }[]} */
           const partes = [];
-          const fh = await open(s.arquivo);
+          let total = 0;
+          let u = '';
           try {
+            total = (await fh.stat()).size;
+            ({ u } = await api(`${qs}&acao=inicia&t=${total}`, { method: 'POST' }));
             for (let pos = 0, i = 1; pos < total; pos += PARTE, i++) {
               const buf = Buffer.alloc(Math.min(PARTE, total - pos));
               await fh.read(buf, 0, buf.length, pos);
