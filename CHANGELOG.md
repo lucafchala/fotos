@@ -21,6 +21,20 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.5] — ainda não publicada
+
+- **A ordem das seções acerta quem não tem a hora da foto.** Uma subpasta cujas
+  fotos perderam a hora da câmera (JPG exportado sem EXIF, como a Banda do
+  Clovis nos "Shows no recreio") ia para o fim do capítulo. Agora ela entra
+  pela data do arquivo no Drive, que é a da exportação, logo depois do evento.
+
+### Por dentro
+
+- `drive.js`: a listagem pede `modifiedTime`; `horaDoArquivo` a converte para a
+  hora de Brasília, e `ordenaSecoesPorData` só a usa numa seção sem nenhuma
+  hora de captura. Fotos com hora e vídeos não mudam. Teste novo em
+  `tests/galeria.test.js`.
+
 ## [6.1.4] — ainda não publicada
 
 Correção: **passar as fotos no visualizador é instantâneo.** Cada foto aberta

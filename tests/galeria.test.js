@@ -1700,4 +1700,21 @@ describe('ordenaSecoesPorData: as seções na ordem dos dias', () => {
     expect(ordenaSecoesPorData(lista).map(s => s.caminho)).toEqual(['', 'Dia 2', 'A', 'B', 'Dia 10', 'Outra sem data', 'Sem data']);
     expect(lista[0].caminho).toBe('Dia 10');
   });
+  it('seção sem nenhuma hora de captura usa a data do arquivo (JPG exportado sem EXIF)', async () => {
+    const { ordenaSecoesPorData, horaDoArquivo } = await import('../src/drive.js');
+    expect(horaDoArquivo('2026-08-29T17:21:28.866Z')).toBe(20260829142128);
+    expect(horaDoArquivo('2026-08-01T01:00:00Z')).toBe(20260731220000);
+    expect(horaDoArquivo(undefined)).toBe(0);
+    expect(horaDoArquivo('lixo')).toBe(0);
+    const zenite = sec('Banda Zenite', 20260820100000);
+    const profs = sec('Banda dos Profs', 20260915100000);
+    const clovis = sec('Banda do Clovis', 0, 0);
+    const semNada = sec('Sem nada', 0);
+    const comHora = sec('Com hora', 20261001100000);
+    const reserva = new Map([[clovis, horaDoArquivo('2026-08-29T17:21:28.866Z')], [comHora, 20200101000000]]);
+    expect(ordenaSecoesPorData([profs, semNada, clovis, zenite, comHora], reserva).map(s => s.caminho))
+      .toEqual(['Banda Zenite', 'Banda do Clovis', 'Banda dos Profs', 'Com hora', 'Sem nada']);
+    // sem reserva, como antes
+    expect(ordenaSecoesPorData([profs, clovis, zenite]).map(s => s.caminho)).toEqual(['Banda Zenite', 'Banda dos Profs', 'Banda do Clovis']);
+  });
 });
