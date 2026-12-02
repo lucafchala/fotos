@@ -464,7 +464,7 @@ describe('/galeria/<slug>/baixar/<id> — downloads', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('download exato — o site não altera o arquivo', () => {
+describe('download exato — o site não altera o arquivo (só a data da foto JPEG)', () => {
   it('"tamanho máximo": o nome EXATO do Drive, sem prefixo de slug, sem trocar maiúscula nem extensão', async () => {
     const heic = await get('/galeria/formatura/baixar/FOTO_UM_000001?v=max');
     expect(heic.headers.get('Content-Disposition')).toContain('filename="1.HEIC"');
@@ -504,6 +504,37 @@ describe('download exato — o site não altera o arquivo', () => {
     expect(res.headers.get('Cache-Control')).toContain('no-transform');
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
     expect(chamadas.some(c => c.url.startsWith('https://lh3.googleusercontent.com/'))).toBe(false);
+  });
+
+  it('JPEG: só a DATA muda (a do download, para a foto entrar no rolo do celular no dia); tamanho e resto iguais', async () => {
+    // SOI + APP1 Exif com IFD0 { Model, DateTime } + SOS + dados.
+    const ascii = t => [...t].map(c => c.charCodeAt(0));
+    const tiff = [0x49, 0x49, 42, 0, 8, 0, 0, 0, 2, 0,
+      0x10, 0x01, 2, 0, 6, 0, 0, 0, 38, 0, 0, 0,
+      0x32, 0x01, 2, 0, 20, 0, 0, 0, 44, 0, 0, 0, 0, 0, 0, 0,
+      ...ascii('Canon\0'), ...ascii('2023:07:12 14:33:21\0')];
+    const app1 = [...ascii('Exif\0\0'), ...tiff];
+    const bytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, app1.length + 2, ...app1, 0xff, 0xda, 0, 2, 0xab, 0xcd, 0xff, 0xd9]);
+    rotaExtra = url => (url.pathname.startsWith('/drive/v3/files/FOTO_DEZ_00010')
+      ? new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length) } })
+      : null);
+    const res = await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max');
+    const saiu = new Uint8Array(await res.arrayBuffer());
+    // Cresce só o comentário com a data original (COM), e o Content-Length acompanha.
+    const com = 'Data original da foto: 2023:07:12 14:33:21. O download em fotos.lucafchala.com troca a data da foto pela do dia em que ela foi baixada.';
+    expect(saiu.length).toBe(bytes.length + com.length + 4);
+    expect(res.headers.get('Content-Length')).toBe(String(saiu.length));
+    const t = String.fromCharCode(...saiu);
+    expect(t).toContain(com);
+    const exif = t.slice(0, 6 + app1.length);
+    expect(exif).not.toContain('2023:07:12');
+    expect(exif).toMatch(/\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}\0/);
+    expect(exif).toContain('Canon\0');
+    // Fora a data, o EXIF é o mesmo; depois do comentário, o resto é o mesmo.
+    const dif = [...saiu.slice(0, 6 + app1.length)].filter((x, i) => x !== bytes[i]).length;
+    expect(dif).toBeGreaterThan(0);
+    expect(dif).toBeLessThanOrEqual(19);
+    expect([...saiu.slice(6 + app1.length + com.length + 4)]).toEqual([...bytes.slice(6 + app1.length)]);
   });
 
   it('sem "?v", vale o original (nunca uma versão alterada)', async () => {

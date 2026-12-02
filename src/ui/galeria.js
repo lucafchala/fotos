@@ -733,6 +733,22 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-rem-link{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;margin-top:.05rem;padding:0 .4rem;border:0;background:transparent;color:#bdb6ad;font:500 11px/1 'Inter',sans-serif;text-decoration:underline;text-underline-offset:3px;text-shadow:0 1px 2px rgba(0,0,0,.9);cursor:pointer;opacity:.85}
     .pswp__button--g-baixar-grande{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:auto!important;height:48px!important;display:inline-flex!important;align-items:center;gap:.45rem;padding:0 1.15rem!important;border-radius:999px;background:var(--accent)!important;color:var(--accent-text)!important;font:700 15px/1 'Inter',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.45);opacity:1!important}
     .pswp__button--g-baixar-grande .g-bg-ic svg{width:18px;height:18px;display:block}
+    /* Um toque (02/12/2026): "Preparando…" enquanto o arquivo vem; "Salvar no
+       Fotos" pulsa quando o iPhone pede mais um toque. */
+    .pswp__button--g-baixar-grande.g-bg-ocupado{opacity:.82!important;cursor:progress}
+    .pswp__button--g-baixar-grande.g-bg-ocupado .g-bg-ic{animation:g-bg-gira 1s linear infinite}
+    @keyframes g-bg-gira{50%{opacity:.35}}
+    .pswp__button--g-baixar-grande.g-bg-pronto{animation:g-bg-anel 1.2s ease-out infinite}
+    @keyframes g-bg-anel{0%{box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 0 0 rgba(192,160,96,.7)}100%{box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 0 14px rgba(192,160,96,0)}}
+    /* Dica de uma vez só, em cima do "Baixar", com a seta para ele. */
+    .g-dica-baixar{position:absolute;z-index:3;right:max(12px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px);max-width:min(250px,calc(100vw - 24px));padding:.7rem .9rem;border-radius:14px;background:#fff;color:#1a1714;font:600 14px/1.35 'Open Sans',sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer;animation:g-dica-entra .32s cubic-bezier(.23,1,.32,1) both}
+    .g-dica-baixar::after{content:"";position:absolute;right:42px;bottom:-7px;width:14px;height:14px;background:#fff;transform:rotate(45deg);border-radius:2px}
+    .g-dica-baixar.sai{opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease}
+    @keyframes g-dica-entra{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+    .g-com-dica .pswp__button--g-baixar-grande{animation:g-bg-anel 1.1s ease-out .35s 3}
+    /* O texto da legenda não briga com o balão. */
+    .g-com-dica .pswp__g-legenda .g-leg-t{opacity:0;transition:opacity .2s}
+    @media (prefers-reduced-motion:reduce){.g-dica-baixar,.g-com-dica .pswp__button--g-baixar-grande,.pswp__button--g-baixar-grande.g-bg-pronto,.pswp__button--g-baixar-grande.g-bg-ocupado .g-bg-ic{animation:none}}
     .g-rem-link:hover{color:#fff}
     .g-rem-link:focus-visible{outline:2px solid #c0a060;outline-offset:2px;color:#fff}
     /* O formulário é um <dialog> modal: vai para a camada de cima do navegador
@@ -2903,6 +2919,7 @@ const SCRIPT = `
         if (sl && sl.content && sl.content.data && sl.content.data.gCheio && sl.currZoomLevel > sl.zoomLevels.initial * 1.01) sobeNoVisualizador(sl.content);
       });
       lightbox.on('change', function () {
+        soltaUmToque();
         const atual = lightbox.pswp.currSlide && lightbox.pswp.currSlide.content;
         if (atual && atual.element && atual.element.complete && atual.element.naturalWidth > 0) agendaSubidaLb(atual);
         const f = vistas[lightbox.pswp.currIndex];
@@ -2911,6 +2928,7 @@ const SCRIPT = `
         marcaTipoDoSlide();
       });
       lightbox.on('close', function () {
+        soltaUmToque();
         const p = playerAtual();
         if (p) p.desativa();
         // Fechou pela interface (×, Esc, arrastar): tira a entrada que a
@@ -2928,6 +2946,7 @@ const SCRIPT = `
       });
       // O foco vai no 'destroy': no 'close' o visor ainda prende o foco
       // (trapFocus) e o puxava de volta, e ele acabava no <body>.
+      lightbox.on('openingAnimationEnd', function () { mostraDicaBaixar(lightbox.pswp); });
       lightbox.on('destroy', function () {
         const f = focoAoSair;
         focoAoSair = null;
@@ -3092,13 +3111,16 @@ const SCRIPT = `
       });
     }
     // "Baixar" grande e na cor do destaque no canto de baixo (v3.8.0): é o que
-    // a maioria quer fazer com a foto aberta. O ícone da barra continua.
+    // a maioria quer fazer com a foto aberta. Um toque, tamanho máximo
+    // (02/12/2026, pedido do dono: baixar tem de ser mais fácil que o print).
+    // O ícone da barra continua abrindo a janela com as opções (para redes,
+    // Live Photo, "Baixar arquivo" no iPhone).
     pswp.ui.registerElement({
-      name: 'g-baixar-grande', order: 10, isButton: true, appendTo: 'root', title: 'Baixar esta foto',
-      html: '<span class="g-bg-ic" aria-hidden="true">' + ICONE_BAIXAR_SVG + '</span><span>Baixar</span>',
-      onClick: function (_e, _el, p) {
+      name: 'g-baixar-grande', order: 10, isButton: true, appendTo: 'root', title: 'Baixar esta foto no tamanho máximo',
+      html: '<span class="g-bg-ic" aria-hidden="true">' + ICONE_BAIXAR_SVG + '</span><span class="g-bg-t">Baixar</span>',
+      onClick: function (_e, el, p) {
         const f = vistas[p.currIndex];
-        if (f) abreFolha([f]);
+        if (f) baixaUmToque(f, el);
       },
     });
     pswp.ui.registerElement({
@@ -3481,11 +3503,122 @@ const SCRIPT = `
       // Ocupado (429/503): a espera tem contagem e Cancelar, e isso mora na
       // folha. Abre a folha e já começa a fila por ela.
       abreFolha([f], true);
-      const b = folhaOps && folhaOps.querySelector('.g-op');
+      const b = folhaOps && (folhaOps.querySelector('.g-op[data-v="max"]') || folhaOps.querySelector('.g-op'));
       if (b) /** @type {HTMLElement} */ (b).click();
     } finally {
       diretoEmCurso = false;
     }
+  }
+
+  // ---- "Baixar" do visor em um toque, tamanho máximo (02/12/2026) ----
+  // Android e computador: o download direto do original (baixaDireto). iPhone
+  // e iPad: o arquivo vem para a memória e a folha do sistema abre com ele
+  // ("Salvar imagem" põe no Fotos). O iOS só abre a folha dentro de um toque:
+  // se o arquivo demorou e o toque venceu, o próprio botão vira "Salvar no
+  // Fotos" e o toque seguinte abre a folha. Ocupado (429/503): a janela com a
+  // fila, como antes. O iPhone recusou: download comum (app Arquivos).
+  let umToque = 0;
+  /** @type {(() => void) | null} */
+  let umToquePronto = null;
+  /** @type {HTMLElement | null} */
+  let umToqueBotao = null;
+  /** @param {HTMLElement} botao @param {string} texto @param {string} estado */
+  function rotuloGrande(botao, texto, estado) {
+    const t = botao.querySelector('.g-bg-t');
+    if (t) t.textContent = texto;
+    botao.classList.toggle('g-bg-ocupado', estado === 'ocupado');
+    botao.classList.toggle('g-bg-pronto', estado === 'pronto');
+    if (estado === 'ocupado') botao.setAttribute('aria-busy', 'true'); else botao.removeAttribute('aria-busy');
+  }
+  // Trocou de foto ou fechou o visor: o que estava preparado fica para trás.
+  function soltaUmToque() {
+    umToque++;
+    umToquePronto = null;
+    if (umToqueBotao) rotuloGrande(umToqueBotao, 'Baixar', '');
+    umToqueBotao = null;
+  }
+  /** @param {Foto} f @param {HTMLElement} botao */
+  async function baixaUmToque(f, botao) {
+    if (tiraDica) tiraDica();
+    if (umToquePronto) { const g = umToquePronto; umToquePronto = null; g(); return; }
+    const grande = f.video && f.bytes > VIDEO_FOTOS_MAX;
+    if (!IOS || !salvaNoFotos || grande) { baixaDireto(f); return; }
+    if (umToqueBotao || filaViva || diretoEmCurso) { avisa('Já há um download em andamento. Espere ele terminar.'); return; }
+    const minha = ++umToque;
+    umToqueBotao = botao;
+    rotuloGrande(botao, 'Preparando…', 'ocupado');
+    /** @type {File} */
+    let arq;
+    try {
+      arq = await buscaArquivo(f, 'max');
+    } catch (e) {
+      if (minha !== umToque) return;
+      soltaUmToque();
+      if (e && e.espera) {
+        abreFolha([f], true);
+        const bloco = folhaOps && folhaOps.querySelector('.g-ver[data-v="max"]');
+        const salvar = bloco && bloco.querySelector('.g-prim');
+        if (salvar) /** @type {HTMLElement} */ (salvar).click();
+        return;
+      }
+      avisa((e && e.message) || 'Não foi possível preparar a foto.');
+      return;
+    }
+    if (minha !== umToque) return;
+    let r = 'recusou';
+    if (podeCompartilharArquivos([arq])) {
+      r = await compartilhaLote([arq], function (acao, msg) {
+        if (minha !== umToque) return;
+        rotuloGrande(botao, 'Salvar no Fotos', 'pronto');
+        avisa(msg || 'Pronto: toque em Salvar no Fotos');
+        umToquePronto = function () { rotuloGrande(botao, 'Abrindo…', 'ocupado'); acao(); };
+      });
+    }
+    if (minha !== umToque) return;
+    soltaUmToque();
+    if (r === 'ok') { avisa(f.video ? 'Vídeo enviado pelo menu do iPhone' : 'Foto enviada pelo menu do iPhone'); return; }
+    // O arquivo já foi buscado (e contado): o download comum sai com c=0.
+    linkDireto(urlBaixar(f, 'max', true), D.amigavel ? arquivoDe(f, 'max').nome : '');
+    avisa('O iPhone não aceitou salvar direto no Fotos. Baixando como arquivo (app Arquivos).');
+  }
+
+  // Dica de uma vez só (02/12/2026): na primeira foto aberta neste aparelho,
+  // um balão aponta o "Baixar". Some no toque, ao passar a foto, ao fechar ou
+  // em 6 s. Sem armazenamento (aba anônima bloqueada), não aparece: mostrar
+  // a cada abertura cansaria.
+  const DICA_BAIXAR = 'g-dica-baixar';
+  /** @type {(() => void) | null} */
+  let tiraDica = null;
+  function mostraDicaBaixar(pswp) {
+    // No vídeo, o rodapé é dos controles (som, barra): a dica espera uma foto.
+    const atual = pswp ? vistas[pswp.currIndex] : null;
+    if (!atual || atual.video) return;
+    try {
+      if (localStorage.getItem(DICA_BAIXAR)) return;
+      localStorage.setItem(DICA_BAIXAR, '1');
+    } catch (e) { return; }
+    if (!pswp || !pswp.element) return;
+    const raiz = pswp.element;
+    const d = document.createElement('div');
+    d.className = 'g-dica-baixar';
+    d.setAttribute('role', 'status');
+    d.textContent = IOS && salvaNoFotos ? 'Toque em Baixar para salvar no Fotos, em qualidade máxima' : 'Toque em Baixar para ter a foto em qualidade máxima';
+    raiz.appendChild(d);
+    raiz.classList.add('g-com-dica');
+    let saiu = false;
+    const tira = function () {
+      if (saiu) return;
+      saiu = true;
+      tiraDica = null;
+      d.classList.add('sai');
+      raiz.classList.remove('g-com-dica');
+      setTimeout(function () { d.remove(); }, 220);
+    };
+    tiraDica = tira;
+    setTimeout(tira, 6000);
+    d.addEventListener('click', tira);
+    pswp.on('change', tira);
+    pswp.on('close', tira);
   }
 
   /** @param {any[]} lista @param {boolean} [comFolha] abre a folha mesmo sem escolha */
@@ -3526,6 +3659,7 @@ const SCRIPT = `
   // Android e computador: um botão por versão, o toque baixa.
   function blocoComum(lista, v, titulo) {
     const b = opcao(titulo, detalheDaVersao(lista, v));
+    b.dataset.v = v;
     b.addEventListener('click', function () { baixaComum(daVersao(lista, v), v, null, false, b); });
     return { raiz: b, foco: b };
   }
@@ -3535,6 +3669,7 @@ const SCRIPT = `
   function blocoIOS(lista, v, titulo) {
     const raiz = document.createElement('div');
     raiz.className = 'g-ver';
+    raiz.dataset.v = v;
     const t = document.createElement('div');
     t.className = 'g-ver-t';
     const st = document.createElement('strong');

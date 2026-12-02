@@ -37,7 +37,7 @@ export const TEMAS_DE_AJUDA = [
     titulo: 'Baixar e compartilhar fotos',
     resumo: 'Uma foto, várias ou o evento inteiro, e o link de uma foto.',
     perguntas: [
-      { p: 'Como baixo uma foto?', r: 'Abra a foto e toque em <b>Baixar</b>. Escolha <b>Para redes sociais</b> (mais leve, pronta para postar) ou <b>O arquivo original</b> (a qualidade total da câmera).' },
+      { p: 'Como baixo uma foto?', r: 'Abra a foto e toque em <b>Baixar</b>: sai o arquivo original, na qualidade total da câmera (no iPhone, toque em <b>Salvar imagem</b> na janela que abrir). A foto entra no seu celular com a data do dia em que você baixou, no topo da galeria (a data original fica guardada no arquivo, como comentário). Quer a versão mais leve, para redes? Toque no ícone de baixar, no alto da tela.' },
       { p: 'E várias de uma vez?', r: 'Toque no <b>coração</b> das fotos que quiser (dentro da foto aberta), depois em <b>Favoritas</b> no topo e em <b>Baixar</b>. Para o evento inteiro, use <b>Baixar tudo</b>.' },
       { p: 'Apareceu "Você está na fila"', r: 'Muita gente está baixando ao mesmo tempo. O site tenta de novo sozinho: deixe a página aberta.' },
       { p: 'No iPhone, onde a foto vai parar?', r: 'Se ela for para o app Arquivos, abra a foto lá e toque em Compartilhar → <b>Salvar imagem</b> para mandá-la para o app Fotos.' },

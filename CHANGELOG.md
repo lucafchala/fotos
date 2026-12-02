@@ -46,6 +46,21 @@ divergirem, e se o README ficar para trás.
 - **No visor, o "Baixar" não cobre mais o título da foto** no celular: o
   texto sobe acima da linha do botão, e o "Pedir remoção" desce para essa
   linha, do lado esquerdo.
+- **"Baixar" em um toque, no tamanho máximo.** O botão grande do visor baixa
+  o original direto, sem a janela de opções. No iPhone abre a janela do
+  sistema com a foto ("Salvar imagem"); se a foto demorar a chegar, o botão
+  vira "Salvar no Fotos" e pede mais um toque. O ícone de baixar do alto
+  continua com as opções (para redes, Live Photo, baixar como arquivo).
+- **A foto baixada entra no celular no dia do download.** O Fotos do iPhone e
+  o Google Fotos ordenam pela data de captura: uma foto de 2023 baixada hoje
+  ia parar lá atrás no rolo (e o print, com a data de hoje, ganhava). Agora
+  os campos de data da foto JPEG viram a data do download (hora de
+  Brasília), e a data original fica guardada num comentário do arquivo
+  ("Data original da foto: ..."), que Lightroom e os programas de metadados
+  mostram. Câmera, lente, exposição, GPS, autor e copyright ficam. HEIC, RAW
+  e vídeo saem como estão.
+- **Dica na primeira foto aberta:** um balão aponta o "Baixar" ("salvar no
+  Fotos, em qualidade máxima"), uma vez só por aparelho.
 - **Fechar o visor deixa a galeria na foto que se via.** Depois de passar
   fotos (ou baixar uma) e fechar, a galeria voltava para onde o visor tinha
   sido aberto, ou para um ponto qualquer: o voltar que fecha o visor fazia o
@@ -63,6 +78,16 @@ divergirem, e se o README ficar para trás.
   `tests/galeria.test.js` (com os nomes reais do OsMun).
 - Filtro por tipo: `chipsProntosHTML` (servidor) e `chipsTipo`/`filtroTipo`
   (script), com a mesma marcação. Testes em `tests/galeria-chips.test.js`.
+- `src/data-download.js`: troca as datas do EXIF (DateTime, DateTimeOriginal,
+  DateTimeDigitized, OffsetTime*) e do XMP no lugar, com o mesmo tamanho,
+  lendo só o cabeçalho do fluxo (até 1 MB), e põe um segmento COM com a data
+  original depois dos APP (o Content-Length cresce o mesmo); o resto passa
+  sem tocar. Numa foto real (Sony + Lightroom, 1,4 MB): 46 bytes de data
+  trocados e 146 bytes de comentário. Testes em
+  `tests/data-download.test.js` e na rota (`tests/galeria.test.js`).
+- Visor: `baixaUmToque` (um toque) e `mostraDicaBaixar` (dica única,
+  `localStorage`); roteiros novos em `verifica:galeria` ("Baixar em um
+  toque": computador, iPhone claro e escuro, toque vencido, iPhone recusa).
 - Visor: `history.scrollRestoration` fica `manual` enquanto há camada no
   histórico (`empilha`) e volta a `auto` na galeria; `returnFocus: false` no
   PhotoSwipe (o foco vai no `destroy`, para a foto atual, sem rolar). Roteiro

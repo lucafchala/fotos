@@ -23,6 +23,7 @@ import { galeriaIndiceHTML } from './ui/galeria-indice.js';
 import { ICON_SVG } from './content/icon-svg.js';
 import { ICONES } from './content/icons.js';
 import { nomeAmigavel } from './nomes.js';
+import { comDataDoDownload, ehJpeg } from './data-download.js';
 import { avisaAutor } from './avisoautor.js';
 import { qrLinhas } from './qr.js';
 import { aqueceAlbuns } from './aquece.js';
@@ -5953,7 +5954,10 @@ function contaAberturaDaGaleria(request, env, ctx, slug, pode, capSlug = '') {
  * no Drive; (3) sendo da mesma origem, o iPhone consegue montar o arquivo e
  * oferecer "Salvar no Fotos" (Web Share) sem trocar o nome nem os bytes.
  *
- * O site NÃO altera o arquivo, nunca: os bytes passam como vieram.
+ * O site não altera o arquivo, com UMA exceção (02/12/2026, pedido do dono):
+ * na foto JPEG, os campos de DATA do EXIF/XMP viram a data do download, no
+ * lugar e com o mesmo tamanho, para a foto entrar no rolo do celular no dia
+ * em que foi baixada (data-download.js). O resto passa byte a byte.
  *  - `v=max`: o original da pasta do projeto.
  *  - `v=redes`: o arquivo de mesmo nome (sem extensão) da pasta do Instagram
  *    do projeto (`driveUrlInstagram`), já pronto — sem versão, é 404.
@@ -6150,6 +6154,13 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   if (!dono && url.searchParams.get('c') !== '0') bumpCounter(env, ctx || null, `${variante === 'max' ? 'baixar_max' : 'baixar_redes'}:${slug}`);
   // Primeiro download deste arquivo com o R2 ligado: a cópia vai para lá.
   if (!doR2 && env.FOTOS_R2 && ctx) ctx.waitUntil(copiaOriginalParaR2(env, alvoFoto[0], alvo, headers, Number(tamanho) || 0, tipo));
+  // A foto entra no rolo do celular no dia do download (as datas mudam; a
+  // original vai num comentário do JPEG, e o tamanho acompanha).
+  if (up.body && !achado.live && !ehVideo(foto) && ehJpeg(tipo, alvoFoto[3])) {
+    const { corpo, extra } = await comDataDoDownload(up.body);
+    if (tamanho && extra) h.set('Content-Length', String(Number(tamanho) + extra));
+    return new Response(corpo, { status: 200, headers: h });
+  }
   return new Response(up.body, { status: 200, headers: h });
 }
 
