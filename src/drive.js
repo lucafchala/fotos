@@ -36,7 +36,7 @@ const FOLDER_MIME = 'application/vnd.google-apps.folder';
 // `description` (v4.0.0): o crédito assinado por quem enviou pelo site ("Crédito:
 // Nome", src/envio.js). O Drive só manda o campo em arquivo que tem descrição:
 // a lista de um álbum comum não cresce um byte.
-const CAMPOS = 'nextPageToken,files(id,name,mimeType,size,description,resourceKey,imageMediaMetadata(width,height,rotation,time),videoMediaMetadata(width,height,durationMillis),createdTime,shortcutDetails(targetId,targetMimeType,targetResourceKey))';
+const CAMPOS = 'nextPageToken,files(id,name,mimeType,size,description,resourceKey,imageMediaMetadata(width,height,rotation,time),videoMediaMetadata(width,height,durationMillis),createdTime,modifiedTime,shortcutDetails(targetId,targetMimeType,targetResourceKey))';
 // Atalho do Drive (v3.6): ver percorre.
 const SHORTCUT_MIME = 'application/vnd.google-apps.shortcut';
 // ID de arquivo/pasta do Drive. Validado antes de entrar na query `q` da API:
@@ -274,6 +274,20 @@ function horaDaFoto(t) {
   const [ano, mes, dia, h, mi, se] = m.slice(1).map(Number);
   if (ano < 1900 || mes < 1 || mes > 12 || dia < 1 || dia > 31 || h > 23 || mi > 59 || se > 60) return 0;
   return Number(m.slice(1).join(''));
+}
+
+/**
+ * `modifiedTime` do Drive (UTC) → AAAAMMDDHHMMSS na hora de Brasília (UTC-3),
+ * a mesma escala da hora de captura; 0 se não houver.
+ * @param {unknown} t
+ */
+export function horaDoArquivo(t) {
+  const ms = typeof t === 'string' ? Date.parse(t) : NaN;
+  if (!Number.isFinite(ms)) return 0;
+  const d = new Date(ms - 3 * 3_600_000);
+  if (d.getUTCFullYear() < 1900) return 0;
+  const z = (/** @type {number} */ n) => String(n).padStart(2, '0');
+  return Number(`${d.getUTCFullYear()}${z(d.getUTCMonth() + 1)}${z(d.getUTCDate())}${z(d.getUTCHours())}${z(d.getUTCMinutes())}${z(d.getUTCSeconds())}`);
 }
 
 /** @type {Map<string, { em: number, dados: ListagemDrive }>} */
@@ -779,6 +793,11 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
   const porNome = new Map();
   /** @type {Map<string, SecaoDrive>} */
   const secoes = new Map();
+  // A reserva da ordem das seções (02/12/2026): a menor `modifiedTime` das
+  // fotos sem hora de captura (JPG exportado sem EXIF). Só ordena; não entra
+  // na listagem guardada.
+  /** @type {Map<SecaoDrive, number>} */
+  const reserva = new Map();
   /** @type {Record<string, string>} */
   const rk = {};
   let chamadas = 0, pastas = 1, total = 0, videos = 0, outros = 0, truncada = false;
@@ -878,6 +897,10 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
           total++;
           if (ehVid) videos++;
           secao.fotos.push(item);
+          if (!ehVid && !item[6]) {
+            const r = horaDoArquivo(f.modifiedTime);
+            if (r && (!reserva.has(secao) || r < /** @type {number} */ (reserva.get(secao)))) reserva.set(secao, r);
+          }
           if (typeof f.resourceKey === 'string' && f.resourceKey) rk[f.id] = f.resourceKey;
         } else {
           outros++;
@@ -898,7 +921,7 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
   // nenhuma hora vai depois das datadas, e empate cai na ordem natural do nome.
   // A ordem que o dono escreve (comOrdemDasSecoes) continua valendo por cima.
   // Seção vazia some (uma pasta só de subpastas não deixa um título solto).
-  const lista = ordenaSecoesPorData([...secoes.values()].filter(s => s.fotos.length > 0));
+  const lista = ordenaSecoesPorData([...secoes.values()].filter(s => s.fotos.length > 0), reserva);
 
   return { v: 3, pasta: raiz.id, em: new Date().toISOString(), truncada, secoes: lista, total, videos, outros, rk, aut, ch: chamadas, ...(semAcesso ? { sa: semAcesso } : {}) };
 }
@@ -965,17 +988,22 @@ function pareiaLive(secoes) {
 }
 
 /**
- * Raiz primeiro; as outras seções pela menor hora de captura (índice 6), as
- * sem hora no fim; empate ou sem hora: ordem natural do caminho.
+ * Raiz primeiro; as outras seções pela menor hora de captura (índice 6). Uma
+ * seção sem NENHUMA hora de captura usa a reserva (a data do arquivo no Drive,
+ * horaDoArquivo): é o JPG exportado, que perde o EXIF mas guarda a data da
+ * exportação, logo depois do evento (a Banda do Clovis caía no fim dos "Shows
+ * no recreio"). Sem as duas, no fim; empate: ordem natural do caminho.
  * @param {SecaoDrive[]} lista
+ * @param {Map<SecaoDrive, number>} [reserva]
  * @returns {SecaoDrive[]}
  */
-export function ordenaSecoesPorData(lista) {
+export function ordenaSecoesPorData(lista, reserva) {
   /** @type {Map<SecaoDrive, number>} */
   const primeira = new Map();
   for (const s of lista) {
     let min = Infinity;
     for (const f of s.fotos) { const h = f[6] || 0; if (h && h < min) min = h; }
+    if (min === Infinity && reserva && reserva.get(s)) min = /** @type {number} */ (reserva.get(s));
     primeira.set(s, min);
   }
   return [...lista].sort((a, b) => {

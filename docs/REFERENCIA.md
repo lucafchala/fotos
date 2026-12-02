@@ -2178,7 +2178,7 @@ O download (`baixaDaGaleria`) não mudou: ele já procura no R2 antes do Google.
 
 **Teto de custo (`src/r2-limite.js`).** A Cloudflare não para o R2 sozinha
 (só manda aviso de cobrança), então o teto mora no código: nenhuma gravação no
-bucket passa de `R2_LIMITE_GB` (wrangler.toml, hoje 100; aceita 1 a 1000).
+bucket passa de `R2_LIMITE_GB` (wrangler.toml, hoje 200 desde 02/12/2026; aceita 1 a 1000).
 Vale para a pré-cópia, para a cópia do original no primeiro download e para as
 miniaturas.
 - O cron soma o tamanho de todos os objetos do bucket a cada hora e grava em

@@ -93,7 +93,9 @@ R2_PRECOPIA_SLUGS = "entrenos2026"
 # pré-cópia para em 95%) e as fotos que faltam saem do Google, como antes.
 # Custo máximo de armazenamento: (teto - 10 GB grátis) x US$ 0,015/mês;
 # 100 GB = US$ 1,35/mês. Em 90%, o self-test do healthz avisa.
-R2_LIMITE_GB = "100"
+# 02/12/2026, decisão do dono: 200 GB (até US$ 2,85/mês) para o lançamento do
+# entrenos2026, com as fotos do visor em 1600/2048 e os vídeos leves no R2.
+R2_LIMITE_GB = "200"
 
 [[kv_namespaces]]
 binding = "FOTOS"
