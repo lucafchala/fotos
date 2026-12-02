@@ -23,7 +23,7 @@ describe('janela da galeria', () => {
     expect(d).toBeLessThan(j.indexOf('Como funciona'));
     expect(j.indexOf('Sem print, por favor.')).toBeGreaterThan(d);
     expect(j.indexOf('Postou? Marque: <strong>@lucafchala</strong>')).toBeGreaterThan(d);
-    expect(j.match(/instagram\.com\/lucafchala/g)).toHaveLength(1); // o botão mudou de lugar, não duplicou
+    expect(j.split('instagram.com/lucafchala').length - 1).toBe(1); // o botão mudou de lugar, não duplicou
     expect(html).toMatch(/\.modal-ov\.open \.destaques>\*\{animation:destaqueEntra [^}]*destaqueBrilho/);
     expect(html).toMatch(/prefers-reduced-motion: reduce\)\{\s*\*,\*::before,\*::after\{animation-duration:\.001ms/);
   });
