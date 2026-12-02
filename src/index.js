@@ -82,7 +82,7 @@ import {
   DOMINIOS_DE_ALBUM, LANCAMENTO_MAX_DIAS, BUSCA_IP_BUCKET, BUSCA_LOTE_MAX, AVISO_INSCRICAO_IP_BUCKET,
   PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, GALERIA_VIDEO_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
   ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_PASSE_TTL_SECS,
-  ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO,
+  ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR,
   CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
   PALETA_ALBUM,
 } from './config.js';
@@ -388,9 +388,9 @@ const worker = {
       if (path === '/api/galeria/data' && method === 'POST') return await handleDataDoEvento(request, env);
       if (path === '/api/editora/entrar' && method === 'POST') return await handleEditoraEntrar(request, env);
       if (path === '/api/galeria/remocao' && method === 'POST') return await handleGaleriaRemocao(request, env, ctx);
-      if (path === '/api/rosto/buscar' && method === 'POST') return await handleRosto(request, env, 'buscar');
-      if (path === '/api/rosto/atualizar' && method === 'POST') return await handleRosto(request, env, 'atualizar');
-      if (path === '/api/rosto/sair' && method === 'POST') return await handleRosto(request, env, 'sair');
+      if (path === '/api/rosto/buscar' && method === 'POST') return await handleRosto(request, env, 'buscar', ctx);
+      if (path === '/api/rosto/atualizar' && method === 'POST') return await handleRosto(request, env, 'atualizar', ctx);
+      if (path === '/api/rosto/sair' && method === 'POST') return await handleRosto(request, env, 'sair', ctx);
       if (path === '/api/rosto/saidas' && method === 'GET') return await handleRostoSaidas(request, env, url);
       if (path === '/api/rosto/desfazer' && method === 'POST') return await handleRostoDesfazer(request, env);
       if (path === '/api/busca' && method === 'GET') return await handleBusca(request, env, url);
@@ -3987,8 +3987,9 @@ export function buscaRostoAtiva(env, evento, dono = false) {
  * @param {Env} env
  * @param {'buscar' | 'sair' | 'atualizar'} acao `atualizar` (v3.8.3): sem selfie;
  *   os rostos do índice que a busca anterior devolveu ("minhas fotos" com as novas)
+ * @param {ExecutionContext} [ctx] para gravar o aceite (buscar e sair) no registro de consentimento
  */
-export async function handleRosto(request, env, acao) {
+export async function handleRosto(request, env, acao, ctx) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   const body = await readJsonBody(request);
   if (!body) return jsonErr('JSON inválido.', 400);
@@ -4004,7 +4005,7 @@ export async function handleRosto(request, env, acao) {
         : jsonErr('Não foi possível validar o envio. Recarregue a página e tente de novo.', 403);
     }
   }
-  if (body.aceite !== true) return jsonErr('Marque que você concorda com o uso do seu rosto para esta busca.', 400);
+  if (body.aceite !== true) return jsonErr('Marque a caixa de autorização para usar a busca pelo rosto.', 400);
   const slug = body.slug;
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
   if (acao !== 'atualizar' && !imagemValida(body.imagem)) return jsonErr('Não consegui ler a foto. Tente de novo com outra selfie.', 400);
@@ -4025,6 +4026,14 @@ export async function handleRosto(request, env, acao) {
   // Antes do lançamento, só o dono (logado) e quem entrou pela senha da prévia
   // (v3.7.1: a prévia é para quem o dono escolhe testar o álbum inteiro).
   if (!buscaRostoAtiva(env, evento, albumLancado(evento) ? false : (!!(await verifySession(env, request)) || (!!evento && await temPrevia(request, env, evento))))) return notFound();
+  // A prova do aceite (o texto exato que a caixa mostrava), gravada em
+  // paralelo com a busca e só depois do portão (Turnstile, álbum com a busca
+  // ligada). `atualizar` não manda selfie e vale pelo aceite que o gerou.
+  if (acao !== 'atualizar') {
+    registraAceite(request, env, ctx, /** @type {Evento} */ (evento), acao === 'sair'
+      ? { alvo: 'rostosair', texto: ROSTO_ACEITE_SAIR, declaracao: null, nome: null, termos: false }
+      : { alvo: 'rosto', texto: ROSTO_ACEITE_BUSCA, declaracao: null, nome: null, termos: false });
+  }
   const cred = /** @type {import('./aws.js').CredAws} */ (credAws(env));
   // As fichas que esta busca gastou e que voltam se ela NÃO acontecer (v3.8.8):
   // a do IP e a do teto global. Recusada por excesso — o teto global vazio, ou
@@ -4318,24 +4327,28 @@ export async function handleEnvioPasse(request, env, ctx) {
   if (!(await verifyTurnstile(body.turnstileToken, env))) {
     return jsonErr('A verificação de segurança falhou. Recarregue a página e tente de novo.', 400);
   }
-  registraAceiteDeEnvio(request, env, ctx, c.event, assinatura);
+  registraAceite(request, env, ctx, c.event, { alvo: 'envio', texto: CONSENT_LABEL, declaracao: ENVIO_DECLARACAO, nome: assinatura || null, termos: true });
   const passe = await signToken(secret, { purpose: 'envio', scope: c.event.slug, ttlSecs: ENVIO_PASSE_TTL_SECS });
   return jsonOk({ ok: true, passe });
 }
 
 /**
- * O aceite de quem envia, no registro de consentimento (D1): o texto exato da
- * declaração, a versão dos Termos, o nome assinado (se houver) e de onde veio.
- * É o que permite responder "quem mandou esta foto?" a um pedido de remoção.
+ * Um aceite no registro de consentimento (D1): o texto exato que a pessoa
+ * marcou, a versão dos Termos, o nome assinado (se houver) e de onde veio.
+ * - `envio`: quem manda fotos. Responde "quem mandou esta foto?" a um pedido
+ *   de remoção.
+ * - `rosto` e `rostosair` (02/12/2026): quem usou a busca pelo rosto ou saiu
+ *   dela. É a prova do consentimento para o dado biométrico (LGPD, art. 8º,
+ *   §2º, e art. 11, I). Nunca a selfie: só o texto aceito e o acesso.
  * Fora do caminho da resposta, com barulho se falhar (como o do portão).
  * @param {Request} request
  * @param {Env} env
- * @param {ExecutionContext} ctx
+ * @param {ExecutionContext | undefined} ctx
  * @param {Evento} event
- * @param {string} assinatura
+ * @param {{ alvo: 'envio' | 'rosto' | 'rostosair', texto: string, declaracao: string | null, nome: string | null, termos: boolean }} aceite
  */
-function registraAceiteDeEnvio(request, env, ctx, event, assinatura) {
-  if (!env.CONSENT_DB) return;
+function registraAceite(request, env, ctx, event, aceite) {
+  if (!env.CONSENT_DB || !ctx) return;
   const db = env.CONSENT_DB;
   const cf = /** @type {Record<string, any>} */ (request.cf || {});
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -4349,8 +4362,9 @@ function registraAceiteDeEnvio(request, env, ctx, event, assinatura) {
          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
       ).bind(
         generateId(), new Date().toISOString(), event.slug, String(event.title || '').slice(0, 200),
-        // 'envio': a pessoa MANDOU fotos (as outras linhas são de quem abriu o Drive).
-        'envio', 'public', TERMS_VERSION, await getTermsHash(), CONSENT_LABEL, ENVIO_DECLARACAO, assinatura || null, 1,
+        // 'envio': a pessoa MANDOU fotos; 'rosto'/'rostosair': a busca pelo
+        // rosto (as outras linhas são de quem abriu o Drive).
+        aceite.alvo, 'public', TERMS_VERSION, aceite.termos ? await getTermsHash() : '', aceite.texto, aceite.declaracao, aceite.nome, 1,
         ip.slice(0, 64), String(request.headers.get('CF-IPCountry') || cf.country || '').slice(0, 8),
         String(cf.region || '').slice(0, 80), String(cf.city || '').slice(0, 120), String(cf.timezone || '').slice(0, 64),
         cf.asn ? parseInt(String(cf.asn), 10) : null, String(cf.asOrganization || '').slice(0, 160), String(cf.colo || '').slice(0, 16),
@@ -4358,7 +4372,7 @@ function registraAceiteDeEnvio(request, env, ctx, event, assinatura) {
         (request.headers.get('Referer') || '').slice(0, 400), '',
       ).run();
     } catch (e) {
-      noteDegraded('registro de consentimento não gravou', `D1 recusou o INSERT do aceite de envio (evento ${event.slug}). O passe foi emitido, mas sem prova de aceite`, e);
+      noteDegraded('registro de consentimento não gravou', `D1 recusou o INSERT do aceite (${aceite.alvo}, evento ${event.slug}). O pedido seguiu, mas sem prova de aceite`, e);
     }
   })());
 }
