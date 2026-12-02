@@ -324,13 +324,14 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     associatedMedia: todasFotos.slice(0, LD_FOTOS).map((f, i) => {
       const nomeAutor = autores[f[5] || 0] || AUTOR_PADRAO;
       if (ehVideo(f)) {
-        // Vídeo (item 1f): a miniatura é a do Drive; o player só abre com um
-        // toque, então `embedUrl` é a página do player, não um arquivo.
+        // Vídeo (item 1f): o player é o do próprio site, aberto pela página
+        // com `?foto=`. Nada de endereço do Drive aqui (o dono pediu a
+        // galeria sem link para o Drive, nem nos dados para buscadores).
         return {
           '@type': 'VideoObject',
           name: altItem(f, i),
           thumbnailUrl: urlLh3(f[0], 800),
-          embedUrl: `https://drive.google.com/file/d/${f[0]}/preview`,
+          url: `${urlPagina}?foto=${encodeURIComponent(f[0])}`,
           ...(event.date ? { uploadDate: event.date } : {}),
           ...(f[7] ? { duration: duracaoIso(/** @type {number} */ (f[7])) } : {}),
           creator: nomeAutor === AUTOR_PADRAO ? PERSON_LD : { '@type': 'Person', name: nomeAutor },
