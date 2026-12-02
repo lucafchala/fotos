@@ -209,6 +209,22 @@ describe('2. o estado mora no site, com o token', () => {
     // E só roda agendado ou à mão: nunca num pull request.
     expect(passos).not.toMatch(/pull_request/);
   });
+
+  it('roda em laço e só se chama de novo a partir da main e depois de dar certo', async () => {
+    const yml = await readFile(new URL('../.github/workflows/rosto.yml', import.meta.url), 'utf8');
+    const passos = yml.split('\n').filter(l => !l.trim().startsWith('#')).join('\n');
+    // A última volta (até 290 min + 35 da volta) cabe no timeout do job.
+    const laco = Number(passos.match(/ROSTO_LACO_MIN: '(\d+)'/)?.[1]);
+    const volta = Number(passos.match(/ROSTO_MAX_MINUTOS: '(\d+)'/)?.[1]);
+    const teto = Number(passos.match(/timeout-minutes: (\d+)/)?.[1]);
+    expect(laco + volta + 15).toBeLessThanOrEqual(teto);
+    expect(teto).toBeLessThanOrEqual(360);
+    // Uma falha não se chama de novo (o cron retoma), e um branch nunca.
+    expect(passos).toContain("if: success() && github.ref == 'refs/heads/main'");
+    expect(passos).toMatch(/gh workflow run rosto\.yml --ref main/);
+    // Uma execução por vez: o laço não pode correr em paralelo com outro.
+    expect(passos).toMatch(/group: rosto-indexa\n\s+cancel-in-progress: false/);
+  });
 });
 
 describe('3. perder o estado ou ler o álbum pela metade não apaga o índice', () => {

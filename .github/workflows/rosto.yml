@@ -13,13 +13,23 @@ name: rosto
 # imprime contagens: nunca o nome de um álbum ou de um evento, o ID de uma
 # foto nem a mensagem crua de um erro. Não acrescente aqui um passo que
 # imprima dado do álbum (um `cat` do estado, um `curl -v` do site).
+#
+# EM LAÇO (02/12/2026, lançamento do entrenos2026): o GitHub não cumpre o cron
+# de 10 min (#349: na prática, ~3 execuções por dia), e a turma vai pôr fotos
+# no Drive o tempo todo. Então cada execução roda o script de novo a cada
+# ROSTO_INTERVALO_MIN por até ROSTO_LACO_MIN e, no fim, chama a próxima pelo
+# workflow_dispatch (o GITHUB_TOKEN pode disparar workflow_dispatch; é a
+# exceção à regra de que ele não dispara workflows). Só a partir da main e só
+# se a execução deu certo: uma que falha NÃO se chama de novo (senão um erro
+# viraria um laço de falhas), e o cron abaixo vira o cão de guarda que retoma
+# o laço sozinho. A execução agendada que chega enquanto o laço roda fica na
+# fila (concurrency); a fila guarda uma só, e o GitHub cancela a mais antiga:
+# execuções "cancelled" deste workflow são normais. Sem foto nova, cada volta
+# leva ~1 min e só lista a coleção (ListFaces) e lê as páginas do site.
 on:
   schedule:
-    # A cada 10 min (v3.7.2; o repositório é público, os minutos do Actions
-    # não custam): a foto nova entra na busca em até ~10 min mais o período
-    # de atualização da galeria. Sem foto nova, a execução leva ~1 min e não
-    # chama a Amazon para nada além de listar a coleção. Fora da virada da
-    # hora, quando o GitHub atrasa os agendamentos.
+    # Cão de guarda do laço (ver acima). Fora da virada da hora, quando o
+    # GitHub atrasa os agendamentos.
     - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
 
@@ -36,7 +46,13 @@ jobs:
     name: Indexa os rostos
     if: vars.ROSTO_SLUGS != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # O teto do GitHub é 360. Última volta começa antes de ROSTO_LACO_MIN (290)
+    # e leva até ROSTO_MAX_MINUTOS (35) mais a gravação: sobra folga.
+    timeout-minutes: 355
+    permissions:
+      contents: read
+      # Só para chamar a próxima execução (gh workflow run, no último passo).
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,4 +83,24 @@ jobs:
           # Quais leituras da busca nas fotos rodam em cada foto nova
           # (texto, coisas, moderacao; ver leiturasDaBusca). Vazia, as três.
           ROSTO_LEITURAS: ${{ vars.ROSTO_LEITURAS }}
-        run: node scripts/rosto-indexa.mjs
+          ROSTO_LACO_MIN: '290'
+          ROSTO_INTERVALO_MIN: '5'
+        # Só contagens no log (ver o topo): o número da volta e nada mais.
+        # Uma volta que falha para o laço e marca a execução como falha.
+        run: |
+          fim=$(( $(date +%s) + ROSTO_LACO_MIN * 60 ))
+          volta=0
+          while :; do
+            volta=$((volta + 1))
+            echo "::group::volta $volta"
+            node scripts/rosto-indexa.mjs
+            echo "::endgroup::"
+            [ $(( $(date +%s) + ROSTO_INTERVALO_MIN * 60 )) -lt "$fim" ] || break
+            sleep $(( ROSTO_INTERVALO_MIN * 60 ))
+          done
+          echo "$volta voltas nesta execução."
+      - name: Chama a próxima execução
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run rosto.yml --ref main -R "$GITHUB_REPOSITORY"

@@ -34,6 +34,12 @@ divergirem, e se o README ficar para trás.
   hora de Brasília, e `ordenaSecoesPorData` só a usa numa seção sem nenhuma
   hora de captura. Fotos com hora e vídeos não mudam. Teste novo em
   `tests/galeria.test.js`.
+- Workflow `rosto` em laço: o GitHub rodava o indexador umas 3 vezes por dia
+  (#349), não a cada 10 min. Agora cada execução roda o script a cada 5 min
+  por até 290 min e chama a próxima (só da `main` e só se deu certo; a que
+  falha espera o agendamento). As fotos que a turma põe no Drive entram na
+  busca pelo rosto em minutos. Teste novo em `tests/rosto-indexador.test.js`;
+  explicação em `docs/ROSTO.md`.
 - R2: o teto de gravação (`R2_LIMITE_GB`, wrangler.toml) sobe de 100 para
   200 GB por decisão do dono (02/12/2026), para caber o visor em 1600/2048 px,
   os vídeos leves e as fotos novas da turma. Custo máximo: US$ 2,85/mês.
