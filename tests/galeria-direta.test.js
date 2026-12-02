@@ -1,7 +1,8 @@
-// O caminho até as fotos (01/12/2026, "o caminho até a galeria é prolixo"):
-//  1. o cartão da página inicial abre a galeria direto quando o projeto é
-//     público e tem pasta; restrito, "em breve" e sem pasta vão à página do projeto;
-//  2. a galeria traz o "Sobre o projeto" (descrição e créditos) recolhido;
+// O caminho até as fotos:
+//  1. o cartão da página inicial abre a PÁGINA DO PROJETO, sempre (02/12/2026,
+//     o dono desfez a "galeria direta" de 01/12);
+//  2. a galeria não tem "Sobre o projeto": descrição e créditos ficam na
+//     página do projeto, e o topo da galeria volta para ela;
 //  3. não há mais caminho para o Drive para o visitante;
 //  4. o toque/clique duplo no visualizador favorita (o código sai no script).
 import { describe, it, expect } from 'vitest';
@@ -19,28 +20,22 @@ describe('cartão da página inicial', () => {
     ev({ slug: 'embreve', driveUrl: PASTA, comingSoon: true }),
     ev({ slug: 'sempasta' }),
   ], '', 'N');
-  it('público com pasta: direto na galeria', () => {
-    expect(html).toContain('href="/galeria/aberto"');
-    expect(html).not.toMatch(/href="\/aberto"/);
-  });
-  it('restrito, em breve e sem pasta: a página do projeto', () => {
-    for (const s of ['familia', 'embreve', 'sempasta']) expect(html).toContain(`href="/${s}"`);
-    expect(html).not.toContain('href="/galeria/familia"');
+  it('todo cartão abre a página do projeto, nunca a galeria direto', () => {
+    for (const s of ['aberto', 'familia', 'embreve', 'sempasta']) expect(html).toContain(`href="/${s}"`);
+    expect(html).not.toContain('href="/galeria/');
   });
 });
 
 describe('topo da galeria', () => {
   const listagem = { secoes: [{ nome: '', fotos: [['FOTO_0000000001', 3000, 2000, 'a.jpg', 1]] }], total: 1, atualizadoEm: Date.now() };
   const base = { listagem: /** @type {any} */ (listagem), erro: null, nonce: 'N', dono: false };
-  it('"Sobre o projeto" com a descrição, os créditos e o link da página', () => {
+  it('sem "Sobre o projeto" (nem a descrição); o topo volta para a página do projeto', () => {
     const h = galeriaHTML({ ...base, event: /** @type {any} */ ({ slug: 'osmun', title: 'OsMun', accessType: 'public', driveUrl: PASTA, longDescription: 'Simulação <da> ONU', eventCredits: 'Colégio' }) });
-    expect(h).toContain('<details class="g-sobre"><summary>Sobre o projeto</summary><p>Simulação &lt;da&gt; ONU</p><p>Em colaboração com <strong>Colégio</strong></p><p><a href="/osmun">Página do projeto</a></p></details>');
-    expect(h).toContain('<a class="g-voltar" href="/"><span aria-hidden="true">‹</span> Todos os projetos</a>');
+    expect(h).not.toContain('Sobre o projeto');
+    expect(h).not.toContain('g-sobre');
+    expect(h).not.toContain('Simulação &lt;da&gt; ONU');
+    expect(h).toContain('<a class="g-voltar" href="/osmun"><span aria-hidden="true">‹</span> Página do projeto</a>');
     expect(h).not.toContain('drive.google.com');
-  });
-  it('sem descrição nem créditos: nada', () => {
-    const h = galeriaHTML({ ...base, event: /** @type {any} */ ({ slug: 'x', title: 'X', accessType: 'public', driveUrl: PASTA }) });
-    expect(h).not.toContain('class="g-sobre"');
   });
 });
 

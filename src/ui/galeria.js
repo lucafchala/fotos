@@ -169,21 +169,6 @@ function assinaturasDaSecao(fotos, assina) {
 }
 
 /**
- * "Sobre o projeto" no topo da galeria (01/12/2026): a descrição e os
- * créditos da página do projeto, recolhidos, para o cartão da página inicial
- * cair direto nas fotos sem perder o contexto. A página do projeto continua
- * no link (vídeos, Instagram).
- * @param {import('../utils.js').Evento} event
- * @param {string} slug
- */
-function sobreOProjeto(event, slug) {
-  const desc = typeof event.longDescription === 'string' ? event.longDescription.trim() : '';
-  const cred = typeof event.eventCredits === 'string' ? event.eventCredits.trim() : '';
-  if (!desc && !cred) return '';
-  return `<details class="g-sobre"><summary>Sobre o projeto</summary>${desc ? `<p>${escape(desc)}</p>` : ''}${cred ? `<p>Em colaboração com <strong>${escape(cred)}</strong></p>` : ''}<p><a href="/${escape(slug)}">Página do projeto</a></p></details>`;
-}
-
-/**
  * @param {{
  *   event: import('../utils.js').Evento,
  *   listagem: import('../drive.js').ListagemDrive | null,
@@ -686,13 +671,6 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-aviso-flut{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100020;background:#111;color:#f0ebe5;font-size:.82rem;padding:.55rem .9rem;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateX(-50%) translateY(8px);transition:opacity .2s var(--sai),transform .2s var(--sai)}
     .g-aviso-flut.on{opacity:1;transform:translateX(-50%)}
     /* Visualizador: legenda. */
-    .g-sobre{margin-top:.45rem;font-size:.85rem;color:var(--text-2);max-width:62ch}
-    .g-sobre summary{cursor:pointer;color:var(--text-muted);list-style:none;display:inline-flex;align-items:center;gap:.3rem;min-height:32px}
-    .g-sobre summary::-webkit-details-marker{display:none}
-    .g-sobre summary::after{content:'';width:.4rem;height:.4rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
-    .g-sobre[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
-    .g-sobre p{line-height:1.55;margin:.35rem 0 0;white-space:pre-line}
-    .g-sobre a{color:var(--text)}
     .pswp{--pswp-bg:#000}
     /* Toque duplo = favoritar (01/12/2026): o coração que salta no ponto tocado. */
     .g-pop{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;pointer-events:none;z-index:20;color:#ff3b5c;animation:g-pop .8s cubic-bezier(.2,.7,.3,1) forwards}
@@ -813,11 +791,10 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
       <div class="g-tit">
         ${capitulo
     ? `<a class="g-voltar" href="${escape(caminhoBase)}"><span aria-hidden="true">←</span> Todos os eventos</a>`
-    : `<a class="g-voltar" href="/"><span aria-hidden="true">‹</span> Todos os projetos</a>`}
+    : `<a class="g-voltar" href="/${escape(slug)}"><span aria-hidden="true">‹</span> Página do projeto</a>`}
         <h1 id="g-h1" tabindex="-1">${escape(capitulo ? `${titulo} · ${capitulo.nome}` : titulo)}</h1>
         ${meta ? `<p class="g-meta">${escape(meta)}</p>` : ''}
         ${nomesDosAutores.length && total ? `<p class="g-autores"><span class="g-autores-k">Fotos de</span> ${escape(listaComE(nomesDosAutores))}</p>` : ''}
-        ${capitulo ? '' : sobreOProjeto(event, slug)}
       </div>
       <div class="g-acoes">
         ${listagem && total ? '<button type="button" class="g-btn g-prim" data-acao="baixar-tudo">Baixar tudo</button>' : ''}

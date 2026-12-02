@@ -30,6 +30,10 @@ divergirem, e se o README ficar para trás.
   Agora o vídeo cujo nome vem antes de todas as fotos do mesmo autor vai para
   depois da última foto dele. O vídeo do meio (IMG_1234.MOV depois do
   IMG_1233.JPG) continua onde estava.
+- **O cartão da página inicial volta a abrir a página do projeto** (pedido
+  do dono; desfaz a "galeria direta" de 01/12). A galeria perde o "Sobre o
+  projeto": descrição e créditos ficam na página do projeto, e o topo da
+  galeria volta para ela ("‹ Página do projeto").
 - **Filtro "Fotos / Vídeos" na galeria.** Junto dos filtros de ano e de
   fotógrafo, com a contagem de cada um. Só aparece quando a página tem os dois
   tipos; tocar de novo volta a mostrar tudo. Live Photo conta como foto.
