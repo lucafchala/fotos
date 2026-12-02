@@ -585,7 +585,12 @@ Regras lembradas: não mexer no Drive; dono/Cowork mergeiam; não apagar nada; n
   - Entre Nós: saíram "Ver os eventos" e "Não quero aparecer na busca" da abertura; este mora só na janela do rosto, no topo, em destaque (com "A selfie não fica guardada"). Conferido claro e escuro.
   - Visor: "Baixar" cobria o título no celular. Corrigido (texto acima da linha do botão; "Pedir remoção" à esquerda dela).
   - "Quando baixo fica na pqp da galeria": causa CONFIRMADA em teste. Fechar o visor faz history.back() e o navegador restaurava a rolagem de quando o visor abriu (y 132 em vez da foto 43). Agora scrollRestoration "manual" com camada aberta, a grade vai para a foto que se via e o foco fica nela (returnFocus do PhotoSwipe desligado). Roteiro novo no verifica:galeria, que falhava antes.
-  - Marca d'água: "só na print" é impossível no navegador. Simulações (canto, centro, repetida) mostradas; dono: "muito ruim, deixa a foto suja, esquece isso". DESCARTADA. Dono perguntou como evitar print: opções em discussão (ver abaixo).
+  - Marca d'água: "só na print" é impossível no navegador. Simulações (canto, centro, repetida) mostradas; dono: "muito ruim, deixa a foto suja, esquece isso". DESCARTADA.
+  - Evitar print (dono escolheu 1 e 3; 2 "Postar nos stories" NÃO): commit a70f48d no #400.
+    - "Baixar" grande do visor em UM toque, tamanho máximo (iPhone: folha do sistema direto; toque vencido vira "Salvar no Fotos"). Ícone da barra segue com as opções.
+    - Download de JPEG com a DATA DO DOWNLOAD (EXIF/XMP, no lugar, hora de Brasília) para entrar no topo do rolo; a data original num comentário COM (pedido do dono: "pra dar pra saber a data"). Era isso o "fica na pqp da galeria" (rolo do celular). Foto real: 46 bytes de data + 146 de comentário; câmera/lente/autor intactos. HEIC/RAW/vídeo sem mudança.
+    - Dica única apontando o Baixar na primeira foto aberta.
+    - 2801 testes, lint, typecheck, verifica:galeria 455, celular 333, evento 100. NÃO testado em iPhone real (só Chromium emulando).
   - Dono: "Não quero aparecer na busca" volta ao fim da janela do rosto, em texto cinza (commit no #400). O destaque da selfie segue no topo.
 
 ## 02/12 noite, relatório do Cowork (rodadas F, G e H)

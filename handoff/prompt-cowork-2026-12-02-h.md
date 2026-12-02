@@ -8,7 +8,7 @@ H1a. #395 (Seção sem hora de captura + R2 a 200 GB). Tire do rascunho ("Ready 
 H1b. #396 (Indexador de rostos em laço). ANTES do merge, confira que a base dele virou "main" (o GitHub troca sozinho quando o #395 entra). Se ainda estiver "secao-sem-exif", clique em Edit ao lado do título e troque a base para main. Checks verdes? Merge. Deploy verde?
 H1c. #397 (Aceite da busca pelo rosto). Mesma coisa: base = main, checks verdes, merge, deploy verde.
 H1d. #398 (Home): NÃO faça merge. O dono não pediu isso; fica parado.
-H1g. #400 (Galeria: vídeo depois das fotos, filtro Fotos/Vídeos, cartão abre a página do projeto, destaques nas janelas, Entre Nós mais limpo e visor que não perde o lugar, 6.1.6). Depois do #397: base = main, checks verdes, "Ready for review", merge, deploy verde.
+H1g. #400 (Galeria: vídeo depois das fotos, filtro Fotos/Vídeos, cartão abre a página do projeto, destaques nas janelas, Entre Nós mais limpo, visor que não perde o lugar, Baixar em um toque e foto no dia do download, 6.1.6). Depois do #397: base = main, checks verdes, "Ready for review", merge, deploy verde.
 healthz "versaoSite" no fim (esperado 6.1.6).
 Conferir depois do #400 (no computador; o iPhone é do dono): na home, tocar no cartão do OsMun abre a PÁGINA do projeto (não a galeria). Lá, "Ver e baixar as fotos" abre a galeria: não tem "Sobre o projeto", o topo diz "‹ Página do projeto", as fotos vêm primeiro (vídeos no fim) e aparecem os chips "Fotos 262" e "Vídeos 17". Tocar em "Vídeos" mostra só os 17. Abrir uma foto, passar umas 20 e fechar: a galeria fica na última foto vista. Se a ordem ainda for a velha, use "Atualizar agora" no painel e olhe de novo.
 Se um check ficar vermelho, ou um PR mostrar conflito: PARE e me copie o nome do check e a mensagem.
