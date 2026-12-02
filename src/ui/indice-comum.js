@@ -38,19 +38,17 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs-btn{min-height:44px;padding:0 1rem;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:.9rem;cursor:pointer}
 .rs-btn-1{background:var(--accent);border-color:var(--accent);color:var(--bg-page);font-weight:600}
 .rs-btn:disabled{opacity:.5;cursor:default}
-/* Destaques da janela (02/12/2026, como na janela "Ver e baixar as fotos"):
-   a selfie que não fica guardada e o "Não quero aparecer na busca", no topo,
-   em dourado, com entrada curta e um brilho que se espalha duas vezes. O
-   <dialog> sai de display:none a cada abertura, e a animação recomeça. */
+/* Destaque da janela (02/12/2026, como na janela "Ver e baixar as fotos"):
+   a selfie que não fica guardada, no topo, em dourado, com entrada curta e
+   um brilho que se espalha duas vezes. O <dialog> sai de display:none a cada
+   abertura, e a animação recomeça. O "Não quero aparecer na busca" fica no
+   fim, em texto cinza (pedido do dono). */
 .rs-destaques{display:grid;gap:.55rem;margin:.2rem 0 .9rem}
 .rs .rs-destaque{display:flex;align-items:center;gap:.7rem;margin:0;padding:.7rem .85rem;border-radius:12px;border:1px solid rgba(192,160,96,.5);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);background:rgba(192,160,96,.14);background:color-mix(in srgb,var(--accent) 13%,var(--bg-card));font-size:.875rem;line-height:1.45;color:var(--text-2)}
 .rs .rs-destaque[hidden]{display:none}
 .rs .rs-destaque strong{color:var(--text);font-weight:600}
 .rs-destaque-ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--bg-page)}
-.rs-destaque-btn{width:100%;min-height:48px;padding:0 1rem;border-radius:999px;border:1.5px solid var(--accent);background:rgba(192,160,96,.14);background:color-mix(in srgb,var(--accent) 13%,var(--bg-card));color:var(--text);font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
-@media (hover:hover){.rs-destaque-btn:hover{background:color-mix(in srgb,var(--accent) 24%,var(--bg-card))}}
 .rs[open] .rs-destaques>*{animation:rsDestaqueEntra .32s cubic-bezier(.23,1,.32,1) .08s both,rsDestaqueBrilho 1.1s ease-out .5s 2}
-.rs[open] .rs-destaques>:nth-child(2){animation-delay:.18s,.75s}
 @keyframes rsDestaqueEntra{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes rsDestaqueBrilho{0%{box-shadow:0 0 0 0 rgba(192,160,96,.55)}100%{box-shadow:0 0 0 12px rgba(192,160,96,0)}}
 @media (prefers-reduced-motion:reduce){.rs[open] .rs-destaques>*{animation:none}}
@@ -149,7 +147,6 @@ export function rostoHTML(base) {
       <p class="rs-t" id="rs-t">Achar minhas fotos pelo rosto</p>
       <div class="rs-destaques">
         <p class="rs-destaque" id="rs-dest-buscar"><span class="rs-destaque-ic" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span><strong>A selfie não fica guardada.</strong> Serve só para comparar e é descartada.</span></p>
-        <button type="button" class="rs-destaque-btn" id="rs-modo">Não quero aparecer na busca</button>
       </div>
       <div id="rs-txt-buscar">
         <p>Tire uma selfie (ou escolha uma foto sua) e o site mostra as fotos do álbum em que você provavelmente aparece.</p>
@@ -175,7 +172,7 @@ export function rostoHTML(base) {
         <li>Sem óculos escuros, boné ou máscara. Só você na foto.</li>
       </ul>
       <label class="rs-aceite"><input type="checkbox" id="rs-aceite"><span id="rs-aceite-buscar">${ROSTO_ACEITE_BUSCA}</span><span id="rs-aceite-sair" hidden>${ROSTO_ACEITE_SAIR}</span></label>
-      <p class="rs-pol">Você pode sair da busca quando quiser, pelo botão "Não quero aparecer na busca", no topo desta janela. Como funciona: <a href="/privacidade#busca-rosto" target="_blank" rel="noopener">política de privacidade</a>.</p>
+      <p class="rs-pol">Você pode sair da busca quando quiser, pelo link abaixo. Como funciona: <a href="/privacidade#busca-rosto" target="_blank" rel="noopener">política de privacidade</a>.</p>
       ${honeypotFieldHTML()}
       <div id="rs-ts"></div>
       <p class="rs-erro" id="rs-erro" role="alert"></p>
@@ -186,6 +183,7 @@ export function rostoHTML(base) {
         <button type="button" class="rs-btn" id="rs-escolher" disabled>Escolher uma foto</button>
         <button type="button" class="rs-btn rs-btn-1" id="rs-tirar" disabled>Tirar selfie</button>
       </div>
+      <p><button type="button" class="rs-link" id="rs-modo">Não quero aparecer na busca</button></p>
     </form>
   </dialog>
   <section class="rs-res" id="rs-res" hidden aria-live="polite"><h2 id="rs-res-t" tabindex="-1"></h2><p id="rs-res-sub"></p><div class="rs-grupos" id="rs-grade"></div><p class="rs-cartao-linha" id="rs-cartao-linha" hidden><button type="button" class="rs-btn rs-btn-1" id="rs-cartao-abrir">Criar cartão para os stories</button></p><p class="rs-de-novo"><button type="button" class="rs-btn" id="rs-de-novo">Tentar com outra selfie</button> <button type="button" class="rs-link" id="rs-esquecer">Esquecer neste aparelho</button></p></section>
@@ -393,8 +391,9 @@ export const SCRIPT_ROSTO = `(function () {
     botao();
   }
   abrir.addEventListener('click', function () { poeModo(false); aceite.checked = false; botao(); dlg.showModal(); turnstile(); });
-  // "Não quero aparecer na busca" mora só aqui dentro, no topo da janela
-  // (02/12/2026, pedido do dono; antes ficava também na abertura do álbum).
+  // "Não quero aparecer na busca" mora só aqui dentro, no fim da janela, em
+  // texto cinza (02/12/2026, pedido do dono; antes ficava também na abertura
+  // do álbum).
   modo.addEventListener('click', function () { poeModo(!sair); });
   aceite.addEventListener('change', botao);
   dlg.addEventListener('click', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-rs') === 'fechar') dlg.close(); });

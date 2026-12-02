@@ -41,8 +41,8 @@ divergirem, e se o README ficar para trás.
   embaixo, sem o guia final "Para redes sociais / Salvar no Fotos".
 - **Entre Nós mais limpo.** A abertura perde "Ver os eventos" (é só rolar) e
   o "Não quero aparecer na busca", que agora mora só dentro da janela "Achar
-  minhas fotos pelo rosto", no topo e em destaque, junto com "A selfie não
-  fica guardada". Textos de ajuda acompanham.
+  minhas fotos pelo rosto", no fim, em texto cinza. A janela abre com "A
+  selfie não fica guardada" em destaque. Textos de ajuda acompanham.
 - **No visor, o "Baixar" não cobre mais o título da foto** no celular: o
   texto sobe acima da linha do botão, e o "Pedir remoção" desce para essa
   linha, do lado esquerdo.

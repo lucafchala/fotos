@@ -374,11 +374,12 @@ for (const tela of TELAS) {
   await page.waitForTimeout(1200);
   const aviso = (await page.locator('#rs-erro').textContent()) || '';
   registra(/Não achei um rosto/.test(aviso), 'Rosto: a mensagem de erro fica na tela', aviso);
-  // "Não quero aparecer na busca" mora no topo da janela (02/12/2026): leva ao modo de sair.
+  // "Não quero aparecer na busca" mora no fim da janela, em texto cinza (link
+  // .rs-link, depois dos botões); o destaque da selfie fica no topo (02/12/2026).
   await page.keyboard.press('Escape');
   await page.locator('#rs-abrir').click();
-  const destTopo = await page.evaluate(() => { const d = document.querySelector('.rs-destaques'); const m = document.getElementById('rs-modo'); return !!d && !!m && d.contains(m) && m.getBoundingClientRect().top < (document.getElementById('rs-aceite') || m).getBoundingClientRect().top; });
-  registra(destTopo && await page.locator('#rs-dest-buscar').isVisible(), 'Rosto: "Não quero aparecer" e o destaque da selfie no topo da janela', destTopo);
+  const lugar = await page.evaluate(() => { const d = document.querySelector('.rs-destaques'); const m = document.getElementById('rs-modo'); const t = document.getElementById('rs-tirar'); return { noTopo: !!d && !!m && d.contains(m), link: !!m && m.classList.contains('rs-link'), depoisDosBotoes: !!m && !!t && m.getBoundingClientRect().top > t.getBoundingClientRect().bottom }; });
+  registra(!lugar.noTopo && lugar.link && lugar.depoisDosBotoes && await page.locator('#rs-dest-buscar').isVisible(), 'Rosto: "Não quero aparecer" em texto cinza no fim da janela, e o destaque da selfie no topo', lugar);
   await page.locator('#rs-modo').click();
   registra((await page.locator('#rs-t').textContent()) === 'Sair da busca pelo rosto' && await page.locator('#rs-txt-sair').isVisible() && !(await page.locator('#rs-dest-buscar').isVisible()), 'Rosto: "Não quero aparecer" leva ao modo de sair (e o "selfie não fica guardada" some)', await page.locator('#rs-t').textContent());
   await page.keyboard.press('Escape');
