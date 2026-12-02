@@ -18,8 +18,10 @@ import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { galeriaHTML } from '../src/ui/galeria.js';
 import { fotosDaPagina, capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
 import { saveEvents } from '../src/utils.js';
-import { ROSTO_IMAGEM_MAX_B64, ROSTO_BUSCA_IP_BUCKET, ROSTO_LIMIAR_BUSCA } from '../src/config.js';
+import { ROSTO_IMAGEM_MAX_B64, ROSTO_BUSCA_IP_BUCKET, ROSTO_LIMIAR_BUSCA, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
+import { d1Sqlite } from './helpers/d1.js';
+import { ctxColetor } from './helpers/ctx.js';
 
 const CRED = { chave: 'AKIDEXAMPLE', segredo: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', regiao: 'sa-east-1' };
 const SELFIE = '/9j/' + 'A'.repeat(196);
@@ -254,6 +256,30 @@ describe('/api/rosto/buscar e /api/rosto/sair', () => {
     expect(awsChamadas).toEqual([]);
   });
 
+  it('o aceite vai para o registro de consentimento: o texto exato da caixa, sem a selfie; atualizar e recusa não gravam', async () => {
+    await saveEvents(env, [structuredClone(EVENTO)]);
+    const db = d1Sqlite();
+    env.CONSENT_DB = db;
+    const coletor = ctxColetor();
+    const pede = async (/** @type {string} */ rota, /** @type {Record<string, any>} */ extra = {}) => {
+      const corpo = { slug: 'album', imagem: SELFIE, aceite: true, turnstileToken: 'tok', company_website: '', form_token: await mintFormToken(env, 'busca-rosto', { preAged: true }), ...extra };
+      const r = await worker.fetch(new Request(SITE + rota, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.50' }, body: JSON.stringify(corpo) }), env, /** @type {any} */ (coletor));
+      await coletor.drena();
+      return r;
+    };
+    expect((await pede('/api/rosto/buscar')).status).toBe(200);
+    expect((await pede('/api/rosto/sair')).status).toBe(200);
+    expect((await pede('/api/rosto/atualizar', { imagem: undefined, faces: ['11111111-2222-3333-4444-555555555555'] })).status).toBe(200);
+    turnstileOk = false;
+    expect((await pede('/api/rosto/buscar')).status).toBe(403);
+    const linhas = /** @type {any[]} */ (db.sqlite.prepare('SELECT * FROM image_use_consent ORDER BY drive_target').all());
+    expect(linhas.map(l => [l.drive_target, l.event_slug, l.consent_text, l.ip, l.turnstile_ok])).toEqual([
+      ['rosto', 'album', ROSTO_ACEITE_BUSCA, '203.0.113.50', 1],
+      ['rostosair', 'album', ROSTO_ACEITE_SAIR, '203.0.113.50', 1],
+    ]);
+    expect(JSON.stringify(linhas)).not.toContain(SELFIE.slice(0, 40));
+  });
+
   it('sem aceite, sem token do formulário, com Turnstile recusado ou foto inválida: recusa antes da AWS', async () => {
     await saveEvents(env, [structuredClone(EVENTO)]);
     expect((await busca({ aceite: false })).status).toBe(400);
@@ -309,6 +335,9 @@ describe('índice da galeria com a busca', () => {
 
   it('com a busca valendo: botão (escondido até o script ligar), diálogo, aceite e os dados', () => {
     const h = pagina({ token: 'TOK' });
+    // A caixa mostra os mesmos textos que o registro de consentimento grava.
+    expect(h).toContain(ROSTO_ACEITE_BUSCA);
+    expect(h).toContain(ROSTO_ACEITE_SAIR);
     expect(h).toContain('id="rs-abrir" hidden>Achar minhas fotos pelo rosto</button>');
     expect(h).toContain('<dialog class="rs" id="rs"');
     expect(h).toContain('id="rs-aceite"');

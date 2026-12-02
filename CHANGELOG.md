@@ -28,12 +28,25 @@ divergirem, e se o README ficar para trás.
   Clovis nos "Shows no recreio") ia para o fim do capítulo. Agora ela entra
   pela data do arquivo no Drive, que é a da exportação, logo depois do evento.
 
+- **O aceite da busca pelo rosto ficou específico e guarda prova.** A caixa
+  dizia "Concordo com o uso do meu rosto para isso". Agora diz para que é a
+  selfie (procurar as suas fotos neste álbum, agora; ou, para sair da busca,
+  guardar o código do rosto só para isso), que é dado biométrico e que quem
+  tem menos de 18 anos usa com a concordância do responsável. Cada busca e
+  cada saída grava no registro de consentimento o texto aceito, a data e o
+  acesso, nunca a selfie (LGPD, art. 8º, §2º e §4º, e art. 11, I). A Política
+  de Privacidade (3.1) explica a prova, a retirada do consentimento e os
+  menores.
+
 ### Por dentro
 
 - `drive.js`: a listagem pede `modifiedTime`; `horaDoArquivo` a converte para a
   hora de Brasília, e `ordenaSecoesPorData` só a usa numa seção sem nenhuma
   hora de captura. Fotos com hora e vídeos não mudam. Teste novo em
   `tests/galeria.test.js`.
+- `registraAceiteDeEnvio` vira `registraAceite` (envio, `rosto`, `rostosair`
+  em `drive_target`); os textos das caixas moram em `ROSTO_ACEITE_BUSCA` e
+  `ROSTO_ACEITE_SAIR` (src/config.js), os mesmos na página e no registro.
 - Workflow `rosto` em laço: o GitHub rodava o indexador umas 3 vezes por dia
   (#349), não a cada 10 min. Agora cada execução roda o script a cada 5 min
   por até 290 min e chama a próxima (só da `main` e só se deu certo; a que

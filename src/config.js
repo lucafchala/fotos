@@ -873,6 +873,14 @@ export const ENVIO_ASSINATURAS_POR_LISTA = 80;
 // registro de consentimento (D1): mudou aqui, mude os Termos (item 6-A) e a
 // TERMS_VERSION.
 export const ENVIO_DECLARACAO = 'As fotos e os vídeos são meus ou tenho autorização de quem fez e de quem aparece para publicá-los neste álbum, e li os Termos de Uso.';
+// O texto das caixas de aceite da busca pelo rosto (02/12/2026). O rosto é
+// dado sensível (LGPD, art. 5º, II): o consentimento tem de ser específico e
+// destacado, para uma finalidade dita (art. 11, I), e autorização genérica é
+// nula (art. 8º, §4º). A caixa mostra este texto e o registro de
+// consentimento grava este mesmo texto (registraAceite): mudou aqui, muda nos
+// dois. Quem tem menos de 18 anos: ver /privacidade#busca-rosto.
+export const ROSTO_ACEITE_BUSCA = 'Autorizo o uso desta selfie, um dado biométrico, só para procurar as minhas fotos neste álbum, agora. A selfie não é guardada. A foto é minha, e se eu tiver menos de 18 anos meu responsável sabe e concorda.';
+export const ROSTO_ACEITE_SAIR = 'Autorizo guardar o código do meu rosto só para me tirar da busca deste álbum, até o fim do álbum. A foto é minha, e se eu tiver menos de 18 anos meu responsável sabe e concorda.';
 // Quantos dias cada evento guarda no resumo (`ResumoCap.dd`, src/drive.js): os
 // de mais fotos. É por eles que a página de envio sugere o evento pelo dia da
 // foto. Um festival de três dias cabe; um evento com cinco anos guarda os

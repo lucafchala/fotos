@@ -4,7 +4,7 @@
 // divergirem.
 
 import { honeypotFieldHTML } from '../security.js';
-import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX } from '../config.js';
+import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../config.js';
 import { EMBUTIDO_FONTE } from './navegador-embutido.js';
 
 /** O CSS do diálogo e do resultado da busca pelo rosto (usa as variáveis de cor da página). */
@@ -19,8 +19,8 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs-t{font-size:1.1rem;font-weight:600;margin-bottom:.6rem}
 .rs p,.rs li{font-size:.9rem;line-height:1.55;color:var(--text-2)}
 .rs ul{margin:.6rem 0 .8rem 1.1rem}
-.rs-aceite{display:flex;gap:.7rem;align-items:center;font-size:.9rem;line-height:1.45;margin:.6rem 0 .2rem;min-height:44px;padding:.35rem .7rem;border:1px solid var(--border);border-radius:12px;cursor:pointer}
-.rs-aceite input{width:1.3rem;height:1.3rem;flex:none;accent-color:var(--accent)}
+.rs-aceite{display:flex;gap:.7rem;align-items:flex-start;font-size:.9rem;line-height:1.45;margin:.6rem 0 .2rem;min-height:44px;padding:.35rem .7rem;border:1px solid var(--border);border-radius:12px;cursor:pointer}
+.rs-aceite input{width:1.3rem;height:1.3rem;flex:none;margin-top:.1rem;accent-color:var(--accent)}
 .rs .rs-pol{font-size:.8rem;margin:.35rem 0 .6rem;color:var(--text-muted)}
 .rs .rs-pol a{color:var(--text-2);text-decoration:underline}
 @media (max-width:520px){.rs-acoes{flex-direction:column-reverse;align-items:stretch}}
@@ -154,8 +154,8 @@ export function rostoHTML(base) {
         <li>Luz de frente (janela ou lâmpada à sua frente, não atrás).</li>
         <li>Sem óculos escuros, boné ou máscara. Só você na foto.</li>
       </ul>
-      <label class="rs-aceite"><input type="checkbox" id="rs-aceite"><span>Concordo com o uso do meu rosto para isso.</span></label>
-      <p class="rs-pol">Como funciona: <a href="/privacidade#busca-rosto" target="_blank" rel="noopener">política de privacidade</a>.</p>
+      <label class="rs-aceite"><input type="checkbox" id="rs-aceite"><span id="rs-aceite-buscar">${ROSTO_ACEITE_BUSCA}</span><span id="rs-aceite-sair" hidden>${ROSTO_ACEITE_SAIR}</span></label>
+      <p class="rs-pol">Você pode sair da busca quando quiser, pelo link abaixo. Como funciona: <a href="/privacidade#busca-rosto" target="_blank" rel="noopener">política de privacidade</a>.</p>
       ${honeypotFieldHTML()}
       <div id="rs-ts"></div>
       <p class="rs-erro" id="rs-erro" role="alert"></p>
@@ -363,6 +363,10 @@ export const SCRIPT_ROSTO = `(function () {
     document.getElementById('rs-t').textContent = s ? 'Sair da busca pelo rosto' : 'Achar minhas fotos pelo rosto';
     document.getElementById('rs-txt-buscar').hidden = s;
     document.getElementById('rs-txt-sair').hidden = !s;
+    // Cada modo tem a sua finalidade, e a caixa diz qual (LGPD, art. 11, I).
+    document.getElementById('rs-aceite-buscar').hidden = s;
+    document.getElementById('rs-aceite-sair').hidden = !s;
+    aceite.checked = false;
     modo.textContent = s ? 'Quero achar minhas fotos' : 'Não quero aparecer na busca';
     msg('');
     botao();
