@@ -34,6 +34,9 @@ divergirem, e se o README ficar para trás.
   hora de Brasília, e `ordenaSecoesPorData` só a usa numa seção sem nenhuma
   hora de captura. Fotos com hora e vídeos não mudam. Teste novo em
   `tests/galeria.test.js`.
+- R2: o teto de gravação (`R2_LIMITE_GB`, wrangler.toml) sobe de 100 para
+  200 GB por decisão do dono (02/12/2026), para caber o visor em 1600/2048 px,
+  os vídeos leves e as fotos novas da turma. Custo máximo: US$ 2,85/mês.
 
 ## [6.1.4] — ainda não publicada
 
