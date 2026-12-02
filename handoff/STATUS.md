@@ -587,3 +587,15 @@ Regras lembradas: não mexer no Drive; dono/Cowork mergeiam; não apagar nada; n
   - "Quando baixo fica na pqp da galeria": causa CONFIRMADA em teste. Fechar o visor faz history.back() e o navegador restaurava a rolagem de quando o visor abriu (y 132 em vez da foto 43). Agora scrollRestoration "manual" com camada aberta, a grade vai para a foto que se via e o foco fica nela (returnFocus do PhotoSwipe desligado). Roteiro novo no verifica:galeria, que falhava antes.
   - Marca d'água "só na print": impossível no navegador (nem Safari nem Chrome avisam do print; o print copia a tela). Dono perguntou de novo; respondido de novo. Alternativa: marca discreta sempre visível no visor, ausente no download. Esperando resposta.
   - Dono: "Não quero aparecer na busca" volta ao fim da janela do rosto, em texto cinza (commit no #400). O destaque da selfie segue no topo.
+
+## 02/12 noite, relatório do Cowork (rodadas F, G e H)
+- **F fechada:** video-leve #2 verde (1h 34m): projetos 36, vídeos 96, convertidos 96, falhas 0, 2880 MB. OsMun toca na hora; pular para o meio volta em 0,4 s; `X-Fonte: leve`, q=1080, Server-Timing "checagem=0, leve=313".
+- **G:** G2 (Drive) já estava feito: PiauiFut 2023/2024/2025/2026 na raiz do álbum; a antiga vazia, fora do álbum, "PiauiFut (vazia, era do álbum entrenos2026)". G4 (rostos, cron 13h16): "1257 fotos estão noutro capítulo... nada é apagado nem indexado de novo", 0 processadas, 0 falhas, sem "sumiram". **G3 (site) pendente: precisa do dono logado no painel.**
+- **H:** #395 (deploy #282), #396 (deploy #283) e #397 (update branch + 12 checks, deploy #284) mesclados, todos verdes. healthz 6.1.5 (certo: #396 e #397 não sobem número; 6.1.6 vem com o #400). #398 parado. #393 9/9 verde, sem merge.
+  - #392 (H1e): fechado (parece que pelo próprio Dependabot), SEM o comentário "Já entrou pelo #394". Cowork pergunta se põe.
+  - H2d ok (privacidade "Atualizada em 2 de dezembro de 2026", "Prova do consentimento", "Menores de 18 anos"). H3: ROSTO_MAX_DIA já 500. H4: http→https 301 ok.
+  - H5b: `/galeria/fnusc` não existe (404); `/galeria/fnusc-2026` sem repetidas nem miniatura preta (38 carregadas). OsMun: créditos "Fotos de Luca F. Chala - Fotógrafo", sem "Videos = Vídeos" nem drive.google.com.
+  - H5d: Search Console entrenos2026.com: 0 indexadas, 5 não indexadas (4 noindex, 1 404), sem sitemap, atualizado 26/11.
+  - H5e: paste/url públicos sem aviso do lançamento; dash pede login (não visto).
+  - **Pendente do DONO:** entrar no painel de produção (sessão expirou; aba aberta em /dashboard), e dizer se o quadro de verificação apareceu, se "Entrar" liberou e se o login entrou (H5a). Depois o Cowork faz G3, H2b, H2c, H2f, H2g (computador) e H5c. H2e fica para a próxima execução agendada do workflow de rostos (sem disparar à mão).
+- **#400** (sessão Claude): base agora `main` (o GitHub trocou após o #397). Estava BEHIND; main mesclada no branch (sem conflito, commit 449fa75): 2790 testes, lint, typecheck, verifica:galeria 436, celular 333, evento 100, tudo ok. Segue rascunho; H1g (merge do #400) é a próxima da H, depois das conferências.
