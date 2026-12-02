@@ -569,3 +569,11 @@ Regras lembradas: não mexer no Drive; dono/Cowork mergeiam; não apagar nada; n
 - Cowork confere de novo a partir das 12h33 até o vídeo acabar.
 - Pendente do DONO antes da H: H3 (valor de ROSTO_MAX_DIA; em branco = não muda) e H2g parte do iPhone (o dono no celular; Cowork faz só o computador).
 - Handoff agora também em `handoff/` no repo fotos (PR "handoff-status"). Atualizar os dois.
+
+## 02/12 tarde, nova sessão: PR #400 (6.1.6) e itens 3/4 do handoff
+- **#400** (rascunho, branch `galeria-video-filtro`, base `aceite-rosto`, worktree `~/fotos-galeria-video`, NÃO apagar). Merge DEPOIS de #395 → #396 → #397 (rodada H). O #398 continua parado.
+  - Vídeo antes das fotos: causa CONFIRMADA na listagem pública do OsMun. 17 vídeos "01 OsMun 2026 - Aftermovie..." vêm antes de "LFC-OsMun_2026-001.jpg" (um autor só): o nome vem antes e o vídeo herdava a 1ª hora ou caía na ordem do nome. Correção em `ordenaSecao`: o vídeo antes de toda foto do autor vai para depois da última foto dele. O createdTime não ajuda: no OsMun os vídeos subiram antes.
+  - Filtro "Fotos / Vídeos" (grupo "Tipo"), só com os dois tipos na página.
+  - 2791 testes, lint, typecheck, verifica:galeria 430 ok, verifica:celular 332 ok. Prints entregues ao dono pelo chat (mostram alunos, fora do repo público).
+- Item 3 (toast ao abrir a galeria): NÃO achado em produção. Cartão público → /galeria/<slug> sem nenhum aviso flutuante (iPhone 13 e computador). Candidatos mostrados ao dono: (a) aviso de cookies "Usamos cookies essenciais...", que cobre o cartão na home; (b) folha "Como funciona" + aceite nos projetos restritos/família (cartão → página do projeto → "Ver e baixar as fotos"). Esperando o dono dizer qual é (ou mandar print).
+- Item 4 (iPhone diferente): no iPhone a grade põe UM item por linha quando é deitado (os vídeos 16:9 do OsMun viravam um "feed" de vídeos) e o cabeçalho ocupa ~1/3 da tela. Com o #400 as fotos (em pé) vêm primeiro, 2 por linha. Proposta (não feita, esperando o dono): cabeçalho compacto no celular. Obs.: os aftermovies grandes do OsMun aparecem sem miniatura (cinza com play) nos dois. Teste só em Chromium emulando o iPhone; WebKit não está instalado aqui.
