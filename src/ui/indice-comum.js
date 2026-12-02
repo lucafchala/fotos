@@ -38,6 +38,20 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs-btn{min-height:44px;padding:0 1rem;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:.9rem;cursor:pointer}
 .rs-btn-1{background:var(--accent);border-color:var(--accent);color:var(--bg-page);font-weight:600}
 .rs-btn:disabled{opacity:.5;cursor:default}
+/* Destaque da janela (02/12/2026, como na janela "Ver e baixar as fotos"):
+   a selfie que não fica guardada, no topo, em dourado, com entrada curta e
+   um brilho que se espalha duas vezes. O <dialog> sai de display:none a cada
+   abertura, e a animação recomeça. O "Não quero aparecer na busca" fica no
+   fim, em texto cinza (pedido do dono). */
+.rs-destaques{display:grid;gap:.55rem;margin:.2rem 0 .9rem}
+.rs .rs-destaque{display:flex;align-items:center;gap:.7rem;margin:0;padding:.7rem .85rem;border-radius:12px;border:1px solid rgba(192,160,96,.5);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);background:rgba(192,160,96,.14);background:color-mix(in srgb,var(--accent) 13%,var(--bg-card));font-size:.875rem;line-height:1.45;color:var(--text-2)}
+.rs .rs-destaque[hidden]{display:none}
+.rs .rs-destaque strong{color:var(--text);font-weight:600}
+.rs-destaque-ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--bg-page)}
+.rs[open] .rs-destaques>*{animation:rsDestaqueEntra .32s cubic-bezier(.23,1,.32,1) .08s both,rsDestaqueBrilho 1.1s ease-out .5s 2}
+@keyframes rsDestaqueEntra{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes rsDestaqueBrilho{0%{box-shadow:0 0 0 0 rgba(192,160,96,.55)}100%{box-shadow:0 0 0 12px rgba(192,160,96,0)}}
+@media (prefers-reduced-motion:reduce){.rs[open] .rs-destaques>*{animation:none}}
 .rs-link{background:none;border:0;color:var(--text-muted);font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer;min-height:44px;padding:0}
 .rs-res{padding:1rem var(--pad) 0}
 .rs-cartao-linha{margin-top:.9rem}
@@ -131,10 +145,13 @@ export function rostoHTML(base) {
   return `<dialog class="rs" id="rs" aria-labelledby="rs-t">
     <form method="dialog" id="rs-form">
       <p class="rs-t" id="rs-t">Achar minhas fotos pelo rosto</p>
+      <div class="rs-destaques">
+        <p class="rs-destaque" id="rs-dest-buscar"><span class="rs-destaque-ic" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span><strong>A selfie não fica guardada.</strong> Serve só para comparar e é descartada.</span></p>
+      </div>
       <div id="rs-txt-buscar">
         <p>Tire uma selfie (ou escolha uma foto sua) e o site mostra as fotos do álbum em que você provavelmente aparece.</p>
         <ul>
-          <li>A selfie vai para a Amazon Rekognition, em São Paulo, só para a comparação. Nem o site nem a Amazon a guardam.</li>
+          <li>A comparação é feita pela Amazon Rekognition, em São Paulo. Nem o site nem a Amazon guardam a selfie.</li>
           <li>O resultado é aproximado: pode faltar foto e pode aparecer alguém parecido.</li>
           <li>Use só com o <strong>seu</strong> rosto.</li>
         </ul>${typeof base === 'string' ? `<p><a href="${base}/ajuda/rosto">Como funciona e dicas</a></p>` : ''}
@@ -363,6 +380,8 @@ export const SCRIPT_ROSTO = `(function () {
     document.getElementById('rs-t').textContent = s ? 'Sair da busca pelo rosto' : 'Achar minhas fotos pelo rosto';
     document.getElementById('rs-txt-buscar').hidden = s;
     document.getElementById('rs-txt-sair').hidden = !s;
+    // No modo de sair o rosto FICA guardado: o destaque da selfie some.
+    document.getElementById('rs-dest-buscar').hidden = s;
     // Cada modo tem a sua finalidade, e a caixa diz qual (LGPD, art. 11, I).
     document.getElementById('rs-aceite-buscar').hidden = s;
     document.getElementById('rs-aceite-sair').hidden = !s;
@@ -372,13 +391,9 @@ export const SCRIPT_ROSTO = `(function () {
     botao();
   }
   abrir.addEventListener('click', function () { poeModo(false); aceite.checked = false; botao(); dlg.showModal(); turnstile(); });
-  // "Não quero aparecer na busca", à vista na abertura (v3.8.5): abre a janela já no modo de sair.
-  var sairP = document.getElementById('rs-sair-p');
-  var sairBtn = document.getElementById('rs-sair-abrir');
-  if (sairP && sairBtn) {
-    sairP.hidden = false;
-    sairBtn.addEventListener('click', function () { poeModo(true); aceite.checked = false; botao(); dlg.showModal(); turnstile(); });
-  }
+  // "Não quero aparecer na busca" mora só aqui dentro, no fim da janela, em
+  // texto cinza (02/12/2026, pedido do dono; antes ficava também na abertura
+  // do álbum).
   modo.addEventListener('click', function () { poeModo(!sair); });
   aceite.addEventListener('change', botao);
   dlg.addEventListener('click', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-rs') === 'fechar') dlg.close(); });

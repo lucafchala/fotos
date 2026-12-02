@@ -21,6 +21,79 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.6] — ainda não publicada
+
+- **Vídeo não passa mais na frente das fotos.** No OsMun, os 17 vídeos
+  editados ("01 OsMun 2026 - Aftermovie 4K...") abriam a galeria antes das
+  262 fotos, só porque o nome começa com número e "0" vem antes de "L". O
+  vídeo não tem hora de gravação no Drive e herdava a hora da primeira foto.
+  Agora o vídeo cujo nome vem antes de todas as fotos do mesmo autor vai para
+  depois da última foto dele. O vídeo do meio (IMG_1234.MOV depois do
+  IMG_1233.JPG) continua onde estava.
+- **O cartão da página inicial volta a abrir a página do projeto** (pedido
+  do dono; desfaz a "galeria direta" de 01/12). A galeria perde o "Sobre o
+  projeto": descrição e créditos ficam na página do projeto, e o topo da
+  galeria volta para ela ("‹ Página do projeto").
+- **"Sem print" e "Marque @lucafchala" em destaque na janela "Ver e baixar
+  as fotos".** Ninguém lia a janela até o fim: os dois recados agora abrem a
+  janela, em dourado, com uma entrada curta e um brilho que se espalha duas
+  vezes (sem animação para quem pede menos movimento). O passo a passo segue
+  embaixo, sem o guia final "Para redes sociais / Salvar no Fotos".
+- **Entre Nós mais limpo.** A abertura perde "Ver os eventos" (é só rolar) e
+  o "Não quero aparecer na busca", que agora mora só dentro da janela "Achar
+  minhas fotos pelo rosto", no fim, em texto cinza. A janela abre com "A
+  selfie não fica guardada" em destaque. Textos de ajuda acompanham.
+- **No visor, o "Baixar" não cobre mais o título da foto** no celular: o
+  texto sobe acima da linha do botão, e o "Pedir remoção" desce para essa
+  linha, do lado esquerdo.
+- **"Baixar" em um toque, no tamanho máximo.** O botão grande do visor baixa
+  o original direto, sem a janela de opções. No iPhone abre a janela do
+  sistema com a foto ("Salvar imagem"); se a foto demorar a chegar, o botão
+  vira "Salvar no Fotos" e pede mais um toque. O ícone de baixar do alto
+  continua com as opções (para redes, Live Photo, baixar como arquivo).
+- **A foto baixada entra no celular no dia do download.** O Fotos do iPhone e
+  o Google Fotos ordenam pela data de captura: uma foto de 2023 baixada hoje
+  ia parar lá atrás no rolo (e o print, com a data de hoje, ganhava). Agora
+  os campos de data da foto JPEG viram a data do download (hora de
+  Brasília), e a data original fica guardada num comentário do arquivo
+  ("Data original da foto: ..."), que Lightroom e os programas de metadados
+  mostram. Câmera, lente, exposição, GPS, autor e copyright ficam. HEIC, RAW
+  e vídeo saem como estão.
+- **Dica na primeira foto aberta:** um balão aponta o "Baixar" ("salvar no
+  Fotos, em qualidade máxima"), uma vez só por aparelho.
+- **Fechar o visor deixa a galeria na foto que se via.** Depois de passar
+  fotos (ou baixar uma) e fechar, a galeria voltava para onde o visor tinha
+  sido aberto, ou para um ponto qualquer: o voltar que fecha o visor fazia o
+  navegador restaurar a rolagem antiga. Agora ela para na última foto vista,
+  com o foco nela.
+- **Filtro "Fotos / Vídeos" na galeria.** Junto dos filtros de ano e de
+  fotógrafo, com a contagem de cada um. Só aparece quando a página tem os dois
+  tipos; tocar de novo volta a mostrar tudo. Live Photo conta como foto.
+
+### Por dentro
+
+- `ordenaSecao` (src/drive.js): o vídeo da frente ganha a última hora do
+  autor e vai para o fim dele no desempate. A data de criação no Drive não
+  ajudaria: no OsMun os vídeos subiram antes das fotos. Testes novos em
+  `tests/galeria.test.js` (com os nomes reais do OsMun).
+- Filtro por tipo: `chipsProntosHTML` (servidor) e `chipsTipo`/`filtroTipo`
+  (script), com a mesma marcação. Testes em `tests/galeria-chips.test.js`.
+- `src/data-download.js`: troca as datas do EXIF (DateTime, DateTimeOriginal,
+  DateTimeDigitized, OffsetTime*) e do XMP no lugar, com o mesmo tamanho,
+  lendo só o cabeçalho do fluxo (até 1 MB), e põe um segmento COM com a data
+  original depois dos APP (o Content-Length cresce o mesmo); o resto passa
+  sem tocar. Numa foto real (Sony + Lightroom, 1,4 MB): 46 bytes de data
+  trocados e 146 bytes de comentário. Testes em
+  `tests/data-download.test.js` e na rota (`tests/galeria.test.js`).
+- Visor: `baixaUmToque` (um toque) e `mostraDicaBaixar` (dica única,
+  `localStorage`); roteiros novos em `verifica:galeria` ("Baixar em um
+  toque": computador, iPhone claro e escuro, toque vencido, iPhone recusa).
+- Visor: `history.scrollRestoration` fica `manual` enquanto há camada no
+  histórico (`empilha`) e volta a `auto` na galeria; `returnFocus: false` no
+  PhotoSwipe (o foco vai no `destroy`, para a foto atual, sem rolar). Roteiro
+  novo em `verifica:galeria` ("Visor no iPhone: Baixar e volta à grade",
+  claro e escuro), que falhava antes nos dois pontos.
+
 ## [6.1.5] — ainda não publicada
 
 - **A ordem das seções acerta quem não tem a hora da foto.** Uma subpasta cujas

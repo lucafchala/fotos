@@ -12,6 +12,22 @@ const pagina = ev => eventHTML(ev, '2026', null, 'NONCE');
 const janela = html => html.slice(html.indexOf('<!-- DRIVE MODAL -->'), html.indexOf('<!-- REMOVAL MODAL -->'));
 
 describe('janela da galeria', () => {
+  // 02/12/2026 (dono: "ninguém vê aquilo direito"): "sem print" e "marque no
+  // Instagram" em destaque no topo da janela, antes do passo a passo, com
+  // animação ao abrir (e sem ela para quem pede menos movimento).
+  it('os destaques "sem print" e "marque no Instagram" abrem a janela, antes do passo a passo', () => {
+    const html = pagina(base);
+    const j = janela(html);
+    const d = j.indexOf('<div class="destaques">');
+    expect(d).toBeGreaterThan(-1);
+    expect(d).toBeLessThan(j.indexOf('Como funciona'));
+    expect(j.indexOf('Sem print, por favor.')).toBeGreaterThan(d);
+    expect(j.indexOf('Postou? Marque: <strong>@lucafchala</strong>')).toBeGreaterThan(d);
+    expect(j.split('instagram.com/lucafchala').length - 1).toBe(1); // o botão mudou de lugar, não duplicou
+    expect(html).toMatch(/\.modal-ov\.open \.destaques>\*\{animation:destaqueEntra [^}]*destaqueBrilho/);
+    expect(html).toMatch(/prefers-reduced-motion: reduce\)\{\s*\*,\*::before,\*::after\{animation-duration:\.001ms/);
+  });
+
   it('público: o botão principal abre a janela da galeria, com link de verdade sem JS', () => {
     const html = pagina(base);
     expect(html).toContain('<a class="btn-drive" href="/galeria/turma" data-action="openGaleria">');
@@ -26,8 +42,9 @@ describe('janela da galeria', () => {
     const j = janela(pagina(base));
     expect(j).toContain('class="modal-ov galeria-livre" id="modal"');
     expect(j).toContain('class="passos-baixar"');
-    expect(j).toContain('Para redes sociais');
-    expect(j).toContain('Salvar no Fotos');
+    // 02/12/2026 (dono): o guia de tamanhos de download saiu da janela.
+    expect(j).not.toContain('Para redes sociais');
+    expect(j).not.toContain('Salvar no Fotos');
     expect(j).toMatch(/<a id="galeria-link" href="\/galeria\/turma" class="btn-drive-go so-galeria">/);
     expect(j).not.toContain('data-action="modoDrive"');
     expect(j).not.toContain('data-action="modoGaleria"');

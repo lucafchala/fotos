@@ -1,6 +1,5 @@
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, PERSON_LD, formatDateCurta, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado, isRestrictedAccess } from '../utils.js';
-import { pastaDoDrive } from '../drive.js';
+import { escape, PERSON_LD, formatDateCurta, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 const INITIAL = 12; // cards shown before "Carregar mais"
@@ -81,12 +80,11 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     return `<picture>${source}<img src="${src}"${responsive} ${attrs}></picture>`;
   };
 
-  // O cartão cai direto na galeria (01/12/2026, "o caminho até a galeria é
-  // prolixo"): projeto público com pasta do Drive abre as fotos; a descrição
-  // e os créditos ficam no "Sobre o projeto" do topo dela. Restrito (portão),
-  // "em breve" e projeto sem pasta continuam na página do projeto.
+  // O cartão abre a PÁGINA DO PROJETO (02/12/2026, pedido do dono; desfaz a
+  // "galeria direta" de 01/12): a descrição, os créditos e os vídeos moram
+  // nela, e o botão "Ver e baixar as fotos" leva à galeria.
   /** @param {import('../utils.js').Evento} e */
-  const destinoDoCartao = e => (!e.comingSoon && !isRestrictedAccess(e) && pastaDoDrive(e.driveUrl) ? `/galeria/${e.slug}` : `/${e.slug}`);
+  const destinoDoCartao = e => `/${e.slug}`;
 
   /**
    * @param {import('../utils.js').Evento} e

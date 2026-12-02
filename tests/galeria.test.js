@@ -464,7 +464,7 @@ describe('/galeria/<slug>/baixar/<id> — downloads', () => {
 });
 
 // ---------------------------------------------------------------------------
-describe('download exato — o site não altera o arquivo', () => {
+describe('download exato — o site não altera o arquivo (só a data da foto JPEG)', () => {
   it('"tamanho máximo": o nome EXATO do Drive, sem prefixo de slug, sem trocar maiúscula nem extensão', async () => {
     const heic = await get('/galeria/formatura/baixar/FOTO_UM_000001?v=max');
     expect(heic.headers.get('Content-Disposition')).toContain('filename="1.HEIC"');
@@ -504,6 +504,37 @@ describe('download exato — o site não altera o arquivo', () => {
     expect(res.headers.get('Cache-Control')).toContain('no-transform');
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
     expect(chamadas.some(c => c.url.startsWith('https://lh3.googleusercontent.com/'))).toBe(false);
+  });
+
+  it('JPEG: só a DATA muda (a do download, para a foto entrar no rolo do celular no dia); tamanho e resto iguais', async () => {
+    // SOI + APP1 Exif com IFD0 { Model, DateTime } + SOS + dados.
+    const ascii = t => [...t].map(c => c.charCodeAt(0));
+    const tiff = [0x49, 0x49, 42, 0, 8, 0, 0, 0, 2, 0,
+      0x10, 0x01, 2, 0, 6, 0, 0, 0, 38, 0, 0, 0,
+      0x32, 0x01, 2, 0, 20, 0, 0, 0, 44, 0, 0, 0, 0, 0, 0, 0,
+      ...ascii('Canon\0'), ...ascii('2023:07:12 14:33:21\0')];
+    const app1 = [...ascii('Exif\0\0'), ...tiff];
+    const bytes = Uint8Array.from([0xff, 0xd8, 0xff, 0xe1, 0, app1.length + 2, ...app1, 0xff, 0xda, 0, 2, 0xab, 0xcd, 0xff, 0xd9]);
+    rotaExtra = url => (url.pathname.startsWith('/drive/v3/files/FOTO_DEZ_00010')
+      ? new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(bytes.length) } })
+      : null);
+    const res = await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max');
+    const saiu = new Uint8Array(await res.arrayBuffer());
+    // Cresce só o comentário com a data original (COM), e o Content-Length acompanha.
+    const com = 'Data original da foto: 2023:07:12 14:33:21. O download em fotos.lucafchala.com troca a data da foto pela do dia em que ela foi baixada.';
+    expect(saiu.length).toBe(bytes.length + com.length + 4);
+    expect(res.headers.get('Content-Length')).toBe(String(saiu.length));
+    const t = String.fromCharCode(...saiu);
+    expect(t).toContain(com);
+    const exif = t.slice(0, 6 + app1.length);
+    expect(exif).not.toContain('2023:07:12');
+    expect(exif).toMatch(/\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}\0/);
+    expect(exif).toContain('Canon\0');
+    // Fora a data, o EXIF é o mesmo; depois do comentário, o resto é o mesmo.
+    const dif = [...saiu.slice(0, 6 + app1.length)].filter((x, i) => x !== bytes[i]).length;
+    expect(dif).toBeGreaterThan(0);
+    expect(dif).toBeLessThanOrEqual(19);
+    expect([...saiu.slice(6 + app1.length + com.length + 4)]).toEqual([...bytes.slice(6 + app1.length)]);
   });
 
   it('sem "?v", vale o original (nunca uma versão alterada)', async () => {
@@ -1674,7 +1705,7 @@ describe('casaRedes: custo de CPU com 6000 fotos de cada lado', () => {
 // 01/12/2026 (pedido do dono): a galeria mostra as fotos pela hora da captura.
 describe('ordenaSecao: pela hora da captura', () => {
   /** @param {string} nome @param {number} autor @param {number} [hora] @returns {any} */
-  const f = (nome, autor, hora) => { const x = [nome, 1, 1, nome, 1, autor]; if (hora) x[6] = hora; return x; };
+  const f = (nome, autor, hora) => { const x = [nome, 1, 1, nome, 1, autor]; if (hora) x[6] = hora; if (/\.(mov|mp4)$/i.test(nome)) { x[6] = 0; x[7] = 30; } return x; };
   it('um autor só: a hora manda, não o nome', async () => {
     const { ordenaSecao } = await import('../src/drive.js');
     expect(ordenaSecao([f('IMG_0001.JPG', 0, 300), f('IMG_0002.JPG', 0, 100), f('IMG_0003.JPG', 0, 200)]).map(x => x[3]))
@@ -1682,8 +1713,34 @@ describe('ordenaSecao: pela hora da captura', () => {
   });
   it('vídeo sem hora fica logo depois da foto anterior do mesmo autor', async () => {
     const { ordenaSecao } = await import('../src/drive.js');
-    const ordem = ordenaSecao([f('IMG_0001.JPG', 0, 100), f('IMG_0003.JPG', 0, 300), f('IMG_0002.MOV', 0), f('DSC_0001.JPG', 1, 200), f('DSC_0000.MP4', 1)]).map(x => x[3]);
-    expect(ordem).toEqual(['IMG_0001.JPG', 'IMG_0002.MOV', 'DSC_0000.MP4', 'DSC_0001.JPG', 'IMG_0003.JPG']);
+    const ordem = ordenaSecao([f('IMG_0001.JPG', 0, 100), f('IMG_0003.JPG', 0, 300), f('IMG_0002.MOV', 0), f('DSC_0001.JPG', 1, 200), f('DSC_0002.MP4', 1)]).map(x => x[3]);
+    expect(ordem).toEqual(['IMG_0001.JPG', 'IMG_0002.MOV', 'DSC_0001.JPG', 'DSC_0002.MP4', 'IMG_0003.JPG']);
+  });
+  // 02/12/2026 (pedido do dono): vídeo não passa na frente das fotos. O caso
+  // real é o OsMun: 17 vídeos "01 OsMun 2026 - Aftermovie..." abriam a galeria
+  // antes das "LFC-OsMun_2026-001.jpg", só porque "0" vem antes de "L".
+  it('vídeo cujo nome vem antes de toda foto do autor vai para depois da última foto dele (fotos com hora)', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    const ordem = ordenaSecao([
+      f('LFC-OsMun_2026-002.jpg', 1, 200), f('01 OsMun 2026 - Aftermovie 4K (16x9).mp4', 1), f('LFC-OsMun_2026-001.jpg', 1, 100),
+      f('02 OsMun 2026 - Aftermovie 1080p (16x9).mp4', 1), f('LFC-OsMun_2026-003.jpg', 1, 300), f('IMG_9000.JPG', 0, 250),
+    ]).map(x => x[3]);
+    expect(ordem).toEqual(['LFC-OsMun_2026-001.jpg', 'LFC-OsMun_2026-002.jpg', 'IMG_9000.JPG', 'LFC-OsMun_2026-003.jpg',
+      '01 OsMun 2026 - Aftermovie 4K (16x9).mp4', '02 OsMun 2026 - Aftermovie 1080p (16x9).mp4']);
+  });
+  it('o mesmo num autor sem hora nenhuma: as fotos pelo nome, depois os vídeos', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    const ordem = ordenaSecao([f('LFC-002.jpg', 1), f('01 Aftermovie.mp4', 1), f('LFC-001.jpg', 1), f('03 Reel.mp4', 1), f('z.jpg', 0, 50)]).map(x => x[3]);
+    expect(ordem).toEqual(['z.jpg', 'LFC-001.jpg', 'LFC-002.jpg', '01 Aftermovie.mp4', '03 Reel.mp4']);
+  });
+  it('foto sem hora antes de toda foto com hora fica na frente; vídeo depois de uma foto não se move', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    const ordem = ordenaSecao([f('IMG_0003.JPG', 0, 300), f('IMG_0001.JPG', 0), f('IMG_0002.MOV', 0), f('X_0001.JPG', 1, 300)]).map(x => x[3]);
+    expect(ordem).toEqual(['IMG_0001.JPG', 'IMG_0002.MOV', 'IMG_0003.JPG', 'X_0001.JPG']);
+  });
+  it('autor só com vídeos: nada muda (ordem do nome, no fim)', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    expect(ordenaSecao([f('b.mp4', 1), f('a.mp4', 1), f('z.jpg', 0, 50)]).map(x => x[3])).toEqual(['z.jpg', 'a.mp4', 'b.mp4']);
   });
   it('autor sem hora nenhuma: no fim, pela ordem do nome', async () => {
     const { ordenaSecao } = await import('../src/drive.js');

@@ -169,21 +169,6 @@ function assinaturasDaSecao(fotos, assina) {
 }
 
 /**
- * "Sobre o projeto" no topo da galeria (01/12/2026): a descrição e os
- * créditos da página do projeto, recolhidos, para o cartão da página inicial
- * cair direto nas fotos sem perder o contexto. A página do projeto continua
- * no link (vídeos, Instagram).
- * @param {import('../utils.js').Evento} event
- * @param {string} slug
- */
-function sobreOProjeto(event, slug) {
-  const desc = typeof event.longDescription === 'string' ? event.longDescription.trim() : '';
-  const cred = typeof event.eventCredits === 'string' ? event.eventCredits.trim() : '';
-  if (!desc && !cred) return '';
-  return `<details class="g-sobre"><summary>Sobre o projeto</summary>${desc ? `<p>${escape(desc)}</p>` : ''}${cred ? `<p>Em colaboração com <strong>${escape(cred)}</strong></p>` : ''}<p><a href="/${escape(slug)}">Página do projeto</a></p></details>`;
-}
-
-/**
  * @param {{
  *   event: import('../utils.js').Evento,
  *   listagem: import('../drive.js').ListagemDrive | null,
@@ -686,13 +671,6 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-aviso-flut{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100020;background:#111;color:#f0ebe5;font-size:.82rem;padding:.55rem .9rem;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateX(-50%) translateY(8px);transition:opacity .2s var(--sai),transform .2s var(--sai)}
     .g-aviso-flut.on{opacity:1;transform:translateX(-50%)}
     /* Visualizador: legenda. */
-    .g-sobre{margin-top:.45rem;font-size:.85rem;color:var(--text-2);max-width:62ch}
-    .g-sobre summary{cursor:pointer;color:var(--text-muted);list-style:none;display:inline-flex;align-items:center;gap:.3rem;min-height:32px}
-    .g-sobre summary::-webkit-details-marker{display:none}
-    .g-sobre summary::after{content:'';width:.4rem;height:.4rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
-    .g-sobre[open] summary::after{transform:rotate(-135deg) translateY(-1px)}
-    .g-sobre p{line-height:1.55;margin:.35rem 0 0;white-space:pre-line}
-    .g-sobre a{color:var(--text)}
     .pswp{--pswp-bg:#000}
     /* Toque duplo = favoritar (01/12/2026): o coração que salta no ponto tocado. */
     .g-pop{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;pointer-events:none;z-index:20;color:#ff3b5c;animation:g-pop .8s cubic-bezier(.2,.7,.3,1) forwards}
@@ -706,6 +684,11 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .pswp--ui-visible .pswp__g-legenda{pointer-events:none}
     /* No vídeo, a legenda sobe acima da barra, do tempo e do botão de som. */
     .g-eh-video .pswp__g-legenda{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+    /* Na foto, o texto fica acima da linha do "Baixar" (48 px + folga): antes o
+       botão cobria o fim do título no celular. "Pedir remoção" desce para essa
+       linha, do outro lado. */
+    .pswp:not(.g-eh-video) .pswp__g-legenda{padding-bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px)}
+    .pswp:not(.g-eh-video) .pswp__g-legenda .g-rem-link{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));min-height:48px;margin:0}
     .g-vid{position:relative;background:#000;overflow:hidden}
     .g-vid img{width:100%;height:100%;object-fit:contain;display:block}
     .g-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
@@ -750,6 +733,22 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-rem-link{pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;margin-top:.05rem;padding:0 .4rem;border:0;background:transparent;color:#bdb6ad;font:500 11px/1 'Inter',sans-serif;text-decoration:underline;text-underline-offset:3px;text-shadow:0 1px 2px rgba(0,0,0,.9);cursor:pointer;opacity:.85}
     .pswp__button--g-baixar-grande{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:auto!important;height:48px!important;display:inline-flex!important;align-items:center;gap:.45rem;padding:0 1.15rem!important;border-radius:999px;background:var(--accent)!important;color:var(--accent-text)!important;font:700 15px/1 'Inter',sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.45);opacity:1!important}
     .pswp__button--g-baixar-grande .g-bg-ic svg{width:18px;height:18px;display:block}
+    /* Um toque (02/12/2026): "Preparando…" enquanto o arquivo vem; "Salvar no
+       Fotos" pulsa quando o iPhone pede mais um toque. */
+    .pswp__button--g-baixar-grande.g-bg-ocupado{opacity:.82!important;cursor:progress}
+    .pswp__button--g-baixar-grande.g-bg-ocupado .g-bg-ic{animation:g-bg-gira 1s linear infinite}
+    @keyframes g-bg-gira{50%{opacity:.35}}
+    .pswp__button--g-baixar-grande.g-bg-pronto{animation:g-bg-anel 1.2s ease-out infinite}
+    @keyframes g-bg-anel{0%{box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 0 0 rgba(192,160,96,.7)}100%{box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 0 14px rgba(192,160,96,0)}}
+    /* Dica de uma vez só, em cima do "Baixar", com a seta para ele. */
+    .g-dica-baixar{position:absolute;z-index:3;right:max(12px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px);max-width:min(250px,calc(100vw - 24px));padding:.7rem .9rem;border-radius:14px;background:#fff;color:#1a1714;font:600 14px/1.35 'Open Sans',sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer;animation:g-dica-entra .32s cubic-bezier(.23,1,.32,1) both}
+    .g-dica-baixar::after{content:"";position:absolute;right:42px;bottom:-7px;width:14px;height:14px;background:#fff;transform:rotate(45deg);border-radius:2px}
+    .g-dica-baixar.sai{opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease}
+    @keyframes g-dica-entra{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+    .g-com-dica .pswp__button--g-baixar-grande{animation:g-bg-anel 1.1s ease-out .35s 3}
+    /* O texto da legenda não briga com o balão. */
+    .g-com-dica .pswp__g-legenda .g-leg-t{opacity:0;transition:opacity .2s}
+    @media (prefers-reduced-motion:reduce){.g-dica-baixar,.g-com-dica .pswp__button--g-baixar-grande,.pswp__button--g-baixar-grande.g-bg-pronto,.pswp__button--g-baixar-grande.g-bg-ocupado .g-bg-ic{animation:none}}
     .g-rem-link:hover{color:#fff}
     .g-rem-link:focus-visible{outline:2px solid #c0a060;outline-offset:2px;color:#fff}
     /* O formulário é um <dialog> modal: vai para a camada de cima do navegador
@@ -813,11 +812,10 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
       <div class="g-tit">
         ${capitulo
     ? `<a class="g-voltar" href="${escape(caminhoBase)}"><span aria-hidden="true">←</span> Todos os eventos</a>`
-    : `<a class="g-voltar" href="/"><span aria-hidden="true">‹</span> Todos os projetos</a>`}
+    : `<a class="g-voltar" href="/${escape(slug)}"><span aria-hidden="true">‹</span> Página do projeto</a>`}
         <h1 id="g-h1" tabindex="-1">${escape(capitulo ? `${titulo} · ${capitulo.nome}` : titulo)}</h1>
         ${meta ? `<p class="g-meta">${escape(meta)}</p>` : ''}
         ${nomesDosAutores.length && total ? `<p class="g-autores"><span class="g-autores-k">Fotos de</span> ${escape(listaComE(nomesDosAutores))}</p>` : ''}
-        ${capitulo ? '' : sobreOProjeto(event, slug)}
       </div>
       <div class="g-acoes">
         ${listagem && total ? '<button type="button" class="g-btn g-prim" data-acao="baixar-tudo">Baixar tudo</button>' : ''}
@@ -1065,6 +1063,12 @@ export function chipsProntosHTML(listagem, autores, ordem = []) {
     const posAutor = (/** @type {number} */ k) => { const i = ordem.indexOf(k); return i < 0 ? ordem.length + k : i; };
     const cadaAutor = [...porAutor.keys()].sort((a, b) => posAutor(a) - posAutor(b)).map(k => chip(autores[k] || 'Fotos', porAutor.get(k) || 0, ` data-acao="filtro-autor" data-aut="${k}" aria-pressed="false"`));
     partes.push(`<span class="g-chips-grupo" role="group" aria-label="Fotógrafo">${chip('Todos', total, ' data-acao="filtro-autor" data-aut="-1" aria-pressed="true"')}${cadaAutor.join('')}</span>`);
+  }
+  // Fotos / Vídeos (6.1.6): só quando a página tem os dois. Live Photo é foto.
+  let nVideos = 0;
+  for (const s of listagem.secoes) for (const f of s.fotos) if (typeof f[7] === 'number') nVideos++;
+  if (nVideos && nVideos < total) {
+    partes.push(`<span class="g-chips-grupo" role="group" aria-label="Tipo">${chip('Fotos', total - nVideos, ' data-acao="filtro-tipo" data-tipo="foto" aria-pressed="false"')}${chip('Vídeos', nVideos, ' data-acao="filtro-tipo" data-tipo="video" aria-pressed="false"')}</span>`);
   }
   return `<nav class="g-chips" id="g-chips" aria-label="Seções, fotógrafos e favoritas"${partes.length ? '' : ' hidden'}>${partes.join('')}</nav>`;
 }
@@ -2046,6 +2050,8 @@ const SCRIPT = `
 
   // Filtro por fotógrafo (-1 = todos): combina com as favoritas e com o link.
   let filtroAutor = -1;
+  // Filtro por tipo (6.1.6): '' = tudo, 'foto' ou 'video'. Live Photo é foto.
+  let filtroTipo = '';
   // Filtro por ano (v3.7.2): quando TODAS as seções da página são anos ("2026",
   // "2025 - Final"), as etiquetas do topo filtram em vez de rolar até a seção.
   let filtroSec = -1;
@@ -2063,10 +2069,11 @@ const SCRIPT = `
   function filtroAtivo() {
     const a = filtroAutor;
     const sc = filtroSec;
+    const t = filtroTipo;
     const l = filtroLink;
     const base = l ? function (f) { return l.has(f.id); } : (filtroFav || filtroNovas) ? function (f) { return (!filtroFav || fav.has(f.id)) && (!filtroNovas || f.nova); } : null;
-    if (a < 0 && sc < 0) return base;
-    return function (f) { return (a < 0 || f.autor === a) && (sc < 0 || anosSec[f.s] === anosLista[sc]) && (!base || base(f)); };
+    if (a < 0 && sc < 0 && !t) return base;
+    return function (f) { return (a < 0 || f.autor === a) && (sc < 0 || anosSec[f.s] === anosLista[sc]) && (!t || f.video === (t === 'video')) && (!base || base(f)); };
   }
   function visiveisDe(g) {
     const fn = filtroAtivo();
@@ -2169,6 +2176,19 @@ const SCRIPT = `
     }
   }
 
+  function ligaFiltroTipo(t) {
+    const tinhaFoco = !!document.activeElement && /** @type {HTMLElement} */ (document.activeElement).dataset.acao === 'filtro-tipo';
+    filtroTipo = t === filtroTipo ? '' : t;
+    recalculaVistas();
+    montaChips();
+    diagramaTudo();
+    window.scrollTo(0, 0);
+    if (tinhaFoco) {
+      const alvo = chips ? chips.querySelector('[data-acao="filtro-tipo"][data-tipo="' + t + '"]') : null;
+      if (alvo) /** @type {HTMLElement} */ (alvo).focus({ preventScroll: true });
+    }
+  }
+
   function ligaFiltroSec(k) {
     const tinhaFoco = !!document.activeElement && /** @type {HTMLElement} */ (document.activeElement).dataset.acao === 'filtro-sec';
     filtroSec = k === filtroSec ? -1 : k;
@@ -2249,6 +2269,24 @@ const SCRIPT = `
     });
     chips.appendChild(grupo);
   }
+  /** Fotos / Vídeos: só quando a página tem os dois tipos. */
+  function chipsTipo() {
+    if (!chips) return;
+    const nv = fotos.filter(function (f) { return f.video; }).length;
+    if (!nv || nv === fotos.length) return;
+    const grupo = document.createElement('span');
+    grupo.className = 'g-chips-grupo';
+    grupo.setAttribute('role', 'group');
+    grupo.setAttribute('aria-label', 'Tipo');
+    [['foto', 'Fotos', fotos.length - nv], ['video', 'Vídeos', nv]].forEach(function (x) {
+      const b = botaoChip(String(x[1]), Number(x[2]));
+      b.dataset.acao = 'filtro-tipo';
+      b.dataset.tipo = String(x[0]);
+      b.setAttribute('aria-pressed', String(filtroTipo === x[0]));
+      grupo.appendChild(b);
+    });
+    chips.appendChild(grupo);
+  }
   function montaChips() {
     if (!chips) return;
     chips.replaceChildren();
@@ -2301,6 +2339,7 @@ const SCRIPT = `
       chipsSec[0].setAttribute('aria-current', 'true');
     }
     chipsAutores();
+    chipsTipo();
     const nNovas = fotos.filter(function (f) { return f.nova; }).length;
     if (nNovas) {
       const bn = botaoChip('Só as novas', nNovas);
@@ -2700,6 +2739,16 @@ const SCRIPT = `
   function noTopo(marca) {
     return !!(history.state && history.state.g === marca);
   }
+  // 02/12/2026 (dono: "quando baixo, fica na pqp da galeria"): o voltar que
+  // fecha a camada (o nosso history.back() ou o do usuário) fazia o navegador
+  // RESTAURAR a rolagem de quando ela abriu, por cima de onde a galeria tinha
+  // ido (a foto que se via, a grade que cresceu). Com a camada aberta a
+  // rolagem é nossa ("manual"); na galeria sem camada volta ao "auto" (o
+  // recarregar continua voltando ao mesmo ponto).
+  function empilha(estado, url) {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    history.pushState(estado, '', url);
+  }
 
   // O CSS do visualizador, antes do <style> da página: a mesma ordem de
   // cascata de quando ele vinha no <head> (as regras .pswp da página vencem).
@@ -2742,6 +2791,8 @@ const SCRIPT = `
       if (pswp && pswp.currSlide && pswp.currSlide.content === c) sobeNoVisualizador(c);
     }, 700);
   }
+  /** @type {Foto | null} */
+  let focoAoSair = null;
   function preparaLightbox() {
     if (carregandoLb) return carregandoLb;
     const urlLb = D.lightbox;
@@ -2755,6 +2806,10 @@ const SCRIPT = `
         wheelToZoom: true,
         preload: [2, 6],
         showHideAnimationType: 'zoom',
+        // O foco volta pelo 'close' abaixo (na foto ATUAL, sem rolar). O
+        // padrão devolvia à miniatura que abriu o visor, sem preventScroll: o
+        // navegador rolava a galeria de volta até ela depois de ver outras.
+        returnFocus: false,
         closeTitle: 'Fechar (Esc)',
         zoomTitle: 'Ampliar (Z)',
         arrowPrevTitle: 'Anterior',
@@ -2843,7 +2898,7 @@ const SCRIPT = `
         vendo = true;
         document.body.classList.add('g-vendo');
         const f = vistas[lightbox.pswp.currIndex];
-        if (f) history.pushState({ g: 'foto' }, '', enderecoDaFoto(f.id));
+        if (f) empilha({ g: 'foto' }, enderecoDaFoto(f.id));
         marcaTipoDoSlide();
       });
       lightbox.on('destroy', function () {
@@ -2864,6 +2919,7 @@ const SCRIPT = `
         if (sl && sl.content && sl.content.data && sl.content.data.gCheio && sl.currZoomLevel > sl.zoomLevels.initial * 1.01) sobeNoVisualizador(sl.content);
       });
       lightbox.on('change', function () {
+        soltaUmToque();
         const atual = lightbox.pswp.currSlide && lightbox.pswp.currSlide.content;
         if (atual && atual.element && atual.element.complete && atual.element.naturalWidth > 0) agendaSubidaLb(atual);
         const f = vistas[lightbox.pswp.currIndex];
@@ -2872,13 +2928,29 @@ const SCRIPT = `
         marcaTipoDoSlide();
       });
       lightbox.on('close', function () {
+        soltaUmToque();
         const p = playerAtual();
         if (p) p.desativa();
         // Fechou pela interface (×, Esc, arrastar): tira a entrada que a
         // abertura pôs. Fechou pelo voltar: ela já saiu.
         if (noTopo('foto')) history.back();
         const f = lightbox.pswp ? vistas[lightbox.pswp.currIndex] : null;
-        if (f) { garanteNaGrade(f); f.el.focus({ preventScroll: true }); }
+        if (f) {
+          garanteNaGrade(f);
+          // A galeria volta onde está a foto que se via (a animação de fechar
+          // encolhe até ela): o 'close' vem antes de o visor medir a miniatura.
+          const r = f.el.getBoundingClientRect();
+          if (r.bottom < 0 || r.top > innerHeight) f.el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          focoAoSair = f;
+        }
+      });
+      // O foco vai no 'destroy': no 'close' o visor ainda prende o foco
+      // (trapFocus) e o puxava de volta, e ele acabava no <body>.
+      lightbox.on('openingAnimationEnd', function () { mostraDicaBaixar(lightbox.pswp); });
+      lightbox.on('destroy', function () {
+        const f = focoAoSair;
+        focoAoSair = null;
+        if (f && f.el.isConnected) f.el.focus({ preventScroll: true });
       });
       lightbox.init();
       return lightbox;
@@ -3039,13 +3111,16 @@ const SCRIPT = `
       });
     }
     // "Baixar" grande e na cor do destaque no canto de baixo (v3.8.0): é o que
-    // a maioria quer fazer com a foto aberta. O ícone da barra continua.
+    // a maioria quer fazer com a foto aberta. Um toque, tamanho máximo
+    // (02/12/2026, pedido do dono: baixar tem de ser mais fácil que o print).
+    // O ícone da barra continua abrindo a janela com as opções (para redes,
+    // Live Photo, "Baixar arquivo" no iPhone).
     pswp.ui.registerElement({
-      name: 'g-baixar-grande', order: 10, isButton: true, appendTo: 'root', title: 'Baixar esta foto',
-      html: '<span class="g-bg-ic" aria-hidden="true">' + ICONE_BAIXAR_SVG + '</span><span>Baixar</span>',
-      onClick: function (_e, _el, p) {
+      name: 'g-baixar-grande', order: 10, isButton: true, appendTo: 'root', title: 'Baixar esta foto no tamanho máximo',
+      html: '<span class="g-bg-ic" aria-hidden="true">' + ICONE_BAIXAR_SVG + '</span><span class="g-bg-t">Baixar</span>',
+      onClick: function (_e, el, p) {
         const f = vistas[p.currIndex];
-        if (f) abreFolha([f]);
+        if (f) baixaUmToque(f, el);
       },
     });
     pswp.ui.registerElement({
@@ -3428,11 +3503,122 @@ const SCRIPT = `
       // Ocupado (429/503): a espera tem contagem e Cancelar, e isso mora na
       // folha. Abre a folha e já começa a fila por ela.
       abreFolha([f], true);
-      const b = folhaOps && folhaOps.querySelector('.g-op');
+      const b = folhaOps && (folhaOps.querySelector('.g-op[data-v="max"]') || folhaOps.querySelector('.g-op'));
       if (b) /** @type {HTMLElement} */ (b).click();
     } finally {
       diretoEmCurso = false;
     }
+  }
+
+  // ---- "Baixar" do visor em um toque, tamanho máximo (02/12/2026) ----
+  // Android e computador: o download direto do original (baixaDireto). iPhone
+  // e iPad: o arquivo vem para a memória e a folha do sistema abre com ele
+  // ("Salvar imagem" põe no Fotos). O iOS só abre a folha dentro de um toque:
+  // se o arquivo demorou e o toque venceu, o próprio botão vira "Salvar no
+  // Fotos" e o toque seguinte abre a folha. Ocupado (429/503): a janela com a
+  // fila, como antes. O iPhone recusou: download comum (app Arquivos).
+  let umToque = 0;
+  /** @type {(() => void) | null} */
+  let umToquePronto = null;
+  /** @type {HTMLElement | null} */
+  let umToqueBotao = null;
+  /** @param {HTMLElement} botao @param {string} texto @param {string} estado */
+  function rotuloGrande(botao, texto, estado) {
+    const t = botao.querySelector('.g-bg-t');
+    if (t) t.textContent = texto;
+    botao.classList.toggle('g-bg-ocupado', estado === 'ocupado');
+    botao.classList.toggle('g-bg-pronto', estado === 'pronto');
+    if (estado === 'ocupado') botao.setAttribute('aria-busy', 'true'); else botao.removeAttribute('aria-busy');
+  }
+  // Trocou de foto ou fechou o visor: o que estava preparado fica para trás.
+  function soltaUmToque() {
+    umToque++;
+    umToquePronto = null;
+    if (umToqueBotao) rotuloGrande(umToqueBotao, 'Baixar', '');
+    umToqueBotao = null;
+  }
+  /** @param {Foto} f @param {HTMLElement} botao */
+  async function baixaUmToque(f, botao) {
+    if (tiraDica) tiraDica();
+    if (umToquePronto) { const g = umToquePronto; umToquePronto = null; g(); return; }
+    const grande = f.video && f.bytes > VIDEO_FOTOS_MAX;
+    if (!IOS || !salvaNoFotos || grande) { baixaDireto(f); return; }
+    if (umToqueBotao || filaViva || diretoEmCurso) { avisa('Já há um download em andamento. Espere ele terminar.'); return; }
+    const minha = ++umToque;
+    umToqueBotao = botao;
+    rotuloGrande(botao, 'Preparando…', 'ocupado');
+    /** @type {File} */
+    let arq;
+    try {
+      arq = await buscaArquivo(f, 'max');
+    } catch (e) {
+      if (minha !== umToque) return;
+      soltaUmToque();
+      if (e && e.espera) {
+        abreFolha([f], true);
+        const bloco = folhaOps && folhaOps.querySelector('.g-ver[data-v="max"]');
+        const salvar = bloco && bloco.querySelector('.g-prim');
+        if (salvar) /** @type {HTMLElement} */ (salvar).click();
+        return;
+      }
+      avisa((e && e.message) || 'Não foi possível preparar a foto.');
+      return;
+    }
+    if (minha !== umToque) return;
+    let r = 'recusou';
+    if (podeCompartilharArquivos([arq])) {
+      r = await compartilhaLote([arq], function (acao, msg) {
+        if (minha !== umToque) return;
+        rotuloGrande(botao, 'Salvar no Fotos', 'pronto');
+        avisa(msg || 'Pronto: toque em Salvar no Fotos');
+        umToquePronto = function () { rotuloGrande(botao, 'Abrindo…', 'ocupado'); acao(); };
+      });
+    }
+    if (minha !== umToque) return;
+    soltaUmToque();
+    if (r === 'ok') { avisa(f.video ? 'Vídeo enviado pelo menu do iPhone' : 'Foto enviada pelo menu do iPhone'); return; }
+    // O arquivo já foi buscado (e contado): o download comum sai com c=0.
+    linkDireto(urlBaixar(f, 'max', true), D.amigavel ? arquivoDe(f, 'max').nome : '');
+    avisa('O iPhone não aceitou salvar direto no Fotos. Baixando como arquivo (app Arquivos).');
+  }
+
+  // Dica de uma vez só (02/12/2026): na primeira foto aberta neste aparelho,
+  // um balão aponta o "Baixar". Some no toque, ao passar a foto, ao fechar ou
+  // em 6 s. Sem armazenamento (aba anônima bloqueada), não aparece: mostrar
+  // a cada abertura cansaria.
+  const DICA_BAIXAR = 'g-dica-baixar';
+  /** @type {(() => void) | null} */
+  let tiraDica = null;
+  function mostraDicaBaixar(pswp) {
+    // No vídeo, o rodapé é dos controles (som, barra): a dica espera uma foto.
+    const atual = pswp ? vistas[pswp.currIndex] : null;
+    if (!atual || atual.video) return;
+    try {
+      if (localStorage.getItem(DICA_BAIXAR)) return;
+      localStorage.setItem(DICA_BAIXAR, '1');
+    } catch (e) { return; }
+    if (!pswp || !pswp.element) return;
+    const raiz = pswp.element;
+    const d = document.createElement('div');
+    d.className = 'g-dica-baixar';
+    d.setAttribute('role', 'status');
+    d.textContent = IOS && salvaNoFotos ? 'Toque em Baixar para salvar no Fotos, em qualidade máxima' : 'Toque em Baixar para ter a foto em qualidade máxima';
+    raiz.appendChild(d);
+    raiz.classList.add('g-com-dica');
+    let saiu = false;
+    const tira = function () {
+      if (saiu) return;
+      saiu = true;
+      tiraDica = null;
+      d.classList.add('sai');
+      raiz.classList.remove('g-com-dica');
+      setTimeout(function () { d.remove(); }, 220);
+    };
+    tiraDica = tira;
+    setTimeout(tira, 6000);
+    d.addEventListener('click', tira);
+    pswp.on('change', tira);
+    pswp.on('close', tira);
   }
 
   /** @param {any[]} lista @param {boolean} [comFolha] abre a folha mesmo sem escolha */
@@ -3473,6 +3659,7 @@ const SCRIPT = `
   // Android e computador: um botão por versão, o toque baixa.
   function blocoComum(lista, v, titulo) {
     const b = opcao(titulo, detalheDaVersao(lista, v));
+    b.dataset.v = v;
     b.addEventListener('click', function () { baixaComum(daVersao(lista, v), v, null, false, b); });
     return { raiz: b, foco: b };
   }
@@ -3482,6 +3669,7 @@ const SCRIPT = `
   function blocoIOS(lista, v, titulo) {
     const raiz = document.createElement('div');
     raiz.className = 'g-ver';
+    raiz.dataset.v = v;
     const t = document.createElement('div');
     t.className = 'g-ver-t';
     const st = document.createElement('strong');
@@ -3525,7 +3713,7 @@ const SCRIPT = `
   // Reaberta por cima de si mesma, não empilha.
   function mostraFolha(primeiro) {
     if (!folha) return;
-    if (folha.hidden) history.pushState({ g: 'folha' }, '', location.href);
+    if (folha.hidden) empilha({ g: 'folha' }, location.href);
     folha.hidden = false;
     primeiro.focus();
   }
@@ -3599,7 +3787,7 @@ const SCRIPT = `
     geracao++;
     folha.hidden = true;
     if (!peloVoltar && noTopo('folha')) history.back();
-    if (focoAntes && typeof (/** @type {HTMLElement} */ (focoAntes)).focus === 'function') (/** @type {HTMLElement} */ (focoAntes)).focus();
+    if (focoAntes && typeof (/** @type {HTMLElement} */ (focoAntes)).focus === 'function') (/** @type {HTMLElement} */ (focoAntes)).focus({ preventScroll: true });
   }
 
   // Download comum, um <a download> por arquivo, em fila (o navegador pede
@@ -3839,7 +4027,7 @@ const SCRIPT = `
     const nome = document.getElementById('g-rem-nome');
     if (nome) nome.textContent = semExt(f.nome);
     remAtualizaBotao();
-    history.pushState({ g: 'rem' }, '', location.href);
+    empilha({ g: 'rem' }, location.href);
     rem.showModal();
     if (remMotivo) remMotivo.focus();
     comTurnstile(function () {
@@ -3978,6 +4166,7 @@ const SCRIPT = `
     else if (acao === 'filtro-fav') ligaFiltroFav(!filtroFav);
     else if (acao === 'filtro-novas') ligaFiltroNovas(!filtroNovas);
     else if (acao === 'filtro-autor') ligaFiltroAutor(Number(b.dataset.aut));
+    else if (acao === 'filtro-tipo') ligaFiltroTipo(b.dataset.tipo === 'video' ? 'video' : 'foto');
     else if (acao === 'filtro-sec') ligaFiltroSec(Number(b.dataset.sec));
     else if (acao === 'compartilhar-fav') compartilhaFavoritas();
     else if (acao === 'sai-link') saiDoLink();
@@ -4006,6 +4195,7 @@ const SCRIPT = `
     if (folha && !folha.hidden && !noTopo('folha')) fechaFolha(true);
     if (rem && rem.open && !noTopo('rem')) fechaRemocao(true);
     if (lightbox && lightbox.pswp && !noTopo('foto') && !noTopo('folha') && !noTopo('rem')) fechaVisualizador(lightbox.pswp);
+    if (!(history.state && history.state.g) && 'scrollRestoration' in history) history.scrollRestoration = 'auto';
   });
   // Durante a animação de abertura, close() do PhotoSwipe marca o visualizador
   // como "fechando" mas o opener recusa fechar (isOpening): um Voltar dado logo

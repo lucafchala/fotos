@@ -196,7 +196,7 @@ const VIDEO_WEBM = await (async () => {
 await provaOVigia(browser, registra);
 
 /**
- * @param {{ viewport?: { width: number, height: number }, dpr?: number, toque?: boolean, pagina?: string, url?: string, semScript?: boolean, compartilhar?: boolean, semCanShare?: boolean, ua?: string, ipad?: boolean, escuro?: boolean, ocultas?: string[], recusaShare?: boolean, limite429?: number, limite429Vezes?: number, turnstile?: 'ok' | 'bloqueado', remocao?: (corpo: any) => { status: number, json: any }, driveFrame?: boolean }} o
+ * @param {{ viewport?: { width: number, height: number }, dpr?: number, toque?: boolean, pagina?: string, url?: string, semScript?: boolean, compartilhar?: boolean, semCanShare?: boolean, ua?: string, ipad?: boolean, escuro?: boolean, ocultas?: string[], recusaShare?: boolean, semToque?: boolean, limite429?: number, limite429Vezes?: number, turnstile?: 'ok' | 'bloqueado', remocao?: (corpo: any) => { status: number, json: any }, driveFrame?: boolean }} o
  */
 async function abre(o = {}) {
   const ctx = await browser.newContext({
@@ -250,7 +250,7 @@ async function abre(o = {}) {
     // Web Share de arquivos de mentira: guarda nome, tipo, tamanho e os bytes
     // (em base64) do que a página entrega ao sistema. Com `semCanShare`, o
     // aparelho recusa arquivos (canShare falso).
-    await page.addInitScript(([recusa, recusaShare]) => {
+    await page.addInitScript(([recusa, recusaShare, semToque]) => {
       /** @type {any} */ (window).__compartilhados = [];
       Object.defineProperty(navigator, 'canShare', { value: (/** @type {any} */ d) => !recusa && !!(d && d.files && d.files.length) });
       Object.defineProperty(navigator, 'share', {
@@ -258,6 +258,9 @@ async function abre(o = {}) {
           // `recusaShare`: o sistema recusa entregar os arquivos (erro que não é
           // cancelamento nem falta de toque) — o caso do fallback para "Arquivos".
           if (recusaShare) { const e = new Error('recusou'); e.name = 'DataError'; throw e; }
+          // `semToque`: o toque venceu enquanto o arquivo vinha (o iOS recusa a
+          // PRIMEIRA chamada com NotAllowedError; a de um toque novo passa).
+          if (semToque && !(/** @type {any} */ (window)).__pediuToque) { /** @type {any} */ (window).__pediuToque = true; const e = new Error('toque'); e.name = 'NotAllowedError'; throw e; }
           if (d.url) /** @type {any} */ (window).__compartilhados.push({ url: d.url, files: (d.files || []).length });
           for (const f of (d.files || [])) {
             const b = new Uint8Array(await f.arrayBuffer());
@@ -267,7 +270,7 @@ async function abre(o = {}) {
           }
         },
       });
-    }, [!!o.semCanShare, !!o.recusaShare]);
+    }, [!!o.semCanShare, !!o.recusaShare, !!o.semToque]);
   }
   const estado = {
     lh3: /** @type {{ id: string, w: number, webp: boolean, site: boolean, k: string }[]} */ ([]),
@@ -806,6 +809,119 @@ await cenario('Visualizador no iPhone', async () => {
   registra(ampliada.w === degrau(escada, ampliada.exibida * 3), 'iPhone: no zoom, a resolução máxima que a tela ampliada pede', { pedida: ampliada.w, exibida: Math.round(ampliada.exibida) });
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'iPhone: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   if (PRINTS) await page.screenshot({ path: join(PRINTS, 'visualizador-iphone.png') });
+  await ctx.close();
+});
+
+// 02/12/2026 (dono): o "Baixar" cobria o fim do título no celular, e depois de
+// ver outras fotos e fechar a galeria ia parar longe (o PhotoSwipe devolvia o
+// foco, sem preventScroll, à miniatura que abriu o visor).
+for (const escuro of [false, true]) await cenario(`Visor no iPhone: Baixar e volta à grade${escuro ? ' (escuro)' : ''}`, async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, escuro });
+  await page.locator('.g-t').nth(2).tap();
+  await page.waitForSelector('.pswp--open', { timeout: 5000 });
+  await espera(page, 900);
+  const caixas = await page.evaluate(() => {
+    const r = (/** @type {string} */ s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right }; };
+    return { baixar: r('.pswp__button--g-baixar-grande'), titulo: r('.pswp__g-legenda .g-leg-t'), autor: r('.pswp__g-legenda .g-leg-autor'), rem: r('.pswp__g-legenda .g-rem-link') };
+  });
+  const cruza = (/** @type {any} */ a, /** @type {any} */ b) => !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  registra(!!caixas.baixar && !!caixas.titulo && !cruza(caixas.baixar, caixas.titulo) && !cruza(caixas.baixar, caixas.autor) && !cruza(caixas.baixar, caixas.rem),
+    `iPhone${escuro ? ' (escuro)' : ''}: o "Baixar" não cobre o título, o crédito nem o "Pedir remoção"`, caixas);
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, `visor-baixar-iphone${escuro ? '-escuro' : ''}.png`) });
+  // Passa 40 fotos (a 43ª é a festa-19) e fecha pelo Esc, que tira a entrada
+  // do histórico com history.back(): a grade mostra a foto que se via. Antes, o
+  // navegador restaurava a rolagem de quando o visor abriu (y ~130).
+  for (let i = 0; i < 40; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(40); }
+  await espera(page, 500);
+  const vista = await page.evaluate(() => document.querySelector('.pswp__item[aria-hidden="false"] img.pswp__img')?.getAttribute('alt') || '');
+  await page.keyboard.press('Escape');
+  await espera(page, 900);
+  const fim = await page.evaluate(() => {
+    const a = /** @type {HTMLElement} */ (document.activeElement);
+    const b = a.getBoundingClientRect();
+    return { classe: a.className, rotulo: a.getAttribute('aria-label'), topo: Math.round(b.top), base: Math.round(b.bottom), alt: window.innerHeight, y: Math.round(window.scrollY) };
+  });
+  registra(/\bg-t\b/.test(fim.classe) && fim.rotulo === 'Foto festa-19' && fim.topo >= 0 && fim.base <= fim.alt && fim.y > 2000,
+    `iPhone${escuro ? ' (escuro)' : ''}: fechar depois de passar 40 fotos deixa a grade NA foto que se via (com o foco nela)`, { vista, fim });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `iPhone${escuro ? ' (escuro)' : ''}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// 02/12/2026 (dono): "Baixar" do visor em UM toque, no tamanho máximo, e a
+// dica de uma vez só apontando para ele. O ícone da barra segue com a janela
+// de opções (os roteiros de download abaixo passam por ele).
+await cenario('Baixar em um toque: computador', async () => {
+  const { ctx, page, estado } = await abre();
+  await page.locator('.g-t').first().click();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 700);
+  const dica = await page.locator('.g-dica-baixar').isVisible();
+  const [d] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.locator('.pswp__button--g-baixar-grande').click()]);
+  const u = new URL(d.url());
+  registra(u.pathname === '/galeria/formatura/baixar/RAIZFOTO_000000' && u.searchParams.get('v') === 'max' && await page.locator('#g-folha').isHidden(),
+    'Computador: o "Baixar" do visor baixa o ORIGINAL num clique (a foto tem versão para redes, e mesmo assim nenhuma janela abre)', { url: u.pathname + u.search, dica });
+  registra(dica, 'Computador: na primeira foto aberta, a dica aponta o "Baixar"', dica);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Baixar em um toque (computador): sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+for (const escuro of [false, true]) await cenario(`Baixar em um toque: iPhone${escuro ? ' (escuro)' : ''}`, async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, compartilhar: true, ua: UA_IPHONE, escuro });
+  await page.locator('.g-t').first().tap();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 700);
+  const dica = await page.locator('.g-dica-baixar').textContent().catch(() => null);
+  registra(/Fotos/.test(dica || ''), `iPhone${escuro ? ' (escuro)' : ''}: a dica da primeira foto fala em salvar no Fotos`, dica);
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, `dica-baixar-iphone${escuro ? '-escuro' : ''}.png`) });
+  await page.locator('.pswp__button--g-baixar-grande').tap();
+  await page.waitForFunction(() => /** @type {any} */ (window).__compartilhados.length >= 1, null, { timeout: 8000 });
+  const c = await page.evaluate(() => /** @type {any} */ (window).__compartilhados);
+  const esperado = conteudo('RAIZFOTO_000000', 'max');
+  registra(c.length === 1 && c[0].nome === '001.jpg' && c[0].bytes === esperado.length && c[0].b64 === esperado.toString('base64') && await page.locator('#g-folha').isHidden(),
+    `iPhone${escuro ? ' (escuro)' : ''}: um toque no "Baixar" abre a folha do sistema com o ORIGINAL (sem a janela de opções)`, { c: c.map((/** @type {any} */ x) => ({ nome: x.nome, bytes: x.bytes })), downloads: estado.downloads });
+  await espera(page, 300);
+  registra((await page.locator('.pswp__button--g-baixar-grande .g-bg-t').textContent()) === 'Baixar', `iPhone${escuro ? ' (escuro)' : ''}: o botão volta a dizer "Baixar"`, '');
+  // A dica não volta: fecha e abre outra foto.
+  await page.keyboard.press('Escape');
+  await espera(page, 600);
+  await page.locator('.g-t').nth(1).tap();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 700);
+  registra((await page.locator('.g-dica-baixar').count()) === 0, `iPhone${escuro ? ' (escuro)' : ''}: a dica aparece uma vez só neste aparelho`, '');
+  // O ícone da barra continua abrindo a janela com as opções.
+  await page.locator('.pswp__button--g-baixar').tap();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  registra((await page.locator('.g-ver-t strong').count()) >= 1, `iPhone${escuro ? ' (escuro)' : ''}: o ícone de baixar da barra ainda abre a janela com as opções`, '');
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `Baixar em um toque (iPhone${escuro ? ', escuro' : ''}): sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+await cenario('Baixar em um toque: iPhone pede mais um toque', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, compartilhar: true, semToque: true, ua: UA_IPHONE });
+  await page.locator('.g-t').first().tap();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 700);
+  await page.locator('.pswp__button--g-baixar-grande').tap();
+  await page.waitForFunction(() => document.querySelector('.pswp__button--g-baixar-grande .g-bg-t')?.textContent === 'Salvar no Fotos', null, { timeout: 8000 });
+  await espera(page, 300);
+  registra((await page.locator('.g-dica-baixar').count()) === 0, 'iPhone: tocar no "Baixar" tira a dica da frente', '');
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, 'baixar-salvar-no-fotos-iphone.png') });
+  await page.locator('.pswp__button--g-baixar-grande').tap();
+  await page.waitForFunction(() => /** @type {any} */ (window).__compartilhados.length >= 1, null, { timeout: 8000 });
+  const c = await page.evaluate(() => /** @type {any} */ (window).__compartilhados);
+  registra(c.length === 1 && c[0].nome === '001.jpg' && estado.downloads.join(',') === 'RAIZFOTO_000000:max',
+    'iPhone: se o toque venceu enquanto a foto vinha, o botão vira "Salvar no Fotos" e o toque seguinte abre a folha (sem baixar de novo)', { c: c.map((/** @type {any} */ x) => x.nome), downloads: estado.downloads });
+  await ctx.close();
+});
+await cenario('Baixar em um toque: iPhone recusa', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, compartilhar: true, recusaShare: true, ua: UA_IPHONE });
+  await page.locator('.g-t').first().tap();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 700);
+  const [d] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), page.locator('.pswp__button--g-baixar-grande').tap()]);
+  const u = new URL(d.url());
+  registra(u.searchParams.get('v') === 'max' && u.searchParams.get('c') === '0',
+    'iPhone recusa salvar no Fotos: cai no download comum do original, sem contar duas vezes (c=0)', u.pathname + u.search);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'iPhone recusa: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
 
