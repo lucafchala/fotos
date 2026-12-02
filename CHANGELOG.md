@@ -38,6 +38,13 @@ divergirem, e se o README ficar para trás.
   de Privacidade (3.1) explica a prova, a retirada do consentimento e os
   menores.
 
+- **O destaque da home preenche o espaço (#384).** No computador, a foto do
+  projeto em destaque ficava com faixas vazias dos lados e o painel ao lado só
+  tinha a data e um título pequeno. Agora as faixas mostram a própria foto
+  ampliada e desfocada (a foto continua inteira, sem corte), e o painel tem
+  a data por extenso, o título grande, a descrição do projeto (se houver) e
+  "Ver as fotos". No celular, só ganha o "Ver as fotos".
+
 ### Por dentro
 
 - `drive.js`: a listagem pede `modifiedTime`; `horaDoArquivo` a converte para a

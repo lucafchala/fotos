@@ -1,5 +1,5 @@
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, PERSON_LD, formatDateCurta, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado, isRestrictedAccess } from '../utils.js';
+import { escape, PERSON_LD, formatDateCurta, formatDatePT, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado, isRestrictedAccess } from '../utils.js';
 import { pastaDoDrive } from '../drive.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
@@ -121,13 +121,20 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
               : `<div class="thumb-ph">${iconClock()}</div><span class="soon-badge">Em breve</span><span class="soon-hint">Clique para saber mais</span>`
             : thumb
               ? pictureHTML(base, featured ? FEATURED_WIDTHS : GRID_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, width, `alt="${escape(e.title)}" ${loadAttrs}`)
+                // #384: no super destaque, a foto inteira (contain, nunca
+                // cortada) fica sobre ela mesma ampliada e desfocada, e as
+                // faixas dos lados viram continuação da foto. Mesma URL e
+                // mesmo srcset: o navegador baixa uma vez só.
+                + (featured ? pictureHTML(base, FEATURED_WIDTHS, FEATURED_SIZES, width, `alt="" aria-hidden="true" class="thumb-fundo" ${loadAttrs}`) : '')
               : `<div class="thumb-ph">${iconCamera()}</div>`}
           ${(e.driveUrlVideos || e.youtubeId) && !e.comingSoon ? `<span class="video-badge"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Vídeos</span>` : ''}
         </div>
         <div class="info">
-          ${(e.date || featured || isPinned) ? `<div class="meta-line">${e.date ? `<span class="date">${escape(formatDateCurta(e.date))}</span>` : ''}${(featured || isPinned) ? `<span class="featured-badge">Em destaque</span>` : ''}</div>` : ''}
+          ${(e.date || featured || isPinned) ? `<div class="meta-line">${e.date ? `<span class="date">${escape(featured ? formatDatePT(e.date) : formatDateCurta(e.date))}</span>` : ''}${(featured || isPinned) ? `<span class="featured-badge">Em destaque</span>` : ''}</div>` : ''}
           <h2>${escape(e.title)}</h2>
           ${e.category ? `<span class="cat-tag">${escape(e.category)}</span>` : ''}
+          ${featured && typeof e.longDescription === 'string' && e.longDescription.trim() ? `<p class="feat-desc">${escape(e.longDescription.trim().slice(0, 400))}</p>` : ''}
+          ${featured ? `<span class="feat-cta">${e.comingSoon ? 'Saiba mais' : 'Ver as fotos'} <span aria-hidden="true">→</span></span>` : ''}
         </div>
       </a>`;
   };
@@ -380,7 +387,17 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     /* Precisa de height definida (não só min-height): sem isso, height:100%
        da <img> não resolve, cai pra auto, e o card estica pra caber uma
        foto de retrato. */
-    @media(min-width:900px){.card-featured{display:flex;flex-direction:row;height:420px}.card-featured .thumb{aspect-ratio:unset;width:60%;flex-shrink:0;height:100%}.card-featured .info{flex:1;padding:1.75rem;display:flex;flex-direction:column;justify-content:center;overflow:hidden}.card-featured .info h2{font-size:1.35rem}}
+    @media(min-width:900px){.card-featured{display:flex;flex-direction:row;height:420px}.card-featured .thumb{aspect-ratio:unset;width:60%;flex-shrink:0;height:100%}.card-featured .info{flex:1;padding:2.5rem 2.25rem;display:flex;flex-direction:column;justify-content:flex-end;gap:.75rem;overflow:hidden}.card-featured .info h2{font-size:clamp(2rem,3.2vw,2.75rem);line-height:1.08;font-weight:600;letter-spacing:-.01em;text-wrap:balance}.card-featured .meta-line{flex-direction:row-reverse;justify-content:space-between;width:100%;margin-bottom:auto}.card-featured .date{font-size:.9375rem}.card-featured .feat-desc{-webkit-line-clamp:4}}
+    /* #384: o fundo desfocado do super destaque (ver cardHTML) e o painel. */
+    .card-featured .thumb picture{position:relative;z-index:1;width:100%;height:100%;display:block}
+    .card-featured .thumb picture:has(.thumb-fundo){position:absolute;inset:0;z-index:0}
+    .card-featured .thumb img.thumb-fundo{object-fit:cover;filter:blur(28px) saturate(1.1) brightness(.8);transform:scale(1.15)}
+    .card-featured:hover .thumb img.thumb-fundo{transform:scale(1.15)}
+    .feat-desc{margin:0;font-size:.9375rem;line-height:1.55;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .feat-cta{margin-top:.25rem;font-size:.9375rem;font-weight:500;color:var(--destaque-texto)}
+    .feat-cta span{display:inline-block;transition:transform .2s var(--ease)}
+    .card-featured:hover .feat-cta span{transform:translateX(3px)}
+    @media(prefers-reduced-motion:reduce){.card-featured:hover .feat-cta span{transform:none}}
     .empty{text-align:center;color:var(--text-dim);padding:6rem 0;font-size:.9375rem;letter-spacing:0}
     .load-more{display:block;min-height:44px;margin:2.5rem auto 0;background:transparent;color:var(--text-2);border:1px solid var(--bg-card-border);border-radius:10px;padding:0 1.5rem;font-family:inherit;font-size:.9375rem;font-weight:500;letter-spacing:0;cursor:pointer;transition:border-color .16s var(--ease),color .16s var(--ease)}
     .load-more:hover{border-color:var(--text-dim);color:var(--text)}
