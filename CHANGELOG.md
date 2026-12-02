@@ -21,6 +21,28 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.6] — ainda não publicada
+
+- **Vídeo não passa mais na frente das fotos.** No OsMun, os 17 vídeos
+  editados ("01 OsMun 2026 - Aftermovie 4K...") abriam a galeria antes das
+  262 fotos, só porque o nome começa com número e "0" vem antes de "L". O
+  vídeo não tem hora de gravação no Drive e herdava a hora da primeira foto.
+  Agora o vídeo cujo nome vem antes de todas as fotos do mesmo autor vai para
+  depois da última foto dele. O vídeo do meio (IMG_1234.MOV depois do
+  IMG_1233.JPG) continua onde estava.
+- **Filtro "Fotos / Vídeos" na galeria.** Junto dos filtros de ano e de
+  fotógrafo, com a contagem de cada um. Só aparece quando a página tem os dois
+  tipos; tocar de novo volta a mostrar tudo. Live Photo conta como foto.
+
+### Por dentro
+
+- `ordenaSecao` (src/drive.js): o vídeo da frente ganha a última hora do
+  autor e vai para o fim dele no desempate. A data de criação no Drive não
+  ajudaria: no OsMun os vídeos subiram antes das fotos. Testes novos em
+  `tests/galeria.test.js` (com os nomes reais do OsMun).
+- Filtro por tipo: `chipsProntosHTML` (servidor) e `chipsTipo`/`filtroTipo`
+  (script), com a mesma marcação. Testes em `tests/galeria-chips.test.js`.
+
 ## [6.1.5] — ainda não publicada
 
 - **A ordem das seções acerta quem não tem a hora da foto.** Uma subpasta cujas

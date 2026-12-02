@@ -1674,7 +1674,7 @@ describe('casaRedes: custo de CPU com 6000 fotos de cada lado', () => {
 // 01/12/2026 (pedido do dono): a galeria mostra as fotos pela hora da captura.
 describe('ordenaSecao: pela hora da captura', () => {
   /** @param {string} nome @param {number} autor @param {number} [hora] @returns {any} */
-  const f = (nome, autor, hora) => { const x = [nome, 1, 1, nome, 1, autor]; if (hora) x[6] = hora; return x; };
+  const f = (nome, autor, hora) => { const x = [nome, 1, 1, nome, 1, autor]; if (hora) x[6] = hora; if (/\.(mov|mp4)$/i.test(nome)) { x[6] = 0; x[7] = 30; } return x; };
   it('um autor só: a hora manda, não o nome', async () => {
     const { ordenaSecao } = await import('../src/drive.js');
     expect(ordenaSecao([f('IMG_0001.JPG', 0, 300), f('IMG_0002.JPG', 0, 100), f('IMG_0003.JPG', 0, 200)]).map(x => x[3]))
@@ -1682,8 +1682,34 @@ describe('ordenaSecao: pela hora da captura', () => {
   });
   it('vídeo sem hora fica logo depois da foto anterior do mesmo autor', async () => {
     const { ordenaSecao } = await import('../src/drive.js');
-    const ordem = ordenaSecao([f('IMG_0001.JPG', 0, 100), f('IMG_0003.JPG', 0, 300), f('IMG_0002.MOV', 0), f('DSC_0001.JPG', 1, 200), f('DSC_0000.MP4', 1)]).map(x => x[3]);
-    expect(ordem).toEqual(['IMG_0001.JPG', 'IMG_0002.MOV', 'DSC_0000.MP4', 'DSC_0001.JPG', 'IMG_0003.JPG']);
+    const ordem = ordenaSecao([f('IMG_0001.JPG', 0, 100), f('IMG_0003.JPG', 0, 300), f('IMG_0002.MOV', 0), f('DSC_0001.JPG', 1, 200), f('DSC_0002.MP4', 1)]).map(x => x[3]);
+    expect(ordem).toEqual(['IMG_0001.JPG', 'IMG_0002.MOV', 'DSC_0001.JPG', 'DSC_0002.MP4', 'IMG_0003.JPG']);
+  });
+  // 02/12/2026 (pedido do dono): vídeo não passa na frente das fotos. O caso
+  // real é o OsMun: 17 vídeos "01 OsMun 2026 - Aftermovie..." abriam a galeria
+  // antes das "LFC-OsMun_2026-001.jpg", só porque "0" vem antes de "L".
+  it('vídeo cujo nome vem antes de toda foto do autor vai para depois da última foto dele (fotos com hora)', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    const ordem = ordenaSecao([
+      f('LFC-OsMun_2026-002.jpg', 1, 200), f('01 OsMun 2026 - Aftermovie 4K (16x9).mp4', 1), f('LFC-OsMun_2026-001.jpg', 1, 100),
+      f('02 OsMun 2026 - Aftermovie 1080p (16x9).mp4', 1), f('LFC-OsMun_2026-003.jpg', 1, 300), f('IMG_9000.JPG', 0, 250),
+    ]).map(x => x[3]);
+    expect(ordem).toEqual(['LFC-OsMun_2026-001.jpg', 'LFC-OsMun_2026-002.jpg', 'IMG_9000.JPG', 'LFC-OsMun_2026-003.jpg',
+      '01 OsMun 2026 - Aftermovie 4K (16x9).mp4', '02 OsMun 2026 - Aftermovie 1080p (16x9).mp4']);
+  });
+  it('o mesmo num autor sem hora nenhuma: as fotos pelo nome, depois os vídeos', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    const ordem = ordenaSecao([f('LFC-002.jpg', 1), f('01 Aftermovie.mp4', 1), f('LFC-001.jpg', 1), f('03 Reel.mp4', 1), f('z.jpg', 0, 50)]).map(x => x[3]);
+    expect(ordem).toEqual(['z.jpg', 'LFC-001.jpg', 'LFC-002.jpg', '01 Aftermovie.mp4', '03 Reel.mp4']);
+  });
+  it('foto sem hora antes de toda foto com hora fica na frente; vídeo depois de uma foto não se move', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    const ordem = ordenaSecao([f('IMG_0003.JPG', 0, 300), f('IMG_0001.JPG', 0), f('IMG_0002.MOV', 0), f('X_0001.JPG', 1, 300)]).map(x => x[3]);
+    expect(ordem).toEqual(['IMG_0001.JPG', 'IMG_0002.MOV', 'IMG_0003.JPG', 'X_0001.JPG']);
+  });
+  it('autor só com vídeos: nada muda (ordem do nome, no fim)', async () => {
+    const { ordenaSecao } = await import('../src/drive.js');
+    expect(ordenaSecao([f('b.mp4', 1), f('a.mp4', 1), f('z.jpg', 0, 50)]).map(x => x[3])).toEqual(['z.jpg', 'a.mp4', 'b.mp4']);
   });
   it('autor sem hora nenhuma: no fim, pela ordem do nome', async () => {
     const { ordenaSecao } = await import('../src/drive.js');

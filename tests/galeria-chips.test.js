@@ -21,6 +21,27 @@ const lista = (secoes, aut = ['Fotógrafo Um']) => /** @type {any} */ ({
 const chips = html => [...html.matchAll(/<button type="button" class="g-chip"([^>]*)>([^<]*)<small>(\d+)<\/small><\/button>/g)].map(m => ({ attrs: m[1], nome: m[2], n: Number(m[3]) }));
 
 describe('chipsProntosHTML', () => {
+  // 6.1.6 (pedido do dono, 02/12/2026): filtro Fotos / Vídeos.
+  /** @param {string} id */
+  const video = id => /** @type {any} */ ([id.padEnd(15, '0'), 1920, 1080, `${id}.mp4`, 1000, 0, 0, 30]);
+  it('fotos e vídeos na página: o grupo "Tipo" com as duas contagens (Live Photo conta como foto)', () => {
+    const live = foto('L'); live[6] = 0; live[7] = ['LIVE_ID_00000000', 'L.mov', 10];
+    const html = chipsProntosHTML(lista([['', '', [foto('A'), live, video('V'), video('W')]]]));
+    expect(html).toContain('<span class="g-chips-grupo" role="group" aria-label="Tipo">');
+    expect(chips(html)).toEqual([
+      { attrs: ' data-acao="filtro-tipo" data-tipo="foto" aria-pressed="false"', nome: 'Fotos', n: 2 },
+      { attrs: ' data-acao="filtro-tipo" data-tipo="video" aria-pressed="false"', nome: 'Vídeos', n: 2 },
+    ]);
+  });
+  it('só fotos ou só vídeos: sem o grupo "Tipo"', () => {
+    expect(chipsProntosHTML(lista([['', '', [foto('A'), foto('B')]]]))).not.toContain('filtro-tipo');
+    expect(chipsProntosHTML(lista([['', '', [video('A'), video('B')]]]))).not.toContain('filtro-tipo');
+  });
+  it('o script também monta o filtro (data-acao "filtro-tipo")', () => {
+    expect(GALERIA_JS.texto).toContain('filtro-tipo');
+    expect(GALERIA_JS.texto).toContain("f.video === (t === 'video')");
+  });
+
   it('uma seção e um fotógrafo: a faixa sai escondida e vazia', () => {
     const html = chipsProntosHTML(lista([['', '', [foto('A'), foto('B')]]]), ['Fotógrafo Um']);
     expect(html).toBe('<nav class="g-chips" id="g-chips" aria-label="Seções, fotógrafos e favoritas" hidden></nav>');

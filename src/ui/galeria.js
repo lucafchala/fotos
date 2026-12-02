@@ -1066,6 +1066,12 @@ export function chipsProntosHTML(listagem, autores, ordem = []) {
     const cadaAutor = [...porAutor.keys()].sort((a, b) => posAutor(a) - posAutor(b)).map(k => chip(autores[k] || 'Fotos', porAutor.get(k) || 0, ` data-acao="filtro-autor" data-aut="${k}" aria-pressed="false"`));
     partes.push(`<span class="g-chips-grupo" role="group" aria-label="Fotógrafo">${chip('Todos', total, ' data-acao="filtro-autor" data-aut="-1" aria-pressed="true"')}${cadaAutor.join('')}</span>`);
   }
+  // Fotos / Vídeos (6.1.6): só quando a página tem os dois. Live Photo é foto.
+  let nVideos = 0;
+  for (const s of listagem.secoes) for (const f of s.fotos) if (typeof f[7] === 'number') nVideos++;
+  if (nVideos && nVideos < total) {
+    partes.push(`<span class="g-chips-grupo" role="group" aria-label="Tipo">${chip('Fotos', total - nVideos, ' data-acao="filtro-tipo" data-tipo="foto" aria-pressed="false"')}${chip('Vídeos', nVideos, ' data-acao="filtro-tipo" data-tipo="video" aria-pressed="false"')}</span>`);
+  }
   return `<nav class="g-chips" id="g-chips" aria-label="Seções, fotógrafos e favoritas"${partes.length ? '' : ' hidden'}>${partes.join('')}</nav>`;
 }
 
@@ -2046,6 +2052,8 @@ const SCRIPT = `
 
   // Filtro por fotógrafo (-1 = todos): combina com as favoritas e com o link.
   let filtroAutor = -1;
+  // Filtro por tipo (6.1.6): '' = tudo, 'foto' ou 'video'. Live Photo é foto.
+  let filtroTipo = '';
   // Filtro por ano (v3.7.2): quando TODAS as seções da página são anos ("2026",
   // "2025 - Final"), as etiquetas do topo filtram em vez de rolar até a seção.
   let filtroSec = -1;
@@ -2063,10 +2071,11 @@ const SCRIPT = `
   function filtroAtivo() {
     const a = filtroAutor;
     const sc = filtroSec;
+    const t = filtroTipo;
     const l = filtroLink;
     const base = l ? function (f) { return l.has(f.id); } : (filtroFav || filtroNovas) ? function (f) { return (!filtroFav || fav.has(f.id)) && (!filtroNovas || f.nova); } : null;
-    if (a < 0 && sc < 0) return base;
-    return function (f) { return (a < 0 || f.autor === a) && (sc < 0 || anosSec[f.s] === anosLista[sc]) && (!base || base(f)); };
+    if (a < 0 && sc < 0 && !t) return base;
+    return function (f) { return (a < 0 || f.autor === a) && (sc < 0 || anosSec[f.s] === anosLista[sc]) && (!t || f.video === (t === 'video')) && (!base || base(f)); };
   }
   function visiveisDe(g) {
     const fn = filtroAtivo();
@@ -2169,6 +2178,19 @@ const SCRIPT = `
     }
   }
 
+  function ligaFiltroTipo(t) {
+    const tinhaFoco = !!document.activeElement && /** @type {HTMLElement} */ (document.activeElement).dataset.acao === 'filtro-tipo';
+    filtroTipo = t === filtroTipo ? '' : t;
+    recalculaVistas();
+    montaChips();
+    diagramaTudo();
+    window.scrollTo(0, 0);
+    if (tinhaFoco) {
+      const alvo = chips ? chips.querySelector('[data-acao="filtro-tipo"][data-tipo="' + t + '"]') : null;
+      if (alvo) /** @type {HTMLElement} */ (alvo).focus({ preventScroll: true });
+    }
+  }
+
   function ligaFiltroSec(k) {
     const tinhaFoco = !!document.activeElement && /** @type {HTMLElement} */ (document.activeElement).dataset.acao === 'filtro-sec';
     filtroSec = k === filtroSec ? -1 : k;
@@ -2249,6 +2271,24 @@ const SCRIPT = `
     });
     chips.appendChild(grupo);
   }
+  /** Fotos / Vídeos: só quando a página tem os dois tipos. */
+  function chipsTipo() {
+    if (!chips) return;
+    const nv = fotos.filter(function (f) { return f.video; }).length;
+    if (!nv || nv === fotos.length) return;
+    const grupo = document.createElement('span');
+    grupo.className = 'g-chips-grupo';
+    grupo.setAttribute('role', 'group');
+    grupo.setAttribute('aria-label', 'Tipo');
+    [['foto', 'Fotos', fotos.length - nv], ['video', 'Vídeos', nv]].forEach(function (x) {
+      const b = botaoChip(String(x[1]), Number(x[2]));
+      b.dataset.acao = 'filtro-tipo';
+      b.dataset.tipo = String(x[0]);
+      b.setAttribute('aria-pressed', String(filtroTipo === x[0]));
+      grupo.appendChild(b);
+    });
+    chips.appendChild(grupo);
+  }
   function montaChips() {
     if (!chips) return;
     chips.replaceChildren();
@@ -2301,6 +2341,7 @@ const SCRIPT = `
       chipsSec[0].setAttribute('aria-current', 'true');
     }
     chipsAutores();
+    chipsTipo();
     const nNovas = fotos.filter(function (f) { return f.nova; }).length;
     if (nNovas) {
       const bn = botaoChip('Só as novas', nNovas);
@@ -3978,6 +4019,7 @@ const SCRIPT = `
     else if (acao === 'filtro-fav') ligaFiltroFav(!filtroFav);
     else if (acao === 'filtro-novas') ligaFiltroNovas(!filtroNovas);
     else if (acao === 'filtro-autor') ligaFiltroAutor(Number(b.dataset.aut));
+    else if (acao === 'filtro-tipo') ligaFiltroTipo(b.dataset.tipo === 'video' ? 'video' : 'foto');
     else if (acao === 'filtro-sec') ligaFiltroSec(Number(b.dataset.sec));
     else if (acao === 'compartilhar-fav') compartilhaFavoritas();
     else if (acao === 'sai-link') saiDoLink();

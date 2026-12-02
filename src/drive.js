@@ -1019,17 +1019,28 @@ export function ordenaSecoesPorData(lista, reserva) {
  * sempre, com um autor ou vários. Assim as fotos de câmeras diferentes se
  * intercalam na ordem em que aconteceram.
  * Quem não tem hora (o vídeo: o Drive não dá a hora de gravação; a foto sem
- * EXIF) pega a hora do arquivo anterior do MESMO autor pela ordem do nome, ou
- * a do seguinte, quando é o primeiro. É o que põe o IMG_1234.MOV logo depois
- * do IMG_1233.JPG. Sem hora nenhuma no autor, a ordem do nome, no fim.
- * Empate: a ordem do nome.
+ * EXIF) pega a hora do arquivo anterior do MESMO autor pela ordem do nome e
+ * fica depois dele. É o que põe o IMG_1234.MOV logo depois do IMG_1233.JPG.
+ * A foto sem hora que vem antes de toda foto com hora pega a hora da seguinte
+ * e fica antes dela.
+ * O VÍDEO que vem antes de toda foto do autor pela ordem do nome (02/12/2026,
+ * pedido do dono: "vídeo não pode passar na frente das fotos") vai para
+ * depois da última foto do autor. Era o OsMun: "01 OsMun 2026 - Aftermovie
+ * 4K.mp4" e os outros 16 vídeos editados abriam a galeria, na frente das 262
+ * "LFC-OsMun_2026-001.jpg"... porque "0" vem antes de "L". A data de criação
+ * no Drive não ajudaria: os vídeos subiram antes das fotos.
+ * Sem hora nenhuma no autor, a ordem do nome, no fim (com a mesma regra do
+ * vídeo). Empate: a ordem do nome (o vídeo da frente, depois de tudo).
  * @param {FotoDrive[]} fotos
  * @returns {FotoDrive[]}
  */
 export function ordenaSecao(fotos) {
   const porNome = [...fotos].sort((a, b) => ordemNatural(a[3], b[3]));
+  const n = porNome.length;
   /** @type {Map<FotoDrive, number>} */
   const hora = new Map();
+  /** A posição no desempate; o vídeo da frente ganha `n` para ir para o fim do autor. @type {Map<FotoDrive, number>} */
+  const pos = new Map(porNome.map((f, i) => [f, i]));
   /** @type {Map<number, FotoDrive[]>} */
   const porAutor = new Map();
   for (const f of porNome) {
@@ -1038,19 +1049,21 @@ export function ordenaSecao(fotos) {
     /** @type {FotoDrive[]} */ (porAutor.get(a)).push(f);
   }
   for (const lista of porAutor.values()) {
+    const primeiraFoto = lista.findIndex(f => !ehVideo(f));
+    const primeiraHora = (lista.find(f => f[6]) || [])[6] || 0;
+    let ultimaHora = 0;
+    for (const f of lista) if ((f[6] || 0) > ultimaHora) ultimaHora = f[6] || 0;
     let ultima = 0;
-    const semHoraAntes = [];
-    for (const f of lista) {
+    lista.forEach((f, i) => {
       const h = f[6] || 0;
-      if (h) {
-        if (!ultima) for (const g of semHoraAntes) hora.set(g, h);
-        ultima = h;
-        hora.set(f, h);
-      } else if (ultima) hora.set(f, ultima);
-      else semHoraAntes.push(f);
-    }
+      if (i < primeiraFoto) { // vídeo antes de toda foto do autor: vai para o fim dele
+        if (ultimaHora) hora.set(f, ultimaHora);
+        pos.set(f, /** @type {number} */ (pos.get(f)) + n);
+      } else if (h) { ultima = h; hora.set(f, h); }
+      else if (ultima) hora.set(f, ultima);
+      else if (primeiraHora) hora.set(f, primeiraHora);
+    });
   }
-  const pos = new Map(porNome.map((f, i) => [f, i]));
   return porNome.sort((a, b) => {
     const ha = hora.get(a) || 0, hb = hora.get(b) || 0;
     if (ha && hb && ha !== hb) return ha - hb;
