@@ -2,13 +2,15 @@ Prompt do Cowork: rodada H (02/12/2026). Fazer DEPOIS de terminar as rodadas F e
 
 Regras de sempre: não digite senha, chave, token, código nem a chave Pix (escreva "sua vez: <o quê>" e pare até o dono dizer "pronto"); não lance o álbum; não mude "Em breve", "Visível" nem a data/contagem do lançamento; não mude DNS nem configuração de segurança da Cloudflare (WAF, Bot Fight Mode), salvo onde um passo disser que o dono autorizou. NÃO APAGUE NADA: nenhum branch (no merge, NÃO clique em "Delete branch"), PR, arquivo, pasta, objeto do R2, coleção ou rosto da Amazon Rekognition. NÃO rode o indexador de rostos à mão. Não mexa no Google Drive nesta rodada.
 
-=== H1. Merges, nesta ordem (#395, #396, #397; o #398 NÃO) ===
+=== H1. Merges, nesta ordem (#395, #396, #397, #400; o #398 NÃO) ===
 São PRs empilhados. Merge, um por vez, com "Create a merge commit". Depois de cada um, espere o deploy (Actions → Deploy) ficar verde antes do próximo.
 H1a. #395 (Seção sem hora de captura + R2 a 200 GB). Tire do rascunho ("Ready for review") e faça o merge. Deploy verde? https://fotos.lucafchala.com/api/healthz : anote "versaoSite" (esperado 6.1.5).
 H1b. #396 (Indexador de rostos em laço). ANTES do merge, confira que a base dele virou "main" (o GitHub troca sozinho quando o #395 entra). Se ainda estiver "secao-sem-exif", clique em Edit ao lado do título e troque a base para main. Checks verdes? Merge. Deploy verde?
 H1c. #397 (Aceite da busca pelo rosto). Mesma coisa: base = main, checks verdes, merge, deploy verde.
 H1d. #398 (Home): NÃO faça merge. O dono não pediu isso; fica parado.
-healthz "versaoSite" no fim (esperado 6.1.5).
+H1g. #400 (Galeria: vídeo depois das fotos, filtro Fotos/Vídeos e cartão abre a página do projeto, 6.1.6). Depois do #397: base = main, checks verdes, "Ready for review", merge, deploy verde.
+healthz "versaoSite" no fim (esperado 6.1.6).
+Conferir depois do #400 (no computador; o iPhone é do dono): na home, tocar no cartão do OsMun abre a PÁGINA do projeto (não a galeria). Lá, "Ver e baixar as fotos" abre a galeria: não tem "Sobre o projeto", o topo diz "‹ Página do projeto", as fotos vêm primeiro (vídeos no fim) e aparecem os chips "Fotos 262" e "Vídeos 17". Tocar em "Vídeos" mostra só os 17. Se a ordem ainda for a velha, use "Atualizar agora" no painel e olhe de novo.
 Se um check ficar vermelho, ou um PR mostrar conflito: PARE e me copie o nome do check e a mensagem.
 H1e. Feche o PR #392 (Dependabot cross-spawn) SEM merge, com o comentário: "Já entrou pelo #394 (cross-spawn 7.1.2)." NÃO apague o branch dele.
 H1f. #393 (Dependabot, ferramentas: wrangler, eslint, workers-types): NÃO faça merge (troca a ferramenta de deploy a 7 dias do lançamento; fica para depois de 09/12). Só anote se os checks estão verdes.
