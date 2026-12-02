@@ -34,6 +34,23 @@ divergirem, e se o README ficar para trás.
   do dono; desfaz a "galeria direta" de 01/12). A galeria perde o "Sobre o
   projeto": descrição e créditos ficam na página do projeto, e o topo da
   galeria volta para ela ("‹ Página do projeto").
+- **"Sem print" e "Marque @lucafchala" em destaque na janela "Ver e baixar
+  as fotos".** Ninguém lia a janela até o fim: os dois recados agora abrem a
+  janela, em dourado, com uma entrada curta e um brilho que se espalha duas
+  vezes (sem animação para quem pede menos movimento). O passo a passo segue
+  embaixo, sem o guia final "Para redes sociais / Salvar no Fotos".
+- **Entre Nós mais limpo.** A abertura perde "Ver os eventos" (é só rolar) e
+  o "Não quero aparecer na busca", que agora mora só dentro da janela "Achar
+  minhas fotos pelo rosto", no topo e em destaque, junto com "A selfie não
+  fica guardada". Textos de ajuda acompanham.
+- **No visor, o "Baixar" não cobre mais o título da foto** no celular: o
+  texto sobe acima da linha do botão, e o "Pedir remoção" desce para essa
+  linha, do lado esquerdo.
+- **Fechar o visor deixa a galeria na foto que se via.** Depois de passar
+  fotos (ou baixar uma) e fechar, a galeria voltava para onde o visor tinha
+  sido aberto, ou para um ponto qualquer: o voltar que fecha o visor fazia o
+  navegador restaurar a rolagem antiga. Agora ela para na última foto vista,
+  com o foco nela.
 - **Filtro "Fotos / Vídeos" na galeria.** Junto dos filtros de ano e de
   fotógrafo, com a contagem de cada um. Só aparece quando a página tem os dois
   tipos; tocar de novo volta a mostrar tudo. Live Photo conta como foto.
@@ -46,6 +63,11 @@ divergirem, e se o README ficar para trás.
   `tests/galeria.test.js` (com os nomes reais do OsMun).
 - Filtro por tipo: `chipsProntosHTML` (servidor) e `chipsTipo`/`filtroTipo`
   (script), com a mesma marcação. Testes em `tests/galeria-chips.test.js`.
+- Visor: `history.scrollRestoration` fica `manual` enquanto há camada no
+  histórico (`empilha`) e volta a `auto` na galeria; `returnFocus: false` no
+  PhotoSwipe (o foco vai no `destroy`, para a foto atual, sem rolar). Roteiro
+  novo em `verifica:galeria` ("Visor no iPhone: Baixar e volta à grade",
+  claro e escuro), que falhava antes nos dois pontos.
 
 ## [6.1.5] — ainda não publicada
 

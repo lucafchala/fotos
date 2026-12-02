@@ -1339,7 +1339,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <p class="field-hint" style="margin:0 0 .9rem">Só para o álbum por capítulos (o Entre Nós): a apresentação, as buscas, o lançamento e quem entra antes. Passo a passo no manual de uso (<code>docs/MANUAL.md</code> no repositório).</p>
           <div class="field">
             <label for="f-abertura">Texto de abertura do álbum <span class="dica-rotulo">(opcional, galeria por capítulos)</span></label>
-            <div class="field-hint" id="dica-abertura" style="margin-bottom:.625rem">Preenchido, o índice da galeria ganha uma <strong>abertura</strong>: mosaico com as capas dos eventos, o título grande, este texto, os números do álbum e os botões <em>Ver os eventos</em> e <em>Mandar suas fotos</em> (este só em álbum público). Parágrafos separados por uma linha em branco, sem formatação. Até 2000 caracteres. Vazio = o índice simples.</div>
+            <div class="field-hint" id="dica-abertura" style="margin-bottom:.625rem">Preenchido, o índice da galeria ganha uma <strong>abertura</strong>: mosaico com as capas dos eventos, o título grande, este texto, os números do álbum e o botão <em>Mandar suas fotos</em> (só em álbum público). Parágrafos separados por uma linha em branco, sem formatação. Até 2000 caracteres. Vazio = o índice simples.</div>
             <textarea id="f-abertura" rows="5" maxlength="2000" aria-describedby="dica-abertura" style="width:100%"></textarea>
           </div>
           <div class="field">

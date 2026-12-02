@@ -809,6 +809,41 @@ await cenario('Visualizador no iPhone', async () => {
   await ctx.close();
 });
 
+// 02/12/2026 (dono): o "Baixar" cobria o fim do título no celular, e depois de
+// ver outras fotos e fechar a galeria ia parar longe (o PhotoSwipe devolvia o
+// foco, sem preventScroll, à miniatura que abriu o visor).
+for (const escuro of [false, true]) await cenario(`Visor no iPhone: Baixar e volta à grade${escuro ? ' (escuro)' : ''}`, async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, escuro });
+  await page.locator('.g-t').nth(2).tap();
+  await page.waitForSelector('.pswp--open', { timeout: 5000 });
+  await espera(page, 900);
+  const caixas = await page.evaluate(() => {
+    const r = (/** @type {string} */ s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right }; };
+    return { baixar: r('.pswp__button--g-baixar-grande'), titulo: r('.pswp__g-legenda .g-leg-t'), autor: r('.pswp__g-legenda .g-leg-autor'), rem: r('.pswp__g-legenda .g-rem-link') };
+  });
+  const cruza = (/** @type {any} */ a, /** @type {any} */ b) => !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  registra(!!caixas.baixar && !!caixas.titulo && !cruza(caixas.baixar, caixas.titulo) && !cruza(caixas.baixar, caixas.autor) && !cruza(caixas.baixar, caixas.rem),
+    `iPhone${escuro ? ' (escuro)' : ''}: o "Baixar" não cobre o título, o crédito nem o "Pedir remoção"`, caixas);
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, `visor-baixar-iphone${escuro ? '-escuro' : ''}.png`) });
+  // Passa 40 fotos (a 43ª é a festa-19) e fecha pelo Esc, que tira a entrada
+  // do histórico com history.back(): a grade mostra a foto que se via. Antes, o
+  // navegador restaurava a rolagem de quando o visor abriu (y ~130).
+  for (let i = 0; i < 40; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(40); }
+  await espera(page, 500);
+  const vista = await page.evaluate(() => document.querySelector('.pswp__item[aria-hidden="false"] img.pswp__img')?.getAttribute('alt') || '');
+  await page.keyboard.press('Escape');
+  await espera(page, 900);
+  const fim = await page.evaluate(() => {
+    const a = /** @type {HTMLElement} */ (document.activeElement);
+    const b = a.getBoundingClientRect();
+    return { classe: a.className, rotulo: a.getAttribute('aria-label'), topo: Math.round(b.top), base: Math.round(b.bottom), alt: window.innerHeight, y: Math.round(window.scrollY) };
+  });
+  registra(/\bg-t\b/.test(fim.classe) && fim.rotulo === 'Foto festa-19' && fim.topo >= 0 && fim.base <= fim.alt && fim.y > 2000,
+    `iPhone${escuro ? ' (escuro)' : ''}: fechar depois de passar 40 fotos deixa a grade NA foto que se via (com o foco nela)`, { vista, fim });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `iPhone${escuro ? ' (escuro)' : ''}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
 // ---- 3. Link direto --------------------------------------------------------
 await cenario('Link direto', async () => {
   const { ctx, page, estado } = await abre({ url: 'https://fotos.test/galeria/formatura#foto=FESTAFOTO_000004' });

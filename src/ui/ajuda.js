@@ -29,7 +29,7 @@ export const TEMAS_DE_AJUDA = [
       { p: 'Faltou foto minha. E agora?', r: 'A busca é aproximada: pode faltar foto e pode aparecer alguém parecido. Tente outra selfie e, para ter certeza, olhe o evento inteiro em <b>Ver todas as fotos</b>.' },
       { p: 'Chegaram fotos novas. Preciso buscar de novo?', r: 'Não. No aparelho em que você buscou, <b>Ver minhas fotos</b> confere sozinho as fotos que chegaram depois e marca as novas.' },
       { p: 'Posso fazer um cartão para os stories?', r: 'Sim. Depois da busca, toque em <b>Criar cartão para os stories</b>: o próprio celular monta uma imagem com as suas melhores fotos. Nada é enviado; ela só sai do aparelho se você compartilhar ou baixar.' },
-      { p: 'Não quero aparecer na busca', r: 'Na página do álbum, toque em <b>Não quero aparecer na busca</b> e mande uma selfie: o seu rosto sai do índice, inclusive das fotos que chegarem depois. As fotos continuam no álbum; para tirar uma foto, veja <a href="{base}/ajuda/remover">Tirar uma foto do álbum</a>.' },
+      { p: 'Não quero aparecer na busca', r: 'Na página do álbum, toque em <b>Achar minhas fotos pelo rosto</b> e, no topo da janela, em <b>Não quero aparecer na busca</b>; depois mande uma selfie: o seu rosto sai do índice, inclusive das fotos que chegarem depois. As fotos continuam no álbum; para tirar uma foto, veja <a href="{base}/ajuda/remover">Tirar uma foto do álbum</a>.' },
     ],
   },
   {
@@ -73,7 +73,7 @@ export const TEMAS_DE_AJUDA = [
     titulo: 'Andar pelo álbum',
     resumo: 'Eventos, busca por palavra, tela cheia e o álbum na tela inicial.',
     perguntas: [
-      { p: 'Como acho um evento?', r: 'Na página do álbum, toque em <b>Ver os eventos</b>: eles vêm em ordem de data. Dentro de um evento, as setas levam ao anterior e ao próximo.' },
+      { p: 'Como acho um evento?', r: 'Na página do álbum, role a tela: os eventos vêm logo abaixo, em ordem de data. Dentro de um evento, as setas levam ao anterior e ao próximo.' },
       { p: 'Dá para procurar por número de camisa ou palavra?', r: 'Sim: use <b>Procurar nas fotos</b> e digite um número, uma palavra de uma faixa ou uma coisa (palco, bolo, bola).' },
       { p: 'Como vejo em tela cheia?', r: 'Toque na foto. Deslize para os lados para passar as fotos. Para dar zoom, faça pinça ou toque duas vezes.' },
       { p: 'Como coloco o álbum na tela inicial?', r: 'No iPhone: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b>. No Android: no menu do navegador (⋮), <b>Adicionar à tela inicial</b>.' },

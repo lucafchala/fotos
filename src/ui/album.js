@@ -305,16 +305,15 @@ export function albumHTML(p) {
       : urlPasta ? `<a class="al-btn al-b2 al-mandar" href="${escape(urlPasta)}" target="_blank" rel="nofollow noopener" data-acao="mandar-fotos">${ICONE_ENVIAR}Mandar suas fotos</a>` : '',
   ].join('')}</div>`;
   // A abertura mais limpa (v3.8.7, pedido do dono: "muitos botões"): um botão
-  // principal; o resto vira uma linha de links discretos. "Ver os eventos" só
-  // aparece na linha quando a busca pelo rosto ocupa o botão principal (CSS).
-  const SAIR = '<p class="al-sair-rosto" id="rs-sair-p" hidden><button type="button" class="al-sair-btn" id="rs-sair-abrir">Não quero aparecer na busca pelo rosto</button></p>';
+  // principal; o resto vira uma linha de links discretos. Desde 02/12/2026
+  // (pedido do dono) sem "Ver os eventos" (é só rolar) e sem "Não quero
+  // aparecer na busca", que mora só dentro da janela da busca pelo rosto.
   const links = [
-    caps.length ? '<a class="al-link al-link-ver" href="#eventos">Ver os eventos</a>' : '',
     restrito || caps.length < 2 ? '' : `<a class="al-link" href="${base}/numeros">Turma em números</a>`,
     restrito ? '' : `<a class="al-link" href="${base}/ajuda">Dúvidas?</a>`,
     restrito ? '' : `<span class="al-aviso" id="av" data-slug="${escape(slug)}" hidden><button type="button" class="al-link al-aviso-btn" id="av-btn" aria-pressed="false">${ICONE_SINO}<span id="av-txt">Avisar quando chegar foto nova</span></button></span>`,
   ].filter(Boolean).join('');
-  const linhaLinks = links || p.botaoRosto ? `<nav class="al-links" aria-label="Mais opções">${links}${p.botaoRosto ? SAIR : ''}</nav>${restrito ? '' : '<p class="al-aviso-msg" id="av-msg" role="status"></p>'}` : '';
+  const linhaLinks = links ? `<nav class="al-links" aria-label="Mais opções">${links}</nav>${restrito ? '' : '<p class="al-aviso-msg" id="av-msg" role="status"></p>'}` : '';
   // O selo acima do título: o do domínio do álbum ("Turma 2026 · Colégio Santa
   // Cruz"), o mesmo da página "em breve"; senão, o ano do projeto.
   const doDominio = Object.values(DOMINIOS_DE_ALBUM).find(a => a.slug === slug);
@@ -338,9 +337,6 @@ export function albumHTML(p) {
   const buscaRes = p.buscaFotos && corteBusca > 0 ? p.buscaFotos.slice(corteBusca) : '';
   // Aviso de fotos novas no celular (v3.8.4): o script mostra o botão quando
   // o navegador sabe receber aviso (no iPhone, só com o site na Tela de Início).
-  // "Não quero aparecer na busca" à vista (v3.8.5, decisão do dono: a busca
-  // inclui todos os rostos do álbum e quem não quer sai por aqui). O script do
-  // rosto o mostra junto com o botão da busca.
   const cabecalho = () => `${kicker ? `<span class="al-kick">${escape(kicker)}</span>` : ''}<h1 class="al-tit">${escape(titulo)}</h1>${intro ? `<div class="al-intro">${intro}</div>` : ''}${meta ? `<p class="al-meta">${escape(meta)}</p>` : ''}${botoes}${linhaLinks}${dicaEnvio}`;
 
   /** @type {string} */
@@ -733,10 +729,6 @@ a{color:inherit;text-decoration:none}
 .al-procurar .bf-dica,.al-procurar .bf-sug{display:none}
 .al .bf button{border-color:rgba(240,235,229,.24);background:rgba(240,235,229,.08);color:var(--txt)}
 .al .bf input{border-color:rgba(240,235,229,.24)}
-.al-sair-rosto{margin:0}
-.al-sair-rosto[hidden]{display:none}
-.al-sair-btn{min-height:44px;padding:0;border:0;background:none;color:var(--txt2);font:inherit;font-size:.9rem;text-decoration:underline;text-decoration-color:var(--borda);text-underline-offset:4px;cursor:pointer}
-@media (hover:hover){.al-sair-btn:hover{color:var(--sol);text-decoration-color:currentColor}}
 .al-mandar{gap:.5rem;justify-content:center}.al-mandar svg{width:1.125rem;height:1.125rem;flex:none}
 .al-links{display:flex;flex-wrap:wrap;align-items:center;gap:0 1.25rem;margin-top:.5rem}
 .al-pol-txt .al-links{justify-content:center}
@@ -751,9 +743,8 @@ a{color:inherit;text-decoration:none}
 .al-aviso-btn:disabled{opacity:.6;cursor:default}
 .al-aviso-msg{font-size:.8125rem;color:var(--mudo);max-width:34rem;margin-top:.25rem}
 .al-aviso-msg:empty{display:none}
-/* Com a busca pelo rosto no botão principal, "Ver todas as fotos" vira o link "Ver os eventos". */
+/* Com a busca pelo rosto no botão principal, "Ver todas as fotos" sai: os eventos estão logo abaixo (02/12/2026). */
 body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
-body:not(:has(#rs-abrir:not([hidden]))) .al-link-ver{display:none}
 .al-anos{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0 .5rem}
 .al-anos a{display:inline-flex;align-items:center;min-height:44px;padding:0 1rem;border-radius:999px;border:1px solid var(--borda);color:var(--txt2);font-weight:600;font-size:.875rem;transition:border-color .15s cubic-bezier(.22,1,.36,1),color .15s cubic-bezier(.22,1,.36,1)}
 @media (hover:hover){.al-anos a:hover{border-color:var(--sol);color:var(--sol)}}

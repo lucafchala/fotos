@@ -684,6 +684,11 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .pswp--ui-visible .pswp__g-legenda{pointer-events:none}
     /* No vídeo, a legenda sobe acima da barra, do tempo e do botão de som. */
     .g-eh-video .pswp__g-legenda{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+    /* Na foto, o texto fica acima da linha do "Baixar" (48 px + folga): antes o
+       botão cobria o fim do título no celular. "Pedir remoção" desce para essa
+       linha, do outro lado. */
+    .pswp:not(.g-eh-video) .pswp__g-legenda{padding-bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px)}
+    .pswp:not(.g-eh-video) .pswp__g-legenda .g-rem-link{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));min-height:48px;margin:0}
     .g-vid{position:relative;background:#000;overflow:hidden}
     .g-vid img{width:100%;height:100%;object-fit:contain;display:block}
     .g-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
@@ -2718,6 +2723,16 @@ const SCRIPT = `
   function noTopo(marca) {
     return !!(history.state && history.state.g === marca);
   }
+  // 02/12/2026 (dono: "quando baixo, fica na pqp da galeria"): o voltar que
+  // fecha a camada (o nosso history.back() ou o do usuário) fazia o navegador
+  // RESTAURAR a rolagem de quando ela abriu, por cima de onde a galeria tinha
+  // ido (a foto que se via, a grade que cresceu). Com a camada aberta a
+  // rolagem é nossa ("manual"); na galeria sem camada volta ao "auto" (o
+  // recarregar continua voltando ao mesmo ponto).
+  function empilha(estado, url) {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    history.pushState(estado, '', url);
+  }
 
   // O CSS do visualizador, antes do <style> da página: a mesma ordem de
   // cascata de quando ele vinha no <head> (as regras .pswp da página vencem).
@@ -2760,6 +2775,8 @@ const SCRIPT = `
       if (pswp && pswp.currSlide && pswp.currSlide.content === c) sobeNoVisualizador(c);
     }, 700);
   }
+  /** @type {Foto | null} */
+  let focoAoSair = null;
   function preparaLightbox() {
     if (carregandoLb) return carregandoLb;
     const urlLb = D.lightbox;
@@ -2773,6 +2790,10 @@ const SCRIPT = `
         wheelToZoom: true,
         preload: [2, 6],
         showHideAnimationType: 'zoom',
+        // O foco volta pelo 'close' abaixo (na foto ATUAL, sem rolar). O
+        // padrão devolvia à miniatura que abriu o visor, sem preventScroll: o
+        // navegador rolava a galeria de volta até ela depois de ver outras.
+        returnFocus: false,
         closeTitle: 'Fechar (Esc)',
         zoomTitle: 'Ampliar (Z)',
         arrowPrevTitle: 'Anterior',
@@ -2861,7 +2882,7 @@ const SCRIPT = `
         vendo = true;
         document.body.classList.add('g-vendo');
         const f = vistas[lightbox.pswp.currIndex];
-        if (f) history.pushState({ g: 'foto' }, '', enderecoDaFoto(f.id));
+        if (f) empilha({ g: 'foto' }, enderecoDaFoto(f.id));
         marcaTipoDoSlide();
       });
       lightbox.on('destroy', function () {
@@ -2896,7 +2917,21 @@ const SCRIPT = `
         // abertura pôs. Fechou pelo voltar: ela já saiu.
         if (noTopo('foto')) history.back();
         const f = lightbox.pswp ? vistas[lightbox.pswp.currIndex] : null;
-        if (f) { garanteNaGrade(f); f.el.focus({ preventScroll: true }); }
+        if (f) {
+          garanteNaGrade(f);
+          // A galeria volta onde está a foto que se via (a animação de fechar
+          // encolhe até ela): o 'close' vem antes de o visor medir a miniatura.
+          const r = f.el.getBoundingClientRect();
+          if (r.bottom < 0 || r.top > innerHeight) f.el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          focoAoSair = f;
+        }
+      });
+      // O foco vai no 'destroy': no 'close' o visor ainda prende o foco
+      // (trapFocus) e o puxava de volta, e ele acabava no <body>.
+      lightbox.on('destroy', function () {
+        const f = focoAoSair;
+        focoAoSair = null;
+        if (f && f.el.isConnected) f.el.focus({ preventScroll: true });
       });
       lightbox.init();
       return lightbox;
@@ -3543,7 +3578,7 @@ const SCRIPT = `
   // Reaberta por cima de si mesma, não empilha.
   function mostraFolha(primeiro) {
     if (!folha) return;
-    if (folha.hidden) history.pushState({ g: 'folha' }, '', location.href);
+    if (folha.hidden) empilha({ g: 'folha' }, location.href);
     folha.hidden = false;
     primeiro.focus();
   }
@@ -3617,7 +3652,7 @@ const SCRIPT = `
     geracao++;
     folha.hidden = true;
     if (!peloVoltar && noTopo('folha')) history.back();
-    if (focoAntes && typeof (/** @type {HTMLElement} */ (focoAntes)).focus === 'function') (/** @type {HTMLElement} */ (focoAntes)).focus();
+    if (focoAntes && typeof (/** @type {HTMLElement} */ (focoAntes)).focus === 'function') (/** @type {HTMLElement} */ (focoAntes)).focus({ preventScroll: true });
   }
 
   // Download comum, um <a download> por arquivo, em fila (o navegador pede
@@ -3857,7 +3892,7 @@ const SCRIPT = `
     const nome = document.getElementById('g-rem-nome');
     if (nome) nome.textContent = semExt(f.nome);
     remAtualizaBotao();
-    history.pushState({ g: 'rem' }, '', location.href);
+    empilha({ g: 'rem' }, location.href);
     rem.showModal();
     if (remMotivo) remMotivo.focus();
     comTurnstile(function () {
@@ -4025,6 +4060,7 @@ const SCRIPT = `
     if (folha && !folha.hidden && !noTopo('folha')) fechaFolha(true);
     if (rem && rem.open && !noTopo('rem')) fechaRemocao(true);
     if (lightbox && lightbox.pswp && !noTopo('foto') && !noTopo('folha') && !noTopo('rem')) fechaVisualizador(lightbox.pswp);
+    if (!(history.state && history.state.g) && 'scrollRestoration' in history) history.scrollRestoration = 'auto';
   });
   // Durante a animação de abertura, close() do PhotoSwipe marca o visualizador
   // como "fechando" mas o opener recusa fechar (isOpening): um Voltar dado logo

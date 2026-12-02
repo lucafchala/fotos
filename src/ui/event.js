@@ -467,6 +467,22 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .guide-note{font-size:.85rem;line-height:1.65;color:var(--text-2);margin-bottom:.875rem}
     .guide-note:last-child{margin-bottom:0}
     .guide-credit{color:var(--text-muted)}
+    /* Destaques da janela (02/12/2026, pedido do dono: "ninguém vê aquilo
+       direito"): "sem print" e "marque no Instagram" no topo, em dourado, com
+       uma entrada curta e um brilho que se espalha duas vezes ao abrir. A
+       animação recomeça a cada abertura (o .modal-ov sai de display:none). */
+    .destaques{display:grid;gap:.6rem;margin-bottom:1.1rem}
+    .destaque{display:flex;align-items:center;gap:.75rem;margin:0;padding:.75rem .9rem;border-radius:12px;border:1px solid rgba(192,160,96,.5);border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);background:rgba(192,160,96,.14);background:color-mix(in srgb,var(--accent) 13%,var(--bg-card));color:var(--text-2);font-size:.875rem;line-height:1.45}
+    .destaque strong{color:var(--text);font-weight:600}
+    .destaque-ic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--cta-text)}
+    .destaques .ig-credit-btn{width:100%;justify-content:center;min-height:48px;border:1.5px solid var(--accent);background:rgba(192,160,96,.14);background:color-mix(in srgb,var(--accent) 13%,var(--bg-card));color:var(--text);font-weight:500}
+    .destaques .ig-credit-btn:hover{background:rgba(192,160,96,.24);background:color-mix(in srgb,var(--accent) 24%,var(--bg-card));border-color:var(--accent-hover)}
+    .destaques .ig-credit-icon{color:var(--accent)}
+    .destaques .ig-credit-text strong{font-weight:700}
+    .modal-ov.open .destaques>*{animation:destaqueEntra .32s cubic-bezier(.23,1,.32,1) .08s both,destaqueBrilho 1.1s ease-out .5s 2}
+    .modal-ov.open .destaques>:nth-child(2){animation-delay:.18s,.75s}
+    @keyframes destaqueEntra{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+    @keyframes destaqueBrilho{0%{box-shadow:0 0 0 0 rgba(192,160,96,.55)}100%{box-shadow:0 0 0 12px rgba(192,160,96,0)}}
     .drive-verifying{display:block;margin-top:1rem}
     .dv-msg{color:var(--err-text);font-size:.85rem;line-height:1.6}
     .dv-retry{background:none;border:none;color:var(--err-text-strong);text-decoration:underline;text-underline-offset:2px;cursor:pointer;font:inherit;padding:0}
@@ -506,7 +522,6 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
        pública o aceite não tem papel, e some também. */
     #modal:not(.modo-galeria) .so-galeria,#modal.modo-galeria .so-drive{display:none}
     #modal.modo-galeria.galeria-livre .gate-aceite{display:none}
-    .guia-tamanhos{margin-top:.875rem}
     .drive-consent-note{font-size:.8rem;color:var(--text-dim);line-height:1.5;margin-top:.875rem}
     .drive-consent-note a{color:var(--footer-link)}
     .drive-locked .btn-drive-go,.drive-locked .btn-drive-opt{background:var(--disabled-bg);border-color:var(--disabled-border);color:var(--disabled-text);cursor:not-allowed}
@@ -699,6 +714,10 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         </button>
       </div>
       <div class="guide-box">
+        <div class="destaques">
+          ${temGaleria ? `<p class="destaque so-galeria"><span class="destaque-ic" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/><line x1="2" y1="2" x2="22" y2="22"/></svg></span><span><strong>Sem print, por favor.</strong> Baixe a foto: o print perde qualidade e resolução.</span></p>` : ''}
+          ${igCreditButtonHTML('2', 'Postou? Marque')}
+        </div>
         ${temGaleria ? `<div class="so-galeria">
           <div class="guide-title">Como funciona</div>
           <ol class="passos-baixar" aria-label="Como baixar">
@@ -706,12 +725,10 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
             <li><span>Marque as que quiser com o <strong>coração</strong>.</span></li>
             <li><span>Em <strong>Favoritas</strong>, toque em <strong>Baixar</strong> (ou use <strong>Baixar tudo</strong>).</span></li>
           </ol>
-          <p class="guide-note guia-tamanhos">Escolha <strong>Para redes sociais</strong> (pronta para Instagram e WhatsApp) ou <strong>Tamanho máximo</strong> (o original). No iPhone, toque em <strong>Salvar no Fotos</strong>.</p>
         </div>` : ''}
         <div class="guide-title so-drive">Antes de acessar</div>
         <p class="guide-note so-drive">Baixe as fotos pelo Google Drive — <strong>evite print de tela</strong>, a foto perde qualidade e resolução. Baixar direto do Drive garante o arquivo original.</p>
         <p class="guide-note so-drive">Não compartilhe o link do Drive diretamente — quem tiver esse link consegue acessar. Para compartilhar esta galeria, use o botão <strong>Compartilhar</strong> no rodapé da página.</p>
-        ${igCreditButtonHTML('2')}
         ${event.eventCredits ? `<p class="guide-note guide-credit">Em colaboração com: <strong>${escape(event.eventCredits)}</strong></p>` : ''}
       </div>
       <div id="drive-adblock" class="adblock-warn" style="display:none">
