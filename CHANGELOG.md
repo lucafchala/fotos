@@ -36,6 +36,9 @@ Por dentro:
 - Workflow `video-leve`: o ensaio do ffmpeg chamava o `ffprobe` com dois
   arquivos de uma vez, e ele só aceita um (a primeira execução parou ali).
 - `verifica:galeria`: cenário "Visualizador rápido (retina)".
+- `cross-spawn` 7.0.6 → 7.1.2 (só desenvolvimento; GHSA-ghv9-86vm-4v8m), e o
+  adiamento dele sai de `scripts/audita-dependencias.mjs` antes de vencer
+  (08/12).
 
 ## [6.1.3] — ainda não publicada
 
