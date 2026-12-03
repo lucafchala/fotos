@@ -36,9 +36,17 @@ describe('suporte: alvos de toque', () => {
     expect(h).toMatch(/footer a\{[^}]*display:inline-flex;align-items:center;min-height:44px/);
   });
 
-  it('a caixa de consentimento não cresce: o alvo dela é o rótulo inteiro', () => {
+  it('a caixa de consentimento: o alvo dela é o rótulo inteiro', () => {
     expect(h).not.toMatch(/(^|[{};\s])input\{[^}]*min-height/);
-    expect(h).toMatch(/<label style="display:flex[^"]*cursor:pointer[^"]*">\s*<input type="checkbox" id="support-consent"/);
+    expect(h).toMatch(/<label class="sup-aceite" style="display:flex[^"]*cursor:pointer[^"]*">\s*<input type="checkbox" id="support-consent" name="consent" value="1" required>/);
+  });
+
+  it('6.1.11 (#383): caixa com 24 px e links do aceite com área de toque de 24 px', () => {
+    expect(h).toMatch(/\.sup-aceite input\{width:24px;height:24px;/);
+    // .3rem acima e abaixo de uma linha de 12,8 px x 1,5: 19,2 + 9,6 = 28,8 px.
+    expect(h).toMatch(/\.sup-aceite a\{[^}]*padding:\.3rem 0;margin:-\.3rem 0\}/);
+    expect(h).toMatch(/\.adblock-warn button\{[^}]*padding:\.3rem 0;margin:-\.3rem 0\}/);
+    expect(h).not.toContain('style="color:var(--text-muted)"');
   });
 });
 
