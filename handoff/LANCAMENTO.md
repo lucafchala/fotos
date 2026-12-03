@@ -26,7 +26,7 @@ NÃO mexa em `lancarEm` nem em "Mostrar contagem". Tudo pronto até 08/12.
 
 | Item | Situação em 03/12 | Quem |
 | --- | --- | --- |
-| #403 (6.1.9, IndexNow) e #404 (6.1.10, revelação) no ar | Rascunhos; #404 empilhado no #403 (rodada N) | Cowork faz o merge |
+| #403 (6.1.9, IndexNow), #404 (6.1.10, revelação) e #405 (6.1.11, suporte) no ar | Rascunhos empilhados, nessa ordem (rodada N) | Cowork faz o merge |
 | "Destaque máximo no site" ligado no entrenos2026 | Conferir em /api/destaque: `ativo: true` com `ate` | Cowork |
 | Ensaio de carga com o cache aquecido | Na 1ª rodada, a taxa 2 com o cache frio ficou vermelha; a 17 ficou no limite das miniaturas (#378) | Cowork |
 | Indexador de rostos rodando no agendamento | Sem execução agendada desde 02/12 16:16 UTC; acompanhar o rosto.yml | sessão |

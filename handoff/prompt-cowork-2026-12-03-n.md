@@ -2,7 +2,7 @@ Prompt do Cowork: rodada N (03/12/2026). Revelar o álbum com o relógio (6.1.10
 
 Regras de sempre: não digite senha, chave, token, código nem a chave Pix; não lance o álbum; NÃO mude "Em breve", "Visível", "Lançamento marcado" (data) nem "Mostrar contagem"; não mude DNS nem a segurança da Cloudflare. NÃO APAGUE NADA (no merge, NÃO clique em "Delete branch"). Não mexa no Google Drive. NÃO rode o indexador de rostos à mão.
 
-A ORDEM IMPORTA: primeiro o #403, depois o #404 (ele está empilhado no #403).
+A ORDEM IMPORTA: primeiro o #403, depois o #404, depois o #405 (cada um está empilhado no anterior).
 
 === N1. Merge do #403 (6.1.9) ===
 N1a. https://github.com/lucafchala/fotos/pull/403 : a base é "main"? Se aparecer "This branch is out-of-date", clique em "Update branch" e espere os checks.
@@ -15,6 +15,11 @@ N2a. https://github.com/lucafchala/fotos/pull/404 : depois do N1, a base continu
 N2b. Checks verdes? Se não: PARE e me copie o nome do check e a mensagem.
 N2c. "Ready for review" → "Create a merge commit" → confirmar. NÃO apague o branch.
 N2d. Deploy verde; healthz "versaoSite" = 6.1.10.
+
+=== N2.5. Merge do #405 (6.1.11, /suporte) ===
+N2.5a. https://github.com/lucafchala/fotos/pull/405 : mesmo roteiro do N2 (Update branch se pedir, checks verdes, Ready for review, merge commit, NÃO apagar o branch).
+N2.5b. Deploy verde; healthz "versaoSite" = 6.1.11.
+N2.5c. No celular, https://fotos.lucafchala.com/suporte : a caixinha "Li e concordo" está maior (do tamanho de um dedo)? Tocar em "política de privacidade" abre a página? (NÃO envie o formulário.)
 
 === N3. O destaque está ligado? (só olhar, salvo o N3c) ===
 N3a. Abra https://fotos.lucafchala.com/api/destaque . Copie o texto inteiro.
@@ -29,4 +34,4 @@ N4d. https://fotos.lucafchala.com/dia-do-gala e https://fotos.lucafchala.com/gal
 N4e. https://fotos.lucafchala.com/galeria/entrenos2026 (anônimo) continua dando 404?
 N4f. Um dos outros sites (https://lucafchala.com): aparece a faixa com "chega em …" e o relógio? (Pode levar até 10 min por causa do cache; se não aparecer, anote e siga.)
 
-Me devolva: N1 (versão, checks, selftest), N2 (versão), N3a (o texto), N4a a N4f com prints. Copie o texto exato de qualquer erro.
+Me devolva: N1 (versão, checks, selftest), N2 (versão), N2.5 (versão e N2.5c), N3a (o texto), N4a a N4f com prints. Copie o texto exato de qualquer erro.
