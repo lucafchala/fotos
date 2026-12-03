@@ -944,7 +944,10 @@ export function fotoDaLista(fotos, codigo) {
 export function nomeDaSecao(s) {
   const partes = String(s.caminho || '').split(' / ').map(x => x.trim()).filter(Boolean);
   const ano = partes.map(x => /^(19|20)[0-9]{2}(?![0-9])/.exec(x)).find(Boolean);
-  if (!ano) return { nome: s.nome };
+  // O "!" do começo (pasta de seleção ou de envio, que o "!" põe no topo do
+  // Drive) também sai sem ano no caminho: no capítulo "PiauiFut 2026", a
+  // subpasta "!Dia 1" virava o chip "!Dia 1" (03/12/2026).
+  if (!ano) return { nome: String(s.nome || '').replace(/^!+\s*/, '') || s.nome };
   return { nome: partes.length > 1 ? partes.map(x => x.replace(/^!+\s*/, '')).join(' · ') : s.nome, ano: ano[0] };
 }
 

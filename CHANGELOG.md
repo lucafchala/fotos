@@ -28,6 +28,12 @@ divergirem, e se o README ficar para trás.
   interrogação num círculo, com o título "Dúvida ou problema? Fale com a
   gente". O destino (/suporte) não muda. No álbum do Santa o botão continua
   no rodapé, como antes.
+- **Chip de seção sem o "!".** No capítulo "PiauiFut 2026", a subpasta
+  "!Dia 1" aparecia como "!Dia 1". O "!" (que põe a pasta no topo do Drive)
+  já saía quando o caminho tinha o ano; agora sai sempre.
+- **Janela do rosto, modo "Sair da busca":** some a frase "Você pode sair da
+  busca quando quiser, pelo link abaixo", porque ali o link de baixo é
+  "Quero achar minhas fotos".
 
 ## [6.1.7] — ainda não publicada
 
