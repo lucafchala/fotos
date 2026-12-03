@@ -5793,7 +5793,11 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
   const idsDaPagina = [];
   if (listagem) for (const sec of listagem.secoes) for (const f of sec.fotos) idsDaPagina.push(f[0]);
   const assina = await assinadorDeFotos(signingSecret(env), slug, idsDaPagina);
+  // A faixa do álbum em destaque (v6.1.10), com a contagem quando ele ainda
+  // não chegou: em toda galeria, menos na do próprio álbum.
+  const destaqueDaFaixa = ((d) => (d && d.slug !== event.slug ? d : null))(albumEmDestaque(await getEvents(env)));
   const pagina = galeriaHTML({
+    destaque: destaqueDaFaixa,
     event, listagem, erro, nonce, dono: !!dono, indexavel, redes, avisoRedes, formToken, listagemBruta, assina,
     capituloNome: capitulo ? capitulo.nome : '', host: new URL(request.url).hostname, fotoDoLink: url.searchParams.get('foto') || '',
     ...(dono && dataDoEvento ? { dataDoEvento } : {}),

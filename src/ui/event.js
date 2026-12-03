@@ -1,5 +1,5 @@
 import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, sizedDriveThumb, driveSrcset, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
-import { faixaDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
+import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY } from '../config.js';
 import { pastaDoDrive } from '../drive.js';
@@ -2215,6 +2215,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     })();
 
   </script>
+  ${contagemDestaqueHTML(destaque, nonce)}
   ${analyticsBeaconHTML(analyticsToken, nonce)}
 </body>
 </html>`;

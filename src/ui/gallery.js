@@ -1,4 +1,4 @@
-import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
+import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { escape, PERSON_LD, formatDateCurta, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
@@ -42,7 +42,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   // on e.visible and 500 the whole homepage instead of just skipping it.
   const safe = Array.isArray(events) ? events.filter(e => e && typeof e === 'object') : [];
   const visible = sortEvents(safe.filter(e => albumListado(e)));
-  // Destaque máximo (v3.3): só álbum lançado e marcado (src/ui/destaque.js).
+  // Destaque máximo (v3.3): álbum marcado, lançado ou em contagem (src/ui/destaque.js).
   const destaque = albumEmDestaque(safe);
   /** @type {import('../utils.js').Evento[]} */
   const pinned = [];
@@ -438,6 +438,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   </footer>
 
   ${popupDestaqueHTML(destaque, nonce)}
+  ${contagemDestaqueHTML(destaque, nonce)}
   <aside class="cookie-notice" id="cookie-notice" aria-label="Aviso de cookies">
     <span>Usamos cookies essenciais e medição anônima de acesso. <a href="/privacidade">Saiba mais</a>.</span>
     <button id="cookie-ok" type="button">Entendi</button>

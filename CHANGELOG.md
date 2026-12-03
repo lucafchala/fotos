@@ -21,6 +21,19 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.10] — ainda não publicada
+
+- **O álbum da turma revelado antes do lançamento, com o relógio.** Com
+  "Destaque máximo no site" e "Mostrar contagem" ligados, o entrenos2026 passa
+  a aparecer já agora: a faixa no topo de todas as páginas (home, páginas dos
+  projetos e galerias dos outros álbuns) diz "Entre Nós · faltam N dias,
+  HHh MMmin SSs" e o botão "Abrir o site" leva ao entrenos2026.com. Na home, o
+  cartão grande mostra o relógio (dias, horas, minutos, segundos). O relógio
+  anda sozinho, sem recarregar; na hora do lançamento a faixa vira "o álbum
+  está no ar" e o botão "Ver o álbum". O script que os outros sites usam
+  (/destaque.js) faz o mesmo. O popup da primeira visita espera o lançamento.
+  Nada muda no álbum em si: a galeria continua fechada até 09/12 às 16h.
+
 ## [6.1.9] — ainda não publicada
 
 - **O autoteste do site para de acusar o IndexNow por excesso de pedidos.**
