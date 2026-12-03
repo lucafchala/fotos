@@ -2373,6 +2373,39 @@ await cenario('Chips do servidor: galeria simples', async () => {
   await ctx.close();
 });
 
+// ---- 6j. Faixa do álbum em contagem (6.1.10) ---------------------------------
+// Antes do lançamento, a galeria de OUTRO álbum mostra a faixa do álbum em
+// destaque com o relógio. Confere que o relógio anda, que a faixa fica acima
+// do cabeçalho fixo (e sai ao rolar) e que nada vaza para os lados.
+{
+  const DESTAQUE = /** @type {any} */ ({ id: '9', slug: 'entrenos2026', title: 'Entre Nós', accessType: 'public', destaqueMaximo: true,
+    comingSoon: true, visible: false, lancarContagem: true, lancarEm: new Date(Date.now() + 2 * 86400_000 + 3_723_000).toISOString() });
+  const pag = await paginaAssinada({ event: EVENTO, listagem: LISTAGEM, erro: null, nonce: NONCE, redes: REDES, destaque: DESTAQUE });
+  for (const [nome, viewport, toque] of /** @type {const} */ ([['celular 390', { width: 390, height: 844 }, true], ['desktop 1440', { width: 1440, height: 900 }, false]])) {
+    await cenario(`Faixa em contagem ${nome}`, async () => {
+      const { ctx, page } = await abre({ pagina: pag, viewport, toque, dpr: 2 });
+      await espera(page, 600);
+      const t1 = await page.locator('.dq-f-quando').innerText();
+      await espera(page, 1300);
+      const t2 = await page.locator('.dq-f-quando').innerText();
+      registra(/^faltam 2 dias, \d\dh \d\dmin \d\ds$/.test(t2) && t1 !== t2, `Faixa em contagem ${nome}: o relógio anda sozinho`, [t1, t2]);
+      const m = await page.evaluate(() => {
+        const f = /** @type {HTMLElement} */ (document.querySelector('.dq-faixa')).getBoundingClientRect();
+        const h = /** @type {HTMLElement} */ (document.querySelector('.g-top')).getBoundingClientRect();
+        return { fTopo: f.top, fBase: f.bottom, hTopo: h.top, larg: document.documentElement.scrollWidth, href: document.querySelector('.dq-faixa')?.getAttribute('href') };
+      });
+      registra(m.fTopo === 0 && m.hTopo >= m.fBase - 1 && m.larg <= viewport.width && m.href === 'https://entrenos2026.com/',
+        `Faixa em contagem ${nome}: no topo, acima do cabeçalho, sem vazar, levando ao domínio do álbum`, m);
+      if (PRINTS) await page.screenshot({ path: join(PRINTS, `faixa-contagem-${nome.replace(/\W+/g, '-')}.png`) });
+      await page.evaluate(() => window.scrollTo(0, 600));
+      await espera(page, 300);
+      const topo = await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.g-top')).getBoundingClientRect().top);
+      registra(topo === 0, `Faixa em contagem ${nome}: ao rolar, o cabeçalho gruda no topo e a faixa sai`, topo);
+      await ctx.close();
+    });
+  }
+}
+
 // ---- 7. Página de erro (chave ausente) ------------------------------------
 await cenario('Página de erro', async () => {
   const { ctx, page, estado } = await abre({ pagina: PAGINA_ERRO });

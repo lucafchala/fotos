@@ -37,6 +37,7 @@ import { urlLh3, descreveRenovacao } from '../drive.js';
 import { urlFoto } from '../foto-rota.js';
 import { nomesDaListagem } from '../nomes.js';
 import { rotuloDoPeriodo } from './album.js';
+import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 
 // Álbum com domínio próprio (Entre Nós): a página do evento usa a paleta da
@@ -188,6 +189,7 @@ function assinaturasDaSecao(fotos, assina) {
  *   assina?: (id: string) => string,
  *   fotoDoLink?: string,
  *   dataDoEvento?: { atual: string, auto: string } | null,
+ *   destaque?: import('../utils.js').Evento | null,
  * }} p
  */
 // `indexavel` (padrão false, o lado seguro): a página pode ir para o Google —
@@ -209,7 +211,7 @@ function assinaturasDaSecao(fotos, assina) {
 // `redes` (id da foto da galeria → arquivo da pasta do Instagram, ver casaRedes
 // em drive.js): as fotos que têm "para redes". Só tamanho e nome vão para a
 // página — o id do arquivo do Instagram nunca sai do servidor.
-export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas = [], pendentes = [], formToken = '', indexavel = false, redes = new Map(), avisoRedes = null, listagemBruta = null, capituloNome = '', capitulo = null, host = '', assina = () => '', fotoDoLink = '', dataDoEvento = null }) {
+export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas = [], pendentes = [], formToken = '', indexavel = false, redes = new Map(), avisoRedes = null, listagemBruta = null, capituloNome = '', capitulo = null, host = '', assina = () => '', fotoDoLink = '', dataDoEvento = null, destaque = null }) {
   const titulo = String(event.title || event.slug || '');
   const slug = String(event.slug || '');
   const drive = safeUrl(event.driveUrl);
@@ -792,8 +794,10 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     }
   </style>
   ${navegacaoFluidaHTML(nonce)}
+  ${destaque ? `<style nonce="${nonce}">${DESTAQUE_CSS}</style>` : ''}
 </head>
 <body>
+  ${faixaDestaqueHTML(destaque)}
   ${dono ? `<div class="g-dono">
     <b>Painel</b>
     <span>Só você (logado) vê esta faixa.</span>
@@ -882,6 +886,7 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
     </div>
   </dialog>` : ''}
   <div class="g-aviso-flut" id="g-aviso-flut" role="status" aria-live="polite"></div>
+  ${contagemDestaqueHTML(destaque, nonce)}
   ${dados ? `<script type="application/json" id="g-dados" nonce="${nonce}">${jsonParaScript(dados)}</script>
   <script src="${GALERIA_JS.path}" nonce="${nonce}" defer></script>
   ${navegadorEmbutidoHTML(nonce)}` : ''}
