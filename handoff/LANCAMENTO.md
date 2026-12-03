@@ -1,44 +1,56 @@
-# Roteiro do lançamento do Entre Nós (preparado em 17/11/2026)
+# Roteiro do lançamento do Entre Nós (atualizado em 03/12/2026)
 
-O gatilho é o dono dizer **"pode lançar"**. Antes disso, nada aqui é executado.
+**O álbum lança sozinho em 09/12/2026 às 16h** (Brasília). A data está no
+painel ("Lançamento marcado", `lancarEm`) e o cron de 5 em 5 min tira o álbum
+do "Em breve", deixa visível e fixa. Ninguém precisa clicar em "Lançar agora".
+NÃO mexa em `lancarEm` nem em "Mostrar contagem". Tudo pronto até 08/12.
 
-## Já preparado (17/11)
+## Decisões em vigor
 
-- **status#67** (lucafchala/status.lucafchala.com): monitora entrenos2026.com.
-  - Continua em **rascunho**.
-  - A base era `aviso-lancamento`, que já tinha entrado na main pelo #66. Passou para `main`.
-  - A main foi mesclada no branch (commit c3e5157, sem force push). O único conflito era o teste de custo: agora são 42 subrequests na primeira varredura e 25 nas seguintes.
-  - CI verde, MERGEABLE/CLEAN, 197 testes passando.
-- **O lançamento em si já está no código** (3.5.0): no painel, menu ⋯ do projeto, "Lançar agora…", digitar LANÇAR. Num passo só, o projeto sai do "Em breve", fica visível e fixado.
-- **Mensagem da turma atualizada**, logo abaixo. A de 06/11 tinha o caminho antigo do Drive.
-- Os avisos nos outros sites (lucafchala.com#44, dash#37, paste#16, url#16) já entraram. Eles só aparecem quando o álbum é lançado. Do lançamento, falta só o status#67.
+- **Busca pelo rosto LIGADA desde o primeiro dia** (decisão do dono em
+  29/11). Não desmarque. O aviso da turma já foi mandado em 14/11.
+- **Envio pelo site continua desligado** (#320, adiado pelo dono). A
+  mensagem da turma abaixo usa o caminho do Drive.
+- **Revelação antes do lançamento (6.1.10):** com "Destaque máximo no site"
+  e "Mostrar contagem" ligados, a faixa azul com o relógio já aparece em
+  todas as páginas do fotos.lucafchala.com e nos outros sites
+  (/destaque.js), levando ao entrenos2026.com (a página "Em breve" com a
+  contagem). Na hora, a faixa vira "o álbum está no ar" sozinha. O popup só
+  aparece depois do lançamento.
+- **IndexNow (6.1.9):** o 429 do Bing deixou de ser problema no healthz.
+  Depois desse deploy, `selftest.problems` deve ficar vazio.
+- O dono **não tem iPhone**: o iOS foi conferido por simulação; se quiser
+  o teste real, alguém da turma.
 
-## Precisa estar resolvido ANTES do "pode lançar"
+## Antes de 08/12
 
-| Item | Situação em 17/11 | Quem |
+| Item | Situação em 03/12 | Quem |
 | --- | --- | --- |
-| Merges desbloqueados e no ar | Bloqueados pela picomatch (GHSA-fc5q-39xc-vjpf). Falta o "exceção" do dono | dono diz; sessão faz |
-| Ensaio de carga passou | Não rodou. Está no Cowork, BLOCO C | Cowork |
-| Busca pelo rosto | A turma já foi avisada (14/11, docs/ALBUM.md). Faltam a concordância formal da escola (RIPD) e a decisão da base legal do índice de rostos (achado S2). Sem as duas, a busca fica DESLIGADA no lançamento | dono |
-| Envio pelo site | **Desligado em produção** (`config.envio: false` no healthz, sem os `GOOGLE_OAUTH_*`). A mensagem abaixo usa o caminho do Drive | dono decide |
-| Alertas da AWS | Cowork, BLOCO B2 | Cowork |
-| Teste do dono na prévia | Pendente | dono |
-| Workers Paid | O dono já paga | ok |
+| #403 (6.1.9, IndexNow) e #404 (6.1.10, revelação) no ar | Rascunhos; #404 empilhado no #403 (rodada N) | Cowork faz o merge |
+| "Destaque máximo no site" ligado no entrenos2026 | Conferir em /api/destaque: `ativo: true` com `ate` | Cowork |
+| Ensaio de carga com o cache aquecido | Na 1ª rodada, a taxa 2 com o cache frio ficou vermelha; a 17 ficou no limite das miniaturas (#378) | Cowork |
+| Indexador de rostos rodando no agendamento | Sem execução agendada desde 02/12 16:16 UTC; acompanhar o rosto.yml | sessão |
+| status#67 (monitor do entrenos2026.com) | Rascunho, MERGEABLE; entra depois do lançamento | sessão |
+| Workers Paid, R2 (87 GB de 200), pré-cópia dos originais | Ok | ok |
 
-## No dia, na ordem
+## No dia 09/12, na ordem
 
-1. **Sessão Claude, antes de lançar:**
-   - healthz de produção pelo workers.dev: `ok`, versão esperada, `selftest.problems` vazio;
-   - último deploy da main verde.
-2. **Cowork, no painel de PRODUÇÃO:**
-   - se o dono ainda não liberou a busca pelo rosto (escola e base legal): editar entrenos2026, desmarcar "Busca pelo rosto" e salvar;
-   - menu ⋯ → "Lançar agora…" → LANÇAR.
-3. **Cowork, numa janela anônima:**
+1. **Sessão Claude, até 15h30:**
+   - healthz de produção: `ok`, versão esperada, `selftest.problems` vazio;
+   - último deploy da main verde;
+   - /api/destaque com `ativo: true` e `ate` = 09/12 19:00 UTC.
+2. **16h:** o álbum lança sozinho. Ninguém clica em nada. Até 16h05 o cron
+   passa; a faixa já terá virado "o álbum está no ar" no navegador de
+   quem estiver com a página aberta.
+3. **Cowork, numa janela anônima, depois das 16h05:**
    - entrenos2026.com abre a galeria;
-   - fotos.lucafchala.com mostra a faixa azul, o cartão grande e o popup "Entre Nós";
+   - fotos.lucafchala.com mostra a faixa azul, o cartão grande e o popup
+     "Entre Nós" (sem relógio);
    - fotos.lucafchala.com/dia-do-gala mostra a faixa.
-4. **Cowork:** teste do pedido de remoção numa foto do próprio dono, com o e-mail do dono e o motivo "Outro". A foto continua na galeria. No painel, em Pedidos, "Manter na galeria". Chega o e-mail da resposta.
-5. **Sessão Claude, status#67** (autorizado pelo "pode lançar"):
+4. **Cowork:** teste do pedido de remoção numa foto do próprio dono, com o
+   e-mail do dono e o motivo "Outro". A foto continua na galeria. No painel,
+   em Pedidos, "Manter na galeria". Chega o e-mail da resposta.
+5. **Sessão Claude, status#67** (autorizado pelo lançamento):
    - `gh pr ready 67 -R lucafchala/status.lucafchala.com`;
    - conferir os checks;
    - merge com merge commit;
@@ -46,29 +58,25 @@ O gatilho é o dono dizer **"pode lançar"**. Antes disso, nada aqui é executad
 6. **Sessão Claude:** conferir a faixa nos outros sites e o smoke da produção.
 7. **Dono:** mandar a mensagem da turma.
 
-## Prompt do Cowork para o dia (colar só depois do "pode lançar")
+## Prompt do Cowork para o dia (colar em 09/12, depois das 16h05)
 
 ```text
-Cowork: LANÇAMENTO do álbum Entre Nós. O dono disse "pode lançar".
-REGRAS: não digite senhas; não apague nada; não mexa em outro projeto do painel.
-1. Pergunte ao dono se a busca pelo rosto está liberada (concordância da escola
-   e base legal decididas). Se NÃO:
-   no painel de produção (fotos.lucafchala.com/dashboard), edite o projeto
-   entrenos2026, desmarque "Busca pelo rosto" e salve.
-2. Na lista do painel, menu ⋯ do projeto entrenos2026 → "Lançar agora…",
-   digite LANÇAR e confirme. (Se o dono marcou "Lançamento marcado", não
-   precisa: na hora ele lança sozinho; só confira.)
-3. Numa janela anônima, confira e mande prints (celular e computador):
-   - https://entrenos2026.com abre direto a galeria do álbum;
-   - https://fotos.lucafchala.com mostra a faixa azul no topo, o cartão grande
-     do álbum e o popup "Entre Nós" na primeira visita;
+Cowork: LANÇAMENTO do álbum Entre Nós. Ele lançou sozinho às 16h.
+REGRAS: não digite senhas; não apague nada; não mexa em outro projeto do painel;
+NÃO desmarque "Busca pelo rosto"; não clique em "Lançar agora".
+1. Numa janela anônima, confira e mande prints (celular e computador):
+   - https://entrenos2026.com abre direto a galeria do álbum (e não a contagem).
+     Se ainda mostrar a contagem às 16h10: PARE e me avise;
+   - https://fotos.lucafchala.com mostra a faixa azul no topo ("o álbum está
+     no ar", sem relógio), o cartão grande do álbum e o popup "Entre Nós" na
+     primeira visita;
    - https://fotos.lucafchala.com/dia-do-gala mostra a faixa no topo.
-4. Pedido de remoção: numa janela anônima, abra uma foto da pasta do dono
+2. Pedido de remoção: numa janela anônima, abra uma foto da pasta do dono
    (chala) pelo https://entrenos2026.com, toque "Pedir remoção", use o e-mail
    do dono e o motivo "Outro", envie. A tela diz que vai para análise e a foto
    CONTINUA na galeria. No painel, em Pedidos, toque "Manter na galeria" e
    confirme que o e-mail da resposta chegou.
-5. Avise o dono: "lançado". Ele avisa a sessão do Claude, que mergeia o
+3. Avise o dono: "lançado". Ele avisa a sessão do Claude, que mergeia o
    monitoramento do status e confere os outros sites.
 RELATÓRIO: cada passo com "feito" ou "parou: <motivo>".
 ```
@@ -101,7 +109,7 @@ As fotos entram no site em até 1 hora, com crédito da turma ✨
 No site, toca em *Mandar suas fotos*, escolhe as fotos do celular, confere o evento de cada uma e envia. Não precisa de conta Google. Pode mandar HEIC, vídeo e print.
 ```
 
-## Aviso da busca pelo rosto (JÁ mandado em 14/11; texto guardado só como referência, com o nome atual do botão)
+## Aviso da busca pelo rosto (JÁ mandado em 14/11; só referência)
 
 ```text
 🔎 *Novidade no entrenos2026.com: achar as suas fotos pelo rosto*
