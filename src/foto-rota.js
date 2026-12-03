@@ -46,7 +46,29 @@ export const FOTO_LARGURAS = [160, 200, 240, 300, 320, 360, 400, 480, 500, 600, 
  */
 export const FOTO_CACHE_S = 4 * 3600;
 
-const ROTA = /^\/f\/([A-Za-z0-9_-]{10,200})\/([0-9]{1,5})(j?)$/;
+const ROTA = /^\/f\/([A-Za-z0-9_-]{10,200})\/([0-9]{1,5})(j?)(c?)$/;
+
+/**
+ * A capa dos vídeos (v6.1.7, pedido do dono em 02/12/2026: "pega um frame
+ * bom"). A miniatura que o Drive dá é o primeiro quadro, e muito vídeo começa
+ * preto. O workflow video-leve escolhe um quadro bom e grava em
+ * `v/<id>/capa/<largura>.<webp|jpg>`, nestas larguras (a maior por último:
+ * ela existir quer dizer que o conjunto está completo). A página pede a
+ * miniatura de vídeo com o sufixo `c` (`/f/<id>/<w>c`); sem a capa no R2, sai
+ * a de sempre. `v/` não entra na varredura do R2 e sai com o vídeo
+ * (apagaCopiasDaFoto).
+ */
+export const CAPA_LARGURAS = [160, 200, 300, 400, 500, 600, 700, 800, 1000, 1280, 1600];
+
+/** @param {string} id @param {number} w @param {boolean} jpeg */
+export function chaveCapa(id, w, jpeg) {
+  return `v/${id}/capa/${w}.${jpeg ? 'jpg' : 'webp'}`;
+}
+
+/** A largura guardada da capa para um pedido: a próxima acima, ou a maior. @param {number} w */
+export function larguraDaCapa(w) {
+  return CAPA_LARGURAS.find(x => x >= w) || CAPA_LARGURAS[CAPA_LARGURAS.length - 1];
+}
 
 const SLUG_DA_CHAVE = /^[a-z0-9][a-z0-9-]{0,99}$/;
 
@@ -162,14 +184,14 @@ export function larguraServida(w) {
 
 /**
  * @param {string} path
- * @returns {{ id: string, w: number, jpeg: boolean } | null}
+ * @returns {{ id: string, w: number, jpeg: boolean, capa: boolean } | null}
  */
 export function lerRotaFoto(path) {
   const m = ROTA.exec(path);
   if (!m || !idDriveValido(m[1])) return null;
   const pedida = Number(m[2]);
   if (!(pedida >= 1)) return null;
-  return { id: m[1], w: larguraServida(pedida), jpeg: m[3] === 'j' };
+  return { id: m[1], w: larguraServida(pedida), jpeg: m[3] === 'j', capa: m[4] === 'c' };
 }
 
 /**
@@ -192,7 +214,7 @@ function cabecalhos(tipo, origem = '', privado = undefined) {
  * @param {Request} request
  * @param {{ FOTOS_R2?: any }} env
  * @param {{ waitUntil(p: Promise<any>): void }} ctx
- * @param {{ id: string, w: number, jpeg: boolean }} alvo
+ * @param {{ id: string, w: number, jpeg: boolean, capa?: boolean }} alvo
  * @param {{ fetch?: typeof fetch, cache?: any, privado?: 'navegador' | 'nunca' }} [deps]
  *   `fetch` e `cache`: para os testes. `privado`: quem chama já conferiu o
  *   acesso (handleFoto) e esta resposta não é do público:
@@ -211,6 +233,30 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
   // A chave do cache é a da largura servida: /f/X/350 e /f/X/360 viram uma só
   // (e o `k` não entra: a conferência já foi feita, o arquivo é o mesmo).
   const u = new URL(request.url);
+  // A capa do vídeo, quando o workflow já a gravou (CAPA_LARGURAS). Sem ela,
+  // segue o caminho de sempre (o primeiro quadro, pelo Google).
+  if (alvo.capa && env.FOTOS_R2) {
+    const cw = larguraDaCapa(alvo.w);
+    const chaveC = new Request(`${u.origin}/f/${alvo.id}/${cw}${alvo.jpeg ? 'j' : ''}c`, { method: 'GET' });
+    const tipoC = alvo.jpeg ? 'image/jpeg' : 'image/webp';
+    if (cache) {
+      const guardada = await cache.match(chaveC).catch(() => null);
+      if (guardada) return new Response(guardada.body, { headers: cabecalhos(tipoC, 'cache', privado) });
+    }
+    try {
+      const obj = await env.FOTOS_R2.get(chaveCapa(alvo.id, cw, alvo.jpeg));
+      if (obj) {
+        if (cache && guarda) {
+          const [paraQuemPediu, paraOCache] = obj.body.tee();
+          ctx.waitUntil(cache.put(chaveC, new Response(paraOCache, { headers: cabecalhos(tipoC, 'capa') })).catch(() => {}));
+          return new Response(paraQuemPediu, { headers: cabecalhos(tipoC, 'capa', privado) });
+        }
+        return new Response(obj.body, { headers: cabecalhos(tipoC, 'capa', privado) });
+      }
+    } catch (e) {
+      console.error('foto: capa do vídeo no R2 falhou, vai ao primeiro quadro', e);
+    }
+  }
   const chave = new Request(`${u.origin}/f/${alvo.id}/${alvo.w}${alvo.jpeg ? 'j' : ''}`, { method: 'GET' });
   if (cache) {
     const guardada = await cache.match(chave).catch(() => null);

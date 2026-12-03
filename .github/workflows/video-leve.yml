@@ -6,7 +6,8 @@ name: video-leve
 # pelo próprio site, gera 1080p e 720p com o ffmpeg e grava no R2 pelo
 # /api/video-leve, com o mesmo ROSTO_INDEXADOR_TOKEN do indexador. O
 # repositório é público: os minutos do Actions não custam. Pode rodar de novo
-# quantas vezes quiser: pula o que já está pronto.
+# quantas vezes quiser: pula o que já está pronto. Desde a v6.1.7 grava também
+# a capa de cada vídeo (um quadro bom, não o primeiro; ver o script).
 #
 # OS LOGS DESTE WORKFLOW SÃO PÚBLICOS. O script só imprime contagens: nunca o
 # nome de um álbum ou de um capítulo, o ID de um vídeo nem a mensagem crua de um
@@ -47,6 +48,20 @@ jobs:
             process.exit(r.status ?? 1);
           "
           for f in /tmp/ensaio-1080.mp4 /tmp/ensaio-720.mp4; do ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$f"; done
+          # A capa (v6.1.7): mede um quadro, tira o escolhido e gera uma largura
+          # em JPEG e WebP. O libwebp do ffmpeg do Ubuntu falha aqui, se faltar.
+          node --input-type=module -e "
+            import { argsDaMedida, lerMedida, notaDoQuadro, argsDoQuadro, argsDaLargura } from './scripts/video-leve.mjs';
+            import { spawnSync } from 'node:child_process';
+            const m = spawnSync('ffmpeg', argsDaMedida('/tmp/ensaio.mp4', 1), { encoding: 'utf8' });
+            const nota = notaDoQuadro(lerMedida(m.stdout || ''));
+            if (!(nota > 0)) { console.log('medida do quadro falhou'); process.exit(1); }
+            for (const a of [argsDoQuadro('/tmp/ensaio.mp4', 1, '/tmp/quadro.png'), argsDaLargura('/tmp/quadro.png', 400, 'jpg', '/tmp/capa.jpg'), argsDaLargura('/tmp/quadro.png', 400, 'webp', '/tmp/capa.webp')]) {
+              const r = spawnSync('ffmpeg', a, { stdio: 'inherit' });
+              if (r.status !== 0) process.exit(r.status ?? 1);
+            }
+          "
+          for f in /tmp/capa.jpg /tmp/capa.webp; do ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width -of csv=p=0 "$f"; done
       - name: Converte
         env:
           ROSTO_INDEXADOR_TOKEN: ${{ secrets.ROSTO_INDEXADOR_TOKEN }}

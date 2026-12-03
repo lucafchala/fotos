@@ -1258,7 +1258,12 @@ const SCRIPT = `
       K[f[0]] = D.slug + (a ? '.' + a : '');
     });
   });
-  const lh3 = function (id, w) { return '/f/' + id + '/' + Math.round(w) + (rw ? '' : 'j') + '?k=' + (K[id] || D.slug); };
+  // A capa dos vídeos (v6.1.7): o vídeo pede a miniatura com o sufixo "c", e
+  // o servidor manda o quadro bom que o workflow escolheu (ou, sem ele ainda,
+  // o primeiro quadro, como antes). Vídeo = o número na posição 9.
+  const VID = {};
+  D.secoes.forEach(function (s) { s.fotos.forEach(function (f) { if (typeof f[9] === 'number') VID[f[0]] = 1; }); });
+  const lh3 = function (id, w) { return '/f/' + id + '/' + Math.round(w) + (rw ? '' : 'j') + (VID[id] ? 'c' : '') + '?k=' + (K[id] || D.slug); };
   // Link curto da foto (v3.8.3): #foto= com os 10 primeiros caracteres do ID
   // (o ID inteiro só se dois começarem igual). O link antigo, com o ID
   // inteiro, continua abrindo.

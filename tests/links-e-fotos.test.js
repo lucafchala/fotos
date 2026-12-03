@@ -9,7 +9,7 @@ import { limpaMemoDoR2 } from '../src/r2-limite.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { rotaDoDominioDeAlbum } from '../src/index.js';
 import { baseDaGaleria, enderecoDoEvento } from '../src/utils.js';
-import { lerRotaFoto, respondeFoto, larguraServida, urlFoto } from '../src/foto-rota.js';
+import { lerRotaFoto, respondeFoto, larguraServida, urlFoto, larguraDaCapa } from '../src/foto-rota.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 
 const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345';
@@ -55,9 +55,12 @@ describe('links curtos no domínio do álbum', () => {
 
 describe('fotos pelo próprio site (/f/)', () => {
   it('lê a rota, arredonda a largura para a lista e recusa o resto', () => {
-    expect(lerRotaFoto(`/f/${ID}/350`)).toEqual({ id: ID, w: 360, jpeg: false });
-    expect(lerRotaFoto(`/f/${ID}/400j`)).toEqual({ id: ID, w: 400, jpeg: true });
-    expect(lerRotaFoto(`/f/${ID}/99999`)).toEqual({ id: ID, w: 6400, jpeg: false });
+    expect(lerRotaFoto(`/f/${ID}/350`)).toEqual({ id: ID, w: 360, jpeg: false, capa: false });
+    expect(lerRotaFoto(`/f/${ID}/400j`)).toEqual({ id: ID, w: 400, jpeg: true, capa: false });
+    expect(lerRotaFoto(`/f/${ID}/400c`)).toEqual({ id: ID, w: 400, jpeg: false, capa: true });
+    expect(lerRotaFoto(`/f/${ID}/400jc`)).toEqual({ id: ID, w: 400, jpeg: true, capa: true });
+    expect(lerRotaFoto(`/f/${ID}/400cj`)).toBeNull();
+    expect(lerRotaFoto(`/f/${ID}/99999`)).toEqual({ id: ID, w: 6400, jpeg: false, capa: false });
     expect(lerRotaFoto('/f/curto/400')).toBeNull();
     expect(lerRotaFoto(`/f/${ID}/abc`)).toBeNull();
     expect(lerRotaFoto(`/f/${ID}/0`)).toBeNull();
@@ -105,6 +108,46 @@ describe('fotos pelo próprio site (/f/)', () => {
     expect(await r.text()).toBe('DO-R2');
     expect(r.headers.get('X-Foto-Origem')).toBe('r2');
     expect(c.f).not.toHaveBeenCalled();
+  });
+
+  // v6.1.7: a capa do vídeo (um quadro bom, gravado pelo workflow video-leve).
+  it('capa do vídeo: sai do R2 na largura guardada mais próxima, e vai para o cache com chave própria', async () => {
+    const c = cenario({});
+    const r2 = { get: vi.fn(async (/** @type {string} */ k) => (k === `v/${ID}/capa/400.webp` ? { body: new Response('CAPA').body } : null)) };
+    const alvo = /** @type {any} */ (lerRotaFoto(`/f/${ID}/350c`));
+    const r = await respondeFoto(pede(`/f/${ID}/350c`), { FOTOS_R2: r2 }, c.ctx, alvo, { fetch: /** @type {any} */ (c.f), cache: c.cache });
+    expect(await r.text()).toBe('CAPA');
+    expect(r.headers.get('X-Foto-Origem')).toBe('capa');
+    expect(r.headers.get('Cache-Control')).toBe('public, max-age=14400');
+    expect(c.f).not.toHaveBeenCalled();
+    await Promise.all(c.pendentes);
+    expect([...c.guardadas.keys()]).toEqual([`https://entrenos2026.com/f/${ID}/400c`]);
+    // Pedido maior que a maior capa: a de 1600; JPEG, o .jpg.
+    const r2b = { get: vi.fn(async () => null) };
+    await respondeFoto(pede(`/f/${ID}/3200jc`), { FOTOS_R2: r2b }, c.ctx, /** @type {any} */ (lerRotaFoto(`/f/${ID}/3200jc`)), { fetch: /** @type {any} */ (c.f), cache: null });
+    expect(r2b.get.mock.calls[0][0]).toBe(`v/${ID}/capa/1600.jpg`);
+    expect(larguraDaCapa(1)).toBe(160);
+    expect(larguraDaCapa(1601)).toBe(1600);
+  });
+
+  it('vídeo sem capa ainda: sai o primeiro quadro, como antes (R2 w/ ou Google)', async () => {
+    const c = cenario({ google: new Response('PRIMEIRO', { headers: { 'Content-Type': 'image/webp' } }) });
+    const r2 = { get: vi.fn(async () => null), put: vi.fn(async () => ({})) };
+    const alvo = /** @type {any} */ (lerRotaFoto(`/f/${ID}/480c`));
+    const r = await respondeFoto(pede(`/f/${ID}/480c`), { FOTOS_R2: r2, FOTOS: { get: async () => null } }, c.ctx, alvo, { fetch: /** @type {any} */ (c.f), cache: c.cache });
+    expect(await r.text()).toBe('PRIMEIRO');
+    expect(r2.get.mock.calls.map(a => a[0])).toEqual([`v/${ID}/capa/500.webp`, `w/${ID}/480.webp`]);
+    expect(c.f).toHaveBeenCalledWith(`https://lh3.googleusercontent.com/d/${ID}=w480-rw`, expect.anything());
+  });
+
+  it('capa de vídeo OCULTO (dono vê): não vai para o cache', async () => {
+    const c = cenario({});
+    const r2 = { get: vi.fn(async () => ({ body: new Response('CAPA').body })) };
+    const r = await respondeFoto(pede(`/f/${ID}/400c`), { FOTOS_R2: r2 }, c.ctx, /** @type {any} */ (lerRotaFoto(`/f/${ID}/400c`)), { fetch: /** @type {any} */ (c.f), cache: c.cache, privado: 'nunca' });
+    expect(await r.text()).toBe('CAPA');
+    expect(r.headers.get('Cache-Control')).toBe('private, no-store');
+    await Promise.all(c.pendentes);
+    expect(c.guardadas.size).toBe(0);
   });
 
   it('foto que o Google não entrega: 404 sem cache; página de erro de lá não passa', async () => {
