@@ -627,6 +627,22 @@ await cenario('Rede muito ruim: medida', async () => {
   await ctx.close();
 });
 
+// 6.1.8: o botão do suporte no topo é um ponto de interrogação, não um inseto.
+for (const escuro of [false, true]) await cenario(`Ícone de dúvida no topo (${escuro ? 'escuro' : 'claro'})`, async () => {
+  const { ctx, page } = await abre({ viewport: { width: 1280, height: 800 }, dpr: 2, escuro });
+  await espera(page, 600);
+  const b = await page.evaluate(() => {
+    const a = document.querySelector('a.g-ajuda');
+    if (!a) return null;
+    const r = a.getBoundingClientRect();
+    return { href: a.getAttribute('href'), rotulo: a.getAttribute('aria-label'), circulo: !!a.querySelector('svg circle'), w: r.width, h: r.height, x: r.x, y: r.y + window.scrollY, bug: !!document.querySelector('.g-bug') };
+  });
+  registra(!!b && b.href === '/suporte' && b.circulo && !b.bug && b.w >= 44 && b.h >= 40 && /dúvida/i.test(b.rotulo || ''),
+    `O botão do suporte no topo tem o ícone de dúvida, leva a /suporte e tem alvo de toque bom (${escuro ? 'escuro' : 'claro'})`, b);
+  if (PRINTS && b) await page.screenshot({ path: join(PRINTS, `icone-ajuda-${escuro ? 'escuro' : 'claro'}.png`), fullPage: true, clip: { x: Math.max(0, b.x - 420), y: Math.max(0, b.y - 40), width: 500, height: b.h + 80 } });
+  await ctx.close();
+});
+
 await cenario('Tema escuro', async () => {
   const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, escuro: true });
   await espera(page, 900);
