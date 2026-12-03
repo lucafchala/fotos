@@ -94,7 +94,12 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
     .error-msg{background:var(--err-bg);border:1px solid var(--err-border);color:var(--err-text);padding:.75rem 1rem;border-radius:8px;font-size:.82rem}
     .adblock-warn{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text);padding:.75rem 1rem;border-radius:8px;font-size:.8rem;line-height:1.55}
     .adblock-warn strong{color:var(--warn-text-strong)}
-    .adblock-warn button{background:none;border:none;color:var(--warn-text-strong);text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+    .adblock-warn button{background:none;border:none;color:var(--warn-text-strong);text-decoration:underline;cursor:pointer;font:inherit;padding:.3rem 0;margin:-.3rem 0}
+    /* 6.1.11 (#383): alvos de toque de pelo menos 24 px no celular. A caixa do
+       aceite cresce para 24 px (e o rótulo inteiro marca), e os links dentro
+       da frase ganham área de toque vertical sem mudar a altura da linha. */
+    .sup-aceite input{width:24px;height:24px;accent-color:var(--text);flex-shrink:0;margin:0}
+    .sup-aceite a{color:var(--text-muted);padding:.3rem 0;margin:-.3rem 0}
     .noscript-banner{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text);padding:.85rem 1rem;border-radius:8px;font-size:.8rem;line-height:1.55;margin-bottom:1.75rem}
     .noscript-banner strong{color:var(--warn-text-strong)}
     footer{text-align:center;padding:2rem 1rem;border-top:1px solid var(--border-hair)}
@@ -157,9 +162,9 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
         <textarea id="message" name="message" placeholder="Descreva sua dúvida ou solicitação…" maxlength="2000" required>${escape(values.message || '')}</textarea>
       </div>
       <div>
-        <label style="display:flex;align-items:flex-start;gap:.5rem;cursor:pointer;font-size:.8rem;color:var(--footer-link);line-height:1.5;font-weight:400;letter-spacing:0">
-          <input type="checkbox" id="support-consent" name="consent" value="1" required style="width:16px;height:16px;accent-color:var(--text);flex-shrink:0;margin-top:1px">
-          <span>Li e concordo com a <a href="/privacidade" target="_blank" rel="noopener" style="color:var(--text-muted)">política de privacidade</a> e os <a href="/termos" target="_blank" rel="noopener" style="color:var(--text-muted)">termos de uso</a>, e autorizo o uso dos meus dados para responder ao contato.</span>
+        <label class="sup-aceite" style="display:flex;align-items:flex-start;gap:.6rem;cursor:pointer;font-size:.8rem;color:var(--footer-link);line-height:1.5;font-weight:400;letter-spacing:0">
+          <input type="checkbox" id="support-consent" name="consent" value="1" required>
+          <span>Li e concordo com a <a href="/privacidade" target="_blank" rel="noopener">política de privacidade</a> e os <a href="/termos" target="_blank" rel="noopener">termos de uso</a>, e autorizo o uso dos meus dados para responder ao contato.</span>
         </label>
       </div>
       <div id="support-adblock" class="adblock-warn" style="display:none;margin-bottom:.5rem">

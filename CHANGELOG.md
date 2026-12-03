@@ -21,6 +21,17 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.11] — ainda não publicada
+
+- **/suporte: alvos de toque maiores no celular (#383).** A caixa "Li e
+  concordo" passa de 16 para 24 px (o rótulo inteiro continua marcando), e os
+  links "política de privacidade" e "termos de uso" dentro da frase ganham
+  área de toque de 25 px sem mudar a altura da linha. O botão "recarregue a
+  página" do aviso de bloqueador também.
+- O 401 do Turnstile no console é o pedido de Private Access Token, que a
+  Cloudflare documenta como esperado; e o erro de CSP com `data:` não
+  aparece na página (0 violações medidas): o CSP fica como está.
+
 ## [6.1.10] — ainda não publicada
 
 - **O álbum da turma revelado antes do lançamento, com o relógio.** Com
