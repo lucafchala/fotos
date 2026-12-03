@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import worker from '../src/index.js';
 import {
-  INDEXNOW_CHAVE, INDEXNOW_CAMINHO, INDEXNOW_ENDPOINT, INDEXNOW_KV,
+  INDEXNOW_CHAVE, INDEXNOW_CAMINHO, INDEXNOW_ENDPOINT, INDEXNOW_KV, INDEXNOW_ESPERA_KV, INDEXNOW_ESPERA_PADRAO_S, esperaDoIndexNow,
   diferenca, porDominio, avisaIndexNow, indexNowLigado, ehPassadaDoIndexNow,
 } from '../src/indexnow.js';
 import { withDurableObjects } from './helpers/do.js';
@@ -72,7 +72,7 @@ describe('avisaIndexNow', () => {
     const kv = fakeKV();
     const f = ok();
     const r = await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), [B, A, E], /** @type {any} */ (f));
-    expect(r).toEqual({ avisadas: 3, falhas: [] });
+    expect(r).toEqual({ avisadas: 3, falhas: [], adiadas: [] });
     expect(f).toHaveBeenCalledTimes(2);
     for (const c of f.mock.calls) expect(/** @type {any} */ (c)[0]).toBe(INDEXNOW_ENDPOINT);
     const pedidos = corpos(f);
@@ -86,7 +86,7 @@ describe('avisaIndexNow', () => {
   it('sem mudança: nenhum pedido e nenhuma gravação', async () => {
     const kv = fakeKV({ [INDEXNOW_KV]: JSON.stringify([A, B]) });
     const f = ok();
-    expect(await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), [B, A], /** @type {any} */ (f))).toEqual({ avisadas: 0, falhas: [] });
+    expect(await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), [B, A], /** @type {any} */ (f))).toEqual({ avisadas: 0, falhas: [], adiadas: [] });
     expect(f).not.toHaveBeenCalled();
     expect(kv.puts).toEqual([]);
   });
@@ -100,7 +100,7 @@ describe('avisaIndexNow', () => {
   });
 
   it('aviso recusado ou rede fora: não grava; a próxima passada manda de novo', async () => {
-    for (const f of [ok(429), ok(403), vi.fn(async () => { throw new Error('rede'); })]) {
+    for (const f of [ok(403), vi.fn(async () => { throw new Error('rede'); })]) {
       const kv = fakeKV({ [INDEXNOW_KV]: JSON.stringify([A]) });
       const r = await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), [A, B], /** @type {any} */ (f));
       expect(r.avisadas).toBe(0);
@@ -108,6 +108,35 @@ describe('avisaIndexNow', () => {
       expect(r.falhas[0]).toContain('fotos.lucafchala.com');
       expect(kv.puts).toEqual([]);
     }
+  });
+
+  // 03/12/2026: o 429 deixava o healthz sempre com problema e era repetido a
+  // cada 15 min, o que mantinha o limite estourado.
+  it('429: não é falha; o domínio espera (Retry-After entre 1 h e 12 h, sem ele 3 h) e nem é pedido nesse tempo', async () => {
+    const kv = fakeKV({ [INDEXNOW_KV]: JSON.stringify([A]) });
+    /** @type {any[]} */
+    const ttls = [];
+    const put = kv.put;
+    kv.put = async (/** @type {string} */ k, /** @type {string} */ v, /** @type {any} */ o) => { if (o) ttls.push([k, o.expirationTtl]); return put(k, v); };
+    const f = vi.fn(async () => new Response(null, { status: 429, headers: { 'Retry-After': '120' } }));
+    const r = await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), [A, B], /** @type {any} */ (f));
+    expect(r).toEqual({ avisadas: 0, falhas: [], adiadas: ['fotos.lucafchala.com: HTTP 429'] });
+    expect(ttls).toEqual([[INDEXNOW_ESPERA_KV + 'fotos.lucafchala.com', 3600]]);
+    expect(JSON.parse(kv.store.get(INDEXNOW_KV))).toEqual([A]);
+    // Na espera: nenhum pedido, e continua sem falha.
+    const g = ok();
+    const r2 = await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), [A, B], /** @type {any} */ (g));
+    expect(g).not.toHaveBeenCalled();
+    expect(r2.falhas).toEqual([]);
+    expect(r2.adiadas).toEqual(['fotos.lucafchala.com: em espera (HTTP 429)']);
+    // Passada a espera (a chave venceu): manda de novo e grava.
+    kv.store.delete(INDEXNOW_ESPERA_KV + 'fotos.lucafchala.com');
+    const h = ok();
+    expect((await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), [A, B], /** @type {any} */ (h))).avisadas).toBe(1);
+    expect(JSON.parse(kv.store.get(INDEXNOW_KV))).toEqual([A, B]);
+    expect(esperaDoIndexNow(null)).toBe(INDEXNOW_ESPERA_PADRAO_S);
+    expect(esperaDoIndexNow('999999')).toBe(12 * 3600);
+    expect(esperaDoIndexNow('abc')).toBe(INDEXNOW_ESPERA_PADRAO_S);
   });
 
   // Revisão final do #313: antes uma recusa travava a lista de TODOS, e um
@@ -146,7 +175,7 @@ describe('avisaIndexNow', () => {
   it('lista desconhecida (null, Drive fora): não avisa nem grava', async () => {
     const kv = fakeKV({ [INDEXNOW_KV]: JSON.stringify([A, B]) });
     const f = ok();
-    expect(await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), null, /** @type {any} */ (f))).toEqual({ avisadas: 0, falhas: [] });
+    expect(await avisaIndexNow(/** @type {any} */ ({ FOTOS: kv }), null, /** @type {any} */ (f))).toEqual({ avisadas: 0, falhas: [], adiadas: [] });
     expect(f).not.toHaveBeenCalled();
     expect(kv.puts).toEqual([]);
   });

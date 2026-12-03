@@ -930,6 +930,8 @@ async function indexNowDoCron(env) {
   try {
     const r = await avisaIndexNow(env, await urlsDoIndexNow(env, await getEvents(env)));
     if (r.falhas.length) noteDegraded('aviso ao IndexNow falhou', `${r.falhas.join('; ')}; a próxima passada (15 min) tenta de novo`);
+    // 429 ("muitos pedidos") não é falha do site: o domínio espera umas horas.
+    if (r.adiadas.length) console.log(`IndexNow: ${r.adiadas.join('; ')}; tenta de novo depois da espera`);
   } catch (e) {
     noteDegraded('aviso ao IndexNow falhou', '', e);
   }

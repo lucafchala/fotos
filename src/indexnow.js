@@ -28,6 +28,23 @@ import { PRAZO_REDE_CURTO_MS } from './config.js';
 export const INDEXNOW_CHAVE = '824ae18acafda5c29ca670b0a7c4ce14';
 export const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow';
 export const INDEXNOW_KV = 'indexnow:avisadas';
+/**
+ * HTTP 429 do IndexNow ("muitos pedidos", 03/12/2026): o domínio fica em
+ * espera por algumas horas (o Retry-After, se vier, entre 1 h e 12 h; sem ele,
+ * 3 h), em vez de ser reavisado a cada 15 min, o que mantinha o limite
+ * estourado. Não é falha do site: não vai para o healthz.
+ */
+export const INDEXNOW_ESPERA_KV = 'indexnow:espera:';
+export const INDEXNOW_ESPERA_PADRAO_S = 3 * 3600;
+const INDEXNOW_ESPERA_MIN_S = 3600;
+const INDEXNOW_ESPERA_MAX_S = 12 * 3600;
+
+/** Quanto esperar depois de um 429: o Retry-After (segundos) dentro do teto. @param {string | null} retryAfter */
+export function esperaDoIndexNow(retryAfter) {
+  const n = Number(retryAfter);
+  if (!retryAfter || !Number.isFinite(n) || n <= 0) return INDEXNOW_ESPERA_PADRAO_S;
+  return Math.min(INDEXNOW_ESPERA_MAX_S, Math.max(INDEXNOW_ESPERA_MIN_S, Math.round(n)));
+}
 // O protocolo aceita até 10.000 URLs por pedido.
 const INDEXNOW_MAX_POR_PEDIDO = 10_000;
 
@@ -114,10 +131,11 @@ function hostDe(u) {
  * @param {{ FOTOS: KVNamespace }} env
  * @param {string[] | null} urlsAgora
  * @param {typeof fetch} [buscar]
- * @returns {Promise<{ avisadas: number, falhas: string[] }>}
+ * @returns {Promise<{ avisadas: number, falhas: string[], adiadas: string[] }>}
+ *   `adiadas`: domínios em espera por um 429 (não é falha; ver INDEXNOW_ESPERA_KV).
  */
 export async function avisaIndexNow(env, urlsAgora, buscar = fetch) {
-  if (!urlsAgora) return { avisadas: 0, falhas: [] };
+  if (!urlsAgora) return { avisadas: 0, falhas: [], adiadas: [] };
   const agora = [...new Set(urlsAgora)].sort();
   /** @type {string[]} */
   let antes = [];
@@ -129,14 +147,19 @@ export async function avisaIndexNow(env, urlsAgora, buscar = fetch) {
     } catch { /* lista corrompida: trata como vazia e reavisa tudo uma vez */ }
   }
   const mudou = diferenca(antes, agora);
-  if (!mudou.length) return { avisadas: 0, falhas: [] };
+  if (!mudou.length) return { avisadas: 0, falhas: [], adiadas: [] };
 
   /** @type {string[]} */
   const falhas = [];
+  /** @type {string[]} */
+  const adiadas = [];
   /** @type {Set<string>} */
   const recusados = new Set();
   for (const [host, urls] of porDominio(mudou)) {
+    // Em espera por um 429 recente: nem pede; fica para depois, como recusado.
+    if (await env.FOTOS.get(INDEXNOW_ESPERA_KV + host)) { recusados.add(host); adiadas.push(`${host}: em espera (HTTP 429)`); continue; }
     for (let i = 0; i < urls.length; i += INDEXNOW_MAX_POR_PEDIDO) {
+      if (recusados.has(host)) break;
       const urlList = urls.slice(i, i + INDEXNOW_MAX_POR_PEDIDO);
       try {
         const r = await buscar(INDEXNOW_ENDPOINT, {
@@ -145,7 +168,12 @@ export async function avisaIndexNow(env, urlsAgora, buscar = fetch) {
           body: JSON.stringify({ host, key: INDEXNOW_CHAVE, keyLocation: `https://${host}${INDEXNOW_CAMINHO}`, urlList }),
           signal: AbortSignal.timeout(PRAZO_REDE_CURTO_MS),
         });
-        if (r.status !== 200 && r.status !== 202) { falhas.push(`${host}: HTTP ${r.status}`); recusados.add(host); }
+        if (r.status === 429) {
+          recusados.add(host);
+          adiadas.push(`${host}: HTTP 429`);
+          const ttl = esperaDoIndexNow(r.headers.get('Retry-After'));
+          await env.FOTOS.put(INDEXNOW_ESPERA_KV + host, '1', { expirationTtl: ttl }).catch(() => {});
+        } else if (r.status !== 200 && r.status !== 202) { falhas.push(`${host}: HTTP ${r.status}`); recusados.add(host); }
       } catch (e) {
         falhas.push(`${host}: ${e instanceof Error ? e.message : String(e)}`);
         recusados.add(host);
@@ -158,5 +186,5 @@ export async function avisaIndexNow(env, urlsAgora, buscar = fetch) {
   ])].sort();
   // Gravação só quando algo aceito mudou (o KV tem 1.000/dia).
   if (diferenca(antes, nova).length) await env.FOTOS.put(INDEXNOW_KV, JSON.stringify(nova));
-  return { avisadas: mudou.filter(u => !recusados.has(hostDe(u))).length, falhas };
+  return { avisadas: mudou.filter(u => !recusados.has(hostDe(u))).length, falhas, adiadas };
 }

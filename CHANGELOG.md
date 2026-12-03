@@ -21,6 +21,19 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.9] — ainda não publicada
+
+- **O autoteste do site para de acusar o IndexNow por excesso de pedidos.**
+  Quando o IndexNow (o aviso de páginas novas a Bing e cia.) responde HTTP 429,
+  "muitos pedidos", o domínio agora espera algumas horas (o Retry-After, entre
+  1 h e 12 h; sem ele, 3 h) em vez de ser reavisado a cada 15 min, o que
+  mantinha o limite estourado. O 429 deixa de contar como problema no
+  `/api/healthz`; recusa de verdade (403, 422, rede fora) continua contando.
+
+Por dentro:
+- `avisaIndexNow` (src/indexnow.js) devolve também `adiadas`; a espera mora
+  no KV em `indexnow:espera:<domínio>`, com validade, e só é gravada no 429.
+
 ## [6.1.8] — ainda não publicada
 
 - **Ícone de dúvida no topo da galeria.** O botão que leva ao suporte, ao
