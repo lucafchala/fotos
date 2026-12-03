@@ -273,7 +273,7 @@ async function abre(o = {}) {
     }, [!!o.semCanShare, !!o.recusaShare, !!o.semToque]);
   }
   const estado = {
-    lh3: /** @type {{ id: string, w: number, webp: boolean, site: boolean, k: string }[]} */ ([]),
+    lh3: /** @type {{ id: string, w: number, webp: boolean, site: boolean, k: string, capa: boolean }[]} */ ([]),
     downloads: /** @type {string[]} */ ([]),
     // Todo pedido a /baixar/ (caminho + query), inclusive os recusados com 429.
     pedidos: /** @type {string[]} */ ([]),
@@ -296,12 +296,13 @@ async function abre(o = {}) {
   await page.route('**/*', async route => {
     const r = route.request();
     const u = new URL(r.url());
-    // As fotos pelo próprio site (v3.8.3): /f/<id>/<largura>[j]. O "j" pede JPEG.
-    const fotoSite = u.host === 'fotos.test' ? u.pathname.match(/^\/f\/([A-Za-z0-9_-]+)\/(\d+)(j?)$/) : null;
+    // As fotos pelo próprio site (v3.8.3): /f/<id>/<largura>[j][c]. O "j" pede
+    // JPEG; o "c" (v6.1.7), a capa do vídeo (aqui, a mesma imagem de mentira).
+    const fotoSite = u.host === 'fotos.test' ? u.pathname.match(/^\/f\/([A-Za-z0-9_-]+)\/(\d+)(j?)(c?)$/) : null;
     if (u.host === 'lh3.googleusercontent.com' || fotoSite) {
       const m = fotoSite ? [fotoSite[0], fotoSite[1], fotoSite[2], fotoSite[3] ? '' : '-rw'] : u.pathname.match(/^\/d\/([A-Za-z0-9_-]+)=w(\d+)(-rw)?$/);
       if (!m) return route.fulfill({ status: 404, body: '' });
-      estado.lh3.push({ id: m[1], w: Number(m[2]), webp: !!m[3], site: !!fotoSite, k: u.searchParams.get('k') || '' });
+      estado.lh3.push({ id: m[1], w: Number(m[2]), webp: !!m[3], site: !!fotoSite, k: u.searchParams.get('k') || '', capa: !!(fotoSite && fotoSite[4]) });
       // `falhaFotos: N`: os N primeiros pedidos de foto falham (a rajada do lançamento).
       if (o.falhaFotos && estado.lh3.length <= o.falhaFotos) return route.fulfill({ status: 502, body: '' });
       // `atrasoFoto(n)`: espera (ms) antes de responder o n-ésimo pedido de foto (rede ruim).
@@ -2014,8 +2015,12 @@ const ESCURO_FOTOS = /** @type {import('../src/drive.js').FotoDrive[]} */ ([
 for (const f of ESCURO_FOTOS) POR_ID.set(f[0], /** @type {any} */ (f));
 if (sharp) await cenario('Vídeo com 1º quadro preto', async () => {
   const pagina = await paginaAssinada({ event: EVENTO, listagem: { v: /** @type {3} */ (3), pasta: 'RAIZ_PASTA_0001', em: '2026-10-10T12:00:00.000Z', truncada: false, total: 3, videos: 2, outros: 0, rk: {}, secoes: [{ nome: '', caminho: '', fotos: ESCURO_FOTOS }] }, erro: null, nonce: NONCE });
-  const { ctx, page } = await abre({ pagina, viewport: { width: 1440, height: 900 }, dpr: 1 });
+  const { ctx, page, estado } = await abre({ pagina, viewport: { width: 1440, height: 900 }, dpr: 1 });
   await page.waitForFunction(() => document.querySelectorAll('.g-t img.ok').length === 3, null, { timeout: 8000 }).catch(() => {});
+  // v6.1.7: o vídeo pede a capa ("c"); a foto, não.
+  const capaPorId = Object.fromEntries(estado.lh3.filter(x => x.site).map(x => [x.id, x.capa]));
+  registra(capaPorId.VIDEOPRETO_00001 === true && capaPorId.VIDEOCLARO_00001 === true && capaPorId.FOTOPRETO_000001 === false,
+    'A miniatura de vídeo pede a capa (/f/<id>/<w>c); a de foto, não', capaPorId);
   const marcas = await page.evaluate(() => [...document.querySelectorAll('.g-t')].map(a => a.classList.contains('g-escura')));
   registra(JSON.stringify(marcas) === JSON.stringify([true, false, false]),
     'Vídeo que começa preto: a miniatura vira o bloco com play; vídeo com imagem e foto escura ficam como estão', marcas);

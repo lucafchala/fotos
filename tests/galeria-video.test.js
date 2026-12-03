@@ -372,6 +372,36 @@ describe('/api/video-leve (o workflow que gera as versões leves)', () => {
     expect(env.FOTOS_R2.objetos.get('v/VIDEO_REEL_001/720.mp4').corpo).toBe('abcdefghij');
   });
 
+  // v6.1.7: a capa do vídeo, uma imagem por largura e formato.
+  it('capa: grava cada largura, confere o tipo pelos bytes e só "existe" com a maior', async () => {
+    const webp = (n = 20) => new Uint8Array([...'RIFF'].map(c => c.charCodeAt(0)).concat([0, 0, 0, 0], [...'WEBP'].map(c => c.charCodeAt(0)), Array(n).fill(1)));
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const put = (/** @type {string} */ qs, /** @type {Uint8Array} */ b) => api(qs, 'PUT', b, { 'Content-Length': String(b.length) });
+    expect(await (await api('id=VIDEO_REEL_001&q=capa')).json()).toEqual({ existe: false });
+    expect((await put('id=VIDEO_REEL_001&q=capa&w=400&f=webp', webp())).status).toBe(200);
+    expect((await put('id=VIDEO_REEL_001&q=capa&w=400&f=jpg', jpg)).status).toBe(200);
+    expect(env.FOTOS_R2.objetos.get('v/VIDEO_REEL_001/capa/400.webp').tipo).toBe('image/webp');
+    expect(env.FOTOS_R2.objetos.get('v/VIDEO_REEL_001/capa/400.jpg').tipo).toBe('image/jpeg');
+    expect(await (await api('id=VIDEO_REEL_001&q=capa')).json()).toEqual({ existe: false });
+    expect((await put('id=VIDEO_REEL_001&q=capa&w=1600&f=webp', webp())).status).toBe(200);
+    expect(await (await api('id=VIDEO_REEL_001&q=capa')).json()).toEqual({ existe: true });
+    // Largura fora da lista, formato errado, bytes que não batem, id inválido.
+    expect((await put('id=VIDEO_REEL_001&q=capa&w=450&f=webp', webp())).status).toBe(400);
+    expect((await put('id=VIDEO_REEL_001&q=capa&w=400&f=png', webp())).status).toBe(400);
+    expect((await put('id=VIDEO_REEL_001&q=capa&w=400&f=jpg', webp())).status).toBe(400);
+    expect((await put('id=VIDEO_REEL_001&q=capa&w=400&f=webp', new TextEncoder().encode('<html>'))).status).toBe(400);
+    expect((await put('id=..&q=capa&w=400&f=webp', webp())).status).toBe(400);
+    expect((await api('id=VIDEO_REEL_001&q=capa&w=400&f=webp', 'POST')).status).toBe(400);
+    // Sem o token, 404 como o resto da API.
+    expect((await worker.fetch(new Request(`${SITE}/api/video-leve?id=VIDEO_REEL_001&q=capa`), { ...env, ROSTO_INDEXADOR_TOKEN: TOKEN }, ctx)).status).toBe(404);
+  });
+
+  it('capa grande demais (mais de 2 MB) é 413', async () => {
+    const b = new Uint8Array(2 * 1024 * 1024 + 1);
+    b.set([0xff, 0xd8, 0xff]);
+    expect((await api('id=VIDEO_REEL_001&q=capa&w=1600&f=jpg', 'PUT', b, { 'Content-Length': String(b.length) })).status).toBe(413);
+  });
+
   it('R2 cheio recusa o começo (507)', async () => {
     await env.FOTOS.put('r2:uso', JSON.stringify({ bytes: 100 * 1024 ** 3, objetos: 1, em: Date.now() }));
     limpaMemoDoR2();

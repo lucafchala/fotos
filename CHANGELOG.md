@@ -21,6 +21,31 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.7] — ainda não publicada
+
+- **Vídeo com capa de verdade.** A miniatura que o Drive dá a um vídeo é o
+  primeiro quadro, e muito vídeo começa preto (no OsMun, os aftermovies e mais
+  7): na grade eles viravam um bloco cinza com o play. Agora o workflow das
+  versões leves escolhe um quadro bom de cada vídeo (mede 7 pontos, de 10% a
+  70% da duração, e fica com o de mais contraste que não seja escuro nem
+  estourado) e grava essa capa no R2. A grade e o visor usam essa capa; o
+  vídeo que ainda não tem uma continua como antes.
+
+Por dentro:
+- `/f/<id>/<w>c` (src/foto-rota.js): o sufixo `c` pede a capa do vídeo, em
+  `v/<id>/capa/<w>.<webp|jpg>` (`CAPA_LARGURAS`, de 160 a 1600); sem ela, o
+  caminho de sempre. A página (galeria.js) põe o `c` só nos vídeos. A capa
+  fica em `v/`, fora da varredura do R2, e sai com o vídeo.
+- `/api/video-leve?q=capa` (src/video-leve.js): GET diz se a capa existe (a
+  maior largura, gravada por último); PUT grava uma largura (até 2 MB, tipo
+  conferido pelos bytes). Mesmo token do indexador.
+- `scripts/video-leve.mjs`: a capa sai do original quando o vídeo ainda vai ser
+  convertido, ou da versão leve de 1080p quando só falta a capa. O ensaio do
+  workflow testa a medida, o quadro e os dois formatos antes de baixar
+  qualquer vídeo.
+- CHANGELOG 6.1.6: o texto do ícone de baixar do alto dizia "continua com as
+  opções"; corrigido para o que o site faz.
+
 ## [6.1.6] — ainda não publicada
 
 - **Vídeo não passa mais na frente das fotos.** No OsMun, os 17 vídeos
@@ -50,7 +75,8 @@ divergirem, e se o README ficar para trás.
   o original direto, sem a janela de opções. No iPhone abre a janela do
   sistema com a foto ("Salvar imagem"); se a foto demorar a chegar, o botão
   vira "Salvar no Fotos" e pede mais um toque. O ícone de baixar do alto
-  continua com as opções (para redes, Live Photo, baixar como arquivo).
+  abre as opções quando há o que escolher (versão para redes, Live Photo; no
+  iPhone, sempre); sem escolha, no computador, baixa direto.
 - **A foto baixada entra no celular no dia do download.** O Fotos do iPhone e
   o Google Fotos ordenam pela data de captura: uma foto de 2023 baixada hoje
   ia parar lá atrás no rolo (e o print, com a data de hoje, ganhava). Agora

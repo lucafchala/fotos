@@ -7,7 +7,12 @@
 //   2. o ffmpeg gera, numa passada só, 1080p e 720p (o lado MENOR), H.264,
 //      `faststart` (o player começa sem baixar o fim), sem os metadados do
 //      original (local do GPS, câmera);
-//   3. manda cada uma em partes para /api/video-leve, que grava no R2.
+//   3. manda cada uma em partes para /api/video-leve, que grava no R2;
+//   4. (v6.1.7) escolhe um quadro bom do vídeo e grava a CAPA em várias
+//      larguras (src/foto-rota.js, CAPA_LARGURAS): a miniatura do Drive é o
+//      primeiro quadro, e muito vídeo começa preto. Vídeo que já tem as
+//      versões leves e só falta a capa baixa a versão leve de 1080p, não o
+//      original.
 // Pode parar a qualquer hora: a próxima execução pula o que já está lá.
 //
 // OS LOGS SÃO PÚBLICOS (repositório público): só contagens. Nunca o nome de um
@@ -20,6 +25,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { capitulosDoIndice } from './rosto-indexa.mjs';
+import { CAPA_LARGURAS } from '../src/foto-rota.js';
 
 const UA = 'fotos-video-leve/1.0 (bot; +https://github.com/lucafchala/fotos)';
 const ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
@@ -80,6 +86,105 @@ function ffmpeg(args) {
   });
 }
 
+/** Roda e devolve a saída padrão. @param {string} cmd @param {string[]} args @returns {Promise<string>} */
+function saidaDe(cmd, args) {
+  return new Promise((ok, falha) => {
+    const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    let txt = '';
+    p.stdout.on('data', d => { txt += d; });
+    p.on('error', falha);
+    p.on('close', c => (c === 0 ? ok(txt) : falha(new Error(cmd))));
+  });
+}
+
+// --- A capa: um quadro bom, não o primeiro --------------------------------
+
+/** Os instantes candidatos (s): de 10% a 70% da duração; vídeo curto, o meio. @param {number} duracao */
+export function instantesDaCapa(duracao) {
+  if (!(duracao > 0)) return [0];
+  if (duracao < 2) return [duracao / 2];
+  return [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map(x => Math.round(duracao * x * 100) / 100);
+}
+
+/** Argumentos que medem o brilho e o contraste de um quadro (signalstats). @param {string} entrada @param {number} t */
+export function argsDaMedida(entrada, t) {
+  return ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', String(t), '-i', entrada, '-frames:v', '1',
+    '-vf', 'scale=160:-2,signalstats,metadata=print:file=-', '-f', 'null', '-'];
+}
+
+/** Lê YAVG, YLOW e YHIGH da saída do metadata=print. @param {string} txt */
+export function lerMedida(txt) {
+  const v = (/** @type {string} */ k) => { const m = txt.match(new RegExp(`lavfi\\.signalstats\\.${k}=([0-9.]+)`)); return m ? Number(m[1]) : NaN; };
+  const m = { media: v('YAVG'), baixo: v('YLOW'), alto: v('YHIGH') };
+  return Number.isFinite(m.media) && Number.isFinite(m.baixo) && Number.isFinite(m.alto) ? m : null;
+}
+
+/**
+ * A nota de um quadro: o contraste (alto − baixo), cortado quando a imagem é
+ * escura (tela preta, fade) ou estourada (tela branca, título em fundo claro).
+ * @param {{ media: number, baixo: number, alto: number } | null} m
+ */
+export function notaDoQuadro(m) {
+  if (!m) return -1;
+  let nota = Math.max(0, m.alto - m.baixo);
+  if (m.media < 50) nota *= Math.max(0, m.media - 16) / 34;
+  if (m.media > 210) nota *= Math.max(0, 235 - m.media) / 25;
+  return nota;
+}
+
+/**
+ * Os argumentos que tiram o quadro escolhido: `thumbnail` olha os 24 quadros
+ * a partir do instante e fica com o mais típico (foge do borrão de um corte).
+ * @param {string} entrada @param {number} t @param {string} arquivo
+ */
+export function argsDoQuadro(entrada, t, arquivo) {
+  return ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-ss', String(t), '-i', entrada,
+    '-vf', 'thumbnail=24', '-frames:v', '1', '-map_metadata', '-1', arquivo];
+}
+
+/** Uma largura da capa, em WebP ou JPEG, sem metadados. @param {string} quadro @param {number} w @param {'webp' | 'jpg'} fmt @param {string} arquivo */
+export function argsDaLargura(quadro, w, fmt, arquivo) {
+  const cod = fmt === 'webp' ? ['-c:v', 'libwebp', '-quality', '80'] : ['-q:v', '3'];
+  return ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', quadro, '-vf', `scale=${w}:-2:flags=lanczos`,
+    '-frames:v', '1', '-map_metadata', '-1', ...cod, arquivo];
+}
+
+/**
+ * Gera a capa de um vídeo e manda cada largura. A maior vai por último: é
+ * ela que o GET da API confere.
+ * @param {string} entrada @param {string} dir
+ * @param {(w: number, fmt: 'webp' | 'jpg', corpo: Buffer) => Promise<unknown>} envia
+ */
+async function fazCapa(entrada, dir, envia) {
+  const duracao = Number((await saidaDe('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', entrada])).trim());
+  let melhor = { t: 0, nota: -1 };
+  for (const t of instantesDaCapa(duracao)) {
+    const nota = notaDoQuadro(lerMedida(await saidaDe('ffmpeg', argsDaMedida(entrada, t)).catch(() => '')));
+    if (nota > melhor.nota) melhor = { t, nota };
+  }
+  const quadro = join(dir, 'quadro.png');
+  await ffmpeg(argsDoQuadro(entrada, melhor.t, quadro));
+  try {
+    for (const w of CAPA_LARGURAS) {
+      for (const fmt of /** @type {const} */ (['jpg', 'webp'])) {
+        const arq = join(dir, `capa.${fmt}`);
+        await ffmpeg(argsDaLargura(quadro, w, fmt, arq));
+        const fh = await open(arq);
+        try {
+          const buf = Buffer.alloc((await fh.stat()).size);
+          await fh.read(buf, 0, buf.length, 0);
+          await envia(w, fmt, buf);
+        } finally {
+          await fh.close();
+          await rm(arq, { force: true });
+        }
+      }
+    }
+  } finally {
+    await rm(quadro, { force: true });
+  }
+}
+
 async function principal() {
   const site = (process.env.VIDEO_SITE || 'https://fotos.lucafchala.com').replace(/\/+$/, '');
   const token = process.env.ROSTO_INDEXADOR_TOKEN || '';
@@ -102,7 +207,7 @@ async function principal() {
       await new Promise(res => setTimeout(res, 5000 * tentativa));
     }
   };
-  const n = { videos: 0, prontos: 0, feitos: 0, falhas: 0, mb: 0 };
+  const n = { videos: 0, prontos: 0, feitos: 0, capas: 0, falhas: 0, mb: 0 };
   const dir = await mkdtemp(join(tmpdir(), 'leve-'));
   // Na ordem da lista: quem vem primeiro tem o espaço do R2 primeiro.
   let semGaleria = 0;
@@ -131,15 +236,17 @@ async function principal() {
       n.videos++;
       const faltam = [];
       for (const s of SAIDAS) if (!(await api(`id=${id}&q=${s.q}`)).existe) faltam.push(s);
-      if (!faltam.length) { n.prontos++; continue; }
+      const temCapa = !!(await api(`id=${id}&q=capa`)).existe;
+      if (!faltam.length && temCapa) { n.prontos++; continue; }
       if (Date.now() > ateMs) continue;
       const entrada = join(dir, 'original');
       const saidas = faltam.map(s => ({ ...s, arquivo: join(dir, `${s.q}.mp4`) }));
       try {
-        const r = await fetch(`${base}${cap ? `/${cap}` : ''}/video/${id}`, { headers: h });
+        // Só falta a capa: a versão leve de 1080p basta (bem menor que o original).
+        const r = await fetch(`${base}${cap ? `/${cap}` : ''}/video/${id}${faltam.length ? '' : '?q=1080'}`, { headers: h });
         if (!r.ok || !r.body) throw new Error(`vídeo HTTP ${r.status}`);
         await pipeline(Readable.fromWeb(/** @type {any} */ (r.body)), createWriteStream(entrada));
-        await ffmpeg(argsDoFfmpeg(entrada, saidas));
+        if (saidas.length) await ffmpeg(argsDoFfmpeg(entrada, saidas));
         for (const s of saidas) {
           // Abre antes de medir: o tamanho vem do mesmo descritor que é lido
           // (sem a corrida stat → open que o CodeQL aponta).
@@ -163,7 +270,14 @@ async function principal() {
           await api(`${qs}&acao=fim&u=${encodeURIComponent(u)}`, { method: 'POST', body: JSON.stringify({ partes }), headers: { 'Content-Type': 'application/json' } });
           n.mb += total / 1048576;
         }
-        n.feitos++;
+        if (saidas.length) n.feitos++;
+        if (!temCapa) {
+          await fazCapa(entrada, dir, async (w, fmt, corpo) => {
+            await api(`id=${id}&q=capa&w=${w}&f=${fmt}`, { method: 'PUT', body: corpo, headers: { 'Content-Length': String(corpo.length) } });
+            n.mb += corpo.length / 1048576;
+          });
+          n.capas++;
+        }
       } catch (e) {
         if (e instanceof Error && e.message === 'R2 cheio') { console.log('R2 no teto: parei.'); cheio = true; break; }
         n.falhas++;
@@ -174,7 +288,7 @@ async function principal() {
     }
   }
   console.log(`projetos: ${slugs.length}; sem galeria: ${semGaleria}`);
-  console.log(`vídeos: ${n.videos}; já prontos: ${n.prontos}; convertidos agora: ${n.feitos}; falhas: ${n.falhas}; enviados: ${Math.round(n.mb)} MB`);
+  console.log(`vídeos: ${n.videos}; já prontos: ${n.prontos}; convertidos agora: ${n.feitos}; capas novas: ${n.capas}; falhas: ${n.falhas}; enviados: ${Math.round(n.mb)} MB`);
   if (Date.now() > ateMs) console.log('Tempo esgotado: rode de novo para continuar.');
   if (n.falhas) process.exitCode = 1;
 }

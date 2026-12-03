@@ -14,8 +14,9 @@
 // A API de envio é só do workflow: o mesmo ROSTO_INDEXADOR_TOKEN do indexador
 // (nenhum segredo novo). Sem ele, 404 de rota inexistente.
 import { idDriveValido } from './drive.js';
+import { CAPA_LARGURAS, chaveCapa } from './foto-rota.js';
 import { r2TemEspaco } from './r2-limite.js';
-import { lerTexto } from './utils.js';
+import { lerCorpo, lerTexto } from './utils.js';
 
 /** As qualidades guardadas (a altura do lado menor, em pixels). */
 export const QUALIDADES_LEVES = ['720', '1080'];
@@ -31,6 +32,9 @@ export const VIDEO_LEVE_MAX = 2 * 1024 * 1024 * 1024;
  * novas vêm antes dos vídeos, que têm o original no Drive para cair.
  */
 export const R2_FOLGA_LEVE = 2 * 1024 * 1024 * 1024;
+
+/** Teto de um arquivo da capa (uma imagem de até 1600 px). */
+export const CAPA_MAX = 2 * 1024 * 1024;
 
 /** @param {string} id @param {string} q */
 export function chaveLeve(id, q) {
@@ -79,6 +83,9 @@ export function esqueceAchados() {
  *   PUT  ?u=<u>&n=<1..>          → { n, etag } (uma parte, até 95 MB)
  *   POST ?acao=fim&u=<u>         { partes: [{ n, etag }] } → { ok, tamanho }
  *   POST ?acao=desiste&u=<u>     → { ok }
+ * A capa (v6.1.7; src/foto-rota.js, CAPA_LARGURAS), com `q=capa`:
+ *   GET                          → { existe } (a maior largura, a última gravada)
+ *   PUT  ?w=<largura>&f=webp|jpg → { ok } (um arquivo, até 2 MB)
  * @param {Request} request
  * @param {{ FOTOS_R2?: any, FOTOS?: any }} env
  * @param {URL} url
@@ -87,6 +94,7 @@ export function esqueceAchados() {
 export async function handleVideoLeve(request, env, url, r) {
   if (!env.FOTOS_R2) return r.erro('Sem R2.', 503);
   const id = url.searchParams.get('id') || '';
+  if (url.searchParams.get('q') === 'capa') return handleCapa(request, env, url, r, id);
   const q = qualidadeLeve(url.searchParams.get('q'));
   if (!idDriveValido(id) || !q) return r.erro('Pedido inválido.', 400);
   const chave = chaveLeve(id, q);
@@ -129,4 +137,34 @@ export async function handleVideoLeve(request, env, url, r) {
     return r.ok({ ok: true });
   }
   return r.erro('Pedido inválido.', 400);
+}
+
+/**
+ * @param {Request} request
+ * @param {{ FOTOS_R2?: any, FOTOS?: any }} env
+ * @param {URL} url
+ * @param {{ ok: (d: any, s?: number) => Response, erro: (m: string, s?: number) => Response }} r
+ * @param {string} id
+ */
+async function handleCapa(request, env, url, r, id) {
+  if (!idDriveValido(id)) return r.erro('Pedido inválido.', 400);
+  const maior = CAPA_LARGURAS[CAPA_LARGURAS.length - 1];
+  if (request.method === 'GET') return r.ok({ existe: !!(await env.FOTOS_R2.head(chaveCapa(id, maior, false))) });
+  if (request.method !== 'PUT') return r.erro('Pedido inválido.', 400);
+  const w = Number(url.searchParams.get('w'));
+  const fmt = url.searchParams.get('f');
+  if (!CAPA_LARGURAS.includes(w) || (fmt !== 'webp' && fmt !== 'jpg')) return r.erro('Pedido inválido.', 400);
+  const tam = Number(request.headers.get('Content-Length'));
+  if (!(tam > 0) || tam > CAPA_MAX || !request.body) return r.erro('Imagem grande demais.', 413);
+  /** @type {Uint8Array} */
+  let bytes;
+  try { bytes = await lerCorpo(request, CAPA_MAX); } catch { return r.erro('Imagem grande demais.', 413); }
+  // Confere o tipo pelos primeiros bytes: só JPEG ou WebP entram no bucket.
+  const b = bytes.subarray(0, 12);
+  const ehJpg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  const ehWebp = String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP';
+  if (fmt === 'jpg' ? !ehJpg : !ehWebp) return r.erro('Imagem inválida.', 400);
+  if (!(await r2TemEspaco(env, bytes.byteLength))) return r.erro('R2 cheio.', 507);
+  await env.FOTOS_R2.put(chaveCapa(id, w, fmt === 'jpg'), bytes, { httpMetadata: { contentType: fmt === 'jpg' ? 'image/jpeg' : 'image/webp' } });
+  return r.ok({ ok: true });
 }
