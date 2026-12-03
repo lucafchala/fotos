@@ -380,7 +380,9 @@ for (const tela of TELAS) {
   await page.locator('#rs-abrir').click();
   const lugar = await page.evaluate(() => { const d = document.querySelector('.rs-destaques'); const m = document.getElementById('rs-modo'); const t = document.getElementById('rs-tirar'); return { noTopo: !!d && !!m && d.contains(m), link: !!m && m.classList.contains('rs-link'), depoisDosBotoes: !!m && !!t && m.getBoundingClientRect().top > t.getBoundingClientRect().bottom }; });
   registra(!lugar.noTopo && lugar.link && lugar.depoisDosBotoes && await page.locator('#rs-dest-buscar').isVisible(), 'Rosto: "Não quero aparecer" em texto cinza no fim da janela, e o destaque da selfie no topo', lugar);
+  registra(await page.locator('#rs-pol-buscar').isVisible(), 'Rosto: no modo de buscar, "pode sair pelo link abaixo" aparece');
   await page.locator('#rs-modo').click();
+  registra(!(await page.locator('#rs-pol-buscar').isVisible()), 'Rosto: no modo de sair, a frase "pelo link abaixo" some (o link agora é "Quero achar minhas fotos")');
   registra((await page.locator('#rs-t').textContent()) === 'Sair da busca pelo rosto' && await page.locator('#rs-txt-sair').isVisible() && !(await page.locator('#rs-dest-buscar').isVisible()), 'Rosto: "Não quero aparecer" leva ao modo de sair (e o "selfie não fica guardada" some)', await page.locator('#rs-t').textContent());
   await page.keyboard.press('Escape');
   registra(!erros.length, 'Buscas: sem erro de JS', erros);

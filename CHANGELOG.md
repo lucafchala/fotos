@@ -21,6 +21,20 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.8] — ainda não publicada
+
+- **Ícone de dúvida no topo da galeria.** O botão que leva ao suporte, ao
+  lado de "Compartilhar", mostrava um inseto (bug); agora é um ponto de
+  interrogação num círculo, com o título "Dúvida ou problema? Fale com a
+  gente". O destino (/suporte) não muda. No álbum do Santa o botão continua
+  no rodapé, como antes.
+- **Chip de seção sem o "!".** No capítulo "PiauiFut 2026", a subpasta
+  "!Dia 1" aparecia como "!Dia 1". O "!" (que põe a pasta no topo do Drive)
+  já saía quando o caminho tinha o ano; agora sai sempre.
+- **Janela do rosto, modo "Sair da busca":** some a frase "Você pode sair da
+  busca quando quiser, pelo link abaixo", porque ali o link de baixo é
+  "Quero achar minhas fotos".
+
 ## [6.1.7] — ainda não publicada
 
 - **Vídeo com capa de verdade.** A miniatura que o Drive dá a um vídeo é o

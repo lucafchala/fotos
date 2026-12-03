@@ -265,6 +265,9 @@ describe('seções com ano no caminho (v3.8.2)', () => {
     const { nomeDaSecao } = await import('../src/ui/galeria.js');
     expect(nomeDaSecao({ nome: '2023', caminho: '2023' })).toEqual({ nome: '2023', ano: '2023' });
     expect(nomeDaSecao({ nome: 'Dia 1', caminho: '2024 / Dia 1' })).toEqual({ nome: '2024 · Dia 1', ano: '2024' });
+    // Sem ano no caminho (capítulo "PiauiFut 2026" > "!Dia 1"): o "!" sai do mesmo jeito.
+    expect(nomeDaSecao({ nome: '!Dia 1', caminho: '!Dia 1' })).toEqual({ nome: 'Dia 1' });
+    expect(nomeDaSecao({ nome: '!', caminho: '!' })).toEqual({ nome: '!' });
     expect(nomeDaSecao({ nome: '!Dia 1', caminho: '2026 / !Dia 1' })).toEqual({ nome: '2026 · Dia 1', ano: '2026' });
     expect(nomeDaSecao({ nome: 'Dia 1', caminho: 'Dia 1' })).toEqual({ nome: 'Dia 1' });
     expect(nomeDaSecao({ nome: '', caminho: '' })).toEqual({ nome: '' });

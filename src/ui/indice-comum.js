@@ -172,7 +172,7 @@ export function rostoHTML(base) {
         <li>Sem óculos escuros, boné ou máscara. Só você na foto.</li>
       </ul>
       <label class="rs-aceite"><input type="checkbox" id="rs-aceite"><span id="rs-aceite-buscar">${ROSTO_ACEITE_BUSCA}</span><span id="rs-aceite-sair" hidden>${ROSTO_ACEITE_SAIR}</span></label>
-      <p class="rs-pol">Você pode sair da busca quando quiser, pelo link abaixo. Como funciona: <a href="/privacidade#busca-rosto" target="_blank" rel="noopener">política de privacidade</a>.</p>
+      <p class="rs-pol"><span id="rs-pol-buscar">Você pode sair da busca quando quiser, pelo link abaixo. </span>Como funciona: <a href="/privacidade#busca-rosto" target="_blank" rel="noopener">política de privacidade</a>.</p>
       ${honeypotFieldHTML()}
       <div id="rs-ts"></div>
       <p class="rs-erro" id="rs-erro" role="alert"></p>
@@ -385,6 +385,9 @@ export const SCRIPT_ROSTO = `(function () {
     // Cada modo tem a sua finalidade, e a caixa diz qual (LGPD, art. 11, I).
     document.getElementById('rs-aceite-buscar').hidden = s;
     document.getElementById('rs-aceite-sair').hidden = !s;
+    // "Pelo link abaixo" só no modo de buscar: no de sair, o link de baixo é
+    // "Quero achar minhas fotos" (03/12/2026).
+    document.getElementById('rs-pol-buscar').hidden = s;
     aceite.checked = false;
     modo.textContent = s ? 'Quero achar minhas fotos' : 'Não quero aparecer na busca';
     msg('');
