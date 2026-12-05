@@ -21,6 +21,14 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.12] — ainda não publicada
+
+- **Home no celular: o aviso de cookies não tapa mais o relógio.** Abaixo de
+  560 px o aviso encosta na borda de baixo da tela, de ponta a ponta, com
+  texto menor (61 px de altura no iPhone 13, eram 84 px a 5rem do fundo). O
+  relógio do cartão do álbum em destaque fica inteiro na primeira tela. No
+  tablet e no computador nada muda. Visto pelo Cowork na rodada N.
+
 ## [6.1.11] — ainda não publicada
 
 - **/suporte: alvos de toque maiores no celular (#383).** A caixa "Li e
