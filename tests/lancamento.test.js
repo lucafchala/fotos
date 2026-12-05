@@ -108,7 +108,7 @@ describe('surpresa: nada aparece antes da hora', () => {
 
     res = await pede([{ ...marcado, lancarContagem: true }], 'https://entrenos2026.com/');
     h = await res.text();
-    expect(h).toContain('Chega em 20 de novembro, às 20h.');
+    expect(h).toContain('Chega em <span data-fuso="2099-11-20T23:00:00.000Z">20 de novembro, às 20h</span>.');
     const nonce = h.match(/<script nonce="([^"]+)">/)?.[1];
     expect(nonce).toBeTruthy();
     expect(res.headers.get('Content-Security-Policy')).toContain(`'nonce-${nonce}'`);
