@@ -22,6 +22,41 @@ export function dataDoLancamento(iso) {
 }
 
 /**
+ * "Chega em <span data-fuso>9 de dezembro, às 16h</span>." (6.1.13): a hora é
+ * a de Brasília, e quem está noutro fuso lia "16h" como a hora local. O
+ * SCRIPT_FUSO completa o texto só quando o fuso do aparelho dá outra hora.
+ * @param {string} iso
+ */
+export function chegaEmHTML(iso) {
+  return `Chega em <span data-fuso="${escape(new Date(Date.parse(iso)).toISOString())}">${escape(dataDoLancamento(iso))}</span>.`;
+}
+
+// Fora de crase, dollar-chave e barra invertida: JS dentro de template literal
+// (e embutido no SCRIPT_DESTAQUE_CONTA). Cada [data-fuso] ganha, logo depois,
+// " (horário de Brasília · 20h no seu fuso)" — ou o dia também, se mudar.
+// No fuso de Brasília (ou sem Intl com fusos), nada muda.
+export const SCRIPT_FUSO = `(function () {
+  var els = document.querySelectorAll('[data-fuso]');
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    if (el.getAttribute('data-fuso-ok') === '1') continue;
+    el.setAttribute('data-fuso-ok', '1');
+    var t = Date.parse(el.getAttribute('data-fuso'));
+    if (!isFinite(t)) continue;
+    try {
+      var o = { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+      var partes = function (fmt) { var p = {}; fmt.formatToParts(new Date(t)).forEach(function (x) { p[x.type] = x.value; }); return p; };
+      var br = partes(new Intl.DateTimeFormat('pt-BR', Object.assign({ timeZone: 'America/Sao_Paulo' }, o)));
+      var aqui = partes(new Intl.DateTimeFormat('pt-BR', o));
+      if (br.day === aqui.day && br.month === aqui.month && br.hour === aqui.hour && br.minute === aqui.minute) continue;
+      var hora = Number(aqui.hour) + 'h' + (aqui.minute === '00' ? '' : aqui.minute);
+      var local = br.day === aqui.day && br.month === aqui.month ? hora : aqui.day + ' de ' + aqui.month + ', às ' + hora;
+      el.parentNode.insertBefore(document.createTextNode(' (horário de Brasília · ' + local + ' no seu fuso)'), el.nextSibling);
+    } catch (e) { /* sem Intl com fusos: fica só a hora de Brasília */ }
+  }
+})();`;
+
+/**
  * @param {{ titulo: string, linha: string, assinatura?: string, contagem?: string, nonce?: string, slug?: string, previa?: boolean }} p
  *   `contagem`: o ISO do lançamento marcado, só quando o dono quer mostrar;
  *   `previa`: o projeto tem senha de prévia (o easter egg: 5 toques no título)
@@ -82,13 +117,13 @@ h1{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transpa
 <span class="k">${escape(linha)}</span>
 <h1>${escape(titulo)}</h1>
 <p>O álbum da turma está chegando: as fotos de todos os eventos, num lugar só.</p>
-${quando ? `<p class="q">Chega em ${escape(quando)}.</p>
+${quando ? `<p class="q">${chegaEmHTML(contagem)}</p>
 <div class="c" id="c" data-ate="${escape(new Date(Date.parse(contagem)).toISOString())}" aria-hidden="true"><span><b id="c-d">–</b><i>dias</i></span><span><b id="c-h">–</b><i>horas</i></span><span><b id="c-m">–</b><i>min</i></span><span><b id="c-s">–</b><i>seg</i></span></div>` : ''}
 ${comPrevia ? `<form class="pv" id="pv" data-slug="${escape(slug)}" hidden><input type="password" id="pv-senha" autocomplete="current-password" placeholder="Senha" aria-label="Senha da prévia" maxlength="100"><button type="submit">Entrar</button><p id="pv-msg" role="status"></p></form>` : ''}
 <span class="l" aria-hidden="true"></span>
 <small>${assinatura ? `${escape(assinatura)} · ` : ''}Volte em breve</small>
 </main>
-${quando ? `<script nonce="${escape(nonce)}">${SCRIPT_CONTAGEM}</script>` : ''}
+${quando ? `<script nonce="${escape(nonce)}">${SCRIPT_CONTAGEM}${SCRIPT_FUSO}</script>` : ''}
 ${comPrevia ? `<script nonce="${escape(nonce)}">${SCRIPT_PREVIA}</script>` : ''}
 </body>
 </html>`;

@@ -96,7 +96,7 @@ describe('rotas em contagem', () => {
     expect(h).toContain('class="dq-cartao"');
     expect(h).toContain('dq-relogio');
     expect(h).not.toContain('id="dq-pop"');
-    expect(h).toMatch(/<script nonce="[^"]+">[^<]*data-dq-ate/);
+    expect(h).toMatch(/<script nonce="[^"]+">(?:(?!<\/script>)[\s\S])*data-dq-ate/);
   });
 
   it('/api/destaque: ativo, com a data', async () => {

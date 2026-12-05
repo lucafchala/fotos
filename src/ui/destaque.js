@@ -16,7 +16,7 @@
 
 import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, sizedDriveThumb } from '../utils.js';
 import { DOMINIOS_DE_ALBUM } from '../config.js';
-import { dataDoLancamento } from './em-breve.js';
+import { dataDoLancamento, chegaEmHTML, SCRIPT_FUSO } from './em-breve.js';
 
 /**
  * O ISO do lançamento quando o álbum está EM CONTAGEM: ainda não lançado, de
@@ -86,7 +86,7 @@ export function contagemDestaqueHTML(e, nonce) {
 }
 
 // Fora de crase, dollar-chave e barra invertida: JS dentro de template literal.
-export const SCRIPT_DESTAQUE_CONTA = `(function () {
+export const SCRIPT_DESTAQUE_CONTA = `${SCRIPT_FUSO}(function () {
   var els = document.querySelectorAll('[data-dq-ate]');
   if (!els.length) return;
   var dois = function (n) { return n < 10 ? '0' + n : String(n); };
@@ -128,7 +128,7 @@ export function cartaoDestaqueHTML(e) {
       <span class="dq-k">${escape(d.linha)}</span>
       <h2 id="dq-cartao-t">${escape(d.titulo)}</h2>
       ${d.texto ? `<p>${escape(d.texto)}</p>` : ''}
-      ${d.ate ? `<p class="dq-quando">Chega em ${escape(dataDoLancamento(d.ate))}.</p>
+      ${d.ate ? `<p class="dq-quando">${chegaEmHTML(d.ate)}</p>
       <div class="dq-relogio" data-dq-ate="${escape(d.ate)}" role="timer" aria-label="Tempo até o lançamento"><span><b>–</b><i>dias</i></span><span><b>–</b><i>horas</i></span><span><b>–</b><i>min</i></span><span><b>–</b><i>seg</i></span></div>
       <p class="dq-no-ar" hidden>O álbum está no ar.</p>` : ''}
       <a class="dq-btn" href="${escape(d.url)}" data-acao="destaque-cartao">${d.ate ? 'Abrir o site' : 'Ver o álbum'}</a>${d.mostra ? `<span class="dq-dom">${escape(d.mostra)}</span>` : ''}

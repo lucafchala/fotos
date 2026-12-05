@@ -21,6 +21,16 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.13] — ainda não publicada
+
+- **A hora do lançamento diz o fuso.** "Chega em 9 de dezembro, às 16h" é a
+  hora de Brasília, mas quem abria de outro fuso lia "16h" como a hora local.
+  Agora, se o fuso do aparelho der outra hora, o texto ganha "(horário de
+  Brasília · 19h no seu fuso)", com a data também quando o dia muda. Vale para
+  o cartão da home e para a página "Em breve" do entrenos2026.com. No fuso de
+  Brasília nada muda. O relógio já contava até o instante certo em qualquer
+  fuso. Pedido do dono, 05/12.
+
 ## [6.1.12] — ainda não publicada
 
 - **Home no celular: o aviso de cookies não tapa mais o relógio.** Abaixo de
