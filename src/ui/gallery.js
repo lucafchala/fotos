@@ -388,6 +388,10 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     footer a:hover{color:var(--text)}
     ${FOOTER_CSS}
     .cookie-notice{position:fixed;left:1rem;right:1rem;bottom:5rem;max-width:520px;margin:0 auto;background:var(--bg-card);border:1px solid var(--bg-card-border);border-radius:12px;padding:.75rem 1rem;display:none;align-items:center;gap:1rem;font-size:.8125rem;color:var(--text-muted);line-height:1.5;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+    /* 6.1.12: no celular o aviso encosta na borda de baixo, baixo e compacto.
+       A 5rem do fundo (para não tapar o "Carregar mais") ele caía em cima do
+       relógio do cartão do álbum em destaque, no meio da primeira tela. */
+    @media(max-width:559px){.cookie-notice{left:0;right:0;bottom:0;max-width:none;border-radius:12px 12px 0 0;border-bottom:0;padding:.5rem .75rem calc(.5rem + env(safe-area-inset-bottom,0px));gap:.75rem;font-size:.75rem;line-height:1.4}}
     @media(min-width:560px){.cookie-notice{bottom:1rem}}
     /* No desktop o aviso encosta no canto de baixo e deixa o centro livre. */
     @media(min-width:900px){.cookie-notice{left:auto;right:1rem;margin:0;max-width:440px}}
