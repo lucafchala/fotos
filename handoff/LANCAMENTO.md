@@ -2,9 +2,12 @@
 
 **O álbum lança sozinho em 08/12/2026 às 22h** (Brasília; 09/12 01:00 UTC).
 Horário confirmado pelo dono em 07/12, à noite. A data está no painel
-("Lançamento marcado", `lancarEm` = `2026-12-09T01:00:00.000Z`) e o cron de 5
-em 5 min tira o álbum do "Em breve", deixa visível e fixa. Ninguém precisa
-clicar em "Lançar agora". NÃO mexa em `lancarEm` nem em "Mostrar contagem".
+("Lançamento marcado", `lancarEm` = `2026-12-09T01:00:00.000Z`). Às 22h00 em
+ponto o site inteiro passa a tratar o álbum como lançado (fora do "Em breve",
+visível, fixado): a troca é na LEITURA (`comLancamentos`, aplicada em todo
+`getEvents`, inclusive nas cópias de emergência), não depende do cron. Ela só
+vira gravação no KV na próxima vez que o painel salvar. Ninguém precisa clicar
+em "Lançar agora". NÃO mexa em `lancarEm` nem em "Mostrar contagem".
 
 > O roteiro de 03/12 dizia 09/12 às 16h. A data foi trocada no painel depois
 > de 05/12 e o dono confirmou as 22h de 08/12. Qualquer "16h" que sobrar em
@@ -25,9 +28,10 @@ clicar em "Lançar agora". NÃO mexa em `lancarEm` nem em "Mostrar contagem".
   e "Mostrar contagem" ligados, a faixa azul com o relógio já aparece em
   todas as páginas do fotos.lucafchala.com e nos outros sites
   (/destaque.js), levando ao entrenos2026.com (a página "Em breve" com a
-  contagem). Às 22h a faixa vira "o álbum está no ar" sozinha, no navegador;
-  o álbum em si abre quando o cron passa (até 22h05). O popup só aparece
-  depois do lançamento.
+  contagem). Às 22h a faixa vira "o álbum está no ar" sozinha, no navegador,
+  e o álbum abre no mesmo instante. Quem estiver com o "Em breve" aberto é
+  recarregado sozinho quando o relógio zera. O popup só aparece depois do
+  lançamento.
 - O dono **não tem iPhone**: o iOS foi conferido por simulação; se quiser
   o teste real, alguém da turma.
 
@@ -43,35 +47,36 @@ clicar em "Lançar agora". NÃO mexa em `lancarEm` nem em "Mostrar contagem".
 | http → https | 301 no entrenos2026.com e no www (#382 resolvido) |
 | Faixa nos outros sites | lucafchala.com, paste e url incluem o /destaque.js. O dash pede login: não conferido |
 | Dependências | Sem exceção com prazo (`ADIADOS` vazio, cross-spawn 7.1.2 desde #394): o prazo de 08/12 não existe mais |
-| status#67 (monitor do entrenos2026.com) | Rascunho; entra depois do lançamento (passo 5) |
+| status#67 (monitor do entrenos2026.com) | Rascunho; entra depois do lançamento, só com a autorização do dono |
+| Ensaio do lançamento (08/12, ~02h UTC) | O `src/` da main (6.1.13) rodando no processo, com o relógio de verdade e o lançamento marcado para 90 s depois, pedido pelos domínios certos como visitante. Na hora, SEM cron: entrenos2026.com virou o álbum, `/api/destaque` perdeu o `ate`, a home e /dia-do-gala trocaram a contagem pela faixa, /galeria/entrenos2026 passou de 404 a 200, e um Chromium com o "Em breve" aberto recarregou sozinho para o álbum, sem erro de JS nem de CSP. O cron não grava nada (é o desenho, ver o topo) |
+| `confere-lancamento.mjs` contra produção, fase "antes" | 10 de 10 (celular e computador) |
 
 ## No dia 08/12, na ordem
 
-1. **Sessão Claude, até 21h30:**
-   - healthz de produção: `ok`, versão 6.1.13 (ou a esperada), `selftest.problems` vazio;
-   - nenhum deploy novo desde 05/12, ou o último deploy da main verde;
-   - /api/destaque com `ativo: true` e `ate` = `2026-12-09T01:00:00.000Z`.
-2. **22h:** o álbum lança sozinho. Ninguém clica em nada. Até 22h05 o cron
-   passa; a faixa já terá virado "o álbum está no ar" no navegador de
-   quem estiver com a página aberta.
-3. **Cowork, numa janela anônima, depois das 22h05:**
-   - entrenos2026.com abre a galeria;
-   - fotos.lucafchala.com mostra a faixa azul, o cartão grande e o popup
-     "Entre Nós" (sem relógio);
-   - fotos.lucafchala.com/dia-do-gala mostra a faixa.
-4. **Cowork:** teste do pedido de remoção numa foto do próprio dono, com o
-   e-mail do dono e o motivo "Outro". A foto continua na galeria. No painel,
-   em Pedidos, "Manter na galeria". Chega o e-mail da resposta.
-5. **Sessão Claude, status#67** (autorizado pelo lançamento):
-   - `gh pr ready 67 -R lucafchala/status.lucafchala.com`;
-   - conferir os checks;
-   - merge com merge commit;
-   - em cerca de 10 min, status.lucafchala.com mostra a linha "Entre Nós".
-6. **Sessão Claude:** conferir a faixa nos outros sites e o smoke da produção.
-7. **Dono:** mandar a mensagem da turma, só depois do "lançado" do Cowork
-   (não às 22h em ponto: até o cron passar, o link ainda mostra a contagem).
+O dono está na formatura e não acompanha. **A sessão Claude (na nuvem) faz
+as conferências sozinha, por mensagens agendadas para ela mesma.** O Cowork
+não é necessário; o prompt abaixo fica como conferência extra opcional.
 
-## Prompt do Cowork para o dia (colar em 08/12, depois das 22h05)
+1. **21h30, sessão Claude:** `node handoff/confere-lancamento.mjs antes` e
+   nenhum deploy novo desde 05/12 (o último run do `deploy.yml` é o de
+   `d320521`). Algo fora do lugar: avisar o dono na hora.
+2. **22h00:** o álbum lança sozinho. Ninguém clica em nada.
+3. **22h02, sessão Claude:** `node handoff/confere-lancamento.mjs depois`
+   (celular e computador, anônimo, com capturas). Reprovou: repetir às 22h06
+   e 22h10. Ainda reprovando: avisar o dono, que no celular abre o painel →
+   ⋯ do projeto → **Lançar agora…** (digitar LANÇAR).
+4. **Pedido de remoção (era o passo 4 do Cowork):** adiado para depois do
+   lançamento. Precisa do e-mail e do painel do dono; o recurso já está no ar
+   há semanas.
+5. **status#67:** só se o dono tiver autorizado a sessão a mergear. Depois do
+   "no ar": `ready`, conferir os checks, merge com merge commit; em cerca de
+   10 min, status.lucafchala.com mostra a linha "Entre Nós".
+6. **Dono:** mandar a mensagem da turma quando receber o "no ar" (às 22h em
+   ponto o link já abre o álbum).
+7. **23h, sessão Claude:** healthz de novo (`problems`, R2, Drive) e a
+   conferência "depois" mais uma vez.
+
+## Prompt do Cowork para o dia (OPCIONAL; colar em 08/12, depois das 22h05)
 
 ```text
 Cowork: LANÇAMENTO do álbum Entre Nós. Ele lançou sozinho às 22h de 08/12/2026 (Brasília).
