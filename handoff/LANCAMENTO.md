@@ -74,12 +74,14 @@ clicar em "Lançar agora". NÃO mexa em `lancarEm` nem em "Mostrar contagem".
 ## Prompt do Cowork para o dia (colar em 08/12, depois das 22h05)
 
 ```text
-Cowork: LANÇAMENTO do álbum Entre Nós. Ele lançou sozinho às 22h (Brasília).
+Cowork: LANÇAMENTO do álbum Entre Nós. Ele lançou sozinho às 22h de 08/12/2026 (Brasília).
+ANTES DE TUDO: se agora for antes de 08/12/2026 às 22h05 (Brasília), PARE sem fazer nada e me avise.
 REGRAS: não digite senhas; não apague nada; não mexa em outro projeto do painel;
-NÃO desmarque "Busca pelo rosto"; não clique em "Lançar agora".
+NÃO desmarque "Busca pelo rosto"; não clique em "Lançar agora"; NÃO altere
+"Lançamento marcado", "Mostrar contagem", "Em breve" nem "Visível".
 1. Numa janela anônima, confira e mande prints (celular e computador):
    - https://entrenos2026.com abre direto a galeria do álbum (e não a contagem).
-     Se ainda mostrar a contagem às 22h10: PARE e me avise;
+     Se ainda mostrar a contagem às 22h10 de 08/12: PARE e me avise;
    - https://fotos.lucafchala.com mostra a faixa azul no topo ("o álbum está
      no ar", sem relógio), o cartão grande do álbum e o popup "Entre Nós" na
      primeira visita;
