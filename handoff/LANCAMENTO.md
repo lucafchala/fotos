@@ -47,7 +47,7 @@ em "Lançar agora". NÃO mexa em `lancarEm` nem em "Mostrar contagem".
 | http → https | 301 no entrenos2026.com e no www (#382 resolvido) |
 | Faixa nos outros sites | lucafchala.com, paste e url incluem o /destaque.js. O dash pede login: não conferido |
 | Dependências | Sem exceção com prazo (`ADIADOS` vazio, cross-spawn 7.1.2 desde #394): o prazo de 08/12 não existe mais |
-| status#67 (monitor do entrenos2026.com) | Rascunho; entra depois do lançamento, só com a autorização do dono |
+| status#67 (monitor do entrenos2026.com) | Rascunho, sem conflito, checks verdes. O dono autorizou o merge pela sessão depois da conferência das 22h02 |
 | Ensaio do lançamento (08/12, ~02h UTC) | O `src/` da main (6.1.13) rodando no processo, com o relógio de verdade e o lançamento marcado para 90 s depois, pedido pelos domínios certos como visitante. Na hora, SEM cron: entrenos2026.com virou o álbum, `/api/destaque` perdeu o `ate`, a home e /dia-do-gala trocaram a contagem pela faixa, /galeria/entrenos2026 passou de 404 a 200, e um Chromium com o "Em breve" aberto recarregou sozinho para o álbum, sem erro de JS nem de CSP. O cron não grava nada (é o desenho, ver o topo) |
 | `confere-lancamento.mjs` contra produção, fase "antes" | 10 de 10 (celular e computador) |
 
@@ -68,9 +68,12 @@ não é necessário; o prompt abaixo fica como conferência extra opcional.
 4. **Pedido de remoção (era o passo 4 do Cowork):** adiado para depois do
    lançamento. Precisa do e-mail e do painel do dono; o recurso já está no ar
    há semanas.
-5. **status#67:** só se o dono tiver autorizado a sessão a mergear. Depois do
-   "no ar": `ready`, conferir os checks, merge com merge commit; em cerca de
-   10 min, status.lucafchala.com mostra a linha "Entre Nós".
+5. **status#67:** o dono autorizou a sessão a mergear (07/12, ~23h30), só
+   depois de a conferência das 22h02 confirmar o álbum aberto. `ready`,
+   conferir os checks, merge com merge commit; em cerca de 10 min,
+   status.lucafchala.com mostra a linha "Entre Nós". A sonda pede HTTP 200 e
+   o texto "Entre Nós"; o comentário do PR sobre um 302 está desatualizado
+   (o domínio responde 200 com o álbum direto), e isso não atrapalha.
 6. **Dono:** mandar a mensagem da turma quando receber o "no ar" (às 22h em
    ponto o link já abre o álbum).
 7. **23h, sessão Claude:** healthz de novo (`problems`, R2, Drive) e a
