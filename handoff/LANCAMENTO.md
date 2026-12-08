@@ -1,48 +1,60 @@
-# Roteiro do lançamento do Entre Nós (atualizado em 03/12/2026)
+# Roteiro do lançamento do Entre Nós (atualizado em 08/12/2026)
 
-**O álbum lança sozinho em 09/12/2026 às 16h** (Brasília). A data está no
-painel ("Lançamento marcado", `lancarEm`) e o cron de 5 em 5 min tira o álbum
-do "Em breve", deixa visível e fixa. Ninguém precisa clicar em "Lançar agora".
-NÃO mexa em `lancarEm` nem em "Mostrar contagem". Tudo pronto até 08/12.
+**O álbum lança sozinho em 08/12/2026 às 22h** (Brasília; 09/12 01:00 UTC).
+Horário confirmado pelo dono em 07/12, à noite. A data está no painel
+("Lançamento marcado", `lancarEm` = `2026-12-09T01:00:00.000Z`) e o cron de 5
+em 5 min tira o álbum do "Em breve", deixa visível e fixa. Ninguém precisa
+clicar em "Lançar agora". NÃO mexa em `lancarEm` nem em "Mostrar contagem".
+
+> O roteiro de 03/12 dizia 09/12 às 16h. A data foi trocada no painel depois
+> de 05/12 e o dono confirmou as 22h de 08/12. Qualquer "16h" que sobrar em
+> prompt antigo está errado.
 
 ## Decisões em vigor
 
 - **Busca pelo rosto LIGADA desde o primeiro dia** (decisão do dono em
   29/11). Não desmarque. O aviso da turma já foi mandado em 14/11.
-- **Envio pelo site continua desligado** (#320, adiado pelo dono). A
-  mensagem da turma abaixo usa o caminho do Drive.
+- **Envio pelo Drive no lançamento** (confirmado pelo dono em 07/12). O envio
+  pelo site fica desligado (#320); a mensagem da turma abaixo usa o caminho
+  do Drive.
+- **Nenhum merge na `main` até o lançamento passar.** Merge é deploy, e logo
+  depois de um deploy o cache está frio: no ensaio de 05/12, a taxa 2 rodada
+  minutos depois do deploy da 6.1.13 deu p95 de 1,88 s nas páginas (meta
+  1,5 s). Ficam para depois: os PRs do Dependabot (#407, #408) e este #399.
 - **Revelação antes do lançamento (6.1.10):** com "Destaque máximo no site"
   e "Mostrar contagem" ligados, a faixa azul com o relógio já aparece em
   todas as páginas do fotos.lucafchala.com e nos outros sites
   (/destaque.js), levando ao entrenos2026.com (a página "Em breve" com a
-  contagem). Na hora, a faixa vira "o álbum está no ar" sozinha. O popup só
-  aparece depois do lançamento.
-- **IndexNow (6.1.9):** o 429 do Bing deixou de ser problema no healthz.
-  Depois desse deploy, `selftest.problems` deve ficar vazio.
+  contagem). Às 22h a faixa vira "o álbum está no ar" sozinha, no navegador;
+  o álbum em si abre quando o cron passa (até 22h05). O popup só aparece
+  depois do lançamento.
 - O dono **não tem iPhone**: o iOS foi conferido por simulação; se quiser
   o teste real, alguém da turma.
 
-## Antes de 08/12
+## Conferido em 08/12, ~02h UTC (sessão Claude, contra produção)
 
-| Item | Situação em 03/12 | Quem |
-| --- | --- | --- |
-| #403 (6.1.9, IndexNow), #404 (6.1.10, revelação) e #405 (6.1.11, suporte) no ar | Rascunhos empilhados, nessa ordem (rodada N) | Cowork faz o merge |
-| "Destaque máximo no site" ligado no entrenos2026 | Conferir em /api/destaque: `ativo: true` com `ate` | Cowork |
-| Ensaio de carga com o cache aquecido | Na 1ª rodada, a taxa 2 com o cache frio ficou vermelha; a 17 ficou no limite das miniaturas (#378) | Cowork |
-| Indexador de rostos rodando no agendamento | Sem execução agendada desde 02/12 16:16 UTC; acompanhar o rosto.yml | sessão |
-| status#67 (monitor do entrenos2026.com) | Rascunho, MERGEABLE; entra depois do lançamento | sessão |
-| Workers Paid, R2 (87 GB de 200), pré-cópia dos originais | Ok | ok |
+| Item | Situação |
+| --- | --- |
+| Produção | 6.1.13 (`d320521`, deploy de 05/12, smoke 56 de 56). Healthz `ok`, `selftest.problems` vazio, Drive 35/35 |
+| Destaque e contagem | `/api/destaque`: `ativo: true`, `ate` = `2026-12-09T01:00:00.000Z`, "8 de dezembro, às 22h". A home e o entrenos2026.com dizem a mesma hora |
+| Ensaio de carga (05/12) | Taxa 17 com o cache aquecido: verde (miniaturas p95 416 ms, páginas p95 84 ms, 0 erro). Taxa 2 com o cache frio, logo depois do deploy: vermelha (páginas p95 1,88 s). Por isso o congelamento acima |
+| Indexador de rostos | Em laço desde 02/12 (`rosto.yml`); as execuções por `workflow_dispatch` estão verdes. As agendadas aparecem como "cancelled" e isso é o esperado (#349 resolvido na prática) |
+| R2 e pré-cópia | 109,6 GB de 200. Pré-cópia completa: 6.334 originais do álbum no R2 |
+| http → https | 301 no entrenos2026.com e no www (#382 resolvido) |
+| Faixa nos outros sites | lucafchala.com, paste e url incluem o /destaque.js. O dash pede login: não conferido |
+| Dependências | Sem exceção com prazo (`ADIADOS` vazio, cross-spawn 7.1.2 desde #394): o prazo de 08/12 não existe mais |
+| status#67 (monitor do entrenos2026.com) | Rascunho; entra depois do lançamento (passo 5) |
 
-## No dia 09/12, na ordem
+## No dia 08/12, na ordem
 
-1. **Sessão Claude, até 15h30:**
-   - healthz de produção: `ok`, versão esperada, `selftest.problems` vazio;
-   - último deploy da main verde;
-   - /api/destaque com `ativo: true` e `ate` = 09/12 19:00 UTC.
-2. **16h:** o álbum lança sozinho. Ninguém clica em nada. Até 16h05 o cron
+1. **Sessão Claude, até 21h30:**
+   - healthz de produção: `ok`, versão 6.1.13 (ou a esperada), `selftest.problems` vazio;
+   - nenhum deploy novo desde 05/12, ou o último deploy da main verde;
+   - /api/destaque com `ativo: true` e `ate` = `2026-12-09T01:00:00.000Z`.
+2. **22h:** o álbum lança sozinho. Ninguém clica em nada. Até 22h05 o cron
    passa; a faixa já terá virado "o álbum está no ar" no navegador de
    quem estiver com a página aberta.
-3. **Cowork, numa janela anônima, depois das 16h05:**
+3. **Cowork, numa janela anônima, depois das 22h05:**
    - entrenos2026.com abre a galeria;
    - fotos.lucafchala.com mostra a faixa azul, o cartão grande e o popup
      "Entre Nós" (sem relógio);
@@ -56,17 +68,18 @@ NÃO mexa em `lancarEm` nem em "Mostrar contagem". Tudo pronto até 08/12.
    - merge com merge commit;
    - em cerca de 10 min, status.lucafchala.com mostra a linha "Entre Nós".
 6. **Sessão Claude:** conferir a faixa nos outros sites e o smoke da produção.
-7. **Dono:** mandar a mensagem da turma.
+7. **Dono:** mandar a mensagem da turma, só depois do "lançado" do Cowork
+   (não às 22h em ponto: até o cron passar, o link ainda mostra a contagem).
 
-## Prompt do Cowork para o dia (colar em 09/12, depois das 16h05)
+## Prompt do Cowork para o dia (colar em 08/12, depois das 22h05)
 
 ```text
-Cowork: LANÇAMENTO do álbum Entre Nós. Ele lançou sozinho às 16h.
+Cowork: LANÇAMENTO do álbum Entre Nós. Ele lançou sozinho às 22h (Brasília).
 REGRAS: não digite senhas; não apague nada; não mexa em outro projeto do painel;
 NÃO desmarque "Busca pelo rosto"; não clique em "Lançar agora".
 1. Numa janela anônima, confira e mande prints (celular e computador):
    - https://entrenos2026.com abre direto a galeria do álbum (e não a contagem).
-     Se ainda mostrar a contagem às 16h10: PARE e me avise;
+     Se ainda mostrar a contagem às 22h10: PARE e me avise;
    - https://fotos.lucafchala.com mostra a faixa azul no topo ("o álbum está
      no ar", sem relógio), o cartão grande do álbum e o popup "Entre Nós" na
      primeira visita;
@@ -81,7 +94,7 @@ NÃO desmarque "Busca pelo rosto"; não clique em "Lançar agora".
 RELATÓRIO: cada passo com "feito" ou "parou: <motivo>".
 ```
 
-## Mensagem da turma (envio pelo Drive, como está hoje)
+## Mensagem da turma (envio pelo Drive)
 
 ```text
 📸 *Entre Nós · Turma 2026*
@@ -100,13 +113,6 @@ As fotos entram no site em até 1 hora, com crédito da turma ✨
 ⚠️ Nessa pasta, não apaga nem move as fotos dos outros, por favor.
 
 *Não quer uma foto sua no site?* Abre a foto e toca em *"Pedir remoção"*. O pedido vai para análise e você recebe a resposta por e-mail.
-```
-
-**Se o envio pelo site for ligado antes do lançamento**, troque o bloco "Quer mandar" por:
-
-```text
-*Quer mandar as suas fotos e vídeos?* 🙌
-No site, toca em *Mandar suas fotos*, escolhe as fotos do celular, confere o evento de cada uma e envia. Não precisa de conta Google. Pode mandar HEIC, vídeo e print.
 ```
 
 ## Aviso da busca pelo rosto (JÁ mandado em 14/11; só referência)
