@@ -21,6 +21,19 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.15] — ainda não publicada
+
+- **"Mandar suas fotos" com todos os eventos, em ordem alfabética.** A janela
+  do botão "Mandar suas fotos" do álbum procurava as pastas de envio só nos
+  30 primeiros eventos; o Entre Nós tem 34, e os últimos sumiam da lista
+  mesmo com a pasta `!turma 2026` no Drive (Pique Bandeira, Teatro Cora em
+  queda, Shows no recreio). Agora lê todos — quem limita é o teto de
+  chamadas ao Drive, que já existia. E a lista sai em ordem alfabética (sem
+  olhar maiúscula e acento, "Dia 2" antes de "Dia 10"), tanto os eventos
+  quanto as pastas de dentro de um evento (ano, banda, viagem), com "Fotos
+  gerais do evento" primeiro. Antes seguia a ordem da linha do tempo da
+  página. Pedido do dono, 09/12.
+
 ## [6.1.14] — ainda não publicada
 
 - **Fotos do álbum não saem mais com erro depois de um cancelamento.** Na
