@@ -542,8 +542,10 @@ function envioHTML(slug, urlPasta) {
 }
 
 // O script do diálogo. Sem JS (ou sem <dialog>), o botão segue como link para a
-// pasta do álbum. Os eventos saem na ordem da linha do tempo da página. Tudo
-// por textContent: nome de pasta do Drive nunca vira HTML.
+// pasta do álbum. Os eventos saem em ordem alfabética, e as pastas de dentro
+// de um evento (ano, banda, viagem) também, com "Fotos gerais do evento"
+// primeiro (6.1.15, pedido do dono; antes era a ordem da linha do tempo da
+// página). Tudo por textContent: nome de pasta do Drive nunca vira HTML.
 // Fora de crase, dollar-chave e barra invertida: JS dentro de template literal.
 export const SCRIPT_ENVIO = `(function () {
   var a = document.querySelector('[data-acao="mandar-fotos"]');
@@ -561,6 +563,9 @@ export const SCRIPT_ENVIO = `(function () {
   // Aí o botão volta a ser o que é sem JS: o link para a pasta do álbum.
   var vazia = false;
   var raiz = d.querySelector('.al-env-raiz');
+  // Ordem alfabética como uma pessoa lê: sem diferença de maiúscula e acento
+  // ("Ábaco" junto de "Abacate"), e número como número ("Dia 2" antes de "Dia 10").
+  function compara(x, y) { return String(x).localeCompare(String(y), 'pt-BR', { sensitivity: 'base', numeric: true }); }
   function limpa() { while (lista.firstChild) lista.removeChild(lista.firstChild); }
   function opcao(el, texto, sub) {
     el.className = 'al-env-op';
@@ -594,16 +599,13 @@ export const SCRIPT_ENVIO = `(function () {
     if (raiz) raiz.hidden = false;
     msg.textContent = '';
     tit.textContent = 'Para qual evento?';
-    var pos = {};
-    var cards = document.querySelectorAll('.ix-card[data-cap]');
-    for (var i = 0; i < cards.length; i++) pos[cards[i].getAttribute('data-cap')] = i;
     var ordem = [];
     var grupos = {};
     pastas.forEach(function (p) {
       if (!grupos[p.cap]) { grupos[p.cap] = []; ordem.push(p.cap); }
       grupos[p.cap].push(p);
     });
-    ordem.sort(function (x, y) { return (x in pos ? pos[x] : 999) - (y in pos ? pos[y] : 999); });
+    ordem.sort(function (x, y) { return compara(grupos[x][0].evento, grupos[y][0].evento); });
     ordem.forEach(function (cap) {
       var g = grupos[cap];
       if (g.length === 1) link(g[0].evento, g[0].url, g[0].rotulo);
@@ -614,7 +616,9 @@ export const SCRIPT_ENVIO = `(function () {
     limpa();
     voltar.hidden = false;
     tit.textContent = g[0].evento;
-    g.forEach(function (p) { link(p.rotulo || 'Fotos gerais do evento', p.url, ''); });
+    // Sem rótulo (a pasta direto no evento) vem primeiro: '' antes de tudo.
+    g.slice().sort(function (p, q) { return compara(p.rotulo || '', q.rotulo || ''); })
+      .forEach(function (p) { link(p.rotulo || 'Fotos gerais do evento', p.url, ''); });
     var primeiro = lista.querySelector('a');
     if (primeiro) primeiro.focus();
   }
