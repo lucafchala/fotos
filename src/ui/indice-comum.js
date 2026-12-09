@@ -716,6 +716,23 @@ export const SCRIPT_ROSTO = `(function () {
   document.getElementById('rs-cartao-fechar').addEventListener('click', function () { dlgC.close(); });
   dlgC.addEventListener('click', function (e) { if (e.target === dlgC) dlgC.close(); });
   restaura();
+  // Links diretos (6.1.16, pedido do dono: um link para mandar à turma que já
+  // abre a função certa): #rosto abre esta janela; #sair-da-busca, já no modo
+  // "Não quero aparecer na busca". Fechou: o endereço perde o # (recarregar não
+  // reabre, e o mesmo link tocado de novo abre outra vez). #minhas-fotos, que
+  // o resultado põe no endereço, não é destes: fica.
+  function peloEndereco() {
+    var h = location.hash;
+    if ((h !== '#rosto' && h !== '#sair-da-busca') || dlg.open) return;
+    abrir.click();
+    if (h === '#sair-da-busca') poeModo(true);
+  }
+  dlg.addEventListener('close', function () {
+    if (location.hash !== '#rosto' && location.hash !== '#sair-da-busca') return;
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* idem */ }
+  });
+  window.addEventListener('hashchange', peloEndereco);
+  peloEndereco();
 })();`;
 
 
@@ -960,6 +977,19 @@ export const SCRIPT_AVISO = `(function () {
   var txt = document.getElementById('av-txt');
   var msg = document.getElementById('av-msg');
   var slug = el.getAttribute('data-slug');
+  // Link direto (6.1.16): #avisar rola até aqui e põe o foco no botão. Ligar o
+  // aviso, não: o navegador só pergunta depois de um toque da pessoa. Depois
+  // do resto deste script (o setTimeout), que decide o que aparece.
+  function peloEndereco() {
+    var l = window.location;
+    if (!l || l.hash !== '#avisar' || el.hidden) return;
+    el.scrollIntoView({ block: 'center' });
+    if (!btn.hidden) btn.focus({ preventScroll: true });
+  }
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('hashchange', peloEndereco);
+    setTimeout(peloEndereco, 0);
+  }
   var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var instalado = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   var temPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -1146,14 +1176,31 @@ export const SCRIPT_BUSCA = `(function () {
     t.focus({ preventScroll: !!restaurando });
     sec.scrollIntoView({ behavior: restaurando ? 'auto' : 'smooth', block: 'start' });
   }
-  if (location.hash.indexOf('#busca=') === 0) {
+  // #busca=<palavra>: a volta de uma foto traz o resultado guardado nesta aba.
+  // Links diretos (6.1.16, pedido do dono): o mesmo endereço vindo de fora (o
+  // link que alguém mandou, sem resultado guardado aqui) já procura a
+  // palavra; e #buscar só leva ao campo.
+  function peloEndereco() {
+    var h = location.hash;
+    if (h === '#buscar') { f.scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); return; }
+    if (h.indexOf('#busca=') !== 0) return;
+    var termo = '';
+    try { termo = decodeURIComponent(h.slice(7)); } catch (e) { termo = ''; }
+    termo = termo.trim().slice(0, 120);
+    if (!termo) return;
     var s = null;
     try { s = JSON.parse(sessionStorage.getItem(CHAVE) || 'null'); } catch (e) { s = null; }
-    if (s && Array.isArray(s.lista) && s.lista.every(function (r) { return r && r.k; }) && Date.now() - s.em < 3 * 3600000) {
-      q.value = s.termo || '';
+    if (s && s.termo === termo && Array.isArray(s.lista) && s.lista.every(function (r) { return r && r.k; }) && Date.now() - s.em < 3 * 3600000) {
+      q.value = termo;
       var ult = '';
       try { ult = sessionStorage.getItem(ULT) || ''; } catch (e) { ult = ''; }
-      mostra(s.termo || '', s.lista, '', ult || true);
+      mostra(termo, s.lista, '', ult || true);
+      return;
     }
+    if (bt.disabled) return;
+    q.value = termo;
+    if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true }));
   }
+  window.addEventListener('hashchange', peloEndereco);
+  peloEndereco();
 })();`;

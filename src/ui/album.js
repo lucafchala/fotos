@@ -462,6 +462,7 @@ export function albumHTML(p) {
   ${p.scripts}
   ${apoio ? `<script nonce="${p.nonce || ''}">${SCRIPT_PIX}</script>` : ''}
   ${envio ? `<script nonce="${p.nonce || ''}">${SCRIPT_ENVIO}</script>` : ''}
+  ${paginaDeEnvio ? `<script nonce="${p.nonce || ''}">${SCRIPT_ENVIO_PAGINA}</script>` : ''}
 </body>
 </html>`;
 }
@@ -488,7 +489,8 @@ function qrSVG(texto) {
 
 /** A seção "Apoie o projeto". @param {string} pix o código copia e cola @param {string} nome o recebedor */
 function apoioHTML(pix, nome) {
-  return `<section class="al-sec al-apoio" aria-labelledby="al-apoio-t">
+  // id="apoiar": o link direto álbum#apoiar (6.1.16) rola até aqui.
+  return `<section class="al-sec al-apoio" id="apoiar" aria-labelledby="al-apoio-t">
       <span class="al-kick">Apoie o projeto</span>
       <h2 id="al-apoio-t">Gostou do álbum?</h2>
       <div class="al-pix">
@@ -566,6 +568,23 @@ export const SCRIPT_ENVIO = `(function () {
   // Ordem alfabética como uma pessoa lê: sem diferença de maiúscula e acento
   // ("Ábaco" junto de "Abacate"), e número como número ("Dia 2" antes de "Dia 10").
   function compara(x, y) { return String(x).localeCompare(String(y), 'pt-BR', { sensitivity: 'base', numeric: true }); }
+  // Links diretos (6.1.16, pedido do dono: um link para mandar à turma): o
+  // álbum com #enviar no fim do endereço já abre esta janela; #enviar/<evento>
+  // abre direto no evento (o nome do endereço da página dele, como em
+  // #enviar/festa-junina, ou o próprio nome); #enviar/<evento>/<pasta>, numa
+  // pasta de dentro (ano, banda, viagem: #enviar/estudos-do-meio/xingu). Sem
+  // diferença de maiúscula, acento, hífen ou espaço. Evento que não existe (ou
+  // sem pasta de envio): a lista inteira.
+  var alvo = null;
+  function semHifen(s) { return String(s || '').split('-').join(' ').split('_').join(' ').split(' ').filter(Boolean).join(' '); }
+  function igual(x, y) { return compara(semHifen(x), semHifen(y)) === 0; }
+  function doEndereco() {
+    var l = window.location;
+    var h = l && typeof l.hash === 'string' ? l.hash : '';
+    if (h !== '#enviar' && h.indexOf('#enviar/') !== 0) return null;
+    var partes = h.slice(8).split('/').map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }).filter(Boolean);
+    return { cap: partes[0] || '', sub: partes[1] || '' };
+  }
   function limpa() { while (lista.firstChild) lista.removeChild(lista.firstChild); }
   function opcao(el, texto, sub) {
     el.className = 'al-env-op';
@@ -612,15 +631,27 @@ export const SCRIPT_ENVIO = `(function () {
       else botao(g[0].evento, g.length + ' pastas: escolha qual', function () { subpastas(g); });
     });
   }
-  function subpastas(g) {
+  // so: a pasta que o link direto pediu (#enviar/<evento>/<pasta>); sem ela,
+  // todas as do evento.
+  function subpastas(g, so) {
     limpa();
     voltar.hidden = false;
+    if (raiz) raiz.hidden = false;
+    msg.textContent = '';
     tit.textContent = g[0].evento;
     // Sem rótulo (a pasta direto no evento) vem primeiro: '' antes de tudo.
-    g.slice().sort(function (p, q) { return compara(p.rotulo || '', q.rotulo || ''); })
-      .forEach(function (p) { link(p.rotulo || 'Fotos gerais do evento', p.url, ''); });
+    (so ? [so] : g.slice().sort(function (p, q) { return compara(p.rotulo || '', q.rotulo || ''); }))
+      .forEach(function (p) { link(p.rotulo || (g.length === 1 ? 'Abrir a pasta do evento' : 'Fotos gerais do evento'), p.url, ''); });
     var primeiro = lista.querySelector('a');
     if (primeiro) primeiro.focus();
+  }
+  // O que mostrar com a lista na mão: o evento do link direto, ou todos.
+  function mostra() {
+    var achou = alvo && alvo.cap ? pastas.filter(function (p) { return igual(p.cap, alvo.cap) || igual(p.evento, alvo.cap); })[0] : null;
+    if (!achou) { eventos(); return; }
+    var g = pastas.filter(function (p) { return p.cap === achou.cap; });
+    var so = alvo.sub ? g.filter(function (p) { return igual(p.rotulo, alvo.sub); })[0] : null;
+    subpastas(g, so || null);
   }
   function pastaDoAlbum(sub) {
     if (raiz) raiz.hidden = true;
@@ -658,19 +689,25 @@ export const SCRIPT_ENVIO = `(function () {
         if (!j || !Array.isArray(j.pastas)) { errou = true; if (d.open) falhou(); return; }
         if (!j.pastas.length) { vazia = true; if (d.open) semPastas(); return; }
         pastas = j.pastas;
-        if (d.open) eventos();
+        if (d.open) mostra();
       })
       .catch(function () { carregando = false; errou = true; if (d.open) falhou(); });
+  }
+  function abre() {
+    if (!d.open) d.showModal();
+    if (pastas) { mostra(); return; }
+    if (vazia) { semPastas(); return; }
+    limpa();
+    voltar.hidden = true;
+    tit.textContent = 'Mandar suas fotos';
+    msg.textContent = 'Carregando os eventos…';
+    carrega();
   }
   a.addEventListener('click', function (e) {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || vazia) return;
     e.preventDefault();
-    d.showModal();
-    if (pastas) { eventos(); return; }
-    limpa();
-    tit.textContent = 'Mandar suas fotos';
-    msg.textContent = 'Carregando os eventos…';
-    carrega();
+    alvo = null;
+    abre();
   });
   a.addEventListener('pointerenter', carrega);
   a.addEventListener('focus', carrega);
@@ -678,6 +715,33 @@ export const SCRIPT_ENVIO = `(function () {
   else setTimeout(carrega, 1200);
   voltar.addEventListener('click', eventos);
   d.querySelector('[data-env="fechar"]').addEventListener('click', function () { d.close(); });
+  function peloEndereco() {
+    var x = doEndereco();
+    if (!x) return;
+    alvo = x;
+    abre();
+  }
+  // Fechou: o endereço volta a ser o do álbum (recarregar não reabre, e o
+  // mesmo link tocado de novo abre outra vez).
+  d.addEventListener('close', function () {
+    if (!doEndereco()) return;
+    try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search); } catch (e) { /* sem histórico */ }
+  });
+  if (typeof window.addEventListener === 'function') window.addEventListener('hashchange', peloEndereco);
+  peloEndereco();
+})();`;
+
+// Com o envio pelo site ligado, o botão "Mandar suas fotos" é um link para a
+// página de envio (não há diálogo): o link direto #enviar (6.1.16) vai para lá.
+// Fora de crase, dollar-chave e barra invertida: JS dentro de template literal.
+export const SCRIPT_ENVIO_PAGINA = `(function () {
+  var a = document.querySelector('a.al-mandar');
+  function vai() {
+    var h = location.hash;
+    if (a && (h === '#enviar' || h.indexOf('#enviar/') === 0)) location.replace(a.href);
+  }
+  window.addEventListener('hashchange', vai);
+  vai();
 })();`;
 
 // Paleta fixa (escura) da apresentação: as fotos dão a cor. O amarelo e o azul

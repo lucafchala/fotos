@@ -608,7 +608,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.1.15';
+export const VERSAO = '6.1.16';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)

@@ -131,6 +131,10 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   próprio site (`/enviar`, sem abrir o Drive, com crédito de quem enviou) está
   pronto no código, mas fica desligado até o dono configurar o OAuth do Google
   (#320, [docs/ENVIO.md](./docs/ENVIO.md)).
+- **Links diretos.** O endereço do álbum com um `#` no fim já abre a função:
+  `entrenos2026.com/#enviar` (e `#enviar/<evento>`, direto no evento),
+  `#rosto`, `#busca=<palavra>`, `#avisar`, `#apoiar` (6.1.16). Lista completa:
+  [docs/ALBUM.md](./docs/ALBUM.md), "Links diretos para cada função".
 - **Créditos por pasta.** Cada subpasta tem o seu fotógrafo; o filtro de
   fotógrafos segue a ordem das linhas dos créditos (5.2.1).
 - **Lançamento.** Até o dono lançar (agora ou com dia e hora marcados), nada do

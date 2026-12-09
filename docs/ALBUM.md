@@ -46,6 +46,32 @@ Com **Texto de abertura** preenchido, o índice da galeria por capítulos (`/gal
 - Uma palavra só no caminho que não seja rota do site (`RESERVED_SLUGS`) vira evento; se não existir, a galeria responde 404 como antes.
 - No fotos.lucafchala.com nada muda: `/galeria/entrenos2026/<evento>`.
 
+### Links diretos para cada função (6.1.16)
+
+Pedido do dono (09/12): um link para mandar à turma que já abre a função certa.
+É o endereço do álbum com um `#` no fim, e vale tanto chegando pelo link quanto
+com a página já aberta:
+
+| Link | O que faz | Onde mora |
+| --- | --- | --- |
+| `entrenos2026.com/#enviar` | abre "Mandar suas fotos" com a lista de eventos | `SCRIPT_ENVIO` (`src/ui/album.js`) |
+| `#enviar/<evento>` | abre direto no evento (o mesmo nome do endereço dele, ex.: `#enviar/festa-junina`; o nome do evento também vale) | idem |
+| `#enviar/<evento>/<pasta>` | só a pasta de dentro pedida (ano, banda, viagem: `#enviar/estudos-do-meio/xingu`) | idem |
+| `#rosto` | abre "Achar minhas fotos pelo rosto" | `SCRIPT_ROSTO` (`src/ui/indice-comum.js`) |
+| `#sair-da-busca` | a mesma janela, já em "Não quero aparecer na busca" | idem |
+| `#busca=<palavra>` | já procura a palavra nas fotos (`#busca=bolo`) | `SCRIPT_BUSCA` |
+| `#buscar` | leva ao campo "Procurar nas fotos" | idem |
+| `#avisar` | leva ao botão "Avisar quando chegar foto nova" (ligar pede o toque da pessoa: o navegador só pergunta assim) | `SCRIPT_AVISO` |
+| `#apoiar` | rola até "Apoie o projeto" (Pix) | `id="apoiar"` na seção |
+| `#eventos` | a linha do tempo (já existia) | `id="eventos"` |
+
+- Em `#enviar/...`, maiúscula, acento, hífen e espaço não contam (`Estudos%20do%20Meio/XINGU` vale). Evento que não existe, ou sem pasta de envio: a lista inteira. Pasta que não existe no evento: todas as do evento.
+- Fechou a janela: o `#` sai do endereço (`history.replaceState`), para recarregar a página não reabrir e o mesmo link, tocado de novo, abrir outra vez. O `#minhas-fotos` que o resultado da busca pelo rosto põe no endereço não é destes e fica.
+- `#busca=<palavra>` já servia para a volta de uma foto (o resultado guardado na aba). Agora, sem resultado guardado da mesma palavra (o link que alguém mandou), procura.
+- Com o envio pelo site ligado (sem a janela), `#enviar` vai para a página `/enviar` (`SCRIPT_ENVIO_PAGINA`).
+- Páginas e eventos já tinham endereço próprio: `entrenos2026.com/<evento>`, `/numeros`, `/ajuda`, `/ajuda/<tema>`.
+- Verificação no navegador: `npm run verifica:celular`, bloco "Links diretos".
+
 ### Link de uma foto (v3.9.0)
 
 Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (o código são os 10 primeiros caracteres do ID da foto no Drive; o ID inteiro também vale). Quem monta é `enderecoDaFoto()` em `src/utils.js` (servidor) e `enderecoDaFoto` dentro do script da galeria (navegador). O servidor lê o `?foto=` e o cartão do WhatsApp mostra a própria foto (`fotoDaLista()` em `src/ui/galeria.js`); foto oculta nunca vira cartão. O `#foto=` antigo continua abrindo.
@@ -289,7 +315,7 @@ As fotos dos eventos da escola já estão em `!Escola - eventos`, que **outros p
 > vale enquanto a credencial do Google não está no Worker.
 
 - **Pasta de envio** é a pasta de crédito cujo nome começa com `!` (`chavesDeEnvio`, em `src/drive.js`).
-- **A janela:** o botão **Mandar suas fotos** abre uma janela com os eventos, na ordem da linha do tempo. Se o evento tem mais de uma pasta de envio (uma por ano ou por banda), ela pergunta qual. A opção abre a pasta no Drive, e a janela explica: entrar com a conta Google e tocar em **+ → Fazer upload**.
+- **A janela:** o botão **Mandar suas fotos** abre uma janela com os eventos, em ordem alfabética (6.1.15; antes, a da linha do tempo). Se o evento tem mais de uma pasta de envio (uma por ano ou por banda), ela pergunta qual. A opção abre a pasta no Drive, e a janela explica: entrar com a conta Google e tocar em **+ → Fazer upload**.
 - **Sem JavaScript, ou se a lista falhar:** o botão continua um link para a pasta do álbum, e a janela mostra "Abrir a pasta do álbum".
 - **Como a lista é montada** (`pastasDeEnvio`):
   - para cada evento, lê as subpastas (só pastas);
@@ -300,6 +326,7 @@ As fotos dos eventos da escola já estão em `!Escola - eventos`, que **outros p
 - **Cache:** fresca por 30 minutos (10 se a leitura saiu incompleta, por teto ou falha), na memória, na Cache API e no KV (v3.7.2: o KV vale para todos os data centers). A chave muda com a lista de eventos e com os créditos; por isso **evento novo aparece na hora** (essa primeira leitura espera o Drive).
 - **Vencida não faz esperar (4.1.1):** passada a meia hora, a lista guardada ainda é servida na hora, por até 7 dias, e relida em segundo plano (`leComRenovacao`, a mesma regra da galeria; só um pedido relê, pelo lease). Antes, a primeira pessoa depois de cada meia hora esperava uma chamada ao Drive por evento e por ano/banda, em sequência: vários segundos em "Mandar suas fotos". A página de envio e as rotas também passam o `ctx` para a lista de capítulos, que antes esperava o Drive quando vencia. O KV só é regravado quando a lista muda ou tem mais de 24 h (escrita no KV é o recurso escasso).
 - **Carregamento (v3.7.2):** a página pede a lista assim que abre (e ao passar o dedo ou o mouse no botão); quando a pessoa toca, ela já chegou. Falhou: a janela mostra "Tentar de novo".
+- **Link direto (6.1.16):** `entrenos2026.com/#enviar` abre esta janela; `#enviar/<evento>` e `#enviar/<evento>/<pasta>`, direto no evento ou na pasta. Ver "Links diretos para cada função", acima.
 - **Rota:** `GET /api/galeria/envio?slug=` devolve `{ pastas: [{ evento, cap, rotulo, url }] }`. Vale só para álbum público por capítulos, com o mesmo portão da galeria: antes do lançamento, só o dono, logado. Os links são das pastas que a pasta pública do álbum já mostra a quem tem o link.
 
 ## Adicionar um evento

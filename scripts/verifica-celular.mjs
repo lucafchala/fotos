@@ -11,7 +11,7 @@
 // A página "em breve" fica de fora de propósito: o dono quer ela como está.
 //
 // Uso: node scripts/verifica-celular.mjs   (sai com 1 se algo falhar)
-/* global document, window, getComputedStyle, NodeFilter */
+/* global document, window, getComputedStyle, NodeFilter, location */
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
@@ -220,6 +220,100 @@ for (const tela of TELAS) {
     }
     await ctx.close();
   }
+}
+// ---- Links diretos (6.1.16, pedido do dono) ----
+// O endereço do álbum com um # no fim já abre a função: #enviar (e
+// #enviar/<evento>[/<pasta>]), #rosto, #sair-da-busca, #busca=<palavra>,
+// #buscar, #avisar e #apoiar. Vale tanto chegando pelo link quanto com a
+// página já aberta (tocar num link desses dentro do site).
+{
+  const PASTAS = [
+    { evento: 'Festa Junina', cap: 'festa-junina', rotulo: '2026', url: 'https://drive.google.com/drive/folders/X1' },
+    { evento: 'Festa Junina', cap: 'festa-junina', rotulo: '2025', url: 'https://drive.google.com/drive/folders/X2' },
+    { evento: 'Fantasia terceirão', cap: 'fantasia-terceirao', rotulo: '', url: 'https://drive.google.com/drive/folders/X3' },
+  ];
+  const html = galeriaIndiceHTML({ event: /** @type {any} */ ({ ...EVENTO, pixChave: 'apoio@exemplo.com', pixNome: 'Luca F. Chala', pixCidade: 'Sao Paulo' }), caps, resumo, ocultas: [], dono: false, indexavel: false, nonce: NONCE, rosto: { token: 'tok' }, busca: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  /** @type {string[]} */
+  const erros = [];
+  page.on('pageerror', e => { const m = String(e.message || e); if (!TRANSICAO_CANCELADA.test(m)) erros.push(m); });
+  await page.route('**/*', route => {
+    const u = route.request().url();
+    if (u === 'https://fotos.test/') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
+    if (u === 'https://fotos.test/sw.js') return route.fulfill({ status: 200, contentType: 'text/javascript', body: SERVICE_WORKER });
+    if (u.includes('challenges.cloudflare.com/turnstile')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.turnstile={render:function(){return 1},reset:function(){}};' });
+    if (u.includes('/api/galeria/envio')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pastas: PASTAS }) });
+    if (u.includes('/api/busca?')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resultados: [{ cap: 'festa-junina', id: 'FOTO_ACHADA_001', k: 'entrenos2026.AbCdEf12' }, { cap: 'gala', id: 'FOTO_ACHADA_002', k: 'entrenos2026.AbCdEf12' }] }) });
+    if (/googleusercontent\.com|\/f\/[A-Za-z0-9_-]+\/[0-9]+j?(\?k=[\w.-]+)?$|\.(png|jpe?g|webp|svg)(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+    return route.fulfill({ status: 204, body: '' });
+  });
+  /** Abre o álbum já com o # no endereço (como quem toca no link recebido). @param {string} hash */
+  const chega = async hash => {
+    await page.goto('about:blank');
+    await page.goto(`https://fotos.test/${hash}`);
+    await page.waitForTimeout(700);
+  };
+  const itens = () => page.locator('#al-env-lista .al-env-op b').allTextContents();
+  const titulo = () => page.locator('#al-env-t').textContent();
+
+  await chega('#enviar');
+  registra(await page.locator('#al-env[open]').count() === 1 && await titulo() === 'Para qual evento?' && (await itens()).length === 2, 'Link direto #enviar: abre "Mandar suas fotos" com a lista', { titulo: await titulo(), itens: await itens() });
+  await page.screenshot({ path: `${SAIDA}/link-enviar.png` });
+  await page.locator('#al-env [data-env="fechar"]').click();
+  await page.waitForTimeout(200);
+  registra(new URL(page.url()).hash === '', 'Link direto #enviar: fechar tira o # do endereço', page.url());
+
+  await chega('#enviar/festa-junina');
+  registra(await titulo() === 'Festa Junina' && JSON.stringify(await itens()) === '["2025","2026"]' && await page.locator('#al-env-voltar').isVisible(), 'Link direto #enviar/<evento>: abre no evento, com as pastas e "Voltar"', { titulo: await titulo(), itens: await itens() });
+  await page.screenshot({ path: `${SAIDA}/link-enviar-evento.png` });
+  await page.locator('#al-env-voltar').click();
+  registra(await titulo() === 'Para qual evento?', 'Link direto #enviar/<evento>: "Voltar" mostra todos os eventos', await titulo());
+
+  await chega('#enviar/festa-junina/2025');
+  const so = await page.locator('#al-env-lista a').evaluateAll(as => as.map(a => [a.textContent, a.getAttribute('href')]));
+  registra(JSON.stringify(so) === JSON.stringify([['2025', 'https://drive.google.com/drive/folders/X2']]), 'Link direto #enviar/<evento>/<pasta>: só aquela pasta', so);
+
+  await chega('#enviar/Fantasia%20Terceirao');
+  registra(await titulo() === 'Fantasia terceirão' && JSON.stringify(await itens()) === '["Abrir a pasta do evento"]', 'Link direto #enviar/<nome do evento> sem acento: evento de uma pasta vira um link', { titulo: await titulo(), itens: await itens() });
+
+  // Com a página já aberta: um link desses dentro do site.
+  await chega('');
+  await page.evaluate(() => { location.hash = '#enviar/festa-junina'; });
+  await page.waitForTimeout(400);
+  registra(await page.locator('#al-env[open]').count() === 1 && await titulo() === 'Festa Junina', 'Link direto com a página aberta: o # novo abre a janela', await titulo());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+
+  await chega('#rosto');
+  registra(await page.locator('#rs[open]').count() === 1 && (await page.locator('#rs-t').textContent()) === 'Achar minhas fotos pelo rosto', 'Link direto #rosto: abre a busca pelo rosto', await page.locator('#rs-t').textContent());
+  await page.screenshot({ path: `${SAIDA}/link-rosto.png` });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  registra(new URL(page.url()).hash === '', 'Link direto #rosto: fechar tira o # do endereço', page.url());
+
+  await chega('#sair-da-busca');
+  registra(await page.locator('#rs[open]').count() === 1 && (await page.locator('#rs-t').textContent()) === 'Sair da busca pelo rosto', 'Link direto #sair-da-busca: abre no modo "Não quero aparecer na busca"', await page.locator('#rs-t').textContent());
+  await page.keyboard.press('Escape');
+
+  await chega('#busca=bolo');
+  await page.waitForTimeout(500);
+  registra(await page.locator('#bf-grade a').count() === 2 && (await page.locator('#bf-q').inputValue()) === 'bolo', 'Link direto #busca=<palavra>: já procura a palavra', { fotos: await page.locator('#bf-grade a').count(), q: await page.locator('#bf-q').inputValue() });
+  await page.screenshot({ path: `${SAIDA}/link-busca.png` });
+
+  await chega('#buscar');
+  registra(await page.evaluate(() => document.activeElement?.id) === 'bf-q', 'Link direto #buscar: o foco vai para o campo de busca', await page.evaluate(() => document.activeElement?.id));
+
+  await chega('#avisar');
+  registra(await page.evaluate(() => document.activeElement?.id) === 'av-btn', 'Link direto #avisar: o foco vai para "Avisar quando chegar foto nova"', await page.evaluate(() => document.activeElement?.id));
+
+  await chega('#apoiar');
+  const pix = await page.locator('#apoiar').boundingBox();
+  registra(!!pix && pix.y < 844 && pix.y + pix.height > 0 && await page.evaluate(() => window.scrollY) > 0, 'Link direto #apoiar: rola até "Apoie o projeto"', pix);
+  await page.screenshot({ path: `${SAIDA}/link-apoiar.png` });
+
+  registra(!erros.length, 'Links diretos: sem erro de JS', erros);
+  await ctx.close();
 }
 // ---- A busca pelo rosto e a busca nas fotos no celular (v3.7.5) ----
 // O Turnstile trabalha escondido desde a abertura da página: ao abrir a janela
