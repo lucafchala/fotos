@@ -21,6 +21,18 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.2.0] — ainda não publicada
+
+- **Links diretos para cada função do álbum.** Um link para mandar à turma
+  que já abre a função certa: `entrenos2026.com/#enviar` abre "Mandar suas
+  fotos"; `#enviar/festa-junina` abre direto no evento, e
+  `#enviar/estudos-do-meio/xingu`, direto na pasta de dentro (ano, banda,
+  viagem). E também `#rosto` (busca pelo rosto), `#sair-da-busca` ("Não quero
+  aparecer na busca"), `#busca=<palavra>` (já procura), `#buscar` (o campo),
+  `#avisar` (o botão do aviso de foto nova) e `#apoiar` (o Pix). Fechou a
+  janela, o `#` sai do endereço. Lista em `docs/ALBUM.md`. Pedido do dono,
+  09/12.
+
 ## [6.1.15] — ainda não publicada
 
 - **"Mandar suas fotos" com todos os eventos, em ordem alfabética.** A janela

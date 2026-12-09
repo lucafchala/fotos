@@ -42,6 +42,7 @@ import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { ctxColetor } from './helpers/ctx.js';
 import { fakeCaches } from './helpers/caches.js';
+import { SCRIPT_ENVIO_PAGINA } from '../src/ui/album.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const TOKEN_DONO = 'e'.repeat(64);
@@ -1224,6 +1225,8 @@ describe('GET /galeria/<slug>/enviar (e /enviar no domínio do álbum)', () => {
     let h = await (await pagina(`${SITE}/galeria/entrenos2026`)).text();
     expect(h).toContain('<a class="al-btn al-b2 al-mandar" href="/galeria/entrenos2026/enviar">');
     expect(h).not.toContain('id="al-env"');
+    // O link direto #enviar (6.2.0) também vai para a página de envio.
+    expect(h).toContain(SCRIPT_ENVIO_PAGINA);
     h = await (await pagina('https://entrenos2026.com/')).text();
     expect(h).toContain('href="/enviar"');
     env.GOOGLE_OAUTH_REFRESH_TOKEN = '';
