@@ -1225,7 +1225,7 @@ describe('GET /galeria/<slug>/enviar (e /enviar no domínio do álbum)', () => {
     let h = await (await pagina(`${SITE}/galeria/entrenos2026`)).text();
     expect(h).toContain('<a class="al-btn al-b2 al-mandar" href="/galeria/entrenos2026/enviar">');
     expect(h).not.toContain('id="al-env"');
-    // O link direto #enviar (6.1.16) também vai para a página de envio.
+    // O link direto #enviar (6.2.0) também vai para a página de envio.
     expect(h).toContain(SCRIPT_ENVIO_PAGINA);
     h = await (await pagina('https://entrenos2026.com/')).text();
     expect(h).toContain('href="/enviar"');

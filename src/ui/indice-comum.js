@@ -716,7 +716,7 @@ export const SCRIPT_ROSTO = `(function () {
   document.getElementById('rs-cartao-fechar').addEventListener('click', function () { dlgC.close(); });
   dlgC.addEventListener('click', function (e) { if (e.target === dlgC) dlgC.close(); });
   restaura();
-  // Links diretos (6.1.16, pedido do dono: um link para mandar à turma que já
+  // Links diretos (6.2.0, pedido do dono: um link para mandar à turma que já
   // abre a função certa): #rosto abre esta janela; #sair-da-busca, já no modo
   // "Não quero aparecer na busca". Fechou: o endereço perde o # (recarregar não
   // reabre, e o mesmo link tocado de novo abre outra vez). #minhas-fotos, que
@@ -977,7 +977,7 @@ export const SCRIPT_AVISO = `(function () {
   var txt = document.getElementById('av-txt');
   var msg = document.getElementById('av-msg');
   var slug = el.getAttribute('data-slug');
-  // Link direto (6.1.16): #avisar rola até aqui e põe o foco no botão. Ligar o
+  // Link direto (6.2.0): #avisar rola até aqui e põe o foco no botão. Ligar o
   // aviso, não: o navegador só pergunta depois de um toque da pessoa. Depois
   // do resto deste script (o setTimeout), que decide o que aparece.
   function peloEndereco() {
@@ -1177,7 +1177,7 @@ export const SCRIPT_BUSCA = `(function () {
     sec.scrollIntoView({ behavior: restaurando ? 'auto' : 'smooth', block: 'start' });
   }
   // #busca=<palavra>: a volta de uma foto traz o resultado guardado nesta aba.
-  // Links diretos (6.1.16, pedido do dono): o mesmo endereço vindo de fora (o
+  // Links diretos (6.2.0, pedido do dono): o mesmo endereço vindo de fora (o
   // link que alguém mandou, sem resultado guardado aqui) já procura a
   // palavra; e #buscar só leva ao campo.
   function peloEndereco() {

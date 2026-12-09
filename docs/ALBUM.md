@@ -46,7 +46,7 @@ Com **Texto de abertura** preenchido, o índice da galeria por capítulos (`/gal
 - Uma palavra só no caminho que não seja rota do site (`RESERVED_SLUGS`) vira evento; se não existir, a galeria responde 404 como antes.
 - No fotos.lucafchala.com nada muda: `/galeria/entrenos2026/<evento>`.
 
-### Links diretos para cada função (6.1.16)
+### Links diretos para cada função (6.2.0)
 
 Pedido do dono (09/12): um link para mandar à turma que já abre a função certa.
 É o endereço do álbum com um `#` no fim, e vale tanto chegando pelo link quanto
@@ -326,7 +326,7 @@ As fotos dos eventos da escola já estão em `!Escola - eventos`, que **outros p
 - **Cache:** fresca por 30 minutos (10 se a leitura saiu incompleta, por teto ou falha), na memória, na Cache API e no KV (v3.7.2: o KV vale para todos os data centers). A chave muda com a lista de eventos e com os créditos; por isso **evento novo aparece na hora** (essa primeira leitura espera o Drive).
 - **Vencida não faz esperar (4.1.1):** passada a meia hora, a lista guardada ainda é servida na hora, por até 7 dias, e relida em segundo plano (`leComRenovacao`, a mesma regra da galeria; só um pedido relê, pelo lease). Antes, a primeira pessoa depois de cada meia hora esperava uma chamada ao Drive por evento e por ano/banda, em sequência: vários segundos em "Mandar suas fotos". A página de envio e as rotas também passam o `ctx` para a lista de capítulos, que antes esperava o Drive quando vencia. O KV só é regravado quando a lista muda ou tem mais de 24 h (escrita no KV é o recurso escasso).
 - **Carregamento (v3.7.2):** a página pede a lista assim que abre (e ao passar o dedo ou o mouse no botão); quando a pessoa toca, ela já chegou. Falhou: a janela mostra "Tentar de novo".
-- **Link direto (6.1.16):** `entrenos2026.com/#enviar` abre esta janela; `#enviar/<evento>` e `#enviar/<evento>/<pasta>`, direto no evento ou na pasta. Ver "Links diretos para cada função", acima.
+- **Link direto (6.2.0):** `entrenos2026.com/#enviar` abre esta janela; `#enviar/<evento>` e `#enviar/<evento>/<pasta>`, direto no evento ou na pasta. Ver "Links diretos para cada função", acima.
 - **Rota:** `GET /api/galeria/envio?slug=` devolve `{ pastas: [{ evento, cap, rotulo, url }] }`. Vale só para álbum público por capítulos, com o mesmo portão da galeria: antes do lançamento, só o dono, logado. Os links são das pastas que a pasta pública do álbum já mostra a quem tem o link.
 
 ## Adicionar um evento

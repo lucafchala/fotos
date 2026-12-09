@@ -221,7 +221,7 @@ for (const tela of TELAS) {
     await ctx.close();
   }
 }
-// ---- Links diretos (6.1.16, pedido do dono) ----
+// ---- Links diretos (6.2.0, pedido do dono) ----
 // O endereço do álbum com um # no fim já abre a função: #enviar (e
 // #enviar/<evento>[/<pasta>]), #rosto, #sair-da-busca, #busca=<palavra>,
 // #buscar, #avisar e #apoiar. Vale tanto chegando pelo link quanto com a

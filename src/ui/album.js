@@ -489,7 +489,7 @@ function qrSVG(texto) {
 
 /** A seção "Apoie o projeto". @param {string} pix o código copia e cola @param {string} nome o recebedor */
 function apoioHTML(pix, nome) {
-  // id="apoiar": o link direto álbum#apoiar (6.1.16) rola até aqui.
+  // id="apoiar": o link direto álbum#apoiar (6.2.0) rola até aqui.
   return `<section class="al-sec al-apoio" id="apoiar" aria-labelledby="al-apoio-t">
       <span class="al-kick">Apoie o projeto</span>
       <h2 id="al-apoio-t">Gostou do álbum?</h2>
@@ -568,7 +568,7 @@ export const SCRIPT_ENVIO = `(function () {
   // Ordem alfabética como uma pessoa lê: sem diferença de maiúscula e acento
   // ("Ábaco" junto de "Abacate"), e número como número ("Dia 2" antes de "Dia 10").
   function compara(x, y) { return String(x).localeCompare(String(y), 'pt-BR', { sensitivity: 'base', numeric: true }); }
-  // Links diretos (6.1.16, pedido do dono: um link para mandar à turma): o
+  // Links diretos (6.2.0, pedido do dono: um link para mandar à turma): o
   // álbum com #enviar no fim do endereço já abre esta janela; #enviar/<evento>
   // abre direto no evento (o nome do endereço da página dele, como em
   // #enviar/festa-junina, ou o próprio nome); #enviar/<evento>/<pasta>, numa
@@ -732,7 +732,7 @@ export const SCRIPT_ENVIO = `(function () {
 })();`;
 
 // Com o envio pelo site ligado, o botão "Mandar suas fotos" é um link para a
-// página de envio (não há diálogo): o link direto #enviar (6.1.16) vai para lá.
+// página de envio (não há diálogo): o link direto #enviar (6.2.0) vai para lá.
 // Fora de crase, dollar-chave e barra invertida: JS dentro de template literal.
 export const SCRIPT_ENVIO_PAGINA = `(function () {
   var a = document.querySelector('a.al-mandar');

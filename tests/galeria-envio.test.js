@@ -500,7 +500,7 @@ describe('o script do diálogo', () => {
     expect(pastas.map(p => p.rotulo).slice(0, 2)).toEqual(['Banda Zenite', 'Banda do Clovis']);
   });
 
-  // Links diretos (6.1.16, pedido do dono): o álbum com #enviar já abre a
+  // Links diretos (6.2.0, pedido do dono): o álbum com #enviar já abre a
   // janela, e #enviar/<evento>[/<pasta>] já abre no evento ou na pasta.
   describe('link direto (#enviar)', () => {
     const resposta = async () => ({ ok: true, json: async () => ({ pastas: PASTAS }) });

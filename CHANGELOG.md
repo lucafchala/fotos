@@ -21,7 +21,7 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
-## [6.1.16] — ainda não publicada
+## [6.2.0] — ainda não publicada
 
 - **Links diretos para cada função do álbum.** Um link para mandar à turma
   que já abre a função certa: `entrenos2026.com/#enviar` abre "Mandar suas
