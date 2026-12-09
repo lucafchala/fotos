@@ -21,6 +21,21 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.1.14] — ainda não publicada
+
+- **Fotos do álbum não saem mais com erro depois de um cancelamento.** Na
+  noite do lançamento do Entre Nós (08/12, 22h27), o `/api/healthz` acusou
+  "Foto indisponível agora" (503) em fotos do álbum. A conferência de cada
+  foto lê, uma vez por minuto em cada servidor, a lista de fotos do álbum, e
+  os pedidos que chegam juntos esperam a mesma leitura. Quando o pedido que
+  começou essa leitura acabava antes dela (uma miniatura cancelada no meio da
+  rolagem, por exemplo), o Workers recusava a leitura a todos os outros, e ela
+  ficava guardada: daquele servidor, toda foto do álbum saía com erro até ele
+  ser reciclado. Agora quem esperava relê no próprio pedido (o mesmo cuidado
+  que a leitura do Drive tem desde o FNUSC, em 19/11), e qualquer falha da
+  lista em memória cai na consulta exata de antes, sem erro na foto. O defeito
+  entrou na leitura em memória de 01/12.
+
 ## [6.1.13] — ainda não publicada
 
 - **A hora do lançamento diz o fuso.** "Chega em 9 de dezembro, às 16h" é a
