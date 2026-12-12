@@ -415,7 +415,10 @@ export function albumHTML(p) {
   let cssEstilo;
   if (estilo === 'tela-cheia') {
     const n = heroi.length;
-    primeiraTela = `<header class="al-hero${n ? '' : ' al-sem-foto'}">${n ? `<div class="al-slides" aria-hidden="true">${heroi.map((id, i) => `<img ${fonteLh3(id, [960, 1600, 2400], '100vw', assina)} alt="" decoding="async"${i === 0 ? ' fetchpriority="high"' : ''} referrerpolicy="no-referrer">`).join('')}</div>` : ''}
+    // As fotos 2..n da troca ficam empilhadas sobre a 1ª (opacity 0), dentro
+    // da tela: o Chromium as promove a prioridade alta depois do layout e elas
+    // disputam a banda com a foto do LCP. Com "low" elas esperam a vez.
+    primeiraTela = `<header class="al-hero${n ? '' : ' al-sem-foto'}">${n ? `<div class="al-slides" aria-hidden="true">${heroi.map((id, i) => `<img ${fonteLh3(id, [960, 1600, 2400], '100vw', assina)} alt="" decoding="async" fetchpriority="${i === 0 ? 'high' : 'low'}" referrerpolicy="no-referrer">`).join('')}</div>` : ''}
     <div class="al-hero-txt">${cabecalho()}</div><a class="al-desce" href="#sobre" aria-label="Rolar para baixo">⌄</a></header>`;
     cssEstilo = cssTelaCheia(n);
   } else if (estilo === 'mosaico') {

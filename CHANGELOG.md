@@ -84,6 +84,10 @@ o repositório.
   `#avisar` (o botão do aviso de foto nova) e `#apoiar` (o Pix). Fechou a
   janela, o `#` sai do endereço. Lista em `docs/ALBUM.md`. Pedido do dono,
   09/12.
+- **A abertura em tela cheia chega mais rápido no celular.** As fotos da
+  troca (da 2ª em diante) ficam com prioridade baixa e não disputam mais a
+  banda com a primeira, que é a que aparece. Antes, o navegador baixava as
+  seis com a mesma pressa: perto de 2 MB antes de a primeira terminar.
 
 ## [6.1.15] — ainda não publicada
 
