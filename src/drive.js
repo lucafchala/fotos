@@ -2255,7 +2255,11 @@ export async function pastasDeEnvio(env, caps, creditos, { ctx, atualizar = fals
     const dados = [];
     // Em sequência, de propósito: o teto de subrequisições do plano grátis é 50,
     // e um capítulo que falha não derruba os outros.
-    for (const c of caps.caps.slice(0, 30)) {
+    // Todos os capítulos (6.1.15): havia um corte nos 30 primeiros, e o álbum
+    // da turma tem 34 — os 4 últimos sumiam do "Mandar suas fotos" mesmo com
+    // pasta de envio. Quem limita é o teto de chamadas (`teto`, acima): batido,
+    // a lista sai incompleta e é relida mais cedo.
+    for (const c of caps.caps) {
       const nivel1 = await filhas({ id: c.id, rk: c.rk });
       if (!nivel1) continue;
       const direto = nivel1.find(f => chaves.has(chavePasta(f.nome)));

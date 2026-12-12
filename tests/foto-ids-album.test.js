@@ -2,7 +2,7 @@
 // caminhos em que o conjunto NÃO serve e a conferência segue pela consulta
 // exata de antes.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { fotoNoSnapshot, limpaMemoDoAlbum } from '../src/snapshot.js';
+import { fotoNoSnapshot, limpaMemoDoAlbum, semeiaVooDoAlbum } from '../src/snapshot.js';
 
 /** D1 falso: `dados` para a leitura do álbum, `tem` para a consulta exata. */
 function d1(/** @type {{ dados?: any[], tem?: number, erroDados?: boolean }} */ o) {
@@ -52,5 +52,58 @@ describe('ids do álbum na memória', () => {
     const env = /** @type {any} */ ({ CONSENT_DB: db });
     for (let i = 0; i < 25; i++) expect(await fotoNoSnapshot(env, `album-${i}`, 'FOTO_000000001')).toBe(true);
     expect(db.sqls.length).toBe(25);
+  });
+});
+
+// Lançamento do Entre Nós (08/12/2026): a leitura em voo era de um pedido que
+// já tinha acabado (miniatura cancelada no meio). O Workers rejeita essa
+// promessa em quem a espera, ela nunca mais resolve, e o isolate passava a
+// devolver 503 em TODA foto do álbum ("Foto indisponível agora").
+describe('leitura em voo de um pedido que já acabou', () => {
+  const MSG = 'This promise was created by a request that has since ended, so it can never settle. With the handle_cross_request_promise_resolution compatibility flag, a promise can only settle in the request that created it, and settling it after that request ends is dropped.';
+  const morta = () => { const p = Promise.reject(new Error(MSG)); p.catch(() => {}); return p; };
+
+  it('relê no próprio pedido e confere a foto', async () => {
+    const db = d1({ dados: [{ dados: '"FOTO_000000001"' }] });
+    semeiaVooDoAlbum('festa', morta());
+    expect(await fotoNoSnapshot(/** @type {any} */ ({ CONSENT_DB: db }), 'festa', 'FOTO_000000001')).toBe(true);
+    expect(db.sqls.filter(s => s.startsWith('SELECT dados')).length).toBe(1);
+  });
+
+  it('a promessa morta não fica guardada: os pedidos seguintes não a encontram', async () => {
+    const db = d1({ dados: [{ dados: '"FOTO_000000001" "FOTO_000000002"' }] });
+    const env = /** @type {any} */ ({ CONSENT_DB: db });
+    semeiaVooDoAlbum('festa', morta());
+    expect(await fotoNoSnapshot(env, 'festa', 'FOTO_000000001')).toBe(true);
+    expect(await fotoNoSnapshot(env, 'festa', 'FOTO_000000002')).toBe(true);
+    expect(db.sqls.filter(s => s.startsWith('SELECT dados')).length).toBe(1);
+  });
+
+  it('vários pedidos esperando a mesma promessa morta: todos conferem', async () => {
+    const db = d1({ dados: [{ dados: '"FOTO_000000001"' }] });
+    const env = /** @type {any} */ ({ CONSENT_DB: db });
+    semeiaVooDoAlbum('festa', morta());
+    const r = await Promise.all(Array.from({ length: 5 }, () => fotoNoSnapshot(env, 'festa', 'FOTO_000000001')));
+    expect(r).toEqual([true, true, true, true, true]);
+  });
+
+  it('outro erro na promessa em voo: a consulta exata decide (nunca lança)', async () => {
+    const db = d1({ tem: 1 });
+    const p = Promise.reject(new Error('estranho')); p.catch(() => {});
+    semeiaVooDoAlbum('festa', p);
+    expect(await fotoNoSnapshot(/** @type {any} */ ({ CONSENT_DB: db }), 'festa', 'FOTO_000000001')).toBe(true);
+  });
+
+  it('erro síncrono do D1 não deixa leitura pendurada', async () => {
+    let n = 0;
+    const db = { sqls: /** @type {string[]} */ ([]), prepare(/** @type {string} */ sql) {
+      this.sqls.push(sql);
+      if (sql.startsWith('SELECT dados') && ++n === 1) throw new Error('D1 fora');
+      return { bind() { return this; }, async all() { return sql.startsWith('SELECT dados') ? { results: [{ dados: '"FOTO_000000001"' }] } : { results: [] }; } };
+    } };
+    const env = /** @type {any} */ ({ CONSENT_DB: db });
+    await fotoNoSnapshot(env, 'festa', 'FOTO_000000001');
+    expect(await fotoNoSnapshot(env, 'festa', 'FOTO_000000001')).toBe(true);
+    expect(db.sqls.filter(s => s.startsWith('SELECT dados')).length).toBe(2);
   });
 });

@@ -10,6 +10,7 @@
 // operação no D1 conta como uma. Ler = 1; gravar = 1; marcar como conferida = 1.
 
 import { FOTO_ALBUM_MEM_S, GALERIA_SNAPSHOT_CONFERE_S } from './config.js';
+import { ehPromessaDeOutroPedido } from './utils.js';
 
 /** @typedef {{ CONSENT_DB?: D1Database }} EnvSnapshot */
 
@@ -202,6 +203,14 @@ const ID_NO_JSON = /"([A-Za-z0-9_-]{10,200})"/g;
 export function limpaMemoDoAlbum() { noAlbumMem.clear(); idsDoAlbumMem.clear(); idsEmVoo.clear(); }
 
 /**
+ * Põe uma leitura "em voo" para o álbum (testes): é como o teste imita a
+ * promessa de um pedido que já acabou, que o Workers rejeita em quem a espera.
+ * @param {string} slug
+ * @param {Promise<Set<string> | null>} p
+ */
+export function semeiaVooDoAlbum(slug, p) { idsEmVoo.set(slug, p); }
+
+/**
  * Os ids (todo texto entre aspas com cara de id do Drive) da listagem durável
  * do álbum, ou null (sem linhas, grande demais ou D1 fora). É o mesmo teste
  * da consulta por foto (`instr(dados, '"<id>"')`), feito na memória.
@@ -213,7 +222,17 @@ function idsDoAlbum(env, slug) {
   const mem = idsDoAlbumMem.get(slug);
   if (mem && mem.ate > Date.now()) return Promise.resolve(mem.ids);
   const voo = idsEmVoo.get(slug);
-  if (voo) return voo;
+  // A leitura em voo pode ser de um pedido que já acabou (uma miniatura
+  // cancelada no meio, por exemplo): o Workers rejeita essa promessa em quem a
+  // espera, e ela nunca mais resolve. Sem isto, o isolate ficava com ela
+  // guardada e TODA foto do álbum saía 503 dali em diante (lançamento do
+  // Entre Nós, 08/12/2026). Relê no próprio pedido, como `voos` em src/drive.js.
+  if (voo) return voo.catch(e => {
+    if (!ehPromessaDeOutroPedido(e)) throw e;
+    if (idsEmVoo.get(slug) === voo) idsEmVoo.delete(slug);
+    return idsDoAlbum(env, slug);
+  });
+  /** @type {Promise<Set<string> | null>} */
   const p = (async () => {
     try {
       const r = await /** @type {any} */ (env.CONSENT_DB).prepare("SELECT dados FROM galeria_snapshot WHERE slug = ? AND chave NOT LIKE 'c:%'").bind(slug).all();
@@ -234,10 +253,8 @@ function idsDoAlbum(env, slug) {
     } catch (e) {
       console.error('galeria: leitura dos ids do álbum falhou', e);
       return null;
-    } finally {
-      idsEmVoo.delete(slug);
     }
-  })();
+  })().finally(() => { if (idsEmVoo.get(slug) === p) idsEmVoo.delete(slug); });
   idsEmVoo.set(slug, p);
   return p;
 }
@@ -271,7 +288,11 @@ export async function fotoNoSnapshot(env, slug, id) {
   // O caso comum: o id está no conjunto do álbum (uma consulta por minuto).
   // Fora dele (foto que acabou de entrar ou que saiu), a consulta exata,
   // como antes: a nova aparece assim que a lista é relida, e a apagada some.
-  const ids = await idsDoAlbum(env, slug);
+  // O conjunto é só um atalho: se falhar por qualquer motivo, a consulta
+  // exata abaixo decide (nunca um 503 na foto por causa dele).
+  /** @type {Set<string> | null} */
+  let ids = null;
+  try { ids = await idsDoAlbum(env, slug); } catch (e) { console.error('galeria: ids do álbum indisponíveis; segue pela consulta exata', e); }
   if (ids && ids.has(id)) return true;
   try {
     const r = await env.CONSENT_DB.prepare("SELECT instr(dados, ?) > 0 AS tem FROM galeria_snapshot WHERE slug = ? AND chave NOT LIKE 'c:%'")

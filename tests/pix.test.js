@@ -77,6 +77,8 @@ describe('"Apoie o projeto" na página do álbum', () => {
     expect(h).toContain(`<textarea id="al-pix-cod" class="al-pix-cod" rows="4" readonly>${codigo}</textarea>`);
     expect(leQR(h)).toBe(codigo);
     expect(h).toContain('Vai direto para Luca F. Chala.');
+    // O link direto álbum#apoiar (6.2.0) rola até a seção.
+    expect(h).toContain('<section class="al-sec al-apoio" id="apoiar" aria-labelledby="al-apoio-t">');
     expect(h).toContain('<script nonce="N">(function () {\n  var b = document.getElementById(\'al-pix-copiar\');');
   });
 

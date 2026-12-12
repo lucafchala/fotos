@@ -14,7 +14,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { chavesDeEnvio, pastasDeEnvio, limpaCacheEnvio, limpaCacheDrive } from '../src/drive.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
-import { SCRIPT_ENVIO } from '../src/ui/album.js';
+import { SCRIPT_ENVIO, SCRIPT_ENVIO_PAGINA } from '../src/ui/album.js';
 import { saveEvents } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';
@@ -146,6 +146,20 @@ describe('pastasDeEnvio', () => {
     try {
       await pastasDeEnvio({ ...env, WORKERS_PLANO: 'pago' }, capsDe(muitos), CREDITOS);
       expect(chamadas.length).toBe(90);
+    } finally {
+      for (const id of muitos) delete ARVORE[id];
+    }
+  });
+
+  // 6.1.15: havia um corte nos 30 primeiros capítulos. O álbum da turma tem 34,
+  // e os 4 últimos sumiam do "Mandar suas fotos" mesmo com pasta de envio.
+  it('lê todos os capítulos, mesmo passando de 30', async () => {
+    const muitos = Array.from({ length: 34 }, (_, i) => `CAP_${String(i).padStart(4, '0')}_0001`);
+    for (const id of muitos) ARVORE[id] = lugar(id, `${id}_ENVIO`);
+    try {
+      const r = await pastasDeEnvio({ ...env, WORKERS_PLANO: 'pago' }, capsDe(muitos), CREDITOS);
+      expect(r).toHaveLength(34);
+      expect(r.map(p => p.id)).toEqual(muitos.map(id => `${id}_ENVIO`));
     } finally {
       for (const id of muitos) delete ARVORE[id];
     }
@@ -383,11 +397,24 @@ function montaDOM(/** @type {string[]} */ ordemDosCards) {
   return { document, botao, raiz, ...ids };
 }
 
-/** Roda o script com o DOM simulado e um fetch dado. */
-function roda(/** @type {string[]} */ cards, /** @type {Function} */ fetch) {
+/** Roda o script com o DOM simulado e um fetch dado (e, se dado, o endereço da página). */
+function roda(/** @type {string[]} */ cards, /** @type {Function} */ fetch, /** @type {string} */ hash = '') {
   const dom = montaDOM(cards);
-  new Function('document', 'window', 'fetch', SCRIPT_ENVIO)(dom.document, { fetch }, fetch);
-  return dom;
+  /** @type {Record<string, Function[]>} */
+  const ouvintes = {};
+  /** @type {string[]} */
+  const trocas = [];
+  const location = { hash, pathname: '/', search: '' };
+  const janela = hash === ''
+    ? { fetch }
+    : {
+      fetch, location,
+      history: { state: null, replaceState(/** @type {any} */ _s, /** @type {string} */ _t, /** @type {string} */ url) { trocas.push(url); location.hash = ''; } },
+      addEventListener(/** @type {string} */ t, /** @type {Function} */ f) { (ouvintes[t] ||= []).push(f); },
+    };
+  new Function('document', 'window', 'fetch', SCRIPT_ENVIO)(dom.document, janela, fetch);
+  const vaiPara = (/** @type {string} */ h) => { location.hash = h; for (const f of ouvintes.hashchange || []) f(); };
+  return { ...dom, trocas, vaiPara };
 }
 const espera = () => new Promise(r => setTimeout(r, 0));
 const PASTA_DO_ALBUM = 'https://drive.google.com/drive/folders/RAIZ_ALBUM_0001';
@@ -405,7 +432,7 @@ describe('o script do diálogo', () => {
     expect(SCRIPT_ENVIO).toContain("fetch('/api/galeria/envio?slug=' + encodeURIComponent(slug)");
   });
 
-  it('abre o diálogo, lista os eventos na ordem da linha do tempo e leva à pasta certa', async () => {
+  it('abre o diálogo, lista os eventos em ordem alfabética e leva à pasta certa', async () => {
     const pedidos = [];
     const dom = roda(['interclasse', 'formatura'], async (/** @type {string} */ u) => { pedidos.push(u); return { ok: true, json: async () => ({ pastas: PASTAS }) }; });
     const e = dom.botao.dispara('click', {});
@@ -416,13 +443,14 @@ describe('o script do diálogo', () => {
     expect(pedidos).toEqual(['/api/galeria/envio?slug=entrenos2026']);
     expect(dom['al-env-t'].textContent).toBe('Para qual evento?');
     const ops = dom['al-env-lista'].children.map(li => li.children[0]);
-    // Interclasse primeiro (é o primeiro cartão da página); o link que não é do Drive some.
-    expect(ops.map(o => o.tagName)).toEqual(['BUTTON', 'A']);
-    expect(ops[0].texto).toContain('Interclasse');
-    expect(ops[0].texto).toContain('2 pastas');
-    expect(ops[1]).toMatchObject({ href: PASTAS[0].url, target: '_blank', rel: 'nofollow noopener' });
+    // Ordem alfabética (6.1.15), não a dos cartões da página (lá Interclasse
+    // vem primeiro); o link que não é do Drive ("Golpe") some.
+    expect(ops.map(o => o.tagName)).toEqual(['A', 'BUTTON']);
+    expect(ops[0]).toMatchObject({ href: PASTAS[0].url, target: '_blank', rel: 'nofollow noopener' });
+    expect(ops[1].texto).toContain('Interclasse');
+    expect(ops[1].texto).toContain('2 pastas');
     // Evento com anos: o segundo passo, com "Voltar".
-    ops[0].dispara('click');
+    ops[1].dispara('click');
     expect(dom['al-env-t'].textContent).toBe('Interclasse');
     expect(dom['al-env-voltar'].hidden).toBe(false);
     const anos = dom['al-env-lista'].children.map(li => li.children[0]);
@@ -435,6 +463,142 @@ describe('o script do diálogo', () => {
     expect(dom['al-env'].open).toBe(false);
     dom.botao.dispara('click', {});
     expect(pedidos).toHaveLength(1);
+  });
+
+  it('ordem alfabética sem olhar maiúscula e acento, número como número, e "Fotos gerais" primeiro (6.1.15)', async () => {
+    const url = (/** @type {string} */ id) => `https://drive.google.com/drive/folders/${id}_ENVIO_0001`;
+    const pastas = [
+      { evento: 'Shows no recreio', cap: 'shows', rotulo: 'Banda Zenite', url: url('ZEN') },
+      { evento: 'Shows no recreio', cap: 'shows', rotulo: 'Banda do Clovis', url: url('CLO') },
+      { evento: 'Estudos do Meio', cap: 'estudos', rotulo: 'Xingu', url: url('XIN') },
+      { evento: 'Estudos do Meio', cap: 'estudos', rotulo: 'Maranhão', url: url('MAR') },
+      { evento: 'Estudos do Meio', cap: 'estudos', rotulo: 'xavantes', url: url('XAV') },
+      { evento: 'PiauiFut', cap: 'piauifut', rotulo: 'Dia 10', url: url('D10') },
+      { evento: 'PiauiFut', cap: 'piauifut', rotulo: 'Dia 2', url: url('D02') },
+      { evento: 'PiauiFut', cap: 'piauifut', rotulo: '', url: url('GER') },
+      { evento: 'Apresentação de dança', cap: 'danca', rotulo: '', url: url('DAN') },
+      { evento: 'amarelinhos', cap: 'amarelinhos', rotulo: '', url: url('AMA') },
+      { evento: 'Dia da Tribo 2025', cap: 'tribo-2025', rotulo: '', url: url('T25') },
+      { evento: 'Dia da Tribo 2024', cap: 'tribo-2024', rotulo: '', url: url('T24') },
+    ];
+    // Os cartões da página em outra ordem: não contam mais.
+    const dom = roda(['shows', 'piauifut', 'estudos', 'tribo-2025', 'danca', 'amarelinhos', 'tribo-2024'], async () => ({ ok: true, json: async () => ({ pastas }) }));
+    dom.botao.dispara('click', {});
+    await espera(); await espera();
+    const nomes = () => dom['al-env-lista'].children.map(li => li.children[0].children[0].children[0].textContent);
+    expect(nomes()).toEqual(['amarelinhos', 'Apresentação de dança', 'Dia da Tribo 2024', 'Dia da Tribo 2025', 'Estudos do Meio', 'PiauiFut', 'Shows no recreio']);
+    const abre = (/** @type {string} */ nome) => dom['al-env-lista'].children.map(li => li.children[0]).find(o => o.texto.startsWith(nome)).dispara('click');
+    abre('Estudos do Meio');
+    expect(nomes()).toEqual(['Maranhão', 'xavantes', 'Xingu']);
+    dom['al-env-voltar'].dispara('click');
+    abre('PiauiFut');
+    expect(nomes()).toEqual(['Fotos gerais do evento', 'Dia 2', 'Dia 10']);
+    dom['al-env-voltar'].dispara('click');
+    abre('Shows no recreio');
+    expect(nomes()).toEqual(['Banda do Clovis', 'Banda Zenite']);
+    // A lista guardada não muda de ordem por ter sido ordenada na tela.
+    expect(pastas.map(p => p.rotulo).slice(0, 2)).toEqual(['Banda Zenite', 'Banda do Clovis']);
+  });
+
+  // Links diretos (6.2.0, pedido do dono): o álbum com #enviar já abre a
+  // janela, e #enviar/<evento>[/<pasta>] já abre no evento ou na pasta.
+  describe('link direto (#enviar)', () => {
+    const resposta = async () => ({ ok: true, json: async () => ({ pastas: PASTAS }) });
+    const ops = (/** @type {any} */ dom) => dom['al-env-lista'].children.map((/** @type {El} */ li) => li.children[0]);
+
+    it('#enviar abre a janela sem toque, com a lista inteira', async () => {
+      const dom = roda([], resposta, '#enviar');
+      expect(dom['al-env'].open).toBe(true);
+      expect(dom['al-env-msg'].textContent).toBe('Carregando os eventos…');
+      await espera(); await espera();
+      expect(dom['al-env-t'].textContent).toBe('Para qual evento?');
+      expect(ops(dom).map((/** @type {El} */ o) => o.tagName)).toEqual(['A', 'BUTTON']);
+    });
+
+    it('#enviar/<evento> abre no evento: uma pasta só vira um link; várias, a escolha com "Voltar"', async () => {
+      const um = roda([], resposta, '#enviar/formatura');
+      await espera(); await espera();
+      expect(um['al-env-t'].textContent).toBe('Formatura');
+      expect(ops(um).map((/** @type {El} */ o) => [o.texto, o.href])).toEqual([['Abrir a pasta do evento', PASTAS[0].url]]);
+      expect(um['al-env-voltar'].hidden).toBe(false);
+      expect(um['al-env-msg'].textContent).toBe('');
+      um['al-env-voltar'].dispara('click');
+      expect(um['al-env-t'].textContent).toBe('Para qual evento?');
+
+      const varios = roda([], resposta, '#enviar/Interclasse');
+      await espera(); await espera();
+      expect(varios['al-env-t'].textContent).toBe('Interclasse');
+      expect(ops(varios).map((/** @type {El} */ o) => o.texto)).toEqual(['2025', '2026']);
+    });
+
+    it('#enviar/<evento>/<pasta> abre só aquela pasta; sem maiúscula, acento, hífen ou espaço contar', async () => {
+      const url = (/** @type {string} */ id) => `https://drive.google.com/drive/folders/${id}_ENVIO_0001`;
+      const pastas = [
+        { evento: 'Estudos do Meio', cap: 'estudos-do-meio', rotulo: 'Maranhão', url: url('MAR') },
+        { evento: 'Estudos do Meio', cap: 'estudos-do-meio', rotulo: 'Xingu', url: url('XIN') },
+        { evento: 'PiauiFut 2025', cap: 'piauifut-2025', rotulo: 'Dia 1 - extra', url: url('D1X') },
+        { evento: 'PiauiFut 2025', cap: 'piauifut-2025', rotulo: 'Dia 1', url: url('D01') },
+      ];
+      const r = async () => ({ ok: true, json: async () => ({ pastas }) });
+      for (const [hash, texto, href] of [
+        ['#enviar/estudos-do-meio/maranhao', 'Maranhão', url('MAR')],
+        ['#enviar/Estudos%20do%20Meio/XINGU', 'Xingu', url('XIN')],
+        ['#enviar/piauifut-2025/dia-1-extra', 'Dia 1 - extra', url('D1X')],
+        ['#enviar/piauifut-2025/dia-1', 'Dia 1', url('D01')],
+      ]) {
+        const dom = roda([], r, hash);
+        await espera(); await espera();
+        expect(ops(dom).map((/** @type {El} */ o) => [o.texto, o.href])).toEqual([[texto, href]]);
+      }
+      // Pasta que não existe no evento: todas as do evento.
+      const dom = roda([], r, '#enviar/estudos-do-meio/abrolhos');
+      await espera(); await espera();
+      expect(ops(dom).map((/** @type {El} */ o) => o.texto)).toEqual(['Maranhão', 'Xingu']);
+    });
+
+    it('evento que não existe: a lista inteira; e o que não é #enviar não abre nada', async () => {
+      const dom = roda([], resposta, '#enviar/nao-existe');
+      await espera(); await espera();
+      expect(dom['al-env-t'].textContent).toBe('Para qual evento?');
+      for (const hash of ['#eventos', '#enviarx', '#rosto']) {
+        const outro = roda([], resposta, hash);
+        expect(outro['al-env'].open).toBe(false);
+      }
+    });
+
+    it('com a página aberta, um link #enviar/... abre a janela; fechar tira o # do endereço', async () => {
+      const dom = roda([], resposta, '#eventos');
+      expect(dom['al-env'].open).toBe(false);
+      dom.vaiPara('#enviar/interclasse/2026');
+      await espera(); await espera();
+      expect(dom['al-env'].open).toBe(true);
+      expect(ops(dom).map((/** @type {El} */ o) => o.texto)).toEqual(['2026']);
+      dom['al-env'].children[0].dispara('click');
+      dom['al-env'].dispara('close');
+      expect(dom.trocas).toEqual(['/']);
+      // O botão, depois, volta à lista inteira (não ao evento do link).
+      dom.botao.dispara('click', {});
+      expect(dom['al-env-t'].textContent).toBe('Para qual evento?');
+    });
+
+    it('lista vazia: #enviar abre a janela com a pasta do álbum', async () => {
+      const dom = roda([], async () => ({ ok: true, json: async () => ({ pastas: [] }) }), '#enviar');
+      await espera(); await espera();
+      expect(dom['al-env'].open).toBe(true);
+      expect(ops(dom).map((/** @type {El} */ o) => o.texto)).toEqual(['Abrir a pasta do álbum|As fotos vão para a pasta do álbum no Google Drive']);
+    });
+  });
+
+  it('com o envio pelo site ligado (sem diálogo), #enviar vai para a página de envio', () => {
+    expect(() => new Function(SCRIPT_ENVIO_PAGINA)).not.toThrow();
+    for (const [hash, vai] of [['#enviar', true], ['#enviar/festa-junina', true], ['#eventos', false], ['', false]]) {
+      /** @type {string[]} */
+      const foi = [];
+      const location = { hash, replace(/** @type {string} */ u) { foi.push(u); } };
+      const document = { querySelector: (/** @type {string} */ s) => (s === 'a.al-mandar' ? { href: 'https://entrenos2026.com/enviar' } : null) };
+      new Function('document', 'location', 'window', SCRIPT_ENVIO_PAGINA)(document, location, { addEventListener() {} });
+      expect(foi).toEqual(vai ? ['https://entrenos2026.com/enviar'] : []);
+    }
   });
 
   it('Ctrl/Cmd+clique segue o link normal (a pasta do álbum)', () => {

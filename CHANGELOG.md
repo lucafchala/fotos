@@ -21,6 +21,50 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.2.0] — ainda não publicada
+
+- **Links diretos para cada função do álbum.** Um link para mandar à turma
+  que já abre a função certa: `entrenos2026.com/#enviar` abre "Mandar suas
+  fotos"; `#enviar/festa-junina` abre direto no evento, e
+  `#enviar/estudos-do-meio/xingu`, direto na pasta de dentro (ano, banda,
+  viagem). E também `#rosto` (busca pelo rosto), `#sair-da-busca` ("Não quero
+  aparecer na busca"), `#busca=<palavra>` (já procura), `#buscar` (o campo),
+  `#avisar` (o botão do aviso de foto nova) e `#apoiar` (o Pix). Fechou a
+  janela, o `#` sai do endereço. Lista em `docs/ALBUM.md`. Pedido do dono,
+  09/12.
+- **A abertura em tela cheia chega mais rápido no celular.** As fotos da
+  troca (da 2ª em diante) ficam com prioridade baixa e não disputam mais a
+  banda com a primeira, que é a que aparece. Antes, o navegador baixava as
+  seis com a mesma pressa: perto de 2 MB antes de a primeira terminar.
+
+## [6.1.15] — ainda não publicada
+
+- **"Mandar suas fotos" com todos os eventos, em ordem alfabética.** A janela
+  do botão "Mandar suas fotos" do álbum procurava as pastas de envio só nos
+  30 primeiros eventos; o Entre Nós tem 34, e os últimos sumiam da lista
+  mesmo com a pasta `!turma 2026` no Drive (Pique Bandeira, Teatro Cora em
+  queda, Shows no recreio). Agora lê todos — quem limita é o teto de
+  chamadas ao Drive, que já existia. E a lista sai em ordem alfabética (sem
+  olhar maiúscula e acento, "Dia 2" antes de "Dia 10"), tanto os eventos
+  quanto as pastas de dentro de um evento (ano, banda, viagem), com "Fotos
+  gerais do evento" primeiro. Antes seguia a ordem da linha do tempo da
+  página. Pedido do dono, 09/12.
+
+## [6.1.14] — ainda não publicada
+
+- **Fotos do álbum não saem mais com erro depois de um cancelamento.** Na
+  noite do lançamento do Entre Nós (08/12, 22h27), o `/api/healthz` acusou
+  "Foto indisponível agora" (503) em fotos do álbum. A conferência de cada
+  foto lê, uma vez por minuto em cada servidor, a lista de fotos do álbum, e
+  os pedidos que chegam juntos esperam a mesma leitura. Quando o pedido que
+  começou essa leitura acabava antes dela (uma miniatura cancelada no meio da
+  rolagem, por exemplo), o Workers recusava a leitura a todos os outros, e ela
+  ficava guardada: daquele servidor, toda foto do álbum saía com erro até ele
+  ser reciclado. Agora quem esperava relê no próprio pedido (o mesmo cuidado
+  que a leitura do Drive tem desde o FNUSC, em 19/11), e qualquer falha da
+  lista em memória cai na consulta exata de antes, sem erro na foto. O defeito
+  entrou na leitura em memória de 01/12.
+
 ## [6.1.13] — ainda não publicada
 
 - **A hora do lançamento diz o fuso.** "Chega em 9 de dezembro, às 16h" é a
