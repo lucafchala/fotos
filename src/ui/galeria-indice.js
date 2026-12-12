@@ -29,9 +29,11 @@ import { TURNSTILE_SITE_KEY, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../c
  *   host?: string,
  *   assina?: (id: string) => string,
  *   envioSite?: string,
+ *   acessoComo?: string,
+ *   fechados?: import('./album.js').EventoFechado[],
  * }} p
  */
-export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexavel, nonce = '', rosto = null, busca = false, host = '', assina = () => '', envioSite = '' }) {
+export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexavel, nonce = '', rosto = null, busca = false, host = '', assina = () => '', envioSite = '', acessoComo = '', fechados = [] }) {
   const titulo = String(event.title || event.slug || '');
   const slug = String(event.slug || '');
   // Links curtos no domínio do álbum (v3.8.3).
@@ -49,8 +51,11 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   // abriu; sem resumo nenhum, só "N eventos"). Álbum família/privado só abre
   // com o passe do portão; mesmo com ele o cartão sai genérico (sem capa).
   const restrito = isRestrictedAccess(event);
+  // Evento só para aprovados (v6.3.0): cartão de link sem capa, como o restrito,
+  // mas com as buscas (o restrito não as tem).
+  const soAprovados = event.accessType === 'aprovacao';
   const fotosNoResumo = visiveis.reduce((n, c) => n + (resumo[c.id] ? resumo[c.id].n : 0), 0);
-  const descricao = restrito
+  const descricao = restrito || soAprovados
     ? previewDescription([], `Galeria de fotos de ${titulo}.`)
     : previewDescription(
       [dataEvento, visiveis.length ? `${visiveis.length} ${visiveis.length === 1 ? 'evento' : 'eventos'}` : '', fotosNoResumo ? `${fotosNoResumo} ${fotosNoResumo === 1 ? 'foto' : 'fotos'}` : ''],
@@ -76,7 +81,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   const ogCapa = og ? og.capas.find(id => !ocultasSet.has(id)) : '';
   // A capa do cartão: a do projeto, se o dono cadastrou; senão a do primeiro
   // capítulo com foto.
-  const ogImage = ogImageFor(restrito ? '' : event.thumbnailUrl || (ogCapa ? urlLh3(ogCapa, 1200) : ''));
+  const ogImage = ogImageFor(restrito || soAprovados ? '' : event.thumbnailUrl || (ogCapa ? urlLh3(ogCapa, 1200) : ''));
   const avisoTrunc = dono && caps.truncada
     ? '<p class="ix-aviso">O Drive tem mais subpastas do que o índice mostra (até 100). As demais ficam de fora; reúna eventos antigos em outra pasta.</p>'
     : '';
@@ -86,20 +91,20 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   // Busca nas fotos (v3.7): idem, buscaTextoAtiva no servidor.
   const comBusca = !!busca && !restrito && visiveis.length > 0;
   const quandoCaps = new Date(caps.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const barraDono = dono ? `<div class="ix-dono"><b>Painel</b><span>Só você (logado) vê esta faixa.</span><a href="/dashboard">← Painel</a><a href="/${escape(slug)}">Página do projeto</a><a href="?atualizar=1" title="Relê as subpastas no Drive agora (${escape(descreveRenovacao(event))})">Atualizar agora</a><span>Atualizada em ${escape(quandoCaps)}</span></div>` : '';
+  const barraDono = dono ? `<div class="ix-dono"><b>Painel</b><span>Só você (logado) vê esta faixa.</span><a href="/dashboard">← Painel</a><a href="/${escape(slug)}">Página do projeto</a>${soAprovados ? `<a href="/acesso/${escape(slug)}">Pedidos de acesso</a>` : ''}<a href="?atualizar=1" title="Relê as subpastas no Drive agora (${escape(descreveRenovacao(event))})">Atualizar agora</a><span>Atualizada em ${escape(quandoCaps)}</span></div>` : '';
   const scripts = `${cartoes.length ? `<script nonce="${nonce}">${SCRIPT_NOVAS(slug)}</script>` : ''}
   ${comRosto ? `<script type="application/json" id="rs-dados" nonce="${nonce}">${jsonParaScript({ slug, titulo: String(event.title || ''), token: /** @type {{ token: string }} */ (rosto).token, idx: /** @type {{ idx?: number }} */ (rosto).idx || 0, ts: TURNSTILE_SITE_KEY, certo: ROSTO_LIMIAR, tentativas: ROSTO_TENTATIVAS_NO_PICO, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug) })}</script>
   <script nonce="${nonce}">${SCRIPT_ROSTO}</script>` : ''}
   ${comBusca ? `<script type="application/json" id="bf-dados" nonce="${nonce}">${jsonParaScript({ slug, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug) })}</script>
   <script nonce="${nonce}">${SCRIPT_BUSCA}</script>` : ''}
-  ${!isRestrictedAccess(event) && String(event.galeriaAbertura || '').trim() ? `<script nonce="${nonce}">${SCRIPT_AVISO}</script>` : ''}
+  ${!isRestrictedAccess(event) && !soAprovados && String(event.galeriaAbertura || '').trim() ? `<script nonce="${nonce}">${SCRIPT_AVISO}</script>` : ''}
   ${comRosto || comBusca ? `<style>${VISOR_CSS}</style><script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
   ${navegadorEmbutidoHTML(nonce)}`;
   // Com texto de abertura, o índice vira a apresentação do álbum (v3.3).
   if (String(event.galeriaAbertura || '').trim()) {
     return albumHTML({
       event, titulo, caps: visiveis, resumo, ocultasSet, restrito, indexavel, origem: origemDoAlbum(slug),
-      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite,
+      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite, acessoComo, fechados,
     });
   }
 
@@ -166,8 +171,9 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
 <body>
   ${barraDono}
   <header class="ix-top">
-    <a class="ix-voltar" href="/${escape(slug)}"><span aria-hidden="true">‹</span>&nbsp;Página do projeto</a>
+    ${soAprovados ? '<a class="ix-voltar" href="/"><span aria-hidden="true">‹</span>&nbsp;Voltar ao álbum</a>' : `<a class="ix-voltar" href="/${escape(slug)}"><span aria-hidden="true">‹</span>&nbsp;Página do projeto</a>`}
     <h1>${escape(titulo)}</h1>
+    ${acessoComo ? `<p class="ix-meta">Você entrou como <b>${escape(acessoComo)}</b></p>` : ''}
     <p class="ix-meta">${escape([dataEvento, visiveis.length ? `${visiveis.length} ${visiveis.length === 1 ? 'evento' : 'eventos'}` : ''].filter(Boolean).join(' · '))}</p>
     ${botaoRosto ? `<div class="ab-acoes">${botaoRosto}</div>` : ''}
     ${comBusca ? buscaHTML() : ''}

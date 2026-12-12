@@ -87,7 +87,7 @@ let ultimoAlertaDeErro = null;
 // Terms of Service version (the "Atualizada em" date, YYYY-MM-DD). Bump whenever the
 // Terms text changes — every image-use consent record pins the version the visitor
 // accepted, so old acceptances stay tied to the exact text they agreed to.
-export const TERMS_VERSION = '2026-11-14';
+export const TERMS_VERSION = '2026-12-12';
 
 // Exact wording of the consent the visitor ticks before Drive access. Stored verbatim
 // with each consent record (the client echoes it back) for non-repudiation.
@@ -96,7 +96,10 @@ export const CONSENT_LABEL = 'Li e aceito os Termos de Uso e autorizo o uso da m
 // Access categories for a project. Drives which self-declaration the gateway requires
 // before unlocking the Drive link, and is recorded with each consent. 'public' is the
 // default for legacy events with no accessType set.
-export const ACCESS_TYPES = ['public', 'private', 'family'];
+// 'aprovacao' (v6.3.0, src/acesso.js): o evento só para quem foi aprovado —
+// a pessoa pede com o nome e uma selfie, o dono ou a editora aprovam. É o
+// único tipo que de fato barra (os outros são consentimento, não sigilo).
+export const ACCESS_TYPES = ['public', 'private', 'family', 'aprovacao'];
 
 // Per-category self-declarations the visitor must additionally tick (on top of the Terms)
 // before the Drive link unlocks, for 'family' and 'private' projects. Stored verbatim with
@@ -124,6 +127,15 @@ export const ACCESS_DECLARATIONS = {
 /** @param {Evento} event */
 export function isRestrictedAccess(event) {
   return event.accessType === 'private' || event.accessType === 'family';
+}
+
+// O evento só para aprovados (v6.3.0). NÃO é "restrito" no sentido acima: lá
+// é a declaração do portão do Drive; aqui não há portão do Drive nenhum, e a
+// busca pelo rosto funciona lá dentro. Fecha as fotos pela regra única
+// (albumAbertoAoPublico), e quem entra é decidido em podeVerGaleria.
+/** @param {Evento | undefined | null} event */
+export function exigeAprovacao(event) {
+  return !!event && event.accessType === 'aprovacao';
 }
 
 // Nome no registro de consentimento de um álbum restrito aberto SEM o
@@ -257,6 +269,7 @@ export async function getEvents(env, fresh = false) {
       console.error('KV read failed; serving events from the cache mirror', e);
       _cache = parseEvents(mirrored);
       _cacheAt = now;
+      lembraFilhos(_cache);
       return comLancamentos(_cache, now);
     }
     // Sem cópia, propaga: devolver [] viraria "site sem projeto nenhum" — 404
@@ -269,6 +282,7 @@ export async function getEvents(env, fresh = false) {
   // on `e.visible`/`e.slug` and 500 the whole public site.
   _cache = parseEvents(data);
   _cacheAt = now;
+  lembraFilhos(_cache);
   // Espelha o texto cru, não o objeto filtrado: a validação de forma precisa
   // acontecer de novo na leitura da cópia também.
   if (typeof data === 'string') await mirrorEvents(data);
@@ -291,6 +305,7 @@ export async function saveEvents(env, events) {
   // para a cópia; faltava valer para o cache.
   _cache = events;
   _cacheAt = Date.now();
+  lembraFilhos(events);
   await mirrorEvents(raw);
 }
 
@@ -1693,6 +1708,8 @@ export const RESERVED_SLUGS = new Set([
   // As páginas de ajuda do álbum (v3.9.0): entrenos2026.com/ajuda; e a
   // "Turma em números" (v3.9.1): entrenos2026.com/numeros.
   'ajuda', 'numeros',
+  // A página dos pedidos de acesso (v6.3.0): entrenos2026.com/acesso.
+  'acesso',
   // Prefixos de rota de dois níveis (/galeria/<slug>, /vendor/<arquivo>):
   // um projeto com esse slug não quebraria nada hoje, mas ocuparia um nome
   // que é da estrutura do site.
@@ -3108,6 +3125,40 @@ export async function sendSaidasAlert(env, { titulo, teto }) {
   }
 }
 
+// Pedidos de acesso esperando (v6.3.0, evento só para aprovados): no máximo um
+// por dia (o cron das 03:00 UTC manda), com os pedidos que chegaram nas
+// últimas 24 h. Nenhum nome nem selfie no e-mail: só quantos, e o link.
+/**
+ * @param {Env} env
+ * @param {{ titulo: string, novos: number, pendentes: number, link: string }[]} itens
+ */
+export async function sendPedidosDeAcessoAlert(env, itens) {
+  const apiKey = env.RESEND_API_KEY;
+  if (!apiKey || !env.ADMIN_EMAIL || !itens.length) return false;
+  if (!(await cotaDeEmail(env, 'alerta'))) return false;
+  const esc = escape;
+  const linhas = itens.map(i => `<li style="margin-bottom:8px"><strong>${esc(i.titulo)}</strong>: ${esc(i.novos)} ${i.novos === 1 ? 'pedido novo' : 'pedidos novos'} (${esc(i.pendentes)} esperando no total). <a href="${esc(i.link)}">Abrir os pedidos</a></li>`).join('');
+  const html = `
+<div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1a1a1a">
+  <h2 style="font-size:18px;margin-bottom:4px">Pedidos de acesso esperando</h2>
+  <p style="color:#888;font-size:13px;margin-bottom:20px">fotos.lucafchala.com — evento só para aprovados</p>
+  <ul style="font-size:14px;line-height:1.6;padding-left:18px">${linhas}</ul>
+  <p style="font-size:13px;line-height:1.6;color:#555">O pedido parado há 7 dias é recusado sozinho, e a selfie é apagada.</p>
+  <p style="margin-top:20px;font-size:12px;color:#bbb">${dataHoraBR()} · no máximo um e-mail destes por dia.</p>
+</div>`;
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: corpoResend(env, { from: 'Fotos <noreply@lucafchala.com>', to: [env.ADMIN_EMAIL], subject: 'Pedidos de acesso esperando', html }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 // Alerta de tentativas de login falhas — sem isso, um ataque de força bruta a
 // /dashboard/login é silencioso: o rate limit segura o volume, mas ninguém
 // fica sabendo que houve tentativa.
@@ -3566,8 +3617,47 @@ export function consoleGreetingScript(nonce = '') {
  * @returns {string} origem sem barra no fim
  */
 export function origemDoAlbum(slug) {
-  for (const [dominio, a] of Object.entries(DOMINIOS_DE_ALBUM)) if (a.slug === slug) return `https://${dominio}`;
+  const dono = paiDoAlbum(slug) || slug;
+  for (const [dominio, a] of Object.entries(DOMINIOS_DE_ALBUM)) if (a.slug === dono) return `https://${dominio}`;
   return 'https://fotos.lucafchala.com';
+}
+
+// ---------------------------------------------------------------------------
+// O evento só para aprovados mora no domínio do álbum (v6.3.0)
+// ---------------------------------------------------------------------------
+// Ele é um projeto à parte (a pasta do Drive fica FORA da do álbum, que é
+// pública por link), mas para quem visita é um evento do álbum:
+// "entrenos2026.com/<slug>", com o visual de lá. As funções de endereço acima
+// e abaixo só recebem o slug; quem diz de que álbum o filho é é este registro,
+// atualizado a cada leitura da lista de projetos (getEvents e saveEvents). Toda
+// página lê a lista antes de desenhar, então o registro está sempre em dia.
+/** @type {Map<string, string>} */
+let _filhos = new Map();
+/** @param {Evento[]} lista */
+function lembraFilhos(lista) {
+  /** @type {Map<string, string>} */
+  const m = new Map();
+  for (const e of Array.isArray(lista) ? lista : []) {
+    if (!e || e.accessType !== 'aprovacao' || typeof e.albumPai !== 'string' || typeof e.slug !== 'string') continue;
+    if (e.albumPai !== e.slug && temDominioProprio(e.albumPai)) m.set(e.slug, e.albumPai);
+  }
+  _filhos = m;
+}
+/**
+ * O álbum com domínio próprio de que este projeto é um evento só para
+ * aprovados, ou ''.
+ * @param {string | undefined} slug
+ */
+export function paiDoAlbum(slug) {
+  return (slug && _filhos.get(slug)) || '';
+}
+/**
+ * Os eventos só para aprovados de um álbum.
+ * @param {Evento[]} eventos
+ * @param {string} slugDoAlbum
+ */
+export function filhosDoAlbum(eventos, slugDoAlbum) {
+  return (Array.isArray(eventos) ? eventos : []).filter(e => e && e.accessType === 'aprovacao' && e.albumPai === slugDoAlbum && e.slug !== slugDoAlbum);
 }
 
 /**
@@ -3579,7 +3669,8 @@ export function origemDoAlbum(slug) {
  * @returns {{ icone: string, apple: string, siteName: string } | null}
  */
 export function marcaDoAlbum(slug) {
-  const a = Object.values(DOMINIOS_DE_ALBUM).find(x => x.slug === slug);
+  const dono = paiDoAlbum(slug) || slug;
+  const a = Object.values(DOMINIOS_DE_ALBUM).find(x => x.slug === dono);
   return a ? { icone: '/icon-entrenos.svg', apple: '/apple-touch-entrenos.png', siteName: `${a.titulo} · ${a.linha}` } : null;
 }
 
@@ -3592,7 +3683,11 @@ export function marcaDoAlbum(slug) {
  */
 export function baseDaGaleria(slug, host = '') {
   const h = String(host || '').toLowerCase().replace(/^www\./, '');
-  return Object.hasOwn(DOMINIOS_DE_ALBUM, h) && DOMINIOS_DE_ALBUM[h].slug === slug ? '' : `/galeria/${slug}`;
+  const doHost = Object.hasOwn(DOMINIOS_DE_ALBUM, h) ? DOMINIOS_DE_ALBUM[h].slug : '';
+  if (doHost && doHost === slug) return '';
+  // O evento só para aprovados, no domínio do álbum: "entrenos2026.com/<slug>".
+  if (doHost && paiDoAlbum(slug) === doHost) return `/${slug}`;
+  return `/galeria/${slug}`;
 }
 
 /**
@@ -3600,6 +3695,7 @@ export function baseDaGaleria(slug, host = '') {
  * @param {string} slug @param {string} cap
  */
 export function enderecoDoEvento(slug, cap) {
+  if (paiDoAlbum(slug)) return `${origemDoAlbum(slug)}/${slug}/${cap}`;
   const temDominio = Object.values(DOMINIOS_DE_ALBUM).some(a => a.slug === slug);
   return temDominio ? `${origemDoAlbum(slug)}/${cap}` : `${origemDoAlbum(slug)}/galeria/${slug}/${cap}`;
 }
@@ -3612,6 +3708,7 @@ export function enderecoDoEvento(slug, cap) {
  */
 export function enderecoDoAlbum(slug) {
   const origem = origemDoAlbum(slug);
+  if (paiDoAlbum(slug)) return `${origem}/${slug}`;
   return Object.values(DOMINIOS_DE_ALBUM).some(a => a.slug === slug) ? `${origem}/` : `${origem}/galeria/${slug}`;
 }
 
@@ -3658,6 +3755,11 @@ function temDominioProprio(slug) {
 /** @param {Evento | undefined | null} e */
 export function albumAbertoAoPublico(e) {
   if (!e || e.comingSoon) return false;
+  // O evento só para aprovados (v6.3.0) nunca abre ao público: com isso fecham
+  // sozinhos a galeria, as fotos, os downloads, os buscadores, os sitemaps, o
+  // IndexNow e o destaque. Quem entra (o aprovado, com o cookie) é decidido em
+  // podeVerGaleria, em src/index.js.
+  if (e.accessType === 'aprovacao') return false;
   return e.visible !== false || !temDominioProprio(e.slug);
 }
 
@@ -3683,7 +3785,9 @@ export function albumSurpresa(e) {
 // é o aviso de que as fotos estão chegando.
 /** @param {Evento | undefined | null} e */
 export function albumListado(e) {
-  return !!e && e.visible !== false && !albumSurpresa(e);
+  // O evento só para aprovados não vai para a home nem para o /api/recentes:
+  // ele aparece no álbum dele, como um cartão com cadeado (src/ui/album.js).
+  return !!e && e.visible !== false && !albumSurpresa(e) && e.accessType !== 'aprovacao';
 }
 
 // Lançamento marcado (v3.5): o painel grava `lancarEm` (ISO, UTC). Chegada a

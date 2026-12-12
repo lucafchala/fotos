@@ -15,7 +15,7 @@
 // As capas e as contagens vêm do RESUMO dos capítulos (drive.js), como os
 // cartões do índice simples: nenhuma listagem a mais.
 
-import { enderecoDoAlbum, marcaDoAlbum, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, footerLegalLinksHTML } from '../utils.js';
+import { enderecoDoAlbum, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, footerLegalLinksHTML } from '../utils.js';
 import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio } from '../drive.js';
 import { urlFoto } from '../foto-rota.js';
 import { HONEYPOT_CSS } from '../security.js';
@@ -177,6 +177,51 @@ const fonteLh3 = (id, larguras, sizes, assina) => `src="${escape(urlFoto(id, lar
 /** Acima disto, os eventos do álbum vão para a grade compacta por ano. */
 export const EVENTOS_COMPACTOS = 8;
 
+const ICONE_CADEADO_CARTAO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+
+/**
+ * Um evento só para aprovados do álbum (v6.3.0), como aparece na linha do
+ * tempo: um cartão com cadeado, SEM foto.
+ * @typedef {{ slug: string, titulo: string, data: string, href: string }} EventoFechado
+ */
+
+/**
+ * Onde o cartão com cadeado entra na linha do tempo: antes do primeiro evento
+ * com data depois da dele (ou sem data). Sem data, no fim.
+ * @param {{ id: string }[]} caps na ordem da linha
+ * @param {Record<string, import('../drive.js').ResumoCap>} resumo
+ * @param {string} data "AAAA-MM-DD"
+ */
+export function posicaoDoFechado(caps, resumo, data) {
+  const m = /^(\d{4})-(\d{2})/.exec(String(data || ''));
+  if (!m) return caps.length;
+  const mes = Number(m[1]) * 100 + Number(m[2]);
+  for (let i = 0; i < caps.length; i++) {
+    const d = mesDoEvento(resumo[caps[i].id]);
+    if (!d || d > mes) return i;
+  }
+  return caps.length;
+}
+
+/**
+ * O cartão com cadeado. ⚠️ Sem `ix-card` e sem `data-cap`, de propósito: o
+ * indexador da busca pelo rosto segue os links com essas marcas, e com o token
+ * dele passa em qualquer portão — as fotos da festa iriam para o índice do
+ * álbum oficial (RETOMADA §5; um teste reprova). Sem `ix-sub` também: o script
+ * das "N novas" o procura.
+ * @param {EventoFechado} f
+ * @param {boolean} mini
+ */
+export function cartaoFechadoHTML(f, mini) {
+  return `<a class="al-card al-fechado${mini ? ' al-mini' : ''}" href="${escape(f.href)}"><span class="al-cad">${ICONE_CADEADO_CARTAO}</span><span class="al-nm"><b>${escape(f.titulo)}</b><span class="al-cad-sub">Só para a turma</span></span></a>`;
+}
+
+/** @param {string} data "AAAA-MM-DD" */
+function mesDoFechado(data) {
+  const m = /^(\d{4})-(\d{2})/.exec(String(data || ''));
+  return m ? Number(m[1]) * 100 + Number(m[2]) : 0;
+}
+
 /**
  * A grade compacta dos eventos (v3.8.2): por ano (o do primeiro mês com foto),
  * na ordem da linha do tempo. Evento sem data fica no grupo de quem vem antes.
@@ -187,11 +232,24 @@ export const EVENTOS_COMPACTOS = 8;
  * @param {(id: string) => string[]} capasDe
  * @param {string} base
  * @param {(id: string) => string} assina
+ * @param {EventoFechado[]} [fechados] os eventos só para a turma (cartão com cadeado)
  */
-function gradeDeEventos(caps, resumo, capasDe, base, assina) {
+function gradeDeEventos(caps, resumo, capasDe, base, assina, fechados = []) {
   /** @type {{ ano: string, itens: string[] }[]} */
   const grupos = [];
-  for (const c of caps) {
+  const comPosicao = fechados.map(f => ({ f, i: posicaoDoFechado(caps, resumo, f.data) }));
+  /** @param {number} k */
+  const poeFechados = k => {
+    for (const { f } of comPosicao.filter(x => x.i === k)) {
+      const mes = mesDoFechado(f.data);
+      const ano = mes ? String(Math.floor(mes / 100)) : (grupos.length ? grupos[grupos.length - 1].ano : 'sem');
+      const atual = grupos[grupos.length - 1];
+      if (!atual || ano !== atual.ano) grupos.push({ ano, itens: [] });
+      grupos[grupos.length - 1].itens.push(`<li>${cartaoFechadoHTML(f, true)}</li>`);
+    }
+  };
+  for (const [k, c] of caps.entries()) {
+    poeFechados(k);
     const r = resumo[c.id];
     const mes = mesDoEvento(r);
     // Sem data: o grupo "Sem data", no fim (ordemDaLinha já os pôs lá).
@@ -205,12 +263,13 @@ function gradeDeEventos(caps, resumo, capasDe, base, assina) {
     const img = capa ? `<img ${fonteLh3(capa, [320, 480, 640], '(max-width:700px) 46vw, 240px', assina)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '<span class="al-vazio"></span>';
     grupos[grupos.length - 1].itens.push(`<li><a class="ix-card al-card al-mini" href="${escape(`${base}/${c.slug}`)}" data-cap="${escape(c.slug)}"${cr}>${img}<span class="al-nm"><b>${escape(c.nome)}</b><span class="ix-sub">${escape(sub)}</span></span></a></li>`);
   }
+  poeFechados(caps.length);
   const rotulo = (/** @type {string} */ a) => (a === 'sem' ? 'Sem data' : a);
   const comTitulo = grupos.length > 1;
   const anos = grupos.filter(g => g.ano !== 'sem');
   const atalhos = anos.length > 1 ? `<nav class="al-anos" aria-label="Ir para o ano">${grupos.map(g => `<a href="#ano-${g.ano}">${rotulo(g.ano)}</a>`).join('')}</nav>` : '';
   const corpo = grupos.map(g => `${comTitulo ? `<h3 class="al-ano" id="ano-${g.ano}">${rotulo(g.ano)}</h3>` : ''}<ol class="al-grade">${g.itens.join('')}</ol>`).join('');
-  return `<section class="al-sec" id="eventos" aria-labelledby="al-eventos-t"><span class="al-kick">Linha do tempo</span><h2 id="al-eventos-t">Os ${caps.length} eventos</h2>${atalhos}${corpo}</section>`;
+  return `<section class="al-sec" id="eventos" aria-labelledby="al-eventos-t"><span class="al-kick">Linha do tempo</span><h2 id="al-eventos-t">Os ${caps.length + fechados.length} eventos</h2>${atalhos}${corpo}</section>`;
 }
 
 const ICONE_ENVIAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"/></svg>';
@@ -240,6 +299,8 @@ const ICONE_ROSTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  *   nonce?: string,
  *   assina?: (id: string) => string,
  *   envioSite?: string,
+ *   fechados?: EventoFechado[],
+ *   acessoComo?: string,
  * }} p
  */
 export function albumHTML(p) {
@@ -249,6 +310,12 @@ export function albumHTML(p) {
   const base = typeof p.base === 'string' ? p.base : `/galeria/${slug}`;
   const estilo = GALERIA_ESTILOS.includes(String(event.galeriaEstilo)) ? String(event.galeriaEstilo) : GALERIA_ESTILOS[0];
   const caps = ordemDaLinha(p.caps, resumo);
+  // Evento só para aprovados (v6.3.0): a página da festa, filha do álbum. Sem
+  // pasta do Drive, sem números, sem aviso e sem Pix; "voltar ao álbum".
+  const soAprovados = exigeAprovacao(event);
+  const pai = soAprovados ? paiDoAlbum(slug) : '';
+  const baseDoPai = pai ? (base.startsWith('/galeria/') ? `/galeria/${pai}` : '') : '';
+  const fechados = soAprovados ? [] : (Array.isArray(p.fechados) ? p.fechados : []);
   // A capa escolhida pelo dono no visualizador ("Usar como capa do evento",
   // v3.8.0) vem primeiro; depois, as do resumo.
   const escolhidas = event.capasEventos && typeof event.capasEventos === 'object' ? /** @type {Record<string, unknown>} */ (event.capasEventos) : {};
@@ -283,7 +350,7 @@ export function albumHTML(p) {
     .map(t => `<p>${t.split('\n').map(l => escape(l.trim())).join('<br>')}</p>`).join('');
   const recado = String(event.galeriaRecado || '').trim();
 
-  const pasta = restrito ? null : pastaDoDrive(event.driveUrl);
+  const pasta = restrito || soAprovados ? null : pastaDoDrive(event.driveUrl);
   const urlPasta = pasta ? `https://drive.google.com/drive/folders/${pasta.id}${pasta.resourceKey ? `?resourcekey=${pasta.resourceKey}` : ''}` : '';
   // A página de envio só vale onde o diálogo valeria (pasta de envio e
   // capítulos): quem decide se o envio está LIGADO é o Worker, que só passa
@@ -308,15 +375,18 @@ export function albumHTML(p) {
   // principal; o resto vira uma linha de links discretos. Desde 02/12/2026
   // (pedido do dono) sem "Ver os eventos" (é só rolar) e sem "Não quero
   // aparecer na busca", que mora só dentro da janela da busca pelo rosto.
+  const fechado = restrito || soAprovados;
   const links = [
-    restrito || caps.length < 2 ? '' : `<a class="al-link" href="${base}/numeros">Turma em números</a>`,
-    restrito ? '' : `<a class="al-link" href="${base}/ajuda">Dúvidas?</a>`,
-    restrito ? '' : `<span class="al-aviso" id="av" data-slug="${escape(slug)}" hidden><button type="button" class="al-link al-aviso-btn" id="av-btn" aria-pressed="false">${ICONE_SINO}<span id="av-txt">Avisar quando chegar foto nova</span></button></span>`,
+    pai ? `<a class="al-link" href="${baseDoPai || '/'}">Voltar ao álbum</a>` : '',
+    fechado || caps.length < 2 ? '' : `<a class="al-link" href="${base}/numeros">Turma em números</a>`,
+    fechado ? '' : `<a class="al-link" href="${base}/ajuda">Dúvidas?</a>`,
+    fechado ? '' : `<span class="al-aviso" id="av" data-slug="${escape(slug)}" hidden><button type="button" class="al-link al-aviso-btn" id="av-btn" aria-pressed="false">${ICONE_SINO}<span id="av-txt">Avisar quando chegar foto nova</span></button></span>`,
   ].filter(Boolean).join('');
-  const linhaLinks = links ? `<nav class="al-links" aria-label="Mais opções">${links}</nav>${restrito ? '' : '<p class="al-aviso-msg" id="av-msg" role="status"></p>'}` : '';
+  const linhaLinks = links ? `<nav class="al-links" aria-label="Mais opções">${links}</nav>${fechado ? '' : '<p class="al-aviso-msg" id="av-msg" role="status"></p>'}` : '';
   // O selo acima do título: o do domínio do álbum ("Turma 2026 · Colégio Santa
-  // Cruz"), o mesmo da página "em breve"; senão, o ano do projeto.
-  const doDominio = Object.values(DOMINIOS_DE_ALBUM).find(a => a.slug === slug);
+  // Cruz"), o mesmo da página "em breve"; senão, o ano do projeto. A festa
+  // (filha do álbum) usa o selo do pai.
+  const doDominio = Object.values(DOMINIOS_DE_ALBUM).find(a => a.slug === (pai || slug));
   // Pasta trancada para leitura, com só as pastas de envio abertas (o caso do
   // álbum da turma): as de crédito que começam com "!" (v3.4). Com elas, o
   // botão abre o diálogo que leva à pasta certa de cada evento; sem JS, o link
@@ -337,7 +407,7 @@ export function albumHTML(p) {
   const buscaRes = p.buscaFotos && corteBusca > 0 ? p.buscaFotos.slice(corteBusca) : '';
   // Aviso de fotos novas no celular (v3.8.4): o script mostra o botão quando
   // o navegador sabe receber aviso (no iPhone, só com o site na Tela de Início).
-  const cabecalho = () => `${kicker ? `<span class="al-kick">${escape(kicker)}</span>` : ''}<h1 class="al-tit">${escape(titulo)}</h1>${intro ? `<div class="al-intro">${intro}</div>` : ''}${meta ? `<p class="al-meta">${escape(meta)}</p>` : ''}${botoes}${linhaLinks}${dicaEnvio}`;
+  const cabecalho = () => `${kicker ? `<span class="al-kick">${escape(kicker)}</span>` : ''}<h1 class="al-tit">${escape(titulo)}</h1>${intro ? `<div class="al-intro">${intro}</div>` : ''}${meta ? `<p class="al-meta">${escape(meta)}</p>` : ''}${p.acessoComo ? `<p class="al-meta al-entrou">Você entrou como <b>${escape(p.acessoComo)}</b></p>` : ''}${botoes}${linhaLinks}${dicaEnvio}`;
 
   /** @type {string} */
   let primeiraTela;
@@ -381,10 +451,17 @@ export function albumHTML(p) {
       : (cs[0] ? img(cs[0], 800) : '<span class="al-vazio"></span>');
     return `<li>${periodo ? `<span class="al-mes">${escape(periodo)}</span>` : ''}<a class="ix-card al-card" href="${escape(`${base}/${c.slug}`)}" data-cap="${escape(c.slug)}"${cr}>${fotosHtml}<span class="al-nm"><b>${escape(c.nome)}</b><span class="ix-sub">${escape(sub)}</span></span></a></li>`;
   });
+  // Os eventos só para a turma (v6.3.0) entram na linha pela data, do fim para
+  // o começo (a posição de cada um é contada na linha sem os outros).
+  for (const f of [...fechados].map(f => ({ f, i: posicaoDoFechado(caps, resumo, f.data) })).sort((a, b) => b.i - a.i)) {
+    const mes = mesDoFechado(f.f.data);
+    const periodo = mes ? rotuloDoPeriodo([mes, mes]) : '';
+    itens.splice(f.i, 0, `<li>${periodo ? `<span class="al-mes">${escape(periodo)}</span>` : ''}${cartaoFechadoHTML(f.f, false)}</li>`);
+  }
   // Muitos eventos (v3.8.2): a linha do tempo vira uma grade compacta,
   // separada por ano, com atalhos para cada ano. Poucos: o desenho do estilo.
   const compacta = caps.length > EVENTOS_COMPACTOS;
-  const linha = compacta ? gradeDeEventos(caps, resumo, capasDe, base, assina) : itens.length
+  const linha = compacta ? gradeDeEventos(caps, resumo, capasDe, base, assina, fechados) : itens.length
     ? `<section class="al-sec" id="eventos" aria-labelledby="al-eventos-t"><span class="al-kick">Linha do tempo</span><h2 id="al-eventos-t">${grande ? 'Evento por evento' : 'A nossa história, evento por evento'}</h2><ol class="${grande ? 'al-big' : 'al-tl'}">${itens.join('')}</ol></section>`
     : '<p class="al-sec al-vazio-msg" id="eventos">As fotos estão chegando. Volte em breve.</p>';
 
@@ -396,10 +473,10 @@ export function albumHTML(p) {
 
   // "Apoie o projeto" (Pix estático): só com chave, nome e cidade no painel, e
   // só em álbum público. O QR e o "copia e cola" levam o mesmo código.
-  const pix = restrito ? '' : brCodePix({ chave: event.pixChave, nome: event.pixNome, cidade: event.pixCidade });
+  const pix = fechado ? '' : brCodePix({ chave: event.pixChave, nome: event.pixNome, cidade: event.pixCidade });
   const apoio = pix ? apoioHTML(pix, String(event.pixNome || '').trim()) : '';
 
-  const restritoCartao = restrito;
+  const restritoCartao = restrito || soAprovados;
   const capaOg = heroi[0] || dosCaps[0] || '';
   // Álbum com domínio próprio: o cartão de link especial (sem foto de ninguém).
   const ogImage = doDominio && !restritoCartao
@@ -455,7 +532,7 @@ export function albumHTML(p) {
   </main>
   <footer class="al-fim">
     ${recado ? `<p class="al-recado">${recado.split('\n').map(l => escape(l.trim())).join('<br>')}</p>` : ''}
-    ${marca ? `<div class="aj-rodape">${botaoDeAjudaHTML(base)}</div>` : ''}
+    ${marca ? `<div class="aj-rodape">${botaoDeAjudaHTML(pai ? baseDoPai : base)}</div>` : ''}
     <span class="al-kick">${escape(titulo)}</span>
     <div class="al-legal">${footerLegalLinksHTML(marca ? 'https://fotos.lucafchala.com' : '')}</div>
   </footer>
@@ -837,6 +914,12 @@ body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
 .al-nm{display:flex;justify-content:space-between;gap:1rem;align-items:baseline;padding:.75rem 1rem}
 .al-nm b{font-family:'Open Sans',sans-serif;font-weight:600;font-size:1.125rem;overflow-wrap:anywhere}
 .al-nm .ix-sub{font-size:.8125rem;color:var(--mudo);white-space:nowrap}
+.al-cad{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:16/9;background:repeating-linear-gradient(135deg,rgba(240,235,229,.035) 0 12px,transparent 12px 24px),#161616;color:var(--mudo)}
+.al-cad svg{width:2.5rem;height:2.5rem}
+.al-mini .al-cad{aspect-ratio:4/3}.al-mini .al-cad svg{width:2rem;height:2rem}
+.al-big .al-cad{border-radius:16px;max-width:46rem}
+.al-cad-sub{font-size:.8125rem;color:var(--mudo);white-space:nowrap}
+.al-mini .al-nm .al-cad-sub{font-size:.75rem}
 .ix-novas{display:inline-block;margin-left:.5rem;padding:.0625rem .5rem;border:1px solid ${P.dim};border-radius:999px;font-size:.75rem;color:var(--txt2);white-space:nowrap}
 .al .ix-visto-m{opacity:1;color:var(--txt2)}
 @media (min-width:760px){.al-tl{grid-template-columns:1fr 1fr;column-gap:2.5rem}.al-tl::before,.al-tl>li::before{display:none}.al-tl>li{padding-left:0}}
@@ -941,5 +1024,6 @@ const CSS_LINHA = `
   .al-big>li:nth-child(even){margin-left:50%;padding:0 0 3rem 3rem;text-align:left}
   .al-big>li:nth-child(even)::before{right:auto;left:-10px}
   .al-big>li .al-fx{margin-left:auto}.al-big>li:nth-child(even) .al-fx{margin-left:0}
+  .al-big>li .al-cad{margin-left:auto}.al-big>li:nth-child(even) .al-cad{margin-left:0}
   .al-big>li .al-nm{justify-content:flex-end}.al-big>li:nth-child(even) .al-nm{justify-content:flex-start}
 }`;

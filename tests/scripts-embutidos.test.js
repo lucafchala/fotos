@@ -39,6 +39,13 @@ const GLOBAIS_DO_BROWSER = [
   // Carregado pelo <script> do Turnstile, de fora; os blocos testam
   // `typeof turnstile` antes de usar.
   'turnstile',
+  // A selfie reduzida no aparelho antes de subir (indice-comum.js,
+  // JS_REDUZ_SELFIE: busca pelo rosto e pedido de acesso, v6.3.0).
+  'createImageBitmap',
+  // A página de quem aprova (v6.3.0, src/ui/acesso.js) confirma as ações que
+  // não voltam atrás (cancelar acesso, liberar aparelho, "fechar todos") com
+  // a caixa do próprio navegador: é uma página de celular, sem diálogo próprio.
+  'confirm', 'prompt',
 ];
 
 const REGRAS = {

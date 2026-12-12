@@ -76,7 +76,7 @@ export function privacyHTML() {
   </header>
   <main>
     <h1>Política de Privacidade</h1>
-    <p class="updated">Atualizada em 2 de dezembro de 2026</p>
+    <p class="updated">Atualizada em 12 de dezembro de 2026</p>
 
     <p class="intro">Esta política explica como os dados pessoais são tratados no site <strong>fotos.lucafchala.com</strong>, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).</p>
 
@@ -99,6 +99,7 @@ export function privacyHTML() {
       <li><strong>Cookie de contagem de visualização</strong> (<code>fv_…</code>, expira em 1 hora) para não contar a mesma visita várias vezes. A contagem em si é só um número por projeto e por dia — quantas visitas e quantos acessos às fotos —, sem identificar quem visitou; a contagem por dia é apagada depois de 400 dias.</li>
       <li><strong>Cookie de contagem da galeria</strong> (<code>gv_…</code>, expira em 1 hora) para não contar a mesma abertura da galeria várias vezes. A contagem segue a mesma regra: só um número por projeto e por dia — quantas aberturas da galeria e quantos downloads de fotos —, sem identificar ninguém.</li>
       <li><strong>Cookie do álbum restrito</strong> (<code>galeria</code>, expira em 12 horas, assinado e preso ao endereço da galeria daquele projeto): é o que mantém a galeria de projetos familiares e privados liberada depois do aceite dos Termos e da declaração de categoria.</li>
+      <li><strong>Cookies do evento só para a turma</strong> (<code>pedido_…</code>, até 30 dias, e <code>acesso_…</code>, até 1 ano, assinados): o primeiro liga o seu pedido de acesso ao aparelho que pediu; o segundo, depois da aprovação, é o que abre o evento naquele aparelho. Ver a seção 3.4.</li>
       <li><strong>Medição de acesso anônima e sem cookies</strong> (Cloudflare Web Analytics), que não identifica visitantes individualmente.</li>
       <li><strong>Contagem por capítulo</strong>: nos projetos com a galeria dividida em capítulos, as contagens de aberturas e de downloads também são separadas por capítulo. É só um número por projeto, por capítulo e por dia, sem identificar ninguém, e apagado depois de 400 dias, como as demais.</li>
       <li><strong>Última visita, só no seu aparelho</strong> (<code>localStorage</code>, chaves <code>gal-visita:…</code>): a galeria guarda no seu navegador o instante da sua última visita a cada projeto ou capítulo, só para destacar as fotos que chegaram depois. Não é cookie, não é enviado ao servidor e some quando você limpa os dados do site.</li>
@@ -145,6 +146,18 @@ export function privacyHTML() {
       <li><strong>Base legal:</strong> o legítimo interesse (art. 7º, IX, da LGPD), o mesmo da publicação do álbum: o que é lido é o que qualquer pessoa já vê na foto pública. A moderação existe para proteger quem aparece nas fotos, especialmente os menores (art. 14). Se você não quer que uma foto sua seja lida, peça a remoção dela pelo canal da galeria.</li>
     </ul>
 
+    <h2 id="acesso-aprovacao">3.4. Evento só para a turma (pedido de acesso com selfie)</h2>
+    <p>Alguns álbuns têm um evento que só abre para quem foi aprovado (por exemplo, a festa de formatura de uma turma). Para entrar, você pede acesso pela própria página do evento:</p>
+    <ul>
+      <li><strong>O que você envia:</strong> o seu nome, um recado opcional (“quem é você”) e uma <strong>selfie de confirmação</strong>, tirada na hora ou escolhida no aparelho, reduzida no seu aparelho antes de subir. O site anota também uma descrição curta do aparelho (por exemplo, “iPhone · Safari”), para quem aprova reconhecer o aparelho depois. <strong>O endereço IP não é guardado</strong> com o pedido.</li>
+      <li><strong>Para que serve a selfie:</strong> só para quem aprova (o responsável pelo site ou a editora do álbum) ver que quem pediu é mesmo quem diz ser. Ela fica guardada de forma privada na Cloudflare, é vista só por essas duas pessoas e <strong>é apagada assim que o pedido é decidido</strong> (aprovado ou recusado), ou depois de 7 dias sem decisão, quando o pedido é recusado sozinho. <strong>A selfie do pedido não passa pelo reconhecimento facial</strong> (Amazon Rekognition) nem por nenhuma comparação automática: a decisão é de uma pessoa.</li>
+      <li><strong>A lista da turma:</strong> o responsável pode colar a lista de nomes dos formandos. Ela só serve para marcar o pedido como “na lista” ou “fora da lista”, como uma dica para quem aprova; não aprova ninguém sozinha. Fica no banco de dados do site, vista só pelo responsável e pela editora, e é apagada junto com o evento.</li>
+      <li><strong>Depois da aprovação:</strong> o site guarda o nome aprovado, se ele está na lista, o recado, a descrição de cada aparelho aprovado e as datas. O acesso vale só no aparelho que pediu (um cookie, seção 2); cada nome tem um limite de aparelhos. Quem aprova pode tirar o acesso de um aparelho ou de uma pessoa a qualquer momento, e fechar o evento para todo mundo.</li>
+      <li><strong>O que isso protege, e o que não protege:</strong> o pedido com selfie impede que alguém entre pelo site digitando o nome de outra pessoa. Ele <strong>não</strong> impede que quem já entrou mostre a tela, faça print ou repasse uma foto baixada.</li>
+      <li><strong>Base legal:</strong> o seu consentimento (art. 7º, I, da LGPD), dado na caixa de autorização do pedido, e o legítimo interesse do responsável em restringir o evento a quem ele se destina (art. 7º, IX). Muitos dos que pedem são menores de idade: o tratamento segue o seu melhor interesse (art. 14), com finalidade única e o menor prazo possível. A selfie mostra o seu rosto, mas não é usada para identificar ninguém por meio técnico; por isso o site a trata com o mesmo cuidado de um dado sensível, sem guardá-la além da decisão.</li>
+      <li><strong>A busca pelo rosto dentro do evento</strong> (quando ligada) funciona como a da seção 3.1, com um índice só do evento; quem saiu da busca do álbum também fica fora da busca do evento, e sair em um sai dos dois.</li>
+    </ul>
+
     <h2>4. Com quem os dados são compartilhados</h2>
     <p>Para funcionar, o site utiliza serviços de terceiros que podem processar dados:</p>
     <ul>
@@ -170,6 +183,7 @@ export function privacyHTML() {
       <li><strong>Solicitações de remoção:</strong> mantidas enquanto necessárias para atender ao pedido e <strong>apagadas automaticamente em até 6 meses após a resolução</strong>.</li>
       <li><strong>Cópia da lista de fotos de cada pasta:</strong> uma linha por pasta, substituída a cada atualização e apagada junto com o projeto.</li>
       <li><strong>Fotos apagadas recentemente:</strong> registradas por <strong>30 dias</strong> e apagadas automaticamente depois disso (ou junto com o projeto).</li>
+      <li><strong>Pedido de acesso a um evento só para a turma:</strong> a selfie é apagada na decisão, ou em 7 dias sem decisão. O pedido decidido (nome, recado, aparelho, datas, sem a selfie) é apagado 30 dias depois da decisão. O cadastro de quem foi aprovado e a lista da turma ficam enquanto o evento existir e são apagados junto com ele.</li>
       <li><strong>Busca pelo rosto:</strong> a selfie da busca não é guardada. O índice de rostos de um álbum não tem prazo: o site não o apaga, nem quando o álbum é excluído ou a busca é desligada (nesses casos a busca deixa de funcionar). Quem não quiser estar nele sai a qualquer momento pelo link <em>“Não quero aparecer na busca”</em> ou por <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a>. O rosto de quem pediu para sair da busca fica guardado só para isso, junto com o índice.</li>
       <li><strong>Mensagens de suporte:</strong> não ficam armazenadas no sistema do site — são entregues por e-mail para mim.</li>
       <li><strong>E-mail do código de acesso:</strong> não fica armazenado no site; o resumo (hash) usado para limitar envios some em até 2 horas.</li>

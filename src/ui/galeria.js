@@ -190,6 +190,7 @@ function assinaturasDaSecao(fotos, assina) {
  *   fotoDoLink?: string,
  *   dataDoEvento?: { atual: string, auto: string } | null,
  *   destaque?: import('../utils.js').Evento | null,
+ *   acessoComo?: string,
  * }} p
  */
 // `indexavel` (padrão false, o lado seguro): a página pode ir para o Google —
@@ -211,7 +212,7 @@ function assinaturasDaSecao(fotos, assina) {
 // `redes` (id da foto da galeria → arquivo da pasta do Instagram, ver casaRedes
 // em drive.js): as fotos que têm "para redes". Só tamanho e nome vão para a
 // página — o id do arquivo do Instagram nunca sai do servidor.
-export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas = [], pendentes = [], formToken = '', indexavel = false, redes = new Map(), avisoRedes = null, listagemBruta = null, capituloNome = '', capitulo = null, host = '', assina = () => '', fotoDoLink = '', dataDoEvento = null, destaque = null }) {
+export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas = [], pendentes = [], formToken = '', indexavel = false, redes = new Map(), avisoRedes = null, listagemBruta = null, capituloNome = '', capitulo = null, host = '', assina = () => '', fotoDoLink = '', dataDoEvento = null, destaque = null, acessoComo = '' }) {
   const titulo = String(event.title || event.slug || '');
   const slug = String(event.slug || '');
   const drive = safeUrl(event.driveUrl);
@@ -275,7 +276,10 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
   // não gasta cota nossa. Álbum família/privado só abre com o passe do portão
   // (um robô recebe 404), e MESMO com o passe o cartão sai genérico: sem capa
   // nem nome de capítulo.
-  const restrito = isRestrictedAccess(event);
+  // O evento só para aprovados (v6.3.0) também: o robô do cartão nunca chega
+  // aqui (sem cookie, vê o cadeado), mas a página aberta por quem tem acesso
+  // não leva foto nenhuma no cartão, para nada sair num compartilhamento.
+  const restrito = isRestrictedAccess(event) || event.accessType === 'aprovacao';
   const creditoDoCartao = variosAutores
     ? linhaAutores
     : autoresUsados.length === 1 && autores[autoresUsados[0]] && autores[autoresUsados[0]] !== AUTOR_PADRAO ? `Fotos: ${autores[autoresUsados[0]]}` : '';
@@ -410,6 +414,9 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
 
   const dados = listagem ? {
     slug,
+    // Evento só para aprovados (v6.3.0): sem o player do Drive como reserva
+    // do vídeo — ele abriria o arquivo no Google, fora do cadeado.
+    ...(event.accessType === 'aprovacao' ? { semDrive: true } : {}),
     cap: capitulo ? capitulo.slug : '',
     capNome: capitulo ? capitulo.nome : '',
     // Só o dono: a capa escolhida deste evento (o botão "Usar como capa").
@@ -696,6 +703,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
     .g-vid-play{position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;display:grid;place-items:center;padding:0}
     .g-vid-play::before{content:"";margin-left:6px;border-left:24px solid #fff;border-top:15px solid transparent;border-bottom:15px solid transparent}
+    .g-vid-erro{display:grid;place-items:center;height:100%;padding:24px;text-align:center;color:#fff;font:500 15px/1.5 'Inter',sans-serif}
     .g-vid-dur{position:absolute;left:10px;bottom:10px;padding:.18rem .55rem;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;font:600 12px/1.4 'Inter',sans-serif;font-variant-numeric:tabular-nums}
     .g-vid.sem-mini{background:#161616}
     .g-reel .g-vid-tela{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block;cursor:pointer}
@@ -816,9 +824,12 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
       <div class="g-tit">
         ${capitulo
     ? `<a class="g-voltar" href="${escape(caminhoBase)}"><span aria-hidden="true">←</span> Todos os eventos</a>`
-    : `<a class="g-voltar" href="/${escape(slug)}"><span aria-hidden="true">‹</span> Página do projeto</a>`}
+    : event.accessType === 'aprovacao'
+      ? '<a class="g-voltar" href="/"><span aria-hidden="true">‹</span> Voltar ao álbum</a>'
+      : `<a class="g-voltar" href="/${escape(slug)}"><span aria-hidden="true">‹</span> Página do projeto</a>`}
         <h1 id="g-h1" tabindex="-1">${escape(capitulo ? `${titulo} · ${capitulo.nome}` : titulo)}</h1>
         ${meta ? `<p class="g-meta">${escape(meta)}</p>` : ''}
+        ${acessoComo ? `<p class="g-meta g-como">Você entrou como <b>${escape(acessoComo)}</b></p>` : ''}
         ${nomesDosAutores.length && total ? `<p class="g-autores"><span class="g-autores-k">Fotos de</span> ${escape(listaComE(nomesDosAutores))}</p>` : ''}
       </div>
       <div class="g-acoes">
@@ -2492,6 +2503,13 @@ const SCRIPT = `
     }
   }
   function tocaNoDrive(box, f) {
+    if (D.semDrive) {
+      const p = document.createElement('p');
+      p.className = 'g-vid-erro';
+      p.textContent = 'Este vídeo não abre neste navegador. Tente baixar.';
+      box.replaceChildren(p);
+      return;
+    }
     if (!ID_DRIVE_RE.test(f.id)) return;
     const fr = document.createElement('iframe');
     fr.src = 'https://drive.google.com/file/d/' + f.id + '/preview';

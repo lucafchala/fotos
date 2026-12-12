@@ -26,6 +26,10 @@ export const DEFAULT_EVENT = {
   driveUrl: '', driveUrlInstagram: '', driveUrlVideos: '', youtubeId: '', youtubeMais: [], date: '', eventCredits: '',
   projectUrl: '', promisedDate: '', visible: true, comingSoon: false, status: 'entregue',
   accessType: 'public', category: '', internalNotes: '', pinned: false, galeriaCreditos: '', galeriaOrdem: '', tagsTopo: '', galeriaAbertura: '', galeriaEstilo: 'mosaico', galeriaRecado: '', destaqueMaximo: false, lancarEm: '', lancarContagem: false, pixChave: '', pixNome: '', pixCidade: '', buscaRosto: false, buscaTexto: false, galeriaCapitulos: false, nomesAmigaveis: false, galeriaAtualizacaoAuto: true, galeriaPeriodo: 600, photoAlts: [], fotosOcultas: [], ocultasPendentes: [],
+  // Evento só para quem foi aprovado (v6.3.0, src/acesso.js): o álbum onde ele
+  // aparece, os aparelhos por pessoa, a geração dos cookies ("Fechar todos"
+  // soma 1) e o cartão com cadeado na linha do tempo do álbum.
+  albumPai: '', aparelhosPorPessoa: 2, acessoGeracao: 0, cartaoNoAlbum: true,
   photosAlert: { active: false, addedAt: null, expiresAfterHours: 24, kind: 'fotos' },
 };
 
@@ -608,7 +612,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.2.0';
+export const VERSAO = '6.3.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -802,6 +806,31 @@ export const PREVIA_SENHA_MIN = 6;
 export const PREVIA_COOKIE_DIAS = 30;
 export const PREVIA_TENTATIVAS_POR_IP_HORA = 8;
 export const PREVIA_TENTATIVAS_POR_DIA = 200;
+
+// ---------------------------------------------------------------------------
+// Evento só para aprovados (v6.3.0, src/acesso.js — guia em docs/ALBUM.md)
+// ---------------------------------------------------------------------------
+// A pessoa pede acesso com o nome e uma selfie; o dono ou a editora olham e
+// aprovam. O cookie de acesso vale ACESSO_COOKIE_DIAS dias, só no aparelho que
+// pediu. O pedido que ninguém decide em ACESSO_PEDIDO_VALIDADE_DIAS dias é
+// recusado pelo cron, e a selfie vai junto.
+export const ACESSO_COOKIE_DIAS = 365;
+export const ACESSO_PEDIDO_COOKIE_DIAS = 30;
+export const ACESSO_PEDIDO_VALIDADE_DIAS = 7;
+// Pedidos parados por projeto: acima disto, o formulário pede para esperar.
+export const ACESSO_PENDENTES_MAX = 500;
+// Por IP e por hora, de propósito generoso: a turma pode pedir toda junta do
+// Wi-Fi da escola, atrás de um IP só (RETOMADA §5.12). Quem barra robô é o
+// Turnstile.
+export const ACESSO_PEDIDOS_IP_HORA = 300;
+// A selfie chega reduzida no aparelho (640 px, JPEG): 400 KB é folga.
+export const ACESSO_SELFIE_MAX_BYTES = 400_000;
+export const ACESSO_NOME_MAX = 80;
+export const ACESSO_RECADO_MAX = 200;
+// A lista de formandos colada pelo dono ou pela editora.
+export const ACESSO_LISTA_MAX_NOMES = 800;
+// O teto do campo "Aparelhos por pessoa" no painel.
+export const ACESSO_APARELHOS_MAX = 5;
 
 // ---------------------------------------------------------------------------
 // Envio de fotos pelo site (v4.0.0, src/envio.js — guia em docs/ENVIO.md)

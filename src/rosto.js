@@ -201,6 +201,33 @@ export async function buscaPorRosto(cred, slug, imagem, ocultas, opcoes = {}) {
   return { tipo: 'ok', resultados, faces: sementes.map(s => s.id) };
 }
 
+/**
+ * Esta pessoa saiu da busca DESTE álbum? (v6.3.0: o evento só para aprovados
+ * confere a saída no álbum dele.) A coleção antiga de quem saiu (até a 3.8.9)
+ * só com `temSair`; a marca nova vem entre os parecidos, como na busca.
+ * Coleção que não existe: ninguém saiu.
+ * @param {import('./aws.js').CredAws} cred
+ * @param {string} slug
+ * @param {string} imagem base64 (já conferida por imagemValida)
+ * @param {{ fetch?: typeof fetch, temSair?: boolean }} [opcoes]
+ * @returns {Promise<'saiu' | 'nao' | 'sem-rosto'>}
+ */
+export async function saiuDaBusca(cred, slug, imagem, opcoes = {}) {
+  const c = colecoes(slug);
+  const Image = { Bytes: imagem };
+  for (const [colecao, max] of /** @type {[string, number][]} */ ([...(opcoes.temSair ? [[c.sair, 1]] : []), [c.principal, 4096]])) {
+    try {
+      const r = await rekognition(cred, 'SearchFacesByImage', { CollectionId: colecao, Image, MaxFaces: max, FaceMatchThreshold: ROSTO_LIMIAR_BUSCA, QualityFilter: 'NONE' }, opcoes);
+      const m = Array.isArray(r.FaceMatches) ? r.FaceMatches : [];
+      if (colecao === c.sair ? m.length > 0 : confereSaida(m)) return 'saiu';
+    } catch (e) {
+      if (semRosto(e)) return 'sem-rosto';
+      if (!semColecao(e)) throw e;
+    }
+  }
+  return 'nao';
+}
+
 /** O formato do FaceId da Rekognition (UUID). */
 const FACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

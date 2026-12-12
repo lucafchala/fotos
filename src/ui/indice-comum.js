@@ -205,6 +205,24 @@ export function rostoHTML(base) {
  * existe na memória da página: não vai para o localStorage nem fica na tela.
  * Fora de crase, `dollar-chave` e barra invertida: é JS dentro de template literal.
  */
+// A selfie reduzida NO APARELHO (640 px, JPEG 85%), em base64 sem o
+// "data:...,". Uma função só para a busca pelo rosto e o pedido de acesso do
+// evento só para aprovados (src/ui/acesso.js, v6.3.0): a foto que sai do
+// celular é a mesma nos dois. Fora de crase, dollar-chave e barra invertida:
+// JS dentro de template literal.
+export const JS_REDUZ_SELFIE = `function reduz(f) {
+    return createImageBitmap(f).then(function (bmp) {
+      var lado = 640, k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
+      var url = c.toDataURL('image/jpeg', 0.85);
+      c.width = c.height = 0;
+      return url.slice(url.indexOf(',') + 1);
+    }, function () { throw new Error('Não consegui abrir essa foto. Tente tirar a selfie de novo.'); });
+  }`;
+
 export const SCRIPT_ROSTO = `(function () {
   var el = document.getElementById('rs-dados');
   var dlg = document.getElementById('rs');
@@ -441,18 +459,7 @@ export const SCRIPT_ROSTO = `(function () {
       msg(aviso);
     });
   }
-  function reduz(f) {
-    return createImageBitmap(f).then(function (bmp) {
-      var lado = 640, k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
-      var c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-      if (bmp.close) bmp.close();
-      var url = c.toDataURL('image/jpeg', 0.85);
-      c.width = c.height = 0;
-      return url.slice(url.indexOf(',') + 1);
-    }, function () { throw new Error('Não consegui abrir essa foto. Tente tirar a selfie de novo.'); });
-  }
+  ${JS_REDUZ_SELFIE}
   // O resultado fica guardado nesta aba (sessionStorage: só os IDs das fotos,
   // nunca a selfie) e o endereço ganha #minhas-fotos: abrir uma foto e voltar
   // traz a lista de volta, rolada até a foto que foi aberta (v3.7.5).

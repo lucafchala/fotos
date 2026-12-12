@@ -339,6 +339,114 @@ As fotos dos eventos da escola já estão em `!Escola - eventos`, que **outros p
 
 Os créditos não mudam: as mesmas seis linhas valem para todos os eventos.
 
+## Evento só para a turma (6.3.0)
+
+Um evento do álbum que **não é público**: a festa de formatura. Ele aparece na
+linha do tempo do álbum com um cadeado ("Só para a turma", sem foto) e só abre
+para quem pediu acesso e foi aprovado. Pedido do dono e da Mag, 10/12/2026:
+"vai que vaza pros pais".
+
+**Por que é um projeto à parte, e não uma pasta do álbum.** A pasta do Drive
+do álbum é aberta por link ("Abrir a pasta do álbum"); uma subpasta lá dentro
+seria vista pelo Drive sem aprovação nenhuma. E toda função do álbum (busca
+pelo rosto, busca nas fotos, números, mosaico, avisos, sitemap, o indexador)
+lê todos os eventos dele. Como projeto separado, a festa fica de fora de tudo
+isso sem nenhuma exceção no código do álbum, e ainda assim parece um evento
+dele: o endereço `entrenos2026.com/<slug>`, o visual, o "Voltar ao álbum".
+
+### O que o dono faz (uma vez)
+
+1. **A pasta da festa FORA da pasta "Entre Nós"**, como "Qualquer pessoa com o
+   link: Leitor", com os capítulos e, em cada um, `chala` e `mag`. Sem pasta
+   `!turma`: só o dono e a Mag sobem fotos. O painel recusa salvar se a pasta
+   for um evento do álbum (subpasta de 1º nível) ou a própria pasta do álbum.
+2. **O projeto no painel:** Acesso e LGPD → **Só aprovados**; "Álbum onde
+   aparece": Entre Nós; "Aparelhos por pessoa" (2); "Mostrar o cartão no
+   álbum" ligado. No bloco do álbum: galeria por capítulos, texto de abertura
+   e, se quiser, busca pelo rosto e busca nas fotos. A data do projeto decide
+   onde o cartão entra na linha do tempo.
+3. **O slug** é o endereço: `entrenos2026.com/<slug>`. Ele **não muda depois**
+   (os acessos aprovados estão presos a ele) e **não pode ter o nome de um
+   evento do álbum**: o evento só para a turma vem antes do link curto do
+   capítulo, e o capítulo com o mesmo nome sumiria. Se as fotos oficiais da
+   formatura também entrarem no álbum, use outro nome (`festa`, por exemplo).
+4. **Busca pelo rosto:** pôr o slug em `ROSTO_SLUGS` (coleção própria,
+   `fotos-<slug>`). Ver `docs/ROSTO.md`, "Evento só para a turma".
+5. **A lista dos formandos** é colada em `entrenos2026.com/acesso`, no campo
+   "Lista de formandos", **como veio** (títulos `#`, numeração, negrito e a
+   nota final ficam de fora sozinhos). Ela fica no banco de dados do site,
+   **nunca no repositório**, que é público. Ela só marca "na lista" ou "fora
+   da lista"; não aprova ninguém.
+6. **Abrir cada capítulo uma vez** (o dono ou a Mag), depois de subir as
+   fotos: é a página do capítulo que grava a capa e as contagens que o índice
+   da festa mostra. O ciclo de aquecimento de 3 h, que faz isso sozinho nos
+   álbuns públicos, fica desligado aqui; sem a visita, o índice mostra os
+   capítulos sem capa.
+7. **Avisar a turma:** "entra em entrenos2026.com/<slug>, pede acesso com uma
+   selfie, e a gente aprova".
+
+### Como a turma entra
+
+Quem abre o evento sem acesso vê a tela do pedido: o nome completo, "Quem é
+você?" (opcional para formando; "namorada do Fulano" para os outros) e a
+**selfie de confirmação** (câmera da frente, ou um arquivo), com a caixa de
+autorização. A selfie é reduzida no aparelho. Depois de enviar, a tela diz
+"Pedido enviado"; aprovado, o próximo acesso daquele aparelho troca o pedido
+pelo acesso e a página mostra "Você entrou como Fulano". **Só o aparelho que
+pediu entra**: em outro celular, a pessoa pede de novo.
+
+### Como o dono e a Mag aprovam
+
+Em `entrenos2026.com/acesso` (a Mag entra com a senha da editora, em
+`/entrar`; o dono, pelo painel → card do projeto → "Pedidos de acesso", ou na
+faixa do dono da galeria). Uma página para o celular, que se atualiza sozinha:
+
+- **Pedidos:** a selfie, o nome digitado, "na lista: <nome>" ou "fora da
+  lista", o recado e os sinais: "este nome já tem 1 aparelho aprovado" (pode
+  ser um pai com o celular dele) e, no limite, a aprovação bloqueada até
+  alguém liberar um aparelho. **Aprovar** e **Recusar** com um toque. Decidir
+  apaga a selfie; um pedido parado há 7 dias é recusado pelo cron.
+- **Quem já entrou:** cada pessoa com os aparelhos, **Liberar aparelho**
+  (celular novo) e **Cancelar acesso**. O cancelamento vale em até 1 minuto.
+- **Lista de formandos:** colar, editar, e ver quem da lista ainda não pediu.
+- **Fechar todos:** o botão de emergência (escreva FECHAR). Todo acesso
+  emitido para de valer, e quem quiser voltar pede de novo.
+
+O dono recebe no máximo **um e-mail por dia** com quantos pedidos esperam
+(sem nome de ninguém). "Em breve" no projeto fecha a festa até para quem já
+foi aprovado (a tela diz "Você já tem acesso. As fotos ainda estão chegando").
+
+### O que isso protege, e o que não
+
+Protege: um pai não entra digitando o nome do filho, porque quem aprova vê a
+cara de quem pediu. **Não protege:** o pai que pega o celular do filho (que já
+está dentro), os prints e as fotos baixadas que alguém repassa. A curadoria do
+que sobe é a defesa. A autorização de imagem dos pais foi dada para o álbum, e
+a moderação automática está desligada em produção.
+
+### Mecânica
+
+- `accessType: 'aprovacao'` + `albumPai` (o slug do álbum com domínio
+  próprio). `albumAbertoAoPublico()` dá **false**: fecham sozinhos a galeria,
+  `/f/`, downloads, vídeos, `/api/galeria`, números, buscas, sitemaps,
+  IndexNow, home e `/api/recentes`. `podeVerGaleria()` deixa entrar o dono, a
+  editora (a do álbum pai vale), o indexador e quem tem o cookie de acesso.
+  Sem portão do Drive, sem envio pela turma, sem aviso de foto nova, sem o
+  ciclo de aquecimento.
+- Cookies assinados: `pedido_<slug>` (30 dias) liga o pedido ao aparelho;
+  `acesso_<slug>` (1 ano) leva pessoa, aparelho e a geração do evento
+  (`acessoGeracao`, que o "Fechar todos" sobe). Cancelados numa lista curta
+  no KV (`acesso-cancelados:<slug>`, gravada só quando alguém cancela).
+- D1: `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`
+  (`migrations/0007_acesso.sql`). A selfie no R2 (`acesso/<slug>/<id>.jpg`),
+  privada; nunca vai à Amazon.
+- O cartão com cadeado **não leva `ix-card` nem `data-cap`**: o indexador da
+  busca pelo rosto segue esses links com um token que passa em qualquer
+  portão, e as fotos da festa iriam para o índice do álbum oficial.
+- Código: `src/acesso.js`, `src/ui/acesso.js`, `respondeCadeado` e
+  `handleAcesso*` em `src/index.js`; testes em `tests/acesso.test.js` e
+  `tests/acesso-rosto.test.js`.
+
 ## O que falta (estado em 14/11/2026)
 
 Respostas do dono em 14/11/2026:

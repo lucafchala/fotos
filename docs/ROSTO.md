@@ -160,6 +160,27 @@ O indexador processa no máximo `ROSTO_FOTOS_POR_DIA` fotos por dia (UTC) em cad
 - **Teto:** `ROSTO_SAIR_POR_DIA` saídas por dia no site. Passou, o pedido é recusado com o e-mail de privacidade e o dono recebe um alerta por dia.
 - Quem saiu antes da 3.8.9 está na coleção antiga (`fotos-<slug>-sair`), que a busca ainda consulta enquanto existir a chave `rosto-sair:<slug>` no KV. Para valer nas fotos novas, a pessoa sai de novo.
 
+## Evento só para a turma (6.3.0)
+
+O evento só para aprovados (a festa de formatura, `docs/ALBUM.md`) tem a
+**coleção própria** (`fotos-<slug>`): a busca do álbum oficial nunca mostra
+foto da festa, e a da festa nunca mostra foto do álbum.
+
+- **Ligar:** a busca marcada no projeto da festa e o slug dela em
+  `ROSTO_SLUGS` (a variável do workflow do indexador). O indexador lê a
+  festa com o token dele, como lê o álbum antes do lançamento.
+- **Quem busca:** só quem tem o cookie de acesso da festa, o dono e a
+  editora (`liberadoNasBuscas`). Sem isso, 404, e a AWS nem é chamada.
+- **Quem saiu da busca do álbum fica fora da festa:** antes de buscar na
+  festa, a selfie é conferida na coleção do álbum (`saiuDaBusca`); com a
+  marca lá, a resposta é "você saiu". Uma chamada a mais por busca
+  (US$ 0,001).
+- **Sair em um sai dos dois:** a saída grava a marca na coleção de cada
+  projeto da família com a busca ligada (`familiaDaBusca`): o álbum e os
+  eventos só para a turma dele.
+- A selfie do **pedido de acesso** é outra coisa: ela nunca vai à Amazon
+  (é vista só por quem aprova e apagada na decisão).
+
 ## Desligar e apagar
 
 - **Desligar no site:** desmarque a opção no projeto. Ou, para todos os projetos de uma vez, apague os secrets da AWS no Worker.

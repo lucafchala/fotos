@@ -54,14 +54,20 @@ import {
   bumpCounter, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
   sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, sendSupportEmail, sendDriveCodeEmail, sendModeracaoEmail, emailCanonico,
   toHttps, safeUrl, isLikelyImage, sortEvents, eventYear, csvResponse, ipParaLimite, stripImageMetadata,
-  TERMS_VERSION, CONSENT_LABEL, ACCESS_TYPES, ACCESS_DECLARATIONS, isRestrictedAccess, nomeDeConsentimento,
-  sendErrorAlert, sendLoginAlert, sendNoscriptSweepAlert, sendSaidasAlert, cotaDeEmail,
+  TERMS_VERSION, CONSENT_LABEL, ACCESS_TYPES, ACCESS_DECLARATIONS, isRestrictedAccess, exigeAprovacao, paiDoAlbum, filhosDoAlbum, marcaDoAlbum, nomeDeConsentimento,
+  sendErrorAlert, sendLoginAlert, sendNoscriptSweepAlert, sendSaidasAlert, sendPedidosDeAcessoAlert, cotaDeEmail,
   limparMensagemErro, PERF_ERR_MAX,
   SESSION_TTL_SECS, sessionCookie, sessionRecord, sessionTokenFromRequest,
   youtubeIdFrom, youtubeMaisFrom,
 } from './utils.js';
 import { chavePixValida } from './pix.js';
-import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, ehAcelerado } from './rosto.js';
+import {
+  temAcesso, leAcesso, cookieDeAcesso, cookieDoPedido, pedidoDoAparelho, apagaCookieDoPedido,
+  nomeLimpo, recadoLimpo, normalizaLista, descreveAparelho, selfieDoPedido, chaveDaSelfie, idValido,
+  pedeAcesso, contaPendentes, lePedido as lePedidoDeAcesso, entregaAcesso, nomeDaPessoa, painelDoAcesso, aprova, recusa,
+  liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto,
+} from './acesso.js';
+import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado } from './rosto.js';
 import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
@@ -85,8 +91,9 @@ import {
   ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_PASSE_TTL_SECS,
   ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR,
   CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
-  PALETA_ALBUM,
+  PALETA_ALBUM, ACESSO_APARELHOS_MAX, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, TURNSTILE_SITE_KEY,
 } from './config.js';
+import { paginaDoCadeadoHTML, paginaDosPedidosHTML } from './ui/acesso.js';
 
 // Classes de Durable Object têm de ser exportadas pelo módulo de entrada — é
 // como o runtime as encontra a partir dos bindings do wrangler.toml. Sem esta
@@ -235,6 +242,9 @@ const LEGAL_DOC_PATH_RE = /^\/legal\/([a-z0-9-]+)$/;
 const RESOLVE_REQUEST_PATH_RE = /^\/api\/removal-requests\/([a-f0-9]+)\/resolve$/;
 const SLUG_PATH_RE = /^\/([a-z0-9][a-z0-9-]*)$/;
 const GALERIA_PATH_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)$/;
+// Evento só para aprovados (v6.3.0): a página de quem aprova e a selfie.
+const ACESSO_PAGINA_RE = /^\/acesso\/([a-z0-9][a-z0-9-]*)$/;
+const ACESSO_SELFIE_RE = /^\/api\/acesso\/selfie\/([a-z0-9][a-z0-9-]*)\/([a-f0-9]{16})$/;
 const GALERIA_BAIXAR_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/baixar\/([A-Za-z0-9_-]{10,200})$/;
 // Galeria por capítulos (v3.1): /galeria/<slug>/<capítulo> e o download dele.
 // "baixar" e "sitemap" são slugs reservados (drive.js os evita nos capítulos).
@@ -482,6 +492,20 @@ const worker = {
       const resolveMatch = path.match(RESOLVE_REQUEST_PATH_RE);
       if (resolveMatch && method === 'PUT') return await handleResolveRequest(request, env, resolveMatch[1], ctx);
 
+      // Evento só para aprovados (v6.3.0): o pedido com a selfie (público) e o
+      // que o dono e a editora fazem com ele.
+      if (path === '/api/acesso/pedir' && method === 'POST') return await handleAcessoPedir(request, env);
+      if (path === '/api/acesso/painel' && method === 'GET') return await handleAcessoPainel(request, env, url);
+      if (path === '/api/acesso/decidir' && method === 'POST') return await handleAcessoDecidir(request, env);
+      if (path === '/api/acesso/liberar' && method === 'POST') return await handleAcessoLiberar(request, env);
+      if (path === '/api/acesso/cancelar' && method === 'POST') return await handleAcessoCancelar(request, env);
+      if (path === '/api/acesso/lista' && method === 'POST') return await handleAcessoLista(request, env);
+      if (path === '/api/acesso/fechar-todos' && method === 'POST') return await handleAcessoFecharTodos(request, env);
+      const selfieMatch = path.match(ACESSO_SELFIE_RE);
+      if (selfieMatch && method === 'GET') return await handleAcessoSelfie(request, env, selfieMatch[1], selfieMatch[2]);
+      const acessoMatch = path.match(ACESSO_PAGINA_RE);
+      if (acessoMatch && method === 'GET') return await handleAcessoPagina(request, env, acessoMatch[1], url, nonce);
+
       // Galeria própria (#235). Quem vê decide podeVerGaleria(); para quem não
       // pode, o mesmo 404 de uma rota que não existe.
       const galeriaMatch = path.match(GALERIA_PATH_RE);
@@ -571,6 +595,9 @@ const worker = {
     }).catch(e => noteDegraded('índice de rostos por apagar falhou', '', e)));
     // A faxina das cópias de fotos ocultas no R2 (v3.8.8): ver a função.
     ctx.waitUntil(faxinaDasOcultasNoR2(env).catch(e => noteDegraded('faxina das fotos ocultas no R2 falhou', '', e)));
+    // Evento só para aprovados (v6.3.0): pedido parado há 7 dias é recusado e
+    // a selfie sai do R2; o dono recebe o resumo dos pedidos novos.
+    ctx.waitUntil(acessoDoCron(env).catch(e => noteDegraded('acesso: poda dos pedidos falhou', '', e)));
   },
 };
 
@@ -737,6 +764,9 @@ export async function handleFoto(request, env, ctx, url, path) {
     // lançamento (v3.8.11, AQUECE_LARGURAS). A resposta sai privada; a cópia
     // guardada é a de sempre.
     if (donoOuEditora || indexadorAutorizado(request, env) || await temPrevia(request, env, evento)) return await respondeFoto(request, env, ctx, alvo, { privado: 'navegador' });
+    // Evento só para aprovados (v6.3.0): o cookie de acesso do aparelho
+    // aprovado. Mesma resposta privada (nada de cache compartilhado).
+    if (exigeAprovacao(evento) && await temAcesso(request, env, evento, signingSecret(env))) return await respondeFoto(request, env, ctx, alvo, { privado: 'navegador' });
     return fotoNaoEncontrada();
   } catch (e) {
     // KV fora e sem cópia da lista: não dá para saber se a foto pode sair.
@@ -1222,6 +1252,11 @@ async function handleEventPage(request, env, slug, ctx, nonce, headOnly = false)
   // Álbum com domínio próprio antes do lançamento (v3.5): é surpresa — nem o
   // título aparece. O mesmo 404 de projeto inexistente; o dono, logado, vê.
   if (albumSurpresa(event) && !(await verifySession(env, request)) && !(await temPrevia(request, env, event))) return notFound();
+  // Evento só para aprovados (v6.3.0): esta página mostraria o título, a
+  // descrição e as capas a qualquer um, e o portão do Drive. Ela não existe:
+  // leva ao endereço do evento no domínio do álbum, onde mora o cookie de
+  // acesso (e onde quem não tem acesso vê o pedido).
+  if (exigeAprovacao(event)) return redirect(paiDoAlbum(slug) ? enderecoDoAlbum(slug) : `/galeria/${slug}`);
   // Álbum com apresentação (v3.7, pedido do dono): a galeria é a vitrine, mais
   // arrumada que esta página; a página do projeto leva até ela. Lançado, vai
   // para o endereço principal do álbum (o domínio próprio, se houver); antes,
@@ -1674,6 +1709,16 @@ function camposDoEvento(body, b, cats) {
     comingSoon: pick('comingSoon', v => v === true),
     status: pick('status', v => (EVENT_STATUSES.includes(v) ? v : b.status)),
     accessType: pick('accessType', v => (ACCESS_TYPES.includes(v) ? v : b.accessType)),
+    // Evento só para aprovados (v6.3.0): o álbum com domínio próprio onde ele
+    // aparece, quantos aparelhos cada pessoa aprovada pode ter, e o cartão com
+    // cadeado na linha do tempo. `acessoGeracao` NÃO entra aqui: só o "Fechar
+    // todos" a muda (src/acesso.js).
+    albumPai: pick('albumPai', v => (typeof v === 'string' && Object.values(DOMINIOS_DE_ALBUM).some(a => a.slug === v) ? v : '')),
+    aparelhosPorPessoa: pick('aparelhosPorPessoa', v => {
+      const n = Math.floor(Number(v));
+      return Number.isFinite(n) ? Math.min(ACESSO_APARELHOS_MAX, Math.max(1, n)) : (b.aparelhosPorPessoa || 2);
+    }),
+    cartaoNoAlbum: pick('cartaoNoAlbum', v => v !== false),
     // "Sem categoria" (o vazio) também vale: antes caía no "senão, fica a
     // anterior", e o formulário não conseguia tirar a categoria de um evento.
     category: pick('category', v => (v === '' || cats.includes(v) ? v : b.category)),
@@ -1733,6 +1778,49 @@ function camposDoEvento(body, b, cats) {
     ocultasPendentes: normalizaPendentes(pick('ocultasPendentes', v => v), fotosOcultas),
   };
 }
+
+/**
+ * O evento só para aprovados (v6.3.0) precisa de um álbum com domínio próprio
+ * onde aparecer, e não pode ter a MESMA pasta do Drive do álbum (a do álbum é
+ * pública por link, e aparece na página dele). Uma subpasta da pasta do álbum
+ * também vazaria, mas conferir isso pede o Drive: o painel avisa em texto.
+ * Devolve a mensagem de erro, ou ''.
+ * @param {Record<string, any>} evento
+ * @param {Evento[]} eventos
+ */
+export function erroDoEventoSoParaAprovados(evento, eventos) {
+  if (evento.accessType !== 'aprovacao') return '';
+  if (!evento.albumPai) return 'Escolha o álbum onde o evento só para aprovados aparece.';
+  if (evento.albumPai === evento.slug) return 'O evento só para aprovados não pode ser o próprio álbum.';
+  const pai = eventos.find(e => e.slug === evento.albumPai);
+  const minha = pastaDoDrive(String(evento.driveUrl || ''));
+  const doPai = pai ? pastaDoDrive(String(pai.driveUrl || '')) : null;
+  if (minha && doPai && minha.id === doPai.id) return 'A pasta do Drive deste evento é a mesma do álbum, que é pública por link. Use uma pasta FORA da pasta do álbum.';
+  return '';
+}
+
+/**
+ * A pasta do evento só para aprovados é um evento (subpasta de 1º nível) do
+ * álbum pai? Aí ela seria vista pela pasta do álbum, aberta por link, sem
+ * aprovação nenhuma. Confere pela lista de capítulos do pai (a guardada,
+ * quando há); sem a chave da Drive API ou com o Drive fora, não barra — o
+ * painel avisa por escrito do mesmo jeito.
+ * @param {Env} env @param {Evento} evento @param {Evento[]} eventos
+ */
+export async function pastaDentroDoAlbum(env, evento, eventos) {
+  if (evento.accessType !== 'aprovacao' || !(env.GOOGLE_DRIVE_API_KEY || '').trim()) return false;
+  const pai = eventos.find(e => e.slug === evento.albumPai);
+  const minha = pastaDoDrive(String(evento.driveUrl || ''));
+  const doPai = pai ? pastaDoDrive(String(pai.driveUrl || '')) : null;
+  if (!pai || !minha || !doPai) return false;
+  try {
+    const caps = await listaCapitulos(env, doPai, { slug: String(pai.slug || ''), ...politicaDaGaleria(pai) });
+    return caps.caps.some(c => c.id === minha.id);
+  } catch {
+    return false;
+  }
+}
+const ERRO_PASTA_DENTRO_DO_ALBUM = 'A pasta do Drive deste evento está dentro da pasta do álbum, que é aberta por link: as fotos seriam vistas sem aprovação. Mova a pasta para FORA da pasta do álbum.';
 
 /**
  * A data de lançamento marcada (v3.5), conferida:
@@ -1826,6 +1914,9 @@ async function handleCreateEvent(request, env) {
 
   const erroSenha = await aplicaSenhaPrevia(body, event) || await aplicaSenhaEditora(body, event);
   if (erroSenha) return jsonErr(erroSenha, 400);
+  const erroAprovacao = erroDoEventoSoParaAprovados(event, events);
+  if (erroAprovacao) return jsonErr(erroAprovacao, 400);
+  if (await pastaDentroDoAlbum(env, event, events)) return jsonErr(ERRO_PASTA_DENTRO_DO_ALBUM, 400);
   events.push(event);
   await saveEvents(env, events);
   return jsonOk(event, 201);
@@ -1892,11 +1983,17 @@ async function handleUpdateEvent(request, env, path) {
 
   // Allow slug update only if no other event uses it
   if (body.slug && body.slug !== existing.slug) {
+    // Os pedidos, as pessoas e os aparelhos aprovados (D1) e as selfies (R2)
+    // estão presos ao slug: trocá-lo deixaria tudo órfão.
+    if (exigeAprovacao(existing)) return jsonErr('O endereço de um evento só para aprovados não muda: os acessos aprovados estão presos a ele.', 400);
     if (!validateSlug(body.slug)) return jsonErr(slugRecusado(body.slug), 400);
     if (events.some((e, i) => i !== idx && e.slug === body.slug)) return jsonErr('URL já está em uso.', 409);
     updated.slug = body.slug;
   }
 
+  const erroAprovacao = erroDoEventoSoParaAprovados(updated, events);
+  if (erroAprovacao) return jsonErr(erroAprovacao, 400);
+  if (await pastaDentroDoAlbum(env, updated, events)) return jsonErr(ERRO_PASTA_DENTRO_DO_ALBUM, 400);
   await poeProporcoes(env, updated);
   events[idx] = updated;
   await saveEvents(env, events);
@@ -1980,6 +2077,11 @@ async function handleDeleteEvent(request, env, path) {
   await apagaBuscaDoProjeto(env, removed.slug);
   await apagaEstadoDoIndexador(env, removed.slug);
   await apagaRostosEAvisosDoProjeto(env, removed);
+  // Evento só para aprovados (v6.3.0): pedidos, pessoas, aparelhos, a lista
+  // de nomes (D1), as selfies pendentes (R2) e a lista de cancelados (KV).
+  // Roda para qualquer projeto: um que já foi "Só aprovados" e mudou de tipo
+  // também deixou linhas lá.
+  try { await apagaAcessoDoProjeto(env, removed.slug); } catch (e) { noteDegraded('acesso: dados do projeto excluído não saíram', removed.slug, e); }
   return jsonOk({ deleted: true });
 }
 
@@ -2121,6 +2223,9 @@ async function handleBulkAccessType(request, env) {
 
   const accessType = body.accessType;
   if (!ACCESS_TYPES.includes(accessType)) return jsonErr('Tipo de acesso inválido.', 400);
+  // "Só aprovados" pede o álbum onde o evento aparece: escolhe-se projeto a
+  // projeto, no formulário.
+  if (accessType === 'aprovacao') return jsonErr('"Só aprovados" se escolhe no formulário do projeto, junto com o álbum onde ele aparece.', 400);
 
   const idSet = new Set(ids);
   const events = await getEvents(env, true);
@@ -3970,6 +4075,40 @@ export async function handleDriveLink(request, env, ctx) {
 // Busca pelo rosto (v3.2) — ver src/rosto.js e docs/ROSTO.md
 // ---------------------------------------------------------------------------
 /**
+ * Quem usa as buscas (rosto e palavra) num álbum ainda fechado: o dono e quem
+ * tem a prévia — e, no evento só para aprovados (v6.3.0), que nunca "lança",
+ * a editora e quem tem o cookie de acesso.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {Evento | undefined} evento
+ */
+async function liberadoNasBuscas(request, env, evento) {
+  if (!evento) return false;
+  if (await verifySession(env, request)) return true;
+  if (exigeAprovacao(evento)) return (await temEditora(request, env, evento)) || !!(await temAcesso(request, env, evento, signingSecret(env)));
+  return temPrevia(request, env, evento);
+}
+
+/**
+ * A família da busca pelo rosto (v6.3.0): os OUTROS projetos onde a saída de
+ * "não quero aparecer" também vale — o álbum de um evento só para aprovados,
+ * ou os eventos só para aprovados de um álbum. Só os com a busca ligada.
+ * @param {Evento[]} eventos
+ * @param {string} slug
+ * @returns {string[]}
+ */
+export function familiaDaBusca(eventos, slug) {
+  const este = eventos.find(e => e.slug === slug);
+  if (!este) return [];
+  const comBusca = (/** @type {Evento | undefined} */ e) => !!e && e.buscaRosto === true;
+  if (exigeAprovacao(este) && este.albumPai && este.albumPai !== slug) {
+    const pai = eventos.find(e => e.slug === este.albumPai);
+    return comBusca(pai) ? [String(este.albumPai)] : [];
+  }
+  return filhosDoAlbum(eventos, slug).filter(comBusca).map(e => String(e.slug));
+}
+
+/**
  * A busca vale para este projeto? Ligada no painel, álbum público, lançado (ou
  * o dono, logado, testando antes do lançamento) e as chaves da AWS no Worker.
  * Fora disso, as rotas respondem 404 (como se não existissem).
@@ -4028,7 +4167,7 @@ export async function handleRosto(request, env, acao, ctx) {
   const evento = (await getEvents(env)).find(e => e.slug === slug);
   // Antes do lançamento, só o dono (logado) e quem entrou pela senha da prévia
   // (v3.7.1: a prévia é para quem o dono escolhe testar o álbum inteiro).
-  if (!buscaRostoAtiva(env, evento, albumLancado(evento) ? false : (!!(await verifySession(env, request)) || (!!evento && await temPrevia(request, env, evento))))) return notFound();
+  if (!buscaRostoAtiva(env, evento, albumLancado(evento) ? false : await liberadoNasBuscas(request, env, evento))) return notFound();
   // A prova do aceite (o texto exato que a caixa mostrava), gravada em
   // paralelo com a busca e só depois do portão (Turnstile, álbum com a busca
   // ligada). `atualizar` não manda selfie e vale pelo aceite que o gerou.
@@ -4065,7 +4204,17 @@ export async function handleRosto(request, env, acao, ctx) {
       // A anotação que o painel lista (a data e a contagem; nunca as fotos).
       // A saída já vale sem ela: a marca está no índice.
       try { await registraSaida(env, slug, r.marca, r.removidas); } catch (e) { noteDegraded('busca pelo rosto: saída não anotada para o painel', 'a saída vale; só não aparece na lista', e); }
-      const res = jsonOk({ ok: true, removidas: r.removidas });
+      let removidas = r.removidas;
+      // A saída em família (v6.3.0): quem sai da busca do álbum sai também da
+      // do evento só para aprovados dele, e vice-versa. A marca vai para as
+      // duas coleções; uma que falhe não desfaz a outra.
+      for (const outro of familiaDaBusca(await getEvents(env), slug)) {
+        try {
+          const o = await sairDaBusca(cred, outro, body.imagem);
+          if (o.tipo === 'ok') { removidas += o.removidas; await registraSaida(env, outro, o.marca, o.removidas).catch(() => {}); }
+        } catch (e) { noteDegraded('busca pelo rosto: saída não chegou ao outro índice da família', outro, e); }
+      }
+      const res = jsonOk({ ok: true, removidas });
       res.headers.set('Cache-Control', 'no-store');
       return res;
     }
@@ -4091,6 +4240,20 @@ export async function handleRosto(request, env, acao, ctx) {
     // As fotos que sumiram do álbum guardam os rostos no índice por um tempo
     // (v6.0.0, ROSTO_AUSENTE_DIAS) e saem do resultado aqui, como as ocultas;
     // a que mudou de capítulo ganha o capítulo de hoje.
+    // No evento só para aprovados (v6.3.0), quem saiu da busca do ÁLBUM também
+    // não aparece aqui: uma chamada a mais, à coleção do álbum.
+    const pai = paiDoAlbum(slug);
+    if (pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true)) {
+      let paiTemSair = true;
+      try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
+      const s = await saiuDaBusca(cred, pai, body.imagem, { temSair: paiTemSair });
+      if (s === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
+      if (s === 'saiu') {
+        const res = jsonOk({ ok: true, saiu: true, semIndice: false, resultados: [], faces: [] });
+        res.headers.set('Cache-Control', 'no-store');
+        return res;
+      }
+    }
     const ajuste = await ajusteDoAlbum(env, slug);
     const r = await buscaPorRosto(cred, slug, body.imagem, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora], { temSair });
     if (r.tipo === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
@@ -4126,7 +4289,7 @@ export async function handleGaleriaEnvio(request, env, url, ctx) {
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
   if (!await podeVerGaleria(request, env, slug)) return jsonErr('Não encontrado.', 404);
   const event = (await getEvents(env)).find(e => e.slug === slug);
-  if (!event || isRestrictedAccess(event) || !event.galeriaCapitulos) return jsonErr('Não encontrado.', 404);
+  if (!event || isRestrictedAccess(event) || exigeAprovacao(event) || !event.galeriaCapitulos) return jsonErr('Não encontrado.', 404);
   const alvo = await alvoDaGaleria(env, event, '', false, ctx);
   if (alvo.kind !== 'ok' || !alvo.caps) return jsonErr('O Google Drive não respondeu agora. Tente de novo em instantes.', 503);
   /** @type {import('./drive.js').PastaDeEnvio[]} */
@@ -4183,7 +4346,8 @@ async function contextoDoEnvio(request, env, slug, ctx) {
   if (!envioLigado(env) || typeof slug !== 'string' || !validateSlug(slug)) return { ok: false, status: 404 };
   if (!await podeVerGaleria(request, env, slug)) return { ok: false, status: 404 };
   const event = (await getEvents(env)).find(e => e.slug === slug);
-  if (!event || isRestrictedAccess(event) || !event.galeriaCapitulos) return { ok: false, status: 404 };
+  // Evento só para aprovados (v6.3.0): só o dono e a editora sobem fotos.
+  if (!event || isRestrictedAccess(event) || exigeAprovacao(event) || !event.galeriaCapitulos) return { ok: false, status: 404 };
   // Com `ctx`, lista de capítulos e pastas de envio vencidas são servidas na
   // hora e relidas em segundo plano (v4.2.0): sem ele, a página esperava o
   // Drive inteiro a cada meia hora.
@@ -4209,7 +4373,7 @@ async function contextoDoEnvio(request, env, slug, ctx) {
  * @param {Evento} event
  */
 export function albumRecebeEnvio(env, event) {
-  return envioLigado(env) && !isRestrictedAccess(event) && !!event.galeriaCapitulos && chavesDeEnvio(event.galeriaCreditos).size > 0;
+  return envioLigado(env) && !isRestrictedAccess(event) && !exigeAprovacao(event) && !!event.galeriaCapitulos && chavesDeEnvio(event.galeriaCreditos).size > 0;
 }
 
 /** @param {{ id: string, resourceKey?: string, rk?: string }} p */
@@ -4664,6 +4828,12 @@ const marcaDaEditora = e => String(e.editoraSenha || '').split('$')[1]?.slice(0,
  */
 export async function temEditora(request, env, evento) {
   if (!evento) return false;
+  // O evento só para aprovados (v6.3.0) é um evento do álbum: a editora do
+  // álbum é a editora dele também (aprova os pedidos, oculta foto, vê antes).
+  if (evento.accessType === 'aprovacao' && evento.albumPai && evento.albumPai !== evento.slug) {
+    const pai = (await getEvents(env)).find(e => e.slug === evento.albumPai);
+    if (pai && await temEditora(request, env, pai)) return true;
+  }
   const marca = marcaDaEditora(evento);
   const secret = signingSecret(env);
   if (!marca || !secret) return false;
@@ -4717,6 +4887,321 @@ export async function handleEditoraEntrar(request, env) {
   return res;
 }
 
+// ---------------------------------------------------------------------------
+// Evento só para aprovados (v6.3.0) — src/acesso.js, src/ui/acesso.js e o guia
+// em docs/ALBUM.md, "Evento só para a turma"
+// ---------------------------------------------------------------------------
+/**
+ * O álbum com domínio próprio onde o evento aparece: `{ dominio, slug, titulo, linha }`, ou null.
+ * @param {Evento} event
+ */
+function albumDoEvento(event) {
+  const pai = paiDoAlbum(event.slug) || String(event.albumPai || '');
+  const achado = Object.entries(DOMINIOS_DE_ALBUM).find(([, a]) => a.slug === pai);
+  return achado ? { dominio: achado[0], ...achado[1] } : null;
+}
+
+/**
+ * Dono (sessão do painel) ou editora (a do álbum vale) de um evento só para
+ * aprovados, com o D1 ligado. Devolve o evento, ou a resposta de erro.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {unknown} slug
+ * @returns {Promise<{ event: Evento } | Response>}
+ */
+async function autorizaNoAcesso(request, env, slug) {
+  if (typeof slug !== 'string' || !validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
+  const event = (await getEvents(env)).find(e => e.slug === slug);
+  if (!event || !exigeAprovacao(event)) return jsonErr('Não encontrado.', 404);
+  const erro = await autorizaNoAlbum(request, env, slug);
+  if (erro) return erro;
+  if (!env.CONSENT_DB) return jsonErr('O banco de dados (D1) não está ligado neste Worker.', 503);
+  return { event };
+}
+
+/** @param {Record<string, any>} dados */
+function jsonSemCache(dados) {
+  const res = jsonOk(dados);
+  res.headers.set('Cache-Control', 'no-store');
+  return res;
+}
+
+/**
+ * A tela do cadeado: quem chega à galeria do evento sem acesso. Também é aqui
+ * que o aparelho aprovado troca o pedido pelo cookie de acesso (e volta para
+ * o mesmo endereço, já com ele).
+ * @param {Request} request
+ * @param {Env} env
+ * @param {Evento} event
+ * @param {URL} url
+ * @param {string} nonce
+ */
+async function respondeCadeado(request, env, event, url, nonce) {
+  const slug = String(event.slug);
+  const album = albumDoEvento(event);
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  // No site principal, leva ao endereço do evento no domínio do álbum: o
+  // cookie de acesso mora lá (cookie é por domínio), e um aprovado que abrisse
+  // o link de fotos.lucafchala.com pediria acesso de novo. Só nos domínios de
+  // produção: no `wrangler dev` (localhost) a página responde ali mesmo.
+  if (album && host !== album.dominio && /(^|\.)lucafchala\.com$/.test(host)) {
+    const resto = url.pathname.replace(/^\/galeria\/[^/]+/, '');
+    return redirect(`https://${album.dominio}/${slug}${resto}${url.search}`);
+  }
+  const secret = signingSecret(env);
+  const db = env.CONSENT_DB;
+  const naRaizDoAlbum = !!album && host === album.dominio;
+  const base = {
+    slug, titulo: String(event.title || slug), linha: album ? album.linha : '', nonce,
+    voltar: naRaizDoAlbum ? '/' : album ? `https://${album.dominio}/` : '/',
+    marca: album ? marcaDoAlbum(album.slug) : null,
+  };
+  /**
+   * @param {import('./ui/acesso.js').EstadoDoCadeado} estado
+   * @param {Record<string, any>} [extra]
+   * @param {string[]} [cookies]
+   */
+  const responde = (estado, extra = {}, cookies = []) => {
+    const res = new Response(paginaDoCadeadoHTML({ ...base, estado, ...extra }), { status: 200, headers: adminHtmlSecurityHeaders(nonce) });
+    for (const c of cookies) res.headers.append('Set-Cookie', c);
+    return res;
+  };
+  if (!secret || !db || !env.FOTOS_R2) return responde('indisponivel');
+  if (event.comingSoon && await leAcesso(request, secret, event)) return responde('aprovado-em-breve');
+  const formulario = async () => ({ formToken: await mintFormToken(env, `acesso:${slug}`), siteKey: TURNSTILE_SITE_KEY, emBreve: event.comingSoon === true });
+  const pedidoId = await pedidoDoAparelho(request, secret, slug);
+  if (!pedidoId) return responde('pedir', await formulario());
+  /** @type {import('./acesso.js').PedidoDeAcesso | null} */
+  let pedido;
+  try {
+    pedido = await lePedidoDeAcesso(db, slug, pedidoId);
+    if (pedido && pedido.status === 'pendente') return responde('aguardando', { nome: pedido.nome });
+    if (pedido && pedido.status === 'aprovado' && !pedido.entregue) {
+      const acesso = await entregaAcesso(db, slug, pedidoId);
+      if (acesso) {
+        const res = new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: `${url.pathname}${url.search}`, 'Cache-Control': 'no-store' } });
+        res.headers.append('Set-Cookie', await cookieDeAcesso(secret, event, acesso));
+        res.headers.append('Set-Cookie', apagaCookieDoPedido(slug));
+        return res;
+      }
+    }
+  } catch (e) {
+    noteDegraded('acesso: o pedido não pôde ser lido', slug, e);
+    return responde('indisponivel');
+  }
+  return responde(pedido && pedido.status === 'recusado' ? 'recusado' : 'pedir', await formulario(), [apagaCookieDoPedido(slug)]);
+}
+
+/**
+ * POST /api/acesso/pedir { slug, nome, recado, selfie, aceite, form_token,
+ * turnstileToken } — o pedido com a selfie. A ordem: isca, token do
+ * formulário, limite por IP (generoso: a turma pode pedir toda junta do Wi-Fi
+ * da escola), Turnstile, validação, teto de pendentes e a gravação.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoPedir(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const slug = body.slug;
+  if (typeof slug !== 'string' || !validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
+  // A isca: robô que preenche tudo leva um "ok" e nada é gravado.
+  if (honeypotTripped(body[HONEYPOT_FIELD])) return jsonOk({ ok: true });
+  const secret = signingSecret(env);
+  if (!secret) return jsonErr('O pedido de acesso está fora do ar agora. Tente mais tarde.', 503);
+  const t = await verifyToken(secret, String(body.form_token || ''), {
+    purpose: 'form', scope: `acesso:${slug}`, ttlSecs: FORM_TOKEN_TTL_SECS, minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
+  });
+  if (!t.ok) return jsonErr(t.reason === 'too-fast' ? 'Envio rápido demais. Espere um instante e tente de novo.' : 'A página ficou aberta muito tempo. Recarregue e tente de novo.', 400);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!await checkRateLimit(env, ip, 'acesso-pedir', ACESSO_PEDIDOS_IP_HORA, 3600)) return jsonErr('Muitos pedidos daqui agora. Tente de novo daqui a pouco.', 429);
+  if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança falhou. Tente de novo.', 403);
+  const event = (await getEvents(env)).find(e => e.slug === slug);
+  if (!event || !exigeAprovacao(event)) return jsonErr('Não encontrado.', 404);
+  if (body.aceite !== true) return jsonErr('Marque a autorização da selfie.', 400);
+  const nome = nomeLimpo(body.nome);
+  if (!nome) return jsonErr('Escreva o seu nome completo.', 400);
+  const selfie = selfieDoPedido(body.selfie);
+  if (!selfie) return jsonErr('A selfie não chegou direito. Tire de novo.', 400);
+  if (!env.CONSENT_DB || !env.FOTOS_R2) return jsonErr('O pedido de acesso está fora do ar agora. Tente mais tarde.', 503);
+  if (await contaPendentes(env.CONSENT_DB, slug) >= ACESSO_PENDENTES_MAX) return jsonErr('Há pedidos demais esperando agora. Tente de novo mais tarde.', 503);
+  const id = await pedeAcesso(env, {
+    slug, nome, recado: recadoLimpo(body.recado), aparelho: descreveAparelho(request.headers.get('User-Agent')), selfie,
+  });
+  const res = jsonSemCache({ ok: true });
+  res.headers.append('Set-Cookie', await cookieDoPedido(secret, slug, id));
+  return res;
+}
+
+/**
+ * GET /api/acesso/painel?slug= — os pedidos, as pessoas e a lista (dono e editora).
+ * @param {Request} request
+ * @param {Env} env
+ * @param {URL} url
+ */
+export async function handleAcessoPainel(request, env, url) {
+  const a = await autorizaNoAcesso(request, env, url.searchParams.get('slug'));
+  if (a instanceof Response) return a;
+  return jsonSemCache(await painelDoAcesso(/** @type {D1Database} */ (env.CONSENT_DB), a.event));
+}
+
+/**
+ * GET /api/acesso/selfie/<slug>/<id> — a selfie de um pedido PENDENTE, só para
+ * o dono e a editora. Sem cache em lugar nenhum.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} slug
+ * @param {string} id
+ */
+export async function handleAcessoSelfie(request, env, slug, id) {
+  const a = await autorizaNoAcesso(request, env, slug);
+  if (a instanceof Response) return a;
+  if (!idValido(id) || !env.FOTOS_R2) return jsonErr('Não encontrada.', 404);
+  const obj = await env.FOTOS_R2.get(chaveDaSelfie(slug, id));
+  if (!obj) return jsonErr('Não encontrada.', 404);
+  return new Response(obj.body, { headers: { ...dataSecurityHeaders('image/jpeg'), 'Cache-Control': 'no-store, private', 'Cross-Origin-Resource-Policy': 'same-origin' } });
+}
+
+/**
+ * POST /api/acesso/decidir { slug, id, decisao: 'aprovar' | 'recusar' }.
+ * Decidir apaga a selfie na hora.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoDecidir(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const a = await autorizaNoAcesso(request, env, body.slug);
+  if (a instanceof Response) return a;
+  if (!idValido(body.id)) return jsonErr('Pedido inválido.', 400);
+  const r = body.decisao === 'aprovar' ? await aprova(env, a.event, body.id)
+    : body.decisao === 'recusar' ? await recusa(env, a.event.slug, body.id)
+      : null;
+  if (!r) return jsonErr('Decisão inválida.', 400);
+  return r.ok ? jsonSemCache({ ok: true }) : jsonErr(r.erro, r.status);
+}
+
+/**
+ * POST /api/acesso/liberar { slug, aparelho } — o aparelho perde o acesso e
+ * sai do limite da pessoa (celular novo).
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoLiberar(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const a = await autorizaNoAcesso(request, env, body.slug);
+  if (a instanceof Response) return a;
+  return (await liberaAparelho(env, a.event.slug, body.aparelho)) ? jsonSemCache({ ok: true }) : jsonErr('Aparelho não encontrado.', 404);
+}
+
+/**
+ * POST /api/acesso/cancelar { slug, pessoa } — a pessoa perde o acesso em
+ * todos os aparelhos.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoCancelar(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const a = await autorizaNoAcesso(request, env, body.slug);
+  if (a instanceof Response) return a;
+  return (await cancelaPessoa(env, a.event.slug, body.pessoa)) ? jsonSemCache({ ok: true }) : jsonErr('Pessoa não encontrada.', 404);
+}
+
+/**
+ * POST /api/acesso/lista { slug, nomes } — a lista de formandos (texto, um
+ * nome por linha). Fica no D1, nunca no repositório.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoLista(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const a = await autorizaNoAcesso(request, env, body.slug);
+  if (a instanceof Response) return a;
+  const lista = normalizaLista(body.nomes);
+  await gravaLista(/** @type {D1Database} */ (env.CONSENT_DB), a.event.slug, lista);
+  return jsonSemCache({ ok: true, lista });
+}
+
+/**
+ * POST /api/acesso/fechar-todos { slug, confirma: 'FECHAR' } — o botão de
+ * emergência: a geração do evento sobe (todo cookie emitido para de valer na
+ * hora) e todo mundo fica cancelado no D1. Quem quiser voltar pede de novo.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoFecharTodos(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  if (body.confirma !== 'FECHAR') return jsonErr('Confirme escrevendo FECHAR.', 400);
+  const a = await autorizaNoAcesso(request, env, body.slug);
+  if (a instanceof Response) return a;
+  const events = await getEvents(env, true);
+  const ev = events.find(e => e.slug === a.event.slug);
+  if (!ev) return jsonErr('Não encontrado.', 404);
+  ev.acessoGeracao = (Math.floor(Number(ev.acessoGeracao)) || 0) + 1;
+  await saveEvents(env, events);
+  await fechaTodosNoD1(/** @type {D1Database} */ (env.CONSENT_DB), ev.slug);
+  return jsonSemCache({ ok: true, geracao: ev.acessoGeracao });
+}
+
+/**
+ * GET /acesso/<slug> — a página de quem aprova. No domínio do álbum, quem não
+ * é dono nem editora vai para /entrar; no site, para o painel.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} slug
+ * @param {URL} url
+ * @param {string} nonce
+ */
+export async function handleAcessoPagina(request, env, slug, url, nonce) {
+  const event = (await getEvents(env)).find(e => e.slug === slug);
+  if (!event || !exigeAprovacao(event)) return notFound();
+  const album = albumDoEvento(event);
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  if (await autorizaNoAlbum(request, env, slug)) return redirect(album && host === album.dominio ? '/entrar' : '/dashboard');
+  const voltar = album && host === album.dominio ? `/${slug}` : `/galeria/${slug}`;
+  return new Response(paginaDosPedidosHTML({ slug, titulo: String(event.title || slug), linha: album ? album.linha : '', voltar, nonce, marca: album ? marcaDoAlbum(album.slug) : null }), { status: 200, headers: adminHtmlSecurityHeaders(nonce) });
+}
+
+/**
+ * "Você entrou como Fulano" (v6.3.0): o nome da pessoa aprovada deste
+ * aparelho, no evento só para aprovados. '' para o dono, a editora, outro tipo
+ * de projeto ou se o D1 não responder (a página abre do mesmo jeito).
+ * @param {Request} request
+ * @param {Env} env
+ * @param {Evento} event
+ * @param {boolean} dono
+ */
+async function quemEntrou(request, env, event, dono) {
+  if (dono || !exigeAprovacao(event) || !env.CONSENT_DB) return '';
+  const a = await leAcesso(request, signingSecret(env), event);
+  if (!a) return '';
+  try { return await nomeDaPessoa(env.CONSENT_DB, String(event.slug), a.pessoa); } catch { return ''; }
+}
+
+/**
+ * O cron diário: poda os pedidos parados (a selfie sai junto) e manda ao dono
+ * no máximo um e-mail por dia com os pedidos novos que esperam decisão.
+ * @param {Env} env
+ */
+export async function acessoDoCron(env) {
+  if (!env.CONSENT_DB) return;
+  const poda = await podaPedidos(env);
+  if (poda.recusados) console.log(`acesso: ${poda.recusados} pedido(s) parados há ${ACESSO_PEDIDO_VALIDADE_DIAS} dias recusados, selfies apagadas`);
+  const resumo = await resumoDoDia(env.CONSENT_DB);
+  if (!resumo.length) return;
+  const eventos = await getEvents(env);
+  const itens = resumo.map(r => {
+    const ev = eventos.find(e => e.slug === r.slug);
+    const album = ev ? albumDoEvento(ev) : null;
+    return { titulo: String(ev?.title || r.slug), novos: r.novos, pendentes: r.pendentes, link: album ? `https://${album.dominio}/acesso` : `${SITE_URL}/acesso/${r.slug}` };
+  });
+  await sendPedidosDeAcessoAlert(env, itens);
+}
+
 /**
  * A busca por texto e "coisas" vale para este projeto? Mesmo portão da busca
  * pelo rosto: álbum público, opção marcada, banco presente, e antes do
@@ -4740,7 +5225,7 @@ export async function handleBusca(request, env, url) {
   const slug = url.searchParams.get('slug') || '';
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
   const evento = (await getEvents(env)).find(e => e.slug === slug);
-  const dono = evento && !albumLancado(evento) ? (!!(await verifySession(env, request)) || await temPrevia(request, env, evento) || await temEditora(request, env, evento)) : false;
+  const dono = evento && !albumLancado(evento) ? (!!(await verifySession(env, request)) || await temPrevia(request, env, evento) || await temEditora(request, env, evento) || (exigeAprovacao(evento) && !!(await temAcesso(request, env, evento, signingSecret(env))))) : false;
   if (!buscaTextoAtiva(env, evento, dono)) return jsonErr('Não encontrado.', 404);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   const ficha = await takeToken(env, ip, 'busca-fotos', BUSCA_IP_BUCKET);
@@ -5412,6 +5897,18 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
   const ajuda = /^\/ajuda(?:\/([a-z]+))?$/.exec(path);
   if (ajuda) return { servir: `/galeria/${album.slug}/ajuda${ajuda[1] ? `/${ajuda[1]}` : ''}` };
   if (path === '/numeros') return { servir: `/galeria/${album.slug}/numeros` };
+  // Evento só para aprovados (v6.3.0): "entrenos2026.com/<slug>" (e o que vem
+  // depois: capítulo, baixar, vídeo) é a galeria DELE, e "/acesso" é a página
+  // de quem aprova. Antes do link curto de capítulo: um capítulo do álbum com
+  // o mesmo nome do evento ficaria escondido (docs/ALBUM.md avisa).
+  const primeiro = /^\/([a-z0-9][a-z0-9-]{0,80})(\/.*)?$/.exec(path);
+  if (primeiro) {
+    /** @type {Evento[]} */
+    const filhos = await getEvents(env).then(l => filhosDoAlbum(l, album.slug), () => []);
+    if (primeiro[1] === 'acesso' && !primeiro[2] && filhos.length) return { servir: `/acesso/${filhos[0].slug}` };
+    const filho = filhos.find(f => f.slug === primeiro[1]);
+    if (filho) return { servir: `/galeria/${filho.slug}${primeiro[2] || ''}` };
+  }
   const curto = /^\/([a-z0-9][a-z0-9-]{0,80})$/.exec(path);
   if (curto && !RESERVED_SLUGS.has(curto[1])) return { servir: `/galeria/${album.slug}/${curto[1]}` };
   return null;
@@ -5588,7 +6085,7 @@ function handleVendor(path) {
  * @param {Env} env
  * @param {string} slug
  */
-async function podeVerGaleria(request, env, slug) {
+export async function podeVerGaleria(request, env, slug) {
   if (await verifySession(env, request)) return true;
   // O indexador da busca pelo rosto (GitHub Actions) lê as páginas do álbum
   // ainda em "Em breve", com um token só dele. Só LEITURA da página pública —
@@ -5599,6 +6096,9 @@ async function podeVerGaleria(request, env, slug) {
   // Fechado ao público ("Em breve", ou o álbum com domínio próprio antes do
   // lançamento — utils.js, albumAbertoAoPublico): só com a prévia de senha (o
   // easter egg, v3.7) ou a editora.
+  // O evento só para aprovados (v6.3.0): a editora (a do álbum vale) e quem
+  // tem o cookie de acesso de um aparelho aprovado — fora do "Em breve".
+  if (exigeAprovacao(event)) return (await temEditora(request, env, event)) || !!(await temAcesso(request, env, event, signingSecret(env)));
   if (!albumAbertoAoPublico(event)) return (await temPrevia(request, env, event)) || temEditora(request, env, event);
   // Álbum público: aberto a todos, sem portão (decisão do dono, 29/10/2026).
   if (!isRestrictedAccess(event)) return true;
@@ -5685,7 +6185,12 @@ export async function handleAjuda(request, env, slug, tema, nonce) {
  * @param {string} [capSlug] capítulo (galeria por capítulos); vazio = a galeria do projeto, ou o ÍNDICE nos projetos com capítulos
  */
 export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, capSlug = '') {
-  if (!await podeVerGaleria(request, env, slug)) return notFound();
+  if (!await podeVerGaleria(request, env, slug)) {
+    // Evento só para aprovados (v6.3.0): no lugar do 404, a tela do cadeado —
+    // o pedido de acesso, sem nada do evento além do título.
+    const fechado = (await getEvents(env)).find(e => e.slug === slug);
+    return fechado && exigeAprovacao(fechado) ? await respondeCadeado(request, env, fechado, url, nonce) : notFound();
+  }
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event) return notFound();
 
@@ -5797,6 +6302,7 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
   // não chegou: em toda galeria, menos na do próprio álbum.
   const destaqueDaFaixa = ((d) => (d && d.slug !== event.slug ? d : null))(albumEmDestaque(await getEvents(env)));
   const pagina = galeriaHTML({
+    acessoComo: await quemEntrou(request, env, event, !!dono),
     destaque: destaqueDaFaixa,
     event, listagem, erro, nonce, dono: !!dono, indexavel, redes, avisoRedes, formToken, listagemBruta, assina,
     capituloNome: capitulo ? capitulo.nome : '', host: new URL(request.url).hostname, fotoDoLink: url.searchParams.get('foto') || '',
@@ -5806,9 +6312,9 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
   });
   /** @type {Response} */
   let res;
-  if (dono || isRestrictedAccess(event)) {
-    // Dono e família/privado: o perfil do painel (no-store, noindex) — o que
-    // é de passe nunca fica em cache nem vai para busca.
+  if (dono || isRestrictedAccess(event) || exigeAprovacao(event)) {
+    // Dono, família/privado e o evento só para aprovados: o perfil do painel
+    // (no-store, noindex) — o que é de passe nunca fica em cache nem vai para busca.
     res = adminHtml(pagina, 200, nonce, opcoesCsp);
   } else {
     // Visitante de álbum público: o perfil de página pública. `private`: a
@@ -5875,17 +6381,25 @@ async function respondeIndiceDaGaleria(request, env, ctx, o) {
   // `idx` (v3.8.3): quando o indexador mandou fotos novas pela última vez. O
   // aparelho com "minhas fotos" mais antigas que isso atualiza a lista.
   let idxRosto = 0;
-  if (buscaRostoAtiva(env, event, dono || previa)) { try { idxRosto = Number(await env.FOTOS.get(`rosto-novas:${slug}`, { cacheTtl: 60 })) || 0; } catch { idxRosto = 0; } }
-  const rosto = buscaRostoAtiva(env, event, dono || previa) ? { token: await mintFormToken(env, 'busca-rosto'), idx: idxRosto } : null;
-  const busca = buscaTextoAtiva(env, event, dono || previa);
+  // No evento só para aprovados, chegar aqui já é ter acesso (podeVerGaleria).
+  const liberado = dono || previa || exigeAprovacao(event);
+  if (buscaRostoAtiva(env, event, liberado)) { try { idxRosto = Number(await env.FOTOS.get(`rosto-novas:${slug}`, { cacheTtl: 60 })) || 0; } catch { idxRosto = 0; } }
+  const rosto = buscaRostoAtiva(env, event, liberado) ? { token: await mintFormToken(env, 'busca-rosto'), idx: idxRosto } : null;
+  const busca = buscaTextoAtiva(env, event, liberado);
   // As capas levam a assinatura do site no endereço (v3.8.8, foto-rota.js).
   const assina = await assinadorDeFotos(signingSecret(env), slug, idsDeFotoDoIndice(event, resumo));
   // Com o envio pelo site ligado, "Mandar suas fotos" leva à página dele.
   const envioSite = albumRecebeEnvio(env, event) ? `${baseDaGaleria(slug, new URL(request.url).hostname)}/enviar` : '';
-  const pagina = galeriaIndiceHTML({ event, caps: alvo.caps, resumo, ocultas, dono, indexavel, nonce, rosto, busca, host: new URL(request.url).hostname, assina, envioSite });
+  // Os eventos só para a turma (v6.3.0) que aparecem neste álbum: o cartão com
+  // cadeado, sem foto (src/ui/album.js, cartaoFechadoHTML).
+  const host = new URL(request.url).hostname;
+  const fechados = exigeAprovacao(event) ? [] : filhosDoAlbum(await getEvents(env), slug)
+    .filter(f => f.cartaoNoAlbum !== false && f.visible !== false)
+    .map(f => ({ slug: String(f.slug), titulo: String(f.title || f.slug), data: String(f.date || ''), href: baseDaGaleria(String(f.slug), host) }));
+  const pagina = galeriaIndiceHTML({ event, caps: alvo.caps, resumo, ocultas, dono, indexavel, nonce, rosto, busca, host, assina, envioSite, acessoComo: await quemEntrou(request, env, event, dono), fechados });
   /** @type {Response} */
   let res;
-  if (dono || isRestrictedAccess(event)) {
+  if (dono || isRestrictedAccess(event) || exigeAprovacao(event)) {
     res = adminHtml(pagina, 200, nonce);
   } else {
     res = html(pagina, 200, nonce);
@@ -6986,7 +7500,7 @@ export function neutralizaLinksRestritosNaPrevia(eventos) {
   return eventos.map(ev => {
     if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return ev;
     const e = /** @type {Record<string, any>} */ (ev);
-    if (!isRestrictedAccess(e)) return ev;
+    if (!isRestrictedAccess(e) && !exigeAprovacao(e)) return ev;
     const out = { ...e };
     for (const f of CAMPOS_DRIVE) {
       if (typeof out[f] === 'string' && out[f].trim()) out[f] = DRIVE_FALSO_DA_PREVIA;
@@ -7322,7 +7836,9 @@ async function handleAviso(request, env, sair) {
   }
   if (!await podeVerGaleria(request, env, slug)) return jsonErr('Não encontrado.', 404);
   const evento = (await getEvents(env)).find(e => e.slug === slug);
-  if (!evento || isRestrictedAccess(evento) || !evento.galeriaCapitulos) return jsonErr('Não encontrado.', 404);
+  // Sem aviso de foto nova no evento só para aprovados (v6.3.0): o aviso
+  // chegaria a um celular que pode já não ter acesso.
+  if (!evento || isRestrictedAccess(evento) || exigeAprovacao(evento) || !evento.galeriaCapitulos) return jsonErr('Não encontrado.', 404);
   await inscreve(env, slug, { endpoint: sub.endpoint, keys: { p256dh: chaves.p256dh, auth: chaves.auth } });
   const res = jsonOk({ ok: true });
   res.headers.set('Cache-Control', 'no-store');
@@ -7334,7 +7850,7 @@ async function handleAviso(request, env, sair) {
  * @param {Env} env
  */
 async function avisosDoCron(env) {
-  const evs = (await getEvents(env)).filter(e => e.galeriaCapitulos && !isRestrictedAccess(e));
+  const evs = (await getEvents(env)).filter(e => e.galeriaCapitulos && !isRestrictedAccess(e) && !exigeAprovacao(e));
   const albuns = [];
   for (const ev of evs) {
     const tem = (await env.FOTOS.get(`aviso:pendente:${ev.slug}`)) || (await env.FOTOS.get(`aviso:envio:${ev.slug}`));
