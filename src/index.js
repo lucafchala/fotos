@@ -4754,6 +4754,10 @@ const marcaDaSenha = e => String(e.previaSenha || '').split('$')[1]?.slice(0, 16
  * @param {Evento} evento
  */
 export async function temPrevia(request, env, evento) {
+  // O evento só para aprovados não tem prévia por senha, em rota nenhuma (a
+  // galeria, /f/, as buscas): quem entra é a editora, o dono ou o aparelho
+  // aprovado. Uma senha de prévia esquecida no projeto abriria a festa.
+  if (exigeAprovacao(evento)) return false;
   const marca = marcaDaSenha(evento);
   const secret = signingSecret(env);
   if (!marca || !secret) return false;
@@ -4986,7 +4990,8 @@ async function respondeCadeado(request, env, event, url, nonce) {
   try {
     pedido = await lePedidoDeAcesso(db, slug, pedidoId);
     if (pedido && pedido.status === 'pendente') return responde('aguardando', { nome: pedido.nome });
-    if (pedido && pedido.status === 'aprovado' && !pedido.entregue) {
+    // Entregue antes também: a resposta com o cookie pode ter se perdido (entregaAcesso).
+    if (pedido && pedido.status === 'aprovado') {
       const acesso = await entregaAcesso(db, slug, pedidoId);
       if (acesso) {
         const res = new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: `${url.pathname}${url.search}`, 'Cache-Control': 'no-store' } });
@@ -5253,8 +5258,9 @@ export async function acessoDoCron(env) {
   const eventos = await getEvents(env);
   const itens = resumo.map(r => {
     const ev = eventos.find(e => e.slug === r.slug);
-    const album = ev ? albumDoEvento(ev) : null;
-    return { titulo: String(ev?.title || r.slug), novos: r.novos, pendentes: r.pendentes, link: album ? `https://${album.dominio}/acesso` : `${SITE_URL}/acesso/${r.slug}` };
+    // O e-mail vai ao dono: o link é o do site principal, onde a sessão dele
+    // vale (no domínio do álbum, /acesso pede a senha da editora).
+    return { titulo: String(ev?.title || r.slug), novos: r.novos, pendentes: r.pendentes, link: `${SITE_URL}/acesso/${r.slug}` };
   });
   await sendPedidosDeAcessoAlert(env, itens);
 }

@@ -460,8 +460,11 @@ a moderação automática está desligada em produção.
   ciclo de aquecimento.
 - Cookies assinados: `pedido_<slug>` (30 dias) liga o pedido ao aparelho;
   `acesso_<slug>` (1 ano) leva pessoa, aparelho e a geração do evento
-  (`acessoGeracao`, que o "Fechar todos" sobe). Cancelados numa lista curta
-  no KV (`acesso-cancelados:<slug>`, gravada só quando alguém cancela).
+  (`acessoGeracao`, que o "Fechar todos" sobe) e o `id` do projeto (recriar
+  a festa com o mesmo slug derruba os cookies da anterior). Os cancelados
+  vêm do próprio D1, com 30 s de cache no isolate; D1 fora, ninguém entra.
+  O aparelho aprovado recebe o cookie de novo se a primeira resposta se
+  perder, enquanto o aparelho valer.
 - D1: `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`
   (`migrations/0007_acesso.sql`; o pedido guarda o `desafio` e a
   `conferencia`, só o resultado). Os três quadros no R2

@@ -660,7 +660,8 @@ const SCRIPT_PEDIDOS = `(function () {
     return fetch(caminho, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ slug: slug }, corpo)) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Não deu certo agora.'); return j; }); });
   }
-  function falhou(e) { erro.textContent = e && e.message ? e.message : 'Não deu certo agora.'; }
+  // Uma confirmação dispensada ("Cancelar" no confirm) rejeita sem mensagem: nada a dizer.
+  function falhou(e) { if (e && e.message === '') return; erro.textContent = e && e.message ? e.message : 'Não deu certo agora.'; }
   function botao(txt, cls, fn) {
     var b = el('button', 'btn ' + (cls || ''), txt);
     b.type = 'button';
@@ -691,7 +692,8 @@ const SCRIPT_PEDIDOS = `(function () {
   // busca na AWS). A resposta fica gravada no pedido.
   function presenca(p, info) {
     var c = p.conferencia;
-    var deNovo = !c || c.presenca === 'sem-indice' || c.presenca === 'nao-conferido' || c.fotos === 0;
+    // Quando procurar (de novo): o servidor decide (podeProcurar), uma regra só.
+    var deNovo = p.podeProcurar === true;
     if (c) {
       var t = c.presenca === 'saiu' ? ['pd-neutro', 'Saiu da busca pelo rosto: as fotos não são procuradas']
         : c.presenca === 'sem-indice' ? ['pd-neutro', 'As fotos da festa ainda não entraram na busca']

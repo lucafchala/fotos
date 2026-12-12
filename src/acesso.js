@@ -3,19 +3,23 @@
 //
 // A festa de formatura mora num projeto à parte (a pasta do Drive fica FORA
 // da do álbum, que é pública por link) e aparece no álbum como um evento com
-// cadeado. Quem quer ver pede acesso com o nome e uma selfie; o dono (no
-// painel) ou a editora (em entrenos2026.com/acesso) olham a selfie e aprovam.
+// cadeado. Quem quer ver pede acesso com o nome e a confirmação do rosto pela
+// câmera (três quadros: de frente e dois desafios sorteados); o dono (no
+// painel) ou a editora (em entrenos2026.com/acesso) olham os quadros e aprovam.
 // A lista de formandos que o dono cola só marca o pedido como "na lista" ou
 // "fora da lista": quem decide é a pessoa que olha.
 //
 // O que fica onde:
 //   D1 (migrations/0007_acesso.sql): pedidos, pessoas, aparelhos e a lista.
-//   R2 (acesso/<slug>/<id>.jpg): a selfie, até o pedido ser decidido. Ela
-//     NUNCA vai para a Amazon (não passa pelo reconhecimento facial): a
-//     decisão é humana. Decidir apaga; o cron apaga a dos pedidos parados.
-//   KV (acesso-cancelados:<slug>): a lista curta de quem foi cancelado, lida
-//     no máximo uma vez a cada 30 s por isolate — o cookie de acesso é
-//     conferido a cada miniatura, e ler o D1 ali sairia caro.
+//   R2 (acesso/<slug>/<id>.jpg, <id>-2.jpg, <id>-3.jpg): os três quadros, até o
+//     pedido ser decidido. Enviar o pedido não chama a AWS; só "Procurar nas
+//     fotos da festa", quando quem aprova pede, manda o quadro de frente à
+//     Rekognition (uma busca, nunca IndexFaces; src/acesso-prova.js). Decidir
+//     apaga; o cron apaga os dos pedidos parados.
+//   Cancelados: lidos do próprio D1 (pessoas e aparelhos com a data de
+//     cancelamento), no máximo uma vez a cada 30 s por isolate — o cookie de
+//     acesso é conferido a cada miniatura. O D1 é a fonte única: não há cópia
+//     no KV que possa falhar, se perder numa corrida ou sobrar.
 //   Cookie `acesso_<slug>`: {pessoa, aparelho, geração} assinados. "Fechar
 //     todos" soma 1 à geração do evento e derruba todo cookie emitido.
 //   Cookie `pedido_<slug>`: liga o pedido ao aparelho que pediu. Aprovado, a
@@ -26,10 +30,10 @@
 
 import {
   ACESSO_COOKIE_DIAS, ACESSO_PEDIDO_COOKIE_DIAS, ACESSO_PEDIDO_VALIDADE_DIAS,
-  ACESSO_SELFIE_MAX_BYTES, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_LISTA_MAX_NOMES, ACESSO_QUADROS,
+  ACESSO_SELFIE_MAX_BYTES, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_LISTA_MAX_NOMES, ACESSO_QUADROS, ACESSO_PENDENTES_MAX,
 } from './config.js';
 import { signToken, verifyToken } from './security.js';
-import { leConferencia } from './acesso-prova.js';
+import { leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 
 /**
  * @typedef {import('./utils.js').Evento} Evento
@@ -61,31 +65,49 @@ export function chaveDoNome(nome) {
     .replace(/[^a-z0-9\s'-]/g, ' ').replace(/['-]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-/** @param {unknown} nome */
-function partes(nome) {
+/**
+ * As partes de um nome. Uma letra solta tem duas leituras, e quem compara
+ * tenta as duas: a inicial de um nome do meio ("Ana M. Souza", e a letra sai)
+ * ou um sobrenome escrito sem o apóstrofo ("D Ippolito", e a letra cola na
+ * seguinte: "dippolito").
+ * @param {unknown} nome @param {boolean} colaLetra
+ */
+function partes(nome, colaLetra) {
   const t = chaveDoNome(nome).split(' ').filter(p => p && !PARTICULAS.has(p));
-  // "D Ippolito" (sem o apóstrofo) é "Dippolito": a letra solta cola na seguinte.
   /** @type {string[]} */
   const saida = [];
-  for (let i = 0; i < t.length; i++) saida.push(t[i].length === 1 && i + 1 < t.length ? t[i] + t[++i] : t[i]);
+  for (let i = 0; i < t.length; i++) {
+    if (t[i].length > 1) saida.push(t[i]);
+    else if (colaLetra && i + 1 < t.length) saida.push(t[i] + t[++i]);
+  }
   return saida;
 }
 
+/** As partes de `a` aparecem em `b`, na ordem, com o primeiro e o último iguais. @param {string[]} a @param {string[]} b */
+function contido(a, b) {
+  if (a.length < 2 || !b.length || a[0] !== b[0] || a[a.length - 1] !== b[b.length - 1]) return false;
+  let i = 0;
+  for (const p of b) if (i < a.length && p === a[i]) i++;
+  return i === a.length;
+}
+
 /**
- * O nome digitado é este da lista? Primeiro e último iguais, e cada parte
- * digitada aparece no da lista, na ordem.
+ * O nome digitado é este da lista? Primeiro e último iguais, e as partes de
+ * um aparecem no outro, na ordem: o nome do meio é opcional dos dois lados
+ * ("João Silva" e "João Pedro da Silva"), e a inicial vale pelo nome
+ * ("Ana M. Souza" e "Ana Maria Souza").
  * @param {string} digitado
  * @param {string} daLista
  */
 export function nomeConfere(digitado, daLista) {
-  const d = partes(digitado), l = partes(daLista);
-  if (!d.length || !l.length) return false;
-  if (d.join(' ') === l.join(' ')) return true;
-  if (d.length < 2) return false;
-  if (d[0] !== l[0] || d[d.length - 1] !== l[l.length - 1]) return false;
-  let i = 0;
-  for (const p of l) if (i < d.length && p === d[i]) i++;
-  return i === d.length;
+  for (const cd of [false, true]) {
+    for (const cl of [false, true]) {
+      const d = partes(digitado, cd), l = partes(daLista, cl);
+      if (!d.length || !l.length) continue;
+      if (d.join(' ') === l.join(' ') || contido(d, l) || contido(l, d)) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -141,7 +163,9 @@ export function normalizaLista(texto) {
   /** @type {string[]} */
   const saida = [];
   /** @param {string} bruto */
-  const limpaLinha = bruto => bruto.replace(/\*\*|__/g, '').replace(/^\s*(?:[-*•]\s+|\d{1,4}\s*[.)º°-]\s*)/u, '').replace(/\s+/g, ' ').trim();
+  // Numeração: "1.", "2)", "3º", "04 -" e também "5 Ana" (número e espaço,
+  // como sai de uma planilha).
+  const limpaLinha = bruto => bruto.replace(/\*\*|__/g, '').replace(/^\s*(?:[-*•]\s+|\d{1,4}\s*[.)º°-]\s*|\d{1,4}\s+)/u, '').replace(/\s+/g, ' ').trim();
   /** @param {string} t */
   const ehNome = t => {
     const palavras = t.split(' ').length;
@@ -149,7 +173,16 @@ export function normalizaLista(texto) {
   };
   for (const linhaBruta of String(texto ?? '').normalize('NFC').split(/[\n\r;]+/)) {
     if (/^\s*#/.test(linhaBruta)) continue;
-    const linha = limpaLinha(linhaBruta);
+    // Colado de uma planilha, a linha vem em colunas separadas por tabulação
+    // (número, nome, turma...): vale a primeira coluna que é um nome, ou o
+    // nome partido em duas ("Ana" | "Souza"). Nunca duas colunas de nome: a
+    // segunda pode ser a do responsável.
+    let linha;
+    if (linhaBruta.includes('\t')) {
+      const celulas = linhaBruta.split('\t').map(limpaLinha).filter(Boolean);
+      const juntas = celulas.filter(c => NOME_DA_LISTA_RE.test(c)).join(' ');
+      linha = celulas.find(ehNome) || (ehNome(juntas) ? juntas : '');
+    } else linha = limpaLinha(linhaBruta);
     if (!linha) continue;
     const pedacos = linha.includes(',') ? linha.split(',').map(limpaLinha) : [linha];
     // Vírgula só separa nomes quando TODO pedaço é um nome; senão é uma nota.
@@ -197,6 +230,15 @@ function leCookie(request, nome) {
   return m ? m[1] : '';
 }
 
+/**
+ * O que prende o cookie a ESTE projeto: o slug e o id (aleatório, criado com o
+ * projeto). Apagar o projeto e criar outro com o mesmo slug muda o id, e todo
+ * cookie do anterior (inclusive os cancelados, cuja lista sumiu com ele) para
+ * de valer.
+ * @param {Evento} evento
+ */
+const doProjeto = evento => `${evento.slug}:${String(evento.id || '')}`;
+
 /** @param {Evento} evento */
 const geracao = evento => {
   const g = Math.floor(Number(evento.acessoGeracao));
@@ -213,7 +255,7 @@ const geracao = evento => {
 export async function cookieDeAcesso(secret, evento, { pessoa, aparelho }) {
   const ttl = ACESSO_COOKIE_DIAS * 86400;
   const g = geracao(evento);
-  const token = await signToken(secret, { purpose: 'acesso', scope: `${evento.slug}:${pessoa}:${aparelho}:${g}`, ttlSecs: ttl });
+  const token = await signToken(secret, { purpose: 'acesso', scope: `${doProjeto(evento)}:${pessoa}:${aparelho}:${g}`, ttlSecs: ttl });
   return `${nomeDoCookie(evento.slug)}=${pessoa}.${aparelho}.${g}.${token}; Path=/; Max-Age=${ttl}; HttpOnly; Secure; SameSite=Lax`;
 }
 
@@ -235,7 +277,7 @@ export async function leAcesso(request, secret, evento) {
   const v = leCookie(request, nomeDoCookie(evento.slug));
   const m = /^([a-f0-9]{16})\.([a-f0-9]{16})\.(\d{1,6})\.([0-9a-z]+\.[A-Za-z0-9_-]+)$/.exec(v);
   if (!m || Number(m[3]) !== geracao(evento)) return null;
-  const ok = (await verifyToken(secret, m[4], { purpose: 'acesso', scope: `${evento.slug}:${m[1]}:${m[2]}:${m[3]}` })).ok;
+  const ok = (await verifyToken(secret, m[4], { purpose: 'acesso', scope: `${doProjeto(evento)}:${m[1]}:${m[2]}:${m[3]}` })).ok;
   return ok ? { pessoa: m[1], aparelho: m[2] } : null;
 }
 
@@ -261,55 +303,51 @@ export async function pedidoDoAparelho(request, secret, slug) {
 }
 
 // ---------------------------------------------------------------------------
-// Cancelados: lista curta no KV, lida com cache de 30 s no isolate
+// Cancelados: do D1, com cache de 30 s no isolate
 // ---------------------------------------------------------------------------
-// Entradas "p:<pessoa>" e "a:<aparelho>". Gravada só quando alguém cancela —
-// zero escrita no dia a dia. Quem foi cancelado sai em até 30 s (o cache do
-// isolate) + 30 s (o cacheTtl do KV) = 1 min.
+// Entradas "p:<pessoa>" e "a:<aparelho>", das linhas com data de
+// cancelamento. O D1 é onde "Cancelar acesso", "Liberar aparelho" e "Fechar
+// todos" gravam: uma fonte só, sem a cópia no KV que podia falhar depois do
+// D1 (o cancelado seguia entrando e o botão dizia "não encontrado") ou perder
+// um cancelamento numa corrida de dois. Quem foi cancelado sai em até 30 s (o
+// cache de cada isolate; o isolate que cancelou esquece na hora).
 const CANCELADOS_TTL_MS = 30_000;
 /** @type {Map<string, { em: number, ids: Set<string> }>} */
 const _cancelados = new Map();
-/** @param {string} slug */
-const chaveCancelados = slug => `acesso-cancelados:${slug}`;
 
 /**
+ * Os cancelados do evento, ou null se o D1 não respondeu e não há cópia
+ * recente (quem chama barra a entrada: falha fechada).
  * @param {any} env @param {string} slug
- * @returns {Promise<Set<string>>}
+ * @returns {Promise<Set<string> | null>}
  */
 export async function cancelados(env, slug) {
   const agora = Date.now();
   const c = _cancelados.get(slug);
   if (c && agora - c.em < CANCELADOS_TTL_MS) return c.ids;
-  /** @type {Set<string>} */
-  let ids;
+  /** @type {D1Database | undefined} */
+  const db = env.CONSENT_DB;
   try {
-    const bruto = await env.FOTOS.get(chaveCancelados(slug), { cacheTtl: 30 });
-    const lista = bruto ? JSON.parse(bruto) : [];
-    ids = new Set(Array.isArray(lista) ? lista.filter(x => typeof x === 'string') : []);
+    if (!db) throw new Error('sem D1');
+    const [p, a] = await db.batch([
+      db.prepare("SELECT id FROM acesso_pessoa WHERE slug = ? AND cancelada_em != ''").bind(slug),
+      db.prepare("SELECT id FROM acesso_aparelho WHERE slug = ? AND cancelado_em != ''").bind(slug),
+    ]);
+    const ids = new Set([
+      .../** @type {{ id: string }[]} */ (p.results || []).map(x => `p:${x.id}`),
+      .../** @type {{ id: string }[]} */ (a.results || []).map(x => `a:${x.id}`),
+    ]);
+    _cancelados.set(slug, { em: agora, ids });
+    return ids;
   } catch {
-    // Sem a lista, falha FECHADO só se já havia uma conhecida: com o cache
-    // velho em mão, ele vale; sem nada, ninguém é barrado por uma queda do
-    // KV (o cancelamento é raro, e a geração continua valendo).
-    if (c) return c.ids;
-    ids = new Set();
+    // A cópia de até alguns minutos vale; sem nenhuma, ninguém entra até o
+    // D1 voltar (a festa também mostra "fora do ar" nessa hora).
+    return c && agora - c.em < 10 * CANCELADOS_TTL_MS ? c.ids : null;
   }
-  _cancelados.set(slug, { em: agora, ids });
-  return ids;
 }
 
-/**
- * Acrescenta à lista de cancelados (uma escrita no KV).
- * @param {any} env @param {string} slug @param {string[]} novos
- */
-export async function cancela(env, slug, novos) {
-  const bruto = await env.FOTOS.get(chaveCancelados(slug));
-  /** @type {string[]} */
-  let lista = [];
-  try { const v = bruto ? JSON.parse(bruto) : []; if (Array.isArray(v)) lista = v.filter(x => typeof x === 'string'); } catch { lista = []; }
-  const ids = new Set([...lista, ...novos]);
-  await env.FOTOS.put(chaveCancelados(slug), JSON.stringify([...ids]));
-  _cancelados.set(slug, { em: Date.now(), ids });
-}
+/** Este isolate esquece os cancelados do evento (acabou de cancelar alguém). @param {string} slug */
+function esqueceCanceladosDe(slug) { _cancelados.delete(slug); }
 
 /** Só para os testes: esquece o cache do isolate. */
 export function esqueceCancelados() { _cancelados.clear(); }
@@ -328,6 +366,7 @@ export async function temAcesso(request, env, evento, secret) {
   const a = await leAcesso(request, secret, evento);
   if (!a) return null;
   const fora = await cancelados(env, evento.slug);
+  if (!fora) return null;
   return fora.has(`p:${a.pessoa}`) || fora.has(`a:${a.aparelho}`) ? null : a;
 }
 
@@ -497,7 +536,9 @@ export async function painelDoAcesso(db, evento) {
   const slug = evento.slug;
   const lista = await leLista(db, slug);
   const limite = aparelhosPermitidos(evento);
-  const pendentes = /** @type {PedidoDeAcesso[]} */ ((await db.prepare("SELECT * FROM acesso_pedido WHERE slug = ? AND status = 'pendente' ORDER BY criado_em LIMIT 200").bind(slug).all()).results || []);
+  // Até o teto do formulário (ACESSO_PENDENTES_MAX): nenhum pedido fica fora da
+  // página e vence sem ninguém ver.
+  const pendentes = /** @type {PedidoDeAcesso[]} */ ((await db.prepare("SELECT * FROM acesso_pedido WHERE slug = ? AND status = 'pendente' ORDER BY criado_em LIMIT ?").bind(slug, ACESSO_PENDENTES_MAX).all()).results || []);
   const pessoas = /** @type {{ id: string, nome: string, chave: string, na_lista: number, recado: string, criada_em: string }[]} */ ((await db.prepare("SELECT id, nome, chave, na_lista, recado, criada_em FROM acesso_pessoa WHERE slug = ? AND cancelada_em = '' ORDER BY nome").bind(slug).all()).results || []);
   const aparelhos = /** @type {{ id: string, pessoa: string, descricao: string, criado_em: string }[]} */ ((await db.prepare("SELECT id, pessoa, descricao, criado_em FROM acesso_aparelho WHERE slug = ? AND cancelado_em = '' ORDER BY criado_em").bind(slug).all()).results || []);
   /** @type {Map<string, typeof aparelhos>} */
@@ -526,6 +567,9 @@ export async function painelDoAcesso(db, evento) {
         // A confirmação do rosto (src/acesso-prova.js): a prova de vida e em
         // quantas fotos da festa o rosto aparece. null: pedido sem conferência.
         conferencia: leConferencia(p.conferencia), desafio: p.desafio || '',
+        // A regra de "procurar de novo" mora no servidor (podeConferirDeNovo):
+        // a página só mostra o botão quando o servidor faria a busca.
+        podeProcurar: podeConferirDeNovo(leConferencia(p.conferencia)),
       };
     }),
     pessoas: pessoas.map(p => ({
@@ -590,25 +634,30 @@ export async function recusa(env, slug, id) {
   const pedido = await lePedido(env.CONSENT_DB, slug, id);
   if (!pedido) return { ok: false, status: 404, erro: 'Pedido não encontrado.' };
   if (pedido.status !== 'pendente') return { ok: false, status: 409, erro: 'Este pedido já foi decidido.' };
-  await env.CONSENT_DB.prepare("UPDATE acesso_pedido SET status = 'recusado', decidido_em = ? WHERE slug = ? AND id = ? AND status = 'pendente'").bind(new Date().toISOString(), slug, id).run();
+  const r = await env.CONSENT_DB.prepare("UPDATE acesso_pedido SET status = 'recusado', decidido_em = ? WHERE slug = ? AND id = ? AND status = 'pendente'").bind(new Date().toISOString(), slug, id).run();
+  // Quem aprova ao mesmo tempo (o dono e a editora no mesmo pedido): se o
+  // outro aprovou entre a leitura e esta escrita, nada mudou aqui.
+  if (!r.meta || !r.meta.changes) return { ok: false, status: 409, erro: 'Este pedido já foi decidido.' };
   await apagaSelfie(env, slug, id);
   return { ok: true };
 }
 
 /**
- * O aparelho que pediu volta depois da aprovação: troca o pedido pelo acesso,
- * uma vez só. Devolve o acesso, ou null (pendente, recusado, já entregue).
+ * O aparelho que pediu volta depois da aprovação: troca o pedido pelo acesso.
+ * Entrega de novo enquanto o aparelho aprovado valer: a resposta com o cookie
+ * pode se perder (rede fraca, dois toques em "Já fui aprovado?"), e o pedido
+ * marcado como entregue deixava a pessoa sem acesso e com um aparelho órfão
+ * contando no limite. Liberado, cancelado ou "Fechar todos": null.
  * @param {D1Database} db @param {string} slug @param {string} id
  * @returns {Promise<Acesso | null>}
  */
 export async function entregaAcesso(db, slug, id) {
   const p = await lePedido(db, slug, id);
-  if (!p || p.status !== 'aprovado' || p.entregue || !idValido(p.pessoa) || !idValido(p.aparelho_id)) return null;
-  const r = await db.prepare('UPDATE acesso_pedido SET entregue = 1 WHERE slug = ? AND id = ? AND entregue = 0').bind(slug, id).run();
-  if (!r.meta || !r.meta.changes) return null;
+  if (!p || p.status !== 'aprovado' || !idValido(p.pessoa) || !idValido(p.aparelho_id)) return null;
   // O aparelho pode ter sido liberado (ou a pessoa cancelada) antes de entrar.
   const a = /** @type {{ cancelado_em: string } | null} */ (await db.prepare('SELECT cancelado_em FROM acesso_aparelho WHERE slug = ? AND id = ?').bind(slug, p.aparelho_id).first());
   if (!a || a.cancelado_em) return null;
+  if (!p.entregue) await db.prepare('UPDATE acesso_pedido SET entregue = 1 WHERE slug = ? AND id = ? AND entregue = 0').bind(slug, id).run();
   return { pessoa: p.pessoa, aparelho: p.aparelho_id };
 }
 
@@ -631,7 +680,7 @@ export async function liberaAparelho(env, slug, id) {
   if (!idValido(id)) return false;
   const r = await env.CONSENT_DB.prepare("UPDATE acesso_aparelho SET cancelado_em = ? WHERE slug = ? AND id = ? AND cancelado_em = ''").bind(new Date().toISOString(), slug, id).run();
   if (!r.meta || !r.meta.changes) return false;
-  await cancela(env, slug, [`a:${id}`]);
+  esqueceCanceladosDe(slug);
   return true;
 }
 
@@ -647,7 +696,7 @@ export async function cancelaPessoa(env, slug, id) {
   const r = await db.prepare("UPDATE acesso_pessoa SET cancelada_em = ? WHERE slug = ? AND id = ? AND cancelada_em = ''").bind(agora, slug, id).run();
   if (!r.meta || !r.meta.changes) return false;
   await db.prepare("UPDATE acesso_aparelho SET cancelado_em = ? WHERE slug = ? AND pessoa = ? AND cancelado_em = ''").bind(agora, slug, id).run();
-  await cancela(env, slug, [`p:${id}`]);
+  esqueceCanceladosDe(slug);
   return true;
 }
 
@@ -662,6 +711,7 @@ export async function fechaTodosNoD1(db, slug) {
     db.prepare("UPDATE acesso_pessoa SET cancelada_em = ? WHERE slug = ? AND cancelada_em = ''").bind(agora, slug),
     db.prepare("UPDATE acesso_aparelho SET cancelado_em = ? WHERE slug = ? AND cancelado_em = ''").bind(agora, slug),
   ]);
+  esqueceCanceladosDe(slug);
 }
 
 /**
@@ -716,6 +766,5 @@ export async function apagaAcessoDoProjeto(env, slug) {
       db.prepare('DELETE FROM acesso_lista WHERE slug = ?').bind(slug),
     ]);
   }
-  if (env.FOTOS) await env.FOTOS.delete(chaveCancelados(slug));
-  _cancelados.delete(slug);
+  esqueceCanceladosDe(slug);
 }

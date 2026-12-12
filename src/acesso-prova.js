@@ -108,6 +108,9 @@ export async function conferePresenca(cred, alvo, frente, opcoes = {}) {
     alvo.pai ? saiuDaBusca(cred, alvo.pai, frente, { ...opcoes, temSair: alvo.paiTemSair }).catch(() => 'erro') : Promise.resolve('nao'),
   ]);
   const em = new Date(opcoes.agora || Date.now()).toISOString();
+  // "Quem saiu de um saiu dos dois" falha FECHADO: sem saber se a pessoa saiu
+  // da busca do álbum, nada é contado (e dá para procurar de novo).
+  if (saiu === 'erro') return { presenca: 'nao-conferido', em };
   return { ...(saiu === 'saiu' ? { presenca: /** @type {const} */ ('saiu') } : presenca), em };
 }
 

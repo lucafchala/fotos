@@ -1167,12 +1167,20 @@ acesso é barreira: quem não foi aprovado não vê foto nenhuma.
 - **O limite por IP cabe a turma** (§5.12): `ACESSO_PEDIDOS_IP_HORA` = 300;
   a turma pede junta do Wi-Fi da escola. Quem barra robô é o Turnstile. Um
   teste faz 200 pedidos do mesmo IP.
-- **Cancelar não lê o D1 a cada foto.** Os cancelados moram numa lista curta
-  no KV (`acesso-cancelados:<slug>`), gravada só quando alguém cancela, lida
-  com `cacheTtl: 30` e 30 s de cache no isolate: sai em até 1 min. O "Fechar
-  todos" sobe `acessoGeracao` no evento, e todo cookie emitido para de valer.
-  Sem a lista no KV, falha **aberto** só se nunca houve lista (uma queda do
-  KV não barra a turma inteira; a geração continua valendo).
+- **Os cancelados vêm do D1, com 30 s de cache no isolate** (`cancelados`).
+  Até a revisão de 12/12 eles moravam numa cópia no KV, e isso falhava de
+  três jeitos: o KV podia recusar a escrita depois do D1 (o cancelado seguia
+  entrando e o botão dizia "não encontrado"), dois cancelamentos juntos
+  perdiam um, e apagar o projeto apagava a lista. O D1 é a fonte única; quem
+  é cancelado sai em até 30 s. **D1 fora e sem cópia recente: ninguém entra**
+  (falha fechada; a festa também mostra "fora do ar"). O "Fechar todos" sobe
+  `acessoGeracao` no evento, e todo cookie emitido para de valer.
+- **O cookie de acesso leva o `id` do projeto** (`doProjeto`). Apagar a festa e
+  criar outra com o mesmo slug (o slug não muda no lugar) muda o id, e os
+  cookies da anterior, inclusive os de quem foi cancelado, param de valer.
+- **A prévia por senha nunca vale no evento só para aprovados** (`temPrevia`
+  devolve false): uma senha esquecida no projeto abriria a festa pelo `/f/` e
+  pela busca.
 - **A lista dos formandos (menores) nunca vai ao repositório**, que é
   público: é colada na página dos pedidos e mora no D1 (`acesso_lista`). Nos
   testes, só nomes fictícios. O casamento do nome é só uma dica para quem

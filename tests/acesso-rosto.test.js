@@ -61,7 +61,8 @@ beforeEach(async () => {
     if (url.host === 'api.resend.com') return Response.json({ id: 'x' });
     return aws.atende(input, init) || new Response('nao esperado', { status: 599 });
   }));
-  env = withDurableObjects({ FOTOS: kv(), TURNSTILE_SECRET_KEY: 'ts', SIGNING_SECRET: SEGREDO, AWS_ACCESS_KEY_ID: 'AKIDTESTE', AWS_SECRET_ACCESS_KEY: 'segredo' });
+  // Com o D1: é dele que sai a lista de cancelados (sem ele, o acesso falha fechado).
+  env = withDurableObjects({ FOTOS: kv(), CONSENT_DB: d1Sqlite(), TURNSTILE_SECRET_KEY: 'ts', SIGNING_SECRET: SEGREDO, AWS_ACCESS_KEY_ID: 'AKIDTESTE', AWS_SECRET_ACCESS_KEY: 'segredo' });
   await saveEvents(env, [structuredClone(ALBUM), structuredClone(FESTA)]);
   acesso = (await cookieDeAcesso(SEGREDO, /** @type {any} */ (FESTA), { pessoa: 'a'.repeat(16), aparelho: 'b'.repeat(16) })).split(';')[0];
 });
@@ -197,6 +198,21 @@ describe('"Procurar nas fotos da festa": a conferência do pedido, só quando qu
     const c = (await (await conferir()).json()).conferencia;
     expect(c).toMatchObject({ presenca: 'saiu' });
     expect(c.fotos).toBeUndefined();
+  });
+
+  it('a saída no álbum não respondeu: nada é contado ("não conferido"), e dá para procurar de novo', async () => {
+    novoPedido('A');
+    const f = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ input, /** @type {any} */ init = {}) => {
+      const corpo = String(init.body || '');
+      if (corpo.includes(DO_ALBUM.principal)) return Response.json({ __type: 'ThrottlingException' }, { status: 400 });
+      return f(input, init);
+    }));
+    const c = (await (await conferir()).json()).conferencia;
+    expect(c).toMatchObject({ presenca: 'nao-conferido' });
+    expect(c.fotos).toBeUndefined();
+    vi.stubGlobal('fetch', f);
+    expect((await (await conferir()).json()).conferencia).toMatchObject({ fotos: 1 });
   });
 
   it('sem rosto no quadro de frente: "sem-rosto"', async () => {

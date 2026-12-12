@@ -341,7 +341,8 @@ describe('a selfie', () => {
     env.ADMIN_EMAIL = 'dono@example.com';
     await acessoDoCron(env);
     expect(corpos).toHaveLength(1);
-    expect(corpos[0]).toContain('https://entrenos2026.com/acesso');
+    // O e-mail vai ao dono: o link é o do site principal, onde a sessão dele vale.
+    expect(corpos[0]).toContain(`${SITE}/acesso/${FESTA.slug}`);
     expect(corpos[0]).not.toContain('Fulana');
     // Sem pedido novo nas últimas 24 h, nada sai.
     db.sqlite.prepare("UPDATE acesso_pedido SET criado_em = '2026-01-01T00:00:00.000Z'").run();
@@ -395,9 +396,18 @@ describe('aprovado: só o aparelho que pediu entra', () => {
     const volta = await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: pedido });
     const linha = volta.headers.getSetCookie().find(c => c.startsWith('acesso_'));
     expect(linha).toMatch(/; Path=\/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax$/);
-    // A troca é uma vez só: o mesmo cookie de pedido não emite outro acesso.
+    // A resposta com o cookie pode se perder (rede fraca, dois toques): o
+    // mesmo cookie de pedido entrega de novo o MESMO acesso, enquanto o
+    // aparelho valer.
     const deNovo = await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: pedido });
-    expect(deNovo.headers.getSetCookie().find(c => c.startsWith('acesso_'))).toBeUndefined();
+    expect(deNovo.status).toBe(303);
+    expect(cookieDe(deNovo, nomeDoCookie(FESTA.slug))).toBe(cookieDe(volta, nomeDoCookie(FESTA.slug)));
+    expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM acesso_aparelho').get().n).toBe(1);
+    // Liberado o aparelho, o pedido não entrega mais nada.
+    const aparelho = /** @type {any} */ (db.sqlite.prepare('SELECT id FROM acesso_aparelho').get()).id;
+    expect((await pede(`${DOMINIO}/api/acesso/liberar`, { cookie: DONO, json: { slug: FESTA.slug, aparelho } })).status).toBe(200);
+    const depois = await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: pedido });
+    expect(depois.headers.getSetCookie().find(c => c.startsWith('acesso_') && !c.startsWith('acesso_festa-de-teste=;'))).toBeUndefined();
   });
 
   it('o mesmo nome num 3º aparelho fica bloqueado (limite de 2)', async () => {
@@ -669,5 +679,102 @@ describe('o nome contra a lista (nomes fictícios)', () => {
     expect(descreveAparelho(UA_IPHONE)).toBe('iPhone · Safari');
     expect(quadroDoPedido(SELFIE)).toMatchObject({ b64: SELFIE });
     expect(quadroDoPedido('aGVsbG8=')).toBeNull();
+  });
+});
+
+// Achados da revisão de código (12/12/2026): cada um visto falhando com o
+// defeito de volta.
+describe('revisão: os cancelados e o cookie preso ao projeto', () => {
+  it('apagar a festa e criar outra com o mesmo slug: os cookies da anterior param de valer', async () => {
+    const { acesso } = await entra();
+    expect(await vePagina(acesso)).toBe(true);
+    // Mesmo slug, projeto novo (id novo), e a lista de cancelados sumiu com o anterior.
+    await saveEvents(env, [structuredClone(ALBUM), { ...structuredClone(FESTA), id: 'projeto-recriado' }]);
+    expect(await vePagina(acesso)).toBe(false);
+  });
+
+  it('cancelar e liberar gravam só no D1 (nenhuma escrita no KV) e valem na hora', async () => {
+    const a = await entra({ nome: 'Fulana de Tal Exemplo' });
+    const pessoa = /** @type {any} */ (db.sqlite.prepare('SELECT id FROM acesso_pessoa').get()).id;
+    expect((await pede(`${DOMINIO}/api/acesso/cancelar`, { cookie: DONO, json: { slug: FESTA.slug, pessoa } })).status).toBe(200);
+    expect(await vePagina(a.acesso)).toBe(false);
+    expect(await env.FOTOS.get(`acesso-cancelados:${FESTA.slug}`)).toBeNull();
+  });
+
+  it('o D1 fora: quem tem o cookie não entra (falha fechada), em vez de passar sem a lista', async () => {
+    const { acesso } = await entra();
+    esqueceCancelados();
+    const real = env.CONSENT_DB;
+    env.CONSENT_DB = { prepare() { throw new Error('D1 fora'); }, batch() { throw new Error('D1 fora'); } };
+    expect(await vePagina(acesso)).toBe(false);
+    env.CONSENT_DB = real;
+    esqueceCancelados();
+    expect(await vePagina(acesso)).toBe(true);
+  });
+
+  it('a senha de prévia esquecida no projeto não abre a festa (foto, busca, galeria)', async () => {
+    const { aplicaSenhaPrevia } = await import('../src/index.js');
+    const festa = structuredClone(FESTA);
+    expect(await aplicaSenhaPrevia({ previaSenhaNova: 'senha-da-previa-2026' }, festa)).toBe('');
+    await saveEvents(env, [structuredClone(ALBUM), festa]);
+    const r = await pede(`${SITE}/api/previa`, { json: { slug: FESTA.slug, senha: 'senha-da-previa-2026' } });
+    const previa = (r.headers.get('Set-Cookie') || '').split(';')[0];
+    expect(previa).toMatch(new RegExp(`^previa_${FESTA.slug}=`));
+    // O Google responde à foto: o 404 tem de vir da regra, não de uma foto que falta.
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ i) => {
+      const u = new URL(typeof i === 'string' ? i : i.url);
+      if (u.host === 'lh3.googleusercontent.com') return new Response('IMG', { headers: { 'Content-Type': 'image/webp' } });
+      return new Response('{}', { status: 404 });
+    }));
+    const ID = 'FOTO_DA_FESTA_001';
+    const foto = urlFoto(ID, 480, await assinadorDeFotos(SEGREDO, FESTA.slug, [ID]));
+    expect((await pede(`${DOMINIO}${foto}`, { cookie: previa })).status).toBe(404);
+    // O mesmo endereço, com a editora (que entra), sai: a foto existe.
+    expect((await pede(`${DOMINIO}${foto}`, { cookie: DONO })).status).toBe(200);
+    expect(await vePagina(previa)).toBe(false);
+  });
+});
+
+describe('revisão: decidir, a página e os nomes', () => {
+  it('recusar ao mesmo tempo em que o outro aprova: 409, não "recusado"', async () => {
+    await pedir();
+    const [p] = pedidos();
+    const real = env.CONSENT_DB;
+    // A corrida: entre a leitura e a escrita da recusa, a aprovação do outro grava.
+    env.CONSENT_DB = new Proxy(real, {
+      get(alvo, k) {
+        if (k !== 'prepare') return typeof alvo[k] === 'function' ? alvo[k].bind(alvo) : alvo[k];
+        return (/** @type {string} */ sql) => {
+          if (sql.startsWith("UPDATE acesso_pedido SET status = 'recusado'")) db.sqlite.prepare("UPDATE acesso_pedido SET status = 'aprovado'").run();
+          return alvo.prepare(sql);
+        };
+      },
+    });
+    const r = await decide(p.id, 'recusar');
+    env.CONSENT_DB = real;
+    expect(r.status).toBe(409);
+  });
+
+  it('a página dos pedidos mostra todos (até o teto do formulário), não só 200', async () => {
+    const ins = db.sqlite.prepare("INSERT INTO acesso_pedido (id, slug, nome, status, criado_em) VALUES (?, ?, ?, 'pendente', ?)");
+    for (let i = 0; i < 260; i++) ins.run(i.toString(16).padStart(16, '0'), FESTA.slug, `Pessoa Numero ${i}`, new Date(Date.now() + i).toISOString());
+    const painel = await (await pede(`${DOMINIO}/api/acesso/painel?slug=${FESTA.slug}`, { cookie: DONO })).json();
+    expect(painel.pendentes).toHaveLength(260);
+    expect(painel.pendentes[0]).toMatchObject({ podeProcurar: true });
+  });
+
+  it('a inicial do nome do meio vale pelo nome, nos dois sentidos; o apóstrofo sem apóstrofo segue valendo', () => {
+    expect(nomeConfere('Ana Souza', 'Ana M. Souza')).toBe(true);
+    expect(nomeConfere('Ana Maria Souza', 'Ana M. Souza')).toBe(true);
+    expect(nomeConfere('Ana M. Souza', 'Ana Maria Souza')).toBe(true);
+    expect(nomeConfere('Joana D Ippolito', "Joana D'Ippolito")).toBe(true);
+    expect(nomeConfere('Ana Souza', 'Bruna Souza')).toBe(false);
+  });
+
+  it('a lista colada de uma planilha: colunas por tabulação e número com espaço', () => {
+    expect(normalizaLista('1\tAna Souza\n2\tBruno Lima\n3 Carla Dias\n04 - Davi Reis\n5. Eva Melo\nFelipe Rocha\t3ºA\nGabi\tNunes'))
+      .toEqual(['Ana Souza', 'Bruno Lima', 'Carla Dias', 'Davi Reis', 'Eva Melo', 'Felipe Rocha', 'Gabi Nunes']);
+    // Duas colunas de nome (a segunda pode ser o responsável): só a primeira.
+    expect(normalizaLista('Ana Souza\tMaria Souza')).toEqual(['Ana Souza']);
   });
 });

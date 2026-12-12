@@ -14,7 +14,7 @@
 // Cores do álbum da turma (o amarelo e o azul do Colégio Santa Cruz), sem
 // depender do tema da página onde entra.
 
-import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, sizedDriveThumb } from '../utils.js';
+import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, exigeAprovacao, sizedDriveThumb } from '../utils.js';
 import { DOMINIOS_DE_ALBUM } from '../config.js';
 import { dataDoLancamento, chegaEmHTML, SCRIPT_FUSO } from './em-breve.js';
 
@@ -38,7 +38,9 @@ export function emContagem(e, agora = Date.now()) {
  * @param {import('../utils.js').Evento[]} eventos @param {number} [agora]
  */
 export function albumEmDestaque(eventos, agora = Date.now()) {
-  const candidatos = (Array.isArray(eventos) ? eventos : []).filter(e => e && e.destaqueMaximo === true && !isRestrictedAccess(e) && (albumLancado(e) || emContagem(e, agora)));
+  // Nunca o evento só para aprovados (v6.3.0): o destaque mostra título,
+  // abertura e a capa (uma foto da festa) a qualquer visitante.
+  const candidatos = (Array.isArray(eventos) ? eventos : []).filter(e => e && e.destaqueMaximo === true && !isRestrictedAccess(e) && !exigeAprovacao(e) && (albumLancado(e) || emContagem(e, agora)));
   return candidatos.find(e => e.pinned) || candidatos[0] || null;
 }
 
