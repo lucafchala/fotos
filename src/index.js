@@ -63,11 +63,12 @@ import {
 import { chavePixValida } from './pix.js';
 import {
   temAcesso, leAcesso, cookieDeAcesso, cookieDoPedido, pedidoDoAparelho, apagaCookieDoPedido,
-  nomeLimpo, recadoLimpo, normalizaLista, descreveAparelho, selfieDoPedido, chaveDaSelfie, idValido,
+  nomeLimpo, recadoLimpo, normalizaLista, descreveAparelho, quadrosDoPedido, chaveDaSelfie, idValido,
   pedeAcesso, contaPendentes, lePedido as lePedidoDeAcesso, entregaAcesso, nomeDaPessoa, painelDoAcesso, aprova, recusa,
   liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto,
 } from './acesso.js';
 import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado } from './rosto.js';
+import { sorteiaDesafio, desafioValido, conferePedido, MOTIVOS as MOTIVOS_DA_PROVA } from './acesso-prova.js';
 import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
@@ -91,7 +92,7 @@ import {
   ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_PASSE_TTL_SECS,
   ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR,
   CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
-  PALETA_ALBUM, ACESSO_APARELHOS_MAX, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, TURNSTILE_SITE_KEY,
+  PALETA_ALBUM, ACESSO_APARELHOS_MAX, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, TURNSTILE_SITE_KEY,
 } from './config.js';
 import { paginaDoCadeadoHTML, paginaDosPedidosHTML } from './ui/acesso.js';
 
@@ -4968,7 +4969,13 @@ async function respondeCadeado(request, env, event, url, nonce) {
   };
   if (!secret || !db || !env.FOTOS_R2) return responde('indisponivel');
   if (event.comingSoon && await leAcesso(request, secret, event)) return responde('aprovado-em-breve');
-  const formulario = async () => ({ formToken: await mintFormToken(env, `acesso:${slug}`), siteKey: TURNSTILE_SITE_KEY, emBreve: event.comingSoon === true });
+  // O desafio da confirmação do rosto é sorteado AQUI e vai dentro do escopo
+  // do token do formulário: o pedido só passa com o mesmo desafio que a
+  // página mostrou (handleAcessoPedir).
+  const formulario = async () => {
+    const desafio = sorteiaDesafio();
+    return { formToken: await mintFormToken(env, `acesso:${slug}:${desafio}`), desafio, siteKey: TURNSTILE_SITE_KEY, emBreve: event.comingSoon === true };
+  };
   const pedidoId = await pedidoDoAparelho(request, secret, slug);
   if (!pedidoId) return responde('pedir', await formulario());
   /** @type {import('./acesso.js').PedidoDeAcesso | null} */
@@ -4993,15 +5000,47 @@ async function respondeCadeado(request, env, event, url, nonce) {
 }
 
 /**
- * POST /api/acesso/pedir { slug, nome, recado, selfie, aceite, form_token,
- * turnstileToken } — o pedido com a selfie. A ordem: isca, token do
- * formulário, limite por IP (generoso: a turma pode pedir toda junta do Wi-Fi
- * da escola), Turnstile, validação, teto de pendentes e a gravação.
+ * A confirmação do rosto de um pedido (src/acesso-prova.js), ou "não
+ * conferido" quando não dá: sem as chaves da AWS, ou no teto do dia do site
+ * inteiro (ACESSO_CONFERENCIAS_DIA, o custo). Nunca lança.
+ * @param {Env} env
+ * @param {Evento} event
+ * @param {string[]} quadros base64 já conferidos
+ * @param {string} desafio
+ * @returns {Promise<import('./acesso-prova.js').Conferencia>}
+ */
+async function confereOPedido(env, event, quadros, desafio) {
+  const cred = credAws(env);
+  if (!cred) return { prova: 'nao-conferido', motivo: 'sem-aws' };
+  if (!await checkRateLimit(env, 'site', 'acesso-conferencia', ACESSO_CONFERENCIAS_DIA, 86400)) return { prova: 'nao-conferido', motivo: 'teto' };
+  const slug = String(event.slug);
+  const pai = typeof event.albumPai === 'string' ? event.albumPai : '';
+  const eventos = await getEvents(env);
+  const paiComBusca = !!pai && eventos.some(e => e.slug === pai && e.buscaRosto === true);
+  let paiTemSair = true;
+  if (paiComBusca) try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
+  try {
+    return await conferePedido(cred, { slug, buscaNaFesta: event.buscaRosto === true, pai: paiComBusca ? String(pai) : '', paiTemSair }, quadros, desafio);
+  } catch (e) {
+    noteDegraded('acesso: a confirmação do rosto falhou', slug, e);
+    return { prova: 'nao-conferido', motivo: 'erro' };
+  }
+}
+
+/**
+ * POST /api/acesso/pedir { slug, nome, recado, quadros: [3 JPEG base64],
+ * desafio, aceite, insistir?, form_token, turnstileToken } — o pedido com a
+ * confirmação do rosto. A ordem: isca, desafio e token do formulário (o
+ * desafio vai no escopo do token: não dá para trocar), limite por IP
+ * (generoso: a turma pode pedir toda junta do Wi-Fi da escola), Turnstile,
+ * validação, teto de pendentes, a confirmação do rosto na AWS e a gravação.
+ * A confirmação que não passa devolve 422 com o motivo, e nada é gravado; a
+ * pessoa faz de novo, ou manda com `insistir` (o pedido chega marcado).
  * @param {Request} request
  * @param {Env} env
  */
 export async function handleAcessoPedir(request, env) {
-  const body = await readJsonBody(request);
+  const body = await readJsonBody(request, ACESSO_CORPO_MAX);
   if (!body) return jsonErr('JSON inválido.', 400);
   const slug = body.slug;
   if (typeof slug !== 'string' || !validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
@@ -5009,8 +5048,10 @@ export async function handleAcessoPedir(request, env) {
   if (honeypotTripped(body[HONEYPOT_FIELD])) return jsonOk({ ok: true });
   const secret = signingSecret(env);
   if (!secret) return jsonErr('O pedido de acesso está fora do ar agora. Tente mais tarde.', 503);
+  const desafio = body.desafio;
+  if (!desafioValido(desafio)) return jsonErr('A página ficou aberta muito tempo. Recarregue e tente de novo.', 400);
   const t = await verifyToken(secret, String(body.form_token || ''), {
-    purpose: 'form', scope: `acesso:${slug}`, ttlSecs: FORM_TOKEN_TTL_SECS, minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
+    purpose: 'form', scope: `acesso:${slug}:${desafio}`, ttlSecs: FORM_TOKEN_TTL_SECS, minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
   });
   if (!t.ok) return jsonErr(t.reason === 'too-fast' ? 'Envio rápido demais. Espere um instante e tente de novo.' : 'A página ficou aberta muito tempo. Recarregue e tente de novo.', 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -5021,12 +5062,17 @@ export async function handleAcessoPedir(request, env) {
   if (body.aceite !== true) return jsonErr('Marque a autorização da selfie.', 400);
   const nome = nomeLimpo(body.nome);
   if (!nome) return jsonErr('Escreva o seu nome completo.', 400);
-  const selfie = selfieDoPedido(body.selfie);
-  if (!selfie) return jsonErr('A selfie não chegou direito. Tire de novo.', 400);
+  const quadros = quadrosDoPedido(body.quadros);
+  if (!quadros) return jsonErr('As fotos do rosto não chegaram direito. Faça a confirmação de novo.', 400);
   if (!env.CONSENT_DB || !env.FOTOS_R2) return jsonErr('O pedido de acesso está fora do ar agora. Tente mais tarde.', 503);
   if (await contaPendentes(env.CONSENT_DB, slug) >= ACESSO_PENDENTES_MAX) return jsonErr('Há pedidos demais esperando agora. Tente de novo mais tarde.', 503);
+  const conferencia = await confereOPedido(env, event, quadros.map(q => q.b64), desafio);
+  if (conferencia.prova === 'falhou' && body.insistir !== true) {
+    return new Response(JSON.stringify({ error: MOTIVOS_DA_PROVA[conferencia.motivo], prova: 'falhou' }), { status: 422, headers: dataSecurityHeaders('application/json; charset=utf-8') });
+  }
   const id = await pedeAcesso(env, {
-    slug, nome, recado: recadoLimpo(body.recado), aparelho: descreveAparelho(request.headers.get('User-Agent')), selfie,
+    slug, nome, recado: recadoLimpo(body.recado), aparelho: descreveAparelho(request.headers.get('User-Agent')),
+    quadros: quadros.map(q => q.bytes), desafio, conferencia: JSON.stringify(conferencia),
   });
   const res = jsonSemCache({ ok: true });
   res.headers.append('Set-Cookie', await cookieDoPedido(secret, slug, id));
@@ -5057,7 +5103,10 @@ export async function handleAcessoSelfie(request, env, slug, id) {
   const a = await autorizaNoAcesso(request, env, slug);
   if (a instanceof Response) return a;
   if (!idValido(id) || !env.FOTOS_R2) return jsonErr('Não encontrada.', 404);
-  const obj = await env.FOTOS_R2.get(chaveDaSelfie(slug, id));
+  // ?q=2 e ?q=3: os outros quadros da confirmação do rosto.
+  const q = new URL(request.url).searchParams.get('q');
+  const n = q === '2' ? 2 : q === '3' ? 3 : 1;
+  const obj = await env.FOTOS_R2.get(chaveDaSelfie(slug, id, n));
   if (!obj) return jsonErr('Não encontrada.', 404);
   return new Response(obj.body, { headers: { ...dataSecurityHeaders('image/jpeg'), 'Cache-Control': 'no-store, private', 'Cross-Origin-Resource-Policy': 'same-origin' } });
 }

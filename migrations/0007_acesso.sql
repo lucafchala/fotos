@@ -3,8 +3,10 @@
 -- pedidos, as pessoas aprovadas, os aparelhos de cada uma e a lista de nomes
 -- que o dono cola (os formandos). Nada disso vai para o KV (1000 escritas por
 -- dia no plano gratis) nem para o repositorio (a lista e de menores).
--- A selfie NAO fica aqui: vai para o R2 (acesso/<slug>/<id>.jpg) e e apagada
--- assim que o pedido e decidido, ou pelo cron depois de 7 dias sem decisao.
+-- A selfie NAO fica aqui: os tres quadros da confirmacao do rosto vao para o R2
+-- (acesso/<slug>/<id>.jpg, <id>-2.jpg, <id>-3.jpg) e sao apagados assim que o
+-- pedido e decidido, ou pelo cron depois de 7 dias sem decisao. Aqui fica so o
+-- resultado da conferencia (src/acesso-prova.js), sem rosto nenhum.
 -- Nenhum IP e guardado. Apagar o projeto apaga as linhas dele.
 -- Apply with:  npx wrangler d1 migrations apply fotos-consent --remote
 CREATE TABLE IF NOT EXISTS acesso_pedido (
@@ -18,7 +20,9 @@ CREATE TABLE IF NOT EXISTS acesso_pedido (
   decidido_em TEXT NOT NULL DEFAULT '',
   pessoa      TEXT NOT NULL DEFAULT '',   -- acesso_pessoa.id, depois de aprovado
   aparelho_id TEXT NOT NULL DEFAULT '',   -- acesso_aparelho.id, depois de aprovado
-  entregue    INTEGER NOT NULL DEFAULT 0  -- 1 = o aparelho ja trocou o pedido pelo acesso
+  entregue    INTEGER NOT NULL DEFAULT 0, -- 1 = o aparelho ja trocou o pedido pelo acesso
+  desafio     TEXT NOT NULL DEFAULT '',   -- os dois desafios sorteados: "boca-virar"
+  conferencia TEXT NOT NULL DEFAULT ''    -- JSON: prova de vida e fotos da festa com o rosto
 );
 CREATE INDEX IF NOT EXISTS idx_acesso_pedido_slug ON acesso_pedido (slug, status);
 

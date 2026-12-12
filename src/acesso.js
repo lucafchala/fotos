@@ -26,14 +26,15 @@
 
 import {
   ACESSO_COOKIE_DIAS, ACESSO_PEDIDO_COOKIE_DIAS, ACESSO_PEDIDO_VALIDADE_DIAS,
-  ACESSO_SELFIE_MAX_BYTES, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_LISTA_MAX_NOMES,
+  ACESSO_SELFIE_MAX_BYTES, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_LISTA_MAX_NOMES, ACESSO_QUADROS,
 } from './config.js';
 import { signToken, verifyToken } from './security.js';
+import { leConferencia } from './acesso-prova.js';
 
 /**
  * @typedef {import('./utils.js').Evento} Evento
  * @typedef {{ pessoa: string, aparelho: string }} Acesso
- * @typedef {{ id: string, slug: string, nome: string, recado: string, aparelho: string, status: string, criado_em: string, decidido_em: string, pessoa: string, aparelho_id: string, entregue: number }} PedidoDeAcesso
+ * @typedef {{ id: string, slug: string, nome: string, recado: string, aparelho: string, status: string, criado_em: string, decidido_em: string, pessoa: string, aparelho_id: string, entregue: number, desafio: string, conferencia: string }} PedidoDeAcesso
  */
 
 const ID_RE = /^[a-f0-9]{16}$/;
@@ -333,15 +334,21 @@ export async function temAcesso(request, env, evento, secret) {
 // ---------------------------------------------------------------------------
 // A selfie (R2)
 // ---------------------------------------------------------------------------
-/** @param {string} slug @param {string} id */
-export const chaveDaSelfie = (slug, id) => `acesso/${slug}/${id}.jpg`;
+/**
+ * Onde mora cada quadro da confirmação do rosto: o 1º (de frente, o que quem
+ * aprova vê grande) é `<id>.jpg`; os outros, `<id>-2.jpg` e `<id>-3.jpg`.
+ * @param {string} slug @param {string} id @param {number} [n]
+ */
+export const chaveDaSelfie = (slug, id, n = 1) => `acesso/${slug}/${id}${n > 1 ? `-${n}` : ''}.jpg`;
 
 /**
- * A selfie em base64 (o que o navegador manda, reduzida a 640 px), conferida:
- * JPEG, até ACESSO_SELFIE_MAX_BYTES. Devolve os bytes, ou null.
+ * Um quadro em base64 (o que o navegador manda, tirado da câmera e reduzido a
+ * 640 px), conferido: JPEG, até ACESSO_SELFIE_MAX_BYTES. Devolve os bytes e o
+ * base64 limpo (o que vai à Rekognition), ou null.
  * @param {unknown} b64
+ * @returns {{ bytes: Uint8Array, b64: string } | null}
  */
-export function selfieDoPedido(b64) {
+export function quadroDoPedido(b64) {
   if (typeof b64 !== 'string') return null;
   const t = b64.startsWith('data:image/jpeg;base64,') ? b64.slice(23) : b64;
   if (t.length < 200 || t.length > Math.ceil(ACESSO_SELFIE_MAX_BYTES / 3) * 4 + 4) return null;
@@ -350,14 +357,26 @@ export function selfieDoPedido(b64) {
     const bin = atob(t);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return bytes.length <= ACESSO_SELFIE_MAX_BYTES && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? bytes : null;
+    return bytes.length <= ACESSO_SELFIE_MAX_BYTES && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? { bytes, b64: t } : null;
   } catch { return null; }
 }
 
-/** @param {any} env @param {string} slug @param {string} id */
+/**
+ * Os ACESSO_QUADROS quadros do pedido, todos conferidos, ou null.
+ * @param {unknown} lista
+ */
+export function quadrosDoPedido(lista) {
+  if (!Array.isArray(lista) || lista.length !== ACESSO_QUADROS) return null;
+  const q = lista.map(quadroDoPedido);
+  return q.every(Boolean) ? /** @type {{ bytes: Uint8Array, b64: string }[]} */ (q) : null;
+}
+
+/** Apaga os quadros do pedido (todos). @param {any} env @param {string} slug @param {string} id */
 async function apagaSelfie(env, slug, id) {
   if (!env.FOTOS_R2) return;
-  try { await env.FOTOS_R2.delete(chaveDaSelfie(slug, id)); } catch (e) { console.error('acesso: a selfie não saiu do R2', e); }
+  for (let n = 1; n <= ACESSO_QUADROS; n++) {
+    try { await env.FOTOS_R2.delete(chaveDaSelfie(slug, id, n)); } catch (e) { console.error('acesso: um quadro não saiu do R2', e); }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -386,27 +405,27 @@ export async function contaPendentes(db, slug) {
 }
 
 /**
- * Grava o pedido (a selfie já está no R2).
+ * Grava o pedido (os quadros já estão no R2).
  * @param {D1Database} db
- * @param {{ id: string, slug: string, nome: string, recado: string, aparelho: string }} p
+ * @param {{ id: string, slug: string, nome: string, recado: string, aparelho: string, desafio?: string, conferencia?: string }} p
  */
 export async function gravaPedido(db, p) {
-  await db.prepare("INSERT INTO acesso_pedido (id, slug, nome, recado, aparelho, status, criado_em) VALUES (?, ?, ?, ?, ?, 'pendente', ?)")
-    .bind(p.id, p.slug, p.nome, p.recado, p.aparelho, new Date().toISOString()).run();
+  await db.prepare("INSERT INTO acesso_pedido (id, slug, nome, recado, aparelho, status, criado_em, desafio, conferencia) VALUES (?, ?, ?, ?, ?, 'pendente', ?, ?, ?)")
+    .bind(p.id, p.slug, p.nome, p.recado, p.aparelho, new Date().toISOString(), p.desafio || '', p.conferencia || '').run();
 }
 
 /**
- * Pede acesso: a selfie no R2, depois o pedido no D1. Se o D1 falhar, a
- * selfie sai (nada fica para trás sem pedido).
+ * Pede acesso: os quadros no R2, depois o pedido no D1. Se algo falhar, os
+ * quadros saem (nada fica para trás sem pedido).
  * @param {any} env
- * @param {{ slug: string, nome: string, recado: string, aparelho: string, selfie: Uint8Array }} p
+ * @param {{ slug: string, nome: string, recado: string, aparelho: string, quadros: Uint8Array[], desafio?: string, conferencia?: string }} p
  * @returns {Promise<string>} o id do pedido
  */
 export async function pedeAcesso(env, p) {
   const id = novoId();
-  await env.FOTOS_R2.put(chaveDaSelfie(p.slug, id), p.selfie, { httpMetadata: { contentType: 'image/jpeg' } });
   try {
-    await gravaPedido(env.CONSENT_DB, { id, slug: p.slug, nome: p.nome, recado: p.recado, aparelho: p.aparelho });
+    for (let i = 0; i < p.quadros.length; i++) await env.FOTOS_R2.put(chaveDaSelfie(p.slug, id, i + 1), p.quadros[i], { httpMetadata: { contentType: 'image/jpeg' } });
+    await gravaPedido(env.CONSENT_DB, { id, slug: p.slug, nome: p.nome, recado: p.recado, aparelho: p.aparelho, desafio: p.desafio, conferencia: p.conferencia });
   } catch (e) {
     await apagaSelfie(env, p.slug, id);
     throw e;
@@ -478,6 +497,9 @@ export async function painelDoAcesso(db, evento) {
       return {
         id: p.id, nome: p.nome, recado: p.recado, aparelho: p.aparelho, criadoEm: p.criado_em,
         naLista, aparelhosDoNome: ja, bloqueado: ja >= limite, outrosPedidos: (pedidosPorChave.get(k) || 1) - 1,
+        // A confirmação do rosto (src/acesso-prova.js): a prova de vida e em
+        // quantas fotos da festa o rosto aparece. null: pedido sem conferência.
+        conferencia: leConferencia(p.conferencia), desafio: p.desafio || '',
       };
     }),
     pessoas: pessoas.map(p => ({
