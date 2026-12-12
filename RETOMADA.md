@@ -1178,6 +1178,12 @@ acesso é barreira: quem não foi aprovado não vê foto nenhuma.
 - **O cookie de acesso leva o `id` do projeto** (`doProjeto`). Apagar a festa e
   criar outra com o mesmo slug (o slug não muda no lugar) muda o id, e os
   cookies da anterior, inclusive os de quem foi cancelado, param de valer.
+- **O status vigia o cadeado** (status.lucafchala.com#71, `checkEventosFechados`
+  no serviço "Entre Nós"): segue cada cartão com cadeado da linha do tempo e
+  reprova se a página tiver foto ou link do Drive em vez do pedido. A classe
+  `al-card al-fechado` do cartão e o `id="ac-form"` da tela do pedido são
+  **contrato** com ele: renomear um dos dois aqui sem mudar lá deixa a sonda
+  cega (ela passa a dizer "nenhum evento fechado no álbum").
 - **A prévia por senha nunca vale no evento só para aprovados** (`temPrevia`
   devolve false): uma senha esquecida no projeto abriria a festa pelo `/f/` e
   pela busca.
