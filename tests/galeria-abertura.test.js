@@ -96,6 +96,14 @@ describe('apresentação do álbum', () => {
     expect(h).not.toContain('exemplo.com');
   });
 
+  it('tela cheia: só a 1ª foto da troca tem prioridade alta; as outras esperam a vez', () => {
+    const slides = pagina({ galeriaEstilo: 'tela-cheia' }).match(/<div class="al-slides"[^>]*>(.*?)<\/div>/s)[1];
+    const prios = [...slides.matchAll(/<img [^>]*fetchpriority="(\w+)"/g)].map(m => m[1]);
+    expect(prios.length).toBeGreaterThan(1);
+    expect(prios[0]).toBe('high');
+    expect(prios.slice(1).every(x => x === 'low')).toBe(true);
+  });
+
   it('sem fotos de capa, a abertura usa a capa de cada capítulo (na ordem da linha do tempo)', () => {
     const h = pagina({ galeriaEstilo: 'tela-cheia' }, RESUMO, ['FOTO_C1_000000']);
     expect(idsEm(h, /<div class="al-slides"[^>]*>.*?<\/div>/s)).toEqual(['FOTO_B1_000000', 'FOTO_C2_000000', 'FOTO_A1_000000']);
