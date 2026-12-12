@@ -4,7 +4,7 @@
 
 - **Controlador:** Luca Ferriani Chala
 - **Sistema avaliado:** `fotos.lucafchala.com`
-- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com selfie, risco R13)
+- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13)
 - **Revisão:** anual, ou a cada mudança nas categorias de dados / operadores.
 
 ## Por que este relatório existe
@@ -342,19 +342,21 @@ caminho — decisão do controlador.
 
 **Risco residual: MÉDIO.** O `robots.txt` é um pedido, não um controle: mesmo com `ai-train=no` um robô podia ler a página pública. A decisão torna explícito o que antes era só desestimulado. Ela pesa mais sobre R3: o controlador deve rever esta escolha antes de publicar um álbum público com muitos menores identificáveis, ou tornar esse álbum privado.
 
-### R13 — Evento só para a turma: selfie de menores no pedido de acesso · Prob. **Média** · Impacto **Alto** (v6.3.0)
+### R13 — Evento só para a turma: fotos do rosto de menores no pedido de acesso · Prob. **Média** · Impacto **Alto** (v6.3.0)
 
-**O tratamento.** Um evento do álbum (a festa de formatura) fica fechado a quem não foi aprovado. Para pedir acesso, a pessoa digita o nome e manda uma selfie; o controlador ou a editora olham a selfie e decidem. Muitos dos que pedem são **menores**. A lista dos formandos, colada pelo controlador, só marca "na lista" ou "fora da lista".
+**O tratamento.** Um evento do álbum (a festa de formatura) fica fechado a quem não foi aprovado. Para pedir acesso, a pessoa digita o nome e faz a confirmação do rosto pela câmera, na própria página (sem foto da galeria): três fotos, uma de frente e duas fazendo o que o servidor sorteou (virar o rosto, sorrir, abrir a boca). O controlador ou a editora olham as fotos e decidem. Se quiserem, tocam em "Procurar nas fotos da festa", e só então a foto de frente vai à Amazon Rekognition, que diz em quantas fotos do evento o rosto aparece. Muitos dos que pedem são **menores**. A lista dos formandos, colada pelo controlador, só marca "na lista" ou "fora da lista".
 
-**O risco.** (a) A selfie de um menor guardada mais do que o necessário, ou vista por quem não deve; (b) a lista de nomes de menores exposta (no repositório, que é público, ou num vazamento); (c) a falsa sensação de sigilo: quem já entrou pode mostrar a tela ou repassar uma foto baixada, e um pai pode usar o celular do filho, que já tem acesso; (d) um pai pedindo acesso com o nome do filho.
+**O risco.** (a) As fotos do rosto de um menor guardadas mais do que o necessário, vistas por quem não deve, ou comparadas por máquina sem necessidade; (b) a lista de nomes de menores exposta (no repositório, que é público, ou num vazamento); (c) a falsa sensação de sigilo: quem já entrou pode mostrar a tela ou repassar uma foto baixada, e um pai pode usar o celular do filho, que já tem acesso; (d) um pai pedindo acesso com o nome do filho.
 
 **Mitigações**
 
 | Mitigação | Onde |
 | --- | --- |
-| A selfie é apagada na decisão, ou em 7 dias sem decisão; sai só para o controlador e a editora, com `no-store`; nunca vai à Amazon nem a comparação automática (um teste prende) | `src/acesso.js` (`aprova`, `recusa`, `podaPedidos`), `handleAcessoSelfie`, `tests/acesso.test.js` |
+| As três fotos são apagadas na decisão, ou em 7 dias sem decisão; saem só para o controlador e a editora, com `no-store` | `src/acesso.js` (`aprova`, `recusa`, `podaPedidos`), `handleAcessoSelfie`, `tests/acesso.test.js` |
+| Enviar o pedido não chama a AWS. A comparação só acontece quando quem aprova toca em "Procurar nas fotos da festa": uma busca na coleção do evento (e a saída no álbum pai), **nada indexado** (nunca `IndexFaces`); o resultado é só um número, gravado no pedido; quem saiu da busca não tem as fotos contadas; teto diário de 300 e limite por IP (o custo) | `handleAcessoConferir`, `src/acesso-prova.js`, `tests/acesso-rosto.test.js` |
+| Prova de vida pela câmera ao vivo: sem campo de arquivo, os desafios sorteados pelo servidor e presos ao token do formulário, a câmera liberada só nessa tela (`camera=(self)`) | `sorteiaDesafio`, `handleAcessoPedir`, `htmlSecurityHeaders` |
 | A lista dos formandos **nunca** entra no repositório: é colada na página dos pedidos e fica no D1; os testes usam nomes fictícios | `acesso_lista`, `RETOMADA.md` §5 |
-| Quem aprova vê a selfie, o nome digitado, "na lista/fora da lista" e quantos aparelhos o nome já tem: o pedido de um pai com o nome do filho aparece como "este nome já tem 1 aparelho" | `painelDoAcesso`, `src/ui/acesso.js` |
+| Quem aprova vê as três fotos (cada uma com o que foi pedido), o nome digitado, "na lista/fora da lista" e quantos aparelhos o nome já tem: o pedido de um pai com o nome do filho aparece como "este nome já tem 1 aparelho" | `painelDoAcesso`, `src/ui/acesso.js` |
 | Limite de aparelhos por nome (padrão 2); liberar aparelho, cancelar pessoa e "Fechar todos" valem em até 1 min | `aprova`, `cancela`, `acessoGeracao` |
 | O que a aprovação **não** protege está escrito no painel, nos Termos (seção 3) e na Privacidade (seção 3.4) | `src/ui/dashboard.js`, `src/ui/terms.js`, `src/ui/privacy.js` |
 | Sem IP no pedido; o aparelho é descrito em poucas palavras; o e-mail-resumo diário ao controlador não leva nome | `descreveAparelho`, `sendPedidosDeAcessoAlert` |
@@ -382,7 +384,7 @@ caminho — decisão do controlador.
 | R10 | Texto e objetos lidos nas fotos; moderação | Baixo | Desligada por padrão, confiança alta, ocultas fora, moderação avisa o controlador de foto imprópria |
 | R11 | Envio de fotos pelo site | Médio | Declaração registrada, Turnstile, só mídia, pasta da lista do servidor, tetos; a localização do arquivo **não** é retirada |
 | R12 | **Fotos públicas lidas para treino de IA** | **Médio** | Só álbuns públicos; download fechado; a Privacidade avisa que a remoção não alcança modelo já treinado |
-| R13 | **Evento só para a turma: selfie de menores no pedido** | **Médio** | Selfie apagada na decisão (7 dias no máximo), nunca à Amazon; lista fora do repositório; limite de aparelhos; o que não protege, escrito |
+| R13 | **Evento só para a turma: fotos do rosto de menores no pedido** | **Médio** | Fotos apagadas na decisão (7 dias no máximo); à Amazon só quando quem aprova pede, sem indexar; lista fora do repositório; limite de aparelhos; o que não protege, escrito |
 
 ## 5. Conclusão
 

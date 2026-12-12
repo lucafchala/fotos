@@ -7,9 +7,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken } from '../src/index.js';
 import { colecoes, MARCA_SAIU } from '../src/rosto.js';
-import { cookieDeAcesso, esqueceCancelados } from '../src/acesso.js';
+import { cookieDeAcesso, esqueceCancelados, chaveDaSelfie } from '../src/acesso.js';
 import { saveEvents } from '../src/utils.js';
+import { ACESSO_CONFERENCIAS_DIA } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
+import { d1Sqlite } from './helpers/d1.js';
 import { rekognitionFalsa } from './helpers/rekognition.js';
 
 const SITE = 'https://fotos.lucafchala.com';
@@ -119,4 +121,110 @@ describe('a busca pelo rosto na festa', () => {
   it('sem rosto na selfie da festa: 422', async () => {
     expect((await rosto(FESTA.slug, 'Z', 'buscar', acesso)).status).toBe(422);
   });
+});
+
+// "Procurar nas fotos da festa" (6.3.0): o pedido de acesso NÃO chama a AWS; a
+// conferência é de quem aprova, quando ele toca no botão. Uma busca na coleção
+// da festa (e a saída no álbum pai), nada indexado, o resultado gravado.
+describe('"Procurar nas fotos da festa": a conferência do pedido, só quando quem aprova pede', () => {
+  const TOKEN = 'd'.repeat(64);
+  const DONO = `__Host-session=${TOKEN}`;
+  /** @type {ReturnType<typeof d1Sqlite>} */ let db;
+  /** @type {Map<string, Uint8Array>} */ let r2;
+  const ID = 'c'.repeat(16);
+
+  beforeEach(async () => {
+    db = d1Sqlite();
+    r2 = new Map();
+    // Um R2 que guarda bytes (o quadro volta à AWS igual ao que foi gravado).
+    env.FOTOS_R2 = {
+      async get(/** @type {string} */ k) { const v = r2.get(k); return v ? { body: new Response(v).body, async arrayBuffer() { return v.slice().buffer; } } : null; },
+      async put(/** @type {string} */ k, /** @type {Uint8Array} */ v) { r2.set(k, new Uint8Array(v)); return {}; },
+      async delete(/** @type {string} */ k) { r2.delete(k); },
+    };
+    env.CONSENT_DB = db;
+    await env.FOTOS.put(`admin_session:${TOKEN}`, JSON.stringify({ createdAt: Date.now() }));
+  });
+
+  /** Um pedido pendente com o quadro de frente no R2. @param {string} letra @param {string} [id] */
+  function novoPedido(letra, id = ID) {
+    db.sqlite.prepare("INSERT INTO acesso_pedido (id, slug, nome, status, criado_em, desafio) VALUES (?, ?, 'Fulana de Tal', 'pendente', ?, 'virar-sorrir')").run(id, FESTA.slug, new Date().toISOString());
+    r2.set(chaveDaSelfie(FESTA.slug, id), Uint8Array.from(Buffer.from(selfie(letra), 'base64')));
+  }
+  /** @param {string} [id] @param {{ cookie?: string, ip?: string }} [o] */
+  function conferir(id = ID, o = {}) {
+    const cookie = o.cookie === undefined ? DONO : o.cookie;
+    /** @type {Record<string, string>} */
+    const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': o.ip || '203.0.113.9' };
+    if (cookie) headers.Cookie = cookie;
+    return worker.fetch(new Request(`${SITE}/api/acesso/conferir`, { method: 'POST', headers, body: JSON.stringify({ slug: FESTA.slug, id }) }), env, ctx);
+  }
+  const gravada = (/** @type {string} */ id = ID) => JSON.parse(/** @type {any} */ (db.sqlite.prepare('SELECT conferencia FROM acesso_pedido WHERE id = ?').get(id)).conferencia || 'null');
+
+  it('sem o dono nem a editora: recusado, e a AWS nem é chamada', async () => {
+    novoPedido('A');
+    const r = await conferir(ID, { cookie: '' });
+    expect([401, 403]).toContain(r.status);
+    expect((await conferir(ID, { cookie: acesso })).status).not.toBe(200);
+    expect(aws.chamadas).toEqual([]);
+  });
+
+  it('o dono pede: uma busca na coleção da festa e a saída no álbum; nada é indexado; o resultado fica no pedido', async () => {
+    novoPedido('A');
+    const r = await conferir();
+    expect(r.status).toBe(200);
+    expect(r.headers.get('Cache-Control')).toMatch(/no-store/);
+    expect((await r.json()).conferencia).toMatchObject({ fotos: 1, talvez: 0 });
+    expect(gravada()).toMatchObject({ fotos: 1, talvez: 0 });
+    expect(aws.chamadas.map(c => `${c.op} ${c.corpo.CollectionId}`).sort()).toEqual([`SearchFacesByImage ${DA_FESTA.principal}`, `SearchFacesByImage ${DO_ALBUM.principal}`].sort());
+    // Já tem resposta firme: tocar de novo não paga outra busca.
+    expect((await (await conferir()).json()).conferencia).toMatchObject({ fotos: 1 });
+    expect(aws.chamadas).toHaveLength(2);
+    expect(aws.chamadas.every(c => c.op === 'SearchFacesByImage')).toBe(true);
+  });
+
+  it('ninguém com este rosto na festa: "nenhuma foto" (0), e aí dá para procurar de novo (chegam fotos)', async () => {
+    aws.imagem(selfie('C'), ['pessoa-C']);
+    novoPedido('C');
+    expect((await (await conferir()).json()).conferencia).toMatchObject({ fotos: 0, talvez: 0 });
+    await conferir();
+    expect(aws.chamadas.filter(c => c.corpo.CollectionId === DA_FESTA.principal)).toHaveLength(2);
+  });
+
+  it('quem saiu da busca do álbum: só "saiu", sem contar foto nenhuma', async () => {
+    aws.semeia(DO_ALBUM.principal, MARCA_SAIU, ['pessoa-A']);
+    novoPedido('A');
+    const c = (await (await conferir()).json()).conferencia;
+    expect(c).toMatchObject({ presenca: 'saiu' });
+    expect(c.fotos).toBeUndefined();
+  });
+
+  it('sem rosto no quadro de frente: "sem-rosto"', async () => {
+    novoPedido('Z');
+    expect((await (await conferir()).json()).conferencia).toMatchObject({ presenca: 'sem-rosto' });
+  });
+
+  it('a busca pelo rosto desligada no projeto, pedido decidido ou sem o quadro: recusado sem chamar a AWS', async () => {
+    novoPedido('A');
+    await saveEvents(env, [structuredClone(ALBUM), { ...structuredClone(FESTA), buscaRosto: false }]);
+    expect((await conferir()).status).toBe(409);
+    await saveEvents(env, [structuredClone(ALBUM), structuredClone(FESTA)]);
+    r2.clear();
+    expect((await conferir()).status).toBe(404);
+    db.sqlite.prepare("UPDATE acesso_pedido SET status = 'aprovado'").run();
+    expect((await conferir()).status).toBe(404);
+    expect((await conferir('x')).status).toBe(400);
+    expect(aws.chamadas).toEqual([]);
+  });
+
+  it(`o custo tem teto: 120 por hora por IP e ${ACESSO_CONFERENCIAS_DIA} por dia no site inteiro`, async () => {
+    aws.imagem(selfie('C'), ['pessoa-C']);
+    novoPedido('C');
+    for (let i = 0; i < 120; i++) expect((await conferir(ID, { ip: '198.51.100.1' })).status).toBe(200);
+    expect((await conferir(ID, { ip: '198.51.100.1' })).status).toBe(429);
+    for (let i = 120; i < ACESSO_CONFERENCIAS_DIA; i++) expect((await conferir(ID, { ip: `198.51.100.${2 + (i % 200)}` })).status).toBe(200);
+    const antes = aws.chamadas.length;
+    expect((await conferir(ID, { ip: '192.0.2.77' })).status).toBe(429);
+    expect(aws.chamadas).toHaveLength(antes);
+  }, 60_000);
 });

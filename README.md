@@ -137,7 +137,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   [docs/ALBUM.md](./docs/ALBUM.md), "Links diretos para cada função".
 - **Evento só para a turma.** Um evento do álbum (a festa de formatura) que
   aparece na linha do tempo com um cadeado e só abre para quem pediu acesso
-  com o nome e uma selfie e foi aprovado pelo dono ou pela editora, em
+  com o nome e a confirmação do rosto pela câmera e foi aprovado pelo dono
+  ou pela editora, em
   `entrenos2026.com/acesso`. A lista dos formandos só marca "na lista" ou
   "fora da lista"; busca pelo rosto própria; "fechar todos" de emergência
   (6.3.0). Guia: [docs/ALBUM.md](./docs/ALBUM.md), "Evento só para a turma".

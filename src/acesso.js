@@ -371,6 +371,30 @@ export function quadrosDoPedido(lista) {
   return q.every(Boolean) ? /** @type {{ bytes: Uint8Array, b64: string }[]} */ (q) : null;
 }
 
+/**
+ * O quadro de frente do pedido, em base64 (o que a Rekognition recebe), ou
+ * null se já saiu do R2.
+ * @param {any} env @param {string} slug @param {string} id
+ */
+export async function quadroDeFrente(env, slug, id) {
+  if (!env.FOTOS_R2 || !idValido(id)) return null;
+  const obj = await env.FOTOS_R2.get(chaveDaSelfie(slug, id));
+  if (!obj) return null;
+  const bytes = new Uint8Array(await obj.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/**
+ * Grava o resultado de "Procurar nas fotos da festa" no pedido (só pendente).
+ * @param {D1Database} db @param {string} slug @param {string} id
+ * @param {import('./acesso-prova.js').Conferencia} conferencia
+ */
+export async function gravaConferencia(db, slug, id, conferencia) {
+  await db.prepare("UPDATE acesso_pedido SET conferencia = ? WHERE slug = ? AND id = ? AND status = 'pendente'").bind(JSON.stringify(conferencia), slug, id).run();
+}
+
 /** Apaga os quadros do pedido (todos). @param {any} env @param {string} slug @param {string} id */
 async function apagaSelfie(env, slug, id) {
   if (!env.FOTOS_R2) return;
@@ -490,6 +514,8 @@ export async function painelDoAcesso(db, evento) {
   const nomesComPedido = new Set(pendentes.map(chaveDoPedido));
   return {
     limite,
+    // "Procurar nas fotos da festa" só aparece com a busca pelo rosto ligada.
+    busca: evento.buscaRosto === true,
     pendentes: pendentes.map(p => {
       const naLista = achaNaLista(p.nome, lista);
       const k = chaveDoNome(naLista || p.nome);

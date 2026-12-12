@@ -1148,9 +1148,22 @@ acesso é barreira: quem não foi aprovado não vê foto nenhuma.
 - **A pasta do Drive da festa fica FORA da pasta do álbum**: a do álbum é
   aberta por link. `pastaDentroDoAlbum` recusa a que é evento (1º nível) do
   álbum; mais fundo o painel não consegue conferir, e o aviso está escrito.
-- **A selfie nunca vai à Amazon** e é apagada na decisão (`aprova`/`recusa`),
-  ou em 7 dias (`podaPedidos`). Ela não passa por `rosto.js`: a decisão é de
-  uma pessoa. Um teste confere que nenhum pedido chega a `amazonaws`.
+- **O pedido não chama a AWS; quem aprova chama, se quiser.** Os três quadros
+  da câmera ao vivo são apagados na decisão (`aprova`/`recusa`) ou em 7 dias
+  (`podaPedidos`). "Procurar nas fotos da festa" (`handleAcessoConferir`,
+  `src/acesso-prova.js`) manda só a foto de frente, uma busca por pedido
+  enquanto a resposta é firme, com teto diário (`ACESSO_CONFERENCIAS_DIA`):
+  pedido do dono, "não podemos gastar muita grana". Nunca `IndexFaces` com
+  esses quadros. Testes: nenhum pedido chega a `amazonaws`, e a conferência
+  só faz `SearchFacesByImage`.
+- **A câmera só nessa tela.** O site inteiro manda `camera=()`; a tela do
+  pedido pede `adminHtmlSecurityHeaders(nonce, { camera: true })` e ganha
+  `camera=(self)`. Sem isso o `getUserMedia` dá `NotAllowedError` mesmo com a
+  pessoa permitindo (foi assim que o roteiro do navegador achou). A busca
+  pelo rosto do álbum usa o `<input capture>` e não precisa disso.
+- **O desafio vai no escopo do token do formulário** (`acesso:<slug>:<desafio>`):
+  o servidor sorteia (`sorteiaDesafio`, gerador criptográfico), a página
+  mostra, e o pedido com outro desafio é recusado.
 - **O limite por IP cabe a turma** (§5.12): `ACESSO_PEDIDOS_IP_HORA` = 300;
   a turma pede junta do Wi-Fi da escola. Quem barra robô é o Turnstile. Um
   teste faz 200 pedidos do mesmo IP.

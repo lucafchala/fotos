@@ -17,7 +17,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken, podeVerGaleria, familiaDaBusca, erroDoEventoSoParaAprovados, acessoDoCron } from '../src/index.js';
 import { saveEvents, albumAbertoAoPublico, albumListado, getEvents, baseDaGaleria, enderecoDoAlbum } from '../src/utils.js';
 import {
-  chaveDoNome, nomeConfere, achaNaLista, normalizaLista, nomeLimpo, descreveAparelho, selfieDoPedido, chaveDaSelfie,
+  chaveDoNome, nomeConfere, achaNaLista, normalizaLista, nomeLimpo, descreveAparelho, quadroDoPedido, chaveDaSelfie,
   esqueceCancelados, temAcesso, podaPedidos, nomeDoCookie,
 } from '../src/acesso.js';
 import { albumHTML, cartaoFechadoHTML, posicaoDoFechado } from '../src/ui/album.js';
@@ -45,6 +45,7 @@ const FESTA = {
 };
 // Um JPEG mínimo (o começo de um): é o que o servidor confere.
 const SELFIE = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(600, 7)]).toString('base64');
+const DESAFIO = 'virar-sorrir';
 const UA_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 function fakeKV(/** @type {Record<string, string>} */ inicial = {}) {
@@ -108,17 +109,21 @@ const cookieDe = (/** @type {Response} */ r, /** @type {string} */ nome) => {
   return linha ? linha.split(';')[0] : '';
 };
 /** @param {Record<string, any>} [extra] @param {{ ip?: string, ua?: string }} [o] */
+/** O pedido como a página manda: três quadros e o desafio que veio no token. */
 async function pedir(extra = {}, o = {}) {
+  const desafio = typeof extra.desafio === 'string' ? extra.desafio : DESAFIO;
   return pede(`${DOMINIO}/api/acesso/pedir`, {
     ...o,
     json: {
-      slug: FESTA.slug, nome: 'Fulana de Tal Exemplo', recado: '', selfie: SELFIE, aceite: true,
-      form_token: await mintFormToken(env, `acesso:${FESTA.slug}`, { preAged: true }), turnstileToken: 'tok', company_website: '', ...extra,
+      slug: FESTA.slug, nome: 'Fulana de Tal Exemplo', recado: '', quadros: [SELFIE, SELFIE, SELFIE], desafio, aceite: true,
+      form_token: await mintFormToken(env, `acesso:${FESTA.slug}:${desafio}`, { preAged: true }), turnstileToken: 'tok', company_website: '', ...extra,
     },
   });
 }
 const pedidos = () => /** @type {any[]} */ (db.sqlite.prepare('SELECT * FROM acesso_pedido ORDER BY criado_em').all());
 const selfies = () => [...r2.objetos.keys()].filter(k => k.startsWith('acesso/'));
+/** As três chaves do R2 de um pedido. @param {string} id */
+const quadrosDe = id => [1, 2, 3].map(n => chaveDaSelfie(FESTA.slug, id, n));
 /** @param {string} id @param {'aprovar' | 'recusar'} decisao @param {string} [cookie] */
 const decide = (id, decisao, cookie = DONO) => pede(`${DOMINIO}/api/acesso/decidir`, { cookie, json: { slug: FESTA.slug, id, decisao } });
 /** O fluxo inteiro: pede, o dono aprova, o aparelho volta e recebe o cookie. @param {Record<string, any>} [extra] */
@@ -162,6 +167,11 @@ describe('a regra: a festa nunca é pública', () => {
       expect(html, caminho).toMatch(/noindex/);
       // A marca do álbum (o ícone da tela inicial é o do entrenos).
       expect(html, caminho).toContain('<link rel="apple-touch-icon" href="/apple-touch-entrenos.png">');
+      // A confirmação do rosto abre a câmera ao vivo: só esta tela libera a
+      // câmera, e só para a própria origem; sem campo de arquivo (sem galeria).
+      expect(r.headers.get('Permissions-Policy'), caminho).toContain('camera=(self)');
+      expect(html, caminho).not.toContain('type="file"');
+      expect(html, caminho).toMatch(/data-desafio="(virar|sorrir|boca)-(virar|sorrir|boca)"/);
     }
   });
 
@@ -200,23 +210,34 @@ describe('a regra: a festa nunca é pública', () => {
 });
 
 describe('o pedido', () => {
-  it('grava o pedido, a selfie no R2 e o cookie do pedido; a selfie não vai à Amazon', async () => {
+  it('grava o pedido, os três quadros no R2, o desafio e o cookie do pedido; nenhuma chamada à Amazon', async () => {
     const r = await pedir({ recado: 'namorada do Beltrano' });
     expect(r.status).toBe(200);
     expect(cookieDe(r, `pedido_${FESTA.slug}`)).not.toBe('');
     const [p] = pedidos();
     expect(p).toMatchObject({ slug: FESTA.slug, nome: 'Fulana de Tal Exemplo', recado: 'namorada do Beltrano', status: 'pendente', aparelho: 'iPhone · Safari' });
-    expect(selfies()).toEqual([chaveDaSelfie(FESTA.slug, p.id)]);
+    expect(p.desafio).toBe(DESAFIO);
+    // Outro desafio sorteado, com o token dele: passa, e fica gravado.
+    expect((await pedir({ nome: 'Ciclana Outra Pessoa', desafio: 'boca-virar' })).status).toBe(200);
+    expect(pedidos().find(x => x.nome === 'Ciclana Outra Pessoa').desafio).toBe('boca-virar');
+    expect(p.conferencia).toBe('');
+    expect(selfies().slice(0, 3)).toEqual(quadrosDe(p.id));
     expect(chamadas.filter(h => /amazonaws/.test(h))).toEqual([]);
   });
 
-  it('sem Turnstile, sem aceite, sem selfie, sem nome ou com token velho: recusado, nada gravado', async () => {
+  it('sem Turnstile, sem aceite, sem os três quadros, sem nome, com outro desafio ou com token velho: recusado, nada gravado', async () => {
     turnstileOk = false;
     expect((await pedir()).status).toBe(403);
     turnstileOk = true;
     expect((await pedir({ aceite: false })).status).toBe(400);
-    expect((await pedir({ selfie: '' })).status).toBe(400);
-    expect((await pedir({ selfie: Buffer.from('não é jpeg').toString('base64') })).status).toBe(400);
+    expect((await pedir({ quadros: [] })).status).toBe(400);
+    expect((await pedir({ quadros: [SELFIE, SELFIE] })).status).toBe(400);
+    expect((await pedir({ quadros: [Buffer.from('não é jpeg').toString('base64'), SELFIE, SELFIE] })).status).toBe(400);
+    // O desafio vai no escopo do token: trocar o desafio (ou mandar um que não existe) é recusado.
+    expect((await pedir({ form_token: await mintFormToken(env, `acesso:${FESTA.slug}:boca-virar`, { preAged: true }) })).status).toBe(400);
+    expect((await pedir({ desafio: 'boca-virar', form_token: await mintFormToken(env, `acesso:${FESTA.slug}:${DESAFIO}`, { preAged: true }) })).status).toBe(400);
+    expect((await pedir({ desafio: 'virar-virar' })).status).toBe(400);
+    expect((await pedir({ desafio: 'piscar-sorrir' })).status).toBe(400);
     expect((await pedir({ nome: 'A' })).status).toBe(400);
     expect((await pedir({ form_token: 'x' })).status).toBe(400);
     expect((await pedir({ form_token: await mintFormToken(env, 'acesso:outro-evento', { preAged: true }) })).status).toBe(400);
@@ -232,7 +253,7 @@ describe('o pedido', () => {
   });
 
   it('só para evento só para aprovados: o álbum público não recebe pedido', async () => {
-    const r = await pedir({ slug: ALBUM.slug, form_token: await mintFormToken(env, `acesso:${ALBUM.slug}`, { preAged: true }) });
+    const r = await pedir({ slug: ALBUM.slug, form_token: await mintFormToken(env, `acesso:${ALBUM.slug}:${DESAFIO}`, { preAged: true }) });
     expect(r.status).toBe(404);
   });
 
@@ -251,6 +272,7 @@ describe('o pedido', () => {
     const espera = await (await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: pedido })).text();
     expect(espera).toContain('Fulana de Tal Exemplo');
     expect(espera).not.toContain('Pedir acesso');
+    expect((await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: pedido })).headers.get('Permissions-Policy')).toContain('camera=()');
     expect((await decide(pedidos()[0].id, 'recusar')).status).toBe(200);
     const depois = await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: pedido });
     expect(depois.status).toBe(200);
@@ -260,6 +282,19 @@ describe('o pedido', () => {
 });
 
 describe('a selfie', () => {
+  it('os outros dois quadros (?q=2, ?q=3) também só para o dono; o painel traz o desafio e nenhuma conferência', async () => {
+    await pedir();
+    const [p] = pedidos();
+    for (const q of ['2', '3']) {
+      const url = `${DOMINIO}/api/acesso/selfie/${FESTA.slug}/${p.id}?q=${q}`;
+      expect((await pede(url, { cookie: DONO })).status).toBe(200);
+      expect((await pede(url)).status).not.toBe(200);
+    }
+    const painel = await (await pede(`${DOMINIO}/api/acesso/painel?slug=${FESTA.slug}`, { cookie: DONO })).json();
+    expect(painel.pendentes[0]).toMatchObject({ desafio: DESAFIO, conferencia: null });
+    expect(painel.busca).toBe(false);
+  });
+
   it('só o dono e a editora a veem; sem cache', async () => {
     await pedir();
     const id = pedidos()[0].id;
@@ -275,9 +310,9 @@ describe('a selfie', () => {
     await pedir({ nome: 'Fulana de Tal Exemplo' });
     await pedir({ nome: 'Ciclano Outro Nome' });
     const [a, b] = pedidos();
-    expect(selfies()).toHaveLength(2);
+    expect(selfies()).toHaveLength(6);
     expect((await decide(a.id, 'aprovar')).status).toBe(200);
-    expect(selfies()).toEqual([chaveDaSelfie(FESTA.slug, b.id)]);
+    expect(selfies()).toEqual(quadrosDe(b.id));
     expect((await decide(b.id, 'recusar')).status).toBe(200);
     expect(selfies()).toEqual([]);
     expect((await pede(`${DOMINIO}/api/acesso/selfie/${FESTA.slug}/${a.id}`, { cookie: DONO })).status).toBe(404);
@@ -632,7 +667,7 @@ describe('o nome contra a lista (nomes fictícios)', () => {
     expect(nomeLimpo('x')).toBe('');
     expect(nomeLimpo(123)).toBe('');
     expect(descreveAparelho(UA_IPHONE)).toBe('iPhone · Safari');
-    expect(selfieDoPedido(SELFIE)).toBeTruthy();
-    expect(selfieDoPedido('aGVsbG8=')).toBeNull();
+    expect(quadroDoPedido(SELFIE)).toMatchObject({ b64: SELFIE });
+    expect(quadroDoPedido('aGVsbG8=')).toBeNull();
   });
 });

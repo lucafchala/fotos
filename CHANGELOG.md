@@ -35,11 +35,17 @@ o repositório.
   no painel, **"Só aprovados"**: o projeto vira um evento do álbum, com o
   endereço do álbum (`entrenos2026.com/<evento>`) e um cartão com cadeado na
   linha do tempo ("Só para a turma", sem foto). Quem abre sem acesso vê a tela
-  do pedido: escreve o nome, diz quem é (opcional para formando) e tira uma
-  **selfie de confirmação**. O dono ou a editora (a Mag) aprovam vendo a
-  selfie, em `entrenos2026.com/acesso`, uma página feita para o celular; a
-  selfie é apagada na hora da decisão (ou em 7 dias sem decisão) e nunca vai
-  à Amazon. A lista dos formandos, colada ali, só marca cada pedido como "na
+  do pedido, **uma coisa de cada vez**, com animações: o nome; "Você é da
+  turma?"; a **confirmação do rosto pela câmera**, como a do app do banco
+  (a câmera abre na página, sem foto da galeria, e pede três quadros: de
+  frente e dois desafios sorteados pelo servidor, como virar o rosto, sorrir
+  ou abrir a boca); e conferir e enviar, com a foto de frente numa polaroide.
+  O dono ou a editora (a Mag) aprovam vendo os três quadros, cada um com o que
+  foi pedido, em `entrenos2026.com/acesso`, uma página feita para o celular.
+  Se quiserem, tocam em **"Procurar nas fotos da festa"** e o cartão diz em
+  quantas fotos da festa o rosto aparece, ou "nenhuma foto": só então a foto
+  de frente vai à Amazon (uma busca, sem guardar, com teto diário). Os quadros
+  são apagados na hora da decisão (ou em 7 dias sem decisão). A lista dos formandos, colada ali, só marca cada pedido como "na
   lista" ou "fora da lista" (sem acento, sem o nome do meio). O acesso fica
   preso ao aparelho que pediu, com limite de aparelhos por nome (2), e quem
   aprova pode liberar um aparelho, cancelar uma pessoa ou **fechar para todos**.
@@ -57,8 +63,10 @@ o repositório.
 
 - `src/acesso.js` (pedidos, aprovação, cookies, cancelados, poda) e
   `src/ui/acesso.js` (a tela do cadeado e a página de quem aprova); tabelas
-  em `migrations/0007_acesso.sql`; o código da selfie reduzida no aparelho
-  saiu da busca pelo rosto para uma função só (`JS_REDUZ_SELFIE`).
+  em `migrations/0007_acesso.sql`; `src/acesso-prova.js` (o desafio sorteado
+  e a busca nas fotos da festa, sob demanda, em `POST /api/acesso/conferir`).
+- A câmera fica liberada só na tela do pedido (`Permissions-Policy:
+  camera=(self)`); o resto do site continua com `camera=()`.
 - O teste do fuso do lançamento (`tests/fuso-lancamento.test.js`) congela o
   relógio: vencia sozinho depois da data do lançamento.
 

@@ -178,8 +178,12 @@ foto da festa, e a da festa nunca mostra foto do álbum.
 - **Sair em um sai dos dois:** a saída grava a marca na coleção de cada
   projeto da família com a busca ligada (`familiaDaBusca`): o álbum e os
   eventos só para a turma dele.
-- A selfie do **pedido de acesso** é outra coisa: ela nunca vai à Amazon
-  (é vista só por quem aprova e apagada na decisão).
+- O **pedido de acesso** não chama a AWS. Os três quadros da confirmação do
+  rosto (câmera ao vivo) são vistos por quem aprova; só quando ele toca em
+  "Procurar nas fotos da festa" a foto de frente vai à Rekognition: uma
+  `SearchFacesByImage` na coleção da festa (e a saída no álbum pai), nunca
+  `IndexFaces`. O resultado é só um número no pedido. Teto: 120 por hora por
+  IP e 300 por dia no site inteiro. Nenhuma permissão nova no IAM.
 
 ## Desligar e apagar
 

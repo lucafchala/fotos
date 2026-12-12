@@ -830,20 +830,10 @@ export const ACESSO_SELFIE_MAX_BYTES = 400_000;
 export const ACESSO_QUADROS = 3;
 // O corpo do pedido: os quadros em base64 (4/3 do tamanho) e o resto.
 export const ACESSO_CORPO_MAX = Math.ceil(ACESSO_SELFIE_MAX_BYTES / 3) * 4 * ACESSO_QUADROS + 8_000;
-// A confirmação do rosto (src/acesso-prova.js), na Amazon Rekognition, sem
-// guardar nada lá (nunca IndexFaces). De frente: o rosto a até
-// ACESSO_FRENTE_GRAUS graus para o lado e para cima; virar: pelo menos
-// ACESSO_VIRAR_GRAUS graus além do quadro de frente; sorrir e abrir a boca: o
-// atributo com ACESSO_CONFIANCA % de confiança; a mesma pessoa nos três
-// quadros: ACESSO_MESMA_PESSOA % de semelhança.
-export const ACESSO_FRENTE_GRAUS = 20;
-export const ACESSO_VIRAR_GRAUS = 18;
-export const ACESSO_CONFIANCA = 70;
-export const ACESSO_MESMA_PESSOA = 85;
-// Teto de confirmações por dia no site inteiro (cada uma: 5 a 7 chamadas,
-// ~US$ 0,007). Acima dele o pedido segue sem a confirmação, marcado "não
-// conferido": quem decide é sempre uma pessoa.
-export const ACESSO_CONFERENCIAS_DIA = 1500;
+// "Procurar nas fotos da festa" (src/acesso-prova.js): só quando quem aprova
+// toca, uma ou duas buscas na Rekognition (~US$ 0,001 a 0,002). Teto por dia
+// no site inteiro, contra toque repetido ou script: no pior caso, ~US$ 0,60.
+export const ACESSO_CONFERENCIAS_DIA = 300;
 export const ACESSO_NOME_MAX = 80;
 export const ACESSO_RECADO_MAX = 200;
 // A lista de formandos colada pelo dono ou pela editora.

@@ -63,12 +63,12 @@ import {
 import { chavePixValida } from './pix.js';
 import {
   temAcesso, leAcesso, cookieDeAcesso, cookieDoPedido, pedidoDoAparelho, apagaCookieDoPedido,
-  nomeLimpo, recadoLimpo, normalizaLista, descreveAparelho, quadrosDoPedido, chaveDaSelfie, idValido,
+  nomeLimpo, recadoLimpo, normalizaLista, descreveAparelho, quadrosDoPedido, chaveDaSelfie, idValido, gravaConferencia, quadroDeFrente,
   pedeAcesso, contaPendentes, lePedido as lePedidoDeAcesso, entregaAcesso, nomeDaPessoa, painelDoAcesso, aprova, recusa,
   liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto,
 } from './acesso.js';
 import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado } from './rosto.js';
-import { sorteiaDesafio, desafioValido, conferePedido, MOTIVOS as MOTIVOS_DA_PROVA } from './acesso-prova.js';
+import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
@@ -498,6 +498,7 @@ const worker = {
       if (path === '/api/acesso/pedir' && method === 'POST') return await handleAcessoPedir(request, env);
       if (path === '/api/acesso/painel' && method === 'GET') return await handleAcessoPainel(request, env, url);
       if (path === '/api/acesso/decidir' && method === 'POST') return await handleAcessoDecidir(request, env);
+      if (path === '/api/acesso/conferir' && method === 'POST') return await handleAcessoConferir(request, env);
       if (path === '/api/acesso/liberar' && method === 'POST') return await handleAcessoLiberar(request, env);
       if (path === '/api/acesso/cancelar' && method === 'POST') return await handleAcessoCancelar(request, env);
       if (path === '/api/acesso/lista' && method === 'POST') return await handleAcessoLista(request, env);
@@ -4963,7 +4964,9 @@ async function respondeCadeado(request, env, event, url, nonce) {
    * @param {string[]} [cookies]
    */
   const responde = (estado, extra = {}, cookies = []) => {
-    const res = new Response(paginaDoCadeadoHTML({ ...base, estado, ...extra }), { status: 200, headers: adminHtmlSecurityHeaders(nonce) });
+    // Só a tela que pede acesso abre a câmera (a confirmação do rosto, ao vivo).
+    const camera = estado === 'pedir' || estado === 'recusado';
+    const res = new Response(paginaDoCadeadoHTML({ ...base, estado, ...extra }), { status: 200, headers: adminHtmlSecurityHeaders(nonce, { camera }) });
     for (const c of cookies) res.headers.append('Set-Cookie', c);
     return res;
   };
@@ -5000,42 +5003,13 @@ async function respondeCadeado(request, env, event, url, nonce) {
 }
 
 /**
- * A confirmação do rosto de um pedido (src/acesso-prova.js), ou "não
- * conferido" quando não dá: sem as chaves da AWS, ou no teto do dia do site
- * inteiro (ACESSO_CONFERENCIAS_DIA, o custo). Nunca lança.
- * @param {Env} env
- * @param {Evento} event
- * @param {string[]} quadros base64 já conferidos
- * @param {string} desafio
- * @returns {Promise<import('./acesso-prova.js').Conferencia>}
- */
-async function confereOPedido(env, event, quadros, desafio) {
-  const cred = credAws(env);
-  if (!cred) return { prova: 'nao-conferido', motivo: 'sem-aws' };
-  if (!await checkRateLimit(env, 'site', 'acesso-conferencia', ACESSO_CONFERENCIAS_DIA, 86400)) return { prova: 'nao-conferido', motivo: 'teto' };
-  const slug = String(event.slug);
-  const pai = typeof event.albumPai === 'string' ? event.albumPai : '';
-  const eventos = await getEvents(env);
-  const paiComBusca = !!pai && eventos.some(e => e.slug === pai && e.buscaRosto === true);
-  let paiTemSair = true;
-  if (paiComBusca) try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
-  try {
-    return await conferePedido(cred, { slug, buscaNaFesta: event.buscaRosto === true, pai: paiComBusca ? String(pai) : '', paiTemSair }, quadros, desafio);
-  } catch (e) {
-    noteDegraded('acesso: a confirmação do rosto falhou', slug, e);
-    return { prova: 'nao-conferido', motivo: 'erro' };
-  }
-}
-
-/**
  * POST /api/acesso/pedir { slug, nome, recado, quadros: [3 JPEG base64],
- * desafio, aceite, insistir?, form_token, turnstileToken } — o pedido com a
- * confirmação do rosto. A ordem: isca, desafio e token do formulário (o
- * desafio vai no escopo do token: não dá para trocar), limite por IP
- * (generoso: a turma pode pedir toda junta do Wi-Fi da escola), Turnstile,
- * validação, teto de pendentes, a confirmação do rosto na AWS e a gravação.
- * A confirmação que não passa devolve 422 com o motivo, e nada é gravado; a
- * pessoa faz de novo, ou manda com `insistir` (o pedido chega marcado).
+ * desafio, aceite, form_token, turnstileToken } — o pedido com a confirmação
+ * do rosto (os três quadros da câmera ao vivo). A ordem: isca, desafio e token
+ * do formulário (o desafio vai no escopo do token: não dá para trocar), limite
+ * por IP (generoso: a turma pode pedir toda junta do Wi-Fi da escola),
+ * Turnstile, validação, teto de pendentes e a gravação. Nenhuma chamada à
+ * AWS aqui: a conferência é de quem aprova, quando ele pede (/api/acesso/conferir).
  * @param {Request} request
  * @param {Env} env
  */
@@ -5059,20 +5033,16 @@ export async function handleAcessoPedir(request, env) {
   if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança falhou. Tente de novo.', 403);
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event || !exigeAprovacao(event)) return jsonErr('Não encontrado.', 404);
-  if (body.aceite !== true) return jsonErr('Marque a autorização da selfie.', 400);
+  if (body.aceite !== true) return jsonErr('Marque a autorização das fotos.', 400);
   const nome = nomeLimpo(body.nome);
   if (!nome) return jsonErr('Escreva o seu nome completo.', 400);
   const quadros = quadrosDoPedido(body.quadros);
   if (!quadros) return jsonErr('As fotos do rosto não chegaram direito. Faça a confirmação de novo.', 400);
   if (!env.CONSENT_DB || !env.FOTOS_R2) return jsonErr('O pedido de acesso está fora do ar agora. Tente mais tarde.', 503);
   if (await contaPendentes(env.CONSENT_DB, slug) >= ACESSO_PENDENTES_MAX) return jsonErr('Há pedidos demais esperando agora. Tente de novo mais tarde.', 503);
-  const conferencia = await confereOPedido(env, event, quadros.map(q => q.b64), desafio);
-  if (conferencia.prova === 'falhou' && body.insistir !== true) {
-    return new Response(JSON.stringify({ error: MOTIVOS_DA_PROVA[conferencia.motivo], prova: 'falhou' }), { status: 422, headers: dataSecurityHeaders('application/json; charset=utf-8') });
-  }
   const id = await pedeAcesso(env, {
     slug, nome, recado: recadoLimpo(body.recado), aparelho: descreveAparelho(request.headers.get('User-Agent')),
-    quadros: quadros.map(q => q.bytes), desafio, conferencia: JSON.stringify(conferencia),
+    quadros: quadros.map(q => q.bytes), desafio,
   });
   const res = jsonSemCache({ ok: true });
   res.headers.append('Set-Cookie', await cookieDoPedido(secret, slug, id));
@@ -5092,7 +5062,7 @@ export async function handleAcessoPainel(request, env, url) {
 }
 
 /**
- * GET /api/acesso/selfie/<slug>/<id> — a selfie de um pedido PENDENTE, só para
+ * GET /api/acesso/selfie/<slug>/<id>[?q=2|3] — um quadro de um pedido PENDENTE, só para
  * o dono e a editora. Sem cache em lugar nenhum.
  * @param {Request} request
  * @param {Env} env
@@ -5113,7 +5083,7 @@ export async function handleAcessoSelfie(request, env, slug, id) {
 
 /**
  * POST /api/acesso/decidir { slug, id, decisao: 'aprovar' | 'recusar' }.
- * Decidir apaga a selfie na hora.
+ * Decidir apaga os três quadros na hora.
  * @param {Request} request
  * @param {Env} env
  */
@@ -5128,6 +5098,44 @@ export async function handleAcessoDecidir(request, env) {
       : null;
   if (!r) return jsonErr('Decisão inválida.', 400);
   return r.ok ? jsonSemCache({ ok: true }) : jsonErr(r.erro, r.status);
+}
+
+/**
+ * POST /api/acesso/conferir { slug, id } — "Procurar nas fotos da festa": o
+ * quadro de frente do pedido vai à Rekognition (uma busca na coleção da festa
+ * e, se o álbum pai tem a busca, a saída lá), só quando o dono ou a editora
+ * pedem. Nada fica na AWS. O resultado fica gravado no pedido; pedir de novo
+ * só chama a AWS quando a resposta não foi firme (podeConferirDeNovo). Limite
+ * por IP e teto diário do site inteiro (ACESSO_CONFERENCIAS_DIA): o custo.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoConferir(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const a = await autorizaNoAcesso(request, env, body.slug);
+  if (a instanceof Response) return a;
+  if (!idValido(body.id)) return jsonErr('Pedido inválido.', 400);
+  const slug = String(a.event.slug);
+  const pedido = await lePedidoDeAcesso(/** @type {D1Database} */ (env.CONSENT_DB), slug, body.id);
+  if (!pedido || pedido.status !== 'pendente') return jsonErr('Pedido não encontrado.', 404);
+  const antes = leConferencia(pedido.conferencia);
+  if (!podeConferirDeNovo(antes)) return jsonSemCache({ conferencia: antes });
+  if (a.event.buscaRosto !== true) return jsonErr('A busca pelo rosto está desligada neste projeto. Ligue no painel para procurar nas fotos.', 409);
+  const cred = credAws(env);
+  if (!cred) return jsonErr('A busca pelo rosto não está configurada neste site.', 503);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (!await checkRateLimit(env, ip, 'acesso-conferir', 120, 3600)) return jsonErr('Muitas conferências seguidas. Espere um pouco.', 429);
+  if (!await checkRateLimit(env, 'site', 'acesso-conferencia', ACESSO_CONFERENCIAS_DIA, 86400)) return jsonErr('O limite de conferências de hoje acabou. Amanhã volta.', 429);
+  const frente = await quadroDeFrente(env, slug, pedido.id);
+  if (!frente) return jsonErr('A foto deste pedido não está mais aqui.', 404);
+  const pai = typeof a.event.albumPai === 'string' ? a.event.albumPai : '';
+  const paiComBusca = !!pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true);
+  let paiTemSair = true;
+  if (paiComBusca) try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
+  const conferencia = await conferePresenca(cred, { slug, pai: paiComBusca ? pai : '', paiTemSair }, frente);
+  await gravaConferencia(/** @type {D1Database} */ (env.CONSENT_DB), slug, pedido.id, conferencia);
+  return jsonSemCache({ conferencia });
 }
 
 /**

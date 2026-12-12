@@ -383,15 +383,29 @@ dele: o endereço `entrenos2026.com/<slug>`, o visual, o "Voltar ao álbum".
    álbuns públicos, fica desligado aqui; sem a visita, o índice mostra os
    capítulos sem capa.
 7. **Avisar a turma:** "entra em entrenos2026.com/<slug>, pede acesso com uma
-   selfie, e a gente aprova".
+   confirmação do rosto pela câmera, e a gente aprova".
 
 ### Como a turma entra
 
-Quem abre o evento sem acesso vê a tela do pedido: o nome completo, "Quem é
-você?" (opcional para formando; "namorada do Fulano" para os outros) e a
-**selfie de confirmação** (câmera da frente, ou um arquivo), com a caixa de
-autorização. A selfie é reduzida no aparelho. Depois de enviar, a tela diz
-"Pedido enviado"; aprovado, o próximo acesso daquele aparelho troca o pedido
+Quem abre o evento sem acesso vê a tela do pedido, **uma coisa de cada vez**
+(etapas com barra de progresso e o voltar do celular funcionando): o nome
+completo; "Você é da turma?" ("Sou da turma", um toque, ou "Vim com alguém",
+com o "namorada do Fulano"); a **confirmação do rosto**; e, por fim, conferir
+(uma polaroide com a foto de frente e o nome escrito à mão) e enviar, com a
+caixa de autorização.
+
+A confirmação do rosto é como a do app do banco: a câmera da frente abre **na
+própria página** (não há campo de arquivo: nada de foto da galeria) e pede
+três quadros, um por passo, cada um depois de uns 2 s de contagem: **de
+frente** e **dois desafios** (virar o rosto, sorrir, abrir a boca) que o
+servidor sorteia e prende ao token do formulário (`acesso:<slug>:<desafio>`;
+trocar o desafio é recusado). Uma foto ou um vídeo pronto não sabem qual
+desafio vai cair. A câmera desliga sozinha no último quadro ou ao sair da
+etapa. Só esta tela libera a câmera (`Permissions-Policy: camera=(self)`); o
+resto do site segue com `camera=()`. Os quadros são reduzidos no aparelho
+(480 × 640 JPEG). **Enviar não chama a AWS.**
+
+Depois de enviar, a tela diz "Pedido enviado"; aprovado, o próximo acesso daquele aparelho troca o pedido
 pelo acesso e a página mostra "Você entrou como Fulano". **Só o aparelho que
 pediu entra**: em outro celular, a pessoa pede de novo.
 
@@ -401,11 +415,22 @@ Em `entrenos2026.com/acesso` (a Mag entra com a senha da editora, em
 `/entrar`; o dono, pelo painel → card do projeto → "Pedidos de acesso", ou na
 faixa do dono da galeria). Uma página para o celular, que se atualiza sozinha:
 
-- **Pedidos:** a selfie, o nome digitado, "na lista: <nome>" ou "fora da
-  lista", o recado e os sinais: "este nome já tem 1 aparelho aprovado" (pode
+- **Pedidos:** os três quadros, cada um com o que foi pedido ("De frente",
+  "Pedimos: sorrir"...), que é a prova de vida, de graça; o nome digitado,
+  "na lista: <nome>" ou "fora da lista", o recado e os sinais: "este nome já tem 1 aparelho aprovado" (pode
   ser um pai com o celular dele) e, no limite, a aprovação bloqueada até
   alguém liberar um aparelho. **Aprovar** e **Recusar** com um toque. Decidir
-  apaga a selfie; um pedido parado há 7 dias é recusado pelo cron.
+  apaga os três quadros; um pedido parado há 7 dias é recusado pelo cron.
+- **Procurar nas fotos da festa** (com a busca pelo rosto ligada no projeto):
+  só quando quem aprova toca, a foto de frente vai à Rekognition, uma busca
+  na coleção da festa (mais a saída no álbum pai), e o cartão mostra "Aparece
+  em N fotos da festa", "Nenhuma foto da festa com este rosto", "Saiu da
+  busca pelo rosto" (sem contar nada) ou "As fotos da festa ainda não
+  entraram na busca". ~US$ 0,001 a 0,002 por toque; o resultado fica gravado
+  e não se paga de novo (só "nenhuma" e "ainda não entraram" deixam procurar
+  de novo, porque chegam fotos); 120 por hora por IP e 300 por dia no site
+  inteiro (`ACESSO_CONFERENCIAS_DIA`). Nada é indexado (nunca `IndexFaces`).
+  Usa só a permissão `SearchFacesByImage` que o Worker já tem.
 - **Quem já entrou:** cada pessoa com os aparelhos, **Liberar aparelho**
   (celular novo) e **Cancelar acesso**. O cancelamento vale em até 1 minuto.
 - **Lista de formandos:** colar, editar, e ver quem da lista ainda não pediu.
@@ -438,8 +463,11 @@ a moderação automática está desligada em produção.
   (`acessoGeracao`, que o "Fechar todos" sobe). Cancelados numa lista curta
   no KV (`acesso-cancelados:<slug>`, gravada só quando alguém cancela).
 - D1: `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`
-  (`migrations/0007_acesso.sql`). A selfie no R2 (`acesso/<slug>/<id>.jpg`),
-  privada; nunca vai à Amazon.
+  (`migrations/0007_acesso.sql`; o pedido guarda o `desafio` e a
+  `conferencia`, só o resultado). Os três quadros no R2
+  (`acesso/<slug>/<id>.jpg`, `<id>-2.jpg`, `<id>-3.jpg`), privados; à Amazon
+  só a foto de frente, só quando quem aprova pede (`POST /api/acesso/conferir`,
+  `src/acesso-prova.js`).
 - O cartão com cadeado **não leva `ix-card` nem `data-cap`**: o indexador da
   busca pelo rosto segue esses links com um token que passa em qualquer
   portão, e as fotos da festa iriam para o índice do álbum oficial.

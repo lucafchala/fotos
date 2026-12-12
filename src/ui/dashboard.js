@@ -1314,7 +1314,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
               <option value="family">Familiar</option>
               <option value="aprovacao">Só aprovados</option>
             </select>
-            <div class="field-hint" style="margin-top:.5rem">Define o que o portão pede antes de liberar o Drive. <strong>Público</strong>: só o aceite dos Termos. <strong>Privado/Familiar</strong>: também uma caixa em que o visitante reconhece o uso combinado (pessoal; particular e doméstico) e, quando a verificação de segurança não carrega, o nome. É um registro de consentimento, não uma senha: quem tiver o link do Drive abre. <strong>Só aprovados</strong>: um evento dentro de um álbum que só abre para quem pediu acesso com uma selfie e foi aprovado por você ou pela editora.</div>
+            <div class="field-hint" style="margin-top:.5rem">Define o que o portão pede antes de liberar o Drive. <strong>Público</strong>: só o aceite dos Termos. <strong>Privado/Familiar</strong>: também uma caixa em que o visitante reconhece o uso combinado (pessoal; particular e doméstico) e, quando a verificação de segurança não carrega, o nome. É um registro de consentimento, não uma senha: quem tiver o link do Drive abre. <strong>Só aprovados</strong>: um evento dentro de um álbum que só abre para quem pediu acesso com a confirmação do rosto pela câmera e foi aprovado por você ou pela editora.</div>
           </div>
           <div id="aprov-campos" class="bf-grupo" hidden>
             <div class="field">
@@ -1338,7 +1338,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 </label>
               </div>
             </div>
-            <div class="field-hint">Quem pede acesso digita o nome e tira uma selfie; você ou a editora aprovam vendo a selfie, que é apagada na hora da decisão. A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista". A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a></div>
+            <div class="field-hint">Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, dá para tocar em "Procurar nas fotos da festa" e ver se o rosto aparece nas fotos (uma busca na AWS por toque, só quando você pede). A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista". A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a></div>
           </div>
           <div class="field">
             <div class="toggle-row">
