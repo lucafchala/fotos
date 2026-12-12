@@ -34,6 +34,10 @@ export const AQUECE_TETO_CHAMADAS = 600;
  */
 export function precisaAquecer(evento, estado, agora) {
   if (!evento || !evento.galeriaCapitulos || !evento.driveUrl) return null;
+  // O evento só para aprovados (v6.3.0) é fechado para sempre — não "vai ser
+  // lançado". Sem isto, ele ganharia o ciclo de 3 h de releitura do Drive para
+  // o resto da vida.
+  if (evento.accessType === 'aprovacao') return null;
   const t = typeof evento.lancarEm === 'string' && evento.lancarEm ? Date.parse(evento.lancarEm) : NaN;
   if (Number.isFinite(t) && t > agora && t - agora <= AQUECE_ANTES_MS && (!estado || estado.lancar !== evento.lancarEm)) return 'lancamento';
   // O ciclo de 3 h é só para o álbum ainda fechado ao público (o que vai ser

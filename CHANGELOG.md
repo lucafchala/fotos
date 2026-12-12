@@ -21,6 +21,58 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.3.0] — ainda não publicada
+
+**O dono precisa:** fazer o `wrangler d1 export` antes do merge (a migração
+`0007_acesso.sql` cria as tabelas novas, e o deploy a aplica); depois, criar o
+projeto da festa no painel (passo a passo em `docs/ALBUM.md`, "Evento só para a
+turma"), pôr o slug dele em `ROSTO_SLUGS` para a busca pelo rosto, colar a
+lista dos formandos na página dos pedidos e, com as fotos no lugar, abrir cada
+capítulo da festa uma vez (é o que grava as capas). A lista **nunca** vai para
+o repositório.
+
+- **Evento só para a turma (a festa de formatura).** Um tipo de acesso novo
+  no painel, **"Só aprovados"**: o projeto vira um evento do álbum, com o
+  endereço do álbum (`entrenos2026.com/<evento>`) e um cartão com cadeado na
+  linha do tempo ("Só para a turma", sem foto). Quem abre sem acesso vê a tela
+  do pedido, **uma coisa de cada vez**, com animações: o nome; "Você é da
+  turma?"; a **confirmação do rosto pela câmera**, como a do app do banco
+  (a câmera abre na página, sem foto da galeria, e pede três quadros: de
+  frente e dois desafios sorteados pelo servidor, como virar o rosto, sorrir
+  ou abrir a boca); e conferir e enviar, com a foto de frente numa polaroide.
+  O dono ou a editora (a Mag) aprovam vendo os três quadros, cada um com o que
+  foi pedido, em `entrenos2026.com/acesso`, uma página feita para o celular.
+  Se quiserem, tocam em **"Procurar nas fotos da festa"** e o cartão diz em
+  quantas fotos da festa o rosto aparece, ou "nenhuma foto": só então a foto
+  de frente vai à Amazon (uma busca, sem guardar, com teto diário). Os quadros
+  são apagados na hora da decisão (ou em 7 dias sem decisão). A lista dos formandos, colada ali, só marca cada pedido como "na
+  lista" ou "fora da lista" (sem acento, sem o nome do meio). O acesso fica
+  preso ao aparelho que pediu, com limite de aparelhos por nome (2), e quem
+  aprova pode liberar um aparelho, cancelar uma pessoa ou **fechar para todos**.
+  O evento nunca é público: fora da home, dos buscadores, do sitemap e do
+  portfólio, sem link do Drive, sem envio pela turma, sem aviso de foto nova;
+  a pasta do Drive dele fica fora da pasta do álbum (o painel recusa salvar se
+  não ficar). Busca pelo rosto e busca nas fotos só lá dentro, com índice
+  próprio; quem saiu da busca do álbum também fica fora da do evento, e sair
+  num sai dos dois. No máximo um e-mail por dia ao dono com os pedidos que
+  esperam, sem nome de ninguém. Termos (seção 3) e Privacidade (seção 3.4)
+  dizem o que isso protege e o que não protege (print e foto repassada).
+  Pedido do dono e da Mag, 10/12.
+
+### Por dentro
+
+- `src/acesso.js` (pedidos, aprovação, cookies, cancelados, poda) e
+  `src/ui/acesso.js` (a tela do cadeado e a página de quem aprova); tabelas
+  em `migrations/0007_acesso.sql`; `src/acesso-prova.js` (o desafio sorteado
+  e a busca nas fotos da festa, sob demanda, em `POST /api/acesso/conferir`).
+- A câmera fica liberada só na tela do pedido (`Permissions-Policy:
+  camera=(self)`); o resto do site continua com `camera=()`.
+- O aceite do pedido vai para o registro de consentimento
+  (`drive_target = 'acesso'`) sem IP nem dado da conexão: a prova de que a
+  pessoa autorizou, inclusive a busca do rosto nas fotos da festa.
+- O teste do fuso do lançamento (`tests/fuso-lancamento.test.js`) congela o
+  relógio: vencia sozinho depois da data do lançamento.
+
 ## [6.2.0] — ainda não publicada
 
 - **Links diretos para cada função do álbum.** Um link para mandar à turma

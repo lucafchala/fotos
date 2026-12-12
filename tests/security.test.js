@@ -254,6 +254,15 @@ describe('cabeçalhos de segurança', () => {
     expect(h['Permissions-Policy']).toMatch(/geolocation=\(\)/);
   });
 
+  it('a câmera só onde a página pede (a tela do pedido de acesso), e só para a própria origem', () => {
+    const com = htmlSecurityHeaders(generateNonce(), { camera: true })['Permissions-Policy'];
+    expect(com).toContain('camera=(self)');
+    expect(com).not.toContain('camera=()');
+    expect(com).toContain('microphone=()');
+    expect(adminHtmlSecurityHeaders(generateNonce())['Permissions-Policy']).toContain('camera=()');
+    expect(htmlSecurityHeaders(generateNonce())['Permissions-Policy']).toContain('camera=()');
+  });
+
   it('console limpo com o Turnstile (v3.9.3): sem web-share, PiP para o widget e data: no connect-src', () => {
     const h = htmlSecurityHeaders(generateNonce());
     expect(h['Permissions-Policy']).not.toMatch(/web-share/);

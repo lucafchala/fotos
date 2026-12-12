@@ -10,7 +10,7 @@ e sem etapa de build.
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (ainda fechado: mostra "em breve" até o
   lançamento).
-- Versão atual: **6.2.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.3.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -135,6 +135,13 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   `entrenos2026.com/#enviar` (e `#enviar/<evento>`, direto no evento),
   `#rosto`, `#busca=<palavra>`, `#avisar`, `#apoiar` (6.2.0). Lista completa:
   [docs/ALBUM.md](./docs/ALBUM.md), "Links diretos para cada função".
+- **Evento só para a turma.** Um evento do álbum (a festa de formatura) que
+  aparece na linha do tempo com um cadeado e só abre para quem pediu acesso
+  com o nome e a confirmação do rosto pela câmera e foi aprovado pelo dono
+  ou pela editora, em
+  `entrenos2026.com/acesso`. A lista dos formandos só marca "na lista" ou
+  "fora da lista"; busca pelo rosto própria; "fechar todos" de emergência
+  (6.3.0). Guia: [docs/ALBUM.md](./docs/ALBUM.md), "Evento só para a turma".
 - **Créditos por pasta.** Cada subpasta tem o seu fotógrafo; o filtro de
   fotógrafos segue a ordem das linhas dos créditos (5.2.1).
 - **Lançamento.** Até o dono lançar (agora ou com dia e hora marcados), nada do
@@ -387,7 +394,7 @@ npm run build:icons
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.2. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.3. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint, como verificar. |

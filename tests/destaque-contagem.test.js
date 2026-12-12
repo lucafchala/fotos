@@ -39,6 +39,17 @@ describe('quem está em contagem', () => {
     }
   });
 
+  it('o evento só para aprovados nunca é o destaque, nem em contagem (mostraria título e capa a todos)', async () => {
+    // A festa mora no domínio do álbum (origemDoAlbum dá o entrenos): passaria pela contagem.
+    const festa = { ...ALBUM, id: '9', slug: 'festa-de-formatura', accessType: 'aprovacao', albumPai: 'entrenos2026' };
+    // Lida a lista de projetos, a festa passa a "morar" no domínio do álbum.
+    const { getEvents } = await import('../src/utils.js');
+    await getEvents({ FOTOS: kv([ALBUM, festa]) });
+    expect(emContagem(festa, AGORA)).toBe(LANCA);
+    expect(albumEmDestaque([festa], AGORA)).toBeNull();
+    expect(albumEmDestaque([{ ...festa, comingSoon: false, visible: true }], AGORA)).toBeNull();
+  });
+
   it('já lançado não está em contagem (vale o destaque normal)', () => {
     const lancado = { ...ALBUM, comingSoon: false, visible: true };
     expect(emContagem(lancado, AGORA)).toBe('');

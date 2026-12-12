@@ -808,7 +808,7 @@ no próprio registro, e nada regrava o que não é seu. Detalhes que valem saber
 
 ### Tabela D1 `image_use_consent`
 
-Banco `CONSENT_DB` (D1/SQLite). Uma linha **append-only** por acesso ao Drive (aceite dos Termos / autorização de uso de imagem):
+Banco `CONSENT_DB` (D1/SQLite). Uma linha **append-only** por aceite: o acesso ao Drive (aceite dos Termos / autorização de uso de imagem) e, com `drive_target` próprio, o envio de fotos (`envio`), a busca pelo rosto (`rosto`, `rostosair`) e o pedido de acesso a um evento só para a turma (`acesso`, gravado **sem** IP, localização, User-Agent nem origem: a Privacidade promete que o pedido não guarda IP):
 
 ```
 id, created_at, event_slug, event_title, drive_target, access_type, terms_version,
@@ -895,6 +895,24 @@ compatibilidade sem comprar segurança.
 | POST | `/api/csp-report` | `handleCspReport` | Coletor das violações da CSP aplicada (a estrita, #126). Serve a dois fins: ver em produção o que nenhum roteiro de navegador alcança (um script novo que escapou do nonce; a extensão de navegador de um visitante é ruído conhecido), e detectar tentativa de XSS — um relatório apontando para script que ninguém colocou ali chega antes de qualquer reclamação. **Não escreve em KV** (mesma razão do `/api/perf`): vai para log estruturado. Amostrado a 20% e limitado a 8 KB no servidor, porque quem chama este endpoint não somos nós |
 | POST | `/api/suporte` | `handleSupportRequest` | Envia e-mail do formulário de suporte (rate-limit: 20/h por IP — `FORM_LIMIT_PER_HOUR`) |
 | GET | `/api/healthz` | `handleHealthz` | `{contrato, ok, kv, events, d1, …}` (+ `kvLatencyMs`, `cron`, `config`, `versaoSite`, `versao`, …; 2 leituras de KV) — usado pelo CI e pelo dashboard de status; contrato em `docs/healthz-contrato.json` |
+
+### Evento só para a turma (v6.3.0)
+
+Guia em [`docs/ALBUM.md`](./ALBUM.md), "Evento só para a turma"; código em `src/acesso.js`, `src/acesso-prova.js` e `src/ui/acesso.js`. Todo POST passa pelo portão de CSRF acima. "Quem aprova" é o dono (sessão do painel) ou a editora do álbum pai (`autorizaNoAcesso`); sem isso, 401/404, e o D1 desligado dá 503.
+
+| Método | Path | Quem | O que faz |
+| --- | --- | --- | --- |
+| GET | `/<slug>` no domínio do álbum (no site principal, `/galeria/<slug>` leva até lá) | qualquer um | Sem o cookie de acesso, a tela do cadeado (`respondeCadeado`): o pedido em etapas, "aguardando", "recusado" ou "fora do ar"; `no-store`, `noindex`, e só ela com `Permissions-Policy: camera=(self)`. Com o cookie, a galeria. O aparelho aprovado que volta com o cookie do pedido recebe o de acesso (303), de novo se a primeira resposta se perdeu |
+| POST | `/api/acesso/pedir` | qualquer um | `{slug, nome, recado, quadros: [3 JPEG base64], desafio, aceite, form_token, turnstileToken, company_website}`. Isca, desafio no escopo do token do formulário (`acesso:<slug>:<desafio>`), 300/h por IP, Turnstile, aceite, nome, três quadros JPEG de até 400 KB, teto de 500 pendentes por projeto. Grava os quadros no R2 e o pedido no D1, o aceite em `image_use_consent` (`drive_target = 'acesso'`, **sem IP nem dado da conexão**) e o cookie `pedido_<slug>`. **Não chama a AWS** |
+| GET | `/acesso` (domínio do álbum) e `/acesso/<slug>` | quem aprova | A página dos pedidos (sem login, leva a `/entrar`). Os dados vêm de `/api/acesso/painel` |
+| GET | `/api/acesso/painel?slug=` | quem aprova | `{limite, busca, pendentes (até 500, com conferencia, desafio e podeProcurar), pessoas, lista, naoPediram}`; `no-store` |
+| GET | `/api/acesso/selfie/<slug>/<id>[?q=2\|3]` | quem aprova | Um quadro de um pedido pendente (1 sem `q`). `no-store, private`, CORP `same-origin` |
+| POST | `/api/acesso/decidir` | quem aprova | `{slug, id, decisao: 'aprovar'\|'recusar'}`. Apaga os três quadros. 409 se o pedido já foi decidido (inclusive pelo outro, ao mesmo tempo) ou se o nome está no limite de aparelhos |
+| POST | `/api/acesso/conferir` | quem aprova | `{slug, id}` — "Procurar nas fotos da festa": o quadro de frente vai à Rekognition (uma `SearchFacesByImage` na coleção da festa e a saída no álbum pai; nunca `IndexFaces`) e o resultado fica no pedido. Resposta firme gravada não paga de novo. 409 com a busca pelo rosto desligada no projeto, 503 sem as chaves da AWS, 429 acima de 120/h por IP ou 300/dia no site |
+| POST | `/api/acesso/liberar` | quem aprova | `{slug, aparelho}`: o aparelho perde o acesso e sai do limite da pessoa |
+| POST | `/api/acesso/cancelar` | quem aprova | `{slug, pessoa}`: a pessoa perde o acesso em todos os aparelhos (em até 30 s) |
+| POST | `/api/acesso/lista` | quem aprova | `{slug, texto}`: a lista de formandos, colada como vier (`normalizaLista`) |
+| POST | `/api/acesso/fechar-todos` | quem aprova | `{slug}`: sobe `acessoGeracao` e cancela todo mundo no D1 |
 
 ### Autenticadas (cookie `__Host-session` válido)
 

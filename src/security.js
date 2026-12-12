@@ -153,11 +153,16 @@ export function contentSecurityPolicy(nonce, { driveFrame = false } = {}) {
 // cada relatório e cada mensagem de console.
 /**
  * @param {string} nonce
- * @param {{ driveFrame?: boolean }} [opcoes]
+ * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes] `camera`: a
+ *   tela do pedido de acesso (6.3.0, src/ui/acesso.js) abre a câmera ao vivo
+ *   na própria página; só ela ganha `camera=(self)`, e só para a própria
+ *   origem. Todo o resto do site continua com `camera=()`.
  */
 export function htmlSecurityHeaders(nonce, opcoes) {
+  const base = baseHeaders();
+  if (opcoes && opcoes.camera) base['Permissions-Policy'] = PERMISSIONS_POLICY.replace('camera=()', 'camera=(self)');
   return {
-    ...baseHeaders(),
+    ...base,
     'Content-Type': 'text/html; charset=utf-8',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Cross-Origin-Opener-Policy': 'same-origin',
@@ -174,7 +179,7 @@ export function htmlSecurityHeaders(nonce, opcoes) {
 // nenhum referrer vazando URL de painel para terceiros.
 /**
  * @param {string} nonce
- * @param {{ driveFrame?: boolean }} [opcoes]
+ * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
  */
 export function adminHtmlSecurityHeaders(nonce, opcoes) {
   return {

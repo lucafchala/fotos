@@ -475,6 +475,7 @@ para o topo (a folha guardava a rolagem anterior).
 | `f-ordem` | `galeriaOrdem` | um nome de subpasta do Drive por linha (até 60); as citadas vêm primeiro, o resto na ordem de sempre; casa sem maiúscula/acento. Com capítulos ligados ordena os capítulos (`comOrdemDoDono`, em `alvoDaGaleria` e `capitulosOuNulo`; o slug não muda); desligado ordena as seções da página única (`comOrdemDasSecoes`, em `listaPasta`; a raiz fica primeiro, e a linha "Imprensa" leva também "Imprensa/Dia 1") |
 | `f-youtube-mais` | `youtubeMais` | uma linha por vídeo **ou playlist**; até 5, sem repetir; `vertical` no fim da linha ou link de Shorts marca vertical (`youtubeMaisFrom`). Playlist = link `/playlist?list=` ou `/embed/videoseries?list=` (gravada como `{ id, vertical:false, lista:true }`; `watch?v=X&list=Y` continua sendo o vídeo X). A página mostra só o link "Ver playlist no YouTube" (sem player nem miniatura) |
 | `f-drive-videos` | `driveUrlVideos` | `toHttps`; o selo "Vídeos" da galeria aparece com esta pasta ou com `f-youtube` preenchidos, e nunca em projeto "Em breve" |
+| `f-access` = **Só aprovados** + `f-album-pai`, `f-aparelhos`, `f-cartao-album` | `accessType: 'aprovacao'`, `albumPai`, `aparelhosPorPessoa`, `cartaoNoAlbum` | Evento só para a turma (6.3.0, `docs/ALBUM.md`). Os três campos só aparecem com "Só aprovados" escolhido (`mostraAprovacao`). `albumPai` tem de ser o slug de um álbum de `DOMINIOS_DE_ALBUM`, diferente do próprio; a pasta do Drive não pode ser a do álbum nem um evento dele (`erroDoEventoSoParaAprovados`, `pastaDentroDoAlbum`: 400). `aparelhosPorPessoa` 1 a 5 (padrão 2). O slug não muda depois de criado (400), e "Só aprovados" não entra no "Aplicar acesso em massa" (400). `acessoGeracao` não vem do formulário: só o "Fechar todos" a sobe. O card ganha o selo "Só aprovados" |
 | `f-access` | `accessType` | `public`, `private` ou `family` |
 | `f-visible` | `visible` | `!== false` |
 | `f-comingsoon` | `comingSoon` | `=== true` |
@@ -956,7 +957,7 @@ Nenhum endpoint mudou no redesenho; a v2.0 acrescentou o da série por dia
 | Ocultar/Mostrar (`toggleVisible`) | `PUT /api/events/<id>` | `{ visible }` — só o que muda, como o Destacar (mandar o evento inteiro desfazia o que outro aparelho tivesse editado) | o evento salvo, inteiro |
 | Excluir (`deleteEvent`) | `DELETE /api/events/<id>` | — | `{ deleted: true }`; apaga também os contadores do slug |
 | Aplicar categoria em massa | `POST /api/events/bulk-category` | `{ ids, category }` | `{ updated, category }` |
-| Aplicar acesso em massa | `POST /api/events/bulk-access` | `{ ids, accessType }` | `{ updated, accessType }` |
+| Aplicar acesso em massa | `POST /api/events/bulk-access` | `{ ids, accessType }` | `{ updated, accessType }`; "Só aprovados" é recusado (400): ele precisa do álbum pai |
 | Criar categoria | `POST /api/categories` | `{ name }` | 201 `{ categories }`; 409 (repetida, ou 30 no máximo) |
 | Excluir categoria | `POST /api/categories/delete` | `{ name }` | `{ categories, cleared }` |
 | Salvar selo de agenda | `PUT /api/settings/agenda` | `{ texto }` | `{ texto }` já limpo |

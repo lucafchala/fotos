@@ -1129,6 +1129,79 @@ Pedido do dono: "quero a galeria indexada em tudo". O "Fora dos buscadores"
 - O crédito assinado só vale dentro de pasta de envio e nunca com o nome de um
   crédito do álbum (o aviso ao autor de um pedido de remoção vai pelo NOME).
 
+### 5.29. Evento só para a turma: o primeiro acesso restrito de verdade (v6.3.0)
+
+Guia em `docs/ALBUM.md`, "Evento só para a turma". Diferente do §5.18, aqui o
+acesso é barreira: quem não foi aprovado não vê foto nenhuma.
+
+- **A regra única decide** (§5.21). `albumAbertoAoPublico()` dá false para
+  `accessType: 'aprovacao'` e isso fecha sozinho tudo que já respeitava o
+  álbum fechado; quem entra é decidido em `podeVerGaleria()`, num ramo só
+  (editora ou `temAcesso`). Rota nova que lê o evento passa por ela, nunca
+  por um `if` próprio.
+- **O cartão com cadeado não leva `ix-card` nem `data-cap`** (`cartaoFechadoHTML`,
+  `src/ui/album.js`). O indexador da busca pelo rosto segue esses links com um
+  token que passa em qualquer portão (`indexadorAutorizado`), e as fotos da
+  festa iriam para o índice do álbum **oficial**. Também sem `ix-sub` (o
+  script das "N novas" o procura). `tests/acesso.test.js` prende com o
+  `capitulosDoIndice` do próprio indexador.
+- **A pasta do Drive da festa fica FORA da pasta do álbum**: a do álbum é
+  aberta por link. `pastaDentroDoAlbum` recusa a que é evento (1º nível) do
+  álbum; mais fundo o painel não consegue conferir, e o aviso está escrito.
+- **O pedido não chama a AWS; quem aprova chama, se quiser.** Os três quadros
+  da câmera ao vivo são apagados na decisão (`aprova`/`recusa`) ou em 7 dias
+  (`podaPedidos`). "Procurar nas fotos da festa" (`handleAcessoConferir`,
+  `src/acesso-prova.js`) manda só a foto de frente, uma busca por pedido
+  enquanto a resposta é firme, com teto diário (`ACESSO_CONFERENCIAS_DIA`):
+  pedido do dono, "não podemos gastar muita grana". Nunca `IndexFaces` com
+  esses quadros. Testes: nenhum pedido chega a `amazonaws`, e a conferência
+  só faz `SearchFacesByImage`.
+- **A câmera só nessa tela.** O site inteiro manda `camera=()`; a tela do
+  pedido pede `adminHtmlSecurityHeaders(nonce, { camera: true })` e ganha
+  `camera=(self)`. Sem isso o `getUserMedia` dá `NotAllowedError` mesmo com a
+  pessoa permitindo (foi assim que o roteiro do navegador achou). A busca
+  pelo rosto do álbum usa o `<input capture>` e não precisa disso.
+- **O desafio vai no escopo do token do formulário** (`acesso:<slug>:<desafio>`):
+  o servidor sorteia (`sorteiaDesafio`, gerador criptográfico), a página
+  mostra, e o pedido com outro desafio é recusado.
+- **O limite por IP cabe a turma** (§5.12): `ACESSO_PEDIDOS_IP_HORA` = 300;
+  a turma pede junta do Wi-Fi da escola. Quem barra robô é o Turnstile. Um
+  teste faz 200 pedidos do mesmo IP.
+- **Os cancelados vêm do D1, com 30 s de cache no isolate** (`cancelados`).
+  Até a revisão de 12/12 eles moravam numa cópia no KV, e isso falhava de
+  três jeitos: o KV podia recusar a escrita depois do D1 (o cancelado seguia
+  entrando e o botão dizia "não encontrado"), dois cancelamentos juntos
+  perdiam um, e apagar o projeto apagava a lista. O D1 é a fonte única; quem
+  é cancelado sai em até 30 s. **D1 fora e sem cópia recente: ninguém entra**
+  (falha fechada; a festa também mostra "fora do ar"). O "Fechar todos" sobe
+  `acessoGeracao` no evento, e todo cookie emitido para de valer.
+- **O cookie de acesso leva o `id` do projeto** (`doProjeto`). Apagar a festa e
+  criar outra com o mesmo slug (o slug não muda no lugar) muda o id, e os
+  cookies da anterior, inclusive os de quem foi cancelado, param de valer.
+- **O status vigia o cadeado** (status.lucafchala.com#71, `checkEventosFechados`
+  no serviço "Entre Nós"): segue cada cartão com cadeado da linha do tempo e
+  reprova se a página tiver foto ou link do Drive em vez do pedido. A classe
+  `al-card al-fechado` do cartão e o `id="ac-form"` da tela do pedido são
+  **contrato** com ele: renomear um dos dois aqui sem mudar lá deixa a sonda
+  cega (ela passa a dizer "nenhum evento fechado no álbum").
+- **A prévia por senha nunca vale no evento só para aprovados** (`temPrevia`
+  devolve false): uma senha esquecida no projeto abriria a festa pelo `/f/` e
+  pela busca.
+- **A lista dos formandos (menores) nunca vai ao repositório**, que é
+  público: é colada na página dos pedidos e mora no D1 (`acesso_lista`). Nos
+  testes, só nomes fictícios. O casamento do nome é só uma dica para quem
+  aprova (`nomeConfere`: sem acento, nome do meio opcional, primeiro e último
+  iguais).
+- **Cookie é por domínio.** O acesso mora em `entrenos2026.com`;
+  `respondeCadeado` leva quem chega por `fotos.lucafchala.com/galeria/<slug>`
+  ao endereço do álbum (só nos domínios de produção: no `wrangler dev` a tela
+  responde ali mesmo).
+- **O slug não muda** depois de criado: o escopo dos cookies leva o slug.
+  E ele vem antes do link curto do capítulo em `rotaDoDominioDeAlbum`: um
+  capítulo do álbum com o mesmo nome some.
+- **`<style>` sem nonce** nas páginas novas (`src/ui/acesso.js`): o
+  `style-src` tem `'unsafe-inline'`, e um nonce ali o desligaria.
+
 ## 6. Como fazer uma mudança
 
 1. Branch a partir de `main`, um assunto por branch — nomes, ciclo de vida e a

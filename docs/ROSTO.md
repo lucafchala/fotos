@@ -160,6 +160,34 @@ O indexador processa no máximo `ROSTO_FOTOS_POR_DIA` fotos por dia (UTC) em cad
 - **Teto:** `ROSTO_SAIR_POR_DIA` saídas por dia no site. Passou, o pedido é recusado com o e-mail de privacidade e o dono recebe um alerta por dia.
 - Quem saiu antes da 3.8.9 está na coleção antiga (`fotos-<slug>-sair`), que a busca ainda consulta enquanto existir a chave `rosto-sair:<slug>` no KV. Para valer nas fotos novas, a pessoa sai de novo.
 
+## Evento só para a turma (6.3.0)
+
+O evento só para aprovados (a festa de formatura, `docs/ALBUM.md`) tem a
+**coleção própria** (`fotos-<slug>`): a busca do álbum oficial nunca mostra
+foto da festa, e a da festa nunca mostra foto do álbum.
+
+- **Ligar:** a busca marcada no projeto da festa e o slug dela em
+  `ROSTO_SLUGS` (a variável do workflow do indexador). O indexador lê a
+  festa com o token dele, como lê o álbum antes do lançamento.
+- **Quem busca:** só quem tem o cookie de acesso da festa, o dono e a
+  editora (`liberadoNasBuscas`). Sem isso, 404, e a AWS nem é chamada.
+- **Quem saiu da busca do álbum fica fora da festa:** antes de buscar na
+  festa, a selfie é conferida na coleção do álbum (`saiuDaBusca`); com a
+  marca lá, a resposta é "você saiu". Uma chamada a mais por busca
+  (US$ 0,001).
+- **Sair em um sai dos dois:** a saída grava a marca na coleção de cada
+  projeto da família com a busca ligada (`familiaDaBusca`): o álbum e os
+  eventos só para a turma dele. A resposta ("tiramos o seu rosto de N
+  fotos") conta só as do projeto em que a pessoa saiu: somar as da festa
+  diria, a quem nem entra nela, em quantas fotos da festa um rosto aparece.
+  A contagem da festa vai para a lista de saídas do painel.
+- O **pedido de acesso** não chama a AWS. Os três quadros da confirmação do
+  rosto (câmera ao vivo) são vistos por quem aprova; só quando ele toca em
+  "Procurar nas fotos da festa" a foto de frente vai à Rekognition: uma
+  `SearchFacesByImage` na coleção da festa (e a saída no álbum pai), nunca
+  `IndexFaces`. O resultado é só um número no pedido. Teto: 120 por hora por
+  IP e 300 por dia no site inteiro. Nenhuma permissão nova no IAM.
+
 ## Desligar e apagar
 
 - **Desligar no site:** desmarque a opção no projeto. Ou, para todos os projetos de uma vez, apague os secrets da AWS no Worker.

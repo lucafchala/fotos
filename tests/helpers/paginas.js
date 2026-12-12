@@ -18,6 +18,7 @@ import { LEGAL_DOCS } from '../../src/content/legal-docs.js';
 import { galeriaHTML } from '../../src/ui/galeria.js';
 import { galeriaIndiceHTML } from '../../src/ui/galeria-indice.js';
 import { enviarHTML } from '../../src/ui/enviar.js';
+import { paginaDoCadeadoHTML, paginaDosPedidosHTML } from '../../src/ui/acesso.js';
 import { comFaixa, SIMULACOES } from '../../src/previa.js';
 
 export const EVENTO = {
@@ -107,6 +108,12 @@ export function variacoes() {
       ocultas: [], dono: false, indexavel: false, nonce: 'NONCE',
     }),
     galeriaPropriaComErro: galeriaHTML({ event: EVENTO, listagem: null, erro: { codigo: 'chave-ausente', mensagem: 'Falta a chave.' }, nonce: 'NONCE' }),
+    // Evento só para aprovados (v6.3.0): a tela do cadeado (o pedido com a
+    // selfie, e os estados sem script) e a página de quem aprova.
+    ...Object.fromEntries(/** @type {const} */ (['pedir', 'aguardando', 'recusado', 'aprovado-em-breve', 'indisponivel']).map(estado => [`cadeado:${estado}`, paginaDoCadeadoHTML({
+      slug: 'festa', titulo: 'Festa de formatura', linha: 'Turma 2026', voltar: '/', nonce: 'NONCE', estado, nome: 'Fulana de Tal', formToken: 'ft', siteKey: 'sk',
+    })])),
+    pedidosDeAcesso: paginaDosPedidosHTML({ slug: 'festa', titulo: 'Festa de formatura', linha: 'Turma 2026', voltar: '/festa', nonce: 'NONCE' }),
     // A faixa da prévia de PR (src/previa.js) entra por cima de qualquer página:
     // com tudo desligado e com toda simulação ligada e um aviso aberto.
     faixaDaPrevia: comFaixa(paginas().gallery, 'passa', '/'),

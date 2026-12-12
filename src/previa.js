@@ -174,7 +174,7 @@ export const LIMITES_DO_APARELHO = /** @type {const} */ ([
   'login', 'login-day', 'login-fail', 'support', 'removal',
   'drive-click', 'drive-gate', 'drive-gate-noscript', 'drive-gate-email', 'drive-code', 'galeria-baixar', 'galeria-remocao', 'galeria-remocao-email', 'galeria-video',
   'rosto-buscar', 'rosto-sair', 'busca-fotos', 'previa', 'editora', 'aviso',
-  'envio', 'envio-passe', 'envio-parte',
+  'envio', 'envio-passe', 'envio-parte', 'acesso-pedir', 'acesso-conferir',
 ]);
 // O "lotado" vale para o portão pelo Turnstile e pelo caminho sem JavaScript —
 // não para o código por e-mail, que tem balde próprio (`drive-gate-email`) e é

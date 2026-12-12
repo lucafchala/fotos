@@ -1,6 +1,6 @@
 import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, safeUrl, fontPreloadHTML, fontFaceCSS } from '../utils.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
-import { TURNSTILE_SITE_KEY, VERSAO } from '../config.js';
+import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX } from '../config.js';
 
 const BASE = `
 ${fontFaceCSS()}
@@ -229,6 +229,8 @@ export function cardProjetoPainel(e, h, marcado) {
   if (e.accessType === 'private' || e.accessType === 'family') {
     selos.push('<span class="status-badge st-acesso">' + (e.accessType === 'family' ? 'Familiar' : 'Privado') + '</span>');
   }
+  // Evento só para aprovados (v6.3.0): o selo, e os pedidos de acesso à mão.
+  if (e.accessType === 'aprovacao') selos.push('<span class="status-badge st-acesso">Só aprovados</span>');
   // Os itens do menu vão escritos um a um, sem uma função auxiliar com nome
   // aqui dentro: o deploy empacota com esbuild e `keepNames`, que embrulha
   // toda função nomeada num `__name(...)` definido no topo do bundle — e este
@@ -595,7 +597,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .bf-resumo{margin-left:auto;font-size:.75rem;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
     .bloco-form[open] .bf-resumo{display:none}
     .bf-dica{font-size:.75rem;color:var(--text3);line-height:1.5;margin:-.15rem 1rem .9rem 1rem}
-    .bloco-form>.field,.bloco-form>.field-row{margin-left:1rem;margin-right:1rem}
+    .bloco-form>.field,.bloco-form>.field-row,.bloco-form>.bf-grupo{margin-left:1rem;margin-right:1rem}
     .bloco-form>:last-child{margin-bottom:1.1rem}
     .bloco-form .field input,.bloco-form .field textarea,.bloco-form .field select,.bloco-form .slug-prefix{background:var(--bg)}
     /* form fields */
@@ -1310,8 +1312,33 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
               <option value="public" selected>Público</option>
               <option value="private">Privado</option>
               <option value="family">Familiar</option>
+              <option value="aprovacao">Só aprovados</option>
             </select>
-            <div class="field-hint" style="margin-top:.5rem">Define o que o portão pede antes de liberar o Drive. <strong>Público</strong>: só o aceite dos Termos. <strong>Privado/Familiar</strong>: também uma caixa em que o visitante reconhece o uso combinado (pessoal; particular e doméstico) e, quando a verificação de segurança não carrega, o nome. É um registro de consentimento, não uma senha: quem tiver o link do Drive abre.</div>
+            <div class="field-hint" style="margin-top:.5rem">Define o que o portão pede antes de liberar o Drive. <strong>Público</strong>: só o aceite dos Termos. <strong>Privado/Familiar</strong>: também uma caixa em que o visitante reconhece o uso combinado (pessoal; particular e doméstico) e, quando a verificação de segurança não carrega, o nome. É um registro de consentimento, não uma senha: quem tiver o link do Drive abre. <strong>Só aprovados</strong>: um evento dentro de um álbum que só abre para quem pediu acesso com a confirmação do rosto pela câmera e foi aprovado por você ou pela editora.</div>
+          </div>
+          <div id="aprov-campos" class="bf-grupo" hidden>
+            <div class="field">
+              <label for="f-album-pai">Álbum onde aparece</label>
+              <select id="f-album-pai">
+                ${Object.values(DOMINIOS_DE_ALBUM).map(a => `<option value="${escape(a.slug)}">${escape(a.titulo || a.slug)}</option>`).join('')}
+              </select>
+              <div class="field-hint" style="margin-top:.5rem">O evento ganha o endereço do álbum (por exemplo, <code>entrenos2026.com/<span id="aprov-slug">formatura</span></code>) e um cartão com cadeado na linha do tempo, sem foto. <strong>A pasta do Drive deste projeto tem de ficar FORA da pasta do álbum</strong>: a do álbum é aberta por link, e uma subpasta lá dentro seria vista sem aprovação. O link do Drive deste projeto não aparece em página nenhuma.</div>
+            </div>
+            <div class="field">
+              <label for="f-aparelhos">Aparelhos por pessoa</label>
+              <input type="number" id="f-aparelhos" min="1" max="${ACESSO_APARELHOS_MAX}" step="1" value="2" inputmode="numeric">
+              <div class="field-hint" style="margin-top:.5rem">Quantos aparelhos cada nome pode ter aprovados ao mesmo tempo. Um pedido a mais com o mesmo nome fica bloqueado até alguém liberar um aparelho.</div>
+            </div>
+            <div class="field">
+              <div class="toggle-row">
+                <label class="toggle-label" for="f-cartao-album">Mostrar o cartão no álbum</label>
+                <label class="toggle">
+                  <input type="checkbox" id="f-cartao-album" checked>
+                  <span class="toggle-track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="field-hint">Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, dá para tocar em "Procurar nas fotos da festa" e ver se o rosto aparece nas fotos (uma busca na AWS por toque, só quando você pede). A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista". A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a></div>
           </div>
           <div class="field">
             <div class="toggle-row">
@@ -2114,6 +2141,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-editora-tirar').hidden = !(e && e.editoraSenha);
       document.getElementById('f-status').value = e?.status || 'entregue';
       document.getElementById('f-access').value = e?.accessType || 'public';
+      document.getElementById('f-album-pai').value = e && e.albumPai ? e.albumPai : (document.querySelector('#f-album-pai option')?.getAttribute('value') || '');
+      document.getElementById('f-aparelhos').value = String(e && e.aparelhosPorPessoa ? e.aparelhosPorPessoa : 2);
+      document.getElementById('f-cartao-album').checked = !(e && e.cartaoNoAlbum === false);
+      mostraAprovacao();
       document.getElementById('f-category').value = e?.category || '';
       document.getElementById('f-notes').value = e?.internalNotes || '';
       const alertActive = e?.photosAlert?.active === true;
@@ -2163,6 +2194,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         promised: val('f-promised'),
         visible: chk('f-visible'), comingSoon: chk('f-comingsoon'), lancarEm: val('f-lancar-em'), lancarContagem: chk('f-lancar-contagem'), status: val('f-status'),
         accessType: val('f-access'), category: val('f-category'), notes: val('f-notes'),
+        albumPai: val('f-album-pai'), aparelhos: val('f-aparelhos'), cartaoNoAlbum: chk('f-cartao-album'),
         alertActive: chk('f-alert-active'), alertExpires: val('f-alert-expires'), alertKind: val('f-alert-kind'),
         // Desligar e religar o aviso nesta edição reinicia o contador ao
         // salvar (ver toggleAlertOpts no despacho) — muda o que é gravado,
@@ -2217,6 +2249,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ordem', f.ordem); set('f-tags-topo', f.tagsTopo); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-texto', f.buscaTexto); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
       set('f-purl', f.purl); set('f-promised', f.promised); set('f-status', f.status); set('f-access', f.accessType);
       set('f-category', f.category); set('f-notes', f.notes); set('f-alert-expires', f.alertExpires);
+      if (f.albumPai) set('f-album-pai', f.albumPai); if (f.aparelhos) set('f-aparelhos', f.aparelhos); if (typeof f.cartaoNoAlbum === 'boolean') setChk('f-cartao-album', f.cartaoNoAlbum);
+      mostraAprovacao();
       set('f-alert-kind', f.alertKind || 'fotos');
       setChk('f-visible', f.visible); setChk('f-comingsoon', f.comingSoon); set('f-lancar-em', f.lancarEm); setChk('f-lancar-contagem', f.lancarContagem);
       setChk('f-alert-active', f.alertActive);
@@ -2316,7 +2350,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       const chk = id => !!document.getElementById(id)?.checked;
       const ddmm = iso => /^\\d{4}-\\d{2}-\\d{2}$/.test(iso) ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
       const nVideos = (val('f-youtube') ? 1 : 0) + val('f-youtube-mais').split('\\n').filter(l => l.trim()).length;
-      const acesso = { public: 'Público', private: 'Privado', family: 'Familiar' }[val('f-access')] || '';
+      const acesso = { public: 'Público', private: 'Privado', family: 'Familiar', aprovacao: 'Só aprovados' }[val('f-access')] || '';
       const capas = photoList.filter(u => (u || '').trim()).length;
       const resumos = {
         'bf-basico': val('f-slug') ? '/' + val('f-slug') : '',
@@ -2332,6 +2366,18 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     }
     document.getElementById('sheet').addEventListener('input', atualizaResumos);
     document.getElementById('sheet').addEventListener('change', atualizaResumos);
+    // Os campos do "Só aprovados" (v6.3.0) só aparecem com ele escolhido.
+    function mostraAprovacao() {
+      const sim = document.getElementById('f-access').value === 'aprovacao';
+      document.getElementById('aprov-campos').hidden = !sim;
+      const slug = (document.getElementById('f-slug').value || '').trim();
+      document.getElementById('aprov-slug').textContent = slug || 'formatura';
+      const link = document.getElementById('aprov-pedidos');
+      link.hidden = !(sim && editingId && slug);
+      if (slug) link.setAttribute('href', '/acesso/' + encodeURIComponent(slug));
+    }
+    document.getElementById('f-access').addEventListener('change', mostraAprovacao);
+    document.getElementById('f-slug').addEventListener('input', mostraAprovacao);
 
     // ---- Photo list ----
     function renderPhotoList() {
@@ -2521,6 +2567,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         lancarContagem: document.getElementById('f-lancar-contagem').checked,
         status: document.getElementById('f-status').value,
         accessType: document.getElementById('f-access').value,
+        // Só aprovados (v6.3.0). Nos outros tipos o servidor guarda, mas não usa.
+        albumPai: document.getElementById('f-access').value === 'aprovacao' ? document.getElementById('f-album-pai').value : '',
+        aparelhosPorPessoa: Number(document.getElementById('f-aparelhos').value) || 2,
+        cartaoNoAlbum: document.getElementById('f-cartao-album').checked,
         category: document.getElementById('f-category').value,
         internalNotes: document.getElementById('f-notes').value,
         photosAlert: (() => {
