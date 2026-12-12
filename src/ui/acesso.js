@@ -536,7 +536,10 @@ const SCRIPT_PEDIDO = `(function () {
   }
   tirar.addEventListener('click', abreCamera);
   refazer.addEventListener('click', abreCamera);
+  // O aviso some quando a pessoa corrige (digita, marca a caixa).
   document.getElementById('ac-aceite').addEventListener('change', function () { msg(''); });
+  nomeEl.addEventListener('input', function () { msg(''); });
+  recadoEl.addEventListener('input', function () { msg(''); });
   // ---- O envio ----
   function carregaVerificacao() {
     if (tsCarregado) return;
