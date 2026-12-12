@@ -1,7 +1,7 @@
 // 6.1.13: "Chega em 9 de dezembro, às 16h" é a hora de Brasília. Quem abre de
 // outro fuso via "16h" e entendia a hora local; o SCRIPT_FUSO completa o texto
 // só nesse caso. O relógio já contava até o instante certo em qualquer fuso.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { chegaEmHTML, SCRIPT_FUSO } from '../src/ui/em-breve.js';
 import { cartaoDestaqueHTML, SCRIPT_DESTAQUE_CONTA } from '../src/ui/destaque.js';
 
@@ -10,7 +10,14 @@ const LANCA = '2026-12-09T19:00:00.000Z';
 describe('hora do lançamento com o fuso', () => {
   it('o texto sem JS segue a hora de Brasília, com o instante marcado', () => {
     expect(chegaEmHTML(LANCA)).toBe(`Chega em <span data-fuso="${LANCA}">9 de dezembro, às 16h</span>.`);
-    const c = cartaoDestaqueHTML({ id: '1', slug: 'entrenos2026', title: 'Entre Nós', accessType: 'public', destaqueMaximo: true, comingSoon: true, visible: false, lancarEm: LANCA, lancarContagem: true });
+    // O cartão só mostra "Chega em" ANTES do lançamento: com o relógio real, o
+    // teste virou bomba-relógio e passou a falhar em 9/12/2026. O relógio fica
+    // preso um dia antes de LANCA.
+    vi.useFakeTimers({ now: Date.parse(LANCA) - 86_400_000, toFake: ['Date'] });
+    let c;
+    try {
+      c = cartaoDestaqueHTML({ id: '1', slug: 'entrenos2026', title: 'Entre Nós', accessType: 'public', destaqueMaximo: true, comingSoon: true, visible: false, lancarEm: LANCA, lancarContagem: true });
+    } finally { vi.useRealTimers(); }
     expect(c).toContain(`<p class="dq-quando">Chega em <span data-fuso="${LANCA}">`);
   });
 
