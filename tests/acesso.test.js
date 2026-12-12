@@ -476,7 +476,8 @@ describe('de ponta a ponta: o álbum, a festa e o painel pelas rotas de verdade'
       const html = await r.text();
       expect(html, caminho).not.toContain('Pedir acesso');
       expect(html, caminho).not.toContain('PASTA_DA_FESTA_1');
-      expect(html, caminho).not.toMatch(/drive\.google\.com\/(drive|file)/);
+      expect(html, caminho).not.toContain('drive.google.com/drive');
+      expect(html, caminho).not.toContain('drive.google.com/file');
       expect(r.headers.get('Cache-Control') || '', caminho).not.toMatch(/public|s-maxage/);
       if (caminho === `/${FESTA.slug}`) {
         expect(html).toContain('Você entrou como');
