@@ -113,6 +113,16 @@ describe('a busca pelo rosto na festa', () => {
     expect((await (await rosto(ALBUM.slug, 'A', 'buscar')).json()).saiu).toBe(true);
   });
 
+  it('sair no álbum: a resposta conta só as fotos do álbum, nunca as da festa (a festa vai para o painel)', async () => {
+    // pessoa-B está numa foto do álbum e numa da festa; a festa ganha mais duas.
+    aws.semeia(DA_FESTA.principal, 'cap:FOTO_DA_FESTA_0002', ['pessoa-B']);
+    aws.semeia(DA_FESTA.principal, 'cap:FOTO_DA_FESTA_0003', ['pessoa-B']);
+    const r = await rosto(ALBUM.slug, 'B', 'sair');
+    expect(r.status).toBe(200);
+    expect((await r.json()).removidas).toBe(1);
+    expect(marcas(DA_FESTA.principal)).toHaveLength(1);
+  });
+
   it('sair no álbum sai da festa também', async () => {
     expect((await rosto(ALBUM.slug, 'B', 'sair')).status).toBe(200);
     expect(marcas(DO_ALBUM.principal)).toHaveLength(1);

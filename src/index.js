@@ -4206,17 +4206,19 @@ export async function handleRosto(request, env, acao, ctx) {
       // A anotação que o painel lista (a data e a contagem; nunca as fotos).
       // A saída já vale sem ela: a marca está no índice.
       try { await registraSaida(env, slug, r.marca, r.removidas); } catch (e) { noteDegraded('busca pelo rosto: saída não anotada para o painel', 'a saída vale; só não aparece na lista', e); }
-      let removidas = r.removidas;
       // A saída em família (v6.3.0): quem sai da busca do álbum sai também da
       // do evento só para aprovados dele, e vice-versa. A marca vai para as
-      // duas coleções; uma que falhe não desfaz a outra.
+      // duas coleções; uma que falhe não desfaz a outra. A resposta conta SÓ
+      // as fotos deste projeto: somar as do outro diria, a quem nem entra na
+      // festa, em quantas fotos dela um rosto aparece (revisão de segurança,
+      // 12/12). A contagem do outro fica na lista de saídas do painel.
       for (const outro of familiaDaBusca(await getEvents(env), slug)) {
         try {
           const o = await sairDaBusca(cred, outro, body.imagem);
-          if (o.tipo === 'ok') { removidas += o.removidas; await registraSaida(env, outro, o.marca, o.removidas).catch(() => {}); }
+          if (o.tipo === 'ok') await registraSaida(env, outro, o.marca, o.removidas).catch(() => {});
         } catch (e) { noteDegraded('busca pelo rosto: saída não chegou ao outro índice da família', outro, e); }
       }
-      const res = jsonOk({ ok: true, removidas });
+      const res = jsonOk({ ok: true, removidas: r.removidas });
       res.headers.set('Cache-Control', 'no-store');
       return res;
     }

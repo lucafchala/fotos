@@ -177,7 +177,10 @@ foto da festa, e a da festa nunca mostra foto do álbum.
   (US$ 0,001).
 - **Sair em um sai dos dois:** a saída grava a marca na coleção de cada
   projeto da família com a busca ligada (`familiaDaBusca`): o álbum e os
-  eventos só para a turma dele.
+  eventos só para a turma dele. A resposta ("tiramos o seu rosto de N
+  fotos") conta só as do projeto em que a pessoa saiu: somar as da festa
+  diria, a quem nem entra nela, em quantas fotos da festa um rosto aparece.
+  A contagem da festa vai para a lista de saídas do painel.
 - O **pedido de acesso** não chama a AWS. Os três quadros da confirmação do
   rosto (câmera ao vivo) são vistos por quem aprova; só quando ele toca em
   "Procurar nas fotos da festa" a foto de frente vai à Rekognition: uma
