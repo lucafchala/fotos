@@ -94,7 +94,7 @@ import {
   CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
   PALETA_ALBUM, ACESSO_APARELHOS_MAX, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, TURNSTILE_SITE_KEY,
 } from './config.js';
-import { paginaDoCadeadoHTML, paginaDosPedidosHTML } from './ui/acesso.js';
+import { paginaDoCadeadoHTML, paginaDosPedidosHTML, ACESSO_ACEITE } from './ui/acesso.js';
 
 // Classes de Durable Object têm de ser exportadas pelo módulo de entrada — é
 // como o runtime as encontra a partir dos bindings do wrangler.toml. Sem esta
@@ -495,7 +495,7 @@ const worker = {
 
       // Evento só para aprovados (v6.3.0): o pedido com a selfie (público) e o
       // que o dono e a editora fazem com ele.
-      if (path === '/api/acesso/pedir' && method === 'POST') return await handleAcessoPedir(request, env);
+      if (path === '/api/acesso/pedir' && method === 'POST') return await handleAcessoPedir(request, env, ctx);
       if (path === '/api/acesso/painel' && method === 'GET') return await handleAcessoPainel(request, env, url);
       if (path === '/api/acesso/decidir' && method === 'POST') return await handleAcessoDecidir(request, env);
       if (path === '/api/acesso/conferir' && method === 'POST') return await handleAcessoConferir(request, env);
@@ -4514,13 +4514,18 @@ export async function handleEnvioPasse(request, env, ctx) {
  * @param {Env} env
  * @param {ExecutionContext | undefined} ctx
  * @param {Evento} event
- * @param {{ alvo: 'envio' | 'rosto' | 'rostosair', texto: string, declaracao: string | null, nome: string | null, termos: boolean }} aceite
+ * - `acesso` (6.3.0): quem pediu acesso a um evento só para a turma. A caixa
+ *   inclui a busca do rosto nas fotos da festa, quando quem aprova pede.
+ *   Gravado com `semRede`: sem IP, localização, User-Agent nem origem.
+ * @param {{ alvo: 'envio' | 'rosto' | 'rostosair' | 'acesso', texto: string, declaracao: string | null, nome: string | null, termos: boolean, semRede?: boolean }} aceite
  */
 function registraAceite(request, env, ctx, event, aceite) {
   if (!env.CONSENT_DB || !ctx) return;
   const db = env.CONSENT_DB;
-  const cf = /** @type {Record<string, any>} */ (request.cf || {});
-  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  // `semRede`: nada da conexão (o pedido de acesso não guarda IP).
+  const cf = /** @type {Record<string, any>} */ (aceite.semRede ? {} : (request.cf || {}));
+  const ip = aceite.semRede ? '' : (request.headers.get('CF-Connecting-IP') || 'unknown');
+  const cab = (/** @type {string} */ nome) => (aceite.semRede ? '' : (request.headers.get(nome) || ''));
   ctx.waitUntil((async () => {
     try {
       await db.prepare(
@@ -4534,11 +4539,11 @@ function registraAceite(request, env, ctx, event, aceite) {
         // 'envio': a pessoa MANDOU fotos; 'rosto'/'rostosair': a busca pelo
         // rosto (as outras linhas são de quem abriu o Drive).
         aceite.alvo, 'public', TERMS_VERSION, aceite.termos ? await getTermsHash() : '', aceite.texto, aceite.declaracao, aceite.nome, 1,
-        ip.slice(0, 64), String(request.headers.get('CF-IPCountry') || cf.country || '').slice(0, 8),
+        ip.slice(0, 64), String(cab('CF-IPCountry') || cf.country || '').slice(0, 8),
         String(cf.region || '').slice(0, 80), String(cf.city || '').slice(0, 120), String(cf.timezone || '').slice(0, 64),
         cf.asn ? parseInt(String(cf.asn), 10) : null, String(cf.asOrganization || '').slice(0, 160), String(cf.colo || '').slice(0, 16),
-        (request.headers.get('User-Agent') || '').slice(0, 400), (request.headers.get('Accept-Language') || '').slice(0, 120),
-        (request.headers.get('Referer') || '').slice(0, 400), '',
+        cab('User-Agent').slice(0, 400), cab('Accept-Language').slice(0, 120),
+        cab('Referer').slice(0, 400), '',
       ).run();
     } catch (e) {
       noteDegraded('registro de consentimento não gravou', `D1 recusou o INSERT do aceite (${aceite.alvo}, evento ${event.slug}). O pedido seguiu, mas sem prova de aceite`, e);
@@ -5017,8 +5022,9 @@ async function respondeCadeado(request, env, event, url, nonce) {
  * AWS aqui: a conferência é de quem aprova, quando ele pede (/api/acesso/conferir).
  * @param {Request} request
  * @param {Env} env
+ * @param {ExecutionContext} [ctx]
  */
-export async function handleAcessoPedir(request, env) {
+export async function handleAcessoPedir(request, env, ctx) {
   const body = await readJsonBody(request, ACESSO_CORPO_MAX);
   if (!body) return jsonErr('JSON inválido.', 400);
   const slug = body.slug;
@@ -5049,6 +5055,11 @@ export async function handleAcessoPedir(request, env) {
     slug, nome, recado: recadoLimpo(body.recado), aparelho: descreveAparelho(request.headers.get('User-Agent')),
     quadros: quadros.map(q => q.bytes), desafio,
   });
+  // A prova do aceite (LGPD, art. 8º, §2º): o texto exato da caixa, que inclui
+  // a busca do rosto nas fotos da festa (dado biométrico, art. 11, I), a data,
+  // a versão dos Termos e o nome digitado. SEM IP nem rede: o pedido promete
+  // não guardar IP (Privacidade 3.4), e o registro segue a mesma promessa.
+  registraAceite(request, env, ctx, event, { alvo: 'acesso', texto: ACESSO_ACEITE, declaracao: null, nome, termos: false, semRede: true });
   const res = jsonSemCache({ ok: true });
   res.headers.append('Set-Cookie', await cookieDoPedido(secret, slug, id));
   return res;

@@ -67,6 +67,9 @@ o repositório.
   e a busca nas fotos da festa, sob demanda, em `POST /api/acesso/conferir`).
 - A câmera fica liberada só na tela do pedido (`Permissions-Policy:
   camera=(self)`); o resto do site continua com `camera=()`.
+- O aceite do pedido vai para o registro de consentimento
+  (`drive_target = 'acesso'`) sem IP nem dado da conexão: a prova de que a
+  pessoa autorizou, inclusive a busca do rosto nas fotos da festa.
 - O teste do fuso do lançamento (`tests/fuso-lancamento.test.js`) congela o
   relógio: vencia sozinho depois da data do lançamento.
 

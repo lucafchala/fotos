@@ -467,7 +467,9 @@ a moderação automática está desligada em produção.
   perder, enquanto o aparelho valer.
 - D1: `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`
   (`migrations/0007_acesso.sql`; o pedido guarda o `desafio` e a
-  `conferencia`, só o resultado). Os três quadros no R2
+  `conferencia`, só o resultado). A prova do aceite vai para
+  `image_use_consent` (`drive_target = 'acesso'`), sem IP nem dado da conexão.
+  Os três quadros no R2
   (`acesso/<slug>/<id>.jpg`, `<id>-2.jpg`, `<id>-3.jpg`), privados; à Amazon
   só a foto de frente, só quando quem aprova pede (`POST /api/acesso/conferir`,
   `src/acesso-prova.js`).

@@ -93,7 +93,9 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
-const ctx = { waitUntil() {}, passThroughOnException() {} };
+/** O que roda depois da resposta (o registro do aceite): o teste espera. */
+const esperas = /** @type {Promise<any>[]} */ ([]);
+const ctx = { waitUntil(/** @type {Promise<any>} */ p) { esperas.push(p); }, passThroughOnException() {} };
 const ip = () => `198.51.100.${(++ipSeq % 250) + 1}`;
 /** @param {string} url @param {{ cookie?: string, metodo?: string, json?: any, ip?: string, ua?: string }} [o] */
 async function pede(url, o = {}) {
@@ -223,6 +225,19 @@ describe('o pedido', () => {
     expect(p.conferencia).toBe('');
     expect(selfies().slice(0, 3)).toEqual(quadrosDe(p.id));
     expect(chamadas.filter(h => /amazonaws/.test(h))).toEqual([]);
+  });
+
+  it('grava a prova do aceite (o texto exato da caixa, o nome, a data), sem IP nem dado da conexão', async () => {
+    const { ACESSO_ACEITE } = await import('../src/ui/acesso.js');
+    expect((await pedir({ nome: 'Fulana de Tal Exemplo' })).status).toBe(200);
+    await Promise.all(esperas.splice(0));
+    const linhas = /** @type {any[]} */ (db.sqlite.prepare("SELECT * FROM image_use_consent WHERE drive_target = 'acesso'").all());
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatchObject({ event_slug: FESTA.slug, consent_text: ACESSO_ACEITE, consenter_name: 'Fulana de Tal Exemplo', ip: '', user_agent: '', country: '', city: '', referrer: '', accept_language: '' });
+    // Pedido recusado antes de gravar (sem aceite): nenhuma prova.
+    expect((await pedir({ aceite: false })).status).toBe(400);
+    await Promise.all(esperas.splice(0));
+    expect(db.sqlite.prepare("SELECT COUNT(*) AS n FROM image_use_consent WHERE drive_target = 'acesso'").get().n).toBe(1);
   });
 
   it('sem Turnstile, sem aceite, sem os três quadros, sem nome, com outro desafio ou com token velho: recusado, nada gravado', async () => {
