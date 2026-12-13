@@ -165,8 +165,17 @@ main{width:min(30rem,100%);min-height:100vh;min-height:100svh;display:flex;flex-
 .pol-nome{display:block;height:42px;line-height:42px;padding:0 6px;text-align:center;font-family:'Caveat',cursive;font-size:1.45rem;font-weight:600;color:#3a3226;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ac-quem{text-align:center;margin-top:-.4rem;font-size:.95rem}
 .aceite{padding:.9rem 1rem;border-radius:14px;background:${P.card};border:1px solid ${P.borda};cursor:pointer}
-.ac-ts:empty{display:none}
-.ac-ts{min-height:65px}
+.ac-ts{min-height:65px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem}
+/* A espera da verificação aparece (13/12/2026, pedido do dono): o lugar dela
+   mostra o que está acontecendo, com o indicador girando, e vira um ✓ quando
+   passa. Antes ficava vazio até o widget chegar. */
+.ac-ts-espera{display:flex;align-items:center;gap:.55rem;margin:0;color:${P.txt2};font-size:.92rem;text-align:center}
+.ac-ts-espera.ok{color:#9ad59a}
+.ac-ts-espera.erro{color:#f0b46a}
+.spin{display:inline-block;width:1.05em;height:1.05em;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ac-gira .7s linear infinite}
+@keyframes ac-gira{to{transform:rotate(360deg)}}
+.btn.carregando[disabled]{opacity:.85;cursor:progress}
+@media (prefers-reduced-motion: reduce){.spin{animation-duration:1.8s}}
 #ac-erro:empty{display:none}
 .ac-check{width:88px;height:88px;color:${P.sol};margin:.6rem 0 .2rem}
 .ac-check circle,.ac-check path{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -288,7 +297,7 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
   <p class="ac-quem" id="ac-quem"></p>
   <label class="aceite"><input type="checkbox" id="ac-aceite"><span>${escape(ACESSO_ACEITE)} <a href="/privacidade#acesso-aprovacao" target="_blank" rel="noopener">Como funciona</a>.</span></label>
   ${honeypotFieldHTML()}
-  <div id="ac-ts" class="ac-ts"></div>
+  <div id="ac-ts" class="ac-ts"><p class="ac-ts-espera" id="ac-ts-espera" role="status"><span class="spin" id="ac-ts-spin" aria-hidden="true"></span><span id="ac-ts-txt">Preparando a verificação de segurança…</span></p><div id="ac-ts-w"></div></div>
   <button type="submit" class="btn b1 grande" id="ac-enviar">Enviar pedido</button>
 </section>
 <section class="passo" data-p="5" hidden>
@@ -350,7 +359,43 @@ const SCRIPT_PEDIDO = `(function () {
   var token = '';
   var widget = null;
   var tsCarregado = false;
+  var tsPronto = false;
+  var tsDesenhado = false;
+  var tsFalhou = false;
+  // Tocou em "Enviar pedido" antes da verificação terminar: o pedido sai
+  // sozinho assim que ela passar (sem pedir para tocar de novo).
+  var esperaVerif = false;
   var enviando = false;
+  // O indicador girando no botão enquanto ele espera (câmera, verificação, envio).
+  function ocupado(b, texto) {
+    var g = document.createElement('span');
+    g.className = 'spin';
+    g.setAttribute('aria-hidden', 'true');
+    b.disabled = true;
+    b.classList.add('carregando');
+    b.replaceChildren(g, document.createTextNode(texto));
+  }
+  function livre(b, texto) {
+    b.disabled = false;
+    b.classList.remove('carregando');
+    b.textContent = texto;
+  }
+  // O que o lugar da verificação diz: preparando, verificando, pronto, erro ou
+  // "toque na caixa" (quando o Turnstile pede uma ação).
+  function tsEstado(e) {
+    var caixa = document.getElementById('ac-ts-espera');
+    var gira = document.getElementById('ac-ts-spin');
+    var t = document.getElementById('ac-ts-txt');
+    caixa.classList.toggle('ok', e === 'ok');
+    caixa.classList.toggle('erro', e === 'erro');
+    gira.hidden = e === 'ok' || e === 'erro' || e === 'interativo';
+    t.textContent = e === 'ok' ? '✓ Verificação concluída'
+      : e === 'erro' ? 'A verificação não passou. Toque em “Enviar pedido” para tentar de novo.'
+        : e === 'interativo' ? 'Toque na caixa abaixo para confirmar que você é uma pessoa.'
+          : e === 'falhou' ? 'A verificação de segurança não carregou (um bloqueador pode estar impedindo).'
+            : e === 'espera' ? 'Verificando que você é uma pessoa…' : 'Preparando a verificação de segurança…';
+    if (e === 'falhou') { caixa.classList.add('erro'); gira.hidden = true; }
+  }
   var stream = null;
   var rodada = 0;
   function msg(t) { erro.textContent = t || ''; }
@@ -373,10 +418,13 @@ const SCRIPT_PEDIDO = `(function () {
     topo.hidden = !noMeio;
     for (var j = 0; j < barras.length; j++) barras[j].classList.toggle('ok', j < n);
     etapa.textContent = noMeio ? 'Etapa ' + n + ' de ' + TOTAL : '';
+    // A verificação começa a carregar já na etapa do nome (13/12/2026): quando
+    // a pessoa chega em "Confira e envie", o script já está aqui.
+    if (n >= 1) carregaVerificacao();
     if (n === 4) {
       document.getElementById('ac-pol-nome').textContent = nomeCurto();
       document.getElementById('ac-quem').textContent = quem === 'outro' ? recadoEl.value.trim() : 'Da turma';
-      carregaVerificacao();
+      desenhaVerificacao();
     }
     window.scrollTo(0, 0);
     var alvo = n === 1 ? nomeEl : document.getElementById('ac-t' + n);
@@ -511,7 +559,7 @@ const SCRIPT_PEDIDO = `(function () {
     zera();
     var md = navigator.mediaDevices;
     if (!md || !md.getUserMedia) { msg('Este navegador não abre a câmera. Abra o link no Safari ou no Chrome.'); return; }
-    tirar.disabled = true;
+    ocupado(tirar, 'Abrindo a câmera…');
     var minha = ++rodada;
     md.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 1280 } }, audio: false }).then(function (s) {
       if (minha !== rodada) { s.getTracks().forEach(function (t) { t.stop(); }); return null; }
@@ -520,13 +568,13 @@ const SCRIPT_PEDIDO = `(function () {
       return video.play().then(function () {
         bio.classList.add('ao-vivo');
         tirar.hidden = true;
-        tirar.disabled = false;
+        livre(tirar, 'Abrir a câmera');
         return sequencia(minha);
       });
     }).catch(function (e) {
       paraCamera();
       tirar.hidden = false;
-      tirar.disabled = false;
+      livre(tirar, 'Abrir a câmera');
       var n = e && e.name;
       msg(n === 'NotAllowedError' || n === 'SecurityError'
         ? 'A câmera foi bloqueada. Libere a câmera para este site (no cadeado ao lado do endereço, ou nos ajustes do navegador) e toque de novo.'
@@ -549,21 +597,43 @@ const SCRIPT_PEDIDO = `(function () {
     sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     sc.async = true;
     sc.onload = function () {
-      if (!window.turnstile) { msg('A verificação de segurança não carregou (um bloqueador pode estar impedindo).'); return; }
-      widget = window.turnstile.render('#ac-ts', {
-        sitekey: f.getAttribute('data-ts'),
-        callback: function (t) { token = t; },
-        'expired-callback': function () { token = ''; },
-        'error-callback': function () { token = ''; }
-      });
+      if (!window.turnstile) { naoCarregou(); return; }
+      tsPronto = true;
+      if (atual === 4) desenhaVerificacao();
     };
-    sc.onerror = function () { msg('A verificação de segurança não carregou (um bloqueador pode estar impedindo).'); };
+    sc.onerror = naoCarregou;
     document.head.appendChild(sc);
+  }
+  function naoCarregou() {
+    tsFalhou = true;
+    tsEstado('falhou');
+    if (esperaVerif) volta('A verificação de segurança não carregou (um bloqueador pode estar impedindo).');
+  }
+  function desenhaVerificacao() {
+    if (!tsPronto || tsDesenhado) return;
+    tsDesenhado = true;
+    tsEstado('espera');
+    widget = window.turnstile.render('#ac-ts-w', {
+      sitekey: f.getAttribute('data-ts'),
+      callback: function (t) {
+        token = t;
+        tsEstado('ok');
+        if (esperaVerif) { esperaVerif = false; envia(); }
+      },
+      'expired-callback': function () { token = ''; tsEstado('espera'); },
+      'error-callback': function () {
+        token = '';
+        tsEstado('erro');
+        if (esperaVerif) volta('A verificação de segurança não passou. Toque em “Enviar pedido” de novo.');
+      },
+      'before-interactive-callback': function () { tsEstado('interativo'); },
+      'after-interactive-callback': function () { tsEstado('espera'); }
+    });
   }
   function volta(t) {
     enviando = false;
-    enviar.disabled = false;
-    enviar.textContent = 'Enviar pedido';
+    esperaVerif = false;
+    livre(enviar, 'Enviar pedido');
     msg(t);
   }
   f.addEventListener('submit', function (ev) {
@@ -571,11 +641,23 @@ const SCRIPT_PEDIDO = `(function () {
     if (atual !== 4 || enviando) return;
     if (quadros.length !== SEQUENCIA.length) { mostra(3, true); msg('Falta a confirmação do rosto.'); return; }
     if (!document.getElementById('ac-aceite').checked) { msg('Marque a autorização das fotos.'); return; }
-    if (!token) { msg('Espere a verificação de segurança terminar.'); return; }
+    if (tsFalhou) { msg('A verificação de segurança não carregou (um bloqueador pode estar impedindo).'); return; }
+    msg('');
+    // Sem o token ainda: espera a verificação com o botão girando e envia sozinho.
+    if (!token) {
+      if (esperaVerif) return;
+      esperaVerif = true;
+      ocupado(enviar, 'Verificando…');
+      if (tsDesenhado) { if (window.turnstile && widget !== null && document.getElementById('ac-ts-espera').classList.contains('erro')) { window.turnstile.reset(widget); tsEstado('espera'); } }
+      else desenhaVerificacao();
+      return;
+    }
+    envia();
+  });
+  function envia() {
     var hp = document.getElementById('${HONEYPOT_FIELD}');
     enviando = true;
-    enviar.disabled = true;
-    enviar.textContent = 'Enviando…';
+    ocupado(enviar, 'Enviando as fotos…');
     msg('');
     fetch('/api/acesso/pedir', {
       method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
@@ -591,10 +673,10 @@ const SCRIPT_PEDIDO = `(function () {
         return;
       }
       token = '';
-      if (widget !== null && window.turnstile) window.turnstile.reset(widget);
+      if (widget !== null && window.turnstile) { window.turnstile.reset(widget); tsEstado('espera'); }
       volta(x.j && x.j.error ? x.j.error : 'Não deu para enviar agora. Tente de novo.');
     }, function () { volta('Sem conexão. Tente de novo.'); });
-  });
+  }
 })();`;
 
 /**
@@ -606,8 +688,8 @@ export function paginaDosPedidosHTML({ slug, titulo, linha, voltar, nonce, marca
 <span class="selo">${ICONE_CADEADO}Pedidos de acesso</span>
 <p id="pd-resumo" role="status">Carregando…</p>
 <p class="erro" id="pd-erro" role="alert"></p>
-<section aria-labelledby="pd-t1"><h2 id="pd-t1">Esperando</h2><div id="pd-pendentes" class="pd-lista"></div></section>
-<section aria-labelledby="pd-t2"><h2 id="pd-t2">Quem já entrou</h2><div id="pd-pessoas" class="pd-lista"></div></section>
+<section aria-labelledby="pd-t1"><h2 id="pd-t1">Esperando</h2><div id="pd-pendentes" class="pd-lista" aria-busy="true"><div class="pd-esq" aria-hidden="true"></div><div class="pd-esq" aria-hidden="true"></div></div></section>
+<section aria-labelledby="pd-t2"><h2 id="pd-t2">Quem já entrou</h2><div id="pd-pessoas" class="pd-lista" aria-busy="true"><div class="pd-esq pd-esq-baixo" aria-hidden="true"></div></div></section>
 <section aria-labelledby="pd-t3"><h2 id="pd-t3">Lista de formandos</h2>
   <p style="font-size:.9rem">Um nome por linha. Ela só marca o pedido como "na lista" ou "fora da lista": quem decide é você, olhando as fotos. Fica guardada no site, nunca no código.</p>
   <div class="caixa"><textarea id="pd-lista" aria-label="Lista de formandos" spellcheck="false"></textarea>
@@ -640,6 +722,18 @@ export function paginaDosPedidosHTML({ slug, titulo, linha, voltar, nonce, marca
 .pd-pessoa{padding:.8rem .9rem;border:1px solid ${P.borda};border-radius:14px;background:${P.card}}
 .pd-ap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.5rem;font-size:.9rem;color:${P.txt2}}
 .pd-vazio{color:${P.mudo};font-size:.92rem}
+/* Esperas que parecem menores (13/12/2026): blocos no lugar dos pedidos até a
+   lista chegar, o indicador girando no botão tocado, e o cartão decidido some
+   na hora (volta se der erro). */
+.pd-esq{height:12rem;border-radius:16px;border:1px solid ${P.borda};background:linear-gradient(100deg,${P.card} 40%,${P.card2} 50%,${P.card} 60%);background-size:300% 100%;animation:pd-brilho 1.4s ease-in-out infinite}
+.pd-esq-baixo{height:4.5rem}
+@keyframes pd-brilho{from{background-position:100% 0}to{background-position:0 0}}
+.pd-card,.pd-pessoa{transition:opacity .25s,transform .25s}
+.pd-card.saindo{opacity:.3;transform:scale(.98);pointer-events:none}
+.spin{display:inline-block;width:1em;height:1em;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:pd-gira .7s linear infinite}
+@keyframes pd-gira{to{transform:rotate(360deg)}}
+.btn.carregando[disabled]{opacity:.85;cursor:progress}
+@media (prefers-reduced-motion: reduce){.pd-esq{animation:none}.spin{animation-duration:1.8s}.pd-card,.pd-pessoa{transition:none}}
 </style>`;
   return pagina({
     titulo: `Pedidos · ${titulo}`, rotulo: titulo, nonce, marca, corpo: css + corpo,
@@ -663,10 +757,27 @@ const SCRIPT_PEDIDOS = `(function () {
   }
   // Uma confirmação dispensada ("Cancelar" no confirm) rejeita sem mensagem: nada a dizer.
   function falhou(e) { if (e && e.message === '') return; erro.textContent = e && e.message ? e.message : 'Não deu certo agora.'; }
-  function botao(txt, cls, fn) {
+  // O botão tocado gira até a resposta; com "some", o cartão do pedido já sai
+  // de vista na hora (e volta se der erro).
+  function botao(txt, cls, fn, some) {
     var b = el('button', 'btn ' + (cls || ''), txt);
     b.type = 'button';
-    b.addEventListener('click', function () { b.disabled = true; fn().then(carrega, function (e) { b.disabled = false; falhou(e); }); });
+    b.addEventListener('click', function () {
+      var card = some ? b.closest('.pd-card') : null;
+      var g = el('span', 'spin');
+      g.setAttribute('aria-hidden', 'true');
+      b.disabled = true;
+      b.classList.add('carregando');
+      b.replaceChildren(g, document.createTextNode(txt));
+      if (card) card.classList.add('saindo');
+      fn().then(carrega, function (e) {
+        b.disabled = false;
+        b.classList.remove('carregando');
+        b.textContent = txt;
+        if (card) card.classList.remove('saindo');
+        falhou(e);
+      });
+    });
     return b;
   }
   var ROTULOS = D.rotulos || {};
@@ -719,10 +830,10 @@ const SCRIPT_PEDIDOS = `(function () {
     if (p.outrosPedidos > 0) info.appendChild(el('span', 'pd-alerta', 'Há mais ' + plural(p.outrosPedidos, 'pedido', 'pedidos') + ' com este nome esperando.'));
     info.appendChild(el('span', 'pd-meta', (p.aparelho || 'Aparelho') + ' · ' + quando(p.criadoEm)));
     var acoes = el('div', 'pd-acoes');
-    var ok = botao('Aprovar', 'b1', function () { return api('/api/acesso/decidir', { id: p.id, decisao: 'aprovar' }); });
+    var ok = botao('Aprovar', 'b1', function () { return api('/api/acesso/decidir', { id: p.id, decisao: 'aprovar' }); }, true);
     if (p.bloqueado) ok.disabled = true;
     acoes.appendChild(ok);
-    acoes.appendChild(botao('Recusar', '', function () { return api('/api/acesso/decidir', { id: p.id, decisao: 'recusar' }); }));
+    acoes.appendChild(botao('Recusar', '', function () { return api('/api/acesso/decidir', { id: p.id, decisao: 'recusar' }); }, true));
     info.appendChild(acoes);
     card.appendChild(info);
     return card;
@@ -758,6 +869,8 @@ const SCRIPT_PEDIDOS = `(function () {
         var pess = document.getElementById('pd-pessoas');
         pend.replaceChildren();
         pess.replaceChildren();
+        pend.removeAttribute('aria-busy');
+        pess.removeAttribute('aria-busy');
         BUSCA = j.busca === true;
         j.pendentes.forEach(function (p) { pend.appendChild(pendente(p, j.limite)); });
         if (!j.pendentes.length) pend.appendChild(el('p', 'pd-vazio', 'Nenhum pedido esperando.'));
@@ -770,7 +883,15 @@ const SCRIPT_PEDIDOS = `(function () {
         if (!listaCarregada) { document.getElementById('pd-lista').value = j.lista.join('\\n'); listaCarregada = true; }
         document.getElementById('pd-faltam-t').textContent = 'Ainda não pediram (' + j.naoPediram.length + ' da lista)';
         document.getElementById('pd-faltam').textContent = j.naoPediram.join(', ') || 'Todos da lista já pediram.';
-      }).catch(falhou);
+      }).catch(function (e) {
+        // A primeira carga falhou: os blocos de espera saem, a mensagem fica.
+        ['pd-pendentes', 'pd-pessoas'].forEach(function (id) {
+          var x = document.getElementById(id);
+          if (x.getAttribute('aria-busy')) { x.replaceChildren(); x.removeAttribute('aria-busy'); }
+        });
+        if (document.getElementById('pd-resumo').textContent === 'Carregando…') document.getElementById('pd-resumo').textContent = '';
+        falhou(e);
+      });
   }
   document.getElementById('pd-salvar').addEventListener('click', function () {
     var b = this;

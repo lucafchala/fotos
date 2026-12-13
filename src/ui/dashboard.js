@@ -810,6 +810,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .photo-cover-preview{display:none;width:100%;height:72px;object-fit:cover;border-radius:7px;background:var(--bg3);margin-top:.4rem;margin-left:1.5rem;border:1px solid var(--border);max-width:calc(100% - 1.5rem)}
     /* inline spinner */
     .spinner{display:inline-block;width:13px;height:13px;border:2px solid rgba(10,10,10,.35);border-top-color:#0a0a0a;border-radius:50%;vertical-align:-2px;margin-right:.45rem;animation:spin .6s linear infinite}
+    /* Em fundo escuro (as janelas de pastas e de QR): o mesmo indicador, claro. */
+    .spinner-claro{border-color:rgba(240,235,229,.25);border-top-color:var(--text)}
     @keyframes spin{to{transform:rotate(360deg)}}
     /* metrics: sortable headers + inline bar */
     .metrics-table th.sortable{cursor:pointer;user-select:none}
@@ -903,6 +905,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       *,*::before,*::after{transition:none!important;animation-duration:.001ms!important;animation-iteration-count:1!important}
       .toast{transition:opacity .001ms!important}
       .spinner{animation:none!important;border-top-color:#0a0a0a;border-right-color:transparent}
+      .spinner-claro{border-top-color:var(--text)!important}
     }
   </style>
 </head>
@@ -2909,7 +2912,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         '<div class="confirm-sheet qr-sheet" role="dialog" aria-modal="true" aria-labelledby="qr-titulo">' +
           '<div class="confirm-body">' +
             '<h3 id="qr-titulo">QR code — ' + esc(ev.title || ev.slug) + '</h3>' +
-            '<p id="qr-aviso" role="status" aria-live="polite">Carregando...</p>' +
+            '<p id="qr-aviso" role="status" aria-live="polite"><span class="spinner spinner-claro" aria-hidden="true"></span>Gerando o QR code…</p>' +
             '<label class="qr-seletor" id="qr-seletor" hidden>Qual link<select id="qr-alvo"></select></label>' +
             '<canvas class="qr-tela" id="qr-tela" hidden role="img" aria-label="QR code"></canvas>' +
             '<div class="qr-url" id="qr-url"></div>' +
@@ -3020,7 +3023,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         '<div class="confirm-sheet pa-sheet" role="dialog" aria-modal="true" aria-labelledby="pa-titulo">' +
           '<div class="confirm-body">' +
             '<h3 id="pa-titulo"></h3>' +
-            '<p id="pa-aviso" role="status" aria-live="polite">Carregando...</p>' +
+            '<p id="pa-aviso" role="status" aria-live="polite"><span class="spinner spinner-claro" aria-hidden="true"></span>Lendo as pastas no Drive…</p>' +
             '<div id="pa-corpo"></div>' +
           '</div>' +
           '<div class="confirm-foot">' +

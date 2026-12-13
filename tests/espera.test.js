@@ -1,0 +1,67 @@
+// Esperas que parecem menores (13/12/2026, pedido do dono: "se o Turnstile
+// demorar, mostre ele para a pessoa entender, ou coloque um spinner" e
+// "aplique táticas de fazer o carregamento parecer menor em tudo"). O que
+// estes testes prendem:
+//  1. o pedido de acesso: a verificação começa a carregar já na etapa do nome,
+//     o lugar dela diz o que está acontecendo (com o indicador girando), e
+//     "Enviar pedido" tocado antes da hora espera e envia sozinho, sem a frase
+//     antiga que mandava esperar;
+//  2. a página de quem aprova: blocos no lugar dos pedidos até a lista chegar,
+//     o botão tocado gira, e o cartão decidido sai de vista na hora;
+//  3. o painel: as janelas de pastas e de QR mostram o indicador.
+// O comportamento no navegador (o envio automático com a verificação lenta)
+// é conferido pelo roteiro da festa com o Turnstile simulado.
+
+import { describe, it, expect } from 'vitest';
+import { paginaDoCadeadoHTML, paginaDosPedidosHTML } from '../src/ui/acesso.js';
+import { dashboardHTML } from '../src/ui/dashboard.js';
+
+const scriptsDe = html => [...html.matchAll(/<script nonce="[^"]*">([\s\S]*?)<\/script>/g)].map(m => m[1]);
+
+describe('o pedido de acesso', () => {
+  const html = paginaDoCadeadoHTML({ estado: 'pedir', evento: { slug: 'festa', title: 'Festa' }, slug: 'festa', titulo: 'Festa', nonce: 'N', formToken: 'FT', siteKey: 'SK', desafio: 'virar-sorrir' });
+
+  it('o lugar da verificação mostra o que está acontecendo, com o indicador girando', () => {
+    expect(html).toMatch(/<div id="ac-ts" class="ac-ts"><p class="ac-ts-espera" id="ac-ts-espera" role="status"><span class="spin" id="ac-ts-spin" aria-hidden="true"><\/span><span id="ac-ts-txt">Preparando a verificação de segurança…<\/span><\/p><div id="ac-ts-w"><\/div><\/div>/);
+    expect(html).toContain('@keyframes ac-gira');
+  });
+
+  it('a verificação carrega desde a etapa do nome e o envio antes da hora espera e sai sozinho', () => {
+    const js = scriptsDe(html).join('\n');
+    expect(js).toContain('if (n >= 1) carregaVerificacao();');
+    expect(js).toContain("ocupado(enviar, 'Verificando…');");
+    expect(js).toContain('if (esperaVerif) { esperaVerif = false; envia(); }');
+    expect(js).toContain("ocupado(tirar, 'Abrindo a câmera…');");
+    expect(js).not.toContain('Espere a verificação de segurança terminar.');
+  });
+
+  it('os scripts da página não usam nada que um template literal estragaria', () => {
+    for (const js of scriptsDe(html)) expect(() => new Function(js)).not.toThrow();
+  });
+});
+
+describe('a página de quem aprova', () => {
+  const html = paginaDosPedidosHTML({ slug: 'festa', titulo: 'Festa', linha: '', voltar: '/', nonce: 'N' });
+
+  it('blocos no lugar dos pedidos até a lista chegar', () => {
+    expect(html).toContain('<div id="pd-pendentes" class="pd-lista" aria-busy="true"><div class="pd-esq" aria-hidden="true"></div><div class="pd-esq" aria-hidden="true"></div></div>');
+    expect(html).toContain("pend.removeAttribute('aria-busy');");
+  });
+
+  it('o botão tocado gira e o cartão decidido sai de vista na hora (e volta se der erro)', () => {
+    const js = scriptsDe(html).join('\n');
+    expect(js).toContain("var card = some ? b.closest('.pd-card') : null;");
+    expect(js).toContain("if (card) card.classList.remove('saindo');");
+    expect(js).toContain("decisao: 'aprovar' }); }, true);");
+    expect(js).toContain("decisao: 'recusar' }); }, true));");
+    for (const s of scriptsDe(html)) expect(() => new Function(s)).not.toThrow();
+  });
+});
+
+describe('o painel', () => {
+  it('as janelas de pastas e de QR mostram o indicador enquanto carregam', () => {
+    const html = dashboardHTML([], [], 'NONCE');
+    expect(html).toContain('<span class="spinner spinner-claro" aria-hidden="true"></span>Lendo as pastas no Drive…');
+    expect(html).toContain('<span class="spinner spinner-claro" aria-hidden="true"></span>Gerando o QR code…');
+  });
+});

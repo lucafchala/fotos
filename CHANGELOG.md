@@ -21,6 +21,26 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.5.2] — ainda não publicada
+
+- **As esperas aparecem e parecem menores.** Pedido do dono: no pedido de
+  acesso, quem tocava em "Enviar pedido" antes da verificação de segurança
+  terminar recebia só "Espere a verificação de segurança terminar", sem nada na
+  tela mostrando a espera. Agora:
+  - **pedido de acesso:** a verificação começa a carregar já na etapa do nome
+    (não só na última), o lugar dela diz o que está acontecendo, com o
+    indicador girando, e vira "✓ Verificação concluída"; o toque antes da hora
+    vira "Verificando…" no botão e o pedido **sai sozinho** quando ela passa;
+    "Abrir a câmera" e o envio ("Enviando as fotos…") também giram;
+  - **página de quem aprova:** blocos no lugar dos pedidos até a lista chegar,
+    o botão tocado gira, e o cartão aprovado ou recusado sai de vista na hora
+    (volta se der erro);
+  - **painel:** as janelas "Pastas e links…" e "QR code" mostram o indicador
+    enquanto leem.
+
+  Testes em `tests/espera.test.js`; o roteiro da festa no navegador confere o
+  envio automático com a verificação lenta.
+
 ## [6.5.1] — ainda não publicada
 
 - **Painel: o bloco "Álbum Entre Nós" deixou de dizer que as buscas são só do
