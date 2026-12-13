@@ -6581,18 +6581,23 @@ export function ehRobo(request) {
 function contaAberturaDaGaleria(request, env, ctx, slug, pode, capSlug = '') {
   if (!pode || request.method !== 'GET') return [];
   // Robô conhecido não abre galeria: o Google rastreia `/galeria/<slug>` desde a
-  // v3 e cada rastreio virava uma "abertura" (e a taxa passava de 100%).
-  if (ehRobo(request)) return [];
+  // v3 e cada rastreio virava uma "abertura" (e a taxa passava de 100%). O
+  // indexador do próprio site, com o token dele, também não (13/12/2026).
+  if (ehRobo(request) || indexadorAutorizado(request, env)) return [];
   if ((request.headers.get('Sec-Purpose') || '').includes('prefetch')) return [];
   const cookies = request.headers.get('Cookie') || '';
   /** @type {string[]} */
   const sai = [];
+  // O caminho do cookie é o da galeria NESTE endereço (13/12/2026): no domínio
+  // do álbum ela mora em "/" e "/<evento>", e o cookie preso a /galeria/<slug>
+  // nunca voltava — cada página aberta no entrenos2026.com contava de novo.
+  const base = baseDaGaleria(slug, new URL(request.url).hostname);
   // O projeto: uma abertura por navegador por hora, na página inicial ou em
   // qualquer capítulo.
   const nome = `gv_${slug}`;
   if (!cookies.includes(`${nome}=1`)) {
     bumpCounter(env, ctx || null, `galeria_views:${slug}`);
-    sai.push(`${nome}=1; Max-Age=3600; Path=/galeria/${slug}; SameSite=Lax; Secure`);
+    sai.push(`${nome}=1; Max-Age=3600; Path=${base || '/'}; SameSite=Lax; Secure`);
   }
   // O capítulo: a mesma regra, com o cookie preso ao caminho dele. O "_" nunca
   // existe num slug, então projeto+capítulo não se confundem.
@@ -6600,7 +6605,7 @@ function contaAberturaDaGaleria(request, env, ctx, slug, pode, capSlug = '') {
     const nomeCap = `gv_${slug}_${capSlug}`;
     if (!cookies.includes(`${nomeCap}=1`)) {
       bumpCounter(env, ctx || null, `galeria_views:${slug}:${capSlug}`);
-      sai.push(`${nomeCap}=1; Max-Age=3600; Path=/galeria/${slug}/${capSlug}; SameSite=Lax; Secure`);
+      sai.push(`${nomeCap}=1; Max-Age=3600; Path=${base}/${capSlug}; SameSite=Lax; Secure`);
     }
   }
   return sai;

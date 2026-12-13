@@ -21,6 +21,27 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.4.1] — ainda não publicada
+
+- **"Abriram a galeria" não conta mais o que não é gente.** Os números do
+  painel estavam inflados: perto de 10 mil "aberturas" por dia no Entre Nós
+  desde o lançamento, contra ~2,6 mil visitas no mês. Duas causas:
+  - **o indexador da busca pelo rosto contava como visitante.** Ele relê o
+    índice e todos os capítulos do álbum a cada 5 minutos, e o nome dele não
+    estava na lista de robôs. Agora ele não conta (pelo token ou pelo nome),
+    nem o das versões leves dos vídeos, nem o vigia do status;
+  - **no entrenos2026.com, cada página contava de novo.** O cookie de "uma
+    abertura por navegador por hora" ficava preso a `/galeria/<slug>`, caminho
+    que não existe no domínio do álbum (lá a galeria mora em `/` e `/<evento>`),
+    então o navegador nunca o devolvia. Agora o cookie vale no caminho de cada
+    endereço.
+
+  Os dias até 13/12 não têm como ser corrigidos: os dois gráficos de aberturas
+  avisam que estão inflados. O gráfico de acessos também diz que o último dia é
+  hoje, ainda em andamento (a queda no fim da linha era só isso), e a dica do
+  dia mostra "hoje, até agora". Testes em `tests/galeria-capitulos.test.js`
+  ("contadores por capítulo").
+
 ## [6.4.0] — ainda não publicada
 
 - **Aba "Atalhos" no painel: todas as funções do site e do álbum num lugar
