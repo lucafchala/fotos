@@ -1278,6 +1278,25 @@ export async function checkRateLimit(env, ip, key, limit, windowSecs) {
   }
 }
 
+// Só olha o limite, sem contar a passagem (RateLimiter.peek). Mesma política
+// de falha: ABERTO, com registro no healthz.
+/**
+ * @param {Env} env
+ * @param {string} ip
+ * @param {string} key
+ * @param {number} limit
+ * @param {number} windowSecs
+ */
+export async function peekRateLimit(env, ip, key, limit, windowSecs) {
+  try {
+    const id = env.RATELIMIT.idFromName(`${key}:${ipParaLimite(ip)}`);
+    return await env.RATELIMIT.get(id).peek(limit, windowSecs);
+  } catch (e) {
+    noteDegraded('rate limit indisponível', `${key} — ${umaLinha(errMessage(e)).slice(0, 120)}`, e);
+    return true;
+  }
+}
+
 // O mesmo, em balde de fichas (RateLimiter.take): absorve a rajada e devolve
 // fichas continuamente, e a recusa diz em quantos segundos tentar de novo.
 // Usado onde o público chega junto pelo mesmo IP (o portão do Drive). Mesma
@@ -1358,7 +1377,10 @@ export async function soltaLease(env, chave, ms) {
  */
 export function ipParaLimite(ip) {
   const s = String(ip || '').trim().toLowerCase();
-  if (!s.includes(':')) return s;
+  // Só endereço IPv6 de verdade vira /64. Chave que não é IP e tem ':' (a trava
+  // `global:<slug>` da prévia e da editora) passa igual: antes ela virava
+  // '0:e::/64' e todos os álbuns que começam parecido dividiam um contador.
+  if (!s.includes(':') || !/^[0-9a-f:.]+$/.test(s)) return s;
   const v4 = s.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
   if (v4) return v4[1];
   const [cabeca, cauda] = s.split('::');

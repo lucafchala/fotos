@@ -49,7 +49,7 @@ import {
   getAgenda, saveAgenda, limpaAgenda, getUltimoBackup, registraUltimoBackup,
   hashPassword, verifyPassword, generateToken, sha256Hex,
   CorpoGrandeDemais, lerCorpo, lerTexto, lerFormulario,
-  verifySession, encerraOutrasSessoes, escape, validateSlug, origemDoAlbum, baseDaGaleria, counterStub, enderecoDoAlbum, enderecoDoEvento, albumLancado, albumSurpresa, albumAbertoAoPublico, albumListado, timingSafeEqual, RESERVED_SLUGS, generateId, checkRateLimit, takeToken, devolveToken,
+  verifySession, encerraOutrasSessoes, escape, validateSlug, origemDoAlbum, baseDaGaleria, counterStub, enderecoDoAlbum, enderecoDoEvento, albumLancado, albumSurpresa, albumAbertoAoPublico, albumListado, timingSafeEqual, RESERVED_SLUGS, generateId, checkRateLimit, peekRateLimit, takeToken, devolveToken,
   noteKvFailure, noteDegraded, degradacoesDeTodos, guardaDegradacoes, toCount, errMessage,
   bumpCounter, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
   sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, sendSupportEmail, sendDriveCodeEmail, sendModeracaoEmail, emailCanonico,
@@ -4782,20 +4782,36 @@ export async function handleEnvioEstado(request, env) {
 // ---------------------------------------------------------------------------
 // Prévia do álbum com senha (v3.7): o easter egg da página "em breve"
 // ---------------------------------------------------------------------------
-// A senha fica só como hash (sal aleatório + SHA-256): `sal$hash`, em hex.
-const SENHA_PREVIA_RE = /^[a-f0-9]{32}\$[a-f0-9]{64}$/;
+// A senha fica só como hash. Novas: PBKDF2 (o mesmo `hashPassword` da senha do
+// painel), `pbkdf2:<iterações>:<sal>:<hash>`. Antigas (até v3.8.x): sal
+// aleatório + UMA passada de SHA-256, `sal$hash`. Ainda conferem, para não
+// trancar ninguém no deploy, até o dono digitar a senha de novo no painel.
+// Não há regravação automática no login: trocar o hash muda a marca do cookie
+// e derrubaria todo mundo que já está dentro da prévia.
+const SENHA_PREVIA_ANTIGA_RE = /^[a-f0-9]{32}\$[a-f0-9]{64}$/;
+const SENHA_PREVIA_PBKDF2_RE = /^pbkdf2:[0-9]{1,7}:[a-f0-9]{32}:[a-f0-9]{64}$/;
+/** @param {unknown} v */
+const senhaPreviaValida = v => typeof v === 'string' && (SENHA_PREVIA_PBKDF2_RE.test(v) || SENHA_PREVIA_ANTIGA_RE.test(v));
 
 /** @param {string} senha */
 async function hashSenhaPrevia(senha) {
-  const sal = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-  return `${sal}$${await sha256Hex(`${sal}:${senha}`)}`;
+  return hashPassword(senha);
 }
 
 /** @param {unknown} guardada @param {string} senha */
 async function senhaPreviaConfere(guardada, senha) {
-  if (typeof guardada !== 'string' || !SENHA_PREVIA_RE.test(guardada)) return false;
+  if (typeof guardada !== 'string') return false;
+  if (SENHA_PREVIA_PBKDF2_RE.test(guardada)) return verifyPassword(senha, guardada);
+  if (!SENHA_PREVIA_ANTIGA_RE.test(guardada)) return false;
   const [sal, hash] = guardada.split('$');
   return timingSafeEqual(await sha256Hex(`${sal}:${senha}`), hash);
+}
+
+/** O pedaço do hash que entra no cookie (os dois formatos). @param {unknown} guardada */
+function marcaDoHash(guardada) {
+  const s = String(guardada || '');
+  if (SENHA_PREVIA_PBKDF2_RE.test(s)) return s.split(':')[3].slice(0, 16);
+  return s.split('$')[1]?.slice(0, 16) || '';
 }
 
 /**
@@ -4815,7 +4831,7 @@ export async function aplicaSenhaPrevia(body, evento) {
 }
 
 /** O pedaço do hash que entra no cookie: trocar a senha derruba as prévias. @param {Evento} e */
-const marcaDaSenha = e => String(e.previaSenha || '').split('$')[1]?.slice(0, 16) || '';
+const marcaDaSenha = e => marcaDoHash(e.previaSenha);
 
 /**
  * Esta visita tem a prévia (cookie do easter egg) deste projeto?
@@ -4851,11 +4867,14 @@ export async function handlePrevia(request, env) {
   const slug = body.slug;
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
   if (!await checkRateLimit(env, ip, 'previa', PREVIA_TENTATIVAS_POR_IP_HORA, 3600)) return jsonErr('Muitas tentativas. Tente de novo mais tarde.', 429);
-  if (!await checkRateLimit(env, `global:${slug}`, 'previa-dia', PREVIA_TENTATIVAS_POR_DIA, 86400)) return jsonErr('Muitas tentativas hoje. Tente amanhã.', 429);
+  // A trava do dia conta SÓ as erradas: olha antes, e só a errada gasta. Se a
+  // certa contasse, 25 IPs com 8 chutes cada trancariam o dono até amanhã.
+  if (!await peekRateLimit(env, `global:${slug}`, 'previa-dia', PREVIA_TENTATIVAS_POR_DIA, 86400)) return jsonErr('Muitas tentativas hoje. Tente amanhã.', 429);
   const evento = (await getEvents(env)).find(e => e.slug === slug);
   const secret = signingSecret(env);
   const senha = typeof body.senha === 'string' ? body.senha.normalize('NFC').trim().slice(0, 100) : '';
   if (!evento || !secret || !evento.previaSenha || !senha || !(await senhaPreviaConfere(evento.previaSenha, senha))) {
+    await checkRateLimit(env, `global:${slug}`, 'previa-dia', PREVIA_TENTATIVAS_POR_DIA, 86400);
     return jsonErr('Senha errada.', 403);
   }
   const ttl = PREVIA_COOKIE_DIAS * 86400;
@@ -4894,7 +4913,7 @@ export async function aplicaSenhaEditora(body, evento) {
 }
 
 /** @param {Evento} e */
-const marcaDaEditora = e => String(e.editoraSenha || '').split('$')[1]?.slice(0, 16) || '';
+const marcaDaEditora = e => marcaDoHash(e.editoraSenha);
 
 /**
  * Esta visita é a editora (cookie da senha da editora) deste álbum?
@@ -4951,11 +4970,14 @@ export async function handleEditoraEntrar(request, env) {
   const volta = (/** @type {string} */ q) => new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: `/entrar?${q}`, 'Cache-Control': 'no-store' } });
   if (!validateSlug(slug)) return volta('erro=1');
   if (!await checkRateLimit(env, ip, 'editora', PREVIA_TENTATIVAS_POR_IP_HORA, 3600)) return volta('erro=muitas');
-  if (!await checkRateLimit(env, `global:${slug}`, 'editora-dia', PREVIA_TENTATIVAS_POR_DIA, 86400)) return volta('erro=muitas');
+  if (!await peekRateLimit(env, `global:${slug}`, 'editora-dia', PREVIA_TENTATIVAS_POR_DIA, 86400)) return volta('erro=muitas');
   const evento = (await getEvents(env)).find(e => e.slug === slug);
   const secret = signingSecret(env);
   const senha = typeof corpo.senha === 'string' ? corpo.senha.normalize('NFC').trim().slice(0, 100) : '';
-  if (!evento || !secret || !evento.editoraSenha || !senha || !(await senhaPreviaConfere(String(evento.editoraSenha), senha))) return volta('erro=1');
+  if (!evento || !secret || !evento.editoraSenha || !senha || !(await senhaPreviaConfere(String(evento.editoraSenha), senha))) {
+    await checkRateLimit(env, `global:${slug}`, 'editora-dia', PREVIA_TENTATIVAS_POR_DIA, 86400);
+    return volta('erro=1');
+  }
   const ttl = EDITORA_COOKIE_DIAS * 86400;
   const token = await signToken(secret, { purpose: 'editora', scope: `${evento.slug}:${marcaDaEditora(evento)}`, ttlSecs: ttl });
   const res = new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: '/', 'Cache-Control': 'no-store' } });
@@ -7414,7 +7436,16 @@ const CONSENT_BACKUP_COLS = ['id', ...CONSENT_COLS];
 // dele o backup leva as linhas MAIS RECENTES e diz, na seção, que está
 // incompleto: o caminho completo é `wrangler d1 export` (docs/RELEASE.md).
 // O restore usa o mesmo teto, pelo mesmo orçamento.
+//
+// No Workers Paid (`WORKERS_PLANO = "pago"`, desde nov/2026) o orçamento padrão
+// é de 30 s de CPU, e o teto sobe para CONSENT_BACKUP_MAX_LINHAS_PAGO: pela
+// mesma medida, 30 000 linhas ≈ 130 ms de JSON e ~22 MB, abaixo do teto de 32 MB
+// do corpo do restore (CORPO_BACKUP_MAX). O registro é a prova LGPD de cada
+// aceite; cortar os mais antigos tirava justamente os que uma disputa pede.
 const CONSENT_BACKUP_MAX_LINHAS = 1500;
+const CONSENT_BACKUP_MAX_LINHAS_PAGO = 30_000;
+/** @param {Env} env */
+const tetoDoConsentimento = env => (planoPago(env) ? CONSENT_BACKUP_MAX_LINHAS_PAGO : CONSENT_BACKUP_MAX_LINHAS);
 // Linhas por chamada de `batch()` no restore. Um batch conta como UMA consulta
 // no limite por invocação (50 no gratuito) e roda numa transação: se falhar,
 // perde-se só o lote, e restaurar o mesmo arquivo de novo continua dali
@@ -7440,10 +7471,11 @@ export async function consentParaBackup(env) {
   if (!env.CONSENT_DB) return consentAusente('Banco do registro de consentimento (D1) não configurado neste ambiente.');
   try {
     const db = env.CONSENT_DB;
+    const teto = tetoDoConsentimento(env);
     const [contagem, linhas] = await Promise.all([
       db.prepare('SELECT COUNT(*) AS n FROM image_use_consent').first(),
       db.prepare(`SELECT ${CONSENT_BACKUP_COLS.join(', ')} FROM image_use_consent ORDER BY created_at DESC LIMIT ?`)
-        .bind(CONSENT_BACKUP_MAX_LINHAS).raw(),
+        .bind(teto).raw(),
     ]);
     // Um aceite gravado entre as duas consultas não pode fazer o total ficar
     // menor que o que veio.
@@ -7456,7 +7488,7 @@ export async function consentParaBackup(env) {
       total,
       completo,
       ...(completo ? {} : {
-        motivo: `Só os ${linhas.length} aceites mais recentes de ${total}: acima de ${CONSENT_BACKUP_MAX_LINHAS} o backup do painel não cabe no limite de CPU. O registro inteiro sai por "wrangler d1 export" (docs/RELEASE.md).`,
+        motivo: `Só os ${linhas.length} aceites mais recentes de ${total}: acima de ${teto} o backup do painel não cabe no limite de CPU. O registro inteiro sai por "wrangler d1 export" (docs/RELEASE.md).`,
       }),
     };
   } catch (e) {
@@ -7583,7 +7615,7 @@ async function restauraConsentimento(env, consent) {
   let rejeitadas = 0, vencidas = 0;
   /** @type {(string|number|null)[][]} */
   const validas = [];
-  const linhas = c.linhas.slice(0, CONSENT_BACKUP_MAX_LINHAS);
+  const linhas = c.linhas.slice(0, tetoDoConsentimento(env));
   for (const linha of linhas) {
     const r = linhaDeConsentimentoRestaurada(colunas, linha, prazo);
     if ('recusa' in r) { if (r.recusa === 'vencida') vencidas++; else rejeitadas++; continue; }
@@ -7736,8 +7768,8 @@ export function sanitizeRestoredEvent(ev) {
     out.lancarEm = Number.isFinite(t) && t > agora && t <= agora + LANCAMENTO_MAX_DIAS * 864e5 ? new Date(t).toISOString() : '';
   }
   if (out.lancarContagem !== undefined) out.lancarContagem = out.lancarContagem === true;
-  if (out.previaSenha !== undefined && !(typeof out.previaSenha === 'string' && SENHA_PREVIA_RE.test(out.previaSenha))) out.previaSenha = '';
-  if (out.editoraSenha !== undefined && !(typeof out.editoraSenha === 'string' && SENHA_PREVIA_RE.test(out.editoraSenha))) out.editoraSenha = '';
+  if (out.previaSenha !== undefined && !senhaPreviaValida(out.previaSenha)) out.previaSenha = '';
+  if (out.editoraSenha !== undefined && !senhaPreviaValida(out.editoraSenha)) out.editoraSenha = '';
   if (out.pixChave !== undefined) out.pixChave = chavePixValida(out.pixChave);
   if (out.galeriaEstilo !== undefined && !GALERIA_ESTILOS.includes(out.galeriaEstilo)) out.galeriaEstilo = GALERIA_ESTILOS[0];
   if (out.nomesAmigaveis !== undefined) out.nomesAmigaveis = out.nomesAmigaveis === true;
