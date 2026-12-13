@@ -58,6 +58,16 @@ divergirem, e se o README ficar para trás.
   dia mostra "hoje, até agora". Testes em `tests/galeria-capitulos.test.js`
   ("contadores por capítulo").
 
+### Por dentro
+
+- **O indexador da busca pelo rosto relê o álbum a cada 10 minutos, e não 5.**
+  A lista de fotos da galeria só se renova a cada 10 minutos
+  (`GALERIA_LISTA_TTL_S`), então metade das voltas relia a mesma cópia: ~13 mil
+  páginas por dia no Entre Nós, à toa (custava pouco, uns 4% das requisições
+  incluídas no plano, mas era desperdício). A AWS nunca entrava nisso: ela só
+  é chamada para foto nova. `tests/rosto-indexador.test.js` prende que a volta
+  não fica mais curta que o período da lista.
+
 ## [6.4.0] — ainda não publicada
 
 - **Aba "Atalhos" no painel: todas as funções do site e do álbum num lugar

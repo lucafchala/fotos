@@ -84,7 +84,11 @@ jobs:
           # (texto, coisas, moderacao; ver leiturasDaBusca). Vazia, as três.
           ROSTO_LEITURAS: ${{ vars.ROSTO_LEITURAS }}
           ROSTO_LACO_MIN: '290'
-          ROSTO_INTERVALO_MIN: '5'
+          # 10, e não 5 (13/12/2026): a lista de fotos da galeria só se renova a
+          # cada 10 min (GALERIA_LISTA_TTL_S), então metade das voltas de 5 min
+          # relia a mesma cópia (~13 mil páginas por dia no Entre Nós, à toa).
+          # tests/rosto-indexador.test.js prende que não fica abaixo disso.
+          ROSTO_INTERVALO_MIN: '10'
         # Só contagens no log (ver o topo): o número da volta e nada mais.
         # Uma volta que falha para o laço e marca a execução como falha.
         run: |

@@ -210,6 +210,13 @@ describe('2. o estado mora no site, com o token', () => {
     expect(passos).not.toMatch(/pull_request/);
   });
 
+  it('a volta não é mais curta que o período da lista da galeria (ler mais vezes relê a mesma cópia)', async () => {
+    const { GALERIA_LISTA_TTL_S } = await import('../src/config.js');
+    const yml = await readFile(new URL('../.github/workflows/rosto.yml', import.meta.url), 'utf8');
+    const intervalo = Number(yml.match(/ROSTO_INTERVALO_MIN: '(\d+)'/)?.[1]);
+    expect(intervalo * 60).toBeGreaterThanOrEqual(GALERIA_LISTA_TTL_S);
+  });
+
   it('roda em laço e só se chama de novo a partir da main e depois de dar certo', async () => {
     const yml = await readFile(new URL('../.github/workflows/rosto.yml', import.meta.url), 'utf8');
     const passos = yml.split('\n').filter(l => !l.trim().startsWith('#')).join('\n');
