@@ -4,10 +4,10 @@
 //
 // Como fica:
 //   - A pessoa abre a câmera na própria página (sem foto da galeria) e faz
-//     três quadros: de frente e dois desafios (virar o rosto, sorrir, abrir a
-//     boca) que o SERVIDOR sorteou e assinou no token do formulário, em ordem
-//     também sorteada. Uma foto ou um vídeo pronto não sabem qual desafio vai
-//     cair. Os três quadros vão para o R2, privados.
+//     três quadros: de frente e os dois desafios (virar o rosto e sorrir), na
+//     ordem que o SERVIDOR sorteou e assinou no token do formulário. Uma foto
+//     ou um vídeo pronto não sabem a ordem. Os três quadros vão para o R2,
+//     privados. ("Abrir a boca" saiu em 13/12/2026, pedido do dono.)
 //   - A prova de vida é de quem aprova: a página dos pedidos mostra os três
 //     quadros com o desafio de cada um. Isso não custa nada, e ninguém melhor
 //     que a Mag para reconhecer um colega.
@@ -26,20 +26,24 @@ import { colecoes, confereSaida, lerIdExterno, saiuDaBusca } from './rosto.js';
 import { ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA } from './config.js';
 
 /** Os desafios, depois do quadro de frente. */
-export const DESAFIOS = Object.freeze(['virar', 'sorrir', 'boca']);
-const DESAFIO_SET = new Set(DESAFIOS);
+export const DESAFIOS = Object.freeze(['virar', 'sorrir']);
+// "boca" (abrir a boca) saiu do sorteio em 13/12/2026, a pedido do dono. Segue
+// ACEITO só para a página do pedido aberta antes disso (o token do formulário
+// vale 2 h e leva o desafio assinado) e para mostrar os pedidos antigos a quem
+// aprova. Nunca é sorteado de novo.
+const DESAFIO_SET = new Set([...DESAFIOS, 'boca']);
 
 /**
- * Sorteia dois desafios diferentes, em ordem ("boca-virar"), com o gerador
- * criptográfico: a ordem não se adivinha de uma página para a outra.
+ * Sorteia a ordem dos dois desafios ("sorrir-virar" ou "virar-sorrir"), com o
+ * gerador criptográfico: a ordem não se adivinha de uma página para a outra.
  * @returns {string}
  */
 export function sorteiaDesafio() {
-  const r = new Uint8Array(2);
+  const r = new Uint8Array(1);
   crypto.getRandomValues(r);
   const resto = [...DESAFIOS];
   const a = resto.splice(r[0] % resto.length, 1)[0];
-  return `${a}-${resto[r[1] % resto.length]}`;
+  return `${a}-${resto[0]}`;
 }
 
 /** @param {unknown} v @returns {v is string} */

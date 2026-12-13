@@ -33,6 +33,12 @@ divergirem, e se o README ficar para trás.
   AWS, álbum lançado ou acesso de quem vê); na página de um capítulo, as buscas
   continuam no índice. O rótulo no painel deixou de dizer "(galeria por
   capítulos)". Testes em `tests/galeria-unica-busca.test.js`.
+- **A confirmação do rosto do pedido de acesso não pede mais "abrir a boca".**
+  Pedido do dono. Ficam os três quadros: de frente, virar o rosto e sorrir,
+  na ordem que o servidor sorteia. A página aberta antes da troca ainda envia
+  (o token do formulário vale 2 h), e quem aprova continua vendo "Abrir a
+  boca" nos pedidos antigos. Privacidade, RIPD, ROPA e `docs/ALBUM.md`
+  atualizados (`npm run build:legal`).
 - **"Abriram a galeria" não conta mais o que não é gente.** Os números do
   painel estavam inflados: perto de 10 mil "aberturas" por dia no Entre Nós
   desde o lançamento, contra ~2,6 mil visitas no mês. Duas causas:

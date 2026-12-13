@@ -173,7 +173,7 @@ describe('a regra: a festa nunca é pública', () => {
       // câmera, e só para a própria origem; sem campo de arquivo (sem galeria).
       expect(r.headers.get('Permissions-Policy'), caminho).toContain('camera=(self)');
       expect(html, caminho).not.toContain('type="file"');
-      expect(html, caminho).toMatch(/data-desafio="(virar|sorrir|boca)-(virar|sorrir|boca)"/);
+      expect(html, caminho).toMatch(/data-desafio="(virar-sorrir|sorrir-virar)"/);
     }
   });
 
