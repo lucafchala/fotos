@@ -7,7 +7,7 @@
 //      fora dela, o servidor continua funcionando e o NAVEGADOR quebra no
 //      primeiro redesenho — por isso aqui o texto injetado é executado
 //      isolado, sem o escopo do módulo, e tem de dar o mesmo card.
-//   2. A estrutura que o redesenho promete: uma nav com as quatro seções,
+//   2. A estrutura que o redesenho promete: uma nav com as cinco seções,
 //      cada uma com a sua <section>; o menu "Mais ações" com as ações de
 //      sempre; o formulário em blocos recolhíveis com cada rótulo ligado ao
 //      seu campo; o filtro rápido de status.
@@ -183,11 +183,11 @@ describe('card de evento: conteúdo', () => {
 describe('estrutura do painel', () => {
   const html = dashboardHTML([BASE], ['Formatura'], 'N', 'Agenda aberta');
 
-  it('uma nav com as quatro seções, cada uma com a sua <section>; uma só saída', () => {
+  it('uma nav com as cinco seções, cada uma com a sua <section>; uma só saída', () => {
     const navs = html.match(/<nav class="nav"/g) || [];
     expect(navs).toHaveLength(1);
     const abas = [...html.matchAll(/class="tab[^"]*" (?:id="[^"]+" )?data-onclick="switchTab" data-tab="([a-z]+)"/g)].map(m => m[1]);
-    expect(abas).toEqual(['events', 'requests', 'metrics', 'settings']);
+    expect(abas).toEqual(['events', 'requests', 'metrics', 'atalhos', 'settings']);
     for (const a of abas) expect(html).toContain(`<section id="tab-${a}" class="panel`);
     expect(html.match(/action="\/dashboard\/logout"/g)).toHaveLength(1);
     expect(html).toMatch(/data-tab="events" aria-current="page"/);

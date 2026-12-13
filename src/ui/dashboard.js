@@ -1,4 +1,4 @@
-import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, safeUrl, fontPreloadHTML, fontFaceCSS } from '../utils.js';
+import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, safeUrl, fontPreloadHTML, fontFaceCSS, filhosDoAlbum } from '../utils.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
 import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX } from '../config.js';
 
@@ -163,6 +163,8 @@ export const ICONES = {
   ocultar: svg('<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'),
   mostrar: svg('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'),
   abrir: svg('<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>'),
+  atalhos: svg('<path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/>'),
+  pasta: svg('<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'),
   qr: svg('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/>'),
   duplicar: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>'),
   excluir: svg('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>'),
@@ -257,6 +259,10 @@ export function cardProjetoPainel(e, h, marcado) {
     + (!visivel || e.comingSoon ? itemMenu + '"lancar">' + h.icones.destaque + '<span>Lançar agora…</span></button>' : '')
     + '<a class="menu-item" role="menuitem" href="/' + slug + '" target="_blank" rel="noopener">' + h.icones.abrir + '<span>Abrir a página do projeto</span></a>'
     + itemMenu + '"qr">' + h.icones.qr + '<span>QR code da galeria…</span></button>'
+    // Pastas e links (v6.4.0): a pasta do Drive, os capítulos e as pastas de
+    // quem sobe, e no evento só para aprovados as páginas de aprovar.
+    + (e.driveUrl || e.accessType === 'aprovacao' ? itemMenu + '"pastas">' + h.icones.pasta + '<span>Pastas e links…</span></button>' : '')
+    + (e.accessType === 'aprovacao' ? '<a class="menu-item" role="menuitem" href="/acesso/' + slug + '" target="_blank" rel="noopener">' + h.icones.pedidos + '<span>Pedidos de acesso</span></a>' : '')
     + itemMenu + '"dup">' + h.icones.duplicar + '<span>Duplicar</span></button>'
     + '<div class="menu-sep" role="separator"></div>'
     + '<button type="button" class="menu-item danger" role="menuitem" data-id="' + id + '" data-action="del">' + h.icones.excluir + '<span>Excluir…</span></button>'
@@ -264,6 +270,97 @@ export function cardProjetoPainel(e, h, marcado) {
     + '</div>'
     + '</div>'
     + '</div>';
+}
+
+// ---------------------------------------------------------------------------
+// Aba "Atalhos" (v6.4.0): todas as funções do site e dos álbuns num lugar só
+// ---------------------------------------------------------------------------
+// Pedido do dono: "integre todas as funções do site e do entrenos no
+// dashboard". Cada função que tem endereço vira um link (noutra aba); o que é
+// de um projeto (as pastas do Drive, o QR) abre as janelas que o menu "⋯" já
+// tem. Desenhada só no servidor, a partir da lista de projetos: nenhum link do
+// Drive vai escrito aqui (a janela "Pastas e links…" busca na hora, só para o
+// dono). Os endereços do site são relativos (valem no fotos e na prévia
+// permanente); os do álbum, os do domínio dele.
+/**
+ * @param {import('../utils.js').Evento[]} events
+ * @returns {string}
+ */
+export function atalhosHTML(events) {
+  const esc = escape;
+  const lista = Array.isArray(events) ? events.filter(Boolean) : [];
+  /** @param {string} rotulo @param {string} url @param {string} [dica] */
+  const link = (rotulo, url, dica) => '<li><a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(rotulo) + '</a>'
+    + (dica ? '<span class="at-dica">' + esc(dica) + '</span>' : '') + '</li>';
+  /** @param {string} titulo @param {string[]} itens */
+  const grupo = (titulo, itens) => '<p class="at-sub">' + esc(titulo) + '</p><ul class="at-lista">' + itens.join('') + '</ul>';
+  /** @param {any} e @param {boolean} comQr */
+  const botoes = (e, comQr) => !e ? '' : '<div class="at-acoes">'
+    + (e.driveUrl ? '<button type="button" class="btn-sm" data-atalho="pastas" data-id="' + esc(e.id) + '">' + ICONES.pasta + '<span>Pastas e links…</span></button>' : '')
+    + (comQr ? '<button type="button" class="btn-sm" data-atalho="qr" data-id="' + esc(e.id) + '">' + ICONES.qr + '<span>QR code…</span></button>' : '')
+    + '</div>';
+  const blocos = [];
+  for (const [dominio, a] of Object.entries(DOMINIOS_DE_ALBUM)) {
+    const base = 'https://' + dominio;
+    const ev = lista.find(e => e.slug === a.slug);
+    blocos.push('<div class="bloco at-bloco">'
+      + '<h3>' + esc(a.titulo) + ' <span class="at-dominio">' + esc(dominio) + '</span></h3>'
+      + '<p class="bloco-desc">' + esc(a.linha) + '. Cada link abre a função já pronta: é o mesmo link para mandar à turma.</p>'
+      + grupo('Para a turma', [
+        link('O álbum', base + '/'),
+        link('A linha do tempo', base + '/#eventos'),
+        link('Mandar suas fotos', base + '/#enviar', 'a lista de eventos com a pasta de cada um'),
+        link('Achar minhas fotos pelo rosto', base + '/#rosto'),
+        link('Não quero aparecer na busca pelo rosto', base + '/#sair-da-busca'),
+        link('Procurar nas fotos', base + '/#buscar', 'por palavra: #busca=bolo já procura'),
+        link('Avisar quando chegar foto nova', base + '/#avisar'),
+        link('Apoie o projeto (Pix)', base + '/#apoiar'),
+        link('A turma em números', base + '/numeros'),
+        link('Ajuda', base + '/ajuda'),
+      ])
+      + grupo('Para quem cuida', [
+        link('Entrar como editora', base + '/entrar', 'a Mag, com a senha da editora: ocultar foto, escolher capa, atualizar'),
+        link('A galeria do álbum aqui no fotos', '/galeria/' + a.slug, 'você vê antes do lançamento'),
+      ])
+      + botoes(ev, true)
+      + '</div>');
+    for (const f of filhosDoAlbum(lista, a.slug)) {
+      blocos.push('<div class="bloco at-bloco">'
+        + '<h3>' + esc(f.title || f.slug) + ' <span class="at-dominio">só para a turma</span></h3>'
+        + '<p class="bloco-desc">O evento com cadeado do álbum. Os links do Drive dele não vão para a turma: quem tem o link vê as fotos sem aprovação.</p>'
+        + grupo('Links', [
+          link('A página da festa', base + '/' + f.slug, 'quem não entrou vê o pedido de acesso'),
+          link('Pedidos de acesso: você aprova aqui', '/acesso/' + f.slug),
+          link('Pedidos de acesso: a editora aprova aqui', base + '/acesso/' + f.slug, 'com a senha da editora'),
+        ])
+        + botoes(f, false)
+        + '</div>');
+    }
+  }
+  blocos.push('<div class="bloco at-bloco">'
+    + '<h3>O site <span class="at-dominio">fotos.lucafchala.com</span></h3>'
+    + grupo('Páginas', [
+      link('A galeria de projetos', '/'),
+      link('Suporte', '/suporte', 'WhatsApp, e-mail e o formulário'),
+      link('Sobre', '/sobre'),
+      link('Equipamentos', '/equipamentos'),
+      link('Central de transparência', '/legal', 'os documentos de LGPD e segurança'),
+      link('Privacidade', '/privacidade'),
+      link('Termos de uso', '/termos'),
+    ])
+    + '</div>');
+  blocos.push('<div class="bloco at-bloco">'
+    + '<h3>Operação</h3>'
+    + grupo('Saúde e testes', [
+      link('Status da rede', 'https://status.lucafchala.com', 'o que está no ar, com o histórico'),
+      link('Saúde do site (healthz)', '/api/healthz', 'versão, KV, D1, R2, cron'),
+      link('Prévia permanente do fotos', 'https://preview.fotos.lucafchala.com', 'dados próprios, atrás do Cloudflare Access'),
+      link('Prévia permanente do álbum', 'https://preview.entrenos2026.com'),
+    ])
+    + '</div>');
+  // Sem link para o GitHub (Actions, código): a regra do site só o admite no
+  // rodapé de código-fonte, e o "Invariantes de segurança" da CI reprova.
+  return '<div class="grade-blocos">' + blocos.join('') + '</div>';
 }
 
 /**
@@ -328,7 +425,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     /* ================================================================
        Estrutura do painel (redesenho em blocos, out/2026)
        ----------------------------------------------------------------
-       Uma <nav> só, com as quatro seções. No computador (>= 900 px) ela
+       Uma <nav> só, com as cinco seções. No computador (>= 900 px) ela
        mora numa barra lateral fixa; no celular, a MESMA nav vira uma barra
        de baixo, ao alcance do polegar, e a marca + "Ver site"/"Sair" ficam
        numa barra de cima. Nada é desenhado duas vezes no HTML: só o CSS
@@ -348,7 +445,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .btn-sm{display:inline-flex;align-items:center;gap:.35rem;background:none;border:1px solid var(--border);color:var(--text2);padding:.45rem .875rem;border-radius:8px;font-size:.75rem;font-weight:500;text-decoration:none;transition:border-color .2s,color .2s}
     .btn-sm:hover{border-color:#444;color:var(--text)}
     /* navegação: barra de baixo no celular */
-    .nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(13,13,13,.97);border-top:1px solid var(--border);padding:.35rem .25rem calc(.35rem + env(safe-area-inset-bottom))}
+    .nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(13,13,13,.97);border-top:1px solid var(--border);padding:.35rem .25rem calc(.35rem + env(safe-area-inset-bottom))}
     .tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:52px;background:none;border:none;border-radius:10px;color:var(--text3);font-size:.68rem;font-weight:500;letter-spacing:.02em;transition:color .2s,background .2s}
     .tab svg{width:20px;height:20px;flex-shrink:0}
     .tab.active{color:var(--text)}
@@ -731,6 +828,28 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .qr-tela{display:block;margin:.75rem auto;max-width:100%;height:auto;background:#fff;border-radius:8px}
     .qr-url{font-size:.75rem;color:var(--text3);overflow-wrap:anywhere;text-align:center}
     .qr-sheet .confirm-foot{flex-wrap:wrap}
+    /* Aba Atalhos (v6.4.0) */
+    .at-dominio{font-size:.75rem;font-weight:400;color:var(--text3);margin-left:.35rem}
+    .at-sub{font-size:.75rem;font-weight:600;color:var(--text2);margin:1rem 0 .25rem}
+    .at-lista{list-style:none;margin:0;padding:0}
+    .at-lista li{display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .6rem;padding:.4rem 0;border-top:1px solid var(--border)}
+    .at-lista li:first-child{border-top:0}
+    .at-lista a{color:var(--text);font-size:.85rem;text-decoration:underline;text-underline-offset:2px;display:inline-block;min-height:24px;padding:.15rem 0;overflow-wrap:anywhere}
+    .at-dica{font-size:.75rem;color:var(--text3)}
+    .at-acoes{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+    .at-acoes .btn-sm svg{width:15px;height:15px}
+    /* Pastas e links do projeto (v6.4.0) */
+    .pa-sheet{max-width:480px;max-height:calc(100dvh - 2rem);display:flex;flex-direction:column}
+    .pa-sheet .confirm-body{overflow-y:auto;padding-bottom:.75rem}
+    .pa-sec{font-size:.75rem;font-weight:600;color:var(--text2);margin:1rem 0 .35rem}
+    .pa-lista,.pa-filhas{list-style:none;margin:0;padding:0}
+    .pa-lista>li{padding:.4rem 0;border-top:1px solid var(--border)}
+    .pa-lista>li:first-child{border-top:0}
+    .pa-filhas{display:flex;flex-wrap:wrap;gap:.35rem .5rem;margin-top:.35rem;padding-left:1rem}
+    .pa-sheet a{color:var(--text);font-size:.85rem;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;display:inline-block;min-height:24px;padding:.15rem 0}
+    .pa-filhas a{font-size:.8rem;color:var(--text2)}
+    .pa-nota{font-size:.75rem;color:var(--text3);margin-top:.35rem}
+    .pa-alerta{font-size:.8rem;line-height:1.5;color:var(--red-texto);border:1px solid var(--red);border-radius:8px;padding:.6rem .75rem;margin:.5rem 0 0}
     /* confirm dialog */
     .confirm-sheet{background:var(--bg);width:100%;max-width:400px;border-radius:14px;border:1px solid var(--border);overflow:hidden;margin:0 1rem}
     .confirm-body{padding:1.5rem 1.5rem 1.25rem}
@@ -797,6 +916,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <button class="tab active" data-onclick="switchTab" data-tab="events" aria-current="page">${ICONES.projetos}<span>Eventos</span></button>
       <button class="tab" id="tab-btn-requests" data-onclick="switchTab" data-tab="requests">${ICONES.pedidos}<span>Pedidos</span><span class="tab-badge" id="requests-badge" hidden></span></button>
       <button class="tab" data-onclick="switchTab" data-tab="metrics">${ICONES.metricas}<span>Métricas</span></button>
+      <button class="tab" data-onclick="switchTab" data-tab="atalhos">${ICONES.atalhos}<span>Atalhos</span></button>
       <button class="tab" data-onclick="switchTab" data-tab="settings">${ICONES.ajustes}<span>Ajustes</span></button>
     </nav>
     <div class="lateral-pe">
@@ -1026,6 +1146,17 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   </section>
 
   <!-- AJUSTES -->
+  <!-- ATALHOS (v6.4.0): todas as funções do site e dos álbuns -->
+  <section id="tab-atalhos" class="panel" aria-labelledby="h-atalhos">
+    <div class="secao-cabeca">
+      <div>
+        <h1 id="h-atalhos">Atalhos</h1>
+        <p class="secao-sub">Todas as funções do site e do álbum num lugar só. Os links abrem noutra aba.</p>
+      </div>
+    </div>
+    ${atalhosHTML(events)}
+  </section>
+
   <section id="tab-settings" class="panel" aria-labelledby="h-ajustes">
     <div class="secao-cabeca">
       <div>
@@ -1631,6 +1762,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       else if (action === 'dup') duplicateEvent(id);
       else if (action === 'del') deleteEvent(id);
       else if (action === 'qr') abreQr(id, abridor);
+      else if (action === 'pastas') abrePastas(id, abridor);
       else if (action === 'pin') togglePin(id);
       else if (action === 'vis') toggleVisible(id);
       else if (action === 'lancar') lancarAgora(id);
@@ -2864,6 +2996,119 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         sel.addEventListener('change', function() { carrega(sel.value); });
       }
       setTimeout(function() { (q('#qr-png').disabled ? q('#qr-fechar') : q('#qr-png')).focus(); }, 30);
+    }
+
+    // ---- Aba Atalhos (v6.4.0): os botões abrem as janelas do menu "⋯" ----
+    document.getElementById('tab-atalhos').addEventListener('click', function(ev) {
+      const b = ev.target.closest('[data-atalho]');
+      if (!b) return;
+      if (b.dataset.atalho === 'pastas') abrePastas(b.dataset.id, b);
+      else if (b.dataset.atalho === 'qr') abreQr(b.dataset.id, b);
+    });
+
+    // ---- Pastas e links do projeto (v6.4.0) ----
+    // A árvore vem de /api/pastas (lida no Drive na hora). Tudo é montado com
+    // createElement/textContent: o nome das pastas vem do Drive.
+    async function abrePastas(id, abridor) {
+      const ev = events.find(function(x) { return x.id === id; });
+      if (!ev) return;
+      const prev = abridor || document.activeElement;
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay open';
+      overlay.style.alignItems = 'center';
+      overlay.innerHTML =
+        '<div class="confirm-sheet pa-sheet" role="dialog" aria-modal="true" aria-labelledby="pa-titulo">' +
+          '<div class="confirm-body">' +
+            '<h3 id="pa-titulo"></h3>' +
+            '<p id="pa-aviso" role="status" aria-live="polite">Carregando...</p>' +
+            '<div id="pa-corpo"></div>' +
+          '</div>' +
+          '<div class="confirm-foot">' +
+            '<button type="button" class="confirm-cancel" id="pa-fechar">Fechar</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      const q = function(sel) { return overlay.querySelector(sel); };
+      q('#pa-titulo').textContent = 'Pastas e links: ' + (ev.title || ev.slug);
+      const atras = [document.getElementById('app'), document.getElementById('overlay')];
+      const eraInerte = atras.map(function(el) { return !!el && el.inert; });
+      atras.forEach(function(el) { if (el) el.inert = true; });
+      function fecha() {
+        document.removeEventListener('keydown', onKey, true);
+        atras.forEach(function(el, i) { if (el) el.inert = eraInerte[i]; });
+        overlay.remove();
+        if (prev && typeof prev.focus === 'function') { try { prev.focus(); } catch (e) {} }
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); fecha(); }
+        else if (e.key === 'Tab') {
+          const f = Array.prototype.filter.call(overlay.querySelectorAll('a, button'), function(el) { return !el.disabled; });
+          if (!f.length) return;
+          const idx = f.indexOf(document.activeElement);
+          e.preventDefault();
+          f[e.shiftKey ? (idx <= 0 ? f.length - 1 : idx - 1) : (idx === f.length - 1 ? 0 : idx + 1)].focus();
+        }
+      }
+      document.addEventListener('keydown', onKey, true);
+      overlay.addEventListener('click', function(e) { if (e.target === overlay) fecha(); });
+      q('#pa-fechar').addEventListener('click', fecha);
+      setTimeout(function() { q('#pa-fechar').focus(); }, 30);
+      function el(tag, cls, texto) {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (texto) n.textContent = texto;
+        return n;
+      }
+      function link(texto, url) {
+        const u = String(url || '');
+        if (u.indexOf('https://') !== 0 && u.charAt(0) !== '/') return el('span', '', texto);
+        const a = el('a', '', texto);
+        a.href = u;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        return a;
+      }
+      let r;
+      try {
+        r = await api('GET', '/api/pastas?slug=' + encodeURIComponent(ev.slug));
+      } catch (err) {
+        q('#pa-aviso').textContent = 'Não foi possível carregar: ' + err.message;
+        return;
+      }
+      const corpo = q('#pa-corpo');
+      q('#pa-aviso').textContent = '';
+      if (r.aprovacao) corpo.appendChild(el('p', 'pa-alerta', 'Os links do Drive não vão para a turma nem para grupo nenhum: quem tem o link vê as fotos sem passar pela aprovação.'));
+      if (r.site && r.site.length) {
+        corpo.appendChild(el('p', 'pa-sec', 'No site'));
+        const ul = el('ul', 'pa-lista');
+        r.site.forEach(function(s) { const li = el('li'); li.appendChild(link(s.rotulo, s.url)); ul.appendChild(li); });
+        corpo.appendChild(ul);
+      }
+      corpo.appendChild(el('p', 'pa-sec', 'No Drive'));
+      if (!r.raiz) {
+        corpo.appendChild(el('p', 'pa-nota', 'Este projeto ainda não tem pasta do Drive.'));
+      } else {
+        const ul = el('ul', 'pa-lista');
+        const topo = el('li');
+        topo.appendChild(link('Pasta do projeto', r.raiz));
+        ul.appendChild(topo);
+        (r.itens || []).forEach(function(p) {
+          const li = el('li');
+          li.appendChild(link(p.nome, p.url));
+          if (p.filhas && p.filhas.length) {
+            const sub = el('ul', 'pa-filhas');
+            p.filhas.forEach(function(f) { const x = el('li'); x.appendChild(link(f.nome, f.url)); sub.appendChild(x); });
+            li.appendChild(sub);
+          } else if (p.falhou) {
+            li.appendChild(el('p', 'pa-nota', 'O Drive não abriu esta pasta agora.'));
+          }
+          ul.appendChild(li);
+        });
+        (r.outras || []).forEach(function(o) { const li = el('li'); li.appendChild(link(o.rotulo, o.url)); ul.appendChild(li); });
+        corpo.appendChild(ul);
+        if (r.erro) corpo.appendChild(el('p', 'pa-nota', 'O Drive não respondeu agora, então só a pasta do projeto aparece. ' + r.erro));
+        else if (r.truncada) corpo.appendChild(el('p', 'pa-nota', 'A lista foi cortada aqui: o resto está dentro da pasta do projeto.'));
+      }
     }
 
     // ---- Row action helpers ----

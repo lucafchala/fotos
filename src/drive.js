@@ -23,7 +23,7 @@ import {
   GALERIA_MAX_PROFUNDIDADE, GALERIA_MAX_CHAMADAS, GALERIA_MAX_OCULTAS, GALERIA_MAX_CHAMADAS_CAP,
   GALERIA_MAX_CHAMADAS_PAGO, GALERIA_MAX_CHAMADAS_CAP_PAGO, GALERIA_MAX_PASTAS_PAGO, ENVIO_MAX_CHAMADAS_PAGO,
   AUTOR_PADRAO, CREDITOS_PADRAO, GALERIA_CREDITOS_MAX_LINHAS, GALERIA_CREDITOS_NOME_MAX,
-  GALERIA_CREDITOS_EMAIL_MAX, EMAIL_RE, GALERIA_MAX_CAPITULOS,
+  GALERIA_CREDITOS_EMAIL_MAX, EMAIL_RE, GALERIA_MAX_CAPITULOS, PAINEL_PASTAS_MAX, PAINEL_PASTAS_MAX_PAGO,
   GALERIA_LEASE_S, GALERIA_LEASE_POS_S, GALERIA_REVERIFICA_S, GALERIA_VELHO_MAX_S, GALERIA_ESPERA_MS, GALERIA_ESPERAS,
   NOVAS_JANELA_DIAS, EPOCA_CRIADA_MS, NOVAS_RESUMO_MAX, ENVIO_ASSINATURAS_POR_LISTA, RESUMO_DIAS_MAX,
 } from './config.js';
@@ -2306,4 +2306,62 @@ export async function pastasDeEnvio(env, caps, creditos, { ctx, atualizar = fals
 /** Só para os testes: esquece as pastas de envio guardadas no isolate. */
 export function limpaCacheEnvio() {
   memoriaEnvio.clear();
+}
+
+// ---------------------------------------------------------------------------
+// "Pastas no Drive…" no painel (v6.4.0)
+// ---------------------------------------------------------------------------
+// O dono pediu os links de tudo à mão no painel: a pasta do projeto, cada
+// capítulo (subpasta de primeiro nível) e, dentro dele, as pastas de quem sobe
+// (chala, mag). Só pastas, lidas na hora em que o dono abre a janela — sem
+// cache: é raro, e a lista tem de ser a de agora (a pasta que ele acabou de
+// criar aparece). Uma chamada para a raiz e uma por subpasta aberta, até
+// PAINEL_PASTAS_MAX(_PAGO). Uma subpasta que falha não derruba as outras.
+
+/**
+ * @typedef {{ nome: string, id: string, rk: string }} PastaSimples
+ * @typedef {PastaSimples & { filhas: PastaSimples[], aberta: boolean, falhou?: boolean }} PastaComFilhas
+ */
+
+/**
+ * @param {string} chave
+ * @param {{ id: string, rk: string }} pasta
+ * @returns {Promise<{ lista: PastaSimples[], mais: boolean }>}
+ */
+async function soAsPastas(chave, pasta) {
+  const pagina = await chamaDrive(chave, pasta, '', true);
+  /** @type {PastaSimples[]} */
+  const lista = [];
+  for (const f of Array.isArray(pagina.files) ? pagina.files : []) {
+    if (!f || typeof f.id !== 'string' || !ID_RE.test(f.id)) continue;
+    const rk = typeof f.resourceKey === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(f.resourceKey) ? f.resourceKey : '';
+    lista.push({ nome: String(f.name || 'Sem nome').slice(0, 120), id: f.id, rk });
+  }
+  lista.sort((a, b) => ordemNatural(a.nome, b.nome));
+  return { lista, mais: !!pagina.nextPageToken };
+}
+
+/**
+ * As pastas de um projeto, dois níveis (capítulos e, dentro, as de quem sobe).
+ * Lança DriveError se a raiz não puder ser lida.
+ * @param {{ GOOGLE_DRIVE_API_KEY?: string, WORKERS_PLANO?: string }} env
+ * @param {{ id: string, resourceKey: string }} pasta
+ * @returns {Promise<{ itens: PastaComFilhas[], truncada: boolean }>}
+ */
+export async function arvoreDePastas(env, pasta) {
+  const chave = (env.GOOGLE_DRIVE_API_KEY || '').trim();
+  if (!chave) throw new DriveError('chave-ausente', 'Falta a chave da Drive API (GOOGLE_DRIVE_API_KEY).');
+  if (!ID_RE.test(pasta.id)) throw new DriveError('pasta-inacessivel', 'O link do Drive deste projeto não aponta para uma pasta.');
+  const raiz = await soAsPastas(chave, { id: pasta.id, rk: pasta.resourceKey });
+  const teto = planoPago(env) ? PAINEL_PASTAS_MAX_PAGO : PAINEL_PASTAS_MAX;
+  const abertas = raiz.lista.slice(0, teto);
+  const dentro = await Promise.all(abertas.map(p => soAsPastas(chave, p).catch(() => null)));
+  /** @type {PastaComFilhas[]} */
+  const itens = raiz.lista.map((p, i) => {
+    if (i >= teto) return { ...p, filhas: [], aberta: false };
+    const d = dentro[i];
+    return d ? { ...p, filhas: d.lista, aberta: true } : { ...p, filhas: [], aberta: true, falhou: true };
+  });
+  const truncada = raiz.mais || raiz.lista.length > teto || dentro.some(d => !!d && d.mais);
+  return { itens, truncada };
 }
