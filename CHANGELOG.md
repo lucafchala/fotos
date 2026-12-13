@@ -21,6 +21,13 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.5.1] — ainda não publicada
+
+- **Painel: o bloco "Álbum Entre Nós" deixou de dizer que as buscas são só do
+  álbum por capítulos.** Desde a 6.5.0 a busca pelo rosto e a busca nas fotos
+  valem também na galeria de página única (a da festa); o texto antigo fazia
+  parecer que desligar os capítulos desligava a busca.
+
 ## [6.5.0] — ainda não publicada
 
 - **Busca pelo rosto e busca nas fotos na galeria de página única.** Até aqui

@@ -1494,7 +1494,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         </details>
         <details class="bloco-form" id="bf-album">
           <summary><span class="bf-titulo">Álbum Entre Nós</span><span class="bf-resumo" data-resumo="bf-album"></span></summary>
-          <p class="field-hint" style="margin:0 0 .9rem">Só para o álbum por capítulos (o Entre Nós): a apresentação, as buscas, o lançamento e quem entra antes. Passo a passo no manual de uso (<code>docs/MANUAL.md</code> no repositório).</p>
+          <p class="field-hint" style="margin:0 0 .9rem">A apresentação, o lançamento e quem entra antes são do álbum por capítulos (o Entre Nós). As buscas (pelo rosto e nas fotos) valem também na galeria de página única, como a da festa. Passo a passo no manual de uso (<code>docs/MANUAL.md</code> no repositório).</p>
           <div class="field">
             <label for="f-abertura">Texto de abertura do álbum <span class="dica-rotulo">(opcional, galeria por capítulos)</span></label>
             <div class="field-hint" id="dica-abertura" style="margin-bottom:.625rem">Preenchido, o índice da galeria ganha uma <strong>abertura</strong>: mosaico com as capas dos eventos, o título grande, este texto, os números do álbum e o botão <em>Mandar suas fotos</em> (só em álbum público). Parágrafos separados por uma linha em branco, sem formatação. Até 2000 caracteres. Vazio = o índice simples.</div>
