@@ -21,6 +21,15 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.6.0] — ainda não publicada
+
+- **Painel: quanto falta da leitura dos rostos.** Ao abrir o projeto, com a
+  busca pelo rosto ligada, a seção mostra quantas fotos do álbum já foram lidas
+  (e a porcentagem), quantas faltam e quando foi contado. O indexador conta no
+  fim de cada execução, junto com o estado que já guarda. Com o álbum lido pela
+  metade a conta não muda; a descrição das fotos (texto, coisas, moderação) não
+  entra na conta, que é só o rosto.
+
 ## [6.5.2] — ainda não publicada
 
 - **As esperas aparecem e parecem menores.** Pedido do dono: no pedido de

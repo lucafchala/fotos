@@ -10,7 +10,7 @@ e sem etapa de build.
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (ainda fechado: mostra "em breve" até o
   lançamento).
-- Versão atual: **6.5.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.6.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -207,8 +207,9 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
 - **Página do projeto.** "Mais vídeos" aceita vídeo e playlist do YouTube; o
   campo "Ordem das pastas" ordena os capítulos e as seções; "Tags no topo da
   página" escolhe o que aparece acima do título.
-- **Busca pelo rosto no painel.** Liga e desliga por projeto, mostra o estado
-  e os erros do indexador e a lista de quem saiu da busca.
+- **Busca pelo rosto no painel.** Liga e desliga por projeto, mostra quanto
+  falta da leitura dos rostos, o estado e os erros do indexador e a lista de
+  quem saiu da busca.
 - **Conta e segurança.** Login com Turnstile invisível, que se renova sozinho
   com a página aberta (5.2.8). Trocar a senha pede a senha atual e revoga as
   outras sessões. Sair dos outros aparelhos, confirmações digitadas para ações
@@ -402,7 +403,7 @@ npm run build:icons
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.5. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.6. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint, como verificar. |
