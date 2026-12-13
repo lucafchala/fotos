@@ -264,7 +264,7 @@ async function enviaBusca(site, slug, itens, remover) {
 // O estado: no site (com o token) ou num arquivo local (sem ele)
 // ---------------------------------------------------------------------------
 /**
- * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, ausentes: Map<string, string>, movidas: Set<string>, geracaoPedida: number, rosto: boolean, ocultas: Set<string>, progresso: { total: number, pendentes: number, em: string } | null }} Estado
+ * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, ausentes: Map<string, string>, movidas: Set<string>, geracaoPedida: number, rosto: boolean, ocultas: Set<string>, progresso: { total: number, pendentes: number } | null }} Estado
  *   `geracao` e `limpar` são guardados; `geracaoPedida`, `rosto` e `ocultas`
  *   só vêm do site (o pedido antigo de refazer o índice, que desde a 6.0.0
  *   nada usa; se a busca pelo rosto está ligada no painel; as fotos ocultas no
@@ -277,8 +277,8 @@ async function enviaBusca(site, slug, itens, remover) {
 const listaDeAusentes = m => [...m].map(([id, dia]) => `${id}@${dia}`).sort();
 
 /** @param {Estado} e */
-// `progresso` entra sem o `em`: o instante só muda quando a conta muda (senão
-// toda execução gravaria o estado de novo).
+// `progresso` é só a conta (total e pendentes): o instante em que foi contada é
+// carimbado pelo site, quando a conta muda.
 const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras, ausentes: listaDeAusentes(e.ausentes), movidas: [...e.movidas].sort(), progresso: e.progresso ? { total: e.progresso.total, pendentes: e.progresso.pendentes } : null });
 
 /**
@@ -333,7 +333,7 @@ function guardaDoEstado(o) {
         movidas: new Set(lista(bruto && bruto.movidas)),
         // Site antigo (sem o campo) ou execução à mão: nenhuma foto sai na hora.
         ocultas: new Set(lista(bruto && bruto.ocultas)),
-        progresso: bruto && bruto.progresso && typeof bruto.progresso === 'object' ? { total: numero(bruto.progresso.total), pendentes: numero(bruto.progresso.pendentes), em: typeof bruto.progresso.em === 'string' ? bruto.progresso.em : '' } : null,
+        progresso: bruto && bruto.progresso && typeof bruto.progresso === 'object' ? { total: numero(bruto.progresso.total), pendentes: numero(bruto.progresso.pendentes) } : null,
       };
       gravado = textoDoEstado(estado);
       return estado;
@@ -699,14 +699,12 @@ export async function principal() {
       if (aquecidas || semAquecer) console.log(`${album}: miniaturas aquecidas: ${aquecidas} fotos${semAquecer ? `, ${semAquecer} ficaram para a próxima` : ''}.`);
     }
     // Progresso da leitura dos rostos: o total do álbum e o que ainda
-    // falta depois desta execução. `em` só muda quando a conta muda. Só conta
+    // falta depois desta execução (o instante é carimbado pelo site). Só conta
     // com o álbum lido INTEIRO e com fotos: lista pela metade daria um total
     // errado, e um álbum vazio não tem o que contar.
     if (comRosto && completo && fotos.size) {
       const restam = Math.max(0, pendentesRosto.length - indexadasAgora);
-      const antes = estado.progresso;
-      const mudou = !antes || antes.total !== fotos.size || antes.pendentes !== restam;
-      estado.progresso = { total: fotos.size, pendentes: restam, em: mudou ? new Date().toISOString() : antes.em };
+      estado.progresso = { total: fotos.size, pendentes: restam };
       console.log(`${album}: leitura dos rostos: ${fotos.size - restam} de ${fotos.size} fotos (${fotos.size ? Math.floor((fotos.size - restam) * 100 / fotos.size) : 100}%).`);
     }
     await guarda.grava(estado);

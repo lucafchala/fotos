@@ -292,6 +292,12 @@ export async function gravaEstadoDoIndexador(env, slug, estado) {
     limpo.dia = '';
     limpo.noDia = 0;
   }
+  // O instante da contagem do progresso é do site: o indexador só manda a conta.
+  // Fica o de antes se a conta é a mesma; conta nova, instante de agora.
+  if (limpo.progresso) {
+    const a = antes && antes.progresso;
+    limpo.progresso.em = a && a.em && a.total === limpo.progresso.total && a.pendentes === limpo.progresso.pendentes ? a.em : new Date().toISOString();
+  }
   await env.FOTOS.put(chaveDoEstado(slug), JSON.stringify({ v: 1, em: new Date().toISOString(), ...limpo }));
   await gravaAjusteDoAlbum(env, slug, limpo);
   return limpo;

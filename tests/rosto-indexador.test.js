@@ -399,6 +399,18 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(limpos[0]).toEqual({ quando: '2026-11-18T00:00:00.000Z', slug: SLUG, tipo: 't0', mensagem: 'm'.repeat(600), vezes: 1 });
   });
 
+  it('progresso: o site carimba o instante da contagem e o mantém se a conta não mudou', async () => {
+    const manda = progresso => pede('/api/busca/estado', { token: TOKEN, body: { slug: SLUG, vistas: [], descritas: [], progresso: { ...progresso, em: 'lixo do cliente' } } });
+    await manda({ total: 10, pendentes: 4 });
+    const lido = async () => (await (await pede(`/api/busca/estado?slug=${SLUG}`, { token: TOKEN })).json()).progresso;
+    const p1 = await lido();
+    expect(p1).toMatchObject({ total: 10, pendentes: 4 });
+    expect(Number.isFinite(Date.parse(p1.em))).toBe(true);
+    expect(p1.em).not.toBe('lixo do cliente');
+    await manda({ total: 10, pendentes: 4 });
+    expect((await lido()).em).toBe(p1.em);
+  });
+
   it('progresso: pendentes nunca passa do total; lixo vira null; instante inválido some', () => {
     expect(progressoLimpo({ total: 10, pendentes: 99, em: '2026-12-01T00:00:00.000Z' })).toEqual({ total: 10, pendentes: 10, em: '2026-12-01T00:00:00.000Z' });
     expect(progressoLimpo({ total: 'x', pendentes: -4, em: 'ontem' })).toEqual({ total: 0, pendentes: 0, em: '' });
