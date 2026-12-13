@@ -61,6 +61,8 @@ o repositório.
 
 ### Por dentro
 
+- **CI: o job `checks` tem teto de 15 minutos.** A suíte leva ~2 min; sem teto,
+  um pool do vitest-pool-workers que não encerra prendia o job por 6 h (#416).
 - `src/acesso.js` (pedidos, aprovação, cookies, cancelados, poda) e
   `src/ui/acesso.js` (a tela do cadeado e a página de quem aprova); tabelas
   em `migrations/0007_acesso.sql`; `src/acesso-prova.js` (o desafio sorteado
