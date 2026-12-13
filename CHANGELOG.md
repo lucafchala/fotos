@@ -21,6 +21,28 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.6.0] — ainda não publicada
+
+- **Evento só para a turma: quem aparece nas fotos da festa entra na hora.**
+  Pedido do dono ("aprove automático todo mundo que tem fotos no evento").
+  - **Ao enviar o pedido,** o quadro de frente é procurado nas fotos da festa
+    (a mesma busca de "Procurar nas fotos da festa"). Quem aparece em ao menos
+    uma foto é aprovado na hora e vê "Encontramos fotos suas! Você aparece em N
+    fotos da festa. Seu acesso está liberado!", e o acesso já vem na resposta.
+  - **Quem não aparece** (ou saiu da busca, ou a busca não pôde rodar) fica para
+    quem aprova, como antes, e **o dono recebe um e-mail** (no máximo um a cada
+    15 min, sem o nome de ninguém).
+  - **As três fotos de quem entrou sozinho ficam guardadas** para quem aprova
+    conferir, numa lista nova da página dos pedidos, "Liberados sozinhos", com
+    "Está certo" (apaga as fotos) e "Cancelar acesso". O que ninguém conferir
+    sai em 7 dias.
+  - **O texto da autorização mudou** para dizer isso; a página aberta antes da
+    troca segue sem a busca ao enviar (o aceite dela foi o antigo).
+  - O dono aceitou o risco de alguém mostrar à câmera a foto de um formando.
+  - Migração `0008_acesso_auto.sql` (coluna `auto` em `acesso_pedido`); teto
+    diário de buscas sobe de 300 para 1000. Privacidade, RIPD e ROPA
+    atualizados. Testes em `tests/acesso-rosto.test.js`.
+
 ## [6.5.2] — ainda não publicada
 
 - **As esperas aparecem e parecem menores.** Pedido do dono: no pedido de

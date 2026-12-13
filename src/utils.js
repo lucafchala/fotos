@@ -3154,7 +3154,7 @@ export async function sendSaidasAlert(env, { titulo, teto }) {
  * @param {Env} env
  * @param {{ titulo: string, novos: number, pendentes: number, link: string }[]} itens
  */
-export async function sendPedidosDeAcessoAlert(env, itens) {
+export async function sendPedidosDeAcessoAlert(env, itens, { imediato = false } = {}) {
   const apiKey = env.RESEND_API_KEY;
   if (!apiKey || !env.ADMIN_EMAIL || !itens.length) return false;
   if (!(await cotaDeEmail(env, 'alerta'))) return false;
@@ -3166,14 +3166,14 @@ export async function sendPedidosDeAcessoAlert(env, itens) {
   <p style="color:#888;font-size:13px;margin-bottom:20px">fotos.lucafchala.com — evento só para aprovados</p>
   <ul style="font-size:14px;line-height:1.6;padding-left:18px">${linhas}</ul>
   <p style="font-size:13px;line-height:1.6;color:#555">O pedido parado há 7 dias é recusado sozinho, e a selfie é apagada.</p>
-  <p style="margin-top:20px;font-size:12px;color:#bbb">${dataHoraBR()} · no máximo um e-mail destes por dia.</p>
+  <p style="margin-top:20px;font-size:12px;color:#bbb">${dataHoraBR()} · ${imediato ? 'um pedido não foi liberado sozinho (a pessoa não apareceu nas fotos, ou a busca não pôde rodar); no máximo um aviso destes a cada 15 minutos' : 'no máximo um e-mail destes por dia'}.</p>
 </div>`;
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: corpoResend(env, { from: 'Fotos <noreply@lucafchala.com>', to: [env.ADMIN_EMAIL], subject: 'Pedidos de acesso esperando', html }),
+      body: corpoResend(env, { from: 'Fotos <noreply@lucafchala.com>', to: [env.ADMIN_EMAIL], subject: imediato ? 'Pedido de acesso esperando você' : 'Pedidos de acesso esperando', html }),
     });
     return res.ok;
   } catch {
