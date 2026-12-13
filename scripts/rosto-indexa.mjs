@@ -304,12 +304,17 @@ function guardaDoEstado(o) {
     async le() {
       /** @type {any} */
       let bruto;
+      // A conta do progresso só vem da resposta do site, nunca do arquivo do modo
+      // à mão: dado de arquivo não vai para o corpo de um pedido de rede.
+      /** @type {any} */
+      let progressoDoSite = null;
       if (o.token) {
         const r = await fetch(`${o.site}/api/busca/estado?slug=${encodeURIComponent(o.slug)}`, { headers: { 'User-Agent': UA, 'X-Rosto-Indexador': o.token } });
         // Sem o estado NÃO se segue: indexar "do zero" pagaria de novo por
         // cada foto. A execução para, e a próxima tenta outra vez.
         if (!r.ok) throw new ErroDoIndexador(`leitura do estado HTTP ${r.status}`);
         bruto = await r.json();
+        progressoDoSite = bruto && bruto.progresso;
       } else {
         try { doArquivo = JSON.parse(await readFile(o.arquivo, 'utf8')); } catch { doArquivo = {}; }
         const a = /** @type {Record<string, any>} */ (doArquivo);
@@ -333,7 +338,7 @@ function guardaDoEstado(o) {
         movidas: new Set(lista(bruto && bruto.movidas)),
         // Site antigo (sem o campo) ou execução à mão: nenhuma foto sai na hora.
         ocultas: new Set(lista(bruto && bruto.ocultas)),
-        progresso: bruto && bruto.progresso && typeof bruto.progresso === 'object' ? { total: numero(bruto.progresso.total), pendentes: numero(bruto.progresso.pendentes) } : null,
+        progresso: progressoDoSite && typeof progressoDoSite === 'object' ? { total: numero(progressoDoSite.total), pendentes: numero(progressoDoSite.pendentes) } : null,
       };
       gravado = textoDoEstado(estado);
       return estado;
