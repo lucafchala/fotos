@@ -183,7 +183,10 @@ const AUSENTE_RE = /^[A-Za-z0-9_-]{10,200}@\d{4}-\d{2}-\d{2}$/;
 const chaveDoEstado = slug => `rosto-estado:${slug}`;
 
 /**
- * @typedef {{ vistas: string[], descritas: string[], qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: string[], quentesLarguras: string, ausentes: string[], movidas: string[] }} EstadoDoIndexador
+ * @typedef {{ vistas: string[], descritas: string[], qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: string[], quentesLarguras: string, ausentes: string[], movidas: string[], progresso: Progresso | null }} EstadoDoIndexador
+ *   `progresso`: quantas fotos do álbum a leitura dos rostos ainda
+ *   deve (`pendentes`) de `total`, contado pelo indexador no fim da última
+ *   execução que mexeu nisso; `em` é quando foi contado. Só o painel lê;
  *   `quentes`: fotos cujas miniaturas já estão no R2 (v3.8.11);
  *   `quentesLarguras`: as AQUECE_LARGURAS com que elas foram aquecidas (v3.9.3);
  *   `dia`/`noDia`: quantas fotos o indexador já processou no dia (UTC), para o
@@ -201,6 +204,23 @@ const chaveDoEstado = slug => `rosto-estado:${slug}`;
 
 /** @param {unknown} v */
 const inteiro = v => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), 1e9) : 0);
+
+/**
+ * @typedef {{ total: number, pendentes: number, em: string }} Progresso
+ */
+
+/**
+ * O progresso da leitura dos rostos. `pendentes` nunca passa de `total`.
+ * @param {unknown} v
+ * @returns {Progresso | null}
+ */
+export function progressoLimpo(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const o = /** @type {Record<string, unknown>} */ (v);
+  const total = inteiro(o.total);
+  const em = typeof o.em === 'string' && Number.isFinite(Date.parse(o.em)) ? o.em : '';
+  return { total, pendentes: Math.min(inteiro(o.pendentes), total), em };
+}
 
 /**
  * Só o que tem a forma esperada, sem repetição e até o teto.
@@ -223,6 +243,7 @@ export function estadoDoIndexadorLimpo(v) {
     quentesLarguras: typeof o.quentesLarguras === 'string' && /^[0-9,]{1,100}$/.test(o.quentesLarguras) ? o.quentesLarguras : '',
     ausentes: limpa(o.ausentes, AUSENTE_RE),
     movidas: limpa(o.movidas, VISTA_RE),
+    progresso: progressoLimpo(o.progresso),
   };
 }
 
@@ -244,7 +265,7 @@ export async function leEstadoDoIndexador(env, slug) {
       return { ...estadoDoIndexadorLimpo({ vistas: linhas.map(l => `${l.cap || ''}:${l.foto}`), descritas: linhas.map(l => String(l.foto)) }), origem: 'banco' };
     }
   }
-  return { vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], origem: 'vazio' };
+  return { vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], progresso: null, origem: 'vazio' };
 }
 
 /**

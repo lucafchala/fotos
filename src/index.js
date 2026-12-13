@@ -5508,7 +5508,10 @@ export async function handleRostoSaidas(request, env, url) {
   // Os erros do indexador deste álbum e os que pararam a execução antes de
   // chegar a um álbum (slug vazio), com a mensagem inteira: só o dono vê (R1).
   const errosIndexador = (await leErrosDoIndexador(env)).filter(e => e && (e.slug === slug || e.slug === ''));
-  const res = jsonOk({ saidas: await listaSaidas(env, slug), apagaEm: await indiceSeraApagadoEm(env, slug), apagaBloqueado: !ROSTO_APAGA_INDICE, tetoDoDia: ROSTO_SAIR_POR_DIA, errosIndexador });
+  // Quanto falta da leitura dos rostos deste álbum: o indexador conta
+  // no fim de cada execução; sem contagem (nunca rodou), `progresso` é null.
+  const { progresso } = await leEstadoDoIndexador(env, slug);
+  const res = jsonOk({ saidas: await listaSaidas(env, slug), apagaEm: await indiceSeraApagadoEm(env, slug), apagaBloqueado: !ROSTO_APAGA_INDICE, tetoDoDia: ROSTO_SAIR_POR_DIA, errosIndexador, progresso });
   res.headers.set('Cache-Control', 'no-store');
   return res;
 }

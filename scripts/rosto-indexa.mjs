@@ -264,7 +264,7 @@ async function enviaBusca(site, slug, itens, remover) {
 // O estado: no site (com o token) ou num arquivo local (sem ele)
 // ---------------------------------------------------------------------------
 /**
- * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, ausentes: Map<string, string>, movidas: Set<string>, geracaoPedida: number, rosto: boolean, ocultas: Set<string> }} Estado
+ * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, ausentes: Map<string, string>, movidas: Set<string>, geracaoPedida: number, rosto: boolean, ocultas: Set<string>, progresso: { total: number, pendentes: number, em: string } | null }} Estado
  *   `geracao` e `limpar` são guardados; `geracaoPedida`, `rosto` e `ocultas`
  *   só vêm do site (o pedido antigo de refazer o índice, que desde a 6.0.0
  *   nada usa; se a busca pelo rosto está ligada no painel; as fotos ocultas no
@@ -277,7 +277,9 @@ async function enviaBusca(site, slug, itens, remover) {
 const listaDeAusentes = m => [...m].map(([id, dia]) => `${id}@${dia}`).sort();
 
 /** @param {Estado} e */
-const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras, ausentes: listaDeAusentes(e.ausentes), movidas: [...e.movidas].sort() });
+// `progresso` entra sem o `em`: o instante só muda quando a conta muda (senão
+// toda execução gravaria o estado de novo).
+const textoDoEstado = e => JSON.stringify({ vistas: [...e.vistas].sort(), descritas: [...e.descritas].sort(), qualidade: e.qualidade, geracao: e.geracao, limpar: e.limpar, dia: e.dia, noDia: e.noDia, quentes: [...e.quentes].sort(), quentesLarguras: e.quentesLarguras, ausentes: listaDeAusentes(e.ausentes), movidas: [...e.movidas].sort(), progresso: e.progresso ? { total: e.progresso.total, pendentes: e.progresso.pendentes } : null });
 
 /**
  * Dias inteiros entre duas datas AAAA-MM-DD (0 se alguma for inválida).
@@ -331,6 +333,7 @@ function guardaDoEstado(o) {
         movidas: new Set(lista(bruto && bruto.movidas)),
         // Site antigo (sem o campo) ou execução à mão: nenhuma foto sai na hora.
         ocultas: new Set(lista(bruto && bruto.ocultas)),
+        progresso: bruto && bruto.progresso && typeof bruto.progresso === 'object' ? { total: numero(bruto.progresso.total), pendentes: numero(bruto.progresso.pendentes), em: typeof bruto.progresso.em === 'string' ? bruto.progresso.em : '' } : null,
       };
       gravado = textoDoEstado(estado);
       return estado;
@@ -343,11 +346,11 @@ function guardaDoEstado(o) {
         const r = await fetch(`${o.site}/api/busca/estado`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'X-Rosto-Indexador': o.token },
-          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas] }),
+          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas], progresso: estado.progresso }),
         });
         if (!r.ok) throw new ErroDoIndexador(`gravação do estado HTTP ${r.status}`);
       } else {
-        const a = { ...(doArquivo || {}), [o.slug]: [...estado.vistas], [`${o.slug}#busca`]: [...estado.descritas], [`${o.slug}#qualidade`]: estado.qualidade, [`${o.slug}#rosto`]: { geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas] } };
+        const a = { ...(doArquivo || {}), [o.slug]: [...estado.vistas], [`${o.slug}#busca`]: [...estado.descritas], [`${o.slug}#qualidade`]: estado.qualidade, [`${o.slug}#rosto`]: { geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas], progresso: estado.progresso } };
         doArquivo = a;
         await writeFile(o.arquivo, JSON.stringify(a));
       }
@@ -559,6 +562,10 @@ export async function principal() {
     const restaHoje = Math.max(0, maxDia - jaHoje);
     const pendentes = [...fotos].filter(([, id]) => faltaRosto(id) || (descrever && !descritas.has(id)));
     const novas = pendentes.slice(0, Math.min(maxNovas, restaHoje));
+    // Quanto falta da leitura dos rostos (o que o painel mostra): só as fotos
+    // sem rosto indexado; a descrição (texto, coisas) não entra nessa conta.
+    const pendentesRosto = comRosto ? [...fotos].filter(([, id]) => faltaRosto(id)) : [];
+    let indexadasAgora = 0;
     if (pendentes.length > novas.length && restaHoje < maxNovas) console.log(`${album}: teto do dia (${maxDia} fotos): ${pendentes.length - novas.length} ficam para depois.`);
     // Só quem vai processar algo mexe na conta: execução sem foto nova não grava nada.
     if (novas.length) { estado.dia = hoje; estado.noDia = jaHoje; }
@@ -586,7 +593,7 @@ export async function principal() {
         // leitura da descrição falhe depois: senão a próxima execução pagava
         // o IndexFaces de novo (a foto sem rosto não aparece no ListFaces).
         indexa = !faltaRosto(id) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] })
-          .then(/** @param {any} r */ r => { rostos += (r && r.FaceRecords || []).length; vistas.add(k); return r; });
+          .then(/** @param {any} r */ r => { rostos += (r && r.FaceRecords || []).length; vistas.add(k); indexadasAgora++; return r; });
         const [, texto, rotulos, moderacao] = await Promise.all([
           indexa,
           descrever && leituras.has('texto') && !descritas.has(id) ? aws(cred, 'DetectText', { Image: imagem }) : null,
@@ -690,6 +697,17 @@ export async function principal() {
       }
       await Promise.all(aquecendo);
       if (aquecidas || semAquecer) console.log(`${album}: miniaturas aquecidas: ${aquecidas} fotos${semAquecer ? `, ${semAquecer} ficaram para a próxima` : ''}.`);
+    }
+    // Progresso da leitura dos rostos: o total do álbum e o que ainda
+    // falta depois desta execução. `em` só muda quando a conta muda. Só conta
+    // com o álbum lido INTEIRO e com fotos: lista pela metade daria um total
+    // errado, e um álbum vazio não tem o que contar.
+    if (comRosto && completo && fotos.size) {
+      const restam = Math.max(0, pendentesRosto.length - indexadasAgora);
+      const antes = estado.progresso;
+      const mudou = !antes || antes.total !== fotos.size || antes.pendentes !== restam;
+      estado.progresso = { total: fotos.size, pendentes: restam, em: mudou ? new Date().toISOString() : antes.em };
+      console.log(`${album}: leitura dos rostos: ${fotos.size - restam} de ${fotos.size} fotos (${fotos.size ? Math.floor((fotos.size - restam) * 100 / fotos.size) : 100}%).`);
     }
     await guarda.grava(estado);
     const totalDeFalhas = [...falhas.values()].reduce((a, b) => a + b, 0);
