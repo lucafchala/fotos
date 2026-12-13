@@ -320,6 +320,24 @@ export class Counter extends DurableObject {
 // site deixaria um objeto para sempre.
 export class RateLimiter extends DurableObject {
   /**
+   * Só olha: a janela atual ainda está abaixo do limite? Não grava nada.
+   * Par de `check()` para quem quer contar SÓ as falhas (a trava diária da
+   * prévia e da editora): olha antes, confere a senha, e só a errada chama
+   * `check()`. Senha certa não gasta a cota do dia.
+   * @param {number} limit
+   * @param {number} windowSecs
+   * @returns {Promise<boolean>} true se pode passar
+   */
+  async peek(limit, windowSecs) {
+    const janela = Math.floor(Date.now() / (windowSecs * 1000));
+    /** @type {{ janela: number, contagem: number } | undefined} */
+    const rec = await this.ctx.storage.get('w');
+    const guardada = rec && rec.janela === janela ? rec.contagem : 0;
+    const atual = Number.isInteger(guardada) && guardada >= 0 ? guardada : 0;
+    return atual < limit;
+  }
+
+  /**
    * @param {number} limit máximo de passagens permitidas na janela
    * @param {number} windowSecs tamanho da janela, em segundos
    * @returns {Promise<boolean>} true se pode passar

@@ -47,7 +47,7 @@ const cookieDe = (/** @type {Response} */ r) => (r.headers.get('Set-Cookie') || 
 describe('a senha', () => {
   it('fica só como hash; curta é recusada; tirar apaga', async () => {
     const ev = await comSenha('girassol26');
-    expect(ev.previaSenha).toMatch(/^[a-f0-9]{32}\$[a-f0-9]{64}$/);
+    expect(ev.previaSenha).toMatch(/^pbkdf2:100000:[a-f0-9]{32}:[a-f0-9]{64}$/);
     expect(JSON.stringify(ev)).not.toContain('girassol26');
     expect(await aplicaSenhaPrevia({ previaSenhaNova: '123' }, { ...BASE })).toMatch(/6 a 100/);
     const sem = { ...ev };
@@ -103,6 +103,42 @@ describe('entrar pela senha', () => {
   });
 });
 
+describe('migração e trava do dia (v3.9)', () => {
+  // Hash do formato antigo (sal + uma passada de SHA-256), feito à mão.
+  async function hashAntigo(/** @type {string} */ senha) {
+    const sal = 'a'.repeat(32);
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${sal}:${senha}`));
+    return `${sal}$${[...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  it('senha antiga ainda entra, e o backup restaurado aceita os dois formatos', async () => {
+    const antigo = await hashAntigo('girassol26');
+    const ev = { ...BASE, previaSenha: antigo };
+    expect((await entra([ev], 'errada')).status).toBe(403);
+    expect((await entra([ev], 'girassol26')).status).toBe(200);
+    expect(sanitizeRestoredEvent({ ...BASE, previaSenha: antigo }).previaSenha).toBe(antigo);
+    const novo = await comSenha('girassol26');
+    expect(sanitizeRestoredEvent({ ...BASE, previaSenha: novo.previaSenha }).previaSenha).toBe(novo.previaSenha);
+    expect(sanitizeRestoredEvent({ ...BASE, previaSenha: 'pbkdf2:9999999999:aa:bb' }).previaSenha).toBe('');
+  });
+
+  it('a trava do dia conta só as erradas: quem sabe a senha não gasta a cota', async () => {
+    const ev = await comSenha('girassol26');
+    const env = withDurableObjects({ FOTOS: kv([ev]), SIGNING_SECRET: 's'.repeat(48) });
+    const ns = /** @type {any} */ (env).RATELIMIT;
+    const dia = ns.get(ns.idFromName('previa-dia:global:entrenos2026'));
+    const outro = ns.get(ns.idFromName('previa-dia:global:outro-album'));
+    // Entradas certas, cada uma de um IP: a cota do dia fica intacta.
+    for (let i = 0; i < 5; i++) expect((await entra([ev], 'girassol26', `192.0.2.${i + 1}`, env)).status).toBe(200);
+    expect(await dia.peek(1, 86400)).toBe(true);
+    // Uma errada conta.
+    expect((await entra([ev], 'chute', '192.0.2.50', env)).status).toBe(403);
+    expect(await dia.peek(1, 86400)).toBe(false);
+    // E não respinga em outro álbum.
+    expect(await outro.peek(1, 86400)).toBe(true);
+  });
+});
+
 describe('a página "em breve"', () => {
   it('easter egg só com senha cadastrada; o hash não vai para a página', async () => {
     const ev = await comSenha('girassol26');
@@ -112,7 +148,7 @@ describe('a página "em breve"', () => {
     const nonce = h.match(/<script nonce="([^"]+)">\(function \(\) \{\n {2}var f = document.getElementById\('pv'\)/)?.[1];
     expect(nonce).toBeTruthy();
     expect(res.headers.get('Content-Security-Policy')).toContain(`'nonce-${nonce}'`);
-    expect(h).not.toContain(/** @type {string} */ (ev.previaSenha).split('$')[1]);
+    expect(h).not.toContain(/** @type {string} */ (ev.previaSenha).split(':')[3]);
     const semSenha = await (await pede([BASE], 'https://entrenos2026.com/')).text();
     expect(semSenha).not.toContain('id="pv"');
     expect(semSenha).not.toContain('<script');

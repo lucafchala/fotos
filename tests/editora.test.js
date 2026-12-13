@@ -44,7 +44,7 @@ const cookieDe = (/** @type {Response} */ r) => (r.headers.get('Set-Cookie') || 
 describe('a senha da editora', () => {
   it('fica só como hash; curta ou igual à da prévia é recusada', async () => {
     const ev = await comSenha('mag-edita-2026');
-    expect(ev.editoraSenha).toMatch(/^[a-f0-9]{32}\$[a-f0-9]{64}$/);
+    expect(ev.editoraSenha).toMatch(/^pbkdf2:100000:[a-f0-9]{32}:[a-f0-9]{64}$/);
     expect(JSON.stringify(ev)).not.toContain('mag-edita-2026');
     expect(await aplicaSenhaEditora({ editoraSenhaNova: 'curta' }, { ...BASE })).toMatch(/8 a 100/);
     const comPrevia = { ...BASE };

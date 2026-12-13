@@ -690,6 +690,8 @@ describe('ipParaLimite', () => {
     ['2001:db8:1:2::', '2001:db8:1:2::/64'],
     ['::1', '0:0:0:0::/64'],
     ['', ''],
+    ['global:entrenos2026', 'global:entrenos2026'],
+    ['global:outro-album', 'global:outro-album'],
   ])('%s → %s', (ip, esperado) => { expect(ipParaLimite(ip)).toBe(esperado); });
 });
 

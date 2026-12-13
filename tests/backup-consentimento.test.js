@@ -169,6 +169,17 @@ describe('GET /api/backup (v3) leva o registro de consentimento', () => {
     expect(consent.motivo).toMatch(/wrangler d1 export/);
     expect(consent.linhas.map(l => l[0])).not.toContain(hex(0));
   });
+
+  it('no Workers Paid o teto sobe: 1501 aceites saem todos, inclusive o mais antigo', async () => {
+    const env = montaEnv({ WORKERS_PLANO: 'pago' });
+    semeia(env.CONSENT_DB, [aceite(0, { created_at: '2026-09-01T00:00:00.000Z' }), ...Array.from({ length: 1500 }, (_, i) => aceite(i + 1))]);
+    const res = await baixa(env);
+    expect(res.headers.get('X-Backup-Consentimento')).toBe('completo');
+    const { consent } = await res.json();
+    expect(consent.linhas).toHaveLength(1501);
+    expect(consent.completo).toBe(true);
+    expect(consent.linhas.map(l => l[0])).toContain(hex(0));
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -351,6 +362,13 @@ describe('restore v3: o registro volta, só acrescentando', () => {
     const env = montaEnv();
     const corpo = await (await restaura(env, v3(Array.from({ length: 1503 }, (_, i) => linhaDe(aceite(i + 1))), { completo: false }))).json();
     expect(corpo).toMatchObject({ consentAdded: 1500, consentOverLimit: 3, consentIncompleteBackup: true });
+  });
+
+  it('no Workers Paid o restore leva as 1503 linhas', async () => {
+    const env = montaEnv({ WORKERS_PLANO: 'pago' });
+    const corpo = await (await restaura(env, v3(Array.from({ length: 1503 }, (_, i) => linhaDe(aceite(i + 1)))))).json();
+    expect(corpo.consentAdded).toBe(1503);
+    expect(corpo.consentOverLimit).toBeUndefined();
   });
 
   it('sem D1 no ambiente: os eventos entram e a resposta diz que o registro não entrou (nunca 500)', async () => {
