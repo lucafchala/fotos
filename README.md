@@ -179,6 +179,9 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   do Drive, de cada capítulo e das pastas de quem sobe dentro dele (chala,
   mag), lidas na hora, mais as pastas "para redes" e de vídeos. No evento só
   para a turma, também a página da festa e as duas páginas de aprovar (6.4.0).
+- **Atalhos.** Uma aba do painel com todas as funções do site e do álbum, cada
+  uma com o link (o mesmo que se manda à turma), as páginas de aprovar da
+  festa, e as janelas de pastas e QR de cada projeto (6.4.0).
 - **Atualização automática com período.** 10 min, 1 h, 6 h ou 24 h. Desligada, a
   galeria mostra a última lista durável até o dono tocar em "Atualizar agora" —
   é a moderação de uma pasta colaborativa.

@@ -23,6 +23,16 @@ divergirem, e se o README ficar para trás.
 
 ## [6.4.0] — ainda não publicada
 
+- **Aba "Atalhos" no painel: todas as funções do site e do álbum num lugar
+  só.** Pedido do dono. Um bloco por álbum com domínio próprio (o Entre Nós),
+  com os links de cada função para a turma (mandar fotos, achar pelo rosto,
+  sair da busca, procurar nas fotos, avisar foto nova, Pix, a turma em números,
+  ajuda) e para quem cuida (entrar como editora, a galeria do álbum no fotos),
+  mais os botões **Pastas e links…** e **QR code…**; um bloco por evento só
+  para aprovados (a festa: a página dela e as duas páginas de aprovar); as
+  páginas do site; e a operação (status, healthz, as prévias permanentes, o
+  GitHub Actions). A barra de baixo do celular passa a ter cinco seções. Guia:
+  [docs/PAINEL.md](./docs/PAINEL.md), §2.
 - **Pastas e links do projeto, no painel.** O menu "⋯" de cada projeto ganhou
   **"Pastas e links…"**: uma janela com o link da pasta do Drive, de cada
   capítulo (subpasta de primeiro nível) e, dentro dele, das pastas de quem sobe

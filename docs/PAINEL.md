@@ -84,6 +84,7 @@ o link), não edita imagem e não tem mais de um usuário.
 | **Eventos** | `events` | `#tab-events` | filtros, lista de cards, "Selecionar vários"; o formulário (§6) abre por cima | nada: a lista já vem no HTML e em `events` no script |
 | **Pedidos** | `requests` | `#tab-requests` | pedidos de remoção, um bloco por evento | `GET /api/removal-requests`, **já na abertura da página** (o selo da navegação precisa da contagem) |
 | **Métricas** | `metrics` | `#tab-metrics` | filtros, números do período, gráficos (acessos por dia, dia da semana, portão), projetos do período, total desde o início | `GET /api/metrics` e `GET /api/metrics/diario?dias=180` **a cada vez** que a seção abre (e no "Atualizar") |
+| **Atalhos** | `atalhos` | `#tab-atalhos` | todas as funções do site e dos álbuns, cada uma com link (6.4.0; ver abaixo) | nada: desenhada no servidor (`atalhosHTML`); os botões abrem as janelas "Pastas e links…" e "QR code" |
 | **Ajustes** | `settings` | `#tab-settings` | Site, Dados, Conta e Sobre | nada: o selo de agenda vem no HTML e as categorias, em JSON no script |
 
 ```
@@ -103,6 +104,11 @@ Métricas
   Projetos ......... Projetos no período (ordem: Visitas · Abriram o Drive · Taxa)
   Baixadas ......... Fotos baixadas na galeria: para redes × tamanho máximo, por dia
   Total ............ Total desde o início: nota ("visitante único por hora") · tabela Projeto · Visitas · Drive · Taxa · Galeria · Galeria ↓
+Atalhos
+  um bloco por álbum com domínio (Entre Nós) ... para a turma · para quem cuida · [Pastas e links…] [QR code…]
+  um bloco por evento só para aprovados ......... a página da festa · as duas páginas de aprovar · [Pastas e links…]
+  O site ........... galeria · suporte · sobre · equipamentos · transparência · privacidade · termos
+  Operação ......... status · healthz · prévias permanentes · GitHub Actions · código
 Ajustes
   Site ............. Selo de agenda · Categorias
   Dados ............ Backup dos dados · Exportar planilhas · Restaurar backup (sensível)
@@ -111,6 +117,20 @@ Ajustes
 Formulário de evento (folha por cima de tudo)
   Básico · Fotos e Drive · Vídeo · Acesso e LGPD · Prazo e status · Página do projeto
 ```
+
+**Atalhos (6.4.0).** Pedido do dono: "integre todas as funções do site e do
+entrenos no dashboard". Cada função que tem endereço vira um link noutra aba:
+no álbum, os mesmos links diretos de [ALBUM.md](./ALBUM.md) ("Links diretos
+para cada função": `#enviar`, `#rosto`, `#sair-da-busca`, `#buscar`, `#avisar`,
+`#apoiar`, `/numeros`, `/ajuda`) mais `/entrar` (a editora) e a galeria do
+álbum no fotos; no evento só para aprovados, a página da festa e as duas
+páginas de aprovar. O que é de um projeto abre as janelas do menu "⋯" (as
+pastas do Drive e o QR). A aba é desenhada só no servidor, a partir da lista
+de projetos (`atalhosHTML`, `src/ui/dashboard.js`), e **não escreve link do
+Drive nenhum**: a janela "Pastas e links…" busca na hora, só para o dono. Os
+endereços do site são relativos (valem também na prévia permanente); os do
+álbum são os do domínio dele (`DOMINIOS_DE_ALBUM`). Função nova com endereço
+próprio entra aqui no mesmo PR. Testes: `tests/atalhos.test.js`.
 
 **Como a página nasce.** O servidor entrega o HTML com a lista de eventos **já
 desenhada** (primeira pintura sem esperar o JS), os eventos e as categorias como
@@ -124,7 +144,7 @@ dono estava (§3).
 
 ## 3. Navegação: computador e celular
 
-**Uma `<nav>` só.** As quatro seções são botões de uma única `<nav class="nav">`.
+**Uma `<nav>` só.** As cinco seções são botões de uma única `<nav class="nav">`.
 No computador ela mora numa barra lateral; no celular, a *mesma* nav vira a
 barra de baixo — onde o polegar alcança — e a marca, com "Ver site" e "Sair",
 fica numa barra de cima. Quem muda de lugar é o CSS: o HTML tem um elemento só,
@@ -1296,7 +1316,7 @@ sendo item do checklist do PR (`.github/pull_request_template.md`).
 
 | Arquivo | O que prende sobre o painel |
 | --- | --- |
-| `tests/painel.test.js` (23 testes) | as quatro garantias do card (§5); o conteúdo do card (ações com rótulo e menu, rótulos do menu conforme o estado, selos escritos, data em dd/mm/aaaa por texto, modo de seleção, dado hostil); a estrutura (uma nav com as quatro seções e uma só saída, o selo de pedidos com lugar próprio, seis blocos com o essencial aberto e um atalho para cada, todo `for=` apontando para um `id`, chips com um só pressionado, quatro grupos em Ajustes — Site, Dados, Conta, Sobre — com os dois blocos sensíveis, a versão igual à do `package.json`, lista vazia); a acessibilidade (o toast como região viva; o contraste AA dos tokens de texto sobre os três fundos e de cada selo de status sobre a própria cor; nenhuma cor de texto `#…` em estilo em linha; nome para todo campo — rótulo, `aria-label` ou `<label>` em volta — e o `aria-label` das URLs de foto) |
+| `tests/painel.test.js` (23 testes) | as quatro garantias do card (§5); o conteúdo do card (ações com rótulo e menu, rótulos do menu conforme o estado, selos escritos, data em dd/mm/aaaa por texto, modo de seleção, dado hostil); a estrutura (uma nav com as cinco seções e uma só saída, o selo de pedidos com lugar próprio, seis blocos com o essencial aberto e um atalho para cada, todo `for=` apontando para um `id`, chips com um só pressionado, quatro grupos em Ajustes — Site, Dados, Conta, Sobre — com os dois blocos sensíveis, a versão igual à do `package.json`, lista vazia); a acessibilidade (o toast como região viva; o contraste AA dos tokens de texto sobre os três fundos e de cada selo de status sobre a própria cor; nenhuma cor de texto `#…` em estilo em linha; nome para todo campo — rótulo, `aria-label` ou `<label>` em volta — e o `aria-label` das URLs de foto) |
 | `tests/metricas-painel.test.js` (19 testes) | as contas dos gráficos de Métricas (v2, #215), tiradas do script do painel como a página as recebe e executadas no node: a escala do eixo nunca corta o maior valor, dia sem contagem não vira zero, comparação só com base inteira, nenhum `NaN` no SVG, rótulos do eixo x terminando em hoje |
 | `tests/scripts-embutidos.test.js` | o `<script>` que o painel **emite** passa no lint (`no-undef`, `no-use-before-define`…) e no tsc, com os tipos de `tests/helpers/scripts-embutidos.d.ts` |
 | `tests/rendered-pages.test.js` | o JavaScript emitido é sintaticamente válido (`vm.Script`) e `<script>`/`</script>` ficam balanceados; "painel: dado guardado não vira marcação" (id, status e miniatura hostis); "estrutura do HTML emitido" (nenhuma tag órfã nem aberta) |
