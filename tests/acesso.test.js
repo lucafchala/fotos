@@ -228,7 +228,8 @@ describe('o pedido', () => {
   });
 
   it('grava a prova do aceite (o texto exato da caixa, o nome, a data), sem IP nem dado da conexão', async () => {
-    const { ACESSO_ACEITE } = await import('../src/ui/acesso.js');
+    // Sem `busca` (a página de antes da 6.6.0): o aceite antigo, sem busca ao enviar.
+    const { ACESSO_ACEITE_V1: ACESSO_ACEITE } = await import('../src/ui/acesso.js');
     expect((await pedir({ nome: 'Fulana de Tal Exemplo' })).status).toBe(200);
     await Promise.all(esperas.splice(0));
     const linhas = /** @type {any[]} */ (db.sqlite.prepare("SELECT * FROM image_use_consent WHERE drive_target = 'acesso'").all());
@@ -344,6 +345,8 @@ describe('a selfie', () => {
 
   it('o cron diário manda um resumo ao dono, sem o nome de ninguém, com o link da página dos pedidos', async () => {
     await pedir();
+    // O aviso imediato do pedido (6.6.0) corre antes, sem a chave do Resend: aqui só o resumo.
+    await Promise.all(esperas.splice(0));
     /** @type {string[]} */
     const corpos = [];
     vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ i, /** @type {any} */ o) => {

@@ -623,7 +623,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.5.2';
+export const VERSAO = '6.6.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -844,7 +844,9 @@ export const ACESSO_CORPO_MAX = Math.ceil(ACESSO_SELFIE_MAX_BYTES / 3) * 4 * ACE
 // "Procurar nas fotos da festa" (src/acesso-prova.js): só quando quem aprova
 // toca, uma ou duas buscas na Rekognition (~US$ 0,001 a 0,002). Teto por dia
 // no site inteiro, contra toque repetido ou script: no pior caso, ~US$ 0,60.
-export const ACESSO_CONFERENCIAS_DIA = 300;
+// 1000 desde a 6.6.0: o pedido procura sozinho ao chegar (um por pedido), e a
+// turma inteira pede no mesmo dia. ~US$ 0,001 a 0,002 cada.
+export const ACESSO_CONFERENCIAS_DIA = 1000;
 export const ACESSO_NOME_MAX = 80;
 export const ACESSO_RECADO_MAX = 200;
 // A lista de formandos colada pelo dono ou pela editora.

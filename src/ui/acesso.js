@@ -19,7 +19,12 @@ import { PALETA_ALBUM as P, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_PEDIDO_VA
 // O texto do aceite das fotos do rosto: guardado com o pedido? Não — o pedido
 // guarda só que houve aceite (o servidor recusa sem ele); o texto canônico é
 // este, e a Privacidade (3.4) descreve o mesmo.
-export const ACESSO_ACEITE = `Autorizo que as três fotos do meu rosto tiradas aqui sejam vistas só por quem aprova os pedidos, e que quem aprova possa procurar o meu rosto nas fotos da festa (pela Amazon Rekognition, que compara e não guarda). As fotos são apagadas assim que o pedido é decidido (no máximo em ${ACESSO_PEDIDO_VALIDADE_DIAS} dias).`;
+// 6.6.0 (13/12/2026, pedido do dono): o rosto é procurado nas fotos da festa
+// ASSIM QUE o pedido chega, e quem aparece nelas entra na hora. A página
+// aberta antes disso mostrou o texto antigo (ACESSO_ACEITE_V1): o pedido dela
+// segue para quem aprova, sem busca automática (o aceite foi outro).
+export const ACESSO_ACEITE = `Autorizo que as três fotos do meu rosto tiradas aqui sejam vistas só por quem aprova os pedidos, e que o meu rosto seja procurado nas fotos da festa (pela Amazon Rekognition, que compara e não guarda): se eu aparecer nelas, o acesso é liberado na hora. As fotos ficam só com quem aprova, para conferir, e são apagadas em no máximo ${ACESSO_PEDIDO_VALIDADE_DIAS} dias.`;
+export const ACESSO_ACEITE_V1 = `Autorizo que as três fotos do meu rosto tiradas aqui sejam vistas só por quem aprova os pedidos, e que quem aprova possa procurar o meu rosto nas fotos da festa (pela Amazon Rekognition, que compara e não guarda). As fotos são apagadas assim que o pedido é decidido (no máximo em ${ACESSO_PEDIDO_VALIDADE_DIAS} dias).`;
 
 const ICONE_CADEADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 export { ICONE_CADEADO };
@@ -305,6 +310,12 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
   <h2 id="ac-t5" tabindex="-1">Pedido enviado<span id="ac-t5-nome"></span>.</h2>
   <p>Agora é com quem organiza o álbum. Assim que aprovarem, abra esta página de novo, <b>neste celular</b>.</p>
   <p class="ac-nota">O pedido vale por ${ACESSO_PEDIDO_VALIDADE_DIAS} dias.</p>
+</section>
+<section class="passo" data-p="6" hidden>
+  <svg class="ac-check" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33.5l8 8 16-17"/></svg>
+  <h2 id="ac-t6" tabindex="-1">Encontramos fotos suas!</h2>
+  <p id="ac-t6-sub">Seu acesso está liberado.</p>
+  <a class="btn b1 grande" id="ac-ver" href="">Ver as fotos</a>
 </section>
 </form>
 <p class="erro" id="ac-erro" role="alert"></p>
@@ -659,12 +670,28 @@ const SCRIPT_PEDIDO = `(function () {
     enviando = true;
     ocupado(enviar, 'Enviando as fotos…');
     msg('');
+    // As fotos sobem rápido; o resto da espera é a busca nas fotos da festa.
+    var procurando = setTimeout(function () { if (enviando) ocupado(enviar, 'Procurando você nas fotos da festa…'); }, 1200);
     fetch('/api/acesso/pedir', {
       method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug: f.getAttribute('data-slug'), nome: nomeEl.value.trim(), recado: quem === 'outro' ? recadoEl.value : '', quadros: quadros, desafio: DESAFIO, aceite: true, form_token: f.getAttribute('data-token'), turnstileToken: token, ${HONEYPOT_FIELD}: hp ? hp.value : '' })
+      body: JSON.stringify({ slug: f.getAttribute('data-slug'), nome: nomeEl.value.trim(), recado: quem === 'outro' ? recadoEl.value : '', quadros: quadros, desafio: DESAFIO, aceite: true, busca: true, form_token: f.getAttribute('data-token'), turnstileToken: token, ${HONEYPOT_FIELD}: hp ? hp.value : '' })
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; });
     }).then(function (x) {
+      clearTimeout(procurando);
+      if (x.ok && x.j && x.j.aprovado) {
+        // Liberado na hora (6.6.0): a pessoa aparece nas fotos da festa, e o
+        // cookie de acesso já veio nesta resposta.
+        enviando = false;
+        var n = Number(x.j.fotos) || 0;
+        document.getElementById('ac-t6').textContent = 'Encontramos fotos suas, ' + nomeEl.value.trim().split(/ +/)[0] + '!';
+        document.getElementById('ac-t6-sub').textContent = 'Você aparece em ' + (n === 1 ? '1 foto' : n + ' fotos') + ' da festa. Seu acesso está liberado!';
+        document.getElementById('ac-ver').setAttribute('href', location.pathname);
+        history.replaceState({ ac: 6 }, '');
+        mostra(6, false);
+        setTimeout(function () { location.replace(location.pathname); }, 3500);
+        return;
+      }
       if (x.ok) {
         enviando = false;
         document.getElementById('ac-t5-nome').textContent = ', ' + nomeEl.value.trim().split(/ +/)[0];
@@ -675,7 +702,7 @@ const SCRIPT_PEDIDO = `(function () {
       token = '';
       if (widget !== null && window.turnstile) { window.turnstile.reset(widget); tsEstado('espera'); }
       volta(x.j && x.j.error ? x.j.error : 'Não deu para enviar agora. Tente de novo.');
-    }, function () { volta('Sem conexão. Tente de novo.'); });
+    }, function () { clearTimeout(procurando); volta('Sem conexão. Tente de novo.'); });
   }
 })();`;
 
@@ -689,6 +716,9 @@ export function paginaDosPedidosHTML({ slug, titulo, linha, voltar, nonce, marca
 <p id="pd-resumo" role="status">Carregando…</p>
 <p class="erro" id="pd-erro" role="alert"></p>
 <section aria-labelledby="pd-t1"><h2 id="pd-t1">Esperando</h2><div id="pd-pendentes" class="pd-lista" aria-busy="true"><div class="pd-esq" aria-hidden="true"></div><div class="pd-esq" aria-hidden="true"></div></div></section>
+<section aria-labelledby="pd-tl" id="pd-liberados-box" hidden><h2 id="pd-tl">Liberados sozinhos</h2>
+  <p style="font-size:.9rem">Apareceram nas fotos da festa e entraram na hora. Confira as fotos do pedido: "Está certo" apaga as fotos; "Cancelar acesso" tira a pessoa. O que ninguém conferir é apagado em ${ACESSO_PEDIDO_VALIDADE_DIAS} dias.</p>
+  <div id="pd-liberados" class="pd-lista"></div></section>
 <section aria-labelledby="pd-t2"><h2 id="pd-t2">Quem já entrou</h2><div id="pd-pessoas" class="pd-lista" aria-busy="true"><div class="pd-esq pd-esq-baixo" aria-hidden="true"></div></div></section>
 <section aria-labelledby="pd-t3"><h2 id="pd-t3">Lista de formandos</h2>
   <p style="font-size:.9rem">Um nome por linha. Ela só marca o pedido como "na lista" ou "fora da lista": quem decide é você, olhando as fotos. Fica guardada no site, nunca no código.</p>
@@ -838,6 +868,27 @@ const SCRIPT_PEDIDOS = `(function () {
     card.appendChild(info);
     return card;
   }
+  // Liberado sozinho (6.6.0): os quadros guardados para conferir.
+  function liberado(p) {
+    var card = el('article', 'pd-card');
+    card.appendChild(quadros(p));
+    var info = el('div', 'pd-info');
+    info.appendChild(el('span', 'pd-nome', p.nome));
+    var c = p.conferencia;
+    if (c && c.fotos > 0) info.appendChild(el('span', 'pd-tag pd-sim', 'Aparece em ' + plural(c.fotos, 'foto', 'fotos') + ' da festa'));
+    info.appendChild(el('span', 'pd-tag ' + (p.naLista ? 'pd-sim' : 'pd-nao'), p.naLista ? 'Na lista: ' + p.naLista : 'Fora da lista'));
+    if (p.recado) info.appendChild(el('span', '', '“' + p.recado + '”'));
+    info.appendChild(el('span', 'pd-meta', (p.aparelho || 'Aparelho') + ' · entrou ' + quando(p.decididoEm)));
+    var acoes = el('div', 'pd-acoes');
+    acoes.appendChild(botao('Está certo', 'b1', function () { return api('/api/acesso/conferido', { id: p.id }); }, true));
+    acoes.appendChild(botao('Cancelar acesso', 'perigo', function () {
+      if (!confirm('Tirar o acesso de ' + p.nome + '?')) return Promise.reject(new Error(''));
+      return api('/api/acesso/cancelar', { pessoa: p.pessoa }).then(function () { return api('/api/acesso/conferido', { id: p.id }); });
+    }, true));
+    info.appendChild(acoes);
+    card.appendChild(info);
+    return card;
+  }
   function pessoa(p) {
     var box = el('article', 'pd-pessoa');
     var topo = el('div', 'pd-ap');
@@ -874,6 +925,11 @@ const SCRIPT_PEDIDOS = `(function () {
         BUSCA = j.busca === true;
         j.pendentes.forEach(function (p) { pend.appendChild(pendente(p, j.limite)); });
         if (!j.pendentes.length) pend.appendChild(el('p', 'pd-vazio', 'Nenhum pedido esperando.'));
+        var lib = document.getElementById('pd-liberados');
+        lib.replaceChildren();
+        (j.liberados || []).forEach(function (p) { lib.appendChild(liberado(p)); });
+        document.getElementById('pd-liberados-box').hidden = !(j.liberados && j.liberados.length);
+        document.getElementById('pd-tl').textContent = 'Liberados sozinhos (' + (j.liberados || []).length + ')';
         j.pessoas.forEach(function (p) { pess.appendChild(pessoa(p)); });
         if (!j.pessoas.length) pess.appendChild(el('p', 'pd-vazio', 'Ninguém entrou ainda.'));
         var aparelhos = j.pessoas.reduce(function (n, p) { return n + p.aparelhos.length; }, 0);
