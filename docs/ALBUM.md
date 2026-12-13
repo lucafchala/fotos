@@ -357,13 +357,19 @@ dele: o endereço `entrenos2026.com/<slug>`, o visual, o "Voltar ao álbum".
 ### O que o dono faz (uma vez)
 
 1. **A pasta da festa FORA da pasta "Entre Nós"**, como "Qualquer pessoa com o
-   link: Leitor", com os capítulos e, em cada um, `chala` e `mag`. Sem pasta
-   `!turma`: só o dono e a Mag sobem fotos. O painel recusa salvar se a pasta
+   link: Leitor". Festa de um evento só (a de 2026): `chala` e `mag` direto na
+   pasta, e **galeria de página única** (6.5.0: a busca pelo rosto e a busca nas
+   fotos aparecem nela também). Festa com vários momentos: um capítulo por
+   momento e, em cada um, `chala` e `mag`. Sem pasta `!turma`: só o dono e a
+   Mag sobem fotos. O painel recusa salvar se a pasta
    for um evento do álbum (subpasta de 1º nível) ou a própria pasta do álbum.
 2. **O projeto no painel:** Acesso e LGPD → **Só aprovados**; "Álbum onde
    aparece": Entre Nós; "Aparelhos por pessoa" (2); "Mostrar o cartão no
-   álbum" ligado. No bloco do álbum: galeria por capítulos, texto de abertura
-   e, se quiser, busca pelo rosto e busca nas fotos. A data do projeto decide
+   álbum" ligado. No bloco do álbum: "Galeria por capítulos" só se a festa
+   tiver capítulos; busca pelo rosto e busca nas fotos, se quiser. Em
+   **Créditos por pasta**, uma linha para cada pasta de quem sobe (`chala = …`,
+   `mag = …`, a mesma do Entre Nós): pasta que não está ali vira uma seção com o
+   nome dela. A data do projeto decide
    onde o cartão entra na linha do tempo.
 3. **O slug** é o endereço: `entrenos2026.com/<slug>`. Ele **não muda depois**
    (os acessos aprovados estão presos a ele) e **não pode ter o nome de um

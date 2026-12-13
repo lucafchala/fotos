@@ -2259,7 +2259,7 @@ lista é conservadora de propósito: os números do painel podem incluir robôs
 desconhecidos. **"Uma abertura por navegador por hora"** vale pelo cookie
 `gv_<slug>` (e `gv_<slug>_<capítulo>`), preso ao caminho da galeria **no
 endereço em que ela foi aberta** (`baseDaGaleria`): `/galeria/<slug>` no fotos,
-`/` e `/<evento>` no domínio do álbum. Até a 6.4.1 (13/12/2026) o indexador
+`/` e `/<evento>` no domínio do álbum. Até a 6.5.0 (13/12/2026) o indexador
 contava (o álbum inteiro a cada 5 min) e o cookie no domínio do álbum ficava em
 `/galeria/<slug>`, que não existe lá — cada página aberta no entrenos2026.com
 contava de novo. Os dias até 13/12 ficaram inflados (no Entre Nós, perto de 10

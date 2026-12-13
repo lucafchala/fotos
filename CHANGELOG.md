@@ -21,8 +21,18 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
-## [6.4.1] — ainda não publicada
+## [6.5.0] — ainda não publicada
 
+- **Busca pelo rosto e busca nas fotos na galeria de página única.** Até aqui
+  só o índice da galeria por capítulos tinha as duas, e um projeto de um evento
+  só ficava sem elas. Pedido do dono: a festa de formatura é um evento só e vai
+  numa galeria só. Agora a galeria de página única mostra **Achar minhas fotos
+  pelo rosto** e **Procurar nas fotos** no topo, com os resultados logo abaixo
+  do cabeçalho, e a festa pode desligar "Galeria por capítulos" sem perder a
+  busca. A mesma regra do índice decide (busca ligada no projeto, chaves da
+  AWS, álbum lançado ou acesso de quem vê); na página de um capítulo, as buscas
+  continuam no índice. O rótulo no painel deixou de dizer "(galeria por
+  capítulos)". Testes em `tests/galeria-unica-busca.test.js`.
 - **"Abriram a galeria" não conta mais o que não é gente.** Os números do
   painel estavam inflados: perto de 10 mil "aberturas" por dia no Entre Nós
   desde o lançamento, contra ~2,6 mil visitas no mês. Duas causas:

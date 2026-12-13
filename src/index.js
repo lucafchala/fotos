@@ -6440,7 +6440,27 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
   // A faixa do álbum em destaque (v6.1.10), com a contagem quando ele ainda
   // não chegou: em toda galeria, menos na do próprio álbum.
   const destaqueDaFaixa = ((d) => (d && d.slug !== event.slug ? d : null))(albumEmDestaque(await getEvents(env)));
+  // Busca pelo rosto e nas fotos na galeria de PÁGINA ÚNICA (6.5.0), com a
+  // mesma regra do índice dos capítulos (respondeIndiceDaGaleria): o token do
+  // formulário só sai quando a busca vale. Na página de um capítulo, elas
+  // ficam no índice.
+  /** @type {{ token: string, idx: number } | null} */
+  let rostoDaPagina = null;
+  let buscaDaPagina = false;
+  if (!capitulo && listagem && listagem.total > 0) {
+    const previa = !dono && !albumLancado(event) && await temPrevia(request, env, event);
+    // No evento só para aprovados, chegar aqui já é ter acesso (podeVerGaleria).
+    const liberado = !!dono || previa || exigeAprovacao(event);
+    if (buscaRostoAtiva(env, event, liberado)) {
+      let idx;
+      try { idx = Number(await env.FOTOS.get(`rosto-novas:${slug}`, { cacheTtl: 60 })) || 0; } catch { idx = 0; }
+      rostoDaPagina = { token: await mintFormToken(env, 'busca-rosto'), idx };
+    }
+    buscaDaPagina = buscaTextoAtiva(env, event, liberado);
+  }
   const pagina = galeriaHTML({
+    rosto: rostoDaPagina,
+    busca: buscaDaPagina,
     acessoComo: await quemEntrou(request, env, event, !!dono),
     destaque: destaqueDaFaixa,
     event, listagem, erro, nonce, dono: !!dono, indexavel, redes, avisoRedes, formToken, listagemBruta, assina,

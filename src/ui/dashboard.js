@@ -1524,7 +1524,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           </div>
           <div class="field">
             <div class="toggle-row">
-              <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto (galeria por capítulos)</label>
+              <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto</label>
               <label class="toggle">
                 <input type="checkbox" id="f-busca-rosto" aria-describedby="dica-busca-rosto">
                 <span class="toggle-track"></span>
@@ -3488,7 +3488,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         + v.valor.toLocaleString('pt-BR') + unidade + base;
     }
 
-    // A contagem de aberturas da galeria até 13/12/2026 (v6.4.1) contava também
+    // A contagem de aberturas da galeria até 13/12/2026 (v6.5.0) contava também
     // o indexador da busca pelo rosto (o álbum inteiro a cada 5 min) e cada
     // página aberta no domínio do álbum (o cookie de "uma vez por hora" não
     // voltava lá). Os dias antigos não têm como ser corrigidos: o painel avisa.

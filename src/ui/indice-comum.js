@@ -141,7 +141,13 @@ export const SCRIPT_NOVAS = slug => `(function () {
 
 /** O diálogo da busca pelo rosto (o script liga o botão; sem JS, nada aparece). */
 /** @param {string} [base] o começo dos links da galeria (para "Como funciona") */
-export function rostoHTML(base) {
+/**
+ * @param {string} [base]
+ * @param {{ semIsca?: boolean }} [opts] `semIsca`: a página já tem o campo-isca
+ *   (o pedido de remoção da galeria de página única, 6.5.0): o script lê o
+ *   mesmo `id`, e repetir o campo duplicaria o `id`.
+ */
+export function rostoHTML(base, { semIsca = false } = {}) {
   return `<dialog class="rs" id="rs" aria-labelledby="rs-t">
     <form method="dialog" id="rs-form">
       <p class="rs-t" id="rs-t">Achar minhas fotos pelo rosto</p>
@@ -173,7 +179,7 @@ export function rostoHTML(base) {
       </ul>
       <label class="rs-aceite"><input type="checkbox" id="rs-aceite"><span id="rs-aceite-buscar">${ROSTO_ACEITE_BUSCA}</span><span id="rs-aceite-sair" hidden>${ROSTO_ACEITE_SAIR}</span></label>
       <p class="rs-pol"><span id="rs-pol-buscar">Você pode sair da busca quando quiser, pelo link abaixo. </span>Como funciona: <a href="/privacidade#busca-rosto" target="_blank" rel="noopener">política de privacidade</a>.</p>
-      ${honeypotFieldHTML()}
+      ${semIsca ? '' : honeypotFieldHTML()}
       <div id="rs-ts"></div>
       <p class="rs-erro" id="rs-erro" role="alert"></p>
       <input type="file" id="rs-arquivo" accept="image/*" capture="user" hidden>

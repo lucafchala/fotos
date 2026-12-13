@@ -334,7 +334,7 @@ describe('formulário: "Visível na galeria" explica o que "oculto" quer dizer (
   });
 });
 
-describe('métricas: o aviso dos dias inflados (6.4.1)', () => {
+describe('métricas: o aviso dos dias inflados (6.5.0)', () => {
   const pagina = dashboardHTML([], [], 'NONCE');
   it('os dois gráficos de aberturas avisam que os dias até 13/12 estão inflados, e o último dia é "hoje, até agora"', () => {
     expect(pagina).toContain("const GALERIA_CONTAGEM_CERTA = '2026-12-14';");
