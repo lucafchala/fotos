@@ -407,6 +407,12 @@ export const SITEMAP_PROJETOS_COM_CAPITULOS_PAGO = 40;
 // Quantos capítulos o índice mostra (a primeira página da API traz até 1000
 // pastas; o índice corta aqui e avisa o dono).
 export const GALERIA_MAX_CAPITULOS = 100;
+// "Pastas no Drive…" no painel (v6.4.0): quantas subpastas de primeiro nível o
+// painel abre para mostrar as de dentro (chala, mag). Uma chamada à API por
+// subpasta aberta, mais a da raiz; só quando o dono abre a janela. O resto
+// aparece sem as de dentro, com o aviso de que a lista foi cortada.
+export const PAINEL_PASTAS_MAX = 40;
+export const PAINEL_PASTAS_MAX_PAGO = 100;
 // Casamento "para redes" (casaRedes, drive.js) — o que custa de CPU. O plano
 // gratuito dá 10 ms por invocação, e a conta de nomes de 6000 fotos contra
 // 6000 do Instagram (normalizar, minusculizar, tirar o sufixo, procurar) custa,
@@ -612,7 +618,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.3.0';
+export const VERSAO = '6.4.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)

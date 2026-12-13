@@ -163,6 +163,7 @@ export const ICONES = {
   ocultar: svg('<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'),
   mostrar: svg('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'),
   abrir: svg('<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>'),
+  pasta: svg('<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>'),
   qr: svg('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/>'),
   duplicar: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>'),
   excluir: svg('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>'),
@@ -257,6 +258,10 @@ export function cardProjetoPainel(e, h, marcado) {
     + (!visivel || e.comingSoon ? itemMenu + '"lancar">' + h.icones.destaque + '<span>Lançar agora…</span></button>' : '')
     + '<a class="menu-item" role="menuitem" href="/' + slug + '" target="_blank" rel="noopener">' + h.icones.abrir + '<span>Abrir a página do projeto</span></a>'
     + itemMenu + '"qr">' + h.icones.qr + '<span>QR code da galeria…</span></button>'
+    // Pastas e links (v6.4.0): a pasta do Drive, os capítulos e as pastas de
+    // quem sobe, e no evento só para aprovados as páginas de aprovar.
+    + (e.driveUrl || e.accessType === 'aprovacao' ? itemMenu + '"pastas">' + h.icones.pasta + '<span>Pastas e links…</span></button>' : '')
+    + (e.accessType === 'aprovacao' ? '<a class="menu-item" role="menuitem" href="/acesso/' + slug + '" target="_blank" rel="noopener">' + h.icones.pedidos + '<span>Pedidos de acesso</span></a>' : '')
     + itemMenu + '"dup">' + h.icones.duplicar + '<span>Duplicar</span></button>'
     + '<div class="menu-sep" role="separator"></div>'
     + '<button type="button" class="menu-item danger" role="menuitem" data-id="' + id + '" data-action="del">' + h.icones.excluir + '<span>Excluir…</span></button>'
@@ -731,6 +736,18 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .qr-tela{display:block;margin:.75rem auto;max-width:100%;height:auto;background:#fff;border-radius:8px}
     .qr-url{font-size:.75rem;color:var(--text3);overflow-wrap:anywhere;text-align:center}
     .qr-sheet .confirm-foot{flex-wrap:wrap}
+    /* Pastas e links do projeto (v6.4.0) */
+    .pa-sheet{max-width:480px;max-height:calc(100dvh - 2rem);display:flex;flex-direction:column}
+    .pa-sheet .confirm-body{overflow-y:auto;padding-bottom:.75rem}
+    .pa-sec{font-size:.75rem;font-weight:600;color:var(--text2);margin:1rem 0 .35rem}
+    .pa-lista,.pa-filhas{list-style:none;margin:0;padding:0}
+    .pa-lista>li{padding:.4rem 0;border-top:1px solid var(--border)}
+    .pa-lista>li:first-child{border-top:0}
+    .pa-filhas{display:flex;flex-wrap:wrap;gap:.35rem .5rem;margin-top:.35rem;padding-left:1rem}
+    .pa-sheet a{color:var(--text);font-size:.85rem;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;display:inline-block;min-height:24px;padding:.15rem 0}
+    .pa-filhas a{font-size:.8rem;color:var(--text2)}
+    .pa-nota{font-size:.75rem;color:var(--text3);margin-top:.35rem}
+    .pa-alerta{font-size:.8rem;line-height:1.5;color:var(--red-texto);border:1px solid var(--red);border-radius:8px;padding:.6rem .75rem;margin:.5rem 0 0}
     /* confirm dialog */
     .confirm-sheet{background:var(--bg);width:100%;max-width:400px;border-radius:14px;border:1px solid var(--border);overflow:hidden;margin:0 1rem}
     .confirm-body{padding:1.5rem 1.5rem 1.25rem}
@@ -1631,6 +1648,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       else if (action === 'dup') duplicateEvent(id);
       else if (action === 'del') deleteEvent(id);
       else if (action === 'qr') abreQr(id, abridor);
+      else if (action === 'pastas') abrePastas(id, abridor);
       else if (action === 'pin') togglePin(id);
       else if (action === 'vis') toggleVisible(id);
       else if (action === 'lancar') lancarAgora(id);
@@ -2864,6 +2882,111 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         sel.addEventListener('change', function() { carrega(sel.value); });
       }
       setTimeout(function() { (q('#qr-png').disabled ? q('#qr-fechar') : q('#qr-png')).focus(); }, 30);
+    }
+
+    // ---- Pastas e links do projeto (v6.4.0) ----
+    // A árvore vem de /api/pastas (lida no Drive na hora). Tudo é montado com
+    // createElement/textContent: o nome das pastas vem do Drive.
+    async function abrePastas(id, abridor) {
+      const ev = events.find(function(x) { return x.id === id; });
+      if (!ev) return;
+      const prev = abridor || document.activeElement;
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay open';
+      overlay.style.alignItems = 'center';
+      overlay.innerHTML =
+        '<div class="confirm-sheet pa-sheet" role="dialog" aria-modal="true" aria-labelledby="pa-titulo">' +
+          '<div class="confirm-body">' +
+            '<h3 id="pa-titulo"></h3>' +
+            '<p id="pa-aviso" role="status" aria-live="polite">Carregando...</p>' +
+            '<div id="pa-corpo"></div>' +
+          '</div>' +
+          '<div class="confirm-foot">' +
+            '<button type="button" class="confirm-cancel" id="pa-fechar">Fechar</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      const q = function(sel) { return overlay.querySelector(sel); };
+      q('#pa-titulo').textContent = 'Pastas e links: ' + (ev.title || ev.slug);
+      const atras = [document.getElementById('app'), document.getElementById('overlay')];
+      const eraInerte = atras.map(function(el) { return !!el && el.inert; });
+      atras.forEach(function(el) { if (el) el.inert = true; });
+      function fecha() {
+        document.removeEventListener('keydown', onKey, true);
+        atras.forEach(function(el, i) { if (el) el.inert = eraInerte[i]; });
+        overlay.remove();
+        if (prev && typeof prev.focus === 'function') { try { prev.focus(); } catch (e) {} }
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); fecha(); }
+        else if (e.key === 'Tab') {
+          const f = Array.prototype.filter.call(overlay.querySelectorAll('a, button'), function(el) { return !el.disabled; });
+          if (!f.length) return;
+          const idx = f.indexOf(document.activeElement);
+          e.preventDefault();
+          f[e.shiftKey ? (idx <= 0 ? f.length - 1 : idx - 1) : (idx === f.length - 1 ? 0 : idx + 1)].focus();
+        }
+      }
+      document.addEventListener('keydown', onKey, true);
+      overlay.addEventListener('click', function(e) { if (e.target === overlay) fecha(); });
+      q('#pa-fechar').addEventListener('click', fecha);
+      setTimeout(function() { q('#pa-fechar').focus(); }, 30);
+      function el(tag, cls, texto) {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (texto) n.textContent = texto;
+        return n;
+      }
+      function link(texto, url) {
+        const u = String(url || '');
+        if (u.indexOf('https://') !== 0 && u.charAt(0) !== '/') return el('span', '', texto);
+        const a = el('a', '', texto);
+        a.href = u;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        return a;
+      }
+      let r;
+      try {
+        r = await api('GET', '/api/pastas?slug=' + encodeURIComponent(ev.slug));
+      } catch (err) {
+        q('#pa-aviso').textContent = 'Não foi possível carregar: ' + err.message;
+        return;
+      }
+      const corpo = q('#pa-corpo');
+      q('#pa-aviso').textContent = '';
+      if (r.aprovacao) corpo.appendChild(el('p', 'pa-alerta', 'Os links do Drive não vão para a turma nem para grupo nenhum: quem tem o link vê as fotos sem passar pela aprovação.'));
+      if (r.site && r.site.length) {
+        corpo.appendChild(el('p', 'pa-sec', 'No site'));
+        const ul = el('ul', 'pa-lista');
+        r.site.forEach(function(s) { const li = el('li'); li.appendChild(link(s.rotulo, s.url)); ul.appendChild(li); });
+        corpo.appendChild(ul);
+      }
+      corpo.appendChild(el('p', 'pa-sec', 'No Drive'));
+      if (!r.raiz) {
+        corpo.appendChild(el('p', 'pa-nota', 'Este projeto ainda não tem pasta do Drive.'));
+      } else {
+        const ul = el('ul', 'pa-lista');
+        const topo = el('li');
+        topo.appendChild(link('Pasta do projeto', r.raiz));
+        ul.appendChild(topo);
+        (r.itens || []).forEach(function(p) {
+          const li = el('li');
+          li.appendChild(link(p.nome, p.url));
+          if (p.filhas && p.filhas.length) {
+            const sub = el('ul', 'pa-filhas');
+            p.filhas.forEach(function(f) { const x = el('li'); x.appendChild(link(f.nome, f.url)); sub.appendChild(x); });
+            li.appendChild(sub);
+          } else if (p.falhou) {
+            li.appendChild(el('p', 'pa-nota', 'O Drive não abriu esta pasta agora.'));
+          }
+          ul.appendChild(li);
+        });
+        (r.outras || []).forEach(function(o) { const li = el('li'); li.appendChild(link(o.rotulo, o.url)); ul.appendChild(li); });
+        corpo.appendChild(ul);
+        if (r.erro) corpo.appendChild(el('p', 'pa-nota', 'O Drive não respondeu agora, então só a pasta do projeto aparece. ' + r.erro));
+        else if (r.truncada) corpo.appendChild(el('p', 'pa-nota', 'A lista foi cortada aqui: o resto está dentro da pasta do projeto.'));
+      }
     }
 
     // ---- Row action helpers ----

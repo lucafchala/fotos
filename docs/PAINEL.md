@@ -238,6 +238,8 @@ prometido.
 | Ocultar da galeria / Mostrar na galeria | `vis` | alterna `visible` | `PUT /api/events/<id>` com o evento inteiro e `visible` invertido |
 | Abrir a página do projeto | — (link `/<slug>`, nova aba) | abre a página pública | nenhuma |
 | QR code da galeria… | `qr` | abre uma janela com o QR do link da galeria (projeto com capítulos: o do índice, com um seletor para o de cada capítulo), o link por extenso e os botões **Baixar PNG** e **Baixar SVG** (alta resolução, com o título embaixo). O servidor só devolve a matriz; o PNG e o SVG são montados no seu navegador. Esc fecha e devolve o foco ao "⋯" | `GET /api/qr?slug=…[&cap=…]` |
+| Pastas e links… | `pastas` | abre uma janela com os links do projeto: **No site** (a galeria; no evento só para aprovados, a página da festa e as duas páginas de aprovar, a sua e a da editora) e **No Drive** (a pasta do projeto, cada subpasta de primeiro nível com as de dentro dela, como `Pista → chala · mag`, e as pastas "para redes" e de vídeos). As pastas são lidas no Drive na hora (sem cache): uma pasta criada agora já aparece. Até 40 subpastas são abertas (100 no plano pago); passou disso, a janela avisa que a lista foi cortada. No evento só para aprovados, um aviso vermelho lembra que os links do Drive não vão para a turma. Aparece no projeto com pasta do Drive ou só para aprovados | `GET /api/pastas?slug=…` |
+| Pedidos de acesso | — (link `/acesso/<slug>`, nova aba) | só no evento só para aprovados: a página de aprovar | nenhuma |
 | Duplicar | `dup` | abre o formulário de "novo evento" preenchido | nenhuma até salvar (`POST /api/events`) |
 | Excluir… | `del` | pede digitar o título; depois exclui | `DELETE /api/events/<id>` |
 

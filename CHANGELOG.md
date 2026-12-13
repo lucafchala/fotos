@@ -21,6 +21,23 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.4.0] — ainda não publicada
+
+- **Pastas e links do projeto, no painel.** O menu "⋯" de cada projeto ganhou
+  **"Pastas e links…"**: uma janela com o link da pasta do Drive, de cada
+  capítulo (subpasta de primeiro nível) e, dentro dele, das pastas de quem sobe
+  (chala, mag), lidas no Drive na hora em que a janela abre (uma pasta criada
+  agora já aparece), mais as pastas "para redes" e de vídeos e o endereço da
+  galeria. Pedido do dono: os links de onde subir as fotos da festa à mão, sem
+  procurar no Drive. No evento só para aprovados, a janela traz também a página
+  da festa, as duas páginas de aprovar (a do dono, no fotos, e a da editora, no
+  domínio do álbum) e o aviso de que os links do Drive não vão para a turma
+  (quem tem o link vê as fotos sem aprovação). O menu desse evento ganhou ainda
+  o atalho **"Pedidos de acesso"**. Só o dono (`GET /api/pastas?slug=`, 401 sem
+  sessão); uma chamada à Drive API para a raiz e uma por subpasta aberta, até
+  40 (100 no plano pago), só quando o dono abre a janela. Guia:
+  [docs/PAINEL.md](./docs/PAINEL.md), §4.3.
+
 ## [6.3.0] — ainda não publicada
 
 **O dono precisa:** fazer o `wrangler d1 export` antes do merge (a migração

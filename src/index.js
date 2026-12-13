@@ -36,7 +36,7 @@ import {
   EnvioError, envioLigado, saudeDoEnvio, criaSessao, enviaParte, consultaSessao, cancelaSessao, procuraDuplicata, cabeNoDrive,
   selaSessao, abreSessao, nomeDeArquivo, tipoDoArquivo, bytesConferem, fpValido, dataModificada, limpaAssinatura, descricaoDoEnvio,
 } from './envio.js';
-import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, urlLh3, urlOriginal, erroDaApi, idDriveValido, semOcultas, normalizaOcultas, normalizaPendentes, casaRedesCacheado, pastaInstagram, normalizaCreditos, DriveError, alvoDaGaleria, lerResumo, registraResumo, comPrefixoDeCapitulo, listaCapitulos, comOrdemDoDono, politicaDaGaleria, politicaDoInstagram, periodoValido, pastasDeEnvio, parseCreditos, planoPago, capVazio, chavesDeEnvio, chavePasta, medeCapas, normalizaProporcoes } from './drive.js';
+import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, urlLh3, urlOriginal, erroDaApi, idDriveValido, semOcultas, normalizaOcultas, normalizaPendentes, casaRedesCacheado, pastaInstagram, normalizaCreditos, DriveError, alvoDaGaleria, lerResumo, registraResumo, comPrefixoDeCapitulo, listaCapitulos, comOrdemDoDono, politicaDaGaleria, politicaDoInstagram, periodoValido, pastasDeEnvio, arvoreDePastas, parseCreditos, planoPago, capVazio, chavesDeEnvio, chavePasta, medeCapas, normalizaProporcoes } from './drive.js';
 
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
 const GALERIA_PASSE_SECS = 12 * 60 * 60;
@@ -424,6 +424,7 @@ const worker = {
       if (path === '/api/envio/parte' && method === 'PUT') return await handleEnvioParte(request, env, ctx, url);
       if (path === '/api/envio/estado' && method === 'POST') return await handleEnvioEstado(request, env);
       if (path === '/api/qr' && method === 'GET') return await handleQr(request, env, url);
+      if (path === '/api/pastas' && method === 'GET') return await handlePastas(request, env, url);
       if (path.startsWith('/api/events/') && method === 'DELETE') return await handleDeleteEvent(request, env, path);
       if (path === '/api/categories' && method === 'GET') return await handleGetCategories(request, env);
       if (path === '/api/categories' && method === 'POST') return await handleCreateCategory(request, env);
@@ -2345,6 +2346,68 @@ export async function handleQr(request, env, url) {
     destino: !temGaleria ? 'projeto' : capSlug ? 'capitulo' : event.galeriaCapitulos ? 'indice' : 'galeria',
     n: qr.n, linhas: qr.linhas, capitulos,
   });
+}
+
+// ---------------------------------------------------------------------------
+// API: "Pastas no Drive…" do painel (v6.4.0)
+// ---------------------------------------------------------------------------
+// Os links de tudo de um projeto, à mão do dono: a pasta do Drive, cada
+// capítulo e as pastas de quem sobe dentro dele (arvoreDePastas, lida na hora),
+// as pastas "para redes" e de vídeos, e o endereço público. No evento só para
+// aprovados, também as duas páginas de aprovar: a do dono (aqui) e a da
+// editora (no domínio do álbum, com a senha dela). Só o dono: a pasta de um
+// evento só para aprovados é aberta a quem tem o link, e o link nunca aparece
+// no site (RETOMADA, "a pasta fora da raiz").
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @param {URL} url
+ */
+export async function handlePastas(request, env, url) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  const slug = String(url.searchParams.get('slug') || '');
+  const event = (await getEvents(env, true)).find(e => e.slug === slug);
+  if (!event) return jsonErr('Projeto não encontrado.', 404);
+  const aprovacao = exigeAprovacao(event);
+  const raiz = pastaDoDrive(event.driveUrl);
+  /** @type {{ rotulo: string, url: string }[]} */
+  const site = [];
+  if (raiz) site.push({ rotulo: aprovacao ? 'Página da festa (o pedido de acesso)' : 'Galeria no site', url: enderecoDoAlbum(slug) });
+  if (aprovacao) {
+    site.push({ rotulo: 'Pedidos de acesso: você aprova aqui', url: `${SITE_URL}/acesso/${slug}` });
+    const origem = origemDoAlbum(slug);
+    if (origem !== SITE_URL) site.push({ rotulo: 'Pedidos de acesso: a editora aprova aqui (senha dela)', url: `${origem}/acesso/${slug}` });
+  }
+  /** @type {{ rotulo: string, url: string }[]} */
+  const outras = [];
+  const ig = pastaDoDrive(event.driveUrlInstagram);
+  if (ig) outras.push({ rotulo: 'Pasta "para redes"', url: urlDaPasta(ig) });
+  const videos = pastaDoDrive(event.driveUrlVideos);
+  if (videos) outras.push({ rotulo: 'Pasta dos vídeos', url: urlDaPasta(videos) });
+  /** @type {{ nome: string, url: string, aberta: boolean, falhou: boolean, filhas: { nome: string, url: string }[] }[]} */
+  let itens = [];
+  let truncada = false;
+  let erro = '';
+  if (raiz) {
+    try {
+      const a = await arvoreDePastas(env, raiz);
+      truncada = a.truncada;
+      itens = a.itens.map(p => ({
+        nome: p.nome, url: urlDaPasta(p), aberta: p.aberta, falhou: !!p.falhou,
+        filhas: p.filhas.map(f => ({ nome: f.nome, url: urlDaPasta(f) })),
+      }));
+    } catch (e) {
+      if (!(e instanceof DriveError)) throw e;
+      erro = e.message;
+    }
+  }
+  const res = jsonOk({
+    slug, titulo: String(event.title || slug), aprovacao,
+    raiz: raiz ? urlDaPasta(raiz) : '', site, outras, itens, truncada, erro,
+  });
+  res.headers.set('Cache-Control', 'no-store');
+  return res;
 }
 
 // ---------------------------------------------------------------------------
