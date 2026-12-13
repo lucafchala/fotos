@@ -5155,7 +5155,7 @@ export async function handleAcessoPedir(request, env, ctx) {
   const comBusca = body.busca === true;
   registraAceite(request, env, ctx, event, { alvo: 'acesso', texto: comBusca ? ACESSO_ACEITE : ACESSO_ACEITE_V1, declaracao: null, nome, termos: false, semRede: true });
   const auto = comBusca ? await aprovaSeAparece(env, event, id, quadros[0].b64, secret) : null;
-  const res = jsonSemCache(auto ? { ok: true, aprovado: true, fotos: auto.fotos } : { ok: true, aprovado: false });
+  const res = jsonSemCache(auto ? { ok: true, aprovado: true, fotos: auto.fotos, ...(auto.minhas ? { minhas: auto.minhas } : {}) } : { ok: true, aprovado: false });
   res.headers.append('Set-Cookie', await cookieDoPedido(secret, slug, id));
   if (auto) res.headers.append('Set-Cookie', auto.cookie);
   // Ficou para quem aprova: o dono fica sabendo (no máximo um e-mail a cada 15 min).
@@ -5175,7 +5175,7 @@ export async function handleAcessoPedir(request, env, ctx) {
  * câmera ("se alguém estiver segurando o filho, aí é isso").
  * @param {Env} env @param {Evento} event @param {string} id @param {string} frente base64
  * @param {string} secret
- * @returns {Promise<{ fotos: number, cookie: string } | null>}
+ * @returns {Promise<{ fotos: number, cookie: string, minhas?: { resultados: any[], faces: string[] } } | null>}
  */
 async function aprovaSeAparece(env, event, id, frente, secret) {
   if (event.buscaRosto !== true) return null;
@@ -5193,10 +5193,35 @@ async function aprovaSeAparece(env, event, id, frente, secret) {
     if (!r.ok) return null;
     const a = await entregaAcesso(db, slug, id);
     if (!a) return null;
-    return { fotos: conferencia.fotos, cookie: await cookieDeAcesso(secret, event, a) };
+    return { fotos: conferencia.fotos, cookie: await cookieDeAcesso(secret, event, a), ...(await minhasFotos(env, event, frente, cred)) };
   } catch (e) {
     console.error('acesso: a aprovação automática falhou; o pedido fica para quem aprova', e);
     return null;
+  }
+}
+
+/**
+ * As fotos da pessoa liberada na hora (6.6.1, pedido do dono: "se tiver a
+ * cara da pessoa, já mostre as fotos do buscar por rosto"): a mesma busca de
+ * "Achar minhas fotos pelo rosto" (buscaPorRosto, com as ocultas e o álbum de
+ * hoje), no formato que a galeria guarda no aparelho. A festa já abre em
+ * "minhas fotos", sem outra selfie. Falhou: só não vem (o acesso vale igual).
+ * @param {Env} env @param {Evento} event @param {string} frente base64
+ * @param {NonNullable<ReturnType<typeof credAws>>} cred
+ * @returns {Promise<{ minhas?: { resultados: any[], faces: string[] } }>}
+ */
+async function minhasFotos(env, event, frente, cred) {
+  const slug = String(event.slug);
+  try {
+    let temSair = true;
+    try { temSair = (await env.FOTOS.get(`rosto-sair:${slug}`, { cacheTtl: 60 })) !== null; } catch { temSair = true; }
+    const ajuste = await ajusteDoAlbum(env, slug);
+    const r = await buscaPorRosto(cred, slug, frente, [...normalizaOcultas(/** @type {any} */ (event).fotosOcultas), ...ajuste.fora], { temSair });
+    if (r.tipo !== 'ok' || !r.resultados.length) return {};
+    return { minhas: { resultados: await comChaveDaFoto(env, slug, comOAlbumDeHoje(r.resultados, ajuste)), faces: (r.faces || []).slice(0, 4) } };
+  } catch (e) {
+    console.error('acesso: as fotos da pessoa liberada não vieram', e);
+    return {};
   }
 }
 
