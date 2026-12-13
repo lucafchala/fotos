@@ -12,6 +12,9 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    # A suíte leva ~2 min. Sem teto, um pool do vitest-pool-workers que não
+    # encerra prende o job por 6 h (aconteceu no #416, 12/12/2026).
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
