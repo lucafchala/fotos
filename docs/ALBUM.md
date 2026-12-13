@@ -412,6 +412,16 @@ etapa. Só esta tela libera a câmera (`Permissions-Policy: camera=(self)`); o
 resto do site segue com `camera=()`. Os quadros são reduzidos no aparelho
 (480 × 640 JPEG). **Enviar não chama a AWS.**
 
+**As esperas aparecem (6.5.2).** A verificação de segurança (Turnstile) começa
+a carregar já na etapa do nome, e o lugar dela diz o que está acontecendo, com
+o indicador girando: "Preparando…", "Verificando que você é uma pessoa…",
+"Toque na caixa…" quando o Turnstile pede, e "✓ Verificação concluída". Tocar
+em "Enviar pedido" antes da hora não dá erro: o botão gira em "Verificando…" e
+o pedido sai sozinho quando a verificação passa. "Abrir a câmera" e o envio
+também giram. Na página de quem aprova, blocos ocupam o lugar dos pedidos até a
+lista chegar, e o cartão aprovado ou recusado sai de vista na hora (volta se
+der erro). Testes: `tests/espera.test.js`.
+
 Depois de enviar, a tela diz "Pedido enviado"; aprovado, o próximo acesso daquele aparelho troca o pedido
 pelo acesso e a página mostra "Você entrou como Fulano". **Só o aparelho que
 pediu entra**: em outro celular, a pessoa pede de novo.
