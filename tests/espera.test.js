@@ -33,6 +33,9 @@ describe('o pedido de acesso', () => {
     expect(js).toContain('if (esperaVerif) { esperaVerif = false; envia(); }');
     expect(js).toContain("ocupado(tirar, 'Abrindo a câmera…');");
     expect(js).not.toContain('Espere a verificação de segurança terminar.');
+    // 6.6.1: liberado na hora, as fotos da pessoa ficam onde a galeria guarda "minhas fotos".
+    expect(js).toContain("var chave = 'rs-res:' + f.getAttribute('data-slug');");
+    expect(js).toContain("destino += '#minhas-fotos';");
   });
 
   it('os scripts da página não usam nada que um template literal estragaria', () => {

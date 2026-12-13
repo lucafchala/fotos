@@ -683,13 +683,27 @@ const SCRIPT_PEDIDO = `(function () {
         // Liberado na hora (6.6.0): a pessoa aparece nas fotos da festa, e o
         // cookie de acesso já veio nesta resposta.
         enviando = false;
-        var n = Number(x.j.fotos) || 0;
+        // 6.6.1: as fotos da pessoa (a busca pelo rosto) vêm junto e ficam
+        // onde a galeria guarda "minhas fotos": a festa já abre nelas.
+        var minhas = x.j.minhas && Array.isArray(x.j.minhas.resultados) && x.j.minhas.resultados.length ? x.j.minhas : null;
+        var destino = location.pathname;
+        if (minhas) {
+          var dado = JSON.stringify({ em: Date.now(), j: { resultados: minhas.resultados, semIndice: false, faces: (minhas.faces || []).slice(0, 4) } });
+          var chave = 'rs-res:' + f.getAttribute('data-slug');
+          try { localStorage.setItem(chave, dado); sessionStorage.setItem(chave, dado); destino += '#minhas-fotos'; } catch (e) { /* sem armazenamento: abre a festa */ }
+        }
+        var n = minhas ? minhas.resultados.length : (Number(x.j.fotos) || 0);
         document.getElementById('ac-t6').textContent = 'Encontramos fotos suas, ' + nomeEl.value.trim().split(/ +/)[0] + '!';
         document.getElementById('ac-t6-sub').textContent = 'Você aparece em ' + (n === 1 ? '1 foto' : n + ' fotos') + ' da festa. Seu acesso está liberado!';
-        document.getElementById('ac-ver').setAttribute('href', location.pathname);
-        history.replaceState({ ac: 6 }, '');
+        var ver = document.getElementById('ac-ver');
+        ver.setAttribute('href', destino);
+        ver.textContent = minhas ? 'Ver minhas fotos' : 'Ver as fotos';
+        // Recarrega DE VERDADE: só trocar o #minhas-fotos seria um pulo dentro
+        // da mesma página, e a pessoa ficaria na tela do pedido.
+        var entra = function () { try { history.replaceState(null, '', destino); } catch (e) { /* segue */ } location.reload(); };
+        ver.addEventListener('click', function (ev) { ev.preventDefault(); entra(); });
         mostra(6, false);
-        setTimeout(function () { location.replace(location.pathname); }, 3500);
+        setTimeout(entra, 3500);
         return;
       }
       if (x.ok) {

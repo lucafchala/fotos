@@ -309,15 +309,19 @@ describe('a aprovação automática de quem aparece nas fotos da festa', () => {
   it('quem aparece nas fotos da festa entra na hora: a resposta diz quantas fotos e já traz o cookie de acesso; os quadros ficam para conferir', async () => {
     const res = await pedir('A');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, aprovado: true, fotos: 1 });
+    const j = await res.json();
+    expect(j).toMatchObject({ ok: true, aprovado: true, fotos: 1 });
+    // 6.6.1: as fotos da pessoa (a busca pelo rosto) vêm junto, com a chave de cada foto.
+    expect(j.minhas.resultados).toEqual([expect.objectContaining({ id: 'FOTO_DA_FESTA_0001', k: expect.stringMatching(new RegExp(`^${FESTA.slug}\\.`)) })]);
+    expect(Array.isArray(j.minhas.faces)).toBe(true);
     const cookies = res.headers.getSetCookie();
     expect(cookies.some(c => c.startsWith(`acesso_${FESTA.slug}=`))).toBe(true);
     const p = pedido();
     expect(p).toMatchObject({ status: 'aprovado', auto: 1 });
     expect(JSON.parse(p.conferencia)).toMatchObject({ fotos: 1 });
     expect(quadrosNoR2(p.id)).toBe(3);
-    // Uma busca só na coleção da festa (e a saída no álbum pai); nada indexado.
-    expect(aws.chamadas.filter(c => c.op === 'SearchFacesByImage' && c.corpo.CollectionId === DA_FESTA.principal)).toHaveLength(1);
+    // Buscas na coleção da festa (a conferência e a das fotos da pessoa); nada indexado.
+    expect(aws.chamadas.filter(c => c.op === 'SearchFacesByImage' && c.corpo.CollectionId === DA_FESTA.principal).length).toBeGreaterThanOrEqual(1);
     expect(aws.chamadas.some(c => c.op === 'IndexFaces')).toBe(false);
     // Ninguém precisa ser avisado.
     expect(emails).toEqual([]);

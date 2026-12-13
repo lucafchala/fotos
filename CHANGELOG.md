@@ -21,6 +21,16 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.6.1] — ainda não publicada
+
+- **Quem é liberado na hora já vê as próprias fotos.** Pedido do dono ("se
+  tiver a cara da pessoa, já mostre as fotos do buscar por rosto"). Na
+  aprovação automática, o site roda também a busca de "Achar minhas fotos
+  pelo rosto" e devolve a lista com o acesso. O aparelho a guarda onde a
+  galeria guarda "minhas fotos", e a festa abre já nelas, sem outra selfie
+  ("Ver minhas fotos"). Se a busca falhar, o acesso vale igual e a festa abre
+  normal. Privacidade atualizada.
+
 ## [6.6.0] — ainda não publicada
 
 - **Evento só para a turma: quem aparece nas fotos da festa entra na hora.**
