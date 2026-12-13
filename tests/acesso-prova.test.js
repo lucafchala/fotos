@@ -5,14 +5,21 @@ import { describe, it, expect } from 'vitest';
 import { DESAFIOS, sorteiaDesafio, desafioValido, leConferencia, podeConferirDeNovo } from '../src/acesso-prova.js';
 
 describe('o desafio da câmera', () => {
-  it('sorteia dois desafios diferentes, em ordem, e os seis pares saem', () => {
+  it('sorteia a ordem de virar e sorrir, e as duas ordens saem', () => {
     const vistos = new Set();
     for (let i = 0; i < 400; i++) {
       const d = sorteiaDesafio();
       expect(desafioValido(d)).toBe(true);
       vistos.add(d);
     }
-    expect(vistos.size).toBe(DESAFIOS.length * (DESAFIOS.length - 1));
+    expect([...vistos].sort()).toEqual(['sorrir-virar', 'virar-sorrir']);
+    expect(DESAFIOS).toEqual(['virar', 'sorrir']);
+  });
+
+  it('"abrir a boca" nunca mais é sorteado (pedido do dono, 13/12/2026), mas a página aberta antes ainda envia', () => {
+    for (let i = 0; i < 400; i++) expect(sorteiaDesafio()).not.toContain('boca');
+    expect(desafioValido('boca-virar')).toBe(true);
+    expect(desafioValido('sorrir-boca')).toBe(true);
   });
 
   it('recusa desafio repetido, desconhecido, com sobra ou de outro tipo', () => {

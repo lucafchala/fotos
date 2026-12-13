@@ -333,3 +333,15 @@ describe('formulário: "Visível na galeria" explica o que "oculto" quer dizer (
     expect(html.indexOf('id="f-visible"')).toBeLessThan(html.indexOf('id="dica-visivel"'));
   });
 });
+
+describe('métricas: o aviso dos dias inflados (6.5.0)', () => {
+  const pagina = dashboardHTML([], [], 'NONCE');
+  it('os dois gráficos de aberturas avisam que os dias até 13/12 estão inflados, e o último dia é "hoje, até agora"', () => {
+    expect(pagina).toContain("const GALERIA_CONTAGEM_CERTA = '2026-12-14';");
+    expect(pagina).toContain('esses dias estão inflados');
+    expect(pagina).toContain("(r.dias[0] < GALERIA_CONTAGEM_CERTA ? NOTA_GALERIA_INFLADA + ' ' : '')");
+    expect(pagina).toContain("(g.dias[0] < GALERIA_CONTAGEM_CERTA ? ' ' + NOTA_GALERIA_INFLADA : '')");
+    expect(pagina).toContain("' (hoje, até agora)'");
+    expect(pagina).toContain('O último dia é hoje, ainda em andamento');
+  });
+});

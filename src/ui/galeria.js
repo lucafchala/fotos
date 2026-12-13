@@ -29,7 +29,7 @@
 
 import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, enderecoDoAlbum, safeUrl, formatDatePT, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, ogImageFor, previewDescription, isRestrictedAccess, PERSON_LD } from '../utils.js';
 import { VENDOR } from '../content/vendor.js';
-import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN } from '../config.js';
+import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../config.js';
 import { ehVideo, ordemDosAutores } from '../drive.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { honeypotFieldHTML, HONEYPOT_CSS, ASSINATURA_CURTA_LEN } from '../security.js';
@@ -39,6 +39,7 @@ import { nomesDaListagem } from '../nomes.js';
 import { rotuloDoPeriodo } from './album.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
+import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 
 // Álbum com domínio próprio (Entre Nós): a página do evento usa a paleta da
 // apresentação do álbum, escura e com o amarelo do Santa, em qualquer tema do
@@ -191,6 +192,8 @@ function assinaturasDaSecao(fotos, assina) {
  *   dataDoEvento?: { atual: string, auto: string } | null,
  *   destaque?: import('../utils.js').Evento | null,
  *   acessoComo?: string,
+ *   rosto?: { token: string, idx?: number } | null,
+ *   busca?: boolean,
  * }} p
  */
 // `indexavel` (padrão false, o lado seguro): a página pode ir para o Google —
@@ -212,7 +215,7 @@ function assinaturasDaSecao(fotos, assina) {
 // `redes` (id da foto da galeria → arquivo da pasta do Instagram, ver casaRedes
 // em drive.js): as fotos que têm "para redes". Só tamanho e nome vão para a
 // página — o id do arquivo do Instagram nunca sai do servidor.
-export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas = [], pendentes = [], formToken = '', indexavel = false, redes = new Map(), avisoRedes = null, listagemBruta = null, capituloNome = '', capitulo = null, host = '', assina = () => '', fotoDoLink = '', dataDoEvento = null, destaque = null, acessoComo = '' }) {
+export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas = [], pendentes = [], formToken = '', indexavel = false, redes = new Map(), avisoRedes = null, listagemBruta = null, capituloNome = '', capitulo = null, host = '', assina = () => '', fotoDoLink = '', dataDoEvento = null, destaque = null, acessoComo = '', rosto = null, busca = false }) {
   const titulo = String(event.title || event.slug || '');
   const slug = String(event.slug || '');
   const drive = safeUrl(event.driveUrl);
@@ -249,6 +252,13 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
   // Links curtos no domínio do álbum (v3.8.3): "entrenos2026.com/piauifut".
   const base = baseDaGaleria(slug, host);
   const caminhoBase = base || '/';
+  // Busca pelo rosto e nas fotos na galeria de PÁGINA ÚNICA (6.5.0): até aqui
+  // só o índice dos capítulos as tinha, e um projeto de um evento só (a festa
+  // de formatura) ficava sem elas. Quem decide se valem é o servidor
+  // (buscaRostoAtiva, buscaTextoAtiva); na página de um capítulo, elas
+  // continuam no índice.
+  const comRosto = !!rosto && !capitulo && !!listagem && total > 0 && !isRestrictedAccess(event);
+  const comBusca = !!busca && !capitulo && !!listagem && total > 0 && !isRestrictedAccess(event);
   // Álbum com domínio próprio: o endereço de lá (canonical e cartão de link).
   const urlPagina = capitulo ? enderecoDoEvento(slug, capitulo.slug) : enderecoDoAlbum(slug);
   const todasFotos = listagem ? listagem.secoes.flatMap(s => s.fotos) : [];
@@ -787,6 +797,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-rem-ok p{font-size:.9rem;line-height:1.55;color:var(--text);margin-bottom:.6rem}
     .g-rem-ok p.sub{font-size:.8rem;color:var(--text-muted)}
     ${HONEYPOT_CSS}
+    ${comRosto ? ROSTO_CSS : ''}${comBusca ? BUSCA_CSS : ''}
+    .g-buscas{padding:0 var(--pad)}
     @media (prefers-reduced-motion: reduce){
       *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
       .g-t img,.g-fav,.g-btn,.g-chip,.g-op{transition:none}
@@ -834,6 +846,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
       </div>
       <div class="g-acoes">
         ${listagem && total ? '<button type="button" class="g-btn g-prim" data-acao="baixar-tudo">Baixar tudo</button>' : ''}
+        ${comRosto ? '<button type="button" class="g-btn" id="rs-abrir" hidden>Achar minhas fotos pelo rosto</button>' : ''}
         ${listagem && total ? '<button type="button" class="g-btn" data-acao="compartilhar" aria-label="Compartilhar a galeria"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Compartilhar</span></button>' : ''}
 ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou problema? Fale com a gente" aria-label="Ajuda: dúvida ou problema na galeria"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></a>`}
       </div>
@@ -841,6 +854,7 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
     ${listagem ? chipsProntosHTML(listagem, autores, ordemAutores) : ''}
   </header>
   ${capitulo && capitulo.eventos && capitulo.eventos.length > 1 ? faixaDeEventos(base, capitulo) : capitulo ? navCapitulos(base, capitulo, 'topo') : ''}
+  ${comBusca || comRosto ? `<div class="g-buscas">${comBusca ? buscaHTML() : ''}${comRosto ? rostoHTML(base, { semIsca: !!(dados && !dono) }) : ''}</div>` : ''}
   ${avisos.map(a => `<p class="g-aviso">${escape(a)}</p>`).join('\n  ')}
   ${conserto && erro ? `<section class="g-erro" role="alert">
     <h2>${escape(conserto.titulo)}</h2>
@@ -897,6 +911,11 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
     </div>
   </dialog>` : ''}
   <div class="g-aviso-flut" id="g-aviso-flut" role="status" aria-live="polite"></div>
+  ${comRosto ? `<script type="application/json" id="rs-dados" nonce="${nonce}">${jsonParaScript({ slug, titulo, token: /** @type {{ token: string }} */ (rosto).token, idx: /** @type {{ idx?: number }} */ (rosto).idx || 0, ts: TURNSTILE_SITE_KEY, certo: ROSTO_LIMIAR, tentativas: ROSTO_TENTATIVAS_NO_PICO, base, caps: { '': titulo }, ordem: [''] })}</script>
+  <script nonce="${nonce}">${SCRIPT_ROSTO}</script>` : ''}
+  ${comBusca ? `<script type="application/json" id="bf-dados" nonce="${nonce}">${jsonParaScript({ slug, base, caps: { '': titulo }, ordem: [''] })}</script>
+  <script nonce="${nonce}">${SCRIPT_BUSCA}</script>` : ''}
+  ${comRosto || comBusca ? `<style>${VISOR_CSS}</style><script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
   ${contagemDestaqueHTML(destaque, nonce)}
   ${dados ? `<script type="application/json" id="g-dados" nonce="${nonce}">${jsonParaScript(dados)}</script>
   <script src="${GALERIA_JS.path}" nonce="${nonce}" defer></script>

@@ -1524,7 +1524,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           </div>
           <div class="field">
             <div class="toggle-row">
-              <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto (galeria por capítulos)</label>
+              <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto</label>
               <label class="toggle">
                 <input type="checkbox" id="f-busca-rosto" aria-describedby="dica-busca-rosto">
                 <span class="toggle-track"></span>
@@ -3488,6 +3488,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         + v.valor.toLocaleString('pt-BR') + unidade + base;
     }
 
+    // A contagem de aberturas da galeria até 13/12/2026 (v6.5.0) contava também
+    // o indexador da busca pelo rosto (o álbum inteiro a cada 5 min) e cada
+    // página aberta no domínio do álbum (o cookie de "uma vez por hora" não
+    // voltava lá). Os dias antigos não têm como ser corrigidos: o painel avisa.
+    const GALERIA_CONTAGEM_CERTA = '2026-12-14';
+    const NOTA_GALERIA_INFLADA = 'Até 13/12/2026, “Abriram a galeria” contava também o indexador da busca pelo rosto e cada página aberta no entrenos2026.com: esses dias estão inflados (no Entre Nós, perto de 10 mil por dia a mais). Do dia 14 em diante, a contagem é uma por navegador por hora.';
     function renderGraficoAcessos() {
       const box = document.getElementById('grafico-acessos');
       if (!box) return;
@@ -3526,9 +3532,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         const pico = indicePico(r.views);
         desc.textContent = 'Últimos ' + metricsPeriodo + ' dias, ' + quem + '.'
           + (pico >= 0 ? ' Pico: ' + fmtN(r.views[pico]) + ' visitas em ' + diaLongo(r.dias[pico]) + '.' : '');
-        nota.textContent = serieDiaria.primeiroDia > r.dias[0]
-          ? 'A contagem por dia começou em ' + diaLongo(serieDiaria.primeiroDia) + ' (versão 2.0). Antes disso a linha fica em branco: não é zero, é que não havia contagem por dia. Os totais desde o início estão no fim da página.'
-          : '';
+        nota.textContent = (serieDiaria.primeiroDia > r.dias[0]
+          ? 'A contagem por dia começou em ' + diaLongo(serieDiaria.primeiroDia) + ' (versão 2.0). Antes disso a linha fica em branco: não é zero, é que não havia contagem por dia. Os totais desde o início estão no fim da página. '
+          : '') + (r.dias[0] < GALERIA_CONTAGEM_CERTA ? NOTA_GALERIA_INFLADA + ' ' : '')
+          + 'O último dia é hoje, ainda em andamento: a queda no fim da linha é só isso.';
       }
       box.setAttribute('aria-label', 'Gráfico de linhas. ' + desc.textContent + (geoAcessos ? ' Use as setas para percorrer os dias, ou abra a tabela.' : ''));
       renderTabelaAcessos();
@@ -3628,7 +3635,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       });
       const linhaDica = (cor, nome, v) => '<div class="dica-linha"><i style="background:' + cor + '"></i>' + nome + '<b>' + (v === null ? '—' : fmtN(v)) + '</b></div>';
       const dica = document.getElementById('dica-acessos');
-      dica.innerHTML = '<div class="dica-dia">' + diaLongo(r.dias[i]) + (i === g.n - 1 ? ' (hoje)' : '') + '</div>'
+      dica.innerHTML = '<div class="dica-dia">' + diaLongo(r.dias[i]) + (i === g.n - 1 ? ' (hoje, até agora)' : '') + '</div>'
         + linhaDica(COR_VISITAS, 'Visitas', r.views[i]) + linhaDica(COR_DRIVE, 'Abriram o Drive', r.drive[i]) + linhaDica(COR_GALERIA, 'Abriram a galeria', r.galeria[i]);
       dica.hidden = false;
       // Onde a dica fica: nunca em cima do ponto que ela descreve. Primeiro
@@ -3838,7 +3845,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           series: [{ nome: 'Abriram a galeria', curto: 'Galeria', cor: COR_GALERIA, valores: g.galeria }] }).svg;
         document.getElementById('galeria-aberturas-legenda').innerHTML = item(COR_GALERIA, 'Abriram a galeria', g.totG);
         const pico = indicePico(g.galeria);
-        document.getElementById('galeria-aberturas-desc').textContent = fmtN(g.totG) + ' aberturas.' + (pico >= 0 ? ' Pico: ' + fmtN(g.galeria[pico]) + ' em ' + diaLongo(g.dias[pico]) + '.' : '');
+        document.getElementById('galeria-aberturas-desc').textContent = fmtN(g.totG) + ' aberturas.' + (pico >= 0 ? ' Pico: ' + fmtN(g.galeria[pico]) + ' em ' + diaLongo(g.dias[pico]) + '.' : '')
+          + (g.dias[0] < GALERIA_CONTAGEM_CERTA ? ' ' + NOTA_GALERIA_INFLADA : '');
       }
       aberturas.setAttribute('aria-label', 'Gráfico de linhas. Aberturas da galeria por dia, ' + quem + ': ' + fmtN(g.totG) + ' no período.');
       if (!baixou) {

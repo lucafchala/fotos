@@ -410,6 +410,52 @@ describe('remoção e ocultar com capítulo', () => {
 });
 
 describe('contadores por capítulo', () => {
+  // 13/12/2026: os números do painel estavam inflados (~10 mil "aberturas" por
+  // dia no Entre Nós). Duas causas, presas aqui.
+  it('o indexador do próprio site não conta: nem com o token, nem pelo nome dele', async () => {
+    env.ROSTO_INDEXADOR_TOKEN = 'i'.repeat(40);
+    for (const headers of [
+      { 'X-Rosto-Indexador': 'i'.repeat(40) },
+      { 'User-Agent': 'fotos-rosto-indexador/1.0 (bot; +https://exemplo.test)' },
+      { 'User-Agent': 'fotos-video-leve/1.0 (bot; +https://exemplo.test)' },
+      { 'User-Agent': 'lucafchala-status/1.0' },
+    ]) {
+      const r = await worker.fetch(new Request(SITE + '/galeria/formatura/2024-festa', { headers: { 'CF-Connecting-IP': '203.0.113.9', ...headers } }), env, ctx);
+      await fundo();
+      expect(r.status).toBe(200);
+      expect(r.headers.getSetCookie()).toEqual([]);
+    }
+    const v = await contadores(['galeria_views:formatura', 'galeria_views:formatura:2024-festa']);
+    expect(v).toEqual({ 'galeria_views:formatura': 0, 'galeria_views:formatura:2024-festa': 0 });
+  });
+
+  it('no domínio do álbum, o cookie vale no caminho de lá ("/" e "/<evento>"): a mesma pessoa conta uma vez por hora', async () => {
+    const ALBUM = 'entrenos2026';
+    await saveEvents(env, [{ ...structuredClone(EVENTO), id: '9', slug: ALBUM, title: 'Entre Nós' }]);
+    const pede = async (caminho, cookie = '') => {
+      const r = await worker.fetch(new Request('https://entrenos2026.com' + caminho, { headers: { 'CF-Connecting-IP': '203.0.113.9', ...(cookie ? { Cookie: cookie } : {}) } }), env, ctx);
+      await fundo();
+      return r;
+    };
+    const raiz = await pede('/');
+    expect(raiz.status).toBe(200);
+    const ck = raiz.headers.getSetCookie();
+    expect(ck).toHaveLength(1);
+    expect(ck[0]).toContain(`gv_${ALBUM}=1`);
+    expect(ck[0]).toContain('Path=/;');
+    const cap = await pede('/2024-festa', `gv_${ALBUM}=1`);
+    expect(cap.status).toBe(200);
+    const ckCap = cap.headers.getSetCookie();
+    expect(ckCap).toHaveLength(1);
+    expect(ckCap[0]).toContain(`gv_${ALBUM}_2024-festa=1`);
+    expect(ckCap[0]).toContain('Path=/2024-festa;');
+    // O navegador devolve os dois cookies nesses caminhos: nada soma de novo.
+    await pede('/', `gv_${ALBUM}=1`);
+    await pede('/2024-festa', `gv_${ALBUM}=1; gv_${ALBUM}_2024-festa=1`);
+    const v = await contadores([`galeria_views:${ALBUM}`, `galeria_views:${ALBUM}:2024-festa`]);
+    expect(v).toEqual({ [`galeria_views:${ALBUM}`]: 1, [`galeria_views:${ALBUM}:2024-festa`]: 1 });
+  });
+
   it('abrir o índice conta o projeto; abrir um capítulo conta o projeto e o capítulo, uma vez por hora', async () => {
     const c1 = await get('/galeria/formatura');
     const ck = c1.headers.getSetCookie().map(c => c.split(';')[0]);

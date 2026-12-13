@@ -21,6 +21,43 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.5.0] — ainda não publicada
+
+- **Busca pelo rosto e busca nas fotos na galeria de página única.** Até aqui
+  só o índice da galeria por capítulos tinha as duas, e um projeto de um evento
+  só ficava sem elas. Pedido do dono: a festa de formatura é um evento só e vai
+  numa galeria só. Agora a galeria de página única mostra **Achar minhas fotos
+  pelo rosto** e **Procurar nas fotos** no topo, com os resultados logo abaixo
+  do cabeçalho, e a festa pode desligar "Galeria por capítulos" sem perder a
+  busca. A mesma regra do índice decide (busca ligada no projeto, chaves da
+  AWS, álbum lançado ou acesso de quem vê); na página de um capítulo, as buscas
+  continuam no índice. O rótulo no painel deixou de dizer "(galeria por
+  capítulos)". Testes em `tests/galeria-unica-busca.test.js`.
+- **A confirmação do rosto do pedido de acesso não pede mais "abrir a boca".**
+  Pedido do dono. Ficam os três quadros: de frente, virar o rosto e sorrir,
+  na ordem que o servidor sorteia. A página aberta antes da troca ainda envia
+  (o token do formulário vale 2 h), e quem aprova continua vendo "Abrir a
+  boca" nos pedidos antigos. Privacidade, RIPD, ROPA e `docs/ALBUM.md`
+  atualizados (`npm run build:legal`).
+- **"Abriram a galeria" não conta mais o que não é gente.** Os números do
+  painel estavam inflados: perto de 10 mil "aberturas" por dia no Entre Nós
+  desde o lançamento, contra ~2,6 mil visitas no mês. Duas causas:
+  - **o indexador da busca pelo rosto contava como visitante.** Ele relê o
+    índice e todos os capítulos do álbum a cada 5 minutos, e o nome dele não
+    estava na lista de robôs. Agora ele não conta (pelo token ou pelo nome),
+    nem o das versões leves dos vídeos, nem o vigia do status;
+  - **no entrenos2026.com, cada página contava de novo.** O cookie de "uma
+    abertura por navegador por hora" ficava preso a `/galeria/<slug>`, caminho
+    que não existe no domínio do álbum (lá a galeria mora em `/` e `/<evento>`),
+    então o navegador nunca o devolvia. Agora o cookie vale no caminho de cada
+    endereço.
+
+  Os dias até 13/12 não têm como ser corrigidos: os dois gráficos de aberturas
+  avisam que estão inflados. O gráfico de acessos também diz que o último dia é
+  hoje, ainda em andamento (a queda no fim da linha era só isso), e a dica do
+  dia mostra "hoje, até agora". Testes em `tests/galeria-capitulos.test.js`
+  ("contadores por capítulo").
+
 ## [6.4.0] — ainda não publicada
 
 - **Aba "Atalhos" no painel: todas as funções do site e do álbum num lugar

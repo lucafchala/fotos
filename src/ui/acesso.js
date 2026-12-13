@@ -191,6 +191,8 @@ const ICONE_ALERTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const GUIA_DO_ROSTO = '<svg class="bio-guia" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 6" stroke-linecap="round" aria-hidden="true"><ellipse cx="50" cy="44" rx="25" ry="31"/><path d="M14 100c4-17 18-25 36-25s32 8 36 25"/></svg>';
 
 /** O rótulo de cada quadro da confirmação, na tela do pedido e na de quem aprova. */
+// "boca" não é mais sorteado (13/12/2026); o rótulo fica para os pedidos
+// antigos que quem aprova ainda vê.
 export const ROTULO_DO_DESAFIO = Object.freeze({ frente: 'De frente', virar: 'Virar o rosto', sorrir: 'Sorrir', boca: 'Abrir a boca' });
 
 /**
@@ -339,8 +341,7 @@ const SCRIPT_PEDIDO = `(function () {
   var TEXTOS = {
     frente: ['Olhe para a câmera', 'Rosto inteiro dentro do oval.'],
     virar: ['Vire o rosto para o lado', 'Devagar, até aparecer a orelha.'],
-    sorrir: ['Agora, sorria', 'Pode mostrar os dentes.'],
-    boca: ['Abra a boca', 'Como quem diz "ah".']
+    sorrir: ['Agora, sorria', 'Pode mostrar os dentes.']
   };
   var TOTAL = 4;
   var atual = 0;

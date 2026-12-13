@@ -10,7 +10,7 @@ e sem etapa de build.
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (ainda fechado: mostra "em breve" até o
   lançamento).
-- Versão atual: **6.4.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.5.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -123,7 +123,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   aparece, em todos os eventos ("minhas fotos"). Usa a Amazon Rekognition
   (São Paulo); o índice é montado por um indexador no GitHub Actions. Há
   "Não quero aparecer na busca", e o índice de rostos nunca é apagado sozinho
-  (6.0.0). Guia, custos e LGPD: [docs/ROSTO.md](./docs/ROSTO.md).
+  (6.0.0). Vale também na galeria de página única, junto com a busca nas fotos
+  (6.5.0). Guia, custos e LGPD: [docs/ROSTO.md](./docs/ROSTO.md).
 - **Procurar nas fotos.** Busca por texto (o número da camisa, uma faixa) e
   por coisas que aparecem nas fotos.
 - **Mandar suas fotos.** O botão leva cada pessoa à pasta de envio certa do
@@ -401,7 +402,7 @@ npm run build:icons
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.4. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.5. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint, como verificar. |

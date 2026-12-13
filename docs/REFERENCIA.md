@@ -2251,9 +2251,19 @@ e, esgotado, 429 com `Retry-After` antes de qualquer leitura do Drive. O dono
 não consegue ler o 429 (o navegador mostra o erro dele).
 
 **Visitas e aberturas ignoram robôs conhecidos** (`verifiedBot` do Cloudflare e
-`ROBO_UA_RE` em `src/config.js`: Googlebot, Bingbot, prévias de link...). A
+`ROBO_UA_RE` em `src/config.js`: Googlebot, Bingbot, prévias de link...), e os
+robôs do próprio site: o indexador da busca pelo rosto (pelo token
+`X-Rosto-Indexador` ou pelo nome, `fotos-rosto-indexador`), o das versões leves
+dos vídeos (`fotos-video-leve`) e o vigia do status (`lucafchala-status`). A
 lista é conservadora de propósito: os números do painel podem incluir robôs
-desconhecidos. A taxa de abertura é "aberturas (Drive ou galeria) ÷ visitas,
+desconhecidos. **"Uma abertura por navegador por hora"** vale pelo cookie
+`gv_<slug>` (e `gv_<slug>_<capítulo>`), preso ao caminho da galeria **no
+endereço em que ela foi aberta** (`baseDaGaleria`): `/galeria/<slug>` no fotos,
+`/` e `/<evento>` no domínio do álbum. Até a 6.5.0 (13/12/2026) o indexador
+contava (o álbum inteiro a cada 5 min) e o cookie no domínio do álbum ficava em
+`/galeria/<slug>`, que não existe lá — cada página aberta no entrenos2026.com
+contava de novo. Os dias até 13/12 ficaram inflados (no Entre Nós, perto de 10
+mil aberturas por dia a mais); o painel avisa nos dois gráficos. A taxa de abertura é "aberturas (Drive ou galeria) ÷ visitas,
 limitado a 100%".
 
 ### Verificação
