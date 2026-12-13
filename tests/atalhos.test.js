@@ -50,7 +50,9 @@ describe('atalhosHTML', () => {
   });
 
   it('o site e a operação: as páginas e as ferramentas', () => {
-    for (const l of ['/', '/suporte', '/sobre', '/equipamentos', '/legal', '/privacidade', '/termos', '/api/healthz', 'https://status.lucafchala.com', 'https://github.com/lucafchala/fotos/actions']) expect(links, l).toContain(l);
+    for (const l of ['/', '/suporte', '/sobre', '/equipamentos', '/legal', '/privacidade', '/termos', '/api/healthz', 'https://status.lucafchala.com']) expect(links, l).toContain(l);
+    // A regra do site: link para o GitHub só no rodapé de código-fonte.
+    expect(html).not.toContain('github.com');
   });
 
   it('todo link abre noutra aba com noopener', () => {

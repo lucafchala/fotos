@@ -30,8 +30,8 @@ divergirem, e se o README ficar para trás.
   ajuda) e para quem cuida (entrar como editora, a galeria do álbum no fotos),
   mais os botões **Pastas e links…** e **QR code…**; um bloco por evento só
   para aprovados (a festa: a página dela e as duas páginas de aprovar); as
-  páginas do site; e a operação (status, healthz, as prévias permanentes, o
-  GitHub Actions). A barra de baixo do celular passa a ter cinco seções. Guia:
+  páginas do site; e a operação (status, healthz, as prévias permanentes). A
+  barra de baixo do celular passa a ter cinco seções. Guia:
   [docs/PAINEL.md](./docs/PAINEL.md), §2.
 - **Pastas e links do projeto, no painel.** O menu "⋯" de cada projeto ganhou
   **"Pastas e links…"**: uma janela com o link da pasta do Drive, de cada

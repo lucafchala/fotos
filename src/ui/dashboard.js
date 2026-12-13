@@ -357,11 +357,9 @@ export function atalhosHTML(events) {
       link('Prévia permanente do fotos', 'https://preview.fotos.lucafchala.com', 'dados próprios, atrás do Cloudflare Access'),
       link('Prévia permanente do álbum', 'https://preview.entrenos2026.com'),
     ])
-    + grupo('Código e deploy', [
-      link('GitHub Actions', 'https://github.com/lucafchala/fotos/actions', 'deploy, indexador do rosto, prévias'),
-      link('O código', 'https://github.com/lucafchala/fotos'),
-    ])
     + '</div>');
+  // Sem link para o GitHub (Actions, código): a regra do site só o admite no
+  // rodapé de código-fonte, e o "Invariantes de segurança" da CI reprova.
   return '<div class="grade-blocos">' + blocos.join('') + '</div>';
 }
 

@@ -108,7 +108,7 @@ Atalhos
   um bloco por álbum com domínio (Entre Nós) ... para a turma · para quem cuida · [Pastas e links…] [QR code…]
   um bloco por evento só para aprovados ......... a página da festa · as duas páginas de aprovar · [Pastas e links…]
   O site ........... galeria · suporte · sobre · equipamentos · transparência · privacidade · termos
-  Operação ......... status · healthz · prévias permanentes · GitHub Actions · código
+  Operação ......... status · healthz · prévias permanentes (sem GitHub: a regra do site só o admite no rodapé)
 Ajustes
   Site ............. Selo de agenda · Categorias
   Dados ............ Backup dos dados · Exportar planilhas · Restaurar backup (sensível)
