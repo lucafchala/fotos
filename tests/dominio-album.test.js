@@ -114,6 +114,23 @@ describe('domínio de álbum (entrenos2026.com)', () => {
     expect(principal).toContain('Sitemap: https://fotos.lucafchala.com/sitemap-galerias.xml');
   });
 
+  it('o /sitemap.xml não lista página de projeto que redireciona (Search Console)', async () => {
+    const drive = 'https://drive.google.com/drive/folders/RAIZ_PASTA_0001';
+    const eventos = [
+      { ...ALBUM[0], driveUrl: drive, galeriaCapitulos: true, galeriaAbertura: 'Abertura' },
+      { id: '2', slug: 'so-aprovados', title: 'A', accessType: 'aprovacao', driveUrl: drive },
+      { id: '3', slug: 'formatura', title: 'F', accessType: 'public', driveUrl: drive },
+    ];
+    vi.resetModules();
+    const { default: frio } = await import('../src/index.js');
+    const xml = await (await frio.fetch(new Request('https://fotos.lucafchala.com/sitemap.xml'), envCom(eventos), ctx)).text();
+    expect(xml).toContain('https://fotos.lucafchala.com/formatura<');
+    expect(xml).not.toContain(`https://fotos.lucafchala.com/${SLUG}<`);
+    expect(xml).not.toContain('https://fotos.lucafchala.com/so-aprovados<');
+    const pagina = await frio.fetch(new Request(`https://fotos.lucafchala.com/${SLUG}`, { redirect: 'manual' }), envCom(eventos), ctx);
+    expect([301, 302]).toContain(pagina.status);
+  });
+
   it('os sitemaps do domínio principal deixam o álbum de domínio próprio de fora', async () => {
     const drive = 'https://drive.google.com/drive/folders/RAIZ_PASTA_0001';
     const eventos = [{ ...ALBUM[0], driveUrl: drive }, { id: '2', slug: 'formatura', title: 'F', accessType: 'public', driveUrl: drive }];

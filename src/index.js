@@ -864,6 +864,24 @@ async function handleGallery(env, nonce) {
  * @param {Env} env
  */
 /**
+ * Álbum com apresentação: a página do projeto (/<slug>) redireciona para a
+ * galeria. Mesma condição de handleEventPage — uma regra só.
+ * @param {Evento} e
+ */
+function temApresentacao(e) {
+  return !!(e.galeriaCapitulos && String(e.galeriaAbertura || '').trim() && pastaDoDrive(e.driveUrl) && !isRestrictedAccess(e));
+}
+
+/**
+ * A página do projeto (/<slug>) responde com redirecionamento? Então ela fica
+ * fora do sitemap: o Search Console acusa "Página com redirecionamento".
+ * @param {Evento} e
+ */
+function paginaDoProjetoRedireciona(e) {
+  return exigeAprovacao(e) || temApresentacao(e);
+}
+
+/**
  * As páginas do /sitemap.xml: as fixas, a de cada projeto público lançado e a
  * galeria de cada álbum indexável do domínio principal. UMA lista para o
  * sitemap e para o IndexNow (urlsDoIndexNow) — o que um anuncia, o outro avisa.
@@ -886,7 +904,7 @@ function paginasDoSitemap(events, vazias = new Set()) {
     ...LEGAL_DOCS.map(d => `/legal/${d.slug}`),
     '/suporte',
   ].map(c => ({ loc: `${SITE_URL}${c}`, lastmod: '' }));
-  for (const e of visible) paginas.push({ loc: `${SITE_URL}/${e.slug}`, lastmod: lastmodOf(e) });
+  for (const e of visible) if (!paginaDoProjetoRedireciona(e)) paginas.push({ loc: `${SITE_URL}/${e.slug}`, lastmod: lastmodOf(e) });
   // A galeria própria de cada álbum público (decisão do dono, 29/10/2026): só a
   // URL e o lastmod — as fotos (image:image) ficam no sitemap de cada galeria
   // (handleSitemapGaleria), para este aqui nunca chamar o Drive.
@@ -1265,7 +1283,7 @@ async function handleEventPage(request, env, slug, ctx, nonce, headOnly = false)
   // arrumada que esta página; a página do projeto leva até ela. Lançado, vai
   // para o endereço principal do álbum (o domínio próprio, se houver); antes,
   // fica no mesmo site, onde valem a sessão do dono e a prévia.
-  if (event.galeriaCapitulos && String(event.galeriaAbertura || '').trim() && pastaDoDrive(event.driveUrl) && !isRestrictedAccess(event)) {
+  if (temApresentacao(event)) {
     return redirect(albumLancado(event) ? enderecoDoAlbum(slug) : `/galeria/${slug}`);
   }
 
