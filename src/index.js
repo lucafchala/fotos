@@ -864,14 +864,6 @@ async function handleGallery(env, nonce) {
  * @param {Env} env
  */
 /**
- * As páginas do /sitemap.xml: as fixas, a de cada projeto público lançado e a
- * galeria de cada álbum indexável do domínio principal. UMA lista para o
- * sitemap e para o IndexNow (urlsDoIndexNow) — o que um anuncia, o outro avisa.
- * @param {Evento[]} events
- * @param {Set<string>} [vazias] slugs das galerias vazias (galeriasVaziasDoSnapshot): saem do sitemap, como já saem do índice de imagens
- * @returns {{ loc: string, lastmod: string }[]}
- */
-/**
  * Álbum com apresentação: a página do projeto (/<slug>) redireciona para a
  * galeria. Mesma condição de handleEventPage — uma regra só.
  * @param {Evento} e
@@ -889,6 +881,14 @@ function paginaDoProjetoRedireciona(e) {
   return exigeAprovacao(e) || temApresentacao(e);
 }
 
+/**
+ * As páginas do /sitemap.xml: as fixas, a de cada projeto público lançado e a
+ * galeria de cada álbum indexável do domínio principal. UMA lista para o
+ * sitemap e para o IndexNow (urlsDoIndexNow) — o que um anuncia, o outro avisa.
+ * @param {Evento[]} events
+ * @param {Set<string>} [vazias] slugs das galerias vazias (galeriasVaziasDoSnapshot): saem do sitemap, como já saem do índice de imagens
+ * @returns {{ loc: string, lastmod: string }[]}
+ */
 function paginasDoSitemap(events, vazias = new Set()) {
   // accessType 'private'/'family' são gate de auto-declaração (não confidencial
   // — SECURITY.md), mas o próprio gate existe para restringir a
