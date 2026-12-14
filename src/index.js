@@ -65,7 +65,7 @@ import {
   temAcesso, leAcesso, cookieDeAcesso, cookieDoPedido, pedidoDoAparelho, apagaCookieDoPedido,
   nomeLimpo, recadoLimpo, normalizaLista, descreveAparelho, quadrosDoPedido, chaveDaSelfie, idValido, gravaConferencia, quadroDeFrente,
   pedeAcesso, contaPendentes, lePedido as lePedidoDeAcesso, entregaAcesso, nomeDaPessoa, painelDoAcesso, aprova, recusa,
-  liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto,
+  liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto, confereLiberado,
 } from './acesso.js';
 import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado } from './rosto.js';
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
@@ -94,7 +94,7 @@ import {
   CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
   PALETA_ALBUM, ACESSO_APARELHOS_MAX, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, TURNSTILE_SITE_KEY,
 } from './config.js';
-import { paginaDoCadeadoHTML, paginaDosPedidosHTML, ACESSO_ACEITE } from './ui/acesso.js';
+import { paginaDoCadeadoHTML, paginaDosPedidosHTML, ACESSO_ACEITE, ACESSO_ACEITE_V1 } from './ui/acesso.js';
 
 // Classes de Durable Object têm de ser exportadas pelo módulo de entrada — é
 // como o runtime as encontra a partir dos bindings do wrangler.toml. Sem esta
@@ -500,6 +500,7 @@ const worker = {
       if (path === '/api/acesso/painel' && method === 'GET') return await handleAcessoPainel(request, env, url);
       if (path === '/api/acesso/decidir' && method === 'POST') return await handleAcessoDecidir(request, env);
       if (path === '/api/acesso/conferir' && method === 'POST') return await handleAcessoConferir(request, env);
+      if (path === '/api/acesso/conferido' && method === 'POST') return await handleAcessoConferido(request, env);
       if (path === '/api/acesso/liberar' && method === 'POST') return await handleAcessoLiberar(request, env);
       if (path === '/api/acesso/cancelar' && method === 'POST') return await handleAcessoCancelar(request, env);
       if (path === '/api/acesso/lista' && method === 'POST') return await handleAcessoLista(request, env);
@@ -863,6 +864,24 @@ async function handleGallery(env, nonce) {
  * @param {Env} env
  */
 /**
+ * Álbum com apresentação: a página do projeto (/<slug>) redireciona para a
+ * galeria. Mesma condição de handleEventPage — uma regra só.
+ * @param {Evento} e
+ */
+function temApresentacao(e) {
+  return !!(e.galeriaCapitulos && String(e.galeriaAbertura || '').trim() && pastaDoDrive(e.driveUrl) && !isRestrictedAccess(e));
+}
+
+/**
+ * A página do projeto (/<slug>) responde com redirecionamento? Então ela fica
+ * fora do sitemap: o Search Console acusa "Página com redirecionamento".
+ * @param {Evento} e
+ */
+function paginaDoProjetoRedireciona(e) {
+  return exigeAprovacao(e) || temApresentacao(e);
+}
+
+/**
  * As páginas do /sitemap.xml: as fixas, a de cada projeto público lançado e a
  * galeria de cada álbum indexável do domínio principal. UMA lista para o
  * sitemap e para o IndexNow (urlsDoIndexNow) — o que um anuncia, o outro avisa.
@@ -885,7 +904,7 @@ function paginasDoSitemap(events, vazias = new Set()) {
     ...LEGAL_DOCS.map(d => `/legal/${d.slug}`),
     '/suporte',
   ].map(c => ({ loc: `${SITE_URL}${c}`, lastmod: '' }));
-  for (const e of visible) paginas.push({ loc: `${SITE_URL}/${e.slug}`, lastmod: lastmodOf(e) });
+  for (const e of visible) if (!paginaDoProjetoRedireciona(e)) paginas.push({ loc: `${SITE_URL}/${e.slug}`, lastmod: lastmodOf(e) });
   // A galeria própria de cada álbum público (decisão do dono, 29/10/2026): só a
   // URL e o lastmod — as fotos (image:image) ficam no sitemap de cada galeria
   // (handleSitemapGaleria), para este aqui nunca chamar o Drive.
@@ -1264,7 +1283,7 @@ async function handleEventPage(request, env, slug, ctx, nonce, headOnly = false)
   // arrumada que esta página; a página do projeto leva até ela. Lançado, vai
   // para o endereço principal do álbum (o domínio próprio, se houver); antes,
   // fica no mesmo site, onde valem a sessão do dono e a prévia.
-  if (event.galeriaCapitulos && String(event.galeriaAbertura || '').trim() && pastaDoDrive(event.driveUrl) && !isRestrictedAccess(event)) {
+  if (temApresentacao(event)) {
     return redirect(albumLancado(event) ? enderecoDoAlbum(slug) : `/galeria/${slug}`);
   }
 
@@ -5101,12 +5120,15 @@ async function respondeCadeado(request, env, event, url, nonce) {
 
 /**
  * POST /api/acesso/pedir { slug, nome, recado, quadros: [3 JPEG base64],
- * desafio, aceite, form_token, turnstileToken } — o pedido com a confirmação
- * do rosto (os três quadros da câmera ao vivo). A ordem: isca, desafio e token
- * do formulário (o desafio vai no escopo do token: não dá para trocar), limite
- * por IP (generoso: a turma pode pedir toda junta do Wi-Fi da escola),
- * Turnstile, validação, teto de pendentes e a gravação. Nenhuma chamada à
- * AWS aqui: a conferência é de quem aprova, quando ele pede (/api/acesso/conferir).
+ * desafio, aceite, busca, form_token, turnstileToken } — o pedido com a
+ * confirmação do rosto (os três quadros da câmera ao vivo). A ordem: isca,
+ * desafio e token do formulário (o desafio vai no escopo do token: não dá para
+ * trocar), limite por IP (generoso: a turma pode pedir toda junta do Wi-Fi da
+ * escola), Turnstile, validação, teto de pendentes e a gravação. Com `busca`
+ * (a página da 6.6.0, cujo aceite inclui a busca ao enviar), o quadro de
+ * frente vai à Rekognition e quem aparece nas fotos da festa entra na hora
+ * (aprovaSeAparece): a resposta traz `aprovado` e o cookie de acesso. Sem ela,
+ * ou sem achar, o pedido fica para quem aprova, e o dono recebe o aviso.
  * @param {Request} request
  * @param {Env} env
  * @param {ExecutionContext} [ctx]
@@ -5146,10 +5168,108 @@ export async function handleAcessoPedir(request, env, ctx) {
   // a busca do rosto nas fotos da festa (dado biométrico, art. 11, I), a data,
   // a versão dos Termos e o nome digitado. SEM IP nem rede: o pedido promete
   // não guardar IP (Privacidade 3.4), e o registro segue a mesma promessa.
-  registraAceite(request, env, ctx, event, { alvo: 'acesso', texto: ACESSO_ACEITE, declaracao: null, nome, termos: false, semRede: true });
-  const res = jsonSemCache({ ok: true });
+  // `busca: true` vem da página nova (6.6.0), que mostra o aceite com a busca
+  // ao enviar; a página aberta antes mostrou o texto antigo e não ganha busca.
+  const comBusca = body.busca === true;
+  registraAceite(request, env, ctx, event, { alvo: 'acesso', texto: comBusca ? ACESSO_ACEITE : ACESSO_ACEITE_V1, declaracao: null, nome, termos: false, semRede: true });
+  const auto = comBusca ? await aprovaSeAparece(env, event, id, quadros[0].b64, secret) : null;
+  const res = jsonSemCache(auto ? { ok: true, aprovado: true, fotos: auto.fotos, ...(auto.minhas ? { minhas: auto.minhas } : {}) } : { ok: true, aprovado: false });
   res.headers.append('Set-Cookie', await cookieDoPedido(secret, slug, id));
+  if (auto) res.headers.append('Set-Cookie', auto.cookie);
+  // Ficou para quem aprova: o dono fica sabendo (no máximo um e-mail a cada 15 min).
+  else ctx?.waitUntil(avisaPedidoEsperando(env, event).catch(e => console.error('acesso: aviso do pedido falhou', e)));
   return res;
+}
+
+/**
+ * Aprovação automática (6.6.0, pedido do dono: "aprove automático todo mundo
+ * que tem fotos no evento"): o quadro de frente vai à Rekognition (a mesma
+ * conferência de "Procurar nas fotos da festa") e, se a pessoa aparece em ao
+ * menos uma foto da festa, o pedido é aprovado na hora (a mesma aprovação do
+ * dono: apaga os quadros, respeita o limite de aparelhos) e o acesso já sai
+ * nesta resposta. Qualquer outra coisa (não aparece, saiu da busca, sem
+ * índice, AWS fora, teto do dia) deixa o pedido para quem aprova. O dono
+ * aceitou o risco de alguém segurar a foto de um formando na frente da
+ * câmera ("se alguém estiver segurando o filho, aí é isso").
+ * @param {Env} env @param {Evento} event @param {string} id @param {string} frente base64
+ * @param {string} secret
+ * @returns {Promise<{ fotos: number, cookie: string, minhas?: { resultados: any[], faces: string[] } } | null>}
+ */
+async function aprovaSeAparece(env, event, id, frente, secret) {
+  if (event.buscaRosto !== true) return null;
+  const cred = credAws(env);
+  if (!cred) return null;
+  if (!await checkRateLimit(env, 'site', 'acesso-conferencia', ACESSO_CONFERENCIAS_DIA, 86400)) return null;
+  const slug = String(event.slug);
+  /** @type {D1Database} */
+  const db = /** @type {D1Database} */ (env.CONSENT_DB);
+  try {
+    const conferencia = await conferePresenca(cred, await alvoDaConferencia(env, event), frente);
+    await gravaConferencia(db, slug, id, conferencia);
+    if (!('fotos' in conferencia) || conferencia.fotos < 1) return null;
+    const r = await aprova(env, event, id, { auto: true });
+    if (!r.ok) return null;
+    const a = await entregaAcesso(db, slug, id);
+    if (!a) return null;
+    return { fotos: conferencia.fotos, cookie: await cookieDeAcesso(secret, event, a), ...(await minhasFotos(env, event, frente, cred)) };
+  } catch (e) {
+    console.error('acesso: a aprovação automática falhou; o pedido fica para quem aprova', e);
+    return null;
+  }
+}
+
+/**
+ * As fotos da pessoa liberada na hora (6.6.1, pedido do dono: "se tiver a
+ * cara da pessoa, já mostre as fotos do buscar por rosto"): a mesma busca de
+ * "Achar minhas fotos pelo rosto" (buscaPorRosto, com as ocultas e o álbum de
+ * hoje), no formato que a galeria guarda no aparelho. A festa já abre em
+ * "minhas fotos", sem outra selfie. Falhou: só não vem (o acesso vale igual).
+ * @param {Env} env @param {Evento} event @param {string} frente base64
+ * @param {NonNullable<ReturnType<typeof credAws>>} cred
+ * @returns {Promise<{ minhas?: { resultados: any[], faces: string[] } }>}
+ */
+async function minhasFotos(env, event, frente, cred) {
+  const slug = String(event.slug);
+  try {
+    let temSair = true;
+    try { temSair = (await env.FOTOS.get(`rosto-sair:${slug}`, { cacheTtl: 60 })) !== null; } catch { temSair = true; }
+    const ajuste = await ajusteDoAlbum(env, slug);
+    const r = await buscaPorRosto(cred, slug, frente, [...normalizaOcultas(/** @type {any} */ (event).fotosOcultas), ...ajuste.fora], { temSair });
+    if (r.tipo !== 'ok' || !r.resultados.length) return {};
+    return { minhas: { resultados: await comChaveDaFoto(env, slug, comOAlbumDeHoje(r.resultados, ajuste)), faces: (r.faces || []).slice(0, 4) } };
+  } catch (e) {
+    console.error('acesso: as fotos da pessoa liberada não vieram', e);
+    return {};
+  }
+}
+
+/**
+ * O álbum pai da festa entra na conferência (quem saiu da busca lá fica fora
+ * aqui) quando ele tem a busca ligada. Uma regra para a conferência pedida
+ * por quem aprova e para a automática.
+ * @param {Env} env @param {Evento} event
+ * @returns {Promise<{ slug: string, pai: string, paiTemSair: boolean }>}
+ */
+async function alvoDaConferencia(env, event) {
+  const slug = String(event.slug);
+  const pai = typeof event.albumPai === 'string' ? event.albumPai : '';
+  const paiComBusca = !!pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true);
+  let paiTemSair = true;
+  if (paiComBusca) try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
+  return { slug, pai: paiComBusca ? pai : '', paiTemSair };
+}
+
+/**
+ * Um pedido ficou para quem aprova: e-mail ao dono, no máximo um a cada 15
+ * min por evento (o resumo diário segue no cron). Sem nome de ninguém.
+ * @param {Env} env @param {Evento} event
+ */
+async function avisaPedidoEsperando(env, event) {
+  const slug = String(event.slug);
+  if (!await checkRateLimit(env, 'site', `acesso-aviso:${slug}`, 1, 900)) return;
+  const pendentes = await contaPendentes(/** @type {D1Database} */ (env.CONSENT_DB), slug);
+  if (!pendentes) return;
+  await sendPedidosDeAcessoAlert(env, [{ titulo: String(event.title || slug), novos: 1, pendentes, link: `${SITE_URL}/acesso/${slug}` }], { imediato: true });
 }
 
 /**
@@ -5232,13 +5352,23 @@ export async function handleAcessoConferir(request, env) {
   if (!await checkRateLimit(env, 'site', 'acesso-conferencia', ACESSO_CONFERENCIAS_DIA, 86400)) return jsonErr('O limite de conferências de hoje acabou. Amanhã volta.', 429);
   const frente = await quadroDeFrente(env, slug, pedido.id);
   if (!frente) return jsonErr('A foto deste pedido não está mais aqui.', 404);
-  const pai = typeof a.event.albumPai === 'string' ? a.event.albumPai : '';
-  const paiComBusca = !!pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true);
-  let paiTemSair = true;
-  if (paiComBusca) try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
-  const conferencia = await conferePresenca(cred, { slug, pai: paiComBusca ? pai : '', paiTemSair }, frente);
+  const conferencia = await conferePresenca(cred, await alvoDaConferencia(env, a.event), frente);
   await gravaConferencia(/** @type {D1Database} */ (env.CONSENT_DB), slug, pedido.id, conferencia);
   return jsonSemCache({ conferencia });
+}
+
+/**
+ * POST /api/acesso/conferido { slug, id } — "Está certo" num liberado sozinho
+ * (6.6.0): quem aprova conferiu os quadros, e eles saem do R2.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoConferido(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const a = await autorizaNoAcesso(request, env, body.slug);
+  if (a instanceof Response) return a;
+  return (await confereLiberado(env, String(a.event.slug), body.id)) ? jsonSemCache({ ok: true }) : jsonErr('Pedido não encontrado.', 404);
 }
 
 /**

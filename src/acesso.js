@@ -38,7 +38,7 @@ import { leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 /**
  * @typedef {import('./utils.js').Evento} Evento
  * @typedef {{ pessoa: string, aparelho: string }} Acesso
- * @typedef {{ id: string, slug: string, nome: string, recado: string, aparelho: string, status: string, criado_em: string, decidido_em: string, pessoa: string, aparelho_id: string, entregue: number, desafio: string, conferencia: string }} PedidoDeAcesso
+ * @typedef {{ id: string, slug: string, nome: string, recado: string, aparelho: string, status: string, criado_em: string, decidido_em: string, pessoa: string, aparelho_id: string, entregue: number, desafio: string, conferencia: string, auto?: number }} PedidoDeAcesso
  */
 
 const ID_RE = /^[a-f0-9]{16}$/;
@@ -551,6 +551,8 @@ export async function painelDoAcesso(db, evento) {
   const pedidosPorChave = new Map();
   const chaveDoPedido = (/** @type {PedidoDeAcesso} */ p) => chaveDoNome(achaNaLista(p.nome, lista) || p.nome);
   for (const p of pendentes) pedidosPorChave.set(chaveDoPedido(p), (pedidosPorChave.get(chaveDoPedido(p)) || 0) + 1);
+  // Liberados sozinhos (6.6.0), ainda com os quadros para conferir.
+  const liberados = /** @type {PedidoDeAcesso[]} */ ((await db.prepare("SELECT * FROM acesso_pedido WHERE slug = ? AND status = 'aprovado' AND auto = 1 ORDER BY decidido_em DESC LIMIT ?").bind(slug, ACESSO_PENDENTES_MAX).all()).results || []);
   const nomesComAcesso = new Set(pessoas.map(p => p.chave));
   const nomesComPedido = new Set(pendentes.map(chaveDoPedido));
   return {
@@ -572,6 +574,10 @@ export async function painelDoAcesso(db, evento) {
         podeProcurar: podeConferirDeNovo(leConferencia(p.conferencia)),
       };
     }),
+    liberados: liberados.map(p => ({
+      id: p.id, nome: p.nome, recado: p.recado, aparelho: p.aparelho, criadoEm: p.criado_em, decididoEm: p.decidido_em,
+      pessoa: p.pessoa, naLista: achaNaLista(p.nome, lista), conferencia: leConferencia(p.conferencia), desafio: p.desafio || '',
+    })),
     pessoas: pessoas.map(p => ({
       id: p.id, nome: p.nome, naLista: p.na_lista === 1, recado: p.recado, desde: p.criada_em,
       aparelhos: (porPessoa.get(p.id) || []).map(a => ({ id: a.id, descricao: a.descricao, desde: a.criado_em })),
@@ -589,7 +595,7 @@ export async function painelDoAcesso(db, evento) {
  * @param {string} id
  * @returns {Promise<{ ok: true } | { ok: false, status: number, erro: string }>}
  */
-export async function aprova(env, evento, id) {
+export async function aprova(env, evento, id, { auto = false } = {}) {
   /** @type {D1Database} */
   const db = env.CONSENT_DB;
   const slug = evento.slug;
@@ -609,11 +615,13 @@ export async function aprova(env, evento, id) {
   // O pedido muda PRIMEIRO, com `status = 'pendente'` na condição: dois
   // toques em "Aprovar" (o dono e a editora ao mesmo tempo) não criam dois
   // aparelhos — o segundo não muda nada e para aqui.
-  const marcou = await db.prepare("UPDATE acesso_pedido SET status = 'aprovado', decidido_em = ?, pessoa = ?, aparelho_id = ? WHERE slug = ? AND id = ? AND status = 'pendente'").bind(agora, pessoa, aparelho, slug, id).run();
+  const marcou = await db.prepare("UPDATE acesso_pedido SET status = 'aprovado', decidido_em = ?, pessoa = ?, aparelho_id = ?, auto = ? WHERE slug = ? AND id = ? AND status = 'pendente'").bind(agora, pessoa, aparelho, auto ? 1 : 0, slug, id).run();
   if (!marcou.meta || !marcou.meta.changes) return { ok: false, status: 409, erro: 'Este pedido já foi decidido.' };
   // A selfie sai já: a decisão foi tomada (se o resto falhar, o aparelho só
-  // não entra — entregaAcesso confere que o aparelho existe).
-  await apagaSelfie(env, slug, id);
+  // não entra — entregaAcesso confere que o aparelho existe). Na aprovação
+  // automática (6.6.0), os quadros ficam para quem aprova conferir
+  // ("Liberados sozinhos"); saem no "Está certo" ou no prazo (podaPedidos).
+  if (!auto) await apagaSelfie(env, slug, id);
   /** @type {D1PreparedStatement[]} */
   const passos = [];
   if (!existente) {
@@ -623,6 +631,19 @@ export async function aprova(env, evento, id) {
   passos.push(db.prepare('INSERT INTO acesso_aparelho (id, slug, pessoa, descricao, criado_em) VALUES (?, ?, ?, ?, ?)').bind(aparelho, slug, pessoa, pedido.aparelho, agora));
   await db.batch(passos);
   return { ok: true };
+}
+
+/**
+ * "Está certo" num liberado sozinho (6.6.0): quem aprova conferiu os quadros,
+ * e eles saem do R2.
+ * @param {any} env @param {string} slug @param {string} id
+ */
+export async function confereLiberado(env, slug, id) {
+  if (!idValido(id)) return false;
+  const r = await env.CONSENT_DB.prepare('UPDATE acesso_pedido SET auto = 2 WHERE slug = ? AND id = ? AND auto = 1').bind(slug, id).run();
+  if (!r.meta || !r.meta.changes) return false;
+  await apagaSelfie(env, slug, id);
+  return true;
 }
 
 /**
@@ -726,6 +747,12 @@ export async function podaPedidos(env, agora = Date.now()) {
   const db = env.CONSENT_DB;
   if (!db) return { recusados: 0, apagados: 0 };
   const limite = new Date(agora - ACESSO_PEDIDO_VALIDADE_DIAS * 86400_000).toISOString();
+  // Liberados sozinhos (6.6.0) que ninguém conferiu no prazo: os quadros saem.
+  const liberados = /** @type {{ id: string, slug: string }[]} */ ((await db.prepare("SELECT id, slug FROM acesso_pedido WHERE status = 'aprovado' AND auto = 1 AND decidido_em < ? LIMIT 500").bind(limite).all()).results || []);
+  for (const p of liberados) {
+    await apagaSelfie(env, p.slug, p.id);
+    await db.prepare('UPDATE acesso_pedido SET auto = 2 WHERE id = ? AND auto = 1').bind(p.id).run();
+  }
   const velhos = /** @type {{ id: string, slug: string }[]} */ ((await db.prepare("SELECT id, slug FROM acesso_pedido WHERE status = 'pendente' AND criado_em < ? LIMIT 500").bind(limite).all()).results || []);
   for (const p of velhos) {
     await apagaSelfie(env, p.slug, p.id);

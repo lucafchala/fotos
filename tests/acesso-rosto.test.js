@@ -254,3 +254,135 @@ describe('"Procurar nas fotos da festa": a conferência do pedido, só quando qu
     expect(aws.chamadas).toHaveLength(antes);
   }, 60_000);
 });
+
+// Aprovação automática (6.6.0, pedido do dono: "aprove automático todo mundo
+// que tem fotos no evento", "já libere na hora dizendo o motivo", "me
+// notifique caso alguém precise ser liberado" e "guarde as fotos"). O pedido
+// da página nova (`busca: true`) procura o quadro de frente nas fotos da festa:
+// quem aparece entra na hora (o cookie de acesso vem na resposta) e os quadros
+// ficam para quem aprova conferir; quem não aparece fica para quem aprova, e o
+// dono recebe um aviso (no máximo um a cada 15 min).
+describe('a aprovação automática de quem aparece nas fotos da festa', () => {
+  /** @type {ReturnType<typeof d1Sqlite>} */ let db;
+  /** @type {Map<string, Uint8Array>} */ let r2;
+  /** @type {Promise<any>[]} */ let esperas;
+  /** @type {string[]} */ let emails;
+  const TOKEN = 'e'.repeat(64);
+  const DONO = `__Host-session=${TOKEN}`;
+  const DESAFIO = 'virar-sorrir';
+
+  beforeEach(async () => {
+    db = d1Sqlite();
+    r2 = new Map();
+    esperas = [];
+    emails = [];
+    env.FOTOS_R2 = {
+      async get(/** @type {string} */ k) { const v = r2.get(k); return v ? { body: new Response(v).body, async arrayBuffer() { return v.slice().buffer; } } : null; },
+      async put(/** @type {string} */ k, /** @type {Uint8Array} */ v) { r2.set(k, new Uint8Array(v)); return {}; },
+      async delete(/** @type {string} */ k) { r2.delete(k); },
+    };
+    env.CONSENT_DB = db;
+    env.RESEND_API_KEY = 're_teste';
+    env.ADMIN_EMAIL = 'dono@example.com';
+    await env.FOTOS.put(`admin_session:${TOKEN}`, JSON.stringify({ createdAt: Date.now() }));
+    const antes = /** @type {any} */ (globalThis.fetch);
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ input, /** @type {any} */ init = {}) => {
+      const url = new URL(typeof input === 'string' ? input : input.url);
+      if (url.host === 'api.resend.com') { emails.push(String(init.body || '')); return Response.json({ id: 'x' }); }
+      return antes(input, init);
+    }));
+  });
+
+  /** @param {string} letra @param {Record<string, any>} [extra] */
+  async function pedir(letra, extra = {}) {
+    const corpo = {
+      slug: FESTA.slug, nome: 'Fulana de Tal Exemplo', recado: '', quadros: [selfie(letra), selfie(letra), selfie(letra)], desafio: DESAFIO,
+      aceite: true, busca: true, turnstileToken: 'tok', company_website: '', form_token: await mintFormToken(env, `acesso:${FESTA.slug}:${DESAFIO}`, { preAged: true }), ...extra,
+    };
+    const res = await worker.fetch(new Request('https://entrenos2026.com/api/acesso/pedir', { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify(corpo) }), env, { waitUntil: (/** @type {Promise<any>} */ p) => { esperas.push(p); } });
+    await Promise.all(esperas.splice(0));
+    return res;
+  }
+  const pedido = () => /** @type {any} */ (db.sqlite.prepare('SELECT * FROM acesso_pedido ORDER BY criado_em DESC LIMIT 1').get());
+  const quadrosNoR2 = (/** @type {string} */ id) => [1, 2, 3].filter(n => r2.has(chaveDaSelfie(FESTA.slug, id, n))).length;
+
+  it('quem aparece nas fotos da festa entra na hora: a resposta diz quantas fotos e já traz o cookie de acesso; os quadros ficam para conferir', async () => {
+    const res = await pedir('A');
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(j).toMatchObject({ ok: true, aprovado: true, fotos: 1 });
+    // 6.6.1: as fotos da pessoa (a busca pelo rosto) vêm junto, com a chave de cada foto.
+    expect(j.minhas.resultados).toEqual([expect.objectContaining({ id: 'FOTO_DA_FESTA_0001', k: expect.stringMatching(new RegExp(`^${FESTA.slug}\\.`)) })]);
+    expect(Array.isArray(j.minhas.faces)).toBe(true);
+    const cookies = res.headers.getSetCookie();
+    expect(cookies.some(c => c.startsWith(`acesso_${FESTA.slug}=`))).toBe(true);
+    const p = pedido();
+    expect(p).toMatchObject({ status: 'aprovado', auto: 1 });
+    expect(JSON.parse(p.conferencia)).toMatchObject({ fotos: 1 });
+    expect(quadrosNoR2(p.id)).toBe(3);
+    // Buscas na coleção da festa (a conferência e a das fotos da pessoa); nada indexado.
+    expect(aws.chamadas.filter(c => c.op === 'SearchFacesByImage' && c.corpo.CollectionId === DA_FESTA.principal).length).toBeGreaterThanOrEqual(1);
+    expect(aws.chamadas.some(c => c.op === 'IndexFaces')).toBe(false);
+    // Ninguém precisa ser avisado.
+    expect(emails).toEqual([]);
+    // O aceite gravado é o texto novo, que fala da busca ao enviar.
+    const { ACESSO_ACEITE } = await import('../src/ui/acesso.js');
+    expect(/** @type {any} */ (db.sqlite.prepare("SELECT consent_text FROM image_use_consent WHERE drive_target = 'acesso'").get()).consent_text).toBe(ACESSO_ACEITE);
+  });
+
+  it('quem aprova vê o liberado com as fotos; "Está certo" apaga as fotos', async () => {
+    await pedir('A');
+    const p = pedido();
+    const painel = await (await worker.fetch(new Request(`${SITE}/api/acesso/painel?slug=${FESTA.slug}`, { headers: { Cookie: DONO } }), env, ctx)).json();
+    expect(painel.liberados.map((/** @type {any} */ x) => x.id)).toEqual([p.id]);
+    expect(painel.pendentes).toEqual([]);
+    const ok = await worker.fetch(new Request(`${SITE}/api/acesso/conferido`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: DONO }, body: JSON.stringify({ slug: FESTA.slug, id: p.id }) }), env, ctx);
+    expect(ok.status).toBe(200);
+    expect(quadrosNoR2(p.id)).toBe(0);
+    expect(pedido().auto).toBe(2);
+    // Sem o dono: recusado.
+    const sem = await worker.fetch(new Request(`${SITE}/api/acesso/conferido`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: FESTA.slug, id: p.id }) }), env, ctx);
+    expect(sem.status).not.toBe(200);
+  });
+
+  it('quem não aparece fica para quem aprova, e o dono recebe UM aviso a cada 15 min (sem o nome de ninguém)', async () => {
+    const res = await pedir('Z');
+    expect(await res.json()).toEqual({ ok: true, aprovado: false });
+    expect(res.headers.getSetCookie().some(c => c.startsWith(`acesso_${FESTA.slug}=`))).toBe(false);
+    expect(pedido()).toMatchObject({ status: 'pendente', auto: 0 });
+    expect(quadrosNoR2(pedido().id)).toBe(3);
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toContain(`/acesso/${FESTA.slug}`);
+    expect(emails[0]).not.toContain('Fulana');
+    await pedir('Z', { nome: 'Ciclana Outra Pessoa' });
+    expect(emails).toHaveLength(1);
+  });
+
+  it('a página antiga (sem `busca`) não procura nada: o pedido fica para quem aprova, com o aceite antigo', async () => {
+    const res = await pedir('A', { busca: undefined });
+    expect(await res.json()).toEqual({ ok: true, aprovado: false });
+    expect(aws.chamadas).toEqual([]);
+    expect(pedido()).toMatchObject({ status: 'pendente' });
+    const { ACESSO_ACEITE_V1 } = await import('../src/ui/acesso.js');
+    expect(/** @type {any} */ (db.sqlite.prepare("SELECT consent_text FROM image_use_consent WHERE drive_target = 'acesso'").get()).consent_text).toBe(ACESSO_ACEITE_V1);
+  });
+
+  it('com a busca desligada no projeto, sem as chaves da AWS ou com a AWS fora: fica para quem aprova', async () => {
+    await saveEvents(env, [structuredClone(ALBUM), { ...structuredClone(FESTA), buscaRosto: false }]);
+    expect((await (await pedir('A')).json()).aprovado).toBe(false);
+    await saveEvents(env, [structuredClone(ALBUM), structuredClone(FESTA)]);
+    delete env.AWS_ACCESS_KEY_ID;
+    expect((await (await pedir('A', { nome: 'Outra Pessoa Teste' })).json()).aprovado).toBe(false);
+    expect(aws.chamadas).toEqual([]);
+  });
+
+  it('os quadros de um liberado que ninguém conferiu saem no prazo (cron)', async () => {
+    const { podaPedidos } = await import('../src/acesso.js');
+    await pedir('A');
+    const p = pedido();
+    db.sqlite.prepare("UPDATE acesso_pedido SET decidido_em = '2026-01-01T00:00:00.000Z' WHERE id = ?").run(p.id);
+    await podaPedidos(env);
+    expect(quadrosNoR2(p.id)).toBe(0);
+    expect(/** @type {any} */ (db.sqlite.prepare('SELECT auto FROM acesso_pedido WHERE id = ?').get(p.id))?.auto ?? 2).toBe(2);
+  });
+});

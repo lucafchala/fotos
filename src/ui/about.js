@@ -18,7 +18,7 @@ export function aboutHTML(agenda = '', nonce = '') {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0a0a0a">
-  <title>Sobre · fotos</title>
+  <title>Sobre Luca F. Chala · fotos</title>
   <link rel="canonical" href="https://fotos.lucafchala.com/sobre">
   ${socialMetaHTML({
     type: 'profile',
@@ -27,7 +27,7 @@ export function aboutHTML(agenda = '', nonce = '') {
     url: 'https://fotos.lucafchala.com/sobre',
   })}
   <meta property="profile:first_name" content="Luca">
-  <meta property="profile:last_name" content="F. Chala">
+  <meta property="profile:last_name" content="Chala">
   <meta property="profile:username" content="lucafchala">
   ${nonce ? `<script type="application/ld+json" nonce="${escape(nonce)}">${jsonParaScript({
     '@context': 'https://schema.org',
