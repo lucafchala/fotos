@@ -871,6 +871,24 @@ async function handleGallery(env, nonce) {
  * @param {Set<string>} [vazias] slugs das galerias vazias (galeriasVaziasDoSnapshot): saem do sitemap, como já saem do índice de imagens
  * @returns {{ loc: string, lastmod: string }[]}
  */
+/**
+ * Álbum com apresentação: a página do projeto (/<slug>) redireciona para a
+ * galeria. Mesma condição de handleEventPage — uma regra só.
+ * @param {Evento} e
+ */
+function temApresentacao(e) {
+  return !!(e.galeriaCapitulos && String(e.galeriaAbertura || '').trim() && pastaDoDrive(e.driveUrl) && !isRestrictedAccess(e));
+}
+
+/**
+ * A página do projeto (/<slug>) responde com redirecionamento? Então ela fica
+ * fora do sitemap: o Search Console acusa "Página com redirecionamento".
+ * @param {Evento} e
+ */
+function paginaDoProjetoRedireciona(e) {
+  return exigeAprovacao(e) || temApresentacao(e);
+}
+
 function paginasDoSitemap(events, vazias = new Set()) {
   // accessType 'private'/'family' são gate de auto-declaração (não confidencial
   // — SECURITY.md), mas o próprio gate existe para restringir a
@@ -886,7 +904,7 @@ function paginasDoSitemap(events, vazias = new Set()) {
     ...LEGAL_DOCS.map(d => `/legal/${d.slug}`),
     '/suporte',
   ].map(c => ({ loc: `${SITE_URL}${c}`, lastmod: '' }));
-  for (const e of visible) paginas.push({ loc: `${SITE_URL}/${e.slug}`, lastmod: lastmodOf(e) });
+  for (const e of visible) if (!paginaDoProjetoRedireciona(e)) paginas.push({ loc: `${SITE_URL}/${e.slug}`, lastmod: lastmodOf(e) });
   // A galeria própria de cada álbum público (decisão do dono, 29/10/2026): só a
   // URL e o lastmod — as fotos (image:image) ficam no sitemap de cada galeria
   // (handleSitemapGaleria), para este aqui nunca chamar o Drive.
@@ -1265,7 +1283,7 @@ async function handleEventPage(request, env, slug, ctx, nonce, headOnly = false)
   // arrumada que esta página; a página do projeto leva até ela. Lançado, vai
   // para o endereço principal do álbum (o domínio próprio, se houver); antes,
   // fica no mesmo site, onde valem a sessão do dono e a prévia.
-  if (event.galeriaCapitulos && String(event.galeriaAbertura || '').trim() && pastaDoDrive(event.driveUrl) && !isRestrictedAccess(event)) {
+  if (temApresentacao(event)) {
     return redirect(albumLancado(event) ? enderecoDoAlbum(slug) : `/galeria/${slug}`);
   }
 
