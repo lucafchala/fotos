@@ -1534,6 +1534,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
               </label>
             </div>
             <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador na hora e apaga o índice (os rostos de todo mundo e a lista de quem saiu) depois de 72 horas; religar antes disso cancela.</div>
+            <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
             <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
             <div class="field-hint" id="f-saidas" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
           </div>
@@ -2098,6 +2099,38 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     // Sem foto e sem nome: o site não guarda de quem é a selfie. O que o dono
     // vê é QUANDO e QUANTOS rostos cada saída apagou, que é o que denuncia
     // alguém tirando os outros da busca (várias saídas seguidas).
+    // Quanto falta da leitura dos rostos deste álbum. O indexador conta
+    // no fim de cada execução; sem a conta (nunca rodou), a linha diz isso. Uma
+    // falha aqui não tira nada do painel: a linha só fica escondida.
+    async function mostraProgresso(ev) {
+      const caixa = document.getElementById('rosto-progresso');
+      caixa.hidden = true;
+      caixa.textContent = '';
+      if (!ev || !ev.slug || !ev.buscaRosto) return;
+      const marca = ev.id;
+      try {
+        const r = await api('GET', '/api/rosto/saidas?slug=' + encodeURIComponent(ev.slug));
+        if (editingId !== marca) return;
+        const p = r.progresso;
+        const num = function(n) { return Number(n).toLocaleString('pt-BR'); };
+        if (!p) {
+          caixa.textContent = 'Leitura dos rostos: o indexador ainda não contou as fotos deste álbum.';
+        } else if (!p.total) {
+          caixa.textContent = 'Leitura dos rostos: o álbum ainda não tem fotos.';
+        } else {
+          const feitas = p.total - p.pendentes;
+          const pct = Math.floor(feitas * 100 / p.total);
+          const quando = p.em ? new Date(p.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+          caixa.textContent = 'Leitura dos rostos: ' + num(feitas) + ' de ' + num(p.total) + ' fotos (' + pct + '%). '
+            + (p.pendentes ? 'Faltam ' + num(p.pendentes) + '.' : 'Tudo lido.')
+            + (quando ? ' Contado em ' + quando + '.' : '');
+        }
+        caixa.hidden = false;
+      } catch (err) {
+        caixa.hidden = true;
+      }
+    }
+
     async function carregaSaidas(btn) {
       const caixa = document.getElementById('f-saidas');
       const ev = events.find(x => x.id === editingId);
@@ -2248,6 +2281,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-apagadas').hidden = true;
       document.getElementById('f-saidas').hidden = true;
       document.getElementById('f-saidas-btn').disabled = !(e && e.slug && id);
+      mostraProgresso(e);
       document.getElementById('f-apagadas-btn').disabled = !(e && e.slug && id);
       document.getElementById('f-galeria-agora').href = e && e.slug ? '/galeria/' + encodeURIComponent(e.slug) + '?atualizar=1' : '#';
       document.getElementById('f-drive-videos').value = e ? (e.driveUrlVideos || '') : '';

@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { ErroAws } from '../src/aws.js';
-import { estadoDoIndexadorLimpo, errosDoIndexadorLimpos, leErrosDoIndexador } from '../src/busca.js';
+import { estadoDoIndexadorLimpo, errosDoIndexadorLimpos, leErrosDoIndexador, progressoLimpo } from '../src/busca.js';
 import { AQUECE_LARGURAS } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
@@ -181,7 +181,10 @@ describe('2. o estado mora no site, com o token', () => {
     const m = mundo({ estado: { vistas, descritas: [F(1), F(2), F(3), F(4)], qualidade: 'NONE', origem: 'guardado' }, indexadas: { [`${CAP_A}:${F(1)}`]: ['f1'] } });
     await (await indexador()).principal();
     expect(m.aws.map(c => c.op).filter(op => !['CreateCollection', 'ListFaces'].includes(op))).toEqual([]);
-    expect(m.estadosGravados).toEqual([]);
+    // A primeira execução com este código grava só a conta do progresso (quanto
+    // falta da leitura dos rostos); o resto do estado não muda.
+    expect(m.estadosGravados.length).toBeLessThanOrEqual(1);
+    for (const g of m.estadosGravados) expect(g.progresso).toMatchObject({ pendentes: 0 });
   });
 
   it('sem conseguir ler o estado, para — não indexa "do zero" (pagaria de novo por cada foto)', async () => {
@@ -359,7 +362,7 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, vistas: 2, descritas: 1 });
     const lido = await (await pede(`/api/busca/estado?slug=${SLUG}`, { token: TOKEN })).json();
-    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], origem: 'guardado', geracaoPedida: 0, rosto: false, ocultas: [] });
+    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], progresso: null, origem: 'guardado', geracaoPedida: 0, rosto: false, ocultas: [] });
   });
 
   it('sem estado guardado, monta do que o banco da busca já sabe — a troca não reprocessa o álbum', async () => {
@@ -396,9 +399,28 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(limpos[0]).toEqual({ quando: '2026-11-18T00:00:00.000Z', slug: SLUG, tipo: 't0', mensagem: 'm'.repeat(600), vezes: 1 });
   });
 
+  it('progresso: o site carimba o instante da contagem e o mantém se a conta não mudou', async () => {
+    const manda = progresso => pede('/api/busca/estado', { token: TOKEN, body: { slug: SLUG, vistas: [], descritas: [], progresso: { ...progresso, em: 'lixo do cliente' } } });
+    await manda({ total: 10, pendentes: 4 });
+    const lido = async () => (await (await pede(`/api/busca/estado?slug=${SLUG}`, { token: TOKEN })).json()).progresso;
+    const p1 = await lido();
+    expect(p1).toMatchObject({ total: 10, pendentes: 4 });
+    expect(Number.isFinite(Date.parse(p1.em))).toBe(true);
+    expect(p1.em).not.toBe('lixo do cliente');
+    await manda({ total: 10, pendentes: 4 });
+    expect((await lido()).em).toBe(p1.em);
+  });
+
+  it('progresso: pendentes nunca passa do total; lixo vira null; instante inválido some', () => {
+    expect(progressoLimpo({ total: 10, pendentes: 99, em: '2026-12-01T00:00:00.000Z' })).toEqual({ total: 10, pendentes: 10, em: '2026-12-01T00:00:00.000Z' });
+    expect(progressoLimpo({ total: 'x', pendentes: -4, em: 'ontem' })).toEqual({ total: 0, pendentes: 0, em: '' });
+    expect(progressoLimpo('x')).toBeNull();
+    expect(progressoLimpo([1])).toBeNull();
+  });
+
   it('estadoDoIndexadorLimpo: forma, repetição e teto', () => {
-    expect(estadoDoIndexadorLimpo(null)).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [] });
-    expect(estadoDoIndexadorLimpo({ vistas: 'x', descritas: {}, qualidade: 'none', geracao: -3, limpar: 'sim', dia: 'ontem', noDia: -1, ausentes: ['x@2026-01-01', `${F(1)}@ontem`, `${F(2)}@2026-11-30`], movidas: ['../x', `${CAP_A}:${F(1)}`] })).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [`${F(2)}@2026-11-30`], movidas: [`${CAP_A}:${F(1)}`] });
+    expect(estadoDoIndexadorLimpo(null)).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], progresso: null });
+    expect(estadoDoIndexadorLimpo({ vistas: 'x', descritas: {}, qualidade: 'none', geracao: -3, limpar: 'sim', dia: 'ontem', noDia: -1, ausentes: ['x@2026-01-01', `${F(1)}@ontem`, `${F(2)}@2026-11-30`], movidas: ['../x', `${CAP_A}:${F(1)}`] })).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [`${F(2)}@2026-11-30`], movidas: [`${CAP_A}:${F(1)}`], progresso: null });
     const muitas = Array.from({ length: 20050 }, (_, i) => `:FOTO_${String(i).padStart(8, '0')}`);
     expect(estadoDoIndexadorLimpo({ vistas: muitas }).vistas).toHaveLength(20000);
   });
