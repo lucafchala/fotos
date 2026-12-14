@@ -2,6 +2,7 @@ import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHT
 import { escape, PERSON_LD, formatDateCurta, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
+const SITE_TITLE = 'Fotos de Luca F. Chala · Eventos, formaturas e viagens';
 const INITIAL = 12; // cards shown before "Carregar mais"
 
 // ---------------------------------------------------------------------------
@@ -196,11 +197,14 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   // o título: quantos projetos, de que tipo e de que período.
   const ogYears = [...new Set(visible.map(yearOf).filter(Boolean))].sort();
   const ogPeriod = ogYears.length > 1 ? `${ogYears[0]}–${ogYears[ogYears.length - 1]}` : (ogYears[0] || '');
-  const ogDescription = previewDescription([
+  // É também o resumo que o Google mostra: frase com o nome primeiro, os
+  // números depois. Os nomes das categorias ficam de fora (são rótulos
+  // internos, como "Escola - eventos").
+  const ogNumeros = [
     visible.length > 0 ? `${visible.length} ${visible.length === 1 ? 'projeto' : 'projetos'}` : '',
-    presentCats.slice(0, 4).join(', '),
-    ogPeriod,
-  ], 'Formaturas, casamentos, ensaios e eventos por Luca F. Chala.');
+    ogPeriod ? `de ${ogPeriod.replace('–', ' a ')}` : '',
+  ].filter(Boolean).join(' ');
+  const ogDescription = previewDescription([], `Fotos de Luca F. Chala: formaturas, eventos da escola, aniversários e viagens, com galerias para ver e baixar.${ogNumeros ? ` ${ogNumeros}.` : ''}`);
 
   const ldItems = visible.slice(0, 12).map((e, i) => ({
     '@type': 'ListItem',
@@ -212,7 +216,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     ? JSON.stringify({
         '@context': 'https://schema.org',
         '@type': 'CollectionPage',
-        name: 'fotos · Luca F. Chala',
+        name: SITE_TITLE,
         url: `${SITE_URL}/`,
         inLanguage: 'pt-BR',
         author: PERSON_LD,
@@ -229,10 +233,10 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0a0a0a">
-  <title>fotos · Luca F. Chala</title>
+  <title>${SITE_TITLE}</title>
   <link rel="canonical" href="${SITE_URL}/">
   ${socialMetaHTML({
-    title: 'fotos · Luca F. Chala',
+    title: SITE_TITLE,
     description: ogDescription,
     url: `${SITE_URL}/`,
     image: ogImage.url,

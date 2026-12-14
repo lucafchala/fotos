@@ -521,10 +521,13 @@ describe('cartão de pré-visualização do link', () => {
     expect(m['twitter:card']).toBe('summary_large_image');
   });
 
-  it('a home resume o acervo em vez de repetir o título', () => {
-    const m = metas(galleryHTML([EVENTO], null, 'NONCE'));
+  it('a home resume o acervo com o nome primeiro e sem rótulos internos de categoria', () => {
+    const h = galleryHTML([EVENTO], null, 'NONCE');
+    const m = metas(h);
+    expect(m['og:description']).toMatch(/^Fotos de Luca F\. Chala: /);
     expect(m['og:description']).toContain('1 projeto');
-    expect(m['og:description']).toContain('Casamento');
+    expect(m['og:description']).not.toContain('Casamento');
+    expect(h).toContain('<title>Fotos de Luca F. Chala · Eventos, formaturas e viagens</title>');
   });
 
   it('o JSON-LD do projeto carrega os mesmos fatos do cartão', () => {
