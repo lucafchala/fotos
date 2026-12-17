@@ -18,13 +18,14 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transform } from 'esbuild';
 import { GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { PAINEL_JS } from '../src/ui/dashboard.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** @type {Record<string, string>} */
 const min = {};
-for (const a of [GALERIA_JS, PAINEL_JS]) {
+for (const a of [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS]) {
   const { code } = await transform(a.texto, { minify: true, target: 'es2020', legalComments: 'none', charset: 'utf8' });
   min[a.path] = code;
   console.log(`${a.path}: ${a.texto.length} -> ${code.length} bytes`);

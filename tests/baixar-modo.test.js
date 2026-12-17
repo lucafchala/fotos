@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BAIXAR_MODO_JS } from '../src/ui/baixar-modo.js';
 import { GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 
 // O MESMO texto que a página roda.
 const m = new Function(BAIXAR_MODO_JS + '; return { precisaConfirmar, escolheModo, partesDeZip, lotesDeCompartilhar, CONFIRMA_ACIMA, PARTE_ZIP_BYTES, LOTE_COMPARTILHAR_FOTOS };')();
@@ -52,8 +53,8 @@ describe('baixar muitas fotos: confirmação e modo por aparelho', () => {
   });
 
   it('a página carrega o módulo, pergunta antes e não usa window.confirm', () => {
-    expect(GALERIA_JS.texto).toContain('function pedeConfirmacao');
-    expect(GALERIA_JS.texto).toContain('precisaConfirmar(lista.length) && !confirmada');
+    expect((GALERIA_JS.texto + GALERIA_EXTRA_JS.texto)).toContain('function pedeConfirmacao');
+    expect((GALERIA_JS.texto + GALERIA_EXTRA_JS.texto)).toContain('precisaConfirmar(lista.length) && !confirmada');
     expect(GALERIA_JS.texto).not.toMatch(/window\.confirm\(/);
   });
 });

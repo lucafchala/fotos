@@ -11,6 +11,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
 import { saveEvents } from '../src/utils.js';
@@ -108,7 +109,7 @@ describe('cartão de UMA foto (?foto=, v3.9.0)', () => {
     // O script vem como arquivo (#252): lido pela própria rota.
     // (o texto LEGÍVEL: a rota serve a versão minificada)
     expect(/** @type {RegExpMatchArray} */ (pagina.match(/<script src="(\/galeria\.[0-9a-f]{10}\.js)"/))[1]).toBe(GALERIA_JS.path);
-    const h = GALERIA_JS.texto;
+    const h = GALERIA_JS.texto + GALERIA_EXTRA_JS.texto; // compartilhar vive no arquivo extra (#254)
     expect(h).toContain("a.href = '?foto=' + codigoDe(foto.id);");
     expect(h).toContain("const link = location.origin + enderecoDaFoto(f.id);");
     expect(h).toContain("empilha({ g: 'foto' }, enderecoDaFoto(f.id));");

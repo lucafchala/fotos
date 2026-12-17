@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { crc32 as crcZlib } from 'node:zlib';
 import { ZIP_STORE_JS } from '../src/ui/zip-store.js';
 import { GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 
 // O MESMO texto que a página roda.
 const criaZipStore = new Function(ZIP_STORE_JS + '; return criaZipStore;')();
@@ -68,7 +69,7 @@ describe('ZIP store da galeria (#248)', () => {
 
 describe('botão de ZIP só no computador', () => {
   it('o script da galeria liga o ZIP a ponteiro fino fora do iOS e reaproveita a fila e a contagem', () => {
-    const js = GALERIA_JS.texto;
+    const js = GALERIA_JS.texto + GALERIA_EXTRA_JS.texto; // downloads vivem no arquivo extra (#254)
     expect(js).toContain('function criaZipStore');
     expect(js).toMatch(/!IOS && matchMedia\('\(hover:hover\) and \(pointer:fine\)'\)/);
     expect(js).toMatch(/noComputador\(\) && com\.length > 1/);

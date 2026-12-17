@@ -26,6 +26,7 @@ import { d1Contado } from './helpers/d1.js';
 import { contaScriptTags, foraDosScripts } from './helpers/paginas.js';
 import { r2Falso } from './helpers/r2.js';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const TOKEN = 'e'.repeat(64);
@@ -1314,7 +1315,7 @@ describe('galeria pública no Google', () => {
     // O script vem como arquivo (#252), lido pela própria rota.
     // (o texto LEGÍVEL: a rota serve a versão minificada)
     expect(/** @type {RegExpMatchArray} */ (html.match(/<script src="(\/galeria\.[0-9a-f]{10}\.js)"/))[1]).toBe(GALERIA_JS.path);
-    const js = GALERIA_JS.texto;
+    const js = GALERIA_JS.texto + GALERIA_EXTRA_JS.texto; // downloads vivem no arquivo extra (#254)
     const script = js.slice(js.indexOf('function linkDireto'));
     expect(script.slice(0, 300)).toContain("a.rel = 'nofollow';");
     expect(html).not.toMatch(/a\.rel = 'noopener';/);

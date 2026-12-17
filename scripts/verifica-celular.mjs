@@ -21,6 +21,7 @@ import { mkdir } from 'node:fs/promises';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { GALERIA_ESTILOS } from '../src/config.js';
 import { SERVICE_WORKER } from '../src/aviso.js';
 
@@ -178,6 +179,7 @@ for (const tela of TELAS) {
       ] }) });
       // O script da galeria é arquivo desde a v4.1.0 (#252).
       if (u === `https://fotos.test${GALERIA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
+      if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
       if (/\.(js|css|woff2?)(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: u.endsWith('.css') ? 'text/css' : 'text/javascript', body: '' });
       return route.fulfill({ status: 204, body: '' });
     });

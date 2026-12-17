@@ -20,6 +20,7 @@ import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { nomeAmigavel } from '../src/nomes.js';
 import { VENDOR } from '../src/content/vendor.js';
@@ -345,6 +346,7 @@ async function abre(o = {}) {
     // `semScript`: a página como ela é ANTES de o script chegar (rede lenta).
     if (u.pathname === GALERIA_JS.path && o.semScript) return route.abort();
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
+    if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
     const v = VENDOR.find(x => x.path === u.pathname);
     if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
     // O vídeo tocado no site (v4.4.0): um WebM de verdade, com Range como o

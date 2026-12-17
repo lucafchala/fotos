@@ -15,6 +15,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { VENDOR } from '../src/content/vendor.js';
 import { adminHtmlSecurityHeaders } from '../src/security.js';
 
@@ -108,6 +109,7 @@ async function visita(browser, o) {
       return route.fulfill({ status: 200, headers: adminHtmlSecurityHeaders(NONCE), body: PAGINA });
     }
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS_MEDIDA });
+    if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
     const v = VENDOR.find(x => x.path === u.pathname);
     if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
     return route.fulfill({ status: 204, body: '' });

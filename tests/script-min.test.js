@@ -6,10 +6,11 @@
 import { describe, it, expect } from 'vitest';
 import { transform } from 'esbuild';
 import { GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { PAINEL_JS, dashboardHTML } from '../src/ui/dashboard.js';
 import worker from '../src/index.js';
 
-describe.each([['galeria', GALERIA_JS], ['painel', PAINEL_JS]])('script %s minificado', (_n, a) => {
+describe.each([['galeria', GALERIA_JS], ['galeria-extra', GALERIA_EXTRA_JS], ['painel', PAINEL_JS]])('script %s minificado', (_n, a) => {
   it('o módulo gerado está em dia com o fonte (rode npm run build:min)', () => {
     expect(a.servido, `${a.path} sem versão minificada — rode npm run build:min`).not.toBe(a.texto);
   });

@@ -18,6 +18,7 @@ import { findDoc, LEGAL_DOCS } from './content/legal-docs.js';
 import { FONTS } from './content/fonts.js';
 import { VENDOR } from './content/vendor.js';
 import { galeriaHTML, GALERIA_JS } from './ui/galeria.js';
+import { GALERIA_EXTRA_JS } from './ui/galeria-extra.js';
 import { ajudaHTML } from './ui/ajuda.js';
 import { numerosHTML, numerosDoAlbum } from './ui/numeros.js';
 import { galeriaIndiceHTML } from './ui/galeria-indice.js';
@@ -367,6 +368,7 @@ const worker = {
       if (method === 'GET' && VENDOR_BY_PATH.has(path)) return await handleVendor(path);
       // O script da galeria (#252): mesmo esquema, nome com hash do texto.
       if (method === 'GET' && path === GALERIA_JS.path) return new Response(GALERIA_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
+      if (method === 'GET' && path === GALERIA_EXTRA_JS.path) return new Response(GALERIA_EXTRA_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
       // O script do painel (a parte estática; os dados seguem inline): idem.
       if (method === 'GET' && path === PAINEL_JS.path) return new Response(PAINEL_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
 
