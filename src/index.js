@@ -67,7 +67,7 @@ import {
   pedeAcesso, contaPendentes, lePedido as lePedidoDeAcesso, entregaAcesso, nomeDaPessoa, painelDoAcesso, aprova, recusa,
   liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto, confereLiberado,
 } from './acesso.js';
-import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado } from './rosto.js';
+import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado, imagensDaBusca, uneBuscasDeRosto } from './rosto.js';
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje, normalizaBuscaLeituras } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
@@ -4240,16 +4240,29 @@ export async function handleRosto(request, env, acao, ctx) {
   if (body.aceite !== true) return jsonErr('Marque a caixa de autorização para usar a busca pelo rosto.', 400);
   const slug = body.slug;
   if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
-  if (acao !== 'atualizar' && !imagemValida(body.imagem)) return jsonErr('Não consegui ler a foto. Tente de novo com outra selfie.', 400);
+  // A busca aceita até ROSTO_SELFIES_MAX quadros (a sequência da câmera); o
+  // sair e o resto seguem com uma foto só.
+  const imagens = acao === 'buscar' ? imagensDaBusca(body) : [body.imagem];
+  if (acao !== 'atualizar' && !(imagens.length && imagens.every(imagemValida))) return jsonErr('Não consegui ler a foto. Tente de novo com outra selfie.', 400);
   if (acao === 'atualizar' && !(Array.isArray(body.faces) && body.faces.length)) return jsonErr('Nada para atualizar.', 400);
 
+  let fichasIp = 0;
+  let fichasGlobal = 0;
+  const devolveFichas = async () => {
+    if (acao !== 'sair') for (let i = 0; i < fichasIp; i++) await devolveToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
+    for (let i = 0; i < fichasGlobal; i++) await devolveToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
+  };
   if (acao === 'sair') {
     if (!await checkRateLimit(env, ip, 'rosto-sair', ROSTO_SAIR_POR_IP_DIA, 86400)) {
       return jsonErr('Muitos pedidos deste endereço hoje. Escreva para privacidade@lucafchala.com.', 429);
     }
   } else {
-    const ficha = await takeToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
-    if (!ficha.ok) return tooManyRequests(ficha.retryAfter);
+    // Cada selfie da busca conta no balde do IP (e no global, abaixo).
+    for (let i = 0; i < imagens.length; i++) {
+      const ficha = await takeToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
+      if (!ficha.ok) { await devolveFichas(); return tooManyRequests(ficha.retryAfter); }
+      fichasIp++;
+    }
   }
   if (!(await verifyTurnstile(body.turnstileToken, env))) {
     return jsonErr('Verificação de segurança falhou. Recarregue e tente de novo.', 403);
@@ -4271,11 +4284,6 @@ export async function handleRosto(request, env, acao, ctx) {
   // a do IP e a do teto global. Recusada por excesso — o teto global vazio, ou
   // a AWS pedindo calma — a busca não custou nada, e a pessoa vai tentar de
   // novo: gastar a ficha na recusa fazia o teto acabar em tentativas.
-  let fichaGlobal = false;
-  const devolveFichas = async () => {
-    if (acao !== 'sair') await devolveToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
-    if (fichaGlobal) await devolveToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
-  };
 
   try {
     if (acao === 'sair') {
@@ -4311,12 +4319,14 @@ export async function handleRosto(request, env, acao, ctx) {
       return res;
     }
     // Teto de custo do site inteiro (cada busca são de 1 a 6 chamadas pagas).
-    const global = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
-    if (!global.ok) {
-      await devolveFichas();
-      return tooManyRequests(global.retryAfter);
+    for (let i = 0; i < imagens.length; i++) {
+      const global = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
+      if (!global.ok) {
+        await devolveFichas();
+        return tooManyRequests(global.retryAfter);
+      }
+      fichasGlobal++;
     }
-    fichaGlobal = true;
     if (acao === 'atualizar') {
       const ajuste = await ajusteDoAlbum(env, slug);
       const a = await atualizaPorFaces(cred, slug, body.faces, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora]);
@@ -4338,16 +4348,17 @@ export async function handleRosto(request, env, acao, ctx) {
     if (pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true)) {
       let paiTemSair = true;
       try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
-      const s = await saiuDaBusca(cred, pai, body.imagem, { temSair: paiTemSair });
-      if (s === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
-      if (s === 'saiu') {
+      const sais = await Promise.all(imagens.map(im => saiuDaBusca(cred, pai, /** @type {string} */ (im), { temSair: paiTemSair })));
+      if (sais.every(s => s === 'sem-rosto')) return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
+      if (sais.includes('saiu')) {
         const res = jsonOk({ ok: true, saiu: true, semIndice: false, resultados: [], faces: [] });
         res.headers.set('Cache-Control', 'no-store');
         return res;
       }
     }
     const ajuste = await ajusteDoAlbum(env, slug);
-    const r = await buscaPorRosto(cred, slug, body.imagem, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora], { temSair });
+    const fora = [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora];
+    const r = uneBuscasDeRosto(await Promise.all(imagens.map(im => buscaPorRosto(cred, slug, /** @type {string} */ (im), fora, { temSair }))));
     if (r.tipo === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
     const res = jsonOk({ ok: true, saiu: r.tipo === 'saiu', semIndice: r.tipo === 'sem-indice', resultados: r.tipo === 'ok' ? await comChaveDaFoto(env, slug, comOAlbumDeHoje(r.resultados, ajuste)) : [], faces: r.tipo === 'ok' ? r.faces || [] : [] });
     res.headers.set('Cache-Control', 'no-store');
@@ -6090,7 +6101,7 @@ async function readJsonBody(request, max = CORPO_JSON_MAX) {
  * @param {string} content
  * @param {number} [status]
  * @param {string} [nonce]
- * @param {{ driveFrame?: boolean }} [opcoes]
+ * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
  */
 function html(content, status = 200, nonce = '', opcoes) {
   return new Response(content, { status, headers: htmlSecurityHeaders(nonce, opcoes) });
@@ -6100,7 +6111,7 @@ function html(content, status = 200, nonce = '', opcoes) {
  * @param {string} content
  * @param {number} [status]
  * @param {string} [nonce]
- * @param {{ driveFrame?: boolean }} [opcoes]
+ * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
  */
 function adminHtml(content, status = 200, nonce = '', opcoes) {
   return new Response(content, { status, headers: adminHtmlSecurityHeaders(nonce, opcoes) });
@@ -6621,6 +6632,9 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
     }
     buscaDaPagina = buscaTextoAtiva(env, event, liberado);
   }
+  // A busca pelo rosto da página liga a câmera SÓ nesta página (camera=(self)):
+  // a sequência guiada da selfie (indice-comum.js). Sem ela, o input de arquivo.
+  const opcoesCam = rostoDaPagina ? { ...(opcoesCsp || {}), camera: true } : opcoesCsp;
   const pagina = galeriaHTML({
     rosto: rostoDaPagina,
     busca: buscaDaPagina,
@@ -6637,14 +6651,14 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
   if (dono || isRestrictedAccess(event) || exigeAprovacao(event)) {
     // Dono, família/privado e o evento só para aprovados: o perfil do painel
     // (no-store, noindex) — o que é de passe nunca fica em cache nem vai para busca.
-    res = adminHtml(pagina, 200, nonce, opcoesCsp);
+    res = adminHtml(pagina, 200, nonce, opcoesCam);
   } else {
     // Visitante de álbum público: o perfil de página pública. `private`: a
     // página leva o nonce da CSP, e um cache compartilhado o repetiria para
     // todos; `no-cache`: cada visita revalida, então foto oculta some em até 2 min
     // (o prazo da propagação do painel, não "na hora"; a economia de cota é a listagem de 10 min do listaPasta, não este
     // HTML). Sem `no-store`, o voltar/avançar do navegador funciona (bfcache).
-    res = html(pagina, 200, nonce, opcoesCsp);
+    res = html(pagina, 200, nonce, opcoesCam);
     res.headers.set('Cache-Control', 'private, no-cache');
     if (!indexavel) res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
@@ -6718,13 +6732,15 @@ async function respondeIndiceDaGaleria(request, env, ctx, o) {
   const fechados = exigeAprovacao(event) ? [] : filhosDoAlbum(await getEvents(env), slug)
     .filter(f => f.cartaoNoAlbum !== false && f.visible !== false)
     .map(f => ({ slug: String(f.slug), titulo: String(f.title || f.slug), data: String(f.date || ''), href: baseDaGaleria(String(f.slug), host) }));
+  // Busca pelo rosto ligada: a câmera abre só nesta página (camera=(self)).
+  const opcoesCam = rosto ? { camera: true } : undefined;
   const pagina = galeriaIndiceHTML({ event, caps: alvo.caps, resumo, ocultas, dono, indexavel, nonce, rosto, busca, host, assina, envioSite, acessoComo: await quemEntrou(request, env, event, dono), fechados });
   /** @type {Response} */
   let res;
   if (dono || isRestrictedAccess(event) || exigeAprovacao(event)) {
-    res = adminHtml(pagina, 200, nonce);
+    res = adminHtml(pagina, 200, nonce, opcoesCam);
   } else {
-    res = html(pagina, 200, nonce);
+    res = html(pagina, 200, nonce, opcoesCam);
     res.headers.set('Cache-Control', 'private, no-cache');
     if (!indexavel) res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }

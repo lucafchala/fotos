@@ -653,6 +653,9 @@ export const ROSTO_MAX_RESULTADOS = 400;
 // base64 deixa folga e mantém o JSON.parse dentro dos 10 ms de CPU do plano
 // grátis.
 export const ROSTO_IMAGEM_MAX_B64 = 400_000;
+// Quantas selfies (quadros da sequência guiada) uma busca manda. Cada uma conta
+// nos baldes de busca e é uma SearchFacesByImage; as achadas se unem.
+export const ROSTO_SELFIES_MAX = 3;
 // Busca em duas etapas (v3.3): as fotos em que a pessoa aparece com
 // semelhança ≥ ROSTO_SEMENTE_MIN viram "sementes" e cada uma procura os
 // rostos parecidos com ELA — acha a mesma pessoa de lado, de longe ou com
