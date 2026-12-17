@@ -23,6 +23,15 @@ divergirem, e se o README ficar para trás.
 
 ## [6.7.0] — ainda não publicada
 
+- **Foto em tela cheia mais viva.** Três ajustes de acabamento no visor (o das
+  fotos achadas pelo rosto e pela busca): a foto nova entra com um fade e um
+  fio de desfoque em vez de piscar; ao deslizar (ou usar a seta do teclado)
+  além da primeira ou da última foto, a imagem dá um empurrãozinho elástico e
+  volta, para não parecer travada; e o "Baixar" dá um pulso no toque, na hora,
+  antes de o download começar. Tudo é CSS por classe (a CSP não admite
+  `style=`) e some com "reduzir movimento" ligado. Só o visor de
+  `src/ui/indice-comum.js`; o PhotoSwipe da galeria própria não mudou.
+
 - **Painel: quanto falta da leitura dos rostos.** Ao abrir o projeto, com a
   busca pelo rosto ligada, a seção mostra quantas fotos do álbum já foram lidas
   (e a porcentagem), quantas faltam e quando foi contado. O indexador conta no
