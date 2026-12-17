@@ -121,6 +121,16 @@ export function chaveDoEmail(email) {
   return { ok: true, chave: `${base}@${dominio}`, dominio };
 }
 
+// Tira "<" e "(" do começo e ">" e ")" do fim (endereço colado de um e-mail),
+// sem regex: CodeQL apontou a regex com âncora no fim como polinomial.
+/** @param {string} x */
+function aparaBordas(x) {
+  let i = 0, j = x.length;
+  while (i < j && (x[i] === '<' || x[i] === '(')) i++;
+  while (j > i && (x[j - 1] === '>' || x[j - 1] === ')')) j--;
+  return x.slice(i, j);
+}
+
 /**
  * O texto do painel (um por linha, ou separados por vírgula, ponto e vírgula
  * ou espaço) vira a lista. `@escola.com.br`, `*@escola.com.br` e
@@ -129,7 +139,7 @@ export function chaveDoEmail(email) {
  * @returns {{ ok: true, entradas: { k: string, t: string }[] } | { ok: false, erro: string }}
  */
 export function normalizaListaDeEmails(texto) {
-  const itens = String(texto ?? '').toLowerCase().split(/[\s,;]+/).map(x => x.replace(/^[<(]+|[>)]+$/g, '')).filter(Boolean);
+  const itens = String(texto ?? '').toLowerCase().split(/[\s,;]+/).map(aparaBordas).filter(Boolean);
   /** @type {Map<string, string>} */
   const mapa = new Map();
   for (const bruto of itens) {

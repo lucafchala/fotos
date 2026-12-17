@@ -501,7 +501,7 @@ describe('os três métodos juntos: qualquer um entra', () => {
     for (const id of ['en-senha-form', 'en-email-form', 'en-codigo-form', 'en-aprovacao']) expect(t.corpo, id).toContain(`id="${id}"`);
     expect(t.corpo).toContain('Qualquer uma serve');
     expect(t.corpo).toContain('company_website');
-    expect(t.corpo).toMatch(/challenges\.cloudflare\.com/);
+    expect(t.corpo).toContain('https://challenges.cloudflare.com/');
     // Senha.
     const s = await entraPorSenha(SENHA);
     expect((await abre(`/${PROJ.slug}`, cookieDe(s, `ctrl_${PROJ.slug}`))).entrada).toBe(false);
