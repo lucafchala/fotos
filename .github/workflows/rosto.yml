@@ -32,6 +32,11 @@ on:
     # GitHub atrasa os agendamentos.
     - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
+    inputs:
+      slug:
+        description: 'Só este projeto, uma volta (o botão Indexar agora do painel). Vazio: todos.'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -72,7 +77,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.ROSTO_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.ROSTO_AWS_SECRET_ACCESS_KEY }}
           AWS_REGION: ${{ vars.ROSTO_AWS_REGION || 'sa-east-1' }}
-          ROSTO_SLUGS: ${{ vars.ROSTO_SLUGS }}
+          ROSTO_SLUGS: ${{ inputs.slug || vars.ROSTO_SLUGS }}
           ROSTO_INDEXADOR_TOKEN: ${{ secrets.ROSTO_INDEXADOR_TOKEN }}
           # Para de pegar foto nova aos 35 min e grava; o job tem 50.
           ROSTO_MAX_MINUTOS: '35'
@@ -84,6 +89,9 @@ jobs:
           # (texto, coisas, moderacao; ver leiturasDaBusca). Vazia, as três.
           ROSTO_LEITURAS: ${{ vars.ROSTO_LEITURAS }}
           ROSTO_LACO_MIN: '290'
+          # Rodada de um projeto só (input slug): uma volta; a próxima execução
+          # volta ao laço de todos.
+          SLUG_UNICO: ${{ inputs.slug }}
           # 10, e não 5 (13/12/2026): a lista de fotos da galeria só se renova a
           # cada 10 min (GALERIA_LISTA_TTL_S), então metade das voltas de 5 min
           # relia a mesma cópia (~13 mil páginas por dia no Entre Nós, à toa).
@@ -99,6 +107,7 @@ jobs:
             echo "::group::volta $volta"
             node scripts/rosto-indexa.mjs
             echo "::endgroup::"
+            [ -z "$SLUG_UNICO" ] || break
             [ $(( $(date +%s) + ROSTO_INTERVALO_MIN * 60 )) -lt "$fim" ] || break
             sleep $(( ROSTO_INTERVALO_MIN * 60 ))
           done

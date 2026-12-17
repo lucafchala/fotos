@@ -1434,3 +1434,8 @@ O que vence sozinho, e onde o prazo está escrito. Mudou o número no código, m
 | [LEGAL.md](./LEGAL.md) | Índice da conformidade |
 
 Os documentos legais também são páginas do site, em `/legal`.
+
+
+### Indexador disparado pelo Worker (17/12/2026)
+- `src/disparo.js`: `disparoDoCron` (no `scheduled`, só com pendência), `disparaIndexador` (segredo `GH_ACTIONS_TOKEN`, nunca logado), `progressoDosProjetos`. Rotas do dono: `GET /api/rosto/progresso`, `POST /api/rosto/indexar` (2 min por projeto). Teto padrão do indexador: `ROSTO_FOTOS_POR_DIA = 3000`.
+- `rosto.yml` tem o input `slug` (volta única). O indicador "Rostos: X de Y" vive em `cardProjetoPainel` (só o espaço, `data-rosto-slug`, sem depender de `h`: a função é serializada para o navegador, §5.30) e é preenchido por `pintaRostos()` no painel. Campo novo do painel: rode `npm run build:min` (§5.31).

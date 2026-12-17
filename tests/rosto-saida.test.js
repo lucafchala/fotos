@@ -319,7 +319,8 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
   it('o teto do dia padrão limita o pior custo diário de um álbum a poucos dólares', async () => {
     const { ROSTO_FOTOS_POR_DIA } = await import('../src/config.js');
     // Até 4 chamadas de US$ 0,001 por foto (rosto, texto, coisas, moderação).
-    expect(ROSTO_FOTOS_POR_DIA * 0.004).toBeLessThanOrEqual(10);
+    // 3.000 por dia desde 17/12/2026 (pedido do dono: toda foto indexada): pior dia US$ 12.
+    expect(ROSTO_FOTOS_POR_DIA * 0.004).toBeLessThanOrEqual(12);
     expect(ROSTO_FOTOS_POR_DIA).toBeGreaterThanOrEqual(500);
   });
 

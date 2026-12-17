@@ -156,7 +156,7 @@ Depois de indexar, o indexador pede ao site as miniaturas de cada foto ainda nã
 
 ## Teto de custo do indexador (v3.8.10)
 
-O indexador processa no máximo `ROSTO_FOTOS_POR_DIA` fotos por dia (UTC) em cada álbum: 2.000, cerca de US$ 8 no pior dia (até 4 chamadas de US$ 0,001 por foto). O que passar fica para o dia seguinte, e o log diz "teto do dia". Para indexar um álbum grande de uma vez, crie a variável do repositório `ROSTO_MAX_DIA` (Settings → Secrets and variables → Actions → Variables; por exemplo `8000`) e apague depois.
+O indexador processa no máximo `ROSTO_FOTOS_POR_DIA` fotos por dia (UTC) em cada álbum: 3.000 (era 2.000), cerca de US$ 12 no pior dia (até 4 chamadas de US$ 0,001 por foto). O que passar fica para o dia seguinte, e o log diz "teto do dia". Para indexar um álbum grande de uma vez, crie a variável do repositório `ROSTO_MAX_DIA` (Settings → Secrets and variables → Actions → Variables; por exemplo `8000`) e apague depois.
 
 ## Quem saiu da busca (v3.8.9)
 
@@ -223,7 +223,7 @@ Além dos rostos, o indexador pede à Rekognition, **uma vez por foto**, três l
 
 **Como chega ao site.** O indexador manda o resultado em lotes de 90 para `POST /api/busca/indexar`, com o mesmo `ROSTO_INDEXADOR_TOKEN`, e o site grava na tabela `busca_foto` do D1 (migração `0005`). A foto que sai do álbum sai da busca na mesma execução (desde a 6.0.0, pelo ajuste `rosto-album:<slug>`; a linha no D1 só é apagada depois de 30 dias fora, e a oculta, na hora). Sem o token, o indexador só faz os rostos. `ROSTO_DESCREVER=0` desliga as três leituras. A variável do repositório `ROSTO_LEITURAS` escolhe quais rodam em cada foto nova: `texto`, `coisas` e `moderacao`, separadas por vírgula (vazia, as três). Cada projeto pode escolher as suas entre `texto` e `coisas` (campo `buscaLeituras`); sem o campo, vale a variável. `moderacao` segue só a variável. Cada leitura custa US$ 0,0013 por foto em São Paulo; o que já foi lido continua na busca.
 
-**Em produção, desde 18/11/2026: `ROSTO_LEITURAS=coisas`** (decisão do dono, para baixar o custo da AWS). Cada foto nova leva só duas chamadas: rosto (`IndexFaces`) e coisas (`DetectLabels`). Texto e moderação **não rodam**: a busca não acha mais palavras de fotos novas, e foto imprópria nova não gera aviso; a revisão é no olho, no painel. Junto, `ROSTO_MAX_DIA=300` limita as chamadas por dia. Para voltar a moderação: incluir `moderacao` na variável.
+**Em produção, desde 18/11/2026: `ROSTO_LEITURAS=coisas`** (decisão do dono, para baixar o custo da AWS). Cada foto nova leva só duas chamadas: rosto (`IndexFaces`) e coisas (`DetectLabels`). Texto e moderação **não rodam**: a busca não acha mais palavras de fotos novas, e foto imprópria nova não gera aviso; a revisão é no olho, no painel. Junto, `ROSTO_MAX_DIA=300` limitava as chamadas por dia; desde o pedido de 17/12/2026 (todas as fotos indexadas para mandar o projeto) o padrão é 3.000: **apague a variável `ROSTO_MAX_DIA`** do repositório (ou ponha `3000`). Para voltar a moderação: incluir `moderacao` na variável.
 
 **A busca.** Com **Busca nas fotos (texto e coisas)** marcada no projeto, o álbum ganha o campo "Procurar nas fotos" (`GET /api/busca`).
 - Acha fotos com **todos** os termos, por **palavra inteira**: "10" não acha "100".
@@ -248,3 +248,12 @@ Além dos rostos, o indexador pede à Rekognition, **uma vez por foto**, três l
 **Melhores fotos (sorriso, olhos abertos, nitidez):** ficou para depois, a pedido do dono. Vocês já fazem a seleção; talvez valha só para as fotos da turma.
 
 **LGPD:** ROPA, seção 14; RIPD, R10.
+
+
+## Disparo pelo Worker e "Indexar agora" (#349)
+
+O cron do GitHub não cumpre os 10 min. O Worker (cron de 5 min do `wrangler.toml`) chama o workflow `rosto.yml` por `workflow_dispatch` (`src/disparo.js`) quando algum projeto com busca pelo rosto ou nas fotos tem foto pendente (ou nunca foi contado) e o teto do dia não esgotou; no máximo um disparo a cada 10 min, e nenhum se já há execução rodando ou na fila. O workflow aceita o input opcional `slug` (uma volta só, só daquele projeto; a execução seguinte volta ao laço de todos).
+
+**Configurar (uma vez):** token fino do GitHub (Settings → Developer settings → Fine-grained tokens), só o repositório `lucafchala/fotos`, permissão **Actions: Read and write**, validade de 1 ano; guardar como segredo `GH_ACTIONS_TOKEN` do Worker (`npx wrangler secret put GH_ACTIONS_TOKEN`). Sem ele nada quebra: o cron só não dispara e o painel mostra "token do indexador não configurado" (não vai para o /api/healthz, para não reprovar o smoke do deploy). O token nunca vai para log nem resposta.
+
+No painel (aba "Recursos com custo"): botão **Indexar agora** (`POST /api/rosto/indexar`, só dono, 1 pedido por projeto a cada 2 min). O cartão do projeto e o topo da edição mostram "Rostos: 820 de 1.200 (68%)" ou "Rostos: tudo indexado" (`GET /api/rosto/progresso`), renovados a cada 20 s enquanto houver pendência e a aba estiver visível.

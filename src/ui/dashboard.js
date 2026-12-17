@@ -248,6 +248,7 @@ export function cardProjetoPainel(e, h, marcado) {
     + '<div class="evt-name">' + titulo + '</div>'
     + '<div class="evt-meta">' + meta.join(' · ') + '</div>'
     + '<div class="evt-selos">' + selos.join('') + '</div>'
+    + (e.buscaRosto ? '<div class="rosto-ind" data-rosto-slug="' + slug + '" role="status" hidden></div>' : '')
     + '</div>'
     + '<div class="evt-actions">'
     + '<button type="button" class="act act-edit" data-action="edit" data-id="' + id + '">' + h.icones.editar + '<span>Editar</span></button>'
@@ -551,6 +552,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .evt-meta{font-size:.72rem;color:var(--text3);margin-top:.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .evt-slug{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
     .evt-selos{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem}
+    .rosto-ind{margin-top:.4rem;font-size:.75rem;color:var(--text2,var(--text3));line-height:1.4}
+    .rosto-ind[hidden]{display:none}
+    .rosto-ind.pend::before{content:'';display:inline-block;width:.45rem;height:.45rem;border-radius:50%;background:var(--accent,#c9a96e);margin-right:.4rem;vertical-align:middle}
+    #rosto-topo{margin:-.25rem 0 .75rem}
     .evt-item.hidden-evt .evt-name{color:var(--text3)}
     .evt-item.hidden-evt .evt-thumb{opacity:.5}
     .evt-actions{grid-column:1 / -1;display:flex;gap:.5rem;align-items:center}
@@ -1357,6 +1362,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
+      <div class="rosto-ind" id="rosto-topo" role="status" hidden></div>
       <div class="form-acoes" id="form-acoes" hidden role="group" aria-label="Atalhos do projeto">
         <a class="btn-sm" id="fa-abrir" href="#" target="_blank" rel="noopener">${ICONES.abrir}<span>Abrir a página</span></a>
         <a class="btn-sm" id="fa-galeria" href="#" target="_blank" rel="noopener">${ICONES.galeria}<span>Ver galeria</span></a>
@@ -1762,6 +1768,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             </div>
             <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador na hora e apaga o índice (os rostos de todo mundo e a lista de quem saiu) depois de 72 horas; religar antes disso cancela.</div>
             <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
+            <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="rosto-indexar-btn" data-onclick="indexarAgora">Indexar agora</button> <span id="rosto-indexar-msg" role="status" aria-live="polite"></span></div>
             <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
             <div class="field-hint" id="f-saidas" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
             <div class="field-hint" style="margin-top:.5rem">Custo na AWS: indexar cada foto, uma vez (cerca de US$ 3 num álbum de 3.000 fotos; US$ 0,001 por foto). Cada busca: US$ 0,001 a 0,004, de 1 a 4 chamadas. A selfie em vídeo faz <strong>3 consultas</strong> por busca. Guardar o índice: cerca de US$ 0,10 por mês.</div>
@@ -2131,6 +2138,7 @@ const PAINEL_SCRIPT = `
         case 'loadMetrics': loadMetrics(el); break;
         case 'carregaApagadas': carregaApagadas(el); break;
         case 'carregaSaidas': carregaSaidas(el); break;
+        case 'indexarAgora': indexarAgora(el); break;
         case 'desfazSaida': desfazSaida(el); break;
         case 'escolheAbaMetricas': escolheAbaMetricas(el.dataset.aba, false); break;
         case 'exportGaleriaCSV': exportGaleriaCSV(); break;
@@ -2178,6 +2186,7 @@ const PAINEL_SCRIPT = `
     });
 
     try { renderEventList(); } catch(e) { console.error('renderEventList:', e); }
+    setTimeout(function() { carregaRostos(); }, 0);
     refreshCategorySelects();
     renderCategoryManager();
     mostraUltimoBackup();
@@ -2387,6 +2396,69 @@ const PAINEL_SCRIPT = `
         return;
       }
       list.innerHTML = sorted.map(e => cardProjeto(e, ajudaCard, massMode ? selectedIds.has(e.id) : null)).join('');
+      pintaRostos();
+    }
+
+    // ---- Progresso da indexação nos cartões e no topo da edição ----
+    // Uma conta só (GET /api/rosto/progresso) alimenta os dois. Com pendência e
+    // a aba visível, renova a cada 20 s; concluído ou aba oculta, para.
+    var rostoProg = null;
+    var rostoToken = true;
+    var rostoTimer = 0;
+    function rostoTexto(p) {
+      if (!p) return 'Rostos: aguardando a primeira contagem';
+      if (!p.total) return 'Rostos: sem fotos ainda';
+      const feitas = p.total - p.pendentes;
+      if (!p.pendentes) return 'Rostos: tudo indexado';
+      return 'Rostos: ' + Number(feitas).toLocaleString('pt-BR') + ' de ' + Number(p.total).toLocaleString('pt-BR') + ' (' + Math.floor(feitas * 100 / p.total) + '%)';
+    }
+    function rostoPendente() {
+      return !!rostoProg && Object.keys(rostoProg).some(function(k) { return !rostoProg[k] || rostoProg[k].pendentes > 0; });
+    }
+    function pintaUm(el, slug) {
+      if (!el) return;
+      if (!rostoProg || !(slug in rostoProg)) { el.hidden = true; return; }
+      const p = rostoProg[slug];
+      el.textContent = rostoTexto(p) + (!rostoToken && (!p || p.pendentes) ? ' · token do indexador não configurado' : '');
+      el.classList.toggle('pend', !p || p.pendentes > 0);
+      el.hidden = false;
+    }
+    function pintaRostos() {
+      document.querySelectorAll('[data-rosto-slug]').forEach(function(el) { pintaUm(el, el.getAttribute('data-rosto-slug')); });
+      const ev = events.find(function(x) { return x.id === editingId; });
+      pintaUm(document.getElementById('rosto-topo'), ev && ev.buscaRosto ? ev.slug : '');
+    }
+    function agendaRostos() {
+      clearTimeout(rostoTimer);
+      if (!rostoPendente() || document.hidden) return;
+      rostoTimer = setTimeout(carregaRostos, 20000);
+    }
+    async function carregaRostos() {
+      if (!events.some(function(e) { return e.buscaRosto; })) return;
+      try {
+        const r = await api('GET', '/api/rosto/progresso');
+        rostoProg = r.projetos || {};
+        rostoToken = r.token !== false;
+        pintaRostos();
+      } catch (err) { /* o indicador só fica como estava */ }
+      agendaRostos();
+    }
+    document.addEventListener('visibilitychange', function() { if (!document.hidden) carregaRostos(); else clearTimeout(rostoTimer); });
+
+    async function indexarAgora(btn) {
+      const ev = events.find(function(x) { return x.id === editingId; });
+      const msg = document.getElementById('rosto-indexar-msg');
+      if (!ev || !ev.slug) return;
+      btn.disabled = true;
+      msg.textContent = 'Pedindo...';
+      try {
+        const r = await api('POST', '/api/rosto/indexar', { slug: ev.slug });
+        msg.textContent = r.mensagem || 'Indexação pedida.';
+        carregaRostos();
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+      setTimeout(function() { btn.disabled = false; }, 5000);
     }
 
     // ---- Quem saiu da busca pelo rosto (v3.8.9): a data e a contagem; desfazer ----
@@ -2606,6 +2678,7 @@ const PAINEL_SCRIPT = `
       document.getElementById('f-saidas').hidden = true;
       document.getElementById('f-saidas-btn').disabled = !(e && e.slug && id);
       mostraProgresso(e);
+      pintaRostos();
       document.getElementById('f-apagadas-btn').disabled = !(e && e.slug && id);
       document.getElementById('f-galeria-agora').href = e && e.slug ? '/galeria/' + encodeURIComponent(e.slug) + '?atualizar=1' : '#';
       document.getElementById('f-drive-videos').value = e ? (e.driveUrlVideos || '') : '';
