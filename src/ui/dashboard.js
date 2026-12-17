@@ -1288,8 +1288,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-fotos">Fotos e Drive</button>
           <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-video">Vídeo</button>
           <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-acesso">Acesso e LGPD</button>
-          <button type="button" class="chip" id="chip-album" data-onclick="irParaBloco" data-alvo="bf-album">Álbum</button>
-          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-pagos">Recursos pagos</button>
+          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-album">Álbum</button>
           <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-producao">Prazo e status</button>
           <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-pagina">Página</button>
         </nav>
@@ -1495,60 +1494,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             </div>
             <div class="field-hint" style="margin-top:.5rem">Quando ativo: o card na galeria e a página do projeto ficam visíveis, mas as fotos de capa são escondidas e o botão do Drive vira "As fotos virão em breve".</div>
           </div>
-          <div class="field">
-            <label for="f-lancar-em">Lançamento marcado <span class="dica-rotulo">(opcional)</span></label>
-            <input type="datetime-local" id="f-lancar-em" aria-describedby="dica-lancar">
-            <div class="field-hint" id="dica-lancar" style="margin-top:.5rem">No dia e hora marcados (no horário deste aparelho), o projeto sai do <strong>Em breve</strong>, fica <strong>visível</strong> e <strong>destacado</strong>, sozinho, em todo o site ao mesmo tempo. Vazio: você lança à mão, pelo menu ⋯ → <strong>Lançar agora…</strong>. A busca pelo rosto e o destaque máximo seguem como estiverem marcados acima.</div>
-          </div>
-          <div class="field">
-            <div class="toggle-row">
-              <label class="toggle-label" for="f-lancar-contagem">Mostrar contagem regressiva</label>
-              <label class="toggle">
-                <input type="checkbox" id="f-lancar-contagem" aria-describedby="dica-lancar-contagem">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div class="field-hint" id="dica-lancar-contagem" style="margin-top:.5rem">Na página "em breve" do domínio do álbum (entrenos2026.com): "Chega em 20 de novembro, às 20h", com dias, horas, minutos e segundos. <strong>Revela a data</strong> a quem abrir o endereço. Desligado, a página não diz quando.</div>
-          </div>
         </details>
-        <details class="bloco-form" id="bf-pagos">
-          <summary><span class="bf-titulo">Recursos pagos</span><span class="bf-resumo" data-resumo="bf-pagos"></span></summary>
-          <p class="bf-dica">Tudo desligado de início: nada disto gasta dinheiro até você ligar. Os valores são estimativas de <code>docs/ROSTO.md</code> (a conta da AWS do site), para um álbum de cerca de 3.000 fotos.</p>
-          <div class="field">
-            <div class="toggle-row">
-              <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto</label>
-              <label class="toggle">
-                <input type="checkbox" id="f-busca-rosto" aria-describedby="dica-busca-rosto">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador na hora e apaga o índice (os rostos de todo mundo e a lista de quem saiu) depois de 72 horas; religar antes disso cancela.</div>
-            <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
-            <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
-            <div class="field-hint" id="f-saidas" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
-          <div class="field-hint" style="margin-top:.5rem">Custo na AWS: indexar cada foto, uma vez (cerca de US$ 3 num álbum de 3.000 fotos; US$ 0,001 por foto). Cada busca: US$ 0,001 a 0,004, de 1 a 4 chamadas. A selfie em vídeo faz <strong>3 consultas</strong> por busca. Guardar o índice: cerca de US$ 0,10 por mês.</div>
-          </div>
-          <div class="field">
-            <div class="field-hint" style="margin-bottom:.625rem"><strong>Busca nas fotos</strong>: escolha o que o indexador lê em cada foto. Nada marcado, o campo não aparece no álbum.</div>
-            <div class="toggle-row">
-              <label class="toggle-label" for="f-busca-leitura-texto">Palavras e números</label>
-              <label class="toggle">
-                <input type="checkbox" id="f-busca-leitura-texto" aria-describedby="dica-busca-leitura-texto">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div class="field-hint" id="dica-busca-leitura-texto" style="margin-top:.5rem">Acha número de camisa e palavra de faixa (Amazon DetectText). Custo: US$ 0,001 por foto, cerca de US$ 3 uma vez num álbum de 3.000 fotos.</div>
-            <div class="toggle-row" style="margin-top:.75rem">
-              <label class="toggle-label" for="f-busca-leitura-coisas">Objetos e cenas</label>
-              <label class="toggle">
-                <input type="checkbox" id="f-busca-leitura-coisas" aria-describedby="dica-busca-leitura-coisas">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div class="field-hint" id="dica-busca-leitura-coisas" style="margin-top:.5rem">Acha coisas e cenas: palco, bolo, bola (Amazon DetectLabels). Custo: US$ 0,001 por foto, cerca de US$ 3 uma vez. É a leitura que roda em produção hoje.</div>
-          </div>
-        </details>
-        <details class="bloco-form" id="bf-album" hidden>
+        <details class="bloco-form" id="bf-album">
           <summary><span class="bf-titulo">Álbum Entre Nós</span><span class="bf-resumo" data-resumo="bf-album"></span></summary>
           <p class="field-hint" style="margin:0 0 .9rem">A apresentação, o lançamento e quem entra antes são do álbum por capítulos (o Entre Nós). As buscas (pelo rosto e nas fotos) valem também na galeria de página única, como a da festa. Passo a passo no manual de uso (<code>docs/MANUAL.md</code> no repositório).</p>
           <div class="field">
@@ -1577,6 +1524,44 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <input type="text" id="f-pix-chave" maxlength="77" autocomplete="off" placeholder="chave aleatória, e-mail, +55… ou CNPJ" aria-describedby="dica-pix">
             <input type="text" id="f-pix-nome" maxlength="40" placeholder="Nome do recebedor" aria-label="Nome do recebedor do Pix" style="margin-top:.5rem">
             <input type="text" id="f-pix-cidade" maxlength="30" placeholder="Cidade do recebedor" aria-label="Cidade do recebedor do Pix" style="margin-top:.5rem">
+          </div>
+          <div class="field">
+            <div class="toggle-row">
+              <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto</label>
+              <label class="toggle">
+                <input type="checkbox" id="f-busca-rosto" aria-describedby="dica-busca-rosto">
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+            <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador na hora e apaga o índice (os rostos de todo mundo e a lista de quem saiu) depois de 72 horas; religar antes disso cancela.</div>
+            <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
+            <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
+            <div class="field-hint" id="f-saidas" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
+          </div>
+          <div class="field">
+            <div class="toggle-row">
+              <label class="toggle-label" for="f-busca-texto">Busca nas fotos (texto e coisas)</label>
+              <label class="toggle">
+                <input type="checkbox" id="f-busca-texto" aria-describedby="dica-busca-texto">
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+            <div class="field-hint" id="dica-busca-texto" style="margin-top:.5rem">O álbum ganha o campo <em>Procurar nas fotos</em>: número da camisa, palavra de uma faixa ou uma coisa (palco, bolo, bola). O indexador da Amazon lê cada foto uma vez (texto, coisas e moderação); a busca em si não custa nada por visita. Só em <strong>álbum público</strong>, e antes do lançamento só você vê. A <strong>moderação</strong> roda sempre que o indexador passa: foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.</div>
+          </div>
+          <div class="field">
+            <label for="f-lancar-em">Lançamento marcado <span class="dica-rotulo">(opcional)</span></label>
+            <input type="datetime-local" id="f-lancar-em" aria-describedby="dica-lancar">
+            <div class="field-hint" id="dica-lancar" style="margin-top:.5rem">No dia e hora marcados (no horário deste aparelho), o projeto sai do <strong>Em breve</strong>, fica <strong>visível</strong> e <strong>destacado</strong>, sozinho, em todo o site ao mesmo tempo. Vazio: você lança à mão, pelo menu ⋯ → <strong>Lançar agora…</strong>. A busca pelo rosto e o destaque máximo seguem como estiverem marcados acima.</div>
+          </div>
+          <div class="field">
+            <div class="toggle-row">
+              <label class="toggle-label" for="f-lancar-contagem">Mostrar contagem regressiva</label>
+              <label class="toggle">
+                <input type="checkbox" id="f-lancar-contagem" aria-describedby="dica-lancar-contagem">
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+            <div class="field-hint" id="dica-lancar-contagem" style="margin-top:.5rem">Na página "em breve" do domínio do álbum (entrenos2026.com): "Chega em 20 de novembro, às 20h", com dias, horas, minutos e segundos. <strong>Revela a data</strong> a quem abrir o endereço. Desligado, a página não diz quando.</div>
           </div>
           <div class="field">
             <label for="f-previa-senha">Senha da prévia <span class="dica-rotulo">(opcional, o "easter egg")</span></label>
@@ -1698,23 +1683,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     let massMode = false;
     let selectedIds = new Set();
     let editingId = null;
-    // Projeto do álbum Entre Nós (tem Texto de abertura) é o único que mostra
-    // os campos do álbum; criar e editar os outros os esconde. Calculado ao abrir.
-    let formAlbum = false;
-    const ALBUM_CAMPOS = ['galeriaAbertura', 'galeriaEstilo', 'galeriaRecado', 'pixChave', 'pixNome', 'pixCidade', 'previaSenhaNova', 'previaRemover', 'editoraSenhaNova', 'editoraRemover'];
-    // Projeto antigo sem buscaLeituras e com busca nas fotos ligada: produção
-    // roda só "coisas" (ROSTO_LEITURAS=coisas), então marca só essa.
-    function leiturasDe(e) {
-      if (Array.isArray(e?.buscaLeituras)) return e.buscaLeituras.filter(l => l === 'texto' || l === 'coisas');
-      return e?.buscaTexto === true ? ['coisas'] : [];
-    }
-    function mostraSoAlbum(e) {
-      document.getElementById('bf-album').hidden = !formAlbum;
-      document.getElementById('chip-album').hidden = !formAlbum;
-      // "Só aprovados" é o acesso do álbum: fora dele, só aparece em projeto que já o usa.
-      const opt = /** @type {HTMLOptionElement | null} */ (document.querySelector('#f-access option[value="aprovacao"]'));
-      if (opt) opt.hidden = !(formAlbum || (e && e.accessType === 'aprovacao'));
-    }
     let metricsLoaded = false;
     let metricsData = [];
     let metricsSort = { key: 'views', dir: 'desc' };
@@ -2285,7 +2253,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     function openForm(id, prefill) {
       editingId = id || null;
       const e = id ? events.find(ev => ev.id === id) : (prefill || null);
-      formAlbum = !!(id && e && String(e.galeriaAbertura || '').trim());
       document.getElementById('form-title').textContent = id ? 'Editar evento' : 'Adicionar evento';
       const slugEl = document.getElementById('f-slug');
       slugEl.value = e ? e.slug : '';
@@ -2307,8 +2274,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-nomes-amigaveis').checked = !!(e && e.nomesAmigaveis);
       document.getElementById('f-galeria-capitulos').checked = !!(e && e.galeriaCapitulos);
       document.getElementById('f-busca-rosto').checked = !!(e && e.buscaRosto);
-      document.getElementById('f-busca-leitura-texto').checked = leiturasDe(e).includes('texto');
-      document.getElementById('f-busca-leitura-coisas').checked = leiturasDe(e).includes('coisas');
+      document.getElementById('f-busca-texto').checked = !!(e && e.buscaTexto);
       document.getElementById('f-destaque-maximo').checked = !!(e && e.destaqueMaximo);
       document.getElementById('f-galeria-auto').checked = !e || e.galeriaAtualizacaoAuto !== false;
       document.getElementById('f-galeria-periodo').value = String(e && e.galeriaPeriodo || 600);
@@ -2348,7 +2314,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-aparelhos').value = String(e && e.aparelhosPorPessoa ? e.aparelhosPorPessoa : 2);
       document.getElementById('f-cartao-album').checked = !(e && e.cartaoNoAlbum === false);
       mostraAprovacao();
-      mostraSoAlbum(e);
       document.getElementById('f-category').value = e?.category || '';
       document.getElementById('f-notes').value = e?.internalNotes || '';
       const alertActive = e?.photosAlert?.active === true;
@@ -2394,7 +2359,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         // perguntava nada, e o rascunho de sessão expirada voltava sem ela.
         slug: val('f-slug'),
         title: val('f-title'), long: val('f-long'), drive: val('f-drive'),
-        driveIg: val('f-drive-ig'), creditos: val('f-creditos'), ordem: val('f-ordem'), tagsTopo: val('f-tags-topo'), abertura: val('f-abertura'), estilo: val('f-estilo'), recado: val('f-recado'), pixChave: val('f-pix-chave'), pixNome: val('f-pix-nome'), pixCidade: val('f-pix-cidade'), nomesAmigaveis: chk('f-nomes-amigaveis'), galeriaCapitulos: chk('f-galeria-capitulos'), buscaRosto: chk('f-busca-rosto'), buscaLeituras: [chk('f-busca-leitura-texto') && 'texto', chk('f-busca-leitura-coisas') && 'coisas'].filter(Boolean), destaqueMaximo: chk('f-destaque-maximo'), galeriaAuto: chk('f-galeria-auto'), galeriaPeriodo: val('f-galeria-periodo'), driveVideos: val('f-drive-videos'), youtube: val('f-youtube'), youtubeMais: val('f-youtube-mais'), date: val('f-date'), credits: val('f-credits'), purl: val('f-purl'),
+        driveIg: val('f-drive-ig'), creditos: val('f-creditos'), ordem: val('f-ordem'), tagsTopo: val('f-tags-topo'), abertura: val('f-abertura'), estilo: val('f-estilo'), recado: val('f-recado'), pixChave: val('f-pix-chave'), pixNome: val('f-pix-nome'), pixCidade: val('f-pix-cidade'), nomesAmigaveis: chk('f-nomes-amigaveis'), galeriaCapitulos: chk('f-galeria-capitulos'), buscaRosto: chk('f-busca-rosto'), buscaTexto: chk('f-busca-texto'), destaqueMaximo: chk('f-destaque-maximo'), galeriaAuto: chk('f-galeria-auto'), galeriaPeriodo: val('f-galeria-periodo'), driveVideos: val('f-drive-videos'), youtube: val('f-youtube'), youtubeMais: val('f-youtube-mais'), date: val('f-date'), credits: val('f-credits'), purl: val('f-purl'),
         promised: val('f-promised'),
         visible: chk('f-visible'), comingSoon: chk('f-comingsoon'), lancarEm: val('f-lancar-em'), lancarContagem: chk('f-lancar-contagem'), status: val('f-status'),
         accessType: val('f-access'), category: val('f-category'), notes: val('f-notes'),
@@ -2450,7 +2415,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
       if (!d.editingId) set('f-slug', f.slug); // na edição o slug é só leitura
       set('f-title', f.title); set('f-long', f.long); set('f-drive', f.drive);
-      set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ordem', f.ordem); set('f-tags-topo', f.tagsTopo); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-leitura-texto', leiturasDe(f).includes('texto')); setChk('f-busca-leitura-coisas', leiturasDe(f).includes('coisas')); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
+      set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ordem', f.ordem); set('f-tags-topo', f.tagsTopo); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-texto', f.buscaTexto); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
       set('f-purl', f.purl); set('f-promised', f.promised); set('f-status', f.status); set('f-access', f.accessType);
       set('f-category', f.category); set('f-notes', f.notes); set('f-alert-expires', f.alertExpires);
       if (f.albumPai) set('f-album-pai', f.albumPai); if (f.aparelhos) set('f-aparelhos', f.aparelhos); if (typeof f.cartaoNoAlbum === 'boolean') setChk('f-cartao-album', f.cartaoNoAlbum);
@@ -2560,12 +2525,11 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         'bf-basico': val('f-slug') ? '/' + val('f-slug') : '',
         'bf-fotos': (val('f-drive') ? 'pasta ligada' : 'falta a pasta do Drive') + ' · ' + capas + (capas === 1 ? ' capa' : ' capas'),
         'bf-video': nVideos ? nVideos + (nVideos === 1 ? ' vídeo' : ' vídeos') : 'nenhum',
-        'bf-acesso': acesso + (chk('f-visible') ? '' : ' · oculto') + (chk('f-comingsoon') ? ' · em breve' : '') + (val('f-lancar-em') ? ' · lançamento marcado' : ''),
-        'bf-pagos': [chk('f-busca-rosto') ? 'busca pelo rosto' : '', [chk('f-busca-leitura-texto') ? 'palavras e números' : '', chk('f-busca-leitura-coisas') ? 'objetos e cenas' : ''].filter(Boolean).join(' + ')].filter(Boolean).join(' · ') || 'desligado',
+        'bf-acesso': acesso + (chk('f-visible') ? '' : ' · oculto') + (chk('f-comingsoon') ? ' · em breve' : ''),
         'bf-producao': (STATUS_LABELS[val('f-status')] || '') + (ddmm(val('f-promised')) ? ' · prazo ' + ddmm(val('f-promised')) : ''),
         'bf-pagina': chk('f-alert-active') ? 'aviso de novidade ligado' : '',
         // Álbum (v3.8.1): o que está ligado, num relance.
-        'bf-album': val('f-abertura') ? 'apresentação' : 'desligado',
+        'bf-album': [val('f-abertura') ? 'apresentação' : '', chk('f-busca-rosto') ? 'busca pelo rosto' : '', chk('f-busca-texto') ? 'busca nas fotos' : '', val('f-lancar-em') ? 'lançamento marcado' : ''].filter(Boolean).join(' · ') || 'desligado',
       };
       document.querySelectorAll('[data-resumo]').forEach(el => { el.textContent = resumos[el.dataset.resumo] || ''; });
     }
@@ -2751,11 +2715,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         nomesAmigaveis: document.getElementById('f-nomes-amigaveis').checked,
         galeriaCapitulos: document.getElementById('f-galeria-capitulos').checked,
         buscaRosto: document.getElementById('f-busca-rosto').checked,
-        buscaLeituras: [
-          document.getElementById('f-busca-leitura-texto').checked && 'texto',
-          document.getElementById('f-busca-leitura-coisas').checked && 'coisas',
-        ].filter(Boolean),
-        buscaTexto: document.getElementById('f-busca-leitura-texto').checked || document.getElementById('f-busca-leitura-coisas').checked,
+        buscaTexto: document.getElementById('f-busca-texto').checked,
         destaqueMaximo: document.getElementById('f-destaque-maximo').checked,
         galeriaAtualizacaoAuto: document.getElementById('f-galeria-auto').checked,
         galeriaPeriodo: Number(document.getElementById('f-galeria-periodo').value) || 600,
@@ -2794,10 +2754,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           };
         })(),
       };
-
-      // Campos do álbum só seguem quando o formulário os mostrou. Escondido
-      // não é apagado: omitido, o servidor mantém o valor salvo.
-      if (!formAlbum) for (const k of ALBUM_CAMPOS) delete (/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (body)))[k];
 
       const btn = document.getElementById('submit-btn');
       btn.disabled = true;
