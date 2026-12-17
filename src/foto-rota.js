@@ -326,43 +326,28 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
 // só o que está em uso). Tudo no bucket deriva do Drive e volta numa ida ao
 // Google, na primeira vez que alguém pede:
 //  - miniaturas (`w/…`): quem é pedido renova a cópia (respondeFoto);
-//  - originais (`o/…`, o "Baixar" e o vídeo): quem é baixado renova a cópia
-//    (renovaOriginal).
+//  - originais (`o/…`, o "Baixar" e o vídeo): entram no R2 no primeiro
+//    download e ficam R2_ORIGINAL_VALIDADE_MS (30 dias) a partir da gravação.
+//    Não renovam: depois disso saem (lifecycle do bucket, e a varredura e a
+//    checagem de idade aqui como garantia). Ver docs/REFERENCIA.md.
 // O que ninguém pede some na varredura diária (varreR2).
-//
-// A pré-cópia de um álbum (src/precopia.js) é o seguro contra a cota do Drive
-// no lançamento (#233). Por isso, enquanto um álbum de R2_PRECOPIA_SLUGS não
-// foi lançado, nenhum original expira. Depois do lançamento, a idade de um
-// original conta a partir do lançamento (KV `r2:lancado:<slug>`), e a
-// pré-cópia daquele álbum para. Sem isso, ela copiaria de novo o que a
-// varredura apagou, a cada ciclo: um gasto em laço.
 export const R2_PREVIA_VALIDADE_MS = 7 * 24 * 3600 * 1000;
-export const R2_ORIGINAL_VALIDADE_MS = 7 * 24 * 3600 * 1000;
+export const R2_ORIGINAL_VALIDADE_MS = 30 * 24 * 3600 * 1000;
 /** @param {Date | number | undefined} uploaded @param {number} [validade] */
 function precisaRenovar(uploaded, validade = R2_PREVIA_VALIDADE_MS) {
   const t = uploaded instanceof Date ? uploaded.getTime() : Number(uploaded);
   return Number.isFinite(t) && Date.now() - t > validade / 2;
 }
-const VARREDURA_PAGINAS = 30;
-
 /**
- * Renova a cópia de um original baixado, se ela passou da metade da validade:
- * grava o mesmo objeto de novo (do R2 para o R2, sem ir ao Google), e o
- * relógio da validade recomeça. Uma vez por metade da validade, por arquivo.
- * @param {{ FOTOS_R2?: any }} env @param {string} id @param {Date | number | undefined} uploaded
+ * Um original com mais de R2_ORIGINAL_VALIDADE_MS desde a gravação está
+ * vencido: não se serve dele (vai ao Drive e é regravado).
+ * @param {Date | number | undefined} uploaded @param {number} [agora]
  */
-export async function renovaOriginal(env, id, uploaded) {
-  if (!env.FOTOS_R2 || !precisaRenovar(uploaded, R2_ORIGINAL_VALIDADE_MS)) return false;
-  try {
-    const o = await env.FOTOS_R2.get(`o/${id}`);
-    if (!o || !o.body) return false;
-    await env.FOTOS_R2.put(`o/${id}`, o.body, { httpMetadata: o.httpMetadata });
-    return true;
-  } catch (e) {
-    console.error('r2: renovar o original falhou', e);
-    return false;
-  }
+export function originalVencido(uploaded, agora = Date.now()) {
+  const t = uploaded instanceof Date ? uploaded.getTime() : Number(uploaded);
+  return Number.isFinite(t) && agora - t > R2_ORIGINAL_VALIDADE_MS;
 }
+const VARREDURA_PAGINAS = 30;
 
 /**
  * Uma passada da varredura num prefixo. Até VARREDURA_PAGINAS páginas de 1000;
@@ -402,31 +387,24 @@ async function varrePrefixo(env, prefixo, chaveCursor, vencido) {
 }
 
 /**
- * A varredura diária: apaga as miniaturas e os originais sem uso há mais que
- * a validade. `marcoOriginais` é o instante do último lançamento de um álbum
- * pré-copiado, ou `null` quando ainda há álbum pré-copiado por lançar: aí
- * nenhum original é apagado (ver o comentário acima).
+ * A varredura diária: apaga as miniaturas sem uso há mais que a validade e os
+ * originais com mais de R2_ORIGINAL_VALIDADE_MS desde a gravação.
  * @param {{ FOTOS_R2?: any, FOTOS?: any }} env
  * @param {number} [agora]
- * @param {number | null} [marcoOriginais]
  * @returns {Promise<{ apagadas: number, vistas: number, originais: number }>}
  */
-export async function varreR2(env, agora = Date.now(), marcoOriginais = null) {
+export async function varreR2(env, agora = Date.now()) {
   if (!env || !env.FOTOS_R2) return { apagadas: 0, vistas: 0, originais: 0 };
   const w = await varrePrefixo(env, 'w/', 'r2:varredura', t => agora - t > R2_PREVIA_VALIDADE_MS);
-  let originais = 0;
-  if (marcoOriginais !== null && Number.isFinite(marcoOriginais)) {
-    const o = await varrePrefixo(env, 'o/', 'r2:varredura:o', t => agora - Math.max(t, /** @type {number} */ (marcoOriginais)) > R2_ORIGINAL_VALIDADE_MS);
-    originais = o.apagadas;
-    return { apagadas: w.apagadas + o.apagadas, vistas: w.vistas + o.vistas, originais };
-  }
-  return { apagadas: w.apagadas, vistas: w.vistas, originais };
+  const o = await varrePrefixo(env, 'o/', 'r2:varredura:o', t => agora - t > R2_ORIGINAL_VALIDADE_MS);
+  return { apagadas: w.apagadas + o.apagadas, vistas: w.vistas + o.vistas, originais: o.apagadas };
 }
 
 /** O nome antigo (só miniaturas), mantido para quem já chamava. */
 export async function varrePreviasVelhas(/** @type {any} */ env, agora = Date.now()) {
-  const r = await varreR2(env, agora, null);
-  return { apagadas: r.apagadas, vistas: r.vistas };
+  if (!env || !env.FOTOS_R2) return { apagadas: 0, vistas: 0 };
+  const w = await varrePrefixo(env, 'w/', 'r2:varredura', t => agora - t > R2_PREVIA_VALIDADE_MS);
+  return { apagadas: w.apagadas, vistas: w.vistas };
 }
 
 /** Original maior que isto (vídeo longo) não vai para o R2: fica no Drive. */
@@ -441,7 +419,8 @@ export async function originalDoR2(env, id) {
   if (!env.FOTOS_R2) return null;
   try {
     const o = await env.FOTOS_R2.get(`o/${id}`);
-    return o ? { body: o.body, size: Number(o.size) || 0, tipo: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream', uploaded: o.uploaded } : null;
+    if (!o || originalVencido(o.uploaded)) return null;
+    return { body: o.body, size: Number(o.size) || 0, tipo: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream', uploaded: o.uploaded };
   } catch (e) {
     console.error('baixar: R2 falhou, vai ao Drive', e);
     return null;
@@ -503,11 +482,11 @@ export async function videoDoR2(env, id, intervalo, chave = `o/${id}`) {
     // pedir ao R2 um trecho que não existe é erro, e aqui vira 416.
     if (!intervalo) {
       const o = await env.FOTOS_R2.get(chave);
-      if (!o || !o.body) return null;
+      if (!o || !o.body || originalVencido(o.uploaded)) return null;
       return { body: o.body, total: Number(o.size) || 0, tipo: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream', fatia: null, uploaded: o.uploaded };
     }
     const h = await env.FOTOS_R2.head(chave);
-    if (!h) return null;
+    if (!h || originalVencido(h.uploaded)) return null;
     const total = Number(h.size) || 0;
     const fatia = fatiaDoTotal(intervalo, total);
     if (!fatia) return 'fora';
@@ -532,7 +511,8 @@ export async function videoDoR2(env, id, intervalo, chave = `o/${id}`) {
 export async function originalNoR2(env, id) {
   if (!env.FOTOS_R2) return false;
   try {
-    return !!(await env.FOTOS_R2.head(`o/${id}`));
+    const h = await env.FOTOS_R2.head(`o/${id}`);
+    return !!h && !originalVencido(h.uploaded);
   } catch (e) {
     console.error('baixar: R2 falhou na sonda, vai ao Drive', e);
     return false;

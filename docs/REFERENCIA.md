@@ -914,6 +914,23 @@ Guia em [`docs/ALBUM.md`](./ALBUM.md), "Evento só para a turma"; código em `sr
 | POST | `/api/acesso/lista` | quem aprova | `{slug, texto}`: a lista de formandos, colada como vier (`normalizaLista`) |
 | POST | `/api/acesso/fechar-todos` | quem aprova | `{slug}`: sobe `acessoGeracao` e cancela todo mundo no D1 |
 
+### Rotas da 6.8.0
+
+Todo POST passa pelo portão de CSRF. Guia do controle de acesso: `RETOMADA.md` §5.30.
+
+| Método | Path | Quem | O que faz |
+| --- | --- | --- | --- |
+| POST | `/api/entrada/senha` | qualquer um | `{slug, senha, form_token, turnstileToken}`: confere a senha do projeto e, se certa, põe o cookie `ctrl_<slug>`. Só a senha errada gasta o limite |
+| POST | `/api/entrada/codigo` | qualquer um | `{slug, email, form_token, turnstileToken}`: pede o código de 6 dígitos. A resposta é igual com o e-mail na lista ou fora dela (token HMAC sem o código); o envio roda em `waitUntil` |
+| POST | `/api/entrada/confirmar` | qualquer um | `{slug, email, code, token}`: troca o código (10 min, 5 tentativas) pelo cookie `ctrl_<slug>` |
+| GET | `/api/lancamento/<slug>.ics` | qualquer um | O lembrete do lançamento marcado, para a agenda (só com a contagem ligada) |
+| POST | `/api/galeria/faixa` | dono | A foto marcada (ou desmarcada) na faixa da página do projeto (`faixaFotos`, até 24) |
+| GET | `/api/metrics/fotos` | dono | As 10 fotos mais baixadas (total e 90 dias) |
+| GET | `/dashboard/relatorio/<slug>` | dono | O relatório do projeto para o cliente (A4, para imprimir ou salvar em PDF) |
+| GET | `/painel.<hash>.js` e `/galeria-extra.<hash>.js` | qualquer um | O JS do painel e a folha de download da galeria, imutáveis e minificados (`npm run build:min`) |
+
+Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEmail`/`controleAprovacao` e `controleDias`, `disponivelAte`, `lancarContagem`, `faixaFotos`, `galeriaAjusteHorario`, `buscaLeituras`.
+
 ### Autenticadas (cookie `__Host-session` válido)
 
 | Método | Path | Função |
@@ -2175,36 +2192,31 @@ muita gente o baixa ao mesmo tempo (`downloadQuotaExceeded`, #233). Desde a
 3.8.3 o original vai para o R2 (`o/<id>`) no primeiro download e os seguintes
 saem de lá; o furo era o primeiro, que no lançamento é de todo mundo junto.
 
-`src/precopia.js` fecha o furo: o cron (a cada 5 min) copia para o R2 o álbum
-inteiro dos slugs em `R2_PRECOPIA_SLUGS` (`wrangler.toml`, separados por
-vírgula) — o original de cada foto e vídeo de cada capítulo, o vídeo de cada
-Live Photo e a pasta do Instagram (primeiro, por ser a mais baixada no
-celular). Fica de fora a foto oculta e o arquivo acima de `R2_ORIGINAL_MAX`.
-O download (`baixaDaGaleria`) não mudou: ele já procura no R2 antes do Google.
+Não há mais pré-cópia de álbum (`src/precopia.js` e `R2_PRECOPIA_SLUGS`
+saíram; o dono decidiu, 17/12/2026). O original vai para o R2 só quando alguém
+o baixa: o primeiro download grava em segundo plano (`copiaOriginalParaR2`) e
+fica **30 dias** a partir da gravação (`R2_ORIGINAL_VALIDADE_MS`), sem renovar.
+Vencido não é servido (`originalVencido`). Expiração de verdade: o lifecycle
+do bucket, que o dono roda uma vez:
 
-- **Ritmo:** por execução, até `PRECOPIA_POR_VEZ` arquivos (4 de cada vez),
-  3 GB ou 2 min; o progresso fica em `precopia:<slug>` no KV. O que já está no
-  R2 é lido por listagem do prefixo `o/` (1000 chaves por chamada), nunca um
-  `head` por foto. Um álbum de 5 mil fotos fica pronto em menos de um dia.
-- **Depois de pronto:** recomeça a cada 6 h (`PRECOPIA_A_CADA_MS`) para pegar
-  as fotos novas; o que já está lá não é baixado de novo.
-- **Google recusou ("limite"):** a execução para e tenta na próxima.
-- **Custo:** ~US$ 0,015 por GB por mês, os primeiros 10 GB grátis, sem tarifa
-  de saída; ~60 GB ≈ US$ 0,75 por mês. As gravações são uma por arquivo.
-- **Andamento:** `precopia` no `/api/healthz` (`albuns`, `completos`,
-  `copiados`, `noR2`), só números. Sem R2 (a prévia), `null` e nada roda.
+```
+npx wrangler r2 bucket lifecycle add fotos-album originais-30d o/ --expire-days 30
+```
+
 - Ocultar ou remover uma foto continua apagando a cópia (`apagaCopiasDaFoto`).
+- Medição do teto (`usoAtualizado`) segue no cron diário/5 min de `src/index.js`;
+  sem ela o teto falha fechado e nada grava.
+- `/api/healthz` não traz mais o bloco `precopia`.
 
 **Teto de custo (`src/r2-limite.js`).** A Cloudflare não para o R2 sozinha
 (só manda aviso de cobrança), então o teto mora no código: nenhuma gravação no
 bucket passa de `R2_LIMITE_GB` (wrangler.toml, hoje 200 desde 02/12/2026; aceita 1 a 1000).
-Vale para a pré-cópia, para a cópia do original no primeiro download e para as
+Vale para a cópia do original no primeiro download e para as
 miniaturas.
 - O cron soma o tamanho de todos os objetos do bucket a cada hora e grava em
-  `r2:uso` no KV; entre medições, a pré-cópia soma o que gravou. Quem grava lê
+  `r2:uso` no KV; entre medições, quem grava soma o que gravou. Quem grava lê
   esse número (memória do isolate por 1 min).
 - **Falha fechada:** sem medição (ou com o KV fora), nada grava.
-- A pré-cópia para em 95% do teto, deixando folga para as miniaturas.
 - Teto cheio: o site continua igual, e o que não está no R2 sai do Google.
 - Em 90%, o self-test do healthz avisa (o alerta de sempre). O campo `r2` do
   healthz traz `usoGb`, `limiteGb`, `objetos`, `medidoEm` e `cheio`.

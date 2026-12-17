@@ -20,7 +20,7 @@ import { tomaLease, soltaLease, ehPromessaDeOutroPedido } from './utils.js';
 import { creditoDaDescricao } from './envio.js';
 import {
   GALERIA_LISTA_TTL_S, GALERIA_PERIODOS_S, GALERIA_SNAPSHOT_MEM_S, GALERIA_MAX_FOTOS, GALERIA_MAX_PASTAS,
-  GALERIA_MAX_PROFUNDIDADE, GALERIA_MAX_CHAMADAS, GALERIA_MAX_OCULTAS, GALERIA_MAX_CHAMADAS_CAP,
+  GALERIA_MAX_PROFUNDIDADE, GALERIA_MAX_CHAMADAS, GALERIA_MAX_OCULTAS, FAIXA_MAX_FOTOS, GALERIA_MAX_CHAMADAS_CAP,
   GALERIA_MAX_CHAMADAS_PAGO, GALERIA_MAX_CHAMADAS_CAP_PAGO, GALERIA_MAX_PASTAS_PAGO, ENVIO_MAX_CHAMADAS_PAGO,
   AUTOR_PADRAO, CREDITOS_PADRAO, GALERIA_CREDITOS_MAX_LINHAS, GALERIA_CREDITOS_NOME_MAX,
   GALERIA_CREDITOS_EMAIL_MAX, EMAIL_RE, GALERIA_MAX_CAPITULOS, PAINEL_PASTAS_MAX, PAINEL_PASTAS_MAX_PAGO,
@@ -196,6 +196,87 @@ export function normalizaCreditos(v) {
     if (vistos.size >= GALERIA_CREDITOS_MAX_LINHAS) break;
   }
   return [...vistos.values()].join('\n');
+}
+
+// Ajuste de relógio por pasta de autor (#440): `pasta = +HH:MM` ou `-HH:MM`.
+// Teto de 72 h: um relógio de câmera errado por dias é erro de data, não de
+// minutos, e fica de fora (a linha é ignorada).
+const AJUSTE_LIMITE_MIN = 72 * 60;
+const AJUSTE_RE = /^([+-]?)(\d{1,2}):([0-5]\d)$/;
+
+/**
+ * `+HH:MM` / `-HH:MM` → minutos com sinal; null se não for um ajuste válido.
+ * @param {string} resto o que vem depois do "="
+ * @returns {number | null}
+ */
+function minutosDoAjuste(resto) {
+  const m = resto.trim().match(AJUSTE_RE);
+  if (!m) return null;
+  const total = Number(m[2]) * 60 + Number(m[3]);
+  if (total > AJUSTE_LIMITE_MIN) return null;
+  return m[1] === '-' ? -total : total;
+}
+
+/**
+ * O campo "Ajuste de horário por pasta" como o projeto grava: só linhas
+ * `pasta = ±HH:MM` válidas, sem chave repetida (vale a primeira), no máximo
+ * GALERIA_CREDITOS_MAX_LINHAS, já no formato canônico (sinal sempre). Vazio =
+ * sem ajuste nenhum.
+ * @param {unknown} v
+ * @returns {string}
+ */
+export function normalizaAjusteHorario(v) {
+  if (typeof v !== 'string') return '';
+  /** @type {Map<string, string>} */
+  const vistos = new Map();
+  for (const linha of v.split(/\r?\n/)) {
+    const i = linha.indexOf('=');
+    if (i < 1) continue;
+    const pasta = linha.slice(0, i).replace(CONTROLE_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, GALERIA_CREDITOS_NOME_MAX);
+    const min = minutosDoAjuste(linha.slice(i + 1));
+    const k = chavePasta(pasta);
+    if (!k || min === null || vistos.has(k)) continue;
+    const abs = Math.abs(min);
+    const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+    const mm = String(abs % 60).padStart(2, '0');
+    vistos.set(k, `${pasta} = ${min < 0 ? '-' : '+'}${hh}:${mm}`);
+    if (vistos.size >= GALERIA_CREDITOS_MAX_LINHAS) break;
+  }
+  return [...vistos.values()].join('\n');
+}
+
+/**
+ * chave da pasta → minutos de ajuste (sinal incluso), a partir do campo já
+ * saneado por normalizaAjusteHorario. Pasta sem linha não entra no mapa.
+ * @param {unknown} v
+ * @returns {Map<string, number>}
+ */
+export function parseAjusteHorario(v) {
+  /** @type {Map<string, number>} */
+  const mapa = new Map();
+  const texto = normalizaAjusteHorario(v);
+  if (!texto) return mapa;
+  for (const linha of texto.split('\n')) {
+    const i = linha.indexOf(' = ');
+    const min = minutosDoAjuste(linha.slice(i + 3));
+    if (min !== null) mapa.set(chavePasta(linha.slice(0, i)), min);
+  }
+  return mapa;
+}
+
+/**
+ * Soma minutos a uma hora de captura (AAAAMMDDHHMMSS, a hora de parede da
+ * câmera, sem fuso): a mesma escala de horaDaFoto, com o relógio corrigido.
+ * @param {number} hora
+ * @param {number} minutos
+ * @returns {number}
+ */
+export function somaMinutosNaHora(hora, minutos) {
+  const s = String(hora).padStart(14, '0');
+  const ms = Date.UTC(Number(s.slice(0, 4)), Number(s.slice(4, 6)) - 1, Number(s.slice(6, 8)), Number(s.slice(8, 10)), Number(s.slice(10, 12)), Number(s.slice(12, 14))) + minutos * 60000;
+  const d = new Date(ms);
+  const p = (/** @type {number} */ n, /** @type {number} */ w = 2) => String(n).padStart(w, '0');
+  return Number(`${p(d.getUTCFullYear(), 4)}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}`);
 }
 
 /**
@@ -480,10 +561,10 @@ export function descreveRenovacao(event) {
   return `a lista se renova sozinha a cada ${rotulo}`;
 }
 
-/** @param {{ galeriaAtualizacaoAuto?: unknown, galeriaPeriodo?: unknown, slug?: string, galeriaCreditos?: string, galeriaCapitulos?: boolean, galeriaOrdem?: string }} event @param {number} maxChamadas */
+/** @param {{ galeriaAtualizacaoAuto?: unknown, galeriaPeriodo?: unknown, slug?: string, galeriaCreditos?: string, galeriaAjusteHorario?: string, galeriaCapitulos?: boolean, galeriaOrdem?: string }} event @param {number} maxChamadas */
 export function opcoesBasicasDaLista(event, maxChamadas) {
   // A ordem das subpastas só vale aqui no modo de página única; por capítulos ela ordena os capítulos (comOrdemDoDono).
-  return { creditos: event.galeriaCreditos || '', ordem: event.galeriaCapitulos ? '' : String(event.galeriaOrdem || ''), maxChamadas, snapshot: true, slug: String(event.slug || ''), ...politicaDaGaleria(event) };
+  return { creditos: event.galeriaCreditos || '', ajuste: event.galeriaAjusteHorario || '', ordem: event.galeriaCapitulos ? '' : String(event.galeriaOrdem || ''), maxChamadas, snapshot: true, slug: String(event.slug || ''), ...politicaDaGaleria(event) };
 }
 
 /**
@@ -500,7 +581,7 @@ export function opcoesBasicasDaLista(event, maxChamadas) {
  * grava sempre).
  * @param {{ GOOGLE_DRIVE_API_KEY?: string, CONSENT_DB?: D1Database }} env
  * @param {{ id: string, resourceKey: string }} pasta
- * @param {{ atualizar?: boolean, ordem?: string, maxChamadas?: number, creditos?: string, auto?: boolean, periodo?: number, snapshot?: boolean, slug?: string, ctx?: { waitUntil?: (p: Promise<any>) => void }, aoMudar?: (env: any, anterior: ListagemDrive, nova: ListagemDrive) => Promise<void> }} [opts] `aoMudar`: chamado quando a lista relida difere da foto durável anterior (detecção de fotos sumidas, sumiram.js); `maxChamadas`:
+ * @param {{ atualizar?: boolean, ordem?: string, maxChamadas?: number, creditos?: string, ajuste?: string, auto?: boolean, periodo?: number, snapshot?: boolean, slug?: string, ctx?: { waitUntil?: (p: Promise<any>) => void }, aoMudar?: (env: any, anterior: ListagemDrive, nova: ListagemDrive) => Promise<void> }} [opts] `aoMudar`: chamado quando a lista relida difere da foto durável anterior (detecção de fotos sumidas, sumiram.js); `maxChamadas`:
  *   teto de páginas da API nesta pasta (a do Instagram usa um menor, para as
  *   duas listas frias caberem nas 50 subrequisições da invocação); `creditos`:
  *   o campo "Créditos por pasta" do projeto (vazio = padrão)
@@ -549,7 +630,7 @@ export function comOrdemDasSecoes(dados, ordem) {
 const copiasOrdenadas = new WeakMap();
 
 /** @param {any} env @param {any} pasta @param {any} [opts] @returns {Promise<ListagemDrive>} */
-async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxChamadas = GALERIA_MAX_CHAMADAS, creditos = '', auto = true, periodo = GALERIA_LISTA_TTL_S, snapshot = false, slug = '', aoMudar, ctx } = {}) {
+async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxChamadas = GALERIA_MAX_CHAMADAS, creditos = '', ajuste = '', auto = true, periodo = GALERIA_LISTA_TTL_S, snapshot = false, slug = '', aoMudar, ctx } = {}) {
   const chave = (env.GOOGLE_DRIVE_API_KEY || '').trim();
   if (!chave) {
     throw new DriveError('chave-ausente', 'Falta a chave da Drive API (GOOGLE_DRIVE_API_KEY).');
@@ -557,7 +638,9 @@ async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxCh
   if (!ID_RE.test(pasta.id)) throw new DriveError('pasta-inacessivel', 'O link do Drive deste projeto não aponta para uma pasta.');
 
   const efetivos = creditosEfetivos(creditos);
-  const h = hashCreditos(efetivos);
+  // Com ajuste de relógio, o ajuste entra na chave: mudar o campo refaz a lista.
+  const ajusteN = normalizaAjusteHorario(ajuste);
+  const h = hashCreditos(efetivos + (ajusteN ? `\n@${ajusteN}` : ''));
   const kMem = chaveMemoria(pasta.id, maxChamadas, h);
   const kCache = chaveCache(pasta.id, maxChamadas, h);
   const congelada = snapshot && !auto;
@@ -606,7 +689,7 @@ async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxCh
 
   /** @param {boolean} forcar */
   const refaz = async forcar => {
-    const dados = await percorre(chave, pasta, maxChamadas, parseCreditos(efetivos), maxChamadas > GALERIA_MAX_CHAMADAS ? GALERIA_MAX_PASTAS_PAGO : GALERIA_MAX_PASTAS);
+    const dados = await percorre(chave, pasta, maxChamadas, parseCreditos(efetivos), maxChamadas > GALERIA_MAX_CHAMADAS ? GALERIA_MAX_PASTAS_PAGO : GALERIA_MAX_PASTAS, parseAjusteHorario(ajusteN));
     memoria.set(kMem, { em: Date.now(), dados });
     if (snapshot) await gravaSnapshot(env, pasta.id, ctxSnap, dados, {
       forcar: forcar || congelada, slug, antes: hashLido,
@@ -736,6 +819,7 @@ export async function medeCapas(env, urls, idDe, conhecidas) {
  * @param {number} maxChamadas
  * @param {Map<string, string>} creditos chave de pasta → autor (parseCreditos)
  * @param {number} [maxPastas]
+ * @param {Map<string, number>} [ajustes] chave de pasta de autor → minutos de ajuste de relógio (#440)
  * @returns {Promise<ListagemDrive>}
  *
  * Atalho de PASTA (v3.6) é transparente: o conteúdo da pasta de destino entra
@@ -748,7 +832,7 @@ export async function medeCapas(env, urls, idDe, conhecidas) {
  * atalho). Atalho de ARQUIVO não entra: a listagem não traz as medidas do
  * destino.
  */
-export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = GALERIA_MAX_PASTAS) {
+export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = GALERIA_MAX_PASTAS, ajustes = new Map()) {
   /** @type {string[]} */
   const aut = [creditos.get(CHAVE_AUTOR_PADRAO) || AUTOR_PADRAO];
   /** @param {string} nome */
@@ -778,7 +862,7 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
     assinaturas++;
     return indiceAutor(nome);
   };
-  /** @type {{ id: string, rk: string, caminho: string[], autor: number, atalho?: boolean, origem?: string, envio?: boolean }[]} */
+  /** @type {{ id: string, rk: string, caminho: string[], autor: number, atalho?: boolean, origem?: string, envio?: boolean, ajuste?: number }[]} */
   const fila = [{ id: raiz.id, rk: raiz.resourceKey, caminho: [], autor: 0 }];
   const vistas = new Set([raiz.id]);
   let semAcesso = 0;
@@ -804,7 +888,7 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
 
   percurso:
   while (fila.length) {
-    const atual = /** @type {{ id: string, rk: string, caminho: string[], autor: number, atalho?: boolean, origem?: string, envio?: boolean }} */ (fila.shift());
+    const atual = /** @type {{ id: string, rk: string, caminho: string[], autor: number, atalho?: boolean, origem?: string, envio?: boolean, ajuste?: number }} */ (fila.shift());
     const caminho = atual.caminho.join(' / ');
     let secao = secoes.get(caminho);
     if (!secao) {
@@ -837,7 +921,7 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
             pastas++;
             vistas.add(alvo);
             const rkAlvo = typeof sd.targetResourceKey === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(sd.targetResourceKey) ? sd.targetResourceKey : '';
-            fila.push({ id: alvo, rk: rkAlvo, caminho: atual.caminho, autor: atual.autor, atalho: true, origem: atual.origem || alvo, envio: atual.envio });
+            fila.push({ id: alvo, rk: rkAlvo, caminho: atual.caminho, autor: atual.autor, atalho: true, origem: atual.origem || alvo, envio: atual.envio, ajuste: atual.ajuste });
           } else {
             truncada = true;
           }
@@ -854,7 +938,7 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
             // profundidade); as fotos dela levam o autor.
             if (pastas < maxPastas) {
               pastas++;
-              fila.push({ id: f.id, rk: rkPasta, caminho: atual.caminho, autor: indiceAutor(autorDaPasta), envio: chaveDaPasta.startsWith('!') });
+              fila.push({ id: f.id, rk: rkPasta, caminho: atual.caminho, autor: indiceAutor(autorDaPasta), envio: chaveDaPasta.startsWith('!'), ajuste: ajustes.get(chaveDaPasta) || 0 });
             } else {
               truncada = true;
             }
@@ -864,10 +948,10 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
             // seguem as pastas do álbum (o ano, a banda), não as de onde as
             // fotos moram.
             pastas++;
-            fila.push({ id: f.id, rk: rkPasta, caminho: atual.caminho, autor: atual.autor, atalho: true, origem: atual.origem, envio: atual.envio });
+            fila.push({ id: f.id, rk: rkPasta, caminho: atual.caminho, autor: atual.autor, atalho: true, origem: atual.origem, envio: atual.envio, ajuste: atual.ajuste });
           } else if (atual.caminho.length < GALERIA_MAX_PROFUNDIDADE && pastas < maxPastas) {
             pastas++;
-            fila.push({ id: f.id, rk: rkPasta, caminho: [...atual.caminho, String(f.name || 'Sem nome').slice(0, 120)], autor: atual.autor, envio: atual.envio });
+            fila.push({ id: f.id, rk: rkPasta, caminho: [...atual.caminho, String(f.name || 'Sem nome').slice(0, 120)], autor: atual.autor, envio: atual.envio, ajuste: atual.ajuste });
           } else {
             truncada = true;
           }
@@ -879,7 +963,7 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
         const ehVid = !ehImg && mime.startsWith('video/');
         if (ehImg || ehVid) {
           const autor = autorDoArquivo(f, atual);
-          const item = ehVid ? videoCompacto(f, autor) : fotoCompacta(f, autor);
+          const item = ehVid ? videoCompacto(f, autor) : fotoCompacta(f, autor, atual.ajuste || 0);
           if (atual.atalho) {
             const hora = ehVid ? 0 : Number(item[6]) || 0;
             const k = `${atual.origem || ''}\u0000${autor}\u0000${caminho}\u0000${String(f.name || '').toLowerCase()}\u0000${hora || f.id}`;
@@ -1075,9 +1159,10 @@ export function ordenaSecao(fotos) {
 /**
  * @param {any} f arquivo como a API devolve
  * @param {number} autor índice do autor em `aut`
+ * @param {number} [ajuste] minutos de ajuste de relógio da pasta de autor (#440); só a ORDEM muda
  * @returns {FotoDrive}
  */
-function fotoCompacta(f, autor) {
+function fotoCompacta(f, autor, ajuste = 0) {
   const meta = f.imageMediaMetadata && typeof f.imageMediaMetadata === 'object' ? f.imageMediaMetadata : {};
   let w = Number.isInteger(meta.width) && meta.width > 0 ? meta.width : 0;
   let h = Number.isInteger(meta.height) && meta.height > 0 ? meta.height : 0;
@@ -1088,7 +1173,8 @@ function fotoCompacta(f, autor) {
   const bytes = Number.parseInt(String(f.size || '0'), 10);
   /** @type {FotoDrive} */
   const foto = [f.id, w, h, String(f.name || '').slice(0, NOME_MAX), Number.isFinite(bytes) && bytes > 0 ? bytes : 0];
-  const hora = horaDaFoto(meta.time);
+  const horaCrua = horaDaFoto(meta.time);
+  const hora = horaCrua && ajuste ? somaMinutosNaHora(horaCrua, ajuste) : horaCrua;
   const criada = criadaEmMin(f.createdTime);
   if (autor || hora || criada) { foto[5] = autor; if (hora) foto[6] = hora; }
   if (criada) { foto[6] = foto[6] || 0; foto[7] = null; foto[8] = criada; }
@@ -1263,6 +1349,23 @@ export function normalizaOcultas(v) {
   for (const id of v) {
     if (typeof id === 'string' && ID_RE.test(id)) out.add(id);
     if (out.size >= GALERIA_MAX_OCULTAS) break;
+  }
+  return [...out];
+}
+
+/**
+ * A faixa de fotos da página do projeto (`event.faixaFotos`, #249): ids do Drive
+ * na ORDEM em que o dono marcou, sem repetição, no máximo FAIXA_MAX_FOTOS.
+ * Qualquer outra forma vira lista vazia.
+ * @param {unknown} v
+ * @returns {string[]}
+ */
+export function normalizaFaixa(v) {
+  if (!Array.isArray(v)) return [];
+  const out = new Set();
+  for (const id of v) {
+    if (typeof id === 'string' && ID_RE.test(id)) out.add(id);
+    if (out.size >= FAIXA_MAX_FOTOS) break;
   }
   return [...out];
 }

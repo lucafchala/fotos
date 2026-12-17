@@ -14,7 +14,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { comLancamentos, albumSurpresa, albumLancado } from '../src/utils.js';
 import { normalizaLancamento, normalizeEventFields, sanitizeRestoredEvent } from '../src/index.js';
 import { emBreveHTML, dataDoLancamento, SCRIPT_CONTAGEM } from '../src/ui/em-breve.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { LANCAMENTO_MAX_DIAS } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 

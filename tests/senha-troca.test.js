@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { handleChangePassword } from '../src/index.js';
 import { hashPassword, verifyPassword, sessionCookie } from '../src/utils.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SITE = 'https://fotos.lucafchala.com';

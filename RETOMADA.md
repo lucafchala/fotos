@@ -102,6 +102,7 @@ src/
     legal-docs.js  ← GERADO. Não edite. Veja abaixo.
     fonts.js       ← GERADO de fonts/*.woff2 (npm run build:fonts). Não edite.
     vendor.js      ← GERADO de vendor/ (npm run build:vendor). Não edite.
+    min.js         ← GERADO por `npm run build:min`: galeria.js, galeria-extra.js e dashboard.js minificados. Não edite.
     icons.js       ← GERADO de icon-svg.js (npm run build:icons): os PNG do apple-touch-icon e do manifest. Não edite.
 docs/legal/     ← os documentos de conformidade, em markdown. A FONTE da verdade.
 fonts/          ← o Inter servido em /fonts/ (desde #131, sem Google Fonts) + licença OFL
@@ -110,6 +111,9 @@ scripts/build-legal-docs.mjs  ← markdown → legal-docs.js
 scripts/build-fonts.mjs       ← WOFF2 → fonts.js
 scripts/build-vendor.mjs      ← vendor/ → vendor.js, com o hash do conteúdo no nome publicado
 scripts/build-icons.mjs       ← icon-svg.js → icons.js (PNG 180/192/512/512 maskable, via sharp)
+scripts/build-min.mjs         ← esbuild: galeria, galeria-extra e painel → `src/content/min.js` (GERADO, não edite; `npm run build:min`, §5.31)
+scripts/mede-velocidade.mjs   ← mede as idas ao KV e o tempo do painel contra o Worker local
+scripts/mede-visualizador.mjs ← mede o visualizador no Chromium (`MEDE_CENARIOS`, `MEDE_PEDIDOS`)
 scripts/smoke.sh              ← smoke do deploy (e `npm run smoke:local`)
 scripts/fonte-do-preload.mjs  ← acha a fonte pré-carregada no HTML; o smoke e a suíte usam o mesmo
 scripts/deploy-duplicado.mjs  ← um push publica uma vez só: o deploy.yml pula o push repetido (#186)
@@ -526,7 +530,7 @@ O que já mordeu, ou morderia:
   também no Android e no desktop, e só o iOS tem o "Salvar imagem" que põe a
   foto no Fotos (o download comum cai no app Arquivos). No iOS (Safari e
   Chrome, ambos WebKit) a folha tem **"Salvar no Fotos"** (Web Share com
-  `File` exato; lotes de 20 fotos / 80 MB) e **"Baixar arquivo"**. Android e
+  `File` exato; lotes de 10 fotos / 80 MB, "lote N de M") e **"Baixar arquivo"**. Android e
   desktop: download comum, sem Web Share. Se `canShare` recusar, o iOS cai
   para o download comum. O `navigator.share()` do iOS exige toque recente:
   tenta na hora, e se vier `NotAllowedError` pede UM toque no botão (o arquivo
@@ -712,7 +716,7 @@ verdade contra uma API falsa e confere que os segredos e os bindings da prévia
 vão na publicação. Foi assim, em 12/10/2026, que "o script não funciona" virou
 "o build não rodou o script".
 
-### 5.17-a. R2: a miniatura expira, o original não
+### 5.17-a. R2: a miniatura expira, o original tem 30 dias
 
 As miniaturas (`w/<id>/<largura>.webp|jpg`) se refazem com uma ida ao Google,
 então têm validade de 30 dias (`R2_PREVIA_VALIDADE_MS`, `src/foto-rota.js`). O
@@ -721,11 +725,23 @@ foto vista; por isso o uso renova **pela idade**: ao servir uma miniatura com
 mais de 15 dias, `respondeFoto` a regrava (o `uploaded` volta a zero), e a
 varredura diária do cron (`varrePreviasVelhas`, no `scheduled`) apaga o que
 passou de 30. Quem ninguém pede some; quem alguém pede de novo volta do
-Google. Até 30 mil objetos por execução; sobrando, o cursor fica em
-`r2:varredura` no KV. **Os originais (`o/<id>`) não entram de propósito**: são o
-seguro contra a cota do Drive (`src/precopia.js`), e apagá-los desfaria a
-pré-cópia de um álbum que vai a público. Os vídeos tocados na galeria também
-ficam em `o/`, então seguem no bucket até o teto (`R2_LIMITE_GB`).
+Google.
+
+**Os originais (`o/<id>`, o "Baixar" e o vídeo) são sob demanda (sem
+pré-cópia desde 17/12/2026)**: o primeiro download grava no R2 (`copiaOriginalParaR2`,
+em `ctx.waitUntil`) e os seguintes saem de lá. Ficam **30 dias a partir da
+gravação** (`R2_ORIGINAL_VALIDADE_MS`) e **não renovam**. Depois disso
+`originalVencido` os trata como ausentes (não servem; o próximo download vai ao
+Drive e regrava). A regra de ciclo de vida do bucket faz a faxina de verdade; a
+varredura diária (`varreR2`) é a garantia no código. Comando para o dono rodar
+uma vez (o Worker não aplica lifecycle):
+
+```
+npx wrangler r2 bucket lifecycle add fotos-album originais-30d o/ --expire-days 30
+```
+
+Não há mais pré-cópia de álbum (`src/precopia.js` saiu). Os vídeos tocados na
+galeria ficam em `o/` e seguem a mesma regra.
 
 ### 5.17-b. Backup: o JSON do painel tem teto; o registro inteiro sai pelo `wrangler d1 export`
 
@@ -830,10 +846,11 @@ fluxo "chega ao dono por e-mail" em vez de erro.
 
 **Download sob carga:** o Google recusa arquivos muito baixados. O Worker tenta
 de novo uma vez e, se continuar, responde 503 "ocupado" com `Retry-After` de
-20 a 60 s (com jitter). No navegador o botão vira "Na fila… tentando de novo em
-N s" e tenta sozinho, com espera crescente, por até ~5 min; "Cancelar" encerra;
-só uma tentativa por vez por aba. Atenção: a fila para se a pessoa fecha a
-janela (não há fila em segundo plano). Sem fila e sem Worker: o botão "Baixar o
+20 a 60 s (com jitter). No navegador: UMA espera (o `Retry-After`, teto 120 s)
+com a contagem "Tentando de novo em m:ss…" e "Cancelar", e UMA tentativa a mais.
+Se ainda estiver ocupado, a folha mostra "O Google está com muitos downloads
+agora." com o botão "Tentar de novo" (toque manual; lote e ZIP seguem a mesma
+regra). Só uma tentativa por vez por aba; fechar a janela cancela a espera. Sem fila e sem Worker: o botão "Baixar o
 evento inteiro (Google Drive)" (por capítulo) abre a pasta no Drive, que
 gera o .zip por conta própria; nenhum link por e-mail.
 
@@ -1202,6 +1219,31 @@ acesso é barreira: quem não foi aprovado não vê foto nenhuma.
 - **`<style>` sem nonce** nas páginas novas (`src/ui/acesso.js`): o
   `style-src` tem `'unsafe-inline'`, e um nonce ali o desligaria.
 
+### 5.30. Controle de acesso por projeto e validade da galeria (#136, #441)
+
+Código em `src/controle.js`, `src/ui/entrada.js` e, em `src/index.js`, a seção "Controle de acesso por projeto". No painel: aba Acesso → "Controle de acesso" e "Validade da galeria".
+
+- **Uma porta só: `portaoDoProjeto()`** (`ok` | `vencida` | `entrada`). Página do projeto, galeria (e tudo que passa por `podeVerGaleria`), fotos `/f/`, `/api/drive-link`, `/api/drive-code`, as duas buscas e a faixa "Disponível até" passam por ela. Rota nova que mostra ou entrega foto passa por ela, nunca por um `if` próprio. Dono e editora sempre passam; o indexador da busca entra pelo token dele.
+- **Métodos** (qualquer combinação; entrar por um basta): senha (`controleSenha`, hash PBKDF2 igual ao da prévia), código por e-mail (`controleEmail` + lista no D1 `controle_email`, migração 0009) e aprovação (`controleAprovacao`: o fluxo do Entre Nós, mesmas tabelas `acesso_*`, `aprovacaoLigada()` em vez de `exigeAprovacao()` onde só o pedido importa). Nenhum ligado = o `accessType` legado, intacto. `accessType: 'aprovacao'` (Entre Nós) **ignora** o controle (`controleLigado` dá false).
+- **Campos novos têm de estar em `DEFAULT_EVENT`** (`withEventDefaults` só carrega as chaves dele: sem isso, um PUT parcial apaga o campo). `controleSenha`, `controleGeracao` e `controleGeracaoEmail` ficam fora de propósito: só o servidor mexe, e o `...existing` do PUT os preserva.
+- **Cookie `ctrl_<slug>`** = `<s|e>.<token>`, preso a slug + id do projeto, à geração e (senha) ao hash atual. Trocar a senha, lista que encolhe (sobe `controleGeracaoEmail`), desligar o e-mail e "Encerrar as entradas" (`controleGeracao`) derrubam. A aprovação usa o `acesso_<slug>`, com `controleDias` de validade (Entre Nós: 365 dias, como antes).
+- **O código por e-mail não revela a lista**: a resposta de `/api/entrada/codigo` é igual para quem está e para quem não está (token HMAC sem o código); a consulta ao D1 e o envio rodam em `waitUntil`; limites por IP, por endereço (hash) e o teto do dia (só olhado, `peekRateLimit`) valem para todos. O D1 fora = 503, nunca aberto. 5 tentativas por código; vencido = 410 qualquer que seja o código.
+- **Senha: só a errada gasta o limite** (10/h por IP, 200/dia por projeto), pelo mesmo motivo do §5.12: o público de um evento é um IP só.
+- **Validade** (`disponivelAte`, ISO UTC; o painel grava o horário de São Paulo como -03:00): vencida = 410 "Esta galeria ficou disponível até DD/MM. Fale com o fotógrafo.", no-store, noindex; fotos/downloads/APIs 404; some do sitemap. Nada é apagado. Nos últimos 14 dias a faixa é injetada no HTML pronto (`comFaixaDeValidade`), sem mexer em `galeria.js`.
+- **A lista de e-mails não entra no backup** do painel (D1, como a lista de formandos). Restaurar um backup deixa o método ligado e a lista vazia até o dono recadastrar.
+- **O dono configura:** só a migração `0009_controle_email.sql` (o deploy aplica) e, para o código por e-mail, `RESEND_API_KEY` e `SIGNING_SECRET` (já usados pelo portão do Drive; sem eles o método responde 503 e a tela avisa).
+
+### 5.31. Build minificado, worktrees de agente e campo novo do projeto (6.8.0)
+
+- **`npm run build:min` depois de mexer em `src/ui/galeria.js`, `src/ui/galeria-extra.js` ou `src/ui/dashboard.js`.** O que o navegador recebe é o minificado de `src/content/min.js` (nome com o hash do texto legível: `/galeria.<hash>.js`, `/galeria-extra.<hash>.js`, `/painel.<hash>.js`). Se o build atrasar, `scriptAsset()` cai no texto inteiro e funciona, só mais pesado; `tests/script-min.test.js` reprova o atraso, então rode o build antes de commitar. O `[build]` do `wrangler.toml` o roda no deploy, no `dev` e no `versions upload`. Teste que lê o script da galeria ou do painel lê o texto legível (`GALERIA_JS.texto`, `tests/helpers/painel-inline.js`), nunca o HTML.
+- **Os downloads moram em outro arquivo.** Folha de baixar, ZIP, lotes e fila saem de `galeria.js` para `galeria-extra.js`, buscado em tempo ocioso ou no primeiro toque em baixar (ponte `window.__galeriaX`). Mexeu em download? É lá, e o harness de `verifica:galeria` espera a rota nova.
+- **Campo novo do projeto vai em `DEFAULT_EVENT` (§5.30).** Vale para `faixaFotos`, `galeriaAjusteHorario`, `buscaLeituras`, `lancarContagem` e qualquer outro: sem ele um PUT parcial apaga o campo. Sanitize no PUT e limite no restore do backup, também.
+- **Worktree de agente parte da `main`, não do seu branch.** `git worktree add` sem a base explícita herda a `main`; o trabalho dos outros branches não está lá até o merge. Confira `git log --oneline origin/main..HEAD` antes de achar que um commit sumiu, e passe a base ao criar.
+- **R2 sob demanda (§5.17-a):** não há pré-cópia nem aquecimento do cron; só o indexador pede miniaturas (`AQUECE_LARGURAS`, §5.23). O dono roda o lifecycle de 30 dias uma vez.
+- **Download de muitas fotos:** a decisão de modo (ZIP, lotes, fila) é pura, em `src/ui/baixar-modo.js`; a folha confirma acima de 10 fotos. O ZIP é "store" montado no navegador (`src/ui/zip-store.js`), só em ponteiro fino fora do iOS, com limite de 200 arquivos e 3 GB (disco) ou 600 MB (memória).
+- **Busca pelo rosto em etapas:** a 1ª selfie paga sozinha; as outras só se `ROSTO_ETAPAS_MINIMO` não for atingido (`precisaOutraEtapa`). Mexer nas fichas por etapa muda o custo; `tests/rosto-etapas.test.js` prende.
+- **Verificadores por slug:** `verifica:celular` aceita `--slug=` ou `VERIFICA_SLUG` (padrão `entrenos2026`).
+
 ## 6. Como fazer uma mudança
 
 1. Branch a partir de `main`, um assunto por branch — nomes, ciclo de vida e a
@@ -1296,9 +1338,9 @@ revertido.
 ## 8. O que fica pendente
 
 **Depois da v3.0.0 (30/10/2026)** — cada item é uma issue:
-- uso: ZIP no computador (#248), faixa de fotos na página do projeto (#249),
-  selo de fotos novas (#250), QR code no painel (#251), duplicar evento
-  (#140), painel no celular (#220);
+- uso: selo de fotos novas (#250), QR code no painel (#251), duplicar evento
+  (#140); (o ZIP #248, a faixa #249 e o painel no celular #220 entraram na
+  6.8.0);
 - desempenho: script da galeria como arquivo com cache (#252), primeira
   fileira no servidor (#253), proporção real das capas (#254), medição de
   desempenho com p75 no painel (#134, trabalho começado no branch local

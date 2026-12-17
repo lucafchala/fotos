@@ -6,7 +6,7 @@
 
 import { it, expect, beforeEach, afterEach, vi } from 'vitest';
 
-vi.mock('../src/config.js', async orig => ({ ...(await orig()), GALERIA_VIDEO_BUCKET: { capacity: 2, perHour: 1 } }));
+vi.mock('../src/config.js', async orig => ({ ...(await orig()), GALERIA_BAIXAR_BUCKET: { capacity: 2, perHour: 1 } }));
 
 const { default: worker } = await import('../src/index.js');
 const { limpaCacheDrive } = await import('../src/drive.js');

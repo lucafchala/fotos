@@ -8,7 +8,8 @@
 //  4. a aba está na nav, com a sua <section>, e os botões abrem as janelas.
 
 import { describe, it, expect } from 'vitest';
-import { atalhosHTML, dashboardHTML } from '../src/ui/dashboard.js';
+import { atalhosHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
 
 const [DOMINIO, { slug: ALBUM }] = Object.entries(DOMINIOS_DE_ALBUM)[0];
@@ -71,15 +72,29 @@ describe('atalhosHTML', () => {
 describe('a aba no painel', () => {
   const html = dashboardHTML(EVENTOS, [], 'NONCE');
 
-  it('está na nav, antes de Ajustes, com a sua <section> e o conteúdo', () => {
-    expect(html).toMatch(/data-tab="atalhos">[\s\S]*?Atalhos<\/span><\/button>\s*<button class="tab" data-onclick="switchTab" data-tab="settings"/);
-    expect(html).toContain('<section id="tab-atalhos" class="panel"');
-    expect(html).toContain(`${BASE}/#enviar`);
+  it('os links do álbum estão na aba Entre Nós (antes de Ajustes) e os do site em Ajustes → Links', () => {
+    expect(html).toMatch(/data-tab="entrenos"[^>]*>[\s\S]*?Entre Nós<\/span><\/button>\s*<button class="tab" data-onclick="switchTab" data-tab="settings"/);
+    expect(html).not.toContain('data-tab="atalhos"');
+    expect(html).not.toContain('id="tab-atalhos"');
+    const entre = html.slice(html.indexOf('<section id="tab-entrenos"'), html.indexOf('<section id="tab-settings"'));
+    expect(entre).toContain(`${BASE}/#enviar`);
+    expect(entre).not.toContain('/privacidade');
+    const ajustes = html.slice(html.indexOf('<section id="tab-settings"'));
+    expect(ajustes).toContain('id="grupo-links"');
+    expect(ajustes).toContain('href="/privacidade"');
+    expect(ajustes).not.toContain(`${BASE}/#enviar`);
+  });
+
+  it('a aba Entre Nós só aparece com um projeto com texto de abertura', () => {
+    expect(dashboardHTML([{ ...EVENTOS[0], galeriaAbertura: 'Oi, turma.' }], [], 'N')).toMatch(/id="tab-btn-entrenos" data-onclick="switchTab" data-tab="entrenos">/);
+    expect(dashboardHTML([{ ...EVENTOS[0], galeriaAbertura: '' }], [], 'N')).toMatch(/id="tab-btn-entrenos" data-onclick="switchTab" data-tab="entrenos" hidden>/);
   });
 
   it('os botões da aba abrem as janelas do menu "⋯"', () => {
-    expect(html).toContain("getElementById('tab-atalhos').addEventListener('click'");
-    expect(html).toContain("if (b.dataset.atalho === 'pastas') abrePastas(b.dataset.id, b);");
-    expect(html).toContain("else if (b.dataset.atalho === 'qr') abreQr(b.dataset.id, b);");
+    expect(html).toContain("const b = ev.target.closest('[data-atalho]');");
+    expect(html).toContain("if (acao === 'pastas') abrePastas(id, b);");
+    expect(html).toContain("else if (acao === 'qr') abreQr(id, b);");
+    // E os do Entre Nós abrem a edição já na aba certa.
+    for (const acao of ['editar', 'apagadas', 'saidas']) expect(html).toContain(`acao === '${acao}'`);
   });
 });

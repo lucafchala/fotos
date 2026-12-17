@@ -20,6 +20,7 @@ import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { nomeAmigavel } from '../src/nomes.js';
 import { VENDOR } from '../src/content/vendor.js';
@@ -280,6 +281,8 @@ async function abre(o = {}) {
     erros: /** @type {string[]} */ ([]),
     csp: /** @type {string[]} */ ([]),
     ocultar: /** @type {{ foto: string, oculta: boolean }[]} */ ([]),
+    // "Na faixa" (#249): a lista guardada no servidor de mentira.
+    faixa: /** @type {string[]} */ ([]),
     // Quantas vezes o script do Turnstile foi pedido, e os corpos enviados a
     // /api/galeria/remocao ("Pedir remoção").
     turnstile: 0,
@@ -327,6 +330,12 @@ async function abre(o = {}) {
     if (u.pathname === '/galeria/formatura' || u.pathname === '/galeria/formatura/cerimonia') {
       return route.fulfill({ status: 200, headers: adminHtmlSecurityHeaders(NONCE, o.driveFrame ? { driveFrame: true } : undefined), body: o.pagina || PAGINA });
     }
+    if (u.pathname === '/api/galeria/faixa' && r.method() === 'POST') {
+      const corpo = JSON.parse(r.postData() || '{}');
+      estado.faixa = estado.faixa.filter(f => f !== corpo.foto);
+      if (corpo.on !== false) estado.faixa.push(corpo.foto);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ faixa: estado.faixa }) });
+    }
     if (u.pathname === '/api/galeria/ocultar' && r.method() === 'POST') {
       const corpo = JSON.parse(r.postData() || '{}');
       estado.ocultar.push({ foto: corpo.foto, oculta: corpo.oculta });
@@ -337,6 +346,7 @@ async function abre(o = {}) {
     // `semScript`: a página como ela é ANTES de o script chegar (rede lenta).
     if (u.pathname === GALERIA_JS.path && o.semScript) return route.abort();
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
+    if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
     const v = VENDOR.find(x => x.path === u.pathname);
     if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
     // O vídeo tocado no site (v4.4.0): um WebM de verdade, com Range como o
@@ -1217,8 +1227,8 @@ await cenario('Limite por IP no download (429)', async () => {
   await salvar.tap();
   await espera(page, 1500);
   const msg = (await page.locator('#g-folha-msg').textContent()) || '';
-  registra(/Você está na fila/.test(msg), 'Limite: "Salvar no Fotos" entra na fila e explica na folha', msg);
-  registra(/Na fila… tentando de novo em \d+ s/.test((await salvar.textContent()) || ''), 'Limite: o botão mostra a contagem "Na fila… tentando de novo em N s"', await salvar.textContent());
+  registra(/muitos downloads agora. Tentando de novo em 0:30/.test(msg), 'Limite: "Salvar no Fotos" entra na fila e explica na folha', msg);
+  registra(/Tentando de novo em \d+:\d\d…/.test((await salvar.textContent()) || ''), 'Limite: o botão mostra a contagem "Tentando de novo em m:ss…"', await salvar.textContent());
   registra(await page.locator('[data-acao="cancela-fila"]').count() === 1, 'Limite: aparece o botão Cancelar (um só)', '');
   /** @type {string[]} */
   const baixados = [];
@@ -1250,8 +1260,8 @@ await cenario('Fila de download libera sozinha', async () => {
   await page.waitForSelector('#g-folha:not([hidden])');
   const botao = page.locator('.g-op').first();
   await botao.click();
-  await page.waitForFunction(() => /Na fila/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
-  registra(true, 'Fila: o botão vira "Na fila…" quando a sonda recebe 429', await botao.textContent());
+  await page.waitForFunction(() => /Tentando de novo em/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
+  registra(/Tentando de novo em \d+:\d\d/.test(await botao.textContent() || ''), 'Fila: o botão conta "Tentando de novo em m:ss…" quando a sonda recebe 429', await botao.textContent());
   await page.waitForEvent('download', { timeout: 12000 }).catch(() => null);
   await espera(page, 300);
   registra(baixados.length === 1, 'Fila: depois da espera o download sai sozinho (1 arquivo)', baixados);
@@ -1259,8 +1269,59 @@ await cenario('Fila de download libera sozinha', async () => {
   // route do script): os pedidos vistos são só as duas sondas, ambas leves.
   registra(estado.pedidos.length === 2 && estado.pedidos.every(p => /[?&]p=1/.test(p)) && baixados[0] === '/galeria/formatura/baixar/RAIZFOTO_000000?v=redes',
     'Fila: sonda 429, sonda 204 e então o download da foto (a espera usa só o endpoint leve)', { pedidos: estado.pedidos, baixados });
-  registra(!/Na fila/.test((await botao.textContent()) || ''), 'Fila: o botão volta ao texto normal', await botao.textContent());
+  registra(!/Tentando de novo/.test((await botao.textContent()) || ''), 'Fila: o botão volta ao texto normal', await botao.textContent());
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Fila: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// Uma espera só: a segunda sonda também recebe 429, então a folha diz que o
+// Google está ocupado e oferece "Tentar de novo" à mão. O toque refaz a fila
+// (a terceira sonda já sai) e o download sai.
+await cenario('Fila: segunda falha mostra "Tentar de novo" e o toque retoma', async () => {
+  const { ctx, page, estado } = await abre({ limite429: 1, limite429Vezes: 2 });
+  /** @type {string[]} */
+  const baixados = [];
+  page.on('download', d => baixados.push(urlDe(d)));
+  await page.locator('.g-t').first().click();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 900);
+  await page.locator('.pswp__button--g-baixar').click();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  await page.locator('.g-op').first().click();
+  const tenta = page.locator('[data-acao="tenta-de-novo"]');
+  await tenta.waitFor({ timeout: 8000 }).catch(() => null);
+  const msg = (await page.locator('#g-folha-msg').textContent()) || '';
+  registra(await tenta.count() === 1 && /muitos downloads agora/.test(msg), 'Fila 2x: depois da segunda espera, a folha diz que o Google está ocupado e mostra "Tentar de novo"', msg);
+  registra(baixados.length === 0 && estado.pedidos.length === 2, 'Fila 2x: nenhum download e nenhuma terceira sonda sem toque', { pedidos: estado.pedidos, baixados });
+  const alvo = await tenta.boundingBox();
+  registra(!!alvo && alvo.height >= 44, 'Fila 2x: o botão "Tentar de novo" tem 44 px de altura ou mais', alvo);
+  await tenta.click();
+  await page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  await espera(page, 300);
+  registra(baixados.length === 1 && estado.pedidos.length === 3, 'Fila 2x: o toque em "Tentar de novo" refaz a fila e o download sai', { pedidos: estado.pedidos, baixados });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Fila 2x: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// Cancelar durante a espera para a fila: nenhuma nova sonda, nenhum download.
+await cenario('Fila: Cancelar na espera para de vez', async () => {
+  const { ctx, page, estado } = await abre({ limite429: 30, limite429Vezes: 5 });
+  /** @type {string[]} */
+  const baixados = [];
+  page.on('download', d => baixados.push(urlDe(d)));
+  await page.locator('.g-t').first().click();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 900);
+  await page.locator('.pswp__button--g-baixar').click();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  await page.locator('.g-op').first().click();
+  await page.waitForFunction(() => /Tentando de novo em/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
+  await page.locator('[data-acao="cancela-fila"]').click();
+  await espera(page, 1500);
+  const msgC = (await page.locator('#g-folha-msg').textContent()) || '';
+  registra(/Cancelado/.test(msgC), 'Fila cancelar: a folha diz "Cancelado."', msgC);
+  registra(baixados.length === 0 && estado.pedidos.length === 1 && await page.locator('[data-acao="tenta-de-novo"]').count() === 0, 'Fila cancelar: parou de vez (uma sonda, nenhum download, sem botão de nova tentativa)', { pedidos: estado.pedidos, baixados });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Fila cancelar: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
 
@@ -1277,7 +1338,7 @@ await cenario('Fechar a folha com a fila esperando avisa que parou', async () =>
   await page.locator('.pswp__button--g-baixar').click();
   await page.waitForSelector('#g-folha:not([hidden])');
   await page.locator('.g-op').first().click();
-  await page.waitForFunction(() => /Na fila/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
+  await page.waitForFunction(() => /Tentando de novo em/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
   await page.keyboard.press('Escape');
   await espera(page, 300);
   const aviso = (await page.locator('#g-aviso-flut').textContent().catch(() => '')) || '';
@@ -1302,6 +1363,11 @@ await cenario('Baixar tudo pelo site e filtro por ano', async () => {
   registra(new RegExp('Baixar todas \\(' + TODAS.length + '\\)').test(t), '"Baixar tudo": oferece baixar todas pelo site, com a contagem', t);
   registra(await page.locator('#g-folha-ops a[href*="drive.google.com"]').count() === 0, '"Baixar tudo": sem "Pelo Google Drive"', '');
   await op.click();
+  await espera(page, 400);
+  // Muitas fotos: antes de começar, a folha pergunta (Cancelar / Baixar).
+  const pergunta = (await page.locator('#g-folha-t').textContent()) || '';
+  registra(new RegExp('^Baixar as ' + TODAS.length + ' fotos\\?$').test(pergunta) && /cerca de .*Pode demorar/.test((await page.locator('#g-folha-ops').textContent()) || '') && await page.locator('[data-acao="conf-cancela"]').count() === 1, '"Baixar tudo" pergunta antes de baixar muitas fotos', pergunta);
+  await page.locator('[data-acao="conf-baixa"]').click();
   await espera(page, 400);
   const tit = (await page.locator('#g-folha-t').textContent()) || '';
   registra(/^Baixar \d+ (fotos|arquivos)$/.test(tit), '"Baixar tudo" leva à folha de versões de todas', tit);
@@ -1343,6 +1409,48 @@ await cenario('iPad', async () => {
   const botoes = await page.locator('.g-ver-a').first().locator('.g-btn').allTextContents();
   registra(botoes.join('|') === 'Salvar no Fotos|Baixar arquivo', 'iPad (plataforma Mac com toque): também oferece "Salvar no Fotos"', botoes);
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'iPad: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// ---- 5b. Muitas fotos: pergunta antes e baixa do melhor jeito do aparelho ------
+// iPhone: lotes de 10 pela folha do sistema ("lote 1 de 25"); celular comum
+// (Android sem Web Share de arquivos): um a um pela fila; Cancelar não baixa.
+await cenario('Baixar muitas fotos no celular', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 1, toque: true, compartilhar: true, semToque: true, ua: UA_IPHONE });
+  await page.locator('[data-acao="baixar-tudo"]').first().tap();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  await page.locator('#g-folha-ops .g-op').first().tap();
+  await folhaAssentada(page);
+  const pergunta = (await page.locator('#g-folha-t').textContent()) || '';
+  const texto = (await page.locator('#g-folha-ops').textContent()) || '';
+  registra(pergunta === 'Baixar as ' + TODAS.length + ' fotos?' && /São cerca de .+ \(tamanho total estimado\)\. Pode demorar\./.test(texto), 'Muitas fotos: a pergunta diz quantas e o tamanho estimado', { pergunta, texto });
+  const alvos = await page.locator('#g-folha-ops .g-btn').evaluateAll(els => els.map(e => ({ t: e.textContent, h: Math.round(e.getBoundingClientRect().height) })));
+  registra(alvos.length === 2 && alvos[0].t === 'Cancelar' && alvos[1].t === 'Baixar' && alvos.every(a => a.h >= 44), 'Muitas fotos: Cancelar e Baixar, com 44 px ou mais', alvos);
+  registra(estado.downloads.length === 0, 'Muitas fotos: nada é buscado antes de confirmar', estado.downloads);
+  if (PRINTS) { await espera(page, 400); await page.screenshot({ path: join(PRINTS, 'baixar-confirma-390.png') }); }
+  await page.locator('[data-acao="conf-cancela"]').tap();
+  await espera(page, 400);
+  registra(await page.locator('#g-folha').isHidden() && estado.downloads.length === 0, 'Muitas fotos: Cancelar fecha sem baixar nada', estado.downloads);
+
+  await page.locator('[data-acao="baixar-tudo"]').first().tap();
+  await page.locator('#g-folha-ops .g-op').first().tap();
+  await page.locator('[data-acao="conf-baixa"]').tap();
+  await espera(page, 400);
+  const salvar = page.locator('.g-ver[data-v="max"] .g-ver-a .g-btn').first();
+  const rotuloLotes = (await salvar.textContent()) || '';
+  registra(new RegExp('^Salvar ' + TODAS.length + ' fotos no Fotos · \\d+ lotes$').test(rotuloLotes), 'iPhone, muitas fotos: o botão diz quantos lotes', rotuloLotes);
+  await salvar.tap();
+  await page.waitForFunction(() => /Salvar \d+ imagens · lote 1 de/.test(document.querySelector('.g-ver[data-v="max"] .g-ver-a .g-btn')?.textContent || ''), null, { timeout: 15000 });
+  const msg = (await page.locator('#g-folha-msg').textContent()) || '';
+  registra(await page.locator('progress.g-prog').count() === 1 && /lote 1 de/.test((await salvar.textContent()) || ''), 'iPhone, muitas fotos: barra de progresso e "lote 1 de N" no botão', msg);
+  registra(estado.downloads.length >= 5 && estado.downloads.length <= 10, 'iPhone, muitas fotos: o primeiro lote busca no máximo 10 fotos pelo mesmo /baixar/', estado.downloads.length);
+  registra(/aria-live|polite/.test(await page.locator('#g-folha-msg').evaluate(e => e.outerHTML)), 'Progresso: a mensagem é aria-live polite', '');
+  if (PRINTS) { await espera(page, 300); await page.screenshot({ path: join(PRINTS, 'baixar-progresso-390.png') }); }
+  await salvar.tap();
+  await page.waitForFunction(() => /** @type {any} */ (window).__compartilhados.length >= 5, null, { timeout: 8000 });
+  const c1 = await page.evaluate(() => /** @type {any} */ (window).__compartilhados);
+  registra(c1.length >= 5, 'iPhone, muitas fotos: a folha do sistema recebe os arquivos em lotes', c1.length);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Muitas fotos: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
 
@@ -1633,12 +1741,32 @@ await cenario('Ocultar', async () => {
   if (PRINTS) await cel.page.screenshot({ path: join(PRINTS, 'galeria-ocultar-celular.png') });
   await cel.ctx.close();
 
+  // "Na faixa" (#249): o dono marca e desmarca no celular; o visitante não tem o botão.
+  const fx = await abre({ pagina, viewport: { width: 390, height: 844 }, dpr: 1, toque: true });
+  await fx.page.locator('.g-t').first().click();
+  await fx.page.waitForSelector('.pswp--open', { timeout: 5000 });
+  await espera(fx.page, 500);
+  const bf = fx.page.locator('.pswp__button--g-faixa');
+  registra((await bf.count()) === 1 && (await bf.getAttribute('aria-pressed')) === 'false', 'Dono: o visualizador tem o botão "Na faixa", desligado');
+  const caixaF = await bf.boundingBox();
+  registra(!!caixaF && caixaF.x >= 0 && caixaF.x + caixaF.width <= 390 && caixaF.width >= 40, 'Dono no celular (390 px): o botão "Na faixa" cabe e tem alvo de toque', caixaF);
+  await bf.click();
+  await espera(fx.page, 400);
+  registra(fx.estado.faixa.length === 1 && (await bf.getAttribute('aria-pressed')) === 'true', 'Dono: marcar grava a foto na faixa', fx.estado.faixa);
+  if (PRINTS) await fx.page.screenshot({ path: join(PRINTS, 'galeria-faixa-celular.png') });
+  await bf.click();
+  await espera(fx.page, 400);
+  registra(fx.estado.faixa.length === 0 && (await bf.getAttribute('aria-pressed')) === 'false', 'Dono: tocar de novo tira da faixa');
+  registra(fx.estado.erros.length === 0 && fx.estado.csp.length === 0, 'Na faixa: sem erro de JS nem CSP', [...fx.estado.erros, ...fx.estado.csp]);
+  await fx.ctx.close();
+
   const visit = await abre({ pagina: await paginaAssinada({ event: EVENTO, listagem: LISTAGEM, erro: null, nonce: NONCE, dono: false, redes: REDES }) });
   await visit.page.locator('.g-t').first().click();
   await visit.page.waitForSelector('.pswp--open', { timeout: 5000 });
   await espera(visit.page, 400);
-  registra((await visit.page.locator('.pswp__button--g-ocultar').count()) === 0 && (await visit.page.locator('.g-oc').count()) === 0,
-    'Visitante: nem botão de ocultar nem selo "Oculta"');
+  registra((await visit.page.locator('.pswp__button--g-ocultar').count()) === 0 && (await visit.page.locator('.g-oc').count()) === 0
+    && (await visit.page.locator('.pswp__button--g-faixa').count()) === 0,
+    'Visitante: nem botão de ocultar, nem "Na faixa", nem selo "Oculta"');
   await visit.ctx.close();
 });
 

@@ -21,7 +21,7 @@ Worker e a opção estar marcada no projeto.
 |---|---|---|
 | Indexar (uma vez por foto) | US$ 0,001/foto | ~US$ 3 |
 | Guardar o índice | US$ 0,00001/rosto/mês | ~10 mil rostos: US$ 0,10/mês |
-| Uma busca (1 a 4 chamadas) | US$ 0,001 a 0,004 | 1.000 buscas: US$ 1 a 4 |
+| Uma busca (1 a 4 chamadas; a 2ª e a 3ª selfie só entram se a 1ª achar menos de 5 fotos) | US$ 0,001 a 0,004 | 1.000 buscas: US$ 1 a 4 |
 
 - **Conta nova:** o nível grátis cobre 1.000 imagens por mês em cada grupo de APIs durante 12 meses, e a AWS dá até US$ 200 em créditos.
 - **De onde vêm as chamadas de uma busca:**
@@ -85,7 +85,7 @@ Worker e a opção estar marcada no projeto.
 ## Como funciona
 
 - **Busca** (`POST /api/rosto/buscar`):
-  - a selfie é reduzida no navegador (640 px, JPEG);
+  - a selfie (até 3 quadros, ver "Selfie em vídeo e busca em etapas") é reduzida no navegador (640 px, JPEG);
   - antes da AWS, o site confere o aceite, o token do formulário, o teto por IP e o Turnstile;
   - **no pico (v3.8.8):** quando a Amazon recusa por excesso (a cota de buscas por segundo, `ROSTO_AWS_TPS` em `src/config.js`: o que a conta tem hoje e o aumento pedido, num lugar só), a resposta é 429 com uma espera sorteada, e as fichas do teto por IP e do teto global **voltam** (nada foi cobrado). A página tenta de novo sozinha, até `ROSTO_TENTATIVAS_NO_PICO` vezes, **cada vez com uma verificação nova do Turnstile** (o token vale uma vez). O teto global (`ROSTO_BUSCA_GLOBAL_BUCKET`) cabe o dia do lançamento: 1.500 pessoas com 3 buscas cada;
   - a primeira chamada pergunta à coleção `fotos-<slug>-sair` se a pessoa saiu da busca. Só existe depois que alguém sai (marca `rosto-sair:<slug>` no KV);
@@ -118,6 +118,14 @@ Worker e a opção estar marcada no projeto.
 - **Botão principal:** "Achar minhas fotos pelo rosto" é o primeiro e o de destaque na abertura do álbum.
 - **Turnstile cedo:** o script carrega o Turnstile assim que a página abre (`requestIdleCallback`) e renderiza um widget invisível (`appearance: 'interaction-only'`) fora da janela. O token chega antes do toque. Se o Turnstile pedir interação ou der erro, a janela mostra o widget visível, como antes. O token vale uma busca; depois de cada uma, o widget é reiniciado.
 - **Resultado que volta:** os IDs das fotos achadas ficam no `sessionStorage` da aba (`rs-res:<slug>`, por 3 h; a busca nas fotos usa `bf-res:<slug>`) e o endereço ganha `#minhas-fotos` (ou `#busca=termo`). Ao voltar de uma foto, a lista é redesenhada e rolada até a foto aberta. A selfie nunca é guardada; os IDs são de fotos públicas do álbum e não saem do aparelho.
+
+## Selfie em vídeo e busca em etapas (6.8.0)
+
+- **Selfie guiada.** "Tirar selfie" abre a câmera e pega **três quadros** em sequência (de frente, virar, sorrir), na tela, sem gravar vídeo. Sem câmera, ou com erro, volta ao campo de arquivo (uma foto só, como antes). Cada quadro é reduzido no aparelho (640 px, JPEG). A página de busca libera a câmera (`camera=(self)`) só onde a busca vale. **Nenhum quadro é guardado**, nem pelo site nem pela Amazon.
+- **Em etapas, no servidor** (`handleRosto`, `precisaOutraEtapa` em `src/rosto.js`). A 1ª selfie procura **sozinha**, com uma ficha de cada balde (IP e teto global). Só se a união achar **menos de `ROSTO_ETAPAS_MINIMO` (5)** fotos, ou se a 1ª não tiver rosto, a próxima entra, com as fichas dela, até `ROSTO_SELFIES_MAX` (3). Sem ficha para a etapa extra, a busca devolve o que já achou (sem 429). As buscas se unem sem duplicata, pela maior semelhança; quem saiu em qualquer uma vale como saiu.
+- **Custo.** Uma busca que acha de primeira custa o mesmo de antes (1 a 2 `SearchFacesByImage`, mais as sementes); só quem não achou paga a 2ª e a 3ª etapa. O teto de custo do dia (`ROSTO_BUSCA_GLOBAL_BUCKET`) não mudou.
+- **Espera calma no 429.** Quando o balde global esgota, a página espera e tenta de novo sozinha (mesmo número de tentativas, `ROSTO_TENTATIVAS_NO_PICO`), mostrando "Muita gente buscando agora. Tentando de novo em 0:42…" com a contagem descendo. Só o começo de cada espera é anunciado (`aria-live` polite; a contagem é `aria-hidden`). "Cancelar" (ou Esc) para as tentativas e descarta o resultado que ainda chegar.
+- **Leituras da busca nas fotos por projeto.** O campo `buscaLeituras` escolhe, em cada projeto, `texto` e/ou `coisas`; sem o campo vale a variável `ROSTO_LEITURAS`; `moderacao` segue só a variável. Trocar a escolha não reindexa nada: só as fotos novas seguem a regra nova. Com a busca nas fotos **desligada** no projeto, o estado do indexador traz `buscaTexto: false` e ele não faz leitura de texto nem de coisas (só a moderação global, se ligada).
 
 ## LGPD: o que fazer antes de ligar
 
@@ -213,7 +221,7 @@ Além dos rostos, o indexador pede à Rekognition, **uma vez por foto**, três l
 | `DetectLabels` | As "coisas" e cenas (≥ 75%), em inglês e em português (`ROTULOS_PT`); as genéricas ("person", "face") ficam de fora | Buscar "palco", "bolo", "bola", "fantasia" |
 | `DetectModerationLabels` | Os rótulos de moderação (≥ 80%) das categorias de `BUSCA_MODERACAO_ESCONDE` (nudez, gestos obscenos, álcool, drogas, violência...). "Roupa de banho" e "jogos de azar" ficam de fora | Avisar o dono de foto imprópria (ele decide se oculta) |
 
-**Como chega ao site.** O indexador manda o resultado em lotes de 90 para `POST /api/busca/indexar`, com o mesmo `ROSTO_INDEXADOR_TOKEN`, e o site grava na tabela `busca_foto` do D1 (migração `0005`). A foto que sai do álbum sai da busca na mesma execução (desde a 6.0.0, pelo ajuste `rosto-album:<slug>`; a linha no D1 só é apagada depois de 30 dias fora, e a oculta, na hora). Sem o token, o indexador só faz os rostos. `ROSTO_DESCREVER=0` desliga as três leituras. A variável do repositório `ROSTO_LEITURAS` escolhe quais rodam em cada foto nova: `texto`, `coisas` e `moderacao`, separadas por vírgula (vazia, as três). Cada leitura custa US$ 0,0013 por foto em São Paulo; o que já foi lido continua na busca.
+**Como chega ao site.** O indexador manda o resultado em lotes de 90 para `POST /api/busca/indexar`, com o mesmo `ROSTO_INDEXADOR_TOKEN`, e o site grava na tabela `busca_foto` do D1 (migração `0005`). A foto que sai do álbum sai da busca na mesma execução (desde a 6.0.0, pelo ajuste `rosto-album:<slug>`; a linha no D1 só é apagada depois de 30 dias fora, e a oculta, na hora). Sem o token, o indexador só faz os rostos. `ROSTO_DESCREVER=0` desliga as três leituras. A variável do repositório `ROSTO_LEITURAS` escolhe quais rodam em cada foto nova: `texto`, `coisas` e `moderacao`, separadas por vírgula (vazia, as três). Cada projeto pode escolher as suas entre `texto` e `coisas` (campo `buscaLeituras`); sem o campo, vale a variável. `moderacao` segue só a variável. Cada leitura custa US$ 0,0013 por foto em São Paulo; o que já foi lido continua na busca.
 
 **Em produção, desde 18/11/2026: `ROSTO_LEITURAS=coisas`** (decisão do dono, para baixar o custo da AWS). Cada foto nova leva só duas chamadas: rosto (`IndexFaces`) e coisas (`DetectLabels`). Texto e moderação **não rodam**: a busca não acha mais palavras de fotos novas, e foto imprópria nova não gera aviso; a revisão é no olho, no painel. Junto, `ROSTO_MAX_DIA=300` limita as chamadas por dia. Para voltar a moderação: incluir `moderacao` na variável.
 

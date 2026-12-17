@@ -515,6 +515,29 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
 - **Link nominado por convidado** — `/casamento-ana-joao?guest=marina` mostra
   "Olá, Marina!" no topo. Toque pessoal sem login.
 
+### Velocidade (depois da 6.8.0)
+
+- **CLS de fonte com `size-adjust`**: a troca da fonte reserva da Inter move o
+  texto um pouco. Resolver com `size-adjust` na `@font-face` mexe na aparência
+  de todo o site, então **precisa da aprovação do dono** antes.
+- **Montar só a aba aberta no painel.** Hoje as cinco abas são montadas juntas;
+  montar a aba ao abrir poupa CPU no celular fraco.
+- **`<img>` em lotes para 600+ fotos** na grade (o virtual de hoje cobre 3.000,
+  mas cria muitos nós de uma vez).
+- **Visualizador sob demanda**: o PhotoSwipe só carregar no primeiro toque em
+  uma foto, em vez de em tempo ocioso.
+
+### Guardadas pelo dono (não agora)
+
+- **Prova com marca d'água e Pix**, e **venda de fotos por rosto**: o dono não
+  faz trabalho pago no momento; só um tipo de projeto (por exemplo, R$ 300 para
+  ir fotografar). Ideia aprovada, sem prazo.
+- **Fotos no telão durante o evento**: o dono não envia fotos durante o evento.
+- **Recursos pagos** (cobrar do cliente): dá muito trabalho de pagamento; por
+  enquanto a aba "Recursos com custo" só explica o gasto.
+- **Ordem entre várias câmeras**: existe o ajuste de horário por pasta (#440),
+  sem mais investimento: em geral há um fotógrafo só.
+
 ### Futuro distante
 
 - **App nativo** (React Native ou Capacitor) — câmera direta, upload em massa,
@@ -523,6 +546,13 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
 ---
 
 ## Decidido não fazer
+
+- **Sugestão automática das melhores fotos.** O dono já testou ferramentas de
+  detecção e nenhuma deu certo. Não reintroduzir sem necessidade nova.
+- **Triplicar o teto da busca pelo rosto.** Está caro demais; o teto fica e, no
+  pico, parte das pessoas espera (a espera é calma, com contagem e Cancelar).
+- **Apagar algo sozinho por validade.** A "Disponível até" só encerra a galeria
+  (410); nada é apagado automaticamente.
 
 - **Pagar por qualquer serviço da Cloudflare ALÉM do Workers Paid** — Cloudflare
   Images, Stream, plano Pro. Registrado aqui para não ser redescutido a cada

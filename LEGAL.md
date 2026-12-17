@@ -14,6 +14,8 @@
 | Registro de aceite (consent log, D1) | Gerado no acesso ao Drive | Comprovação / exercício regular de direito | **5 anos** (cron) |
 | Solicitação de remoção (e-mail, telefone, foto) | Formulário | Consentimento + cumprimento de pedido do titular | **6 meses** após resolução (cron) |
 | Mensagem de suporte | Formulário | Consentimento | Não armazenada (vai por e-mail) |
+| E-mail digitado para o código de entrada de um projeto controlado (#136) | Visitante | Pedido da pessoa (art. 7º V); legítimo interesse do dono (art. 7º IX) | **Não armazenado** (só um hash, até 2 h, para limitar envios) |
+| Lista de e-mails e domínios de um projeto controlado | Dono do projeto | Legítimo interesse (art. 7º IX) | Enquanto o dono a mantiver; apagada com o projeto |
 | Contadores de view/clique (Durable Object) | Acesso | Legítimo interesse (métrica) | Indefinido (agregado, sem PII) |
 
 ## Operadores / terceiros

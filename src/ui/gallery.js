@@ -1,3 +1,4 @@
+import { urlLh3 } from '../drive.js';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { escape, PERSON_LD, formatDateCurta, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
 
@@ -31,6 +32,25 @@ const FEATURED_SIZES = '(min-width:1312px) 749px, (min-width:900px) 60vw, 100vw'
 // sobre esse limite e ainda pede ~1/4 dos 46 KiB de antes.
 const SOON_WIDTHS = [320];
 const SOON_FEATURED_WIDTHS = [640];
+
+/**
+ * Capa do cartão da home. Projeto com "Texto de abertura" e sem `thumbnailUrl`
+ * (álbum que nunca teve capa cadastrada) usa a mesma foto que a abertura do
+ * álbum usa (src/ui/album.js, `heroi`): a primeira "Foto de capa" do projeto e,
+ * se não houver, a primeira capa de capítulo escolhida (`capasEventos`). Só o
+ * próprio registro do evento: nada de leitura nova ao Drive na home.
+ * @param {import('../utils.js').Evento} e
+ * @returns {string}
+ */
+export function capaDoCartao(e) {
+  if (e.thumbnailUrl) return e.thumbnailUrl;
+  if (!String(e.galeriaAbertura || '').trim()) return '';
+  const daLista = Array.isArray(e.photos) ? e.photos.find(u => typeof u === 'string' && u) : '';
+  if (daLista) return daLista;
+  const escolhidas = e.capasEventos && typeof e.capasEventos === 'object' ? Object.values(e.capasEventos) : [];
+  const id = escolhidas.find(v => typeof v === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(v));
+  return id ? urlLh3(id, 1200) : '';
+}
 
 /**
  * @param {import('../utils.js').Evento[]} events
@@ -96,7 +116,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     // o esquema, e thumbnailUrl pode vir de um registro antigo que nunca
     // passou por toHttps(). Aplicado ANTES de dimensionar, para que um
     // `http://lh3…` antigo vire https e ainda assim ganhe srcset.
-    const base = e.thumbnailUrl ? safeUrl(e.thumbnailUrl) : '';
+    const capa = capaDoCartao(e);
+    const base = capa ? safeUrl(capa) : '';
     const width = featured ? 1600 : 600;
     const thumb = base ? sizedDriveThumb(base, width) : '';
     // O primeiro card da página é o LCP: sai eager e com prioridade alta. Todos
@@ -140,7 +161,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   // card. Um evento sem foto abre com o ícone de câmera, que não pinta nada
   // grande; a prioridade tem que pular para o primeiro que tem foto de verdade,
   // senão gastamos `fetchpriority` num SVG e o LCP continua atrás de um `lazy`.
-  const lcpCard = [...pinned, ...rest].find(e => e.thumbnailUrl && safeUrl(e.thumbnailUrl)) || null;
+  const lcpCard = [...pinned, ...rest].find(e => capaDoCartao(e) && safeUrl(capaDoCartao(e))) || null;
 
   const pinnedHTML = pinned.map(e => cardHTML(e, { featured: singlePinned, pinned: true, priority: e === lcpCard })).join('');
 
@@ -191,7 +212,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   // Capa do cartão de link: a primeira foto de projeto já entregue — a de um
   // "em breve" é a versão borrada, que como miniatura de compartilhamento não
   // diz nada.
-  const ogImage = ogImageFor((visible.find(ev => ev.thumbnailUrl && !ev.comingSoon) || {}).thumbnailUrl);
+  const ogImage = ogImageFor(capaDoCartao(visible.find(ev => capaDoCartao(ev) && !ev.comingSoon) || {}));
 
   // O cartão da home mostra o tamanho e o alcance do acervo em vez de repetir
   // o título: quantos projetos, de que tipo e de que período.

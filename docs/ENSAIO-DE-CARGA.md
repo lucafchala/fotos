@@ -33,8 +33,8 @@ dia.** A prévia tem armazenamento próprio (docs/REFERENCIA.md, "Prévia de
 PR"); o álbum de teste precisa de uma pasta do Drive com umas 500 fotos e
 capítulos, como o de verdade, e da `PREVIA_GOOGLE_DRIVE_API_KEY`.
 
-Antes, deixe o indexador aquecer o R2 do álbum de teste (docs/ALBUM.md,
-"Aquecimento para o lançamento"): é assim que o lançamento de verdade vai
+Antes, deixe o indexador aquecer o R2 do álbum de teste (docs/ROSTO.md,
+"Aquecimento das miniaturas"): é assim que o lançamento de verdade vai
 estar, e sem isso o ensaio mede o Google, não o site.
 
 **Um IP só fica no limite:** o limite de download por IP

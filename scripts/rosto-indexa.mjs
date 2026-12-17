@@ -264,7 +264,7 @@ async function enviaBusca(site, slug, itens, remover) {
 // O estado: no site (com o token) ou num arquivo local (sem ele)
 // ---------------------------------------------------------------------------
 /**
- * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, ausentes: Map<string, string>, movidas: Set<string>, geracaoPedida: number, rosto: boolean, ocultas: Set<string>, progresso: { total: number, pendentes: number } | null }} Estado
+ * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, ausentes: Map<string, string>, movidas: Set<string>, geracaoPedida: number, rosto: boolean, ocultas: Set<string>, leituras: string[] | null, progresso: { total: number, pendentes: number } | null }} Estado
  *   `geracao` e `limpar` são guardados; `geracaoPedida`, `rosto` e `ocultas`
  *   só vêm do site (o pedido antigo de refazer o índice, que desde a 6.0.0
  *   nada usa; se a busca pelo rosto está ligada no painel; as fotos ocultas no
@@ -338,6 +338,8 @@ function guardaDoEstado(o) {
         movidas: new Set(lista(bruto && bruto.movidas)),
         // Site antigo (sem o campo) ou execução à mão: nenhuma foto sai na hora.
         ocultas: new Set(lista(bruto && bruto.ocultas)),
+        // Leituras escolhidas pelo projeto (buscaLeituras); null = sem campo, vale a global.
+        leituras: Array.isArray(bruto && bruto.leituras) ? lista(bruto.leituras) : null,
         progresso: progressoDoSite && typeof progressoDoSite === 'object' ? { total: numero(progressoDoSite.total), pendentes: numero(progressoDoSite.pendentes) } : null,
       };
       gravado = textoDoEstado(estado);
@@ -432,6 +434,27 @@ export function leiturasDaBusca(valor) {
   return new Set(validas.length ? validas : todas);
 }
 
+/**
+ * As leituras de UM projeto. O campo `buscaLeituras` do projeto (vem na resposta
+ * de /api/busca/estado, como `leituras`) vence a global: `texto` e `coisas`
+ * são as que o projeto escolheu. Sem o campo (projeto antigo), vale a global.
+ * `moderacao` é sempre a global, nunca por projeto.
+ * @param {string[] | null | undefined} doProjeto
+ * @param {Set<'texto'|'coisas'|'moderacao'>} global
+ * @returns {Set<'texto'|'coisas'|'moderacao'>}
+ */
+export function leiturasDoProjeto(doProjeto, global, textoLigado) {
+  // Busca nas fotos desligada no painel (o site manda `texto: false`): ler
+  // texto e coisas só gastaria, ninguém consulta. Sem o campo (site antigo),
+  // segue como antes.
+  if (textoLigado === false) return new Set(global.has('moderacao') ? ['moderacao'] : []);
+  if (!Array.isArray(doProjeto)) return global;
+  /** @type {('texto'|'coisas'|'moderacao')[]} */
+  const escolhidas = ['texto', 'coisas'].filter(l => doProjeto.includes(l));
+  if (global.has('moderacao')) escolhidas.push('moderacao');
+  return new Set(escolhidas);
+}
+
 const PASSO_MS = Number.isFinite(Number(process.env.ROSTO_PASSO_MS)) && process.env.ROSTO_PASSO_MS !== undefined && process.env.ROSTO_PASSO_MS !== '' ? Number(process.env.ROSTO_PASSO_MS) : 250;
 const PARALELAS = 4;
 
@@ -472,6 +495,9 @@ export async function principal() {
     if (seco) continue;
     const guarda = guardaDoEstado({ site, slug, token, arquivo: arqEstado });
     const estado = await guarda.le();
+    // Leituras deste projeto (ver leiturasDoProjeto): só fotos novas seguem a regra.
+    const leiturasAqui = leiturasDoProjeto(estado.leituras, leituras, estado.texto);
+    const descreveAqui = descrever && leiturasAqui.size > 0;
     // Busca pelo rosto desligada no painel (v3.8.9): nenhum rosto é indexado e
     // a coleção nem é criada (o site apaga o índice depois do prazo). A busca
     // nas fotos (texto e moderação) segue, se estiver ligada aqui.
@@ -565,7 +591,7 @@ export async function principal() {
     const hoje = hojeUtc;
     const jaHoje = estado.dia === hoje ? estado.noDia : 0;
     const restaHoje = Math.max(0, maxDia - jaHoje);
-    const pendentes = [...fotos].filter(([, id]) => faltaRosto(id) || (descrever && !descritas.has(id)));
+    const pendentes = [...fotos].filter(([, id]) => faltaRosto(id) || (descreveAqui && !descritas.has(id)));
     const novas = pendentes.slice(0, Math.min(maxNovas, restaHoje));
     // Quanto falta da leitura dos rostos (o que o painel mostra): só as fotos
     // sem rosto indexado; a descrição (texto, coisas) não entra nessa conta.
@@ -601,9 +627,9 @@ export async function principal() {
           .then(/** @param {any} r */ r => { rostos += (r && r.FaceRecords || []).length; vistas.add(k); indexadasAgora++; return r; });
         const [, texto, rotulos, moderacao] = await Promise.all([
           indexa,
-          descrever && leituras.has('texto') && !descritas.has(id) ? aws(cred, 'DetectText', { Image: imagem }) : null,
-          descrever && leituras.has('coisas') && !descritas.has(id) ? aws(cred, 'DetectLabels', { Image: imagem, MaxLabels: 30, MinConfidence: 70 }) : null,
-          descrever && leituras.has('moderacao') && !descritas.has(id) ? aws(cred, 'DetectModerationLabels', { Image: imagem, MinConfidence: 70 }) : null,
+          descreveAqui && leiturasAqui.has('texto') && !descritas.has(id) ? aws(cred, 'DetectText', { Image: imagem }) : null,
+          descreveAqui && leiturasAqui.has('coisas') && !descritas.has(id) ? aws(cred, 'DetectLabels', { Image: imagem, MaxLabels: 30, MinConfidence: 70 }) : null,
+          descreveAqui && leiturasAqui.has('moderacao') && !descritas.has(id) ? aws(cred, 'DetectModerationLabels', { Image: imagem, MinConfidence: 70 }) : null,
         ]);
         if (texto || rotulos || moderacao) {
           const d = descreveFoto({ texto, rotulos, moderacao });
@@ -717,7 +743,7 @@ export async function principal() {
     console.log(`${album}: ${feitas} fotos processadas, ${rostos} rostos indexados, ${totalDeFalhas} falhas.`);
     if (totalDeFalhas) console.log(`${album}: falhas por tipo: ${[...falhas].sort((a, b) => b[1] - a[1]).map(([t, q]) => `${t} × ${q}`).join(', ')}.`);
     if (totalDeFalhas || avisos.length) await mandaErros(site, slug, [...avisos, ...[...falhas].sort((a, b) => b[1] - a[1]).map(([tipo, vezes]) => ({ tipo, vezes, mensagem: primeiraMensagem.get(tipo) || '' }))]);
-    if (descrever) console.log(`${album}: busca nas fotos: ${marcadas} marcadas pela moderação, ${escondidas} escondidas (da turma).`);
+    if (descreveAqui) console.log(`${album}: busca nas fotos: ${marcadas} marcadas pela moderação, ${escondidas} escondidas (da turma).`);
   }
 }
 

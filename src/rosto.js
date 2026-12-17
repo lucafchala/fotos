@@ -25,7 +25,7 @@
 // Ver docs/ROSTO.md (por que a Rekognition, custos, LGPD).
 
 import { rekognition, ErroAws } from './aws.js';
-import { ROSTO_REGIAO_PADRAO, ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_LIMIAR_SAIR, ROSTO_MAX_RESULTADOS, ROSTO_IMAGEM_MAX_B64, ROSTO_SEMENTES, ROSTO_SEMENTE_MIN, ROSTO_LIMIAR_SEMENTE, ROSTO_APAGA_INDICE } from './config.js';
+import { ROSTO_REGIAO_PADRAO, ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_LIMIAR_SAIR, ROSTO_MAX_RESULTADOS, ROSTO_IMAGEM_MAX_B64, ROSTO_SELFIES_MAX, ROSTO_ETAPAS_MINIMO, ROSTO_SEMENTES, ROSTO_SEMENTE_MIN, ROSTO_LIMIAR_SEMENTE, ROSTO_APAGA_INDICE } from './config.js';
 
 export { ErroAws };
 
@@ -101,6 +101,55 @@ export function imagemValida(b64) {
   if (typeof b64 !== 'string' || b64.length < 100 || b64.length > ROSTO_IMAGEM_MAX_B64) return false;
   if (b64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return false;
   return b64.startsWith('/9j/') || b64.startsWith('iVBORw0KGgo');
+}
+
+/**
+ * As selfies de uma busca: `imagens` (até ROSTO_SELFIES_MAX, da sequência
+ * guiada da câmera) ou, como antes, a `imagem` única.
+ * @param {{ imagem?: unknown, imagens?: unknown }} body
+ * @returns {unknown[]}
+ */
+export function imagensDaBusca(body) {
+  return Array.isArray(body.imagens) ? body.imagens.slice(0, ROSTO_SELFIES_MAX) : [body.imagem];
+}
+
+/**
+ * Une as buscas de várias selfies da mesma pessoa (uma por quadro). Quem saiu
+ * em QUALQUER uma vale como saiu (o lado seguro); as fotos ficam uma vez só,
+ * com a maior semelhança; sem rosto só se nenhuma selfie tiver rosto.
+ * @param {ResultadoBusca[]} lista
+ * @returns {ResultadoBusca}
+ */
+export function uneBuscasDeRosto(lista) {
+  if (lista.some(r => r.tipo === 'saiu')) return { tipo: 'saiu' };
+  const ok = /** @type {Extract<ResultadoBusca, { tipo: 'ok' }>[]} */ (lista.filter(r => r.tipo === 'ok'));
+  if (!ok.length) return { tipo: lista.some(r => r.tipo === 'sem-indice') ? 'sem-indice' : 'sem-rosto' };
+  /** @type {Map<string, AchadoRosto>} */
+  const porFoto = new Map();
+  /** @type {Set<string>} */
+  const faces = new Set();
+  for (const r of ok) {
+    for (const a of r.resultados) {
+      const antes = porFoto.get(a.id);
+      if (!antes || antes.sim < a.sim) porFoto.set(a.id, a);
+    }
+    for (const f of r.faces || []) faces.add(f);
+  }
+  const resultados = [...porFoto.values()].sort((a, b) => b.sim - a.sim).slice(0, ROSTO_MAX_RESULTADOS);
+  return { tipo: 'ok', resultados, faces: [...faces] };
+}
+
+/**
+ * Busca em etapas: procura com outra selfie? Sim se a união até aqui achou
+ * pouco (menos de ROSTO_ETAPAS_MINIMO fotos) ou se a PRIMEIRA selfie não teve
+ * rosto. Quem saiu, ou um índice que não existe, não se resolve com outra selfie.
+ * @param {ResultadoBusca} ate a união das etapas até agora
+ * @param {ResultadoBusca} primeira o resultado da 1ª selfie
+ */
+export function precisaOutraEtapa(ate, primeira) {
+  if (ate.tipo === 'saiu' || ate.tipo === 'sem-indice') return false;
+  if (primeira.tipo === 'sem-rosto') return true;
+  return ate.tipo === 'ok' && ate.resultados.length < ROSTO_ETAPAS_MINIMO;
 }
 
 /** A AWS recusou porque não há rosto na imagem. @param {unknown} e */

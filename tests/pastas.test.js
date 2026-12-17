@@ -13,7 +13,8 @@ import worker from '../src/index.js';
 import { arvoreDePastas, limpaCacheDrive } from '../src/drive.js';
 import { saveEvents } from '../src/utils.js';
 import { PAINEL_PASTAS_MAX, DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { dashboardHTML, cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SITE = 'https://fotos.lucafchala.com';
@@ -178,18 +179,20 @@ describe('o painel', () => {
   const h = { esc: s => String(s), safeUrl: s => s, rotulo: s => s, atrasado: () => false, icones: ICONES };
   const BASE = { id: 'abc123', slug: 'formatura-2026', title: 'Formatura 2026', status: 'entregue', visible: true, accessType: 'public', driveUrl: `https://drive.google.com/drive/folders/${RAIZ}`, photos: [] };
 
-  it('"Pastas e links…" no projeto com pasta; "Pedidos de acesso" só no evento só para aprovados', () => {
+  it('"Pastas e links…" e "Pedidos de acesso" saíram do menu do card e moram no topo da tela de edição', () => {
+    // O card (menu "⋯" de cinco itens) não os tem mais.
     const comum = cardProjetoPainel(BASE, h);
-    expect(comum).toMatch(/data-action="pastas"[^>]*>[\s\S]*?Pastas e links…/);
+    expect(comum).not.toContain('data-action="pastas"');
     expect(comum).not.toContain('Pedidos de acesso');
     expect(ICONES.pasta).toContain('<svg');
-
-    const festa = cardProjetoPainel({ ...BASE, slug: 'festa', accessType: 'aprovacao', albumPai: ALBUM }, h);
-    expect(festa).toContain('data-action="pastas"');
-    expect(festa).toMatch(/href="\/acesso\/festa"[^>]*>[\s\S]*?Pedidos de acesso/);
-
-    const semNada = cardProjetoPainel({ ...BASE, driveUrl: '' }, h);
-    expect(semNada).not.toContain('data-action="pastas"');
+    // O topo da edição: o botão de pastas (aparece com pasta ou "só aprovados")
+    // e o link dos pedidos (só "só aprovados"), decididos por atualizaAcoesForm.
+    const pagina = dashboardHTML([BASE], [], 'NONCE');
+    expect(pagina).toMatch(/id="fa-pastas" data-onclick="formPastas" hidden>[\s\S]*?Pastas e links…/);
+    expect(pagina).toMatch(/id="fa-pedidos" href="#"[^>]*hidden>[\s\S]*?Pedidos de acesso/);
+    expect(pagina).toContain("document.getElementById('fa-pastas').hidden = !(e.driveUrl || e.accessType === 'aprovacao');");
+    expect(pagina).toContain("ped.hidden = !(e.accessType === 'aprovacao' || e.controleAprovacao === true);");
+    expect(pagina).toContain('function formPastas(btn) { if (editingId) abrePastas(editingId, btn); }');
   });
 
   it('o script da página abre a janela pela API e monta os nomes sem innerHTML', () => {

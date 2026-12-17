@@ -16,7 +16,8 @@ import { qrMatriz, qrLinhas, QR_VERSAO_MAX } from '../src/qr.js';
 import { limpaCacheDrive, slugBaseDeCapitulo } from '../src/drive.js';
 import { saveEvents, validateSlug } from '../src/utils.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { dashboardHTML, cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 
 /** Rasteriza a matriz (margem de 4 módulos) e lê com o jsqr. */
@@ -196,9 +197,12 @@ describe('GET /api/qr', () => {
 describe('o painel', () => {
   const BASE = { id: 'abc123', slug: 'formatura-2026', title: 'Formatura 2026', status: 'entregue', visible: true, accessType: 'public', driveUrl: `https://drive.google.com/drive/folders/${RAIZ}`, photos: [] };
 
-  it('o menu do projeto tem a ação "QR code da galeria…" com o ícone', () => {
+  it('o QR code mora no topo da tela de edição do projeto (saiu do menu "⋯") e na aba Entre Nós', () => {
     const card = cardProjetoPainel(BASE, { esc: s => String(s), safeUrl: s => s, rotulo: s => s, atrasado: () => false, icones: ICONES });
-    expect(card).toMatch(/data-action="qr"[^>]*>[\s\S]*?QR code da galeria/);
+    expect(card).not.toContain('data-action="qr"');
+    const pagina = dashboardHTML([BASE], [], 'NONCE');
+    expect(pagina).toMatch(/id="fa-qr" data-onclick="formQr">[\s\S]*?QR code…/);
+    expect(pagina).toContain('function formQr(btn) { if (editingId) abreQr(editingId, btn); }');
     expect(ICONES.qr).toContain('<svg');
   });
 

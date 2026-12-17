@@ -11,7 +11,7 @@ import { CORES_DO_ALBUM } from './album.js';
 import { PALETA_ALBUM as P } from '../config.js';
 
 /**
- * @typedef {{ p: string, r: string }} Pergunta  r: HTML (só texto fixo daqui)
+ * @typedef {{ p: string, r: string, abertura?: boolean }} Pergunta  r: HTML (só texto fixo daqui); abertura: só no álbum
  * @typedef {{ tema: string, titulo: string, resumo: string, perguntas: Pergunta[], so?: 'pix' }} Tema
  */
 
@@ -28,7 +28,7 @@ export const TEMAS_DE_AJUDA = [
       { p: 'O que é "Talvez seja você"?', r: 'São fotos menos parecidas com a selfie: você de lado, de longe ou com pouca luz. Confira uma por uma.' },
       { p: 'Faltou foto minha. E agora?', r: 'A busca é aproximada: pode faltar foto e pode aparecer alguém parecido. Tente outra selfie e, para ter certeza, olhe o evento inteiro em <b>Ver todas as fotos</b>.' },
       { p: 'Chegaram fotos novas. Preciso buscar de novo?', r: 'Não. No aparelho em que você buscou, <b>Ver minhas fotos</b> confere sozinho as fotos que chegaram depois e marca as novas.' },
-      { p: 'Posso fazer um cartão para os stories?', r: 'Sim. Depois da busca, toque em <b>Criar cartão para os stories</b>: o próprio celular monta uma imagem com as suas melhores fotos. Nada é enviado; ela só sai do aparelho se você compartilhar ou baixar.' },
+      { p: 'Posso fazer um cartão para os stories?', abertura: true, r: 'Sim. Depois da busca, toque em <b>Criar cartão para os stories</b>: o próprio celular monta uma imagem com as suas melhores fotos. Nada é enviado; ela só sai do aparelho se você compartilhar ou baixar.' },
       { p: 'Não quero aparecer na busca', r: 'Na página do álbum, toque em <b>Achar minhas fotos pelo rosto</b> e, no fim da janela, em <b>Não quero aparecer na busca</b>; depois mande uma selfie: o seu rosto sai do índice, inclusive das fotos que chegarem depois. As fotos continuam no álbum; para tirar uma foto, veja <a href="{base}/ajuda/remover">Tirar uma foto do álbum</a>.' },
     ],
   },
@@ -104,11 +104,14 @@ export const TEMAS_DE_AJUDA = [
 
 /**
  * Os temas que valem para este álbum (o de apoio só com Pix cadastrado).
- * @param {{ pixChave?: unknown }} event
+ * @param {{ pixChave?: unknown, galeriaAbertura?: unknown }} event
  */
 export function temasDoAlbum(event) {
   const temPix = typeof event.pixChave === 'string' && event.pixChave.trim() !== '';
-  return TEMAS_DE_AJUDA.filter(t => t.so !== 'pix' || temPix);
+  const emAlbum = !!String(event.galeriaAbertura || '').trim();
+  return TEMAS_DE_AJUDA.filter(t => t.so !== 'pix' || temPix)
+    // "abertura": só vale no álbum (o cartão para os stories só existe nele).
+    .map(t => ({ ...t, perguntas: t.perguntas.filter(q => !q.abertura || emAlbum) }));
 }
 
 const CSS = `

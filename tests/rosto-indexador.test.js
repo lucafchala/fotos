@@ -362,7 +362,7 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, vistas: 2, descritas: 1 });
     const lido = await (await pede(`/api/busca/estado?slug=${SLUG}`, { token: TOKEN })).json();
-    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], progresso: null, origem: 'guardado', geracaoPedida: 0, rosto: false, ocultas: [] });
+    expect(lido).toEqual({ vistas: [`${CAP_A}:${F(1)}`, `:${F(2)}`], descritas: [F(1)], qualidade: 'NONE', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [], movidas: [], progresso: null, origem: 'guardado', geracaoPedida: 0, rosto: false, texto: false, ocultas: [] });
   });
 
   it('sem estado guardado, monta do que o banco da busca já sabe — a troca não reprocessa o álbum', async () => {
@@ -423,5 +423,38 @@ describe('a rota do estado no site (/api/busca/estado)', () => {
     expect(estadoDoIndexadorLimpo({ vistas: 'x', descritas: {}, qualidade: 'none', geracao: -3, limpar: 'sim', dia: 'ontem', noDia: -1, ausentes: ['x@2026-01-01', `${F(1)}@ontem`, `${F(2)}@2026-11-30`], movidas: ['../x', `${CAP_A}:${F(1)}`] })).toEqual({ vistas: [], descritas: [], qualidade: '', geracao: 0, limpar: false, dia: '', noDia: 0, quentes: [], quentesLarguras: '', ausentes: [`${F(2)}@2026-11-30`], movidas: [`${CAP_A}:${F(1)}`], progresso: null });
     const muitas = Array.from({ length: 20050 }, (_, i) => `:FOTO_${String(i).padStart(8, '0')}`);
     expect(estadoDoIndexadorLimpo({ vistas: muitas }).vistas).toHaveLength(20000);
+  });
+});
+
+describe('o estado devolve as leituras do projeto (buscaLeituras)', () => {
+  const EVENTO = { id: '1', slug: SLUG, title: 'Álbum', accessType: 'public', galeriaCapitulos: true, comingSoon: true, visible: false, driveUrl: 'https://drive.google.com/drive/folders/RAIZ_PASTA_0001' };
+  /** @type {any} */ let env;
+  /** @type {any} */ let worker;
+  /** @param {Record<string, any>} evento */
+  async function prepara(evento) {
+    const store = new Map([['events', JSON.stringify([evento])]]);
+    const kv = { async get(/** @type {string} */ k) { return store.has(k) ? store.get(k) : null; }, async put(/** @type {string} */ k, /** @type {string} */ v) { store.set(k, v); },
+      async delete(/** @type {string} */ k) { store.delete(k); }, async list() { return { keys: [], list_complete: true, cursor: null }; } };
+    vi.resetModules();
+    worker = (await import('../src/index.js')).default;
+    env = withDurableObjects({ FOTOS: kv, CONSENT_DB: d1Sqlite(), ROSTO_INDEXADOR_TOKEN: TOKEN });
+  }
+  /** @param {string} path */
+  const le = (path) => worker.fetch(new Request(`https://fotos.lucafchala.com${path}`, { headers: { 'X-Rosto-Indexador': TOKEN } }), env, { waitUntil() {} });
+
+  it('com o campo, devolve `leituras`; sem o campo (legado), a chave nem aparece', async () => {
+    await prepara({ ...EVENTO, buscaLeituras: ['coisas', 'texto'] });
+    const com = await (await le(`/api/busca/estado?slug=${SLUG}`)).json();
+    expect(com.leituras).toEqual(['texto', 'coisas']);
+
+    await prepara(EVENTO);
+    const sem = await (await le(`/api/busca/estado?slug=${SLUG}`)).json();
+    expect('leituras' in sem).toBe(false);
+  });
+
+  it('lista vazia vale: o estado devolve leituras []', async () => {
+    await prepara({ ...EVENTO, buscaLeituras: [] });
+    const r = await (await le(`/api/busca/estado?slug=${SLUG}`)).json();
+    expect(r.leituras).toEqual([]);
   });
 });

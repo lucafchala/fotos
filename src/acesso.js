@@ -33,6 +33,8 @@ import {
   ACESSO_SELFIE_MAX_BYTES, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_LISTA_MAX_NOMES, ACESSO_QUADROS, ACESSO_PENDENTES_MAX,
 } from './config.js';
 import { signToken, verifyToken } from './security.js';
+import { aprovacaoLigada } from './utils.js';
+import { diasDoControle } from './controle.js';
 import { leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 
 /**
@@ -253,7 +255,9 @@ const geracao = evento => {
  * @param {Acesso} acesso
  */
 export async function cookieDeAcesso(secret, evento, { pessoa, aparelho }) {
-  const ttl = ACESSO_COOKIE_DIAS * 86400;
+  // O evento só para aprovados (Entre Nós) segue com o ano de sempre; o método
+  // "Aprovação" de um projeto comum (#136) usa os dias do controle de acesso.
+  const ttl = (evento.accessType === 'aprovacao' ? ACESSO_COOKIE_DIAS : diasDoControle(evento)) * 86400;
   const g = geracao(evento);
   const token = await signToken(secret, { purpose: 'acesso', scope: `${doProjeto(evento)}:${pessoa}:${aparelho}:${g}`, ttlSecs: ttl });
   return `${nomeDoCookie(evento.slug)}=${pessoa}.${aparelho}.${g}.${token}; Path=/; Max-Age=${ttl}; HttpOnly; Secure; SameSite=Lax`;
@@ -362,7 +366,7 @@ export function esqueceCancelados() { _cancelados.clear(); }
  * @returns {Promise<Acesso | null>}
  */
 export async function temAcesso(request, env, evento, secret) {
-  if (!evento || evento.accessType !== 'aprovacao' || evento.comingSoon) return null;
+  if (!evento || !aprovacaoLigada(evento) || evento.comingSoon) return null;
   const a = await leAcesso(request, secret, evento);
   if (!a) return null;
   const fora = await cancelados(env, evento.slug);
@@ -791,6 +795,8 @@ export async function apagaAcessoDoProjeto(env, slug) {
       db.prepare('DELETE FROM acesso_aparelho WHERE slug = ?').bind(slug),
       db.prepare('DELETE FROM acesso_pessoa WHERE slug = ?').bind(slug),
       db.prepare('DELETE FROM acesso_lista WHERE slug = ?').bind(slug),
+      // A lista de e-mails do controle de acesso (#136) também sai com o projeto.
+      db.prepare('DELETE FROM controle_email WHERE slug = ?').bind(slug),
     ]);
   }
   esqueceCanceladosDe(slug);

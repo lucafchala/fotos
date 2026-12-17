@@ -31,6 +31,7 @@ import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, 
 import { VENDOR } from '../content/vendor.js';
 import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../config.js';
 import { ehVideo, ordemDosAutores } from '../drive.js';
+import { GALERIA_EXTRA_JS } from './galeria-extra.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { honeypotFieldHTML, HONEYPOT_CSS, ASSINATURA_CURTA_LEN } from '../security.js';
 import { urlLh3, descreveRenovacao } from '../drive.js';
@@ -39,6 +40,7 @@ import { nomesDaListagem } from '../nomes.js';
 import { rotuloDoPeriodo } from './album.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
+import { scriptAsset } from './script-asset.js';
 import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 
 // Álbum com domínio próprio (Entre Nós): a página do evento usa a paleta da
@@ -431,6 +433,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     capNome: capitulo ? capitulo.nome : '',
     // Só o dono: a capa escolhida deste evento (o botão "Usar como capa").
     capa: dono && capitulo && event.capasEventos && typeof event.capasEventos[capitulo.slug] === 'string' ? event.capasEventos[capitulo.slug] : '',
+    // Só o dono: os ids da faixa da página do projeto (#249), na ordem marcada.
+    faixa: dono && Array.isArray(event.faixaFotos) ? event.faixaFotos : [],
     titulo,
     // `as` (v3.8.8): a assinatura do endereço de cada foto (/f/, foto-rota.js),
     // todas juntas e na ordem de `fotos`, ASSINATURA_CURTA_LEN caracteres cada
@@ -684,6 +688,11 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-ver-a .g-btn{flex:1 1 9rem}
     .g-ver-a .g-prim{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
     .g-ver-a .g-btn[disabled]{opacity:.6;cursor:progress}
+    .g-conf{font-size:.95rem;line-height:1.45;margin:0 0 .9rem;color:var(--text)}
+    .g-conf-a{display:flex;gap:.6rem}
+    .g-conf-a .g-btn{flex:1 1 0;min-height:48px}
+    .g-conf-a .g-prim{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+    .g-prog{display:block;width:100%;height:6px;margin:.2rem 0 .7rem;accent-color:var(--accent)}
     .g-folha-msg{font-size:.8rem;color:var(--text-muted);min-height:1.2em;margin:.2rem 0 .6rem}
     .g-folha-rod{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
     .g-folha-rod a{font-size:.78rem;color:var(--text-muted)}
@@ -738,7 +747,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-eh-video .pswp__button--zoom{display:none}
     .pswp__button--g-fav.on .pswp__icn{fill:#ff6b86}
     .pswp__button--g-ocultar.on .pswp__icn{fill:#ff8a65}
-    .pswp__button--g-capa.on .pswp__icn{fill:#f9de4b}
+    .pswp__button--g-capa.on .pswp__icn,.pswp__button--g-faixa.on .pswp__icn{fill:#f9de4b}
     .pswp__counter{white-space:nowrap}
     .g-t.pendente .g-oc{background:#92400e}
     .g-t.pendente img.ok{opacity:.45}
@@ -2721,6 +2730,16 @@ const SCRIPT = `
     return c && c.element && c.element.gPlayer ? c.element.gPlayer : null;
   }
 
+  // O quadro de espera do slide: a miniatura da grade quando ela já carregou
+  // (está no cache); se a grade ainda não chegou nessa foto (carga preguiçosa;
+  // currentSrc vazio ou o GIF), a mesma URL de 400 px que a grade pediria,
+  // pequena e já aquecida no R2. Sem isso o slide ficava cinza até a foto.
+  /** @param {Foto} f */
+  function miniaturaDe(f) {
+    const s = f.img.currentSrc;
+    return s && s.indexOf('data:') !== 0 ? s : lh3(f.id, 400);
+  }
+
   function dadosSlide(f) {
     if (f.video) {
       return {
@@ -2749,7 +2768,7 @@ const SCRIPT = `
         gCheio: baixas.length < larguras.length ? conjunto(larguras) : '',
         width: f.w || LONGO_ESTIMADO,
         height: f.h || Math.round(LONGO_ESTIMADO / 1.5),
-        msrc: f.img.currentSrc || undefined,
+        msrc: miniaturaDe(f),
         alt: f.alt,
         element: f.el,
       };
@@ -2767,7 +2786,7 @@ const SCRIPT = `
       gSoAoAmpliar: true,
       width: f.w || LONGO_ESTIMADO,
       height: f.h || Math.round(LONGO_ESTIMADO / 1.5),
-      msrc: f.img.currentSrc || undefined,
+      msrc: miniaturaDe(f),
       alt: f.alt,
       element: f.el,
     };
@@ -2873,6 +2892,11 @@ const SCRIPT = `
       });
       lightbox.addFilter('numItems', function () { return vistas.length; });
       lightbox.addFilter('itemData', function (_d, index) { return dadosSlide(vistas[index]); });
+      // Quadro de espera em TODOS os slides (o padrão do PhotoSwipe só dá o
+      // msrc ao primeiro): quem passa rápido vê a miniatura em vez de cinza.
+      lightbox.addFilter('placeholderSrc', function (src, content) {
+        return src || (content && content.data && content.data.msrc) || false;
+      });
       // Slide de vídeo: a fachada no lugar do <img> (e, ao sair do slide, o
       // player some e ela volta).
       lightbox.on('contentLoad', function (e) {
@@ -2969,7 +2993,7 @@ const SCRIPT = `
         if (sl && sl.content && sl.content.data && sl.content.data.gCheio && sl.currZoomLevel > sl.zoomLevels.initial * 1.01) sobeNoVisualizador(sl.content);
       });
       lightbox.on('change', function () {
-        soltaUmToque();
+        if (dl) dl.soltaUmToque();
         const atual = lightbox.pswp.currSlide && lightbox.pswp.currSlide.content;
         if (atual && atual.element && atual.element.complete && atual.element.naturalWidth > 0) agendaSubidaLb(atual);
         const f = vistas[lightbox.pswp.currIndex];
@@ -2978,7 +3002,7 @@ const SCRIPT = `
         marcaTipoDoSlide();
       });
       lightbox.on('close', function () {
-        soltaUmToque();
+        if (dl) dl.soltaUmToque();
         const p = playerAtual();
         if (p) p.desativa();
         // Fechou pela interface (×, Esc, arrastar): tira a entrada que a
@@ -2996,7 +3020,7 @@ const SCRIPT = `
       });
       // O foco vai no 'destroy': no 'close' o visor ainda prende o foco
       // (trapFocus) e o puxava de volta, e ele acabava no <body>.
-      lightbox.on('openingAnimationEnd', function () { mostraDicaBaixar(lightbox.pswp); });
+      lightbox.on('openingAnimationEnd', function () { comDl(function (d) { d.mostraDicaBaixar(lightbox.pswp); }); });
       lightbox.on('destroy', function () {
         const f = focoAoSair;
         focoAoSair = null;
@@ -3100,14 +3124,14 @@ const SCRIPT = `
       name: 'g-baixar', order: 9, isButton: true, title: 'Baixar', html: ICONE_BAIXAR,
       onClick: function (_e, _el, p) {
         const f = vistas[p.currIndex];
-        if (f) abreFolha([f]);
+        if (f) comDl(function (d) { d.abreFolha([f]); });
       },
     });
     pswp.ui.registerElement({
       name: 'g-compartilhar', order: 10, isButton: true, title: 'Compartilhar', html: ICONE_COMPARTILHAR,
       onClick: function (_e, _el, p) {
         const f = vistas[p.currIndex];
-        if (f) compartilhaFoto(f);
+        if (f) comDl(function (d) { d.compartilhaFoto(f); });
       },
     });
     if (D.dono && D.cap) {
@@ -3139,6 +3163,34 @@ const SCRIPT = `
       });
     }
     if (D.dono) {
+      // "Na faixa" (#249): marca a foto para a faixa da página do projeto (ordem
+      // da marcação, até 24). Só o dono vê; o servidor confere a sessão.
+      pswp.ui.registerElement({
+        name: 'g-faixa', order: 13, isButton: true, title: 'Pôr na faixa da página do projeto',
+        html: '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M16 5l3.4 7 7.600 1.100-5.500 5.400 1.300 7.600L16 22.400l-6.800 3.700 1.300-7.600-5.500-5.400L12.600 12z"/></svg>',
+        onInit: function (el, p) {
+          const sync = function () {
+            const f = vistas[p.currIndex];
+            const on = !!f && D.faixa.indexOf(f.id) !== -1;
+            el.classList.toggle('on', on);
+            el.setAttribute('aria-pressed', String(on));
+            el.title = on ? 'Na faixa da página: toque para tirar' : 'Pôr na faixa da página do projeto';
+            el.setAttribute('aria-label', el.title);
+          };
+          p.on('change', sync);
+          sync();
+          el.sincroniza = sync;
+        },
+        onClick: function (_e, el, p) {
+          const f = vistas[p.currIndex];
+          if (!f) return;
+          const on = D.faixa.indexOf(f.id) === -1;
+          fetch('/api/galeria/faixa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: D.slug, foto: f.id, on: on }) })
+            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Erro ' + r.status); return j; }); })
+            .then(function (j) { D.faixa = j.faixa; el.sincroniza(); avisa(on ? 'Na faixa da página' : 'Fora da faixa'); })
+            .catch(function (e) { avisa(e.message || 'Não deu para marcar. Tente de novo.'); });
+        },
+      });
       pswp.ui.registerElement({
         name: 'g-ocultar', order: 11, isButton: true, title: 'Ocultar dos visitantes', html: ICONE_OCULTAR,
         onInit: function (el, p) {
@@ -3170,7 +3222,7 @@ const SCRIPT = `
       html: '<span class="g-bg-ic" aria-hidden="true">' + ICONE_BAIXAR_SVG + '</span><span class="g-bg-t">Baixar</span>',
       onClick: function (_e, el, p) {
         const f = vistas[p.currIndex];
-        if (f) baixaUmToque(f, el);
+        if (f) comDl(function (d) { d.baixaUmToque(f, el); });
       },
     });
     pswp.ui.registerElement({
@@ -3229,202 +3281,19 @@ const SCRIPT = `
       // Rede ruim: a vizinha seguinte só, para não disputar com a aberta.
       // Com a rede boa, 6 à frente e 2 atrás: quem passa rápido não alcança
       // a que ainda está chegando (cada uma tem de 20 a 400 KB).
-      lb.options.preload = redeRuim ? [0, 1] : [2, 6];
+      lb.options.preload = redeRuim ? [0, 1] : [2, 10];
       lb.loadAndOpen(Math.max(0, i));
     }).catch(function () {
       avisa('O visualizador não carregou. Recarregue a página.');
     });
   }
 
-  // ---- Downloads ----
-  // O arquivo baixado é SEMPRE o do Drive: os mesmos bytes e o mesmo nome. O
-  // site não redimensiona, não renomeia, não recodifica. "Tamanho máximo" é o
-  // original da pasta do projeto; "para redes" é o arquivo de mesmo nome da
-  // pasta do Instagram (f.redes), só nas fotos que têm par lá.
-  //
-  // Como o arquivo chega ao aparelho:
-  //  - Android e computador: download comum (<a download>) — o navegador salva
-  //    o arquivo e pronto. Nada de folha de compartilhamento.
-  //  - iPhone e iPad: o download comum cai no app Arquivos, longe do Fotos. O
-  //    melhor caminho do iOS é a folha do sistema com o ARQUIVO ("Salvar
-  //    imagem" põe direto no Fotos, "Salvar N imagens" idem): botão "Salvar no
-  //    Fotos". "Baixar arquivo" segue disponível (Arquivos).
-  const LOTE_MAX_FOTOS = 20;
-  const LOTE_MAX_BYTES = 80e6;
-
-  // A ÚNICA checagem de plataforma da página (de resto vale detectar recurso,
-  // nunca modelo de aparelho). Aqui não dá: canShare({ files }) existe no
-  // Android, no iOS e no desktop, e só o iOS tem o "Salvar imagem" que põe a
-  // foto no Fotos. Safari e Chrome do iOS são ambos WebKit, e o iPadOS finge
-  // ser um Mac (plataforma MacIntel) mas é o único "Mac" com tela de toque. O
-  // userAgentData não ajuda: o WebKit não o tem. A regra de "não decidir por
-  // aparelho" vale para a RESOLUÇÃO das imagens, que segue por pixels físicos.
-  function ehIOS() {
-    try {
-      if (/iP(hone|ad|od)/.test(navigator.userAgent || '')) return true;
-      return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-    } catch (e) { return false; }
-  }
-  const IOS = ehIOS();
-  function podeCompartilharArquivos(arquivos) {
-    try { return typeof navigator.canShare === 'function' && navigator.canShare({ files: arquivos }); } catch (e) { return false; }
-  }
-  function aceitaArquivoDeTeste() {
-    try { return podeCompartilharArquivos([new File(['x'], 'x.jpg', { type: 'image/jpeg' })]); } catch (e) { return false; }
-  }
-  // iOS 15+ com Web Share de arquivo: sem isso, só "Baixar arquivo".
-  const salvaNoFotos = IOS && aceitaArquivoDeTeste();
-
-  const folha = document.getElementById('g-folha');
-  const folhaT = document.getElementById('g-folha-t');
-  const folhaOps = document.getElementById('g-folha-ops');
-  const folhaMsg = document.getElementById('g-folha-msg');
-  /** @type {Element | null} */
-  let focoAntes = null;
-  let geracao = 0;
-
-  // semConta (c=0): o pedido NÃO é um download para a contagem de baixadas —
-  // o botão Compartilhar do visualizador, e a nova busca de um arquivo que o
-  // iPhone recusou salvar no Fotos (a primeira busca dele já contou). O
-  // servidor serve o mesmo arquivo; só não soma em "Fotos baixadas".
-  function urlBaixar(f, v, semConta) {
-    return '/galeria/' + encodeURIComponent(D.slug) + (D.cap ? '/' + encodeURIComponent(D.cap) : '') + '/baixar/' + f.id + '?v=' + v + (semConta ? '&c=0' : '');
-  }
-  // ---- Fila de download (item 1g.4a) ----
-  // O Google pode recusar o arquivo quando ele é muito baixado (o servidor
-  // responde 503 "ocupado" com Retry-After; o limite por IP responde 429).
-  // Nenhum erro cru: o botão vira "Na fila…", conta os segundos e tenta de
-  // novo sozinho, com intervalo crescente, por até ~5 min. Uma tentativa por
-  // vez nesta aba (filaViva). "Cancelar" e fechar a janela encerram a fila.
-  const FILA_MAX_S = 300;
-  const FILA_PASSO_MAX_S = 120;
-  let filaViva = false;
-  let filaCancelada = false;
-  function segundosDe(r) {
-    const s = Number.parseInt(r.headers.get('Retry-After') || '', 10);
-    return s > 0 ? Math.min(s, FILA_PASSO_MAX_S) : 30;
-  }
-  // Pergunta "está pronto?" sem baixar o arquivo (?p=1: o servidor pede só o
-  // primeiro byte ao Drive e responde 204). Rede fora ou resposta estranha:
-  // segue para o download direto, como antes da fila.
-  async function sondaDownload(f, v) {
-    let r;
-    try { r = await fetch(urlBaixar(f, v, true) + '&p=1', { credentials: 'same-origin' }); } catch (e) { return { ok: true }; }
-    if (r.status === 204 || r.status === 200) return { ok: true };
-    if (r.status === 429 || r.status === 503) return { espera: segundosDe(r) };
-    let msg = '';
-    try { msg = (await r.json()).error || ''; } catch (e) { msg = ''; }
-    return { erro: msg || 'Não foi possível baixar esta foto agora.' };
-  }
-  function rotuloDoBotao(botao, texto) {
-    if (!botao) return;
-    const forte = botao.querySelector('strong');
-    const alvo = forte || botao;
-    if (!botao.dataset.orig) botao.dataset.orig = alvo.textContent || '';
-    alvo.textContent = texto === null ? botao.dataset.orig : texto;
-    if (texto === null) delete botao.dataset.orig;
-  }
-  // Espera s segundos mostrando a contagem no botão; a mensagem da folha (que
-  // é aria-live) muda só de 10 em 10 s, para o leitor de tela não narrar cada
-  // segundo. Devolve false se cancelaram ou fecharam a janela.
-  function esperaNaFila(s, minha, botao) {
-    return new Promise(function (resolve) {
-      let resta = Math.ceil(s);
-      const passo = function () {
-        if (minha !== geracao || filaCancelada) { resolve(false); return; }
-        if (resta <= 0) { resolve(true); return; }
-        rotuloDoBotao(botao, 'Na fila… tentando de novo em ' + resta + ' s');
-        if (folhaMsg && (resta === Math.ceil(s) || resta % 10 === 0)) folhaMsg.textContent = 'Muita gente baixando agora. Você está na fila: tentamos de novo sozinhos. Deixe esta janela aberta.';
-        resta--;
-        setTimeout(passo, 1000);
-      };
-      passo();
-    });
-  }
-  // Cada espera é a anterior x1,5 (limite FILA_PASSO_MAX_S) com ±20% de jitter.
-  function proximaEspera(anterior) {
-    const base = Math.min(FILA_PASSO_MAX_S, Math.max(anterior, anterior * 1.5));
-    return Math.max(5, Math.round(base * (0.8 + Math.random() * 0.4)));
-  }
-  function botaoCancelarFila() {
-    const c = document.createElement('button');
-    c.type = 'button';
-    c.className = 'g-btn';
-    c.textContent = 'Cancelar';
-    c.setAttribute('data-acao', 'cancela-fila');
-    c.addEventListener('click', function () { filaCancelada = true; });
-    return c;
-  }
-  // O mesmo para quem busca o arquivo na memória (iPhone, "Salvar no Fotos"):
-  // 503/429 viram espera na fila e nova tentativa, não erro.
-  async function buscaNaFila(f, v, minha, botao) {
-    const inicio = Date.now();
-    let espera = 0;
-    filaViva = true;
-    filaCancelada = false;
-    const cancelar = botaoCancelarFila();
-    let mostrouCancelar = false;
-    try {
-      for (;;) {
-        try {
-          return await buscaArquivo(f, v);
-        } catch (e) {
-          if (!e || !e.espera) throw e;
-          if (Date.now() - inicio > FILA_MAX_S * 1000) throw new Error('Continua muito movimentado. Tente de novo daqui a alguns minutos.');
-          espera = espera ? proximaEspera(espera) : e.espera;
-          if (!mostrouCancelar && folhaOps) { folhaOps.appendChild(cancelar); mostrouCancelar = true; }
-          if (!await esperaNaFila(espera, minha, botao)) throw new Error(minha !== geracao ? 'Cancelado.' : 'Cancelado. Toque para tentar de novo.');
-        }
-      }
-    } finally {
-      filaViva = false;
-      rotuloDoBotao(botao, null);
-      if (mostrouCancelar) cancelar.remove();
-    }
-  }
-  // Baixa a lista, UM arquivo por vez: sonda; se estiver ocupado, espera na
-  // fila e sonda de novo; se estiver pronto, dispara o download direto (o mesmo
-  // <a download> de sempre). Devolve true se todos saíram.
-  async function baixaNaFila(lista, v, jaContadas, minha, botao) {
-    filaViva = true;
-    filaCancelada = false;
-    const cancelar = botaoCancelarFila();
-    let mostrouCancelar = false;
-    const inicio = Date.now();
-    let feitos = 0;
-    try {
-      for (let k = 0; k < lista.length; k++) {
-        const f = lista[k];
-        let espera = 0;
-        for (;;) {
-          if (minha !== geracao || filaCancelada) return false;
-          const s = await sondaDownload(f, v);
-          if (minha !== geracao || filaCancelada) return false;
-          if (s.erro) { if (folhaMsg) folhaMsg.textContent = s.erro; return false; }
-          if (s.ok) break;
-          if (Date.now() - inicio > FILA_MAX_S * 1000) {
-            if (folhaMsg) folhaMsg.textContent = 'Continua muito movimentado. Tente de novo daqui a alguns minutos' + (feitos ? ' (' + feitos + ' de ' + lista.length + ' já saíram).' : '.');
-            return false;
-          }
-          espera = espera ? proximaEspera(espera) : s.espera;
-          if (!mostrouCancelar && folhaOps) { folhaOps.appendChild(cancelar); mostrouCancelar = true; }
-          if (!await esperaNaFila(espera, minha, botao)) return false;
-        }
-        rotuloDoBotao(botao, null);
-        linkDireto(urlBaixar(f, v, !!jaContadas && jaContadas.has(f.id)), D.amigavel ? arquivoDe(f, v).nome : '');
-        feitos++;
-        if (k + 1 < lista.length) await new Promise(function (r) { setTimeout(r, 700); });
-      }
-      return true;
-    } finally {
-      filaViva = false;
-      rotuloDoBotao(botao, null);
-      if (mostrouCancelar) cancelar.remove();
-    }
-  }
-
-  // O que a versão entrega para a foto: nome e peso do arquivo (ou null).
-  // Com "nomes amigáveis" o nome é o que o servidor vai pôr no
+  // ---- Downloads: vivem em /galeria-extra.<hash>.js (#254) ----
+  // A folha de baixar, o ZIP, os lotes e a fila (src/ui/galeria-extra.js) não
+  // fazem falta para a grade aparecer: vêm num segundo arquivo imutável, no
+  // tempo ocioso depois da grade ou no primeiro toque em baixar (o que vier
+  // antes). Aqui ficam o que o resto da página também usa (extDoNome,
+  // favoritas, a folha) e os atalhos que carregam o arquivo sob demanda.
   // Content-Disposition: prefixo da seção + cauda da foto + extensão do
   // arquivo entregue (nomes.js; mesmo cálculo, a lista vem pronta do servidor).
   function extDoNome(n) {
@@ -3433,544 +3302,45 @@ const SCRIPT = `
     const e = m[1].toLowerCase();
     return e === 'jpeg' ? 'jpg' : e;
   }
-  function nomeAmigavelDe(f, nome) {
-    if (!D.amigavel || !f.cauda) return nome;
-    const ext = extDoNome(nome);
-    return D.amigavel[f.s] + f.cauda + (ext ? '.' + ext : '');
-  }
-  function arquivoDe(f, v) {
-    const a = v === 'redes' ? f.redes : { nome: f.nome, bytes: f.bytes };
-    return a ? { nome: nomeAmigavelDe(f, a.nome), bytes: a.bytes } : a;
-  }
-  function daVersao(lista, v) {
-    return v === 'redes' ? lista.filter(function (f) { return !!f.redes; }) : lista;
-  }
-  function somaBytes(lista, v) {
-    return lista.reduce(function (t, f) { const a = arquivoDe(f, v); return t + (a && a.bytes ? a.bytes : 0); }, 0);
-  }
-  function linkDireto(url, nome) {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = nome || '';
-    // Download passa pelo Worker (cota do Drive): nada de robô seguindo.
-    a.rel = 'nofollow';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
-  const TIPOS = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff', mov: 'video/quicktime', mp4: 'video/mp4', m4v: 'video/mp4' };
-  // "Salvar no Fotos" segura o arquivo INTEIRO na memória da aba do Safari:
-  // vídeo acima disto só sai como "Baixar arquivo" (o download vai direto para
-  // o disco, em fluxo).
-  const VIDEO_FOTOS_MAX = 100e6;
-  // Os bytes vêm como o servidor mandou; o nome é o do Drive (X-Nome-Arquivo).
-  // O tipo só diz à folha do sistema que é imagem (se o Drive mandou
-  // octet-stream, vale a extensão) — não toca em byte nenhum.
-  async function buscaArquivo(f, v, semConta) {
-    const r = await fetch(urlBaixar(f, v, semConta), { credentials: 'same-origin' });
-    if (r.status === 429 || r.status === 503) {
-      // Fila (item 1g): quem chamou decide se espera e tenta de novo.
-      const e = /** @type {any} */ (new Error('Muita gente baixando esta foto agora. Tente de novo em alguns minutos.'));
-      e.espera = segundosDe(r);
-      throw e;
-    }
-    if (!r.ok) {
-      let msg = '';
-      try { msg = (await r.json()).error || ''; } catch (e) { msg = ''; }
-      throw new Error(msg || 'O Google recusou a foto (' + r.status + ').');
-    }
-    const blob = await r.blob();
-    let nome = '';
-    try { nome = decodeURIComponent(r.headers.get('X-Nome-Arquivo') || ''); } catch (e) { nome = ''; }
-    nome = nome || arquivoDe(f, v).nome;
-    let tipo = blob.type;
-    if (!tipo || (tipo.indexOf('image/') !== 0 && tipo.indexOf('video/') !== 0)) {
-      const ext = (nome.match(/[.]([A-Za-z0-9]+)$/) || [])[1];
-      tipo = (ext && TIPOS[ext.toLowerCase()]) || (f.video ? 'video/mp4' : 'image/jpeg');
-    }
-    return new File([blob], nome, { type: tipo });
-  }
-
-  function opcao(titulo, detalhe) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'g-op';
-    const t = document.createElement('strong');
-    t.textContent = titulo;
-    const d = document.createElement('span');
-    d.textContent = detalhe;
-    b.appendChild(t);
-    b.appendChild(d);
-    return b;
-  }
-  function botaoAcao(texto, primario) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'g-btn' + (primario ? ' g-prim' : '');
-    b.textContent = texto;
-    return b;
-  }
-
-  // Texto de cada versão na folha. Nome e peso são os do arquivo que SERÁ
-  // baixado; com várias fotos, "para redes" diz quantas têm a versão.
-  function detalheDaVersao(lista, v) {
-    const com = daVersao(lista, v);
-    const total = somaBytes(com, v);
-    if (lista.length === 1) {
-      const f = lista[0];
-      const a = arquivoDe(f, v);
-      const dim = v === 'max' && f.w && !f.estimada && !f.video ? ' · ' + f.w + ' × ' + f.h + ' px' : '';
-      return (v === 'redes' ? 'Da pasta do Instagram, sem alteração · ' : 'O arquivo original · ') + a.nome + dim + (a.bytes ? ' · ' + fmtBytes(a.bytes) : '');
-    }
-    if (v === 'redes') {
-      const so = com.length === lista.length ? 'As ' + lista.length + ' fotos' : com.length + ' de ' + lista.length + ' fotos têm esta versão (as outras ficam de fora)';
-      return so + ' · arquivos da pasta do Instagram, sem alteração' + (total ? ' · ' + fmtBytes(total) + ' no total' : '');
-    }
-    return 'Os arquivos originais, sem alteração' + (total ? ' · ' + fmtBytes(total) + ' no total' : '');
-  }
-
-  // Foto com uma versão só (sem a de redes, que é a única que pode faltar:
-  // o tamanho máximo é o original e sempre existe), fora do iPhone e sem
-  // Live Photo: não há o que escolher, então baixa direto e avisa embaixo
-  // (4.8.0, pedido do dono). No iPhone a folha fica: é nela que se escolhe
-  // entre "Salvar no Fotos" e "Baixar arquivo", e o iOS só abre a folha do
-  // sistema dentro de um toque.
-  function semEscolha(lista) {
-    if (lista.length !== 1 || IOS) return false;
-    const f = lista[0];
-    return !f.redes && !f.live;
-  }
-  let diretoEmCurso = false;
-  async function baixaDireto(f) {
-    // Toque duplo durante a sonda, ou fila de outro download andando: um por vez.
-    if (diretoEmCurso || filaViva) { avisa('Já há um download em andamento. Espere ele terminar.'); return; }
-    diretoEmCurso = true;
-    try {
-      avisa('Download iniciado');
-      const s = await sondaDownload(f, 'max');
-      if (s.ok) { linkDireto(urlBaixar(f, 'max', false), D.amigavel ? arquivoDe(f, 'max').nome : ''); return; }
-      if (s.erro) { avisa(s.erro); return; }
-      // Ocupado (429/503): a espera tem contagem e Cancelar, e isso mora na
-      // folha. Abre a folha e já começa a fila por ela.
-      abreFolha([f], true);
-      const b = folhaOps && (folhaOps.querySelector('.g-op[data-v="max"]') || folhaOps.querySelector('.g-op'));
-      if (b) /** @type {HTMLElement} */ (b).click();
-    } finally {
-      diretoEmCurso = false;
-    }
-  }
-
-  // ---- "Baixar" do visor em um toque, tamanho máximo (02/12/2026) ----
-  // Android e computador: o download direto do original (baixaDireto). iPhone
-  // e iPad: o arquivo vem para a memória e a folha do sistema abre com ele
-  // ("Salvar imagem" põe no Fotos). O iOS só abre a folha dentro de um toque:
-  // se o arquivo demorou e o toque venceu, o próprio botão vira "Salvar no
-  // Fotos" e o toque seguinte abre a folha. Ocupado (429/503): a janela com a
-  // fila, como antes. O iPhone recusou: download comum (app Arquivos).
-  let umToque = 0;
-  /** @type {(() => void) | null} */
-  let umToquePronto = null;
-  /** @type {HTMLElement | null} */
-  let umToqueBotao = null;
-  /** @param {HTMLElement} botao @param {string} texto @param {string} estado */
-  function rotuloGrande(botao, texto, estado) {
-    const t = botao.querySelector('.g-bg-t');
-    if (t) t.textContent = texto;
-    botao.classList.toggle('g-bg-ocupado', estado === 'ocupado');
-    botao.classList.toggle('g-bg-pronto', estado === 'pronto');
-    if (estado === 'ocupado') botao.setAttribute('aria-busy', 'true'); else botao.removeAttribute('aria-busy');
-  }
-  // Trocou de foto ou fechou o visor: o que estava preparado fica para trás.
-  function soltaUmToque() {
-    umToque++;
-    umToquePronto = null;
-    if (umToqueBotao) rotuloGrande(umToqueBotao, 'Baixar', '');
-    umToqueBotao = null;
-  }
-  /** @param {Foto} f @param {HTMLElement} botao */
-  async function baixaUmToque(f, botao) {
-    if (tiraDica) tiraDica();
-    if (umToquePronto) { const g = umToquePronto; umToquePronto = null; g(); return; }
-    const grande = f.video && f.bytes > VIDEO_FOTOS_MAX;
-    if (!IOS || !salvaNoFotos || grande) { baixaDireto(f); return; }
-    if (umToqueBotao || filaViva || diretoEmCurso) { avisa('Já há um download em andamento. Espere ele terminar.'); return; }
-    const minha = ++umToque;
-    umToqueBotao = botao;
-    rotuloGrande(botao, 'Preparando…', 'ocupado');
-    /** @type {File} */
-    let arq;
-    try {
-      arq = await buscaArquivo(f, 'max');
-    } catch (e) {
-      if (minha !== umToque) return;
-      soltaUmToque();
-      if (e && e.espera) {
-        abreFolha([f], true);
-        const bloco = folhaOps && folhaOps.querySelector('.g-ver[data-v="max"]');
-        const salvar = bloco && bloco.querySelector('.g-prim');
-        if (salvar) /** @type {HTMLElement} */ (salvar).click();
-        return;
-      }
-      avisa((e && e.message) || 'Não foi possível preparar a foto.');
-      return;
-    }
-    if (minha !== umToque) return;
-    let r = 'recusou';
-    if (podeCompartilharArquivos([arq])) {
-      r = await compartilhaLote([arq], function (acao, msg) {
-        if (minha !== umToque) return;
-        rotuloGrande(botao, 'Salvar no Fotos', 'pronto');
-        avisa(msg || 'Pronto: toque em Salvar no Fotos');
-        umToquePronto = function () { rotuloGrande(botao, 'Abrindo…', 'ocupado'); acao(); };
-      });
-    }
-    if (minha !== umToque) return;
-    soltaUmToque();
-    if (r === 'ok') { avisa(f.video ? 'Vídeo enviado pelo menu do iPhone' : 'Foto enviada pelo menu do iPhone'); return; }
-    // O arquivo já foi buscado (e contado): o download comum sai com c=0.
-    linkDireto(urlBaixar(f, 'max', true), D.amigavel ? arquivoDe(f, 'max').nome : '');
-    avisa('O iPhone não aceitou salvar direto no Fotos. Baixando como arquivo (app Arquivos).');
-  }
-
-  // Dica de uma vez só (02/12/2026): na primeira foto aberta neste aparelho,
-  // um balão aponta o "Baixar". Some no toque, ao passar a foto, ao fechar ou
-  // em 6 s. Sem armazenamento (aba anônima bloqueada), não aparece: mostrar
-  // a cada abertura cansaria.
-  const DICA_BAIXAR = 'g-dica-baixar';
-  /** @type {(() => void) | null} */
-  let tiraDica = null;
-  function mostraDicaBaixar(pswp) {
-    // No vídeo, o rodapé é dos controles (som, barra): a dica espera uma foto.
-    const atual = pswp ? vistas[pswp.currIndex] : null;
-    if (!atual || atual.video) return;
-    try {
-      if (localStorage.getItem(DICA_BAIXAR)) return;
-      localStorage.setItem(DICA_BAIXAR, '1');
-    } catch (e) { return; }
-    if (!pswp || !pswp.element) return;
-    const raiz = pswp.element;
-    const d = document.createElement('div');
-    d.className = 'g-dica-baixar';
-    d.setAttribute('role', 'status');
-    d.textContent = IOS && salvaNoFotos ? 'Toque em Baixar para salvar no Fotos, em qualidade máxima' : 'Toque em Baixar para ter a foto em qualidade máxima';
-    raiz.appendChild(d);
-    raiz.classList.add('g-com-dica');
-    let saiu = false;
-    const tira = function () {
-      if (saiu) return;
-      saiu = true;
-      tiraDica = null;
-      d.classList.add('sai');
-      raiz.classList.remove('g-com-dica');
-      setTimeout(function () { d.remove(); }, 220);
-    };
-    tiraDica = tira;
-    setTimeout(tira, 6000);
-    d.addEventListener('click', tira);
-    pswp.on('change', tira);
-    pswp.on('close', tira);
-  }
-
-  /** @param {any[]} lista @param {boolean} [comFolha] abre a folha mesmo sem escolha */
-  function abreFolha(lista, comFolha) {
-    if (!folha || !folhaT || !folhaOps || !folhaMsg || !lista.length) return;
-    if (!comFolha && semEscolha(lista)) { baixaDireto(lista[0]); return; }
-    geracao++;
-    if (folha.hidden) focoAntes = document.activeElement;
-    const soVideos = lista.every(function (f) { return f.video; });
-    const temVideo = lista.some(function (f) { return f.video; });
-    folhaT.textContent = lista.length === 1 ? 'Baixar ' + semExt(arquivoDe(lista[0], 'max').nome) : 'Baixar ' + lista.length + (temVideo ? ' arquivos' : ' fotos');
-    folhaMsg.textContent = IOS && salvaNoFotos ? 'No iPhone: toque em Salvar no Fotos e, na janela que abrir, em Salvar ' + (soVideos ? 'vídeo' : 'imagem') + '.' : '';
-    folhaOps.replaceChildren();
-    const um = lista.length === 1 ? lista[0] : null;
-    // "Para redes" só entra se ao menos uma foto da lista tem a versão.
-    const versoes = daVersao(lista, 'redes').length ? [['redes', 'Para redes sociais'], ['max', 'Tamanho máximo']] : [['max', 'Tamanho máximo']];
-    /** @type {HTMLElement | null} */
-    let primeiro = null;
-    versoes.forEach(function (par) {
-      const v = par[0];
-      const el = IOS ? blocoIOS(lista, v, par[1]) : blocoComum(lista, v, par[1]);
-      folhaOps.appendChild(el.raiz);
-      if (!primeiro) primeiro = el.foco;
-    });
-    // Live Photo (item 1f): o vídeo de poucos segundos que acompanha a foto,
-    // como arquivo à parte. Mesmo caminho do download de qualquer arquivo.
-    if (um && um.live) {
-      const lv = {
-        id: um.live.id, w: 0, h: 0, nome: um.live.nome, bytes: um.live.bytes, redes: null, autor: um.autor, cauda: um.cauda,
-        s: um.s, el: um.el, img: um.img, estimada: true, alt: um.alt, video: true, dur: 0, live: null,
-      };
-      const el = IOS ? blocoIOS([lv], 'max', 'Baixar vídeo do Live Photo') : blocoComum([lv], 'max', 'Baixar vídeo do Live Photo');
-      folhaOps.appendChild(el.raiz);
-    }
-    mostraFolha(/** @type {HTMLElement} */ (primeiro));
-  }
-
-  // Android e computador: um botão por versão, o toque baixa.
-  function blocoComum(lista, v, titulo) {
-    const b = opcao(titulo, detalheDaVersao(lista, v));
-    b.dataset.v = v;
-    b.addEventListener('click', function () { baixaComum(daVersao(lista, v), v, null, false, b); });
-    return { raiz: b, foco: b };
-  }
-
-  // iPhone e iPad: a versão com "Salvar no Fotos" (principal) e "Baixar
-  // arquivo" (Arquivos).
-  function blocoIOS(lista, v, titulo) {
-    const raiz = document.createElement('div');
-    raiz.className = 'g-ver';
-    raiz.dataset.v = v;
-    const t = document.createElement('div');
-    t.className = 'g-ver-t';
-    const st = document.createElement('strong');
-    st.textContent = titulo;
-    const sd = document.createElement('span');
-    sd.textContent = detalheDaVersao(lista, v);
-    t.appendChild(st);
-    t.appendChild(sd);
-    raiz.appendChild(t);
-    const acoes = document.createElement('div');
-    acoes.className = 'g-ver-a';
-    const alvo = daVersao(lista, v);
-    const grande = alvo.some(function (f) { return f.video && f.bytes > VIDEO_FOTOS_MAX; });
-    const baixar = botaoAcao('Baixar arquivo', !salvaNoFotos || grande);
-    baixar.addEventListener('click', function () { baixaComum(alvo, v, null, false, baixar); });
-    let foco = baixar;
-    if (grande) {
-      const aviso = document.createElement('span');
-      aviso.textContent = 'Vídeo grande: baixe como arquivo (app Arquivos) e salve no Fotos de lá.';
-      t.appendChild(aviso);
-    }
-    if (salvaNoFotos && !grande) {
-      const rotulo = alvo.length > 1 ? 'Salvar ' + alvo.length + ' fotos no Fotos' : 'Salvar no Fotos';
-      const salvar = botaoAcao(rotulo, true);
-      // Quando o arquivo está pronto, o próximo toque é de quem o espera (o
-      // iOS só abre a folha dentro de um toque).
-      /** @type {(() => void) | null} */
-      let aoToque = null;
-      salvar.addEventListener('click', function () {
-        if (aoToque) { const f = aoToque; aoToque = null; f(); return; }
-        salvarNoFotos(alvo, v, salvar, rotulo, function (f) { aoToque = f; });
-      });
-      acoes.appendChild(salvar);
-      foco = salvar;
-    }
-    acoes.appendChild(baixar);
-    raiz.appendChild(acoes);
-    return { raiz: raiz, foco: foco };
-  }
-
-  // Reaberta por cima de si mesma, não empilha.
-  function mostraFolha(primeiro) {
-    if (!folha) return;
-    if (folha.hidden) empilha({ g: 'folha' }, location.href);
-    folha.hidden = false;
-    primeiro.focus();
-  }
 
   function favoritas() {
     return fotos.filter(function (f) { return fav.has(f.id); });
   }
 
-  // "Baixar tudo" (v3.7.2): pelo próprio site, a mesma fila do "Baixar"
-  // da seleção (uma por vez, espera quando o Google segura, lotes no iPhone).
-  // Com filtro ligado (um ano, um fotógrafo), o que está na tela.
-  function abreFolhaTudo() {
-    if (!folha || !folhaT || !folhaOps || !folhaMsg) return;
-    geracao++;
-    if (folha.hidden) focoAntes = document.activeElement;
-    folhaT.textContent = 'Baixar tudo';
-    folhaMsg.textContent = '';
-    folhaOps.replaceChildren();
-    /** @type {HTMLElement | null} */
-    let primeiro = null;
-    const naTela = vistas.length ? vistas : fotos;
-    if (naTela.length) {
-      const filtrado = naTela.length !== fotos.length;
-      const n = naTela.length;
-      const b = opcao(filtrado ? 'Baixar as ' + n + ' da tela' : 'Baixar todas (' + n + ')', filtrado ? 'Só o que o filtro mostra · você escolhe o tamanho' : 'Uma por vez, pelo site · você escolhe o tamanho');
-      b.addEventListener('click', function () { abreFolha(naTela.slice()); });
-      folhaOps.appendChild(b);
-      primeiro = b;
-    }
-    if (fav.size) {
-      const b = opcao('Baixar as favoritas (' + fav.size + ')', 'Fica só neste aparelho · você escolhe o tamanho');
-      b.addEventListener('click', function () { abreFolha(favoritas()); });
-      folhaOps.appendChild(b);
-      if (!primeiro) primeiro = b;
-    }
-    mostraFolha(primeiro || /** @type {HTMLElement} */ (folha.querySelector('[data-acao="fechar-folha"]')));
-  }
+  const folha = document.getElementById('g-folha');
 
-  // Compartilhar a foto aberta (botão Compartilhar do visualizador, v4.4.0):
-  // manda o LINK da foto (?foto=código), nunca o arquivo. O link abre direto
-  // nela, com a prévia (imagem e título) no WhatsApp; o arquivo continua em
-  // Baixar. Sem o menu do sistema, copia o link. Nada é baixado do servidor:
-  // não gasta o limite de downloads nem espera o Google.
-  async function compartilhaFoto(f) {
-    const link = location.origin + enderecoDaFoto(f.id);
-    try {
-      if (typeof navigator.share === 'function') {
-        await navigator.share({ title: document.title, url: link });
-        return;
-      }
-      await navigator.clipboard.writeText(link);
-      avisa('Link copiado');
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
-      try {
-        await navigator.clipboard.writeText(link);
-        avisa('Link copiado');
-      } catch (e2) {
-        avisa('Não foi possível compartilhar. Copie o endereço da página.');
-      }
-    }
-  }
-
-  /** @param {boolean} [peloVoltar] a entrada do histórico já saiu */
-  function fechaFolha(peloVoltar) {
-    if (!folha || folha.hidden) return;
-    // Fechar a folha encerra a fila (geracao++). Sem aviso, quem fechou para
-    // "esperar lá fora" achava que a foto ainda viria (#271): diz que parou e
-    // como voltar, no aviso de baixo, que fica visível com a folha fechada.
-    if (filaViva) avisa('Download cancelado ao fechar a janela. Toque em Baixar de novo para voltar à fila.');
-    geracao++;
-    folha.hidden = true;
-    if (!peloVoltar && noTopo('folha')) history.back();
-    if (focoAntes && typeof (/** @type {HTMLElement} */ (focoAntes)).focus === 'function') (/** @type {HTMLElement} */ (focoAntes)).focus({ preventScroll: true });
-  }
-
-  // Download comum, um <a download> por arquivo, em fila (o navegador pede
-  // permissão uma vez para vários). O nome vem do Content-Disposition do
-  // servidor: o do Drive, exato. No iPhone é o "Baixar arquivo" (vai para o
-  // app Arquivos).
-  //
-  // jaContadas: ids que já foram buscados (e contados) por buscaArquivo —
-  // o iPhone recusou salvar no Fotos e o mesmo arquivo vem de novo como
-  // download; esses saem com c=0 para a contagem não dobrar. manterAberta:
-  // não fecha a folha sozinha (o texto que o chamador pôs nela precisa ser
-  // lido — fechar em 900 ms o escondia).
-  function baixaComum(lista, v, jaContadas, manterAberta, botao) {
-    if (!folhaMsg || !lista.length) return;
-    // Já há uma fila andando nesta aba: uma tentativa por vez.
-    if (filaViva) { folhaMsg.textContent = 'Já há downloads na fila. Espere ou toque em Cancelar.'; return; }
-    const minha = geracao;
-    // v3.9.4: o toque responde NA HORA, embaixo (antes só depois da fila, no
-    // topo) — sem resposta, a pessoa toca de novo e baixa duas vezes.
-    avisa(lista.length > 1 ? 'Download de ' + lista.length + ' fotos iniciado' : 'Download iniciado');
-    folhaMsg.textContent = lista.length > 1
-      ? 'Baixando ' + lista.length + ' fotos. Se o navegador perguntar, permita vários downloads.'
-      : 'Preparando o download…';
-    baixaNaFila(lista, v, jaContadas, minha, botao).then(function (saiu) {
-      if (minha !== geracao) return;
-      if (!saiu) {
-        // Cancelou, desistiu ou deu erro: a mensagem do erro já está na folha.
-        if (filaCancelada && folhaMsg) folhaMsg.textContent = 'Cancelado.';
-        return;
-      }
-      if (folhaMsg && !manterAberta) folhaMsg.textContent = lista.length > 1
-        ? 'Baixando ' + lista.length + ' fotos. Se o navegador perguntar, permita vários downloads.'
-        : 'Download iniciado.';
-      if (!manterAberta) setTimeout(function () { if (minha === geracao) fechaFolha(); }, lista.length > 1 ? 2500 : 900);
-    });
-  }
-
-  // Lotes para a folha do iOS: ela segura os arquivos todos na memória da aba
-  // do Safari, que é pequena. Até LOTE_MAX_FOTOS fotos e LOTE_MAX_BYTES por vez
-  // (sempre ao menos uma); o resto vem no lote seguinte, sem pedir nada à mão.
-  function emLotes(lista, v) {
-    const lotes = [];
-    let atual = [];
-    let soma = 0;
-    lista.forEach(function (f) {
-      const a = arquivoDe(f, v);
-      const b = a && a.bytes ? a.bytes : 0;
-      if (atual.length && (atual.length >= LOTE_MAX_FOTOS || soma + b > LOTE_MAX_BYTES)) {
-        lotes.push(atual);
-        atual = [];
-        soma = 0;
-      }
-      atual.push(f);
-      soma += b;
-    });
-    if (atual.length) lotes.push(atual);
-    return lotes;
-  }
-
-  // Abre a folha do sistema com os arquivos. Logo depois de preparar, o toque
-  // original já pode ter vencido (baixar 20 MB demora): tenta na hora e, se o
-  // iOS recusar por falta de toque (NotAllowedError), pede UM toque no botão.
-  // Devolve 'ok', 'recusou' (cai no download comum). Fechar a folha do sistema
-  // sem escolher (AbortError) deixa o botão pronto para abrir de novo.
-  function compartilhaLote(arquivos, pedeToque) {
-    return new Promise(function (resolve) {
-      const tenta = function (comToque) {
-        let p;
-        try { p = navigator.share({ files: arquivos }); } catch (e) { resolve('recusou'); return; }
-        p.then(function () { resolve('ok'); }, function (e) {
-          if (e && e.name === 'AbortError') { pedeToque(function () { tenta(true); }, 'Cancelado. Toque para abrir a janela de novo.'); return; }
-          if (e && e.name === 'NotAllowedError' && !comToque) { pedeToque(function () { tenta(true); }, ''); return; }
-          resolve('recusou');
-        });
+  const GALERIA_EXTRA = '${GALERIA_EXTRA_JS.path}';
+  /** @type {any} */
+  let dl = null;
+  /** @type {Promise<any> | null} */
+  let dlPedido = null;
+  function carregaDl() {
+    if (dl) return Promise.resolve(dl);
+    if (dlPedido) return dlPedido;
+    dlPedido = new Promise(function (ok, falha) {
+      // A ponte: o que o arquivo extra usa do principal (ver galeria-extra.js).
+      /** @type {any} */ (window).__galeriaX = {
+        D: D, fotos: fotos, fav: fav, enderecoDaFoto: enderecoDaFoto, semExt: semExt, fmtBytes: fmtBytes,
+        noTopo: noTopo, empilha: empilha, avisa: avisa, extDoNome: extDoNome,
+        favoritas: favoritas, folha: folha, get vistas() { return vistas; }, dl: null
       };
-      tenta(false);
+      const s = document.createElement('script');
+      s.src = GALERIA_EXTRA;
+      s.onload = function () {
+        const x = /** @type {any} */ (window).__galeriaX;
+        try { delete /** @type {any} */ (window).__galeriaX; } catch (e) { /* ok */ }
+        dl = x && x.dl;
+        if (dl) ok(dl); else { dlPedido = null; falha(new Error('extra')); }
+      };
+      s.onerror = function () { dlPedido = null; s.remove(); falha(new Error('extra')); };
+      document.head.appendChild(s);
     });
+    return dlPedido;
   }
-
-  async function salvarNoFotos(lista, v, botao, rotulo, defineAoToque) {
-    if (!folhaMsg) return;
-    const minha = geracao;
-    const lotes = emLotes(lista, v);
-    botao.disabled = true;
-    const volta = function () { botao.disabled = false; botao.textContent = rotulo; };
-    for (let i = 0; i < lotes.length; i++) {
-      const lote = lotes[i];
-      const parte = lotes.length > 1 ? ' (parte ' + (i + 1) + ' de ' + lotes.length + ')' : '';
-      /** @type {File[]} */
-      const arquivos = [];
-      try {
-        for (let k = 0; k < lote.length; k++) {
-          if (minha !== geracao) return;
-          folhaMsg.textContent = 'Preparando ' + (k + 1) + ' de ' + lote.length + parte + '…';
-          arquivos.push(await buscaNaFila(lote[k], v, minha, botao));
-        }
-      } catch (e) {
-        volta();
-        folhaMsg.textContent = (e && e.message) || 'Não foi possível preparar a foto.';
-        return;
-      }
-      if (minha !== geracao) return;
-      // O iOS conhece os tipos que aceita: se recusar estes arquivos, o
-      // download comum (Arquivos) é o caminho que sobra.
-      let r = 'recusou';
-      if (podeCompartilharArquivos(arquivos)) {
-        r = await compartilhaLote(arquivos, function (acao, msg) {
-          if (minha !== geracao) return;
-          botao.disabled = false;
-          botao.textContent = arquivos.length > 1 ? 'Salvar ' + arquivos.length + ' fotos' + parte : 'Salvar no Fotos';
-          folhaMsg.textContent = msg || 'Pronto. Toque em Salvar no Fotos e, na janela do iPhone, em Salvar imagem.';
-          defineAoToque(function () { botao.disabled = true; acao(); });
-          botao.focus();
-        });
-      }
-      if (minha !== geracao) return;
-      if (r !== 'ok') {
-        volta();
-        const restantes = lotes.slice(i).reduce(function (t, l) { return t.concat(l); }, []);
-        // O lote atual já foi buscado (e contado) acima: só ele sai com c=0.
-        const jaContadas = new Set(lote.map(function (f) { return f.id; }));
-        // A folha fica aberta: a explicação abaixo é o que a pessoa precisa ler.
-        baixaComum(restantes, v, jaContadas, true);
-        folhaMsg.textContent = 'O iPhone não aceitou salvar direto no Fotos. Baixando como arquivo (app Arquivos).';
-        return;
-      }
-      if (i + 1 < lotes.length) botao.textContent = 'Preparando a parte ' + (i + 2) + '…';
-    }
-    volta();
-    fechaFolha();
-    // Não diz "salvou": a pessoa pode ter escolhido WhatsApp ou AirDrop em vez
-    // de "Salvar imagem", e a página não fica sabendo.
-    avisa(lista.length > 1 ? lista.length + ' fotos enviadas pelo menu do iPhone' : 'Foto enviada pelo menu do iPhone');
+  /** Roda fn(dl) agora, ou assim que o arquivo extra chegar (sem rede: avisa). */
+  function comDl(fn) {
+    if (dl) { fn(dl); return; }
+    carregaDl().then(fn, function () { avisa('Sem conexão para baixar agora. Tente de novo.'); });
   }
 
   // ---- Aviso flutuante ----
@@ -4199,18 +3569,18 @@ const SCRIPT = `
   });
   document.addEventListener('click', function (e) {
     const alvo = /** @type {Element} */ (e.target);
-    if (alvo === folha) { fechaFolha(); return; }
+    if (alvo === folha) { if (dl) dl.fechaFolha(); return; }
     const b = /** @type {HTMLElement | null} */ (alvo.closest('[data-acao]'));
     if (!b) return;
     const acao = b.dataset.acao;
-    if (acao === 'fechar-folha') fechaFolha();
+    if (acao === 'fechar-folha') { if (dl) dl.fechaFolha(); }
     else if (acao === 'fechar-rem') fechaRemocao();
     else if (acao === 'pedir-remocao') abreRemocao(lightbox && lightbox.pswp ? vistas[lightbox.pswp.currIndex] : null);
     else if (acao === 'baixar-fav') {
       const lista = favoritas();
-      if (lista.length) abreFolha(lista); else avisa('Marque fotos com o coração primeiro');
+      if (lista.length) comDl(function (d) { d.abreFolha(lista); }); else avisa('Marque fotos com o coração primeiro');
     }
-    else if (acao === 'baixar-tudo') abreFolhaTudo();
+    else if (acao === 'baixar-tudo') comDl(function (d) { d.abreFolhaTudo(); });
     else if (acao === 'compartilhar') compartilhaPagina();
     else if (acao === 'ir-sec') irParaSecao(Number(b.dataset.sec));
     else if (acao === 'filtro-fav') ligaFiltroFav(!filtroFav);
@@ -4230,7 +3600,7 @@ const SCRIPT = `
   // Com a folha aberta, Esc e as setas são dela — não do visualizador por baixo.
   window.addEventListener('keydown', function (e) {
     if (!folha || folha.hidden) return;
-    if (e.key === 'Escape') { e.preventDefault(); fechaFolha(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (dl) dl.fechaFolha(); }
     if (e.key === 'Escape' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation();
   }, true);
   // F favorita a foto aberta no visualizador.
@@ -4242,7 +3612,7 @@ const SCRIPT = `
   });
   // Voltar: fecha a camada de cima (ver noTopo). A folha antes da foto.
   window.addEventListener('popstate', function () {
-    if (folha && !folha.hidden && !noTopo('folha')) fechaFolha(true);
+    if (folha && !folha.hidden && !noTopo('folha') && dl) dl.fechaFolha(true);
     if (rem && rem.open && !noTopo('rem')) fechaRemocao(true);
     if (lightbox && lightbox.pswp && !noTopo('foto') && !noTopo('folha') && !noTopo('rem')) fechaVisualizador(lightbox.pswp);
     if (!(history.state && history.state.g) && 'scrollRestoration' in history) history.scrollRestoration = 'auto';
@@ -4296,6 +3666,8 @@ const SCRIPT = `
     const ocioso = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1200); };
     // v4.4.0: e o núcleo (pswpModule) também, que antes só vinha no toque.
     ocioso(function () { preparaLightbox().then(function () { return import(D.core); }).catch(function () {}); });
+    // O arquivo de downloads também, depois: o primeiro toque em baixar já o acha.
+    ocioso(function () { setTimeout(function () { carregaDl().catch(function () {}); }, 600); });
   });
 })();
 `;
@@ -4308,12 +3680,4 @@ const SCRIPT = `
 // para trocar o nome, não é segurança (o arquivo sai da própria origem, e a
 // CSP já aceita 'self'). `defer` mantém a ordem de antes: roda depois do HTML
 // inteiro, com o <script type="application/json"> dos dados já no DOM.
-export const GALERIA_JS = (() => {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < SCRIPT.length; i++) {
-    h ^= SCRIPT.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  const hash = h.toString(16).padStart(8, '0') + (SCRIPT.length % 256).toString(16).padStart(2, '0');
-  return { path: `/galeria.${hash}.js`, texto: SCRIPT };
-})();
+export const GALERIA_JS = scriptAsset('galeria', SCRIPT);

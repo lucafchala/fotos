@@ -21,6 +21,84 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.8.0] — ainda não publicada
+
+Pensada para o celular, que é onde o painel e a galeria mais abrem.
+
+**Para quem visita**
+
+- **Baixar muitas fotos, do melhor jeito de cada aparelho (#248).** Acima de 10
+  fotos a folha pergunta antes ("Baixar todas?", com o tamanho estimado e
+  Cancelar). No computador, as fotos vão num **ZIP só** (no disco, ou em partes
+  de 300 MB); no iPhone, no iPad e no Android com a folha de compartilhar, em
+  lotes de 10 ("lote 2 de 5", com barra); sem nada disso, uma a uma pela fila.
+  Quando o Google recusa, a fila espera **uma vez** (a espera que ele pedir,
+  até 2 min), tenta **uma** vez mais e, se falhar de novo, mostra "Tentar de
+  novo". Acaba o laço de 5 minutos.
+- **Controle de acesso por projeto (#136).** O dono liga senha, código de 6
+  dígitos por e-mail (com lista de e-mails e domínios) e/ou pedido com
+  aprovação; a pessoa entra por qualquer um. Uma tela de entrada pensada para o
+  celular. O Entre Nós não muda.
+- **Validade da galeria (#441).** O campo "Disponível até" põe um aviso nos
+  últimos 14 dias e, depois da data, a página "galeria encerrada". Nada é
+  apagado; mudar a data reabre.
+- **Lançamento marcado para qualquer projeto.** Antes da hora, a página e a
+  galeria mostram título, capa, **contagem regressiva**, a data por extenso,
+  "Adicionar à agenda" (.ics) e "Copiar link". Em zero, a página recarrega.
+- **Faixa de fotos escolhidas na página do projeto (#249).** O dono marca as
+  fotos (estrela no visualizador, só para ele; até 24); a página mostra uma
+  faixa rolável que abre a galeria na foto.
+- **Ordem por horário entre câmeras (#440).** "Ajuste de horário por pasta"
+  (`pasta = ±HH:MM`) corrige o relógio de uma câmera só na hora de ordenar. Nenhum
+  arquivo nem nome muda.
+- **Busca pelo rosto mais barata e mais calma.** "Tirar selfie" abre a câmera e
+  pega três quadros (de frente, virar, sorrir); o servidor procura com o
+  primeiro e só chama os outros se achar menos de 5 fotos. Quando muita gente
+  busca ao mesmo tempo (429), a tela mostra "Tentando de novo em 0:42…", com
+  Cancelar que de fato para.
+- **Cartão "minhas fotos" só no álbum.** A galeria comum deixa de oferecer o
+  cartão para os stories; ele fica no Entre Nós (e nos álbuns com texto de
+  abertura).
+- **Capa do Entre Nós na home**, e o índice da galeria respeita "reduzir
+  movimento".
+- **/suporte (#383):** o botão desabilitado tem contraste legível.
+- **Visualizador mais rápido.** Miniatura de espera em todo slide e pré-carga
+  de 10 fotos à frente com a rede boa (rede ruim segue com 2).
+
+**Para o dono**
+
+- **Painel redesenhado, foco no celular (#220).** Abas **Projetos, Pedidos,
+  Métricas, Entre Nós e Ajustes**; menu "⋯" com 5 itens; edição do projeto em
+  abas (a de **Recursos com custo** explica o que gasta na AWS e que nada é
+  cobrado do cliente); edição em tela cheia no celular; aba ativa sempre à
+  vista. Nenhuma função some, só muda de lugar.
+- **Relatório do projeto para o cliente (#439) e as 10 mais baixadas (#265).**
+  O site conta os downloads de cada foto (total e 90 dias);
+  `/dashboard/relatorio/<slug>` abre uma página A4 para imprimir ou salvar em
+  PDF. Há um fotógrafo só, então o relatório é por projeto.
+- **Busca nas fotos por projeto.** O campo `buscaLeituras` escolhe, em cada
+  projeto, entre ler "texto" (palavras) e "coisas" (objetos); sem o campo vale
+  `ROSTO_LEITURAS`. Com a busca desligada, o indexador não gasta leituras.
+- **R2 só sob demanda.** Acaba a pré-cópia do álbum e o aquecimento de
+  miniaturas do cron. O original entra no R2 no primeiro download e fica **30
+  dias** (sem renovar); a miniatura, 7. O dono roda uma vez o comando de
+  lifecycle (`docs/REFERENCIA.md`, "Pré-cópia para o R2").
+
+**Por dentro**
+
+- Velocidade: o painel lê 2 vezes menos o KV por abertura (4 idas em fila viram
+  2); `npm run build:min` (esbuild) minifica a galeria e o painel; o JS do painel
+  é um arquivo imutável (`/painel.<hash>.js`); a folha de download, o ZIP e os
+  lotes saem para `/galeria-extra.<hash>.js`, buscado depois da grade (o
+  script principal caiu de 21,8 para 15,7 KB em brotli). `tests/script-min.test.js`
+  reprova se o minificado ficar para trás do fonte.
+- Medição e verificação: `scripts/mede-velocidade.mjs` (painel),
+  `scripts/mede-visualizador.mjs` (visualizador) e os `verifica:*` com slug
+  escolhido (`--slug=` ou `VERIFICA_SLUG`).
+- CodeQL: testes e verificadores sem regex polinomial; lista de e-mails do
+  controle sem regex nas bordas. Privacidade, ROPA e retenção atualizados
+  (código por e-mail, selfie de 3 quadros, R2 por 30 dias).
+
 ## [6.7.0] — ainda não publicada
 
 - **Foto em tela cheia mais viva.** Três ajustes de acabamento no visor (o das

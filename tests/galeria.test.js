@@ -16,16 +16,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { contentDisposition } from '../src/index.js';
 import { pastaDoDrive, listaPasta, limpaCacheDrive, DriveError, achaFoto, casaRedes, chaveDeNome } from '../src/drive.js';
-import { saveEvents, validateSlug } from '../src/utils.js';
+import { saveEvents, validateSlug, readTopFotos } from '../src/utils.js';
 import { VENDOR } from '../src/content/vendor.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { GALERIA_MAX_PASTAS, GALERIA_MAX_CHAMADAS, GALERIA_MAX_CHAMADAS_IG } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';
 import { d1Contado } from './helpers/d1.js';
 import { contaScriptTags, foraDosScripts } from './helpers/paginas.js';
 import { r2Falso } from './helpers/r2.js';
-import { galeriaHTML } from '../src/ui/galeria.js';
+import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const TOKEN = 'e'.repeat(64);
@@ -473,6 +474,17 @@ describe('download exato — o site não altera o arquivo (só a data da foto JP
     const dez = await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max');
     expect(dez.headers.get('Content-Disposition')).toContain('filename="010.jpg"');
     expect(decodeURIComponent(dez.headers.get('X-Nome-Arquivo'))).toBe('010.jpg');
+  });
+
+  it('cada download conta a foto (#265); a sonda "pronto?" (c=0) não conta', async () => {
+    const v = { logado: false }; // o dono testando não conta
+    await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max');
+    await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max', v);
+    await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max', v);
+    await get('/galeria/formatura/baixar/FOTO_UM_000001?v=max', v);
+    await get('/galeria/formatura/baixar/FOTO_UM_000001?v=max&c=0', v);
+    await new Promise(r => setTimeout(r, 20)); // o contador grava fora do caminho da resposta
+    expect(await readTopFotos(env, 'formatura', 0)).toEqual([{ id: 'FOTO_DEZ_00010', n: 2 }, { id: 'FOTO_UM_000001', n: 1 }]);
   });
 
   it('o nome com acento e espaço sai inteiro no filename* (UTF-8), e o original sem extensão fica sem extensão', async () => {
@@ -1301,7 +1313,9 @@ describe('galeria pública no Google', () => {
     expect(html).not.toMatch(/href="https:\/\/drive\.google\.com\//);
     // O <a download> que o script cria para o download.
     // O script vem como arquivo (#252), lido pela própria rota.
-    const js = await (await visitante(/** @type {RegExpMatchArray} */ (html.match(/<script src="(\/galeria\.[0-9a-f]{10}\.js)"/))[1])).text();
+    // (o texto LEGÍVEL: a rota serve a versão minificada)
+    expect(/** @type {RegExpMatchArray} */ (html.match(/<script src="(\/galeria\.[0-9a-f]{10}\.js)"/))[1]).toBe(GALERIA_JS.path);
+    const js = GALERIA_JS.texto + GALERIA_EXTRA_JS.texto; // downloads vivem no arquivo extra (#254)
     const script = js.slice(js.indexOf('function linkDireto'));
     expect(script.slice(0, 300)).toContain("a.rel = 'nofollow';");
     expect(html).not.toMatch(/a\.rel = 'noopener';/);

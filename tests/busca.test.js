@@ -9,10 +9,10 @@
 //     foto que saiu do álbum sai da busca;
 //  4. o script da página: JS válido, sem innerHTML.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { normaliza, descreveFoto, termosDaBusca, itemDaBusca, ROTULOS_PT } from '../src/busca.js';
+import { normaliza, descreveFoto, termosDaBusca, itemDaBusca, ROTULOS_PT, normalizaBuscaLeituras } from '../src/busca.js';
 import { SCRIPT_BUSCA, buscaHTML } from '../src/ui/indice-comum.js';
 import { autoresDaTurma, normalizeEventFields } from '../src/index.js';
-import { fotosDaPagina, leiturasDaBusca } from '../scripts/rosto-indexa.mjs';
+import { fotosDaPagina, leiturasDaBusca, leiturasDoProjeto } from '../scripts/rosto-indexa.mjs';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 
@@ -266,5 +266,41 @@ describe('leiturasDaBusca (ROSTO_LEITURAS)', () => {
   it('nome errado é ignorado; só nomes errados não desligam a moderação', () => {
     expect(lista('texto,palavras')).toEqual(['texto']);
     expect(lista('moderação')).toEqual(['texto', 'coisas', 'moderacao']);
+  });
+});
+
+describe('buscaLeituras (leituras escolhidas por projeto)', () => {
+  it('sanitize: só texto e coisas, sem repetição; o resto é descartado', () => {
+    expect(normalizaBuscaLeituras(['coisas', 'texto', 'texto', 'moderacao', 'x', 3])).toEqual(['texto', 'coisas']);
+    expect(normalizaBuscaLeituras(['moderacao'])).toEqual([]);
+    expect(normalizaBuscaLeituras([])).toEqual([]);
+    expect(normalizaBuscaLeituras('texto')).toBeUndefined();
+    expect(normalizaBuscaLeituras(null)).toBeUndefined();
+    expect(normalizaBuscaLeituras(undefined)).toBeUndefined();
+  });
+
+  it('salvar e ler: a lista vai ao projeto limpa; ausente continua ausente (legado)', () => {
+    expect(normalizeEventFields({ buscaLeituras: ['coisas', 'coisas'] }, { slug: 'x' }, []).buscaLeituras).toEqual(['coisas']);
+    expect(normalizeEventFields({ buscaLeituras: 'texto' }, { slug: 'x' }, []).buscaLeituras).toBeUndefined();
+    expect(normalizeEventFields({ title: 'Festa' }, { slug: 'x' }, []).buscaLeituras).toBeUndefined();
+    // Quem não manda o campo (painel antigo) mantém o que o projeto já tinha.
+    expect(normalizeEventFields({ title: 'Festa' }, { slug: 'x', buscaLeituras: ['texto'] }, []).buscaLeituras).toEqual(['texto']);
+  });
+
+  it('o indexador escolhe por projeto; sem o campo, vale a global; moderação é sempre global', () => {
+    const todas = new Set(['texto', 'coisas', 'moderacao']);
+    const so = (/** @type {string[]} */ l) => /** @type {Set<any>} */ (new Set(l));
+    expect([...leiturasDoProjeto(undefined, todas)]).toEqual(['texto', 'coisas', 'moderacao']);
+    expect([...leiturasDoProjeto(undefined, so(['coisas']))]).toEqual(['coisas']);
+    // Busca nas fotos desligada: só a moderação global (nada de texto/coisas).
+    expect([...leiturasDoProjeto(['texto', 'coisas'], todas, false)]).toEqual(['moderacao']);
+    expect([...leiturasDoProjeto(undefined, so(['coisas']), false)]).toEqual([]);
+    // Sem o campo `texto` (site antigo) ou ligada: como antes.
+    expect([...leiturasDoProjeto(undefined, so(['coisas']), undefined)]).toEqual(['coisas']);
+    expect([...leiturasDoProjeto(['texto'], todas, true)]).toEqual(['texto', 'moderacao']);
+    expect([...leiturasDoProjeto(['texto'], so(['coisas']))]).toEqual(['texto']);
+    expect([...leiturasDoProjeto(['coisas'], todas)].sort()).toEqual(['coisas', 'moderacao']);
+    expect([...leiturasDoProjeto([], todas)]).toEqual(['moderacao']);
+    expect([...leiturasDoProjeto(['texto', 'coisas'], so(['coisas']))].sort()).toEqual(['coisas', 'texto']);
   });
 });

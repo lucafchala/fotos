@@ -79,13 +79,13 @@ Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (
 ### Ajuda e cartão para os stories (v3.9.0)
 
 - **Ajuda:** `/ajuda` e `/ajuda/<tema>` no domínio do álbum (`/galeria/<slug>/ajuda` no site). O texto mora só em `src/ui/ajuda.js` (`TEMAS_DE_AJUDA`); mudou um botão ou um comportamento, muda lá. O tema *Apoiar* só aparece com Pix cadastrado.
-- **Cartão "minhas fotos":** montado no celular (canvas), com as miniaturas assinadas do próprio site. Nada vai ao servidor.
+- **Cartão "minhas fotos":** montado no celular (canvas), com as miniaturas assinadas do próprio site. Nada vai ao servidor. **Só no álbum** (projeto com Texto de abertura, 6.8.0): a galeria comum não o oferece nem fala dele na ajuda (`rostoHTML({ cartao: true })` e `rs-dados.cartao`, ligados só em `galeria-indice` no modo álbum).
 
 ### Fotos pelo próprio site e o R2 (v3.8.3)
 - As páginas pedem `/f/<id>/<largura>?k=<álbum>.<assinatura>`; o site busca no Google uma vez e guarda no cache da Cloudflare e no navegador por 4 horas (`FOTO_CACHE_S`; era uma semana até a 3.8.7).
 - **Só fotos de álbum do site (v3.8.8).** O `k` é a assinatura do site para aquela foto naquele álbum (`assinadorDeFotos`, em `src/foto-rota.js`); só as páginas a emitem. Antes de buscar qualquer coisa, a rota confere a assinatura, se o público pode ver o álbum (a regra única, abaixo) e se a foto não está oculta. Fora disso responde 404. Endereço antigo, sem `k`, não funciona mais.
 - **Foto oculta ou removida:** ocultar, "Remover da galeria" e apagar no Drive apagam as cópias da foto no R2. Quem já tinha a foto aberta deixa de vê-la em até 4 horas.
-- **R2:** com o bucket ligado no `wrangler.toml` (binding `FOTOS_R2`), a miniatura e o original vão para o R2 na primeira vez que alguém os pede e daí em diante saem de lá. Chaves: `w/<id>/<largura>.webp|jpg` e `o/<id>`. Para ligar: criar o bucket no painel da Cloudflare e acrescentar o binding (PR pequeno).
+- **R2:** com o bucket ligado no `wrangler.toml` (binding `FOTOS_R2`), a miniatura e o original vão para o R2 na primeira vez que alguém os pede e daí em diante saem de lá. Chaves: `w/<id>/<largura>.webp|jpg` e `o/<id>`. Para ligar: criar o bucket no painel da Cloudflare e acrescentar o binding (PR pequeno). **Sem pré-cópia (6.8.0):** o original só entra no primeiro download e fica 30 dias, sem renovar; a miniatura fica 7 dias. O lifecycle do bucket (`wrangler r2 bucket lifecycle add fotos-album originais-30d o/ --expire-days 30`, uma vez) faz a faxina de verdade; o detalhe está em [`REFERENCIA.md`](./REFERENCIA.md#pré-cópia-para-o-r2-490).
 
 ### Quem abre pelo navegador de dentro de um app (v3.11.0)
 - Link aberto no Instagram, no Facebook, no TikTok (e em outros apps com navegador próprio) cai no navegador do app, onde baixar e os avisos falham sem dizer nada.
@@ -298,12 +298,12 @@ As fotos dos eventos da escola já estão em `!Escola - eventos`, que **outros p
 - **Nunca troque antes de assinar:** no plano grátis, a galeria quebraria.
 - **Estado:** assinado em 07/11/2026; `"pago"` desde a 3.7.0. Com ele também sobem a pasta "para redes" (`GALERIA_MAX_CHAMADAS_IG_PAGO`, 40), as pastas de envio (`ENVIO_MAX_CHAMADAS_PAGO`, 300) e o sitemap de imagens (`SITEMAP_PROJETOS_COM_CAPITULOS_PAGO`, 40). Se um dia o plano voltar ao grátis, troque para `"gratis"` **antes** de cancelar.
 
-## Aquecimento para o lançamento (v3.7.3)
+## Lançamento marcado e tela de espera (6.8.0)
 
-- **O quê:** o cron (a cada 5 min) relê, à força, a lista de eventos e as fotos de cada evento do álbum, e guarda o resumo de cada evento (capas, número de fotos, datas da linha do tempo) no KV. A lista fica no D1. Os dois são globais: o primeiro visitante de qualquer data center vê o álbum pronto.
-- **Quando:** álbum por capítulos em "Em breve", a cada 3 h; com lançamento agendado, de novo nos 30 min antes da hora. Projeto lançado ou só oculto não é aquecido.
-- **Custo:** no máximo 600 chamadas ao Drive por execução e um álbum por vez; o que faltar fica para a execução seguinte (progresso em `aquece:<slug>` no KV).
-- **Código:** `src/aquece.js`; testes em `tests/aquece.test.js`.
+O que era "aquecimento do cron" (`src/aquece.js`, a cada 3 h) **saiu**: o cron não relê o álbum nem pré-copia nada. O índice do álbum monta o resumo de cada capítulo quando alguém abre o capítulo (a primeira visita do dono ou da Mag). Só o indexador da busca ainda pede miniaturas ao site (`docs/ROSTO.md`).
+
+- **Para qualquer projeto**, não só para o Entre Nós: com data de lançamento marcada, a página do projeto e a galeria, antes da hora, mostram título, capa com véu, **contagem regressiva**, a data por extenso (Brasília), "Adicionar à agenda" (um `.ics` gerado pelo Worker) e "Copiar link". O servidor decide a cada pedido e responde `no-store`; em zero, a página recarrega. Com a contagem desligada, é a mesma tela sem relógio, data nem agenda.
+- Dono, editora, prévia e indexador veem a página de verdade. O Entre Nós segue com a tela dele.
 
 ## Mandar suas fotos (v3.4)
 
@@ -385,8 +385,7 @@ dele: o endereço `entrenos2026.com/<slug>`, o visual, o "Voltar ao álbum".
    da lista"; não aprova ninguém.
 6. **Abrir cada capítulo uma vez** (o dono ou a Mag), depois de subir as
    fotos: é a página do capítulo que grava a capa e as contagens que o índice
-   da festa mostra. O ciclo de aquecimento de 3 h, que faz isso sozinho nos
-   álbuns públicos, fica desligado aqui; sem a visita, o índice mostra os
+   da festa mostra. Nada faz isso sozinho (o aquecimento de 3 h saiu na 6.8.0); sem a visita, o índice mostra os
    capítulos sem capa.
 7. **Avisar a turma:** "entra em entrenos2026.com/<slug>, pede acesso com uma
    confirmação do rosto pela câmera, e a gente aprova".
@@ -473,8 +472,7 @@ a moderação automática está desligada em produção.
   `/f/`, downloads, vídeos, `/api/galeria`, números, buscas, sitemaps,
   IndexNow, home e `/api/recentes`. `podeVerGaleria()` deixa entrar o dono, a
   editora (a do álbum pai vale), o indexador e quem tem o cookie de acesso.
-  Sem portão do Drive, sem envio pela turma, sem aviso de foto nova, sem o
-  ciclo de aquecimento.
+  Sem portão do Drive, sem envio pela turma, sem aviso de foto nova.
 - Cookies assinados: `pedido_<slug>` (30 dias) liga o pedido ao aparelho;
   `acesso_<slug>` (1 ano) leva pessoa, aparelho e a geração do evento
   (`acessoGeracao`, que o "Fechar todos" sobe) e o `id` do projeto (recriar
@@ -496,6 +494,10 @@ a moderação automática está desligada em produção.
 - Código: `src/acesso.js`, `src/ui/acesso.js`, `respondeCadeado` e
   `handleAcesso*` em `src/index.js`; testes em `tests/acesso.test.js` e
   `tests/acesso-rosto.test.js`.
+
+## O que virou geral na 6.8.0
+
+O Entre Nós **já foi lançado**; o que nasceu nele agora vale para qualquer projeto: a **tela de lançamento com contagem** (acima), o **controle de acesso** (senha, código por e-mail, aprovação: o fluxo da festa generalizado, ver `RETOMADA.md` §5.30), a **validade da galeria** e a **faixa de fotos escolhidas**. O que continua só do álbum: o cartão "minhas fotos", a linha do tempo, a página `/numeros`, o "Pix para apoio" e o evento só para a turma. O Entre Nós **ignora** o controle de acesso por projeto (tem o dele).
 
 ## O que falta (estado em 14/11/2026)
 

@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { hojeEmSaoPaulo, dataHoraBR, sendErrorAlert } from '../src/utils.js';
 import { eventHTML } from '../src/ui/event.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 
 const NOITE_EM_SP = new Date('2026-09-26T01:30:00Z'); // 25/09, 22:30 em São Paulo
 

@@ -25,11 +25,16 @@ export const DEFAULT_EVENT = {
   title: '', longDescription: '',
   driveUrl: '', driveUrlInstagram: '', driveUrlVideos: '', youtubeId: '', youtubeMais: [], date: '', eventCredits: '',
   projectUrl: '', promisedDate: '', visible: true, comingSoon: false, status: 'entregue',
-  accessType: 'public', category: '', internalNotes: '', pinned: false, galeriaCreditos: '', galeriaOrdem: '', tagsTopo: '', galeriaAbertura: '', galeriaEstilo: 'mosaico', galeriaRecado: '', destaqueMaximo: false, lancarEm: '', lancarContagem: false, pixChave: '', pixNome: '', pixCidade: '', buscaRosto: false, buscaTexto: false, galeriaCapitulos: false, nomesAmigaveis: false, galeriaAtualizacaoAuto: true, galeriaPeriodo: 600, photoAlts: [], fotosOcultas: [], ocultasPendentes: [],
+  accessType: 'public', category: '', internalNotes: '', pinned: false, galeriaCreditos: '', galeriaAjusteHorario: '', galeriaOrdem: '', tagsTopo: '', galeriaAbertura: '', galeriaEstilo: 'mosaico', galeriaRecado: '', destaqueMaximo: false, lancarEm: '', lancarContagem: false, pixChave: '', pixNome: '', pixCidade: '', buscaRosto: false, buscaTexto: false, galeriaCapitulos: false, nomesAmigaveis: false, galeriaAtualizacaoAuto: true, galeriaPeriodo: 600, photoAlts: [], fotosOcultas: [], ocultasPendentes: [], faixaFotos: [],
   // Evento só para quem foi aprovado (v6.3.0, src/acesso.js): o álbum onde ele
   // aparece, os aparelhos por pessoa, a geração dos cookies ("Fechar todos"
   // soma 1) e o cartão com cadeado na linha do tempo do álbum.
   albumPai: '', aparelhosPorPessoa: 2, acessoGeracao: 0, cartaoNoAlbum: true,
+  // Controle de acesso por projeto (#136, src/controle.js) e validade da galeria
+  // (#441). Fora daqui, um PUT sem estes campos os apagaria (withEventDefaults só
+  // carrega as chaves deste objeto). A senha (hash) e as gerações não entram: só
+  // o servidor mexe nelas, e o `...existing` do PUT as preserva.
+  controleEmail: false, controleAprovacao: false, controleDias: 0, disponivelAte: '',
   photosAlert: { active: false, addedAt: null, expiresAfterHours: 24, kind: 'fotos' },
 };
 
@@ -113,17 +118,17 @@ export const DRIVE_CLICK_BUCKET = { capacity: 1000, perHour: 200 };
 // de Durable Object por download (a ficha), somada às 2 da contagem de
 // baixadas — o dia de um evento de 750 pessoas fica em ~45 mil das 100 mil
 // linhas/dia do plano gratuito (TODO.md).
+// O mesmo balde serve o vídeo tocado no site (v4.4.0, rota /video/): tocar e
+// pular para o meio do vídeo são pedidos com Range, e cada um gasta uma ficha
+// do seu próprio contador por IP ('galeria-video'). Os valores são os mesmos.
 export const GALERIA_BAIXAR_BUCKET = { capacity: 6000, perHour: 20000 };
-// O vídeo tocado no site (v4.4.0, rota /video/): um balde próprio, com os
-// mesmos números — tocar e pular para o meio do vídeo são pedidos com Range,
-// e um vídeo assistido não pode gastar a ficha de quem quer baixar.
-export const GALERIA_VIDEO_BUCKET = { capacity: 6000, perHour: 20000 };
 // Download sob carga (item 1g): o Google pode recusar o arquivo (403
 // downloadQuotaExceeded/rateLimitExceeded ou 429) quando ele é muito baixado.
 // O proxy tenta UMA vez mais, depois de DOWNLOAD_RETENTATIVA_MS a 2x isso
 // (jitter), e então responde "ocupado": 503 com Retry-After sugerido entre
-// MIN e MAX segundos, também com jitter. O script da página faz a fila
-// automática em cima disso (src/ui/galeria.js).
+// MIN e MAX segundos, também com jitter. O script da página espera esse tempo
+// UMA vez, tenta de novo UMA vez e, se ainda estiver ocupado, oferece "Tentar
+// de novo" à mão (src/ui/galeria.js).
 //
 // AUDITORIA DOS LIMITES POR IP (item 1g). Regra: ver a página, ver um capítulo,
 // abrir uma foto e baixar NÃO podem barrar 300 pessoas atrás de um IP (NAT de
@@ -436,6 +441,8 @@ export const PAINEL_PASTAS_MAX_PAGO = 100;
 // visualizador, #235). A lista mora no próprio evento, no KV `events`, que
 // toda página lê: 500 IDs são ~20 KB a mais, longe do 1 MB por chave.
 export const GALERIA_MAX_OCULTAS = 500;
+// Teto da faixa de fotos da página do projeto (#249): escolhidas à mão pelo dono.
+export const FAIXA_MAX_FOTOS = 24;
 
 // Créditos por pasta de autor (v3.1): campo do projeto `galeriaCreditos`, uma
 // linha `pasta = Nome` por autor. Vazio = só o autor padrão. Teto de linhas e
@@ -623,7 +630,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.7.0';
+export const VERSAO = '6.8.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -653,6 +660,14 @@ export const ROSTO_MAX_RESULTADOS = 400;
 // base64 deixa folga e mantém o JSON.parse dentro dos 10 ms de CPU do plano
 // grátis.
 export const ROSTO_IMAGEM_MAX_B64 = 400_000;
+// Quantas selfies (quadros da sequência guiada) uma busca manda. Cada uma conta
+// nos baldes de busca e é uma SearchFacesByImage; as achadas se unem.
+export const ROSTO_SELFIES_MAX = 3;
+// Busca em etapas (servidor): a 1ª selfie procura sozinha (uma ficha do IP e
+// uma do teto global). Só se ela achar menos que ROSTO_ETAPAS_MINIMO fotos, ou
+// se não tiver rosto, a próxima entra, com as fichas dela, até ROSTO_SELFIES_MAX.
+// Sem ficha para a etapa extra, a busca devolve o que já achou (sem 429).
+export const ROSTO_ETAPAS_MINIMO = 5;
 // Busca em duas etapas (v3.3): as fotos em que a pessoa aparece com
 // semelhança ≥ ROSTO_SEMENTE_MIN viram "sementes" e cada uma procura os
 // rostos parecidos com ELA — acha a mesma pessoa de lado, de longe ou com
@@ -808,6 +823,9 @@ export const BUSCA_IP_BUCKET = { capacity: 60, perHour: 600 };
 // Itens por envio do indexador para /api/busca/indexar (o D1 aceita 100
 // parâmetros por consulta: o slug mais 90 fotos cabem).
 export const BUSCA_LOTE_MAX = 90;
+// Leituras que cada projeto pode escolher (campo `buscaLeituras`). A moderação
+// fica de fora de propósito: segue só a variável global ROSTO_LEITURAS.
+export const BUSCA_LEITURAS_PROJETO = Object.freeze(['texto', 'coisas']);
 
 // Prévia do álbum com senha (v3.7): o "easter egg" da página "em breve" (5
 // toques no título → campo de senha). Quem acerta ganha um cookie de
@@ -853,6 +871,31 @@ export const ACESSO_RECADO_MAX = 200;
 export const ACESSO_LISTA_MAX_NOMES = 800;
 // O teto do campo "Aparelhos por pessoa" no painel.
 export const ACESSO_APARELHOS_MAX = 5;
+
+// ---------------------------------------------------------------------------
+// Controle de acesso por projeto (#136, src/controle.js) e validade (#441)
+// ---------------------------------------------------------------------------
+// O dono liga QUALQUER combinação de: senha simples, código por e-mail (para
+// quem está na lista dele) e pedido com aprovação. Entrou por um, entrou. O
+// cookie é por projeto e dura CONTROLE_DIAS_PADRAO dias (configurável).
+export const CONTROLE_DIAS_PADRAO = 30;
+export const CONTROLE_DIAS_MAX = 365;
+export const CONTROLE_SENHA_MIN = 6;
+// A lista de e-mails e domínios autorizados: mora no D1 (uma linha por projeto),
+// não na lista de projetos do KV, que é lida a cada pedido.
+export const CONTROLE_LISTA_MAX = 500;
+// Senha: só a ERRADA gasta (o público de um evento é um IP só, RETOMADA §5.12).
+// Por IP e por hora; por projeto e por dia, contra quem chuta de muitos IPs.
+export const CONTROLE_SENHA_ERROS_IP_HORA = 10;
+export const CONTROLE_SENHA_ERROS_DIA = 200;
+// Código por e-mail: 5 tentativas por código (e por endereço, em 1 h, 15 ao
+// todo); o pedido segue EMAIL_CODE_* (balde por IP, 3/h por endereço, teto do dia).
+export const CONTROLE_CODIGO_TENTATIVAS = 5;
+// O código vale pouco: 10 minutos (o do portão do Drive vale 15).
+export const CONTROLE_CODIGO_TTL_SECS = 10 * 60;
+export const CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA = 15;
+// "Disponível até": o aviso discreto aparece nos últimos N dias.
+export const VALIDADE_AVISO_DIAS = 14;
 
 // ---------------------------------------------------------------------------
 // Envio de fotos pelo site (v4.0.0, src/envio.js — guia em docs/ENVIO.md)
