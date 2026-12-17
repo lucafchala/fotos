@@ -111,6 +111,18 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
   // Galeria própria aberta a todos nos álbuns públicos com pasta do Drive:
   // o botão sai pronto, sem portão. Restritos ganham o botão depois do portão.
   const galeriaPublica = !restrictedAccess && !event.comingSoon && !!pastaDoDrive(event.driveUrl);
+  // Faixa de fotos escolhidas à mão pelo dono (#249): só ids do Drive, nunca as
+  // ocultas, e só onde a galeria é pública. Miniaturas quadradas de tamanho
+  // fixo (120 px, 2x no lh3) para a faixa não mexer o layout; cada uma abre a
+  // galeria naquela foto. Sem fotos marcadas, nada entra na página.
+  const ocultasDaFaixa = new Set(Array.isArray(event.fotosOcultas) ? event.fotosOcultas : []);
+  const faixaIds = galeriaPublica && Array.isArray(event.faixaFotos)
+    ? event.faixaFotos.filter(/** @param {unknown} id */ id => typeof id === 'string' && /^[\w-]{10,}$/.test(id) && !ocultasDaFaixa.has(id)).slice(0, 24)
+    : [];
+  const faixaHTML = faixaIds.length
+    ? `<section class="faixa" aria-label="Algumas fotos do projeto"><ul class="faixa-lista">${faixaIds.map(/** @param {string} id @param {number} i */ (id, i) =>
+        `<li><a href="/galeria/${escape(event.slug)}?foto=${escape(id)}" aria-label="Abrir a foto ${i + 1} na galeria"><img src="https://lh3.googleusercontent.com/d/${escape(id)}=w240-h240-c" width="120" height="120" alt="" loading="lazy" decoding="async" data-onerror="heroImgError"></a></li>`).join('')}</ul></section>`
+    : '';
   // Galeria própria em qualquer acesso (4.7.0): público e família ganham o
   // MESMO botão "Ver e baixar as fotos", que abre a janela no modo galeria.
   // Nos restritos o portão (aceite) fica dentro dela e libera o passe. Desde
@@ -340,6 +352,12 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .hero-foto img,.carousel img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
     .hero-blur-img{width:100%;max-height:72vh;aspect-ratio:3/2;object-fit:cover;display:block;filter:blur(16px);transform:scale(1.08);cursor:default}
     ${proporcao ? `/* proporção medida no Drive (#254) */ .hero-foto,.carousel,.hero-blur-img{aspect-ratio:${proporcao}}` : ''}
+    .faixa{margin:1.25rem 0 .75rem;height:120px}
+    .faixa-lista{list-style:none;margin:0;padding:0;display:flex;gap:.5rem;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;height:120px}
+    .faixa-lista::-webkit-scrollbar{display:none}
+    .faixa-lista li{flex:0 0 120px;scroll-snap-align:start}
+    .faixa-lista a{display:block;width:120px;height:120px;border-radius:8px;overflow:hidden;background:var(--bg-card)}
+    .faixa-lista img{display:block;width:120px;height:120px;object-fit:cover}
     .hero-soon-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;color:var(--text-dim)}
     .hero-soon-ov span{font-size:.875rem;font-weight:500;letter-spacing:0;color:var(--text-dim)}
     .hero-video{aspect-ratio:16/9;max-height:72vh}
@@ -638,6 +656,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     <h1>${escape(event.title)}</h1>
     ${event.longDescription ? `<div class="desc">${escape(event.longDescription)}</div>` : ''}
     ${maisVideosHTML}
+    ${faixaHTML}
 
     <div class="drive-wrap">
       ${event.comingSoon

@@ -434,6 +434,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     capNome: capitulo ? capitulo.nome : '',
     // Só o dono: a capa escolhida deste evento (o botão "Usar como capa").
     capa: dono && capitulo && event.capasEventos && typeof event.capasEventos[capitulo.slug] === 'string' ? event.capasEventos[capitulo.slug] : '',
+    // Só o dono: os ids da faixa da página do projeto (#249), na ordem marcada.
+    faixa: dono && Array.isArray(event.faixaFotos) ? event.faixaFotos : [],
     titulo,
     // `as` (v3.8.8): a assinatura do endereço de cada foto (/f/, foto-rota.js),
     // todas juntas e na ordem de `fotos`, ASSINATURA_CURTA_LEN caracteres cada
@@ -746,7 +748,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-eh-video .pswp__button--zoom{display:none}
     .pswp__button--g-fav.on .pswp__icn{fill:#ff6b86}
     .pswp__button--g-ocultar.on .pswp__icn{fill:#ff8a65}
-    .pswp__button--g-capa.on .pswp__icn{fill:#f9de4b}
+    .pswp__button--g-capa.on .pswp__icn,.pswp__button--g-faixa.on .pswp__icn{fill:#f9de4b}
     .pswp__counter{white-space:nowrap}
     .g-t.pendente .g-oc{background:#92400e}
     .g-t.pendente img.ok{opacity:.45}
@@ -3162,6 +3164,34 @@ const SCRIPT = `
       });
     }
     if (D.dono) {
+      // "Na faixa" (#249): marca a foto para a faixa da página do projeto (ordem
+      // da marcação, até 24). Só o dono vê; o servidor confere a sessão.
+      pswp.ui.registerElement({
+        name: 'g-faixa', order: 13, isButton: true, title: 'Pôr na faixa da página do projeto',
+        html: '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M16 5l3.4 7 7.600 1.100-5.500 5.400 1.300 7.600L16 22.400l-6.800 3.700 1.300-7.600-5.500-5.400L12.600 12z"/></svg>',
+        onInit: function (el, p) {
+          const sync = function () {
+            const f = vistas[p.currIndex];
+            const on = !!f && D.faixa.indexOf(f.id) !== -1;
+            el.classList.toggle('on', on);
+            el.setAttribute('aria-pressed', String(on));
+            el.title = on ? 'Na faixa da página: toque para tirar' : 'Pôr na faixa da página do projeto';
+            el.setAttribute('aria-label', el.title);
+          };
+          p.on('change', sync);
+          sync();
+          el.sincroniza = sync;
+        },
+        onClick: function (_e, el, p) {
+          const f = vistas[p.currIndex];
+          if (!f) return;
+          const on = D.faixa.indexOf(f.id) === -1;
+          fetch('/api/galeria/faixa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: D.slug, foto: f.id, on: on }) })
+            .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Erro ' + r.status); return j; }); })
+            .then(function (j) { D.faixa = j.faixa; el.sincroniza(); avisa(on ? 'Na faixa da página' : 'Fora da faixa'); })
+            .catch(function (e) { avisa(e.message || 'Não deu para marcar. Tente de novo.'); });
+        },
+      });
       pswp.ui.registerElement({
         name: 'g-ocultar', order: 11, isButton: true, title: 'Ocultar dos visitantes', html: ICONE_OCULTAR,
         onInit: function (el, p) {

@@ -20,7 +20,7 @@ import { tomaLease, soltaLease, ehPromessaDeOutroPedido } from './utils.js';
 import { creditoDaDescricao } from './envio.js';
 import {
   GALERIA_LISTA_TTL_S, GALERIA_PERIODOS_S, GALERIA_SNAPSHOT_MEM_S, GALERIA_MAX_FOTOS, GALERIA_MAX_PASTAS,
-  GALERIA_MAX_PROFUNDIDADE, GALERIA_MAX_CHAMADAS, GALERIA_MAX_OCULTAS, GALERIA_MAX_CHAMADAS_CAP,
+  GALERIA_MAX_PROFUNDIDADE, GALERIA_MAX_CHAMADAS, GALERIA_MAX_OCULTAS, FAIXA_MAX_FOTOS, GALERIA_MAX_CHAMADAS_CAP,
   GALERIA_MAX_CHAMADAS_PAGO, GALERIA_MAX_CHAMADAS_CAP_PAGO, GALERIA_MAX_PASTAS_PAGO, ENVIO_MAX_CHAMADAS_PAGO,
   AUTOR_PADRAO, CREDITOS_PADRAO, GALERIA_CREDITOS_MAX_LINHAS, GALERIA_CREDITOS_NOME_MAX,
   GALERIA_CREDITOS_EMAIL_MAX, EMAIL_RE, GALERIA_MAX_CAPITULOS, PAINEL_PASTAS_MAX, PAINEL_PASTAS_MAX_PAGO,
@@ -1349,6 +1349,23 @@ export function normalizaOcultas(v) {
   for (const id of v) {
     if (typeof id === 'string' && ID_RE.test(id)) out.add(id);
     if (out.size >= GALERIA_MAX_OCULTAS) break;
+  }
+  return [...out];
+}
+
+/**
+ * A faixa de fotos da página do projeto (`event.faixaFotos`, #249): ids do Drive
+ * na ORDEM em que o dono marcou, sem repetição, no máximo FAIXA_MAX_FOTOS.
+ * Qualquer outra forma vira lista vazia.
+ * @param {unknown} v
+ * @returns {string[]}
+ */
+export function normalizaFaixa(v) {
+  if (!Array.isArray(v)) return [];
+  const out = new Set();
+  for (const id of v) {
+    if (typeof id === 'string' && ID_RE.test(id)) out.add(id);
+    if (out.size >= FAIXA_MAX_FOTOS) break;
   }
   return [...out];
 }
