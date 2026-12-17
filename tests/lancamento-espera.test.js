@@ -97,7 +97,10 @@ describe('antes da hora, no servidor', () => {
     vi.useFakeTimers({ now: AGORA, toFake: ['Date'] });
     const p = { ...PROJETO, lancarContagem: false };
     const res = await pede([p], `${SITE}/formatura`);
-    const h = (await res.text()).replace(/<script[\s\S]*<\/script>/, '');
+    // Tira tudo do primeiro <script> ao último </script>, sem regex (CodeQL).
+    const t = await res.text();
+    const ini = t.indexOf('<script'), fim = t.lastIndexOf('</script>');
+    const h = ini > -1 && fim > ini ? t.slice(0, ini) + t.slice(fim + '</script>'.length) : t;
     expect(res.status).toBe(200);
     expect(h).toContain('Em breve');
     expect(h).toContain('Copiar link');
