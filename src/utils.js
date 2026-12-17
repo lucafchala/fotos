@@ -137,6 +137,17 @@ export function exigeAprovacao(event) {
   return !!event && event.accessType === 'aprovacao';
 }
 
+// O pedido com aprovação (src/acesso.js) ligado: o evento só para aprovados
+// (Entre Nós) OU qualquer projeto com o método "Aprovação" do controle de
+// acesso (#136, src/controle.js). É o que decide se o pedido, a página de quem
+// aprova e o cookie de acesso existem para o projeto; o que o evento só para
+// aprovados TEM A MAIS (cartão com cadeado no álbum, página fora do ar) segue
+// em exigeAprovacao.
+/** @param {Evento | undefined | null} event */
+export function aprovacaoLigada(event) {
+  return !!event && (event.accessType === 'aprovacao' || /** @type {any} */ (event).controleAprovacao === true);
+}
+
 // Nome no registro de consentimento de um álbum restrito aberto SEM o
 // Turnstile (#146): nesse caminho ele é obrigatório, para o registro não sair
 // anônimo. Não dá para conferir se é verdadeiro; dá para exigir que pareça um

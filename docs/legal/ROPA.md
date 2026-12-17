@@ -281,6 +281,25 @@ Código em `src/acesso.js` (D1, R2, cookies) e `src/ui/acesso.js` (a tela do ped
 
 ---
 
+## 19. Controle de acesso por projeto: senha, código por e-mail e pedido de acesso (#136)
+
+Código em `src/controle.js` (a lista, o cookie, a validade) e `src/index.js` (`handleEntradaSenha`, `handleEntradaCodigo`, `handleEntradaConfirmar`, `portaoDoProjeto`); tela em `src/ui/entrada.js`; tabela em `migrations/0009_controle_email.sql`. O pedido com aprovação é o da seção 18, num projeto comum. Só nos projetos em que o dono liga um ou mais métodos; sem nenhum ligado, nada disto roda.
+
+| Campo | Conteúdo |
+| --- | --- |
+| **Dados** | **Senha:** a que o dono define, guardada só como hash PBKDF2 no registro do projeto (KV); a que o visitante digita não é gravada. **Lista de e-mails e domínios** que o dono cadastra (D1 `controle_email`, uma linha por projeto). **E-mail digitado** pelo visitante para pedir o código: não é gravado; só o hash SHA-256 dele dá nome ao objeto do limite por endereço. **Cookie** `ctrl_<projeto>` (HMAC, sem nome, e-mail nem IP). |
+| **Titulares** | Quem tenta entrar num projeto controlado; as pessoas cujos e-mails o dono cadastrou na lista (convidados dele). |
+| **Origem** | O visitante (senha, e-mail digitado); o dono, para a lista e a senha. |
+| **Finalidade** | Restringir um projeto a quem o dono quis: conferir a senha; conferir se o e-mail digitado está na lista e, estando, enviar um código de 6 dígitos; manter a entrada no aparelho. |
+| **Base legal** | **Art. 7º, IX** (legítimo interesse do dono em restringir o projeto) para a senha e a lista; **art. 7º, V** (a pessoa pede o código) para o envio. O pedido de acesso tem a base da seção 18 (consentimento). |
+| **Armazenamento** | O código não é guardado: o servidor devolve um token HMAC sobre (projeto, hash do e-mail, código, prazo de **10 min**) que não contém o código. O servidor responde igual com o e-mail na lista ou fora dela; o envio acontece depois da resposta. Tentativas: 5 por código e 15 por endereço em 1 h (hash); senha errada: 10 por IP em 1 h e 200 por projeto em 24 h. |
+| **Retenção** | E-mail digitado: **não guardado** (hash: até 2 h, como na seção 9). Lista: enquanto o dono a mantiver; **apagada junto com o projeto** (`apagaAcessoDoProjeto`) e substituída a cada edição; não entra no backup do painel. Cookie: **30 dias** por padrão (1 a 365, o dono escolhe); trocar a senha, tirar alguém da lista ou "Encerrar as entradas" o derrubam na hora. Cópia do e-mail enviado: retenção de logs do Resend. |
+| **Compartilhamento** | Resend (entrega do código), Cloudflare (KV, D1, Turnstile), como operadores. |
+| **Limites** | Por IP (balde), por endereço (3/h) e o mesmo teto diário da conta de códigos (40) da seção 9, que protege a franquia de e-mail. Senha errada: só a errada gasta o limite. |
+| **Validade da galeria (#441)** | O dono marca uma data (`disponivelAte`). Passada, o público deixa de abrir a página, a galeria, as fotos, os downloads e as buscas; **nada é apagado**, o dono vê tudo, e mudar a data reabre. Não envolve dado pessoal. |
+
+---
+
 ## Resumo das transferências internacionais
 
 | Operador | O que recebe | Onde | Detalhe |

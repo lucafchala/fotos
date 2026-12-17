@@ -30,6 +30,11 @@ export const DEFAULT_EVENT = {
   // aparece, os aparelhos por pessoa, a geração dos cookies ("Fechar todos"
   // soma 1) e o cartão com cadeado na linha do tempo do álbum.
   albumPai: '', aparelhosPorPessoa: 2, acessoGeracao: 0, cartaoNoAlbum: true,
+  // Controle de acesso por projeto (#136, src/controle.js) e validade da galeria
+  // (#441). Fora daqui, um PUT sem estes campos os apagaria (withEventDefaults só
+  // carrega as chaves deste objeto). A senha (hash) e as gerações não entram: só
+  // o servidor mexe nelas, e o `...existing` do PUT as preserva.
+  controleEmail: false, controleAprovacao: false, controleDias: 0, disponivelAte: '',
   photosAlert: { active: false, addedAt: null, expiresAfterHours: 24, kind: 'fotos' },
 };
 
@@ -863,6 +868,31 @@ export const ACESSO_RECADO_MAX = 200;
 export const ACESSO_LISTA_MAX_NOMES = 800;
 // O teto do campo "Aparelhos por pessoa" no painel.
 export const ACESSO_APARELHOS_MAX = 5;
+
+// ---------------------------------------------------------------------------
+// Controle de acesso por projeto (#136, src/controle.js) e validade (#441)
+// ---------------------------------------------------------------------------
+// O dono liga QUALQUER combinação de: senha simples, código por e-mail (para
+// quem está na lista dele) e pedido com aprovação. Entrou por um, entrou. O
+// cookie é por projeto e dura CONTROLE_DIAS_PADRAO dias (configurável).
+export const CONTROLE_DIAS_PADRAO = 30;
+export const CONTROLE_DIAS_MAX = 365;
+export const CONTROLE_SENHA_MIN = 6;
+// A lista de e-mails e domínios autorizados: mora no D1 (uma linha por projeto),
+// não na lista de projetos do KV, que é lida a cada pedido.
+export const CONTROLE_LISTA_MAX = 500;
+// Senha: só a ERRADA gasta (o público de um evento é um IP só, RETOMADA §5.12).
+// Por IP e por hora; por projeto e por dia, contra quem chuta de muitos IPs.
+export const CONTROLE_SENHA_ERROS_IP_HORA = 10;
+export const CONTROLE_SENHA_ERROS_DIA = 200;
+// Código por e-mail: 5 tentativas por código (e por endereço, em 1 h, 15 ao
+// todo); o pedido segue EMAIL_CODE_* (balde por IP, 3/h por endereço, teto do dia).
+export const CONTROLE_CODIGO_TENTATIVAS = 5;
+// O código vale pouco: 10 minutos (o do portão do Drive vale 15).
+export const CONTROLE_CODIGO_TTL_SECS = 10 * 60;
+export const CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA = 15;
+// "Disponível até": o aviso discreto aparece nos últimos N dias.
+export const VALIDADE_AVISO_DIAS = 14;
 
 // ---------------------------------------------------------------------------
 // Envio de fotos pelo site (v4.0.0, src/envio.js — guia em docs/ENVIO.md)

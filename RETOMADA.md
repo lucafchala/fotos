@@ -1214,6 +1214,20 @@ acesso é barreira: quem não foi aprovado não vê foto nenhuma.
 - **`<style>` sem nonce** nas páginas novas (`src/ui/acesso.js`): o
   `style-src` tem `'unsafe-inline'`, e um nonce ali o desligaria.
 
+### 5.30. Controle de acesso por projeto e validade da galeria (#136, #441)
+
+Código em `src/controle.js`, `src/ui/entrada.js` e, em `src/index.js`, a seção "Controle de acesso por projeto". No painel: aba Acesso → "Controle de acesso" e "Validade da galeria".
+
+- **Uma porta só: `portaoDoProjeto()`** (`ok` | `vencida` | `entrada`). Página do projeto, galeria (e tudo que passa por `podeVerGaleria`), fotos `/f/`, `/api/drive-link`, `/api/drive-code`, as duas buscas e a faixa "Disponível até" passam por ela. Rota nova que mostra ou entrega foto passa por ela, nunca por um `if` próprio. Dono e editora sempre passam; o indexador da busca entra pelo token dele.
+- **Métodos** (qualquer combinação; entrar por um basta): senha (`controleSenha`, hash PBKDF2 igual ao da prévia), código por e-mail (`controleEmail` + lista no D1 `controle_email`, migração 0009) e aprovação (`controleAprovacao`: o fluxo do Entre Nós, mesmas tabelas `acesso_*`, `aprovacaoLigada()` em vez de `exigeAprovacao()` onde só o pedido importa). Nenhum ligado = o `accessType` legado, intacto. `accessType: 'aprovacao'` (Entre Nós) **ignora** o controle (`controleLigado` dá false).
+- **Campos novos têm de estar em `DEFAULT_EVENT`** (`withEventDefaults` só carrega as chaves dele: sem isso, um PUT parcial apaga o campo). `controleSenha`, `controleGeracao` e `controleGeracaoEmail` ficam fora de propósito: só o servidor mexe, e o `...existing` do PUT os preserva.
+- **Cookie `ctrl_<slug>`** = `<s|e>.<token>`, preso a slug + id do projeto, à geração e (senha) ao hash atual. Trocar a senha, lista que encolhe (sobe `controleGeracaoEmail`), desligar o e-mail e "Encerrar as entradas" (`controleGeracao`) derrubam. A aprovação usa o `acesso_<slug>`, com `controleDias` de validade (Entre Nós: 365 dias, como antes).
+- **O código por e-mail não revela a lista**: a resposta de `/api/entrada/codigo` é igual para quem está e para quem não está (token HMAC sem o código); a consulta ao D1 e o envio rodam em `waitUntil`; limites por IP, por endereço (hash) e o teto do dia (só olhado, `peekRateLimit`) valem para todos. O D1 fora = 503, nunca aberto. 5 tentativas por código; vencido = 410 qualquer que seja o código.
+- **Senha: só a errada gasta o limite** (10/h por IP, 200/dia por projeto), pelo mesmo motivo do §5.12: o público de um evento é um IP só.
+- **Validade** (`disponivelAte`, ISO UTC; o painel grava o horário de São Paulo como -03:00): vencida = 410 "Esta galeria ficou disponível até DD/MM. Fale com o fotógrafo.", no-store, noindex; fotos/downloads/APIs 404; some do sitemap. Nada é apagado. Nos últimos 14 dias a faixa é injetada no HTML pronto (`comFaixaDeValidade`), sem mexer em `galeria.js`.
+- **A lista de e-mails não entra no backup** do painel (D1, como a lista de formandos). Restaurar um backup deixa o método ligado e a lista vazia até o dono recadastrar.
+- **O dono configura:** só a migração `0009_controle_email.sql` (o deploy aplica) e, para o código por e-mail, `RESEND_API_KEY` e `SIGNING_SECRET` (já usados pelo portão do Drive; sem eles o método responde 503 e a tela avisa).
+
 ## 6. Como fazer uma mudança
 
 1. Branch a partir de `main`, um assunto por branch — nomes, ciclo de vida e a
