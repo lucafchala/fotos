@@ -526,7 +526,7 @@ O que já mordeu, ou morderia:
   também no Android e no desktop, e só o iOS tem o "Salvar imagem" que põe a
   foto no Fotos (o download comum cai no app Arquivos). No iOS (Safari e
   Chrome, ambos WebKit) a folha tem **"Salvar no Fotos"** (Web Share com
-  `File` exato; lotes de 20 fotos / 80 MB) e **"Baixar arquivo"**. Android e
+  `File` exato; lotes de 10 fotos / 80 MB, "lote N de M") e **"Baixar arquivo"**. Android e
   desktop: download comum, sem Web Share. Se `canShare` recusar, o iOS cai
   para o download comum. O `navigator.share()` do iOS exige toque recente:
   tenta na hora, e se vier `NotAllowedError` pede UM toque no botão (o arquivo

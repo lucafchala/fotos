@@ -1303,6 +1303,11 @@ await cenario('Baixar tudo pelo site e filtro por ano', async () => {
   registra(await page.locator('#g-folha-ops a[href*="drive.google.com"]').count() === 0, '"Baixar tudo": sem "Pelo Google Drive"', '');
   await op.click();
   await espera(page, 400);
+  // Muitas fotos: antes de começar, a folha pergunta (Cancelar / Baixar).
+  const pergunta = (await page.locator('#g-folha-t').textContent()) || '';
+  registra(new RegExp('^Baixar as ' + TODAS.length + ' fotos\\?$').test(pergunta) && /cerca de .*Pode demorar/.test((await page.locator('#g-folha-ops').textContent()) || '') && await page.locator('[data-acao="conf-cancela"]').count() === 1, '"Baixar tudo" pergunta antes de baixar muitas fotos', pergunta);
+  await page.locator('[data-acao="conf-baixa"]').click();
+  await espera(page, 400);
   const tit = (await page.locator('#g-folha-t').textContent()) || '';
   registra(/^Baixar \d+ (fotos|arquivos)$/.test(tit), '"Baixar tudo" leva à folha de versões de todas', tit);
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Baixar tudo: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
@@ -1343,6 +1348,48 @@ await cenario('iPad', async () => {
   const botoes = await page.locator('.g-ver-a').first().locator('.g-btn').allTextContents();
   registra(botoes.join('|') === 'Salvar no Fotos|Baixar arquivo', 'iPad (plataforma Mac com toque): também oferece "Salvar no Fotos"', botoes);
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'iPad: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// ---- 5b. Muitas fotos: pergunta antes e baixa do melhor jeito do aparelho ------
+// iPhone: lotes de 10 pela folha do sistema ("lote 1 de 25"); celular comum
+// (Android sem Web Share de arquivos): um a um pela fila; Cancelar não baixa.
+await cenario('Baixar muitas fotos no celular', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 1, toque: true, compartilhar: true, semToque: true, ua: UA_IPHONE });
+  await page.locator('[data-acao="baixar-tudo"]').first().tap();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  await page.locator('#g-folha-ops .g-op').first().tap();
+  await folhaAssentada(page);
+  const pergunta = (await page.locator('#g-folha-t').textContent()) || '';
+  const texto = (await page.locator('#g-folha-ops').textContent()) || '';
+  registra(pergunta === 'Baixar as ' + TODAS.length + ' fotos?' && /São cerca de .+ \(tamanho total estimado\)\. Pode demorar\./.test(texto), 'Muitas fotos: a pergunta diz quantas e o tamanho estimado', { pergunta, texto });
+  const alvos = await page.locator('#g-folha-ops .g-btn').evaluateAll(els => els.map(e => ({ t: e.textContent, h: Math.round(e.getBoundingClientRect().height) })));
+  registra(alvos.length === 2 && alvos[0].t === 'Cancelar' && alvos[1].t === 'Baixar' && alvos.every(a => a.h >= 44), 'Muitas fotos: Cancelar e Baixar, com 44 px ou mais', alvos);
+  registra(estado.downloads.length === 0, 'Muitas fotos: nada é buscado antes de confirmar', estado.downloads);
+  if (PRINTS) { await espera(page, 400); await page.screenshot({ path: join(PRINTS, 'baixar-confirma-390.png') }); }
+  await page.locator('[data-acao="conf-cancela"]').tap();
+  await espera(page, 400);
+  registra(await page.locator('#g-folha').isHidden() && estado.downloads.length === 0, 'Muitas fotos: Cancelar fecha sem baixar nada', estado.downloads);
+
+  await page.locator('[data-acao="baixar-tudo"]').first().tap();
+  await page.locator('#g-folha-ops .g-op').first().tap();
+  await page.locator('[data-acao="conf-baixa"]').tap();
+  await espera(page, 400);
+  const salvar = page.locator('.g-ver[data-v="max"] .g-ver-a .g-btn').first();
+  const rotuloLotes = (await salvar.textContent()) || '';
+  registra(new RegExp('^Salvar ' + TODAS.length + ' fotos no Fotos · \\d+ lotes$').test(rotuloLotes), 'iPhone, muitas fotos: o botão diz quantos lotes', rotuloLotes);
+  await salvar.tap();
+  await page.waitForFunction(() => /Salvar \d+ imagens · lote 1 de/.test(document.querySelector('.g-ver[data-v="max"] .g-ver-a .g-btn')?.textContent || ''), null, { timeout: 15000 });
+  const msg = (await page.locator('#g-folha-msg').textContent()) || '';
+  registra(await page.locator('progress.g-prog').count() === 1 && /lote 1 de/.test((await salvar.textContent()) || ''), 'iPhone, muitas fotos: barra de progresso e "lote 1 de N" no botão', msg);
+  registra(estado.downloads.length >= 5 && estado.downloads.length <= 10, 'iPhone, muitas fotos: o primeiro lote busca no máximo 10 fotos pelo mesmo /baixar/', estado.downloads.length);
+  registra(/aria-live|polite/.test(await page.locator('#g-folha-msg').evaluate(e => e.outerHTML)), 'Progresso: a mensagem é aria-live polite', '');
+  if (PRINTS) { await espera(page, 300); await page.screenshot({ path: join(PRINTS, 'baixar-progresso-390.png') }); }
+  await salvar.tap();
+  await page.waitForFunction(() => /** @type {any} */ (window).__compartilhados.length >= 5, null, { timeout: 8000 });
+  const c1 = await page.evaluate(() => /** @type {any} */ (window).__compartilhados);
+  registra(c1.length >= 5, 'iPhone, muitas fotos: a folha do sistema recebe os arquivos em lotes', c1.length);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Muitas fotos: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
 

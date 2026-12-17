@@ -72,7 +72,7 @@ describe('botão de ZIP só no computador', () => {
     expect(js).toContain('function criaZipStore');
     expect(js).toMatch(/!IOS && matchMedia\('\(hover:hover\) and \(pointer:fine\)'\)/);
     expect(js).toMatch(/noComputador\(\) && com\.length > 1/);
-    expect(js).toContain("buscaNaFila(lista[k], v, minha, botao)");
+    expect(js).toContain("buscaNaFila(grupo[k], v, minha, botao)");
     expect(js).toContain('data-acao');
     expect(js).toContain("'cancela-zip'");
   });

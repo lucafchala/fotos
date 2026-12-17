@@ -32,6 +32,7 @@ import { VENDOR } from '../content/vendor.js';
 import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../config.js';
 import { ehVideo, ordemDosAutores } from '../drive.js';
 import { ZIP_STORE_JS } from './zip-store.js';
+import { BAIXAR_MODO_JS } from './baixar-modo.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { honeypotFieldHTML, HONEYPOT_CSS, ASSINATURA_CURTA_LEN } from '../security.js';
 import { urlLh3, descreveRenovacao } from '../drive.js';
@@ -685,6 +686,11 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-ver-a .g-btn{flex:1 1 9rem}
     .g-ver-a .g-prim{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
     .g-ver-a .g-btn[disabled]{opacity:.6;cursor:progress}
+    .g-conf{font-size:.95rem;line-height:1.45;margin:0 0 .9rem;color:var(--text)}
+    .g-conf-a{display:flex;gap:.6rem}
+    .g-conf-a .g-btn{flex:1 1 0;min-height:48px}
+    .g-conf-a .g-prim{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
+    .g-prog{display:block;width:100%;height:6px;margin:.2rem 0 .7rem;accent-color:var(--accent)}
     .g-folha-msg{font-size:.8rem;color:var(--text-muted);min-height:1.2em;margin:.2rem 0 .6rem}
     .g-folha-rod{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
     .g-folha-rod a{font-size:.78rem;color:var(--text-muted)}
@@ -3261,65 +3267,105 @@ const SCRIPT = `
   // o guarda no disco) e por isso o teto é menor. Quem passa do teto continua
   // com o download foto a foto, que não tem limite.
   ${ZIP_STORE_JS}
-  const ZIP_MAX_FOTOS = 200;
-  const ZIP_MAX_BYTES_DISCO = 3e9;
-  const ZIP_MAX_BYTES_MEMORIA = 600e6;
+  ${BAIXAR_MODO_JS}
   function noComputador() {
     try { return !IOS && matchMedia('(hover:hover) and (pointer:fine)').matches; } catch (e) { return false; }
   }
   const ZIP_COM_DISCO = typeof window.showSaveFilePicker === 'function';
-  function zipCabe(lista, v) {
-    const n = lista.length;
-    const bytes = somaBytes(lista, v);
-    const teto = ZIP_COM_DISCO ? ZIP_MAX_BYTES_DISCO : ZIP_MAX_BYTES_MEMORIA;
-    if (n < 2) return { ok: false, motivo: '' };
-    if (n > ZIP_MAX_FOTOS) return { ok: false, motivo: 'Para ZIP o limite é ' + ZIP_MAX_FOTOS + ' arquivos por vez.' };
-    if (bytes > teto) return { ok: false, motivo: 'Para ZIP o limite é ' + fmtBytes(teto) + ' por vez.' };
-    return { ok: true, motivo: '' };
+  // O melhor jeito para ESTE aparelho (baixar-modo.js, puro e testado).
+  function modoDoAparelho() {
+    return escolheModo({ ios: IOS, salvaNoFotos: salvaNoFotos, computador: noComputador(), discoZip: ZIP_COM_DISCO, compartilhaArquivos: !IOS && !noComputador() && aceitaArquivoDeTeste() });
+  }
+  function pesoDe(v) {
+    return function (f) { const a = arquivoDe(f, v); return a && a.bytes ? a.bytes : 0; };
+  }
+  function barraDeProgresso() {
+    const p = document.createElement('progress');
+    p.className = 'g-prog';
+    p.max = 1;
+    p.value = 0;
+    p.setAttribute('aria-hidden', 'true');
+    if (folhaOps) folhaOps.appendChild(p);
+    return p;
+  }
+  // Espera UM toque numa nova ação (o seletor de arquivo e a folha do iOS só
+  // abrem dentro de um toque). Devolve false se cancelaram ou fecharam a janela.
+  /** @type {((ok: boolean) => void) | null} */
+  let acordaEspera = null;
+  function encerraEspera() { if (acordaEspera) { const f = acordaEspera; acordaEspera = null; f(false); } }
+  function esperaToque(rotulo, msg) {
+    return new Promise(function (resolve) {
+      if (!folhaOps || !folhaMsg) { resolve(false); return; }
+      const b = botaoAcao(rotulo, true);
+      folhaMsg.textContent = msg;
+      b.addEventListener('click', function () { acordaEspera = null; b.remove(); resolve(true); });
+      acordaEspera = function (ok) { b.remove(); resolve(ok); };
+      folhaOps.appendChild(b);
+      b.focus();
+    });
   }
   let zipVivo = false;
   async function baixaZip(lista, v, botao) {
     if (!folhaMsg || !folhaOps || !lista.length) return;
     if (zipVivo || filaViva) { folhaMsg.textContent = 'Já há downloads na fila. Espere ou toque em Cancelar.'; return; }
     const minha = geracao;
+    const modo = ZIP_COM_DISCO ? 'zip-disco' : 'zip-partes';
+    const pedacos = partesDeZip(lista, modo, pesoDe(v));
     const total = lista.length;
-    const teto = ZIP_COM_DISCO ? ZIP_MAX_BYTES_DISCO : ZIP_MAX_BYTES_MEMORIA;
-    // O seletor de arquivo precisa do toque: abre ANTES de buscar a primeira foto.
-    let gravavel = null;
-    const partes = [];
-    if (ZIP_COM_DISCO) {
-      try {
-        const h = await window.showSaveFilePicker({ suggestedName: (D.slug || 'fotos') + '.zip', types: [{ description: 'ZIP', accept: { 'application/zip': ['.zip'] } }] });
-        gravavel = await h.createWritable();
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-        gravavel = null;
-      }
-      if (!gravavel && somaBytes(lista, v) > ZIP_MAX_BYTES_MEMORIA) { folhaMsg.textContent = 'Não foi possível gravar o arquivo. Use o download foto a foto.'; return; }
-    }
+    const teto = ZIP_COM_DISCO ? PARTE_ZIP_DISCO_BYTES * 1.1 : PARTE_ZIP_BYTES * 2;
+    const nomeDe = function (i) { return (D.slug || 'fotos') + (pedacos.length > 1 ? '-parte-' + (i + 1) + '-de-' + pedacos.length : '') + '.zip'; };
     zipVivo = true;
     let cancelado = false;
     const cancelar = botaoAcao('Cancelar', false);
     cancelar.setAttribute('data-acao', 'cancela-zip');
-    cancelar.addEventListener('click', function () { cancelado = true; filaCancelada = true; });
+    cancelar.addEventListener('click', function () { cancelado = true; filaCancelada = true; encerraEspera(); });
     folhaOps.appendChild(cancelar);
-    const z = criaZipStore(async function (u8) { if (gravavel) await gravavel.write(u8); else partes.push(u8); });
-    avisa('Montando o ZIP com ' + total + ' arquivos');
+    const barra = barraDeProgresso();
+    avisa('Montando o ZIP com ' + total + ' arquivos' + (pedacos.length > 1 ? ' em ' + pedacos.length + ' partes' : ''));
     let somado = 0;
+    let feitas = 0;
     let ok = false;
+    /** @type {any} */
+    let gravavel = null;
     try {
-      for (let k = 0; k < total; k++) {
-        if (cancelado || minha !== geracao) throw new Error('Cancelado.');
-        folhaMsg.textContent = 'Montando o ZIP: ' + (k + 1) + ' de ' + total + ' (' + fmtBytes(somado) + '). Deixe esta janela aberta.';
-        const arq = await buscaNaFila(lista[k], v, minha, botao);
-        if (cancelado || minha !== geracao) throw new Error('Cancelado.');
-        somado += arq.size;
-        if (somado > teto) throw new Error('Passou do limite de ' + fmtBytes(teto) + ' para ZIP. Baixe em partes ou foto a foto.');
-        await z.adiciona(arq.name, new Uint8Array(await arq.arrayBuffer()));
+      for (let p = 0; p < pedacos.length; p++) {
+        const grupo = pedacos[p];
+        const sufixo = pedacos.length > 1 ? 'Parte ' + (p + 1) + ' de ' + pedacos.length + ': ' : '';
+        const partes = [];
+        gravavel = null;
+        // O seletor de arquivo precisa do toque: na primeira parte abre ANTES
+        // de buscar a primeira foto; nas seguintes, depois de um toque novo.
+        if (ZIP_COM_DISCO) {
+          if (p > 0 && !await esperaToque('Gravar a parte ' + (p + 1) + ' de ' + pedacos.length, 'Parte ' + p + ' de ' + pedacos.length + ' pronta. Toque para escolher onde gravar a próxima.')) throw new Error('Cancelado.');
+          try {
+            const h = await window.showSaveFilePicker({ suggestedName: nomeDe(p), types: [{ description: 'ZIP', accept: { 'application/zip': ['.zip'] } }] });
+            gravavel = await h.createWritable();
+          } catch (e) {
+            if (e && e.name === 'AbortError') throw new Error('Cancelado.');
+            gravavel = null;
+          }
+          if (!gravavel && grupo.reduce(function (t, f) { return t + pesoDe(v)(f); }, 0) > PARTE_ZIP_BYTES * 2) throw new Error('Não foi possível gravar o arquivo. Use o download foto a foto.');
+        }
+        const z = criaZipStore(async function (u8) { if (gravavel) await gravavel.write(u8); else partes.push(u8); });
+        let daParte = 0;
+        for (let k = 0; k < grupo.length; k++) {
+          if (cancelado || minha !== geracao) throw new Error('Cancelado.');
+          folhaMsg.textContent = 'Montando o ZIP. ' + sufixo + (k + 1) + ' de ' + grupo.length + ' (' + fmtBytes(somado) + ' no total). Deixe esta janela aberta.';
+          const arq = await buscaNaFila(grupo[k], v, minha, botao);
+          if (cancelado || minha !== geracao) throw new Error('Cancelado.');
+          somado += arq.size;
+          daParte += arq.size;
+          if (daParte > teto) throw new Error('Esta parte passou do limite de ' + fmtBytes(teto) + '. Baixe foto a foto.');
+          await z.adiciona(arq.name, new Uint8Array(await arq.arrayBuffer()));
+          feitas++;
+          barra.value = feitas / total;
+        }
+        await z.fim();
+        if (gravavel) { await gravavel.close(); gravavel = null; }
+        else linkBlobZip(new Blob(partes, { type: 'application/zip' }), nomeDe(p));
+        // Navegadores seguram vários downloads seguidos: um respiro entre as partes.
+        if (!ZIP_COM_DISCO && p + 1 < pedacos.length) await new Promise(function (r) { setTimeout(r, 1200); });
       }
-      await z.fim();
-      if (gravavel) { await gravavel.close(); gravavel = null; }
-      else linkBlobZip(new Blob(partes, { type: 'application/zip' }), (D.slug || 'fotos') + '.zip');
       ok = true;
     } catch (e) {
       folhaMsg.textContent = (e && e.message) || 'Não foi possível montar o ZIP.';
@@ -3327,10 +3373,11 @@ const SCRIPT = `
       zipVivo = false;
       filaCancelada = false;
       cancelar.remove();
+      barra.remove();
       if (gravavel) { try { await gravavel.abort(); } catch (e2) { /* já fechado */ } }
     }
     if (ok && minha === geracao) {
-      folhaMsg.textContent = 'ZIP pronto: ' + total + ' arquivos, ' + fmtBytes(somado) + '.';
+      folhaMsg.textContent = 'ZIP pronto: ' + total + ' arquivos, ' + fmtBytes(somado) + (pedacos.length > 1 ? ', em ' + pedacos.length + ' partes.' : '.');
       avisa('ZIP com ' + total + ' arquivos pronto');
     }
   }
@@ -3339,8 +3386,6 @@ const SCRIPT = `
     linkDireto(url, nome);
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
-  const LOTE_MAX_FOTOS = 20;
-  const LOTE_MAX_BYTES = 80e6;
 
   // A ÚNICA checagem de plataforma da página (de resto vale detectar recurso,
   // nunca modelo de aparelho). Aqui não dá: canShare({ files }) existe no
@@ -3761,10 +3806,44 @@ const SCRIPT = `
     pswp.on('close', tira);
   }
 
-  /** @param {any[]} lista @param {boolean} [comFolha] abre a folha mesmo sem escolha */
-  function abreFolha(lista, comFolha) {
+  // Muitas fotos de uma vez: antes de começar, pergunta (na própria folha, não
+  // window.confirm). O tamanho é o estimado do original; "Baixar" segue para a
+  // escolha de versão e o modo do aparelho (ZIP, lotes no Fotos ou fila).
+  function pedeConfirmacao(lista) {
+    if (!folha || !folhaT || !folhaOps || !folhaMsg) return;
+    encerraEspera();
+    geracao++;
+    if (folha.hidden) focoAntes = document.activeElement;
+    const n = lista.length;
+    const coisa = lista.some(function (f) { return f.video; }) ? 'arquivos' : 'fotos';
+    const bytes = somaBytes(lista, 'max');
+    folhaT.textContent = 'Baixar as ' + n + ' ' + coisa + '?';
+    folhaMsg.textContent = '';
+    folhaOps.replaceChildren();
+    const p = document.createElement('p');
+    p.className = 'g-conf';
+    p.textContent = 'São cerca de ' + (bytes ? fmtBytes(bytes) : 'muitos arquivos') + (bytes ? ' (tamanho total estimado)' : '') + '. Pode demorar.';
+    const linha = document.createElement('div');
+    linha.className = 'g-conf-a';
+    const nao = botaoAcao('Cancelar', false);
+    nao.setAttribute('data-acao', 'conf-cancela');
+    nao.addEventListener('click', function () { fechaFolha(); });
+    const sim = botaoAcao('Baixar', true);
+    sim.setAttribute('data-acao', 'conf-baixa');
+    sim.addEventListener('click', function () { abreFolha(lista, false, true); });
+    linha.appendChild(nao);
+    linha.appendChild(sim);
+    folhaOps.appendChild(p);
+    folhaOps.appendChild(linha);
+    mostraFolha(sim);
+  }
+
+  /** @param {any[]} lista @param {boolean} [comFolha] abre a folha mesmo sem escolha @param {boolean} [confirmada] a pessoa já confirmou o download em massa */
+  function abreFolha(lista, comFolha, confirmada) {
     if (!folha || !folhaT || !folhaOps || !folhaMsg || !lista.length) return;
     if (!comFolha && semEscolha(lista)) { baixaDireto(lista[0]); return; }
+    if (precisaConfirmar(lista.length) && !confirmada) { pedeConfirmacao(lista); return; }
+    encerraEspera();
     geracao++;
     if (folha.hidden) focoAntes = document.activeElement;
     const soVideos = lista.every(function (f) { return f.video; });
@@ -3781,7 +3860,7 @@ const SCRIPT = `
     const zips = [];
     versoes.forEach(function (par) {
       const v = par[0];
-      const el = IOS ? blocoIOS(lista, v, par[1]) : blocoComum(lista, v, par[1]);
+      const el = usaLotes(daVersao(lista, v)) ? blocoIOS(lista, v, par[1]) : blocoComum(lista, v, par[1]);
       folhaOps.appendChild(el.raiz);
       if (el.extra) zips.push(el.extra);
       if (!primeiro) primeiro = el.foco;
@@ -3800,21 +3879,27 @@ const SCRIPT = `
     mostraFolha(/** @type {HTMLElement} */ (primeiro));
   }
 
-  // Android e computador: um botão por versão, o toque baixa.
+  function usaLotes(alvo) {
+    return IOS || (alvo.length > CONFIRMA_ACIMA && modoDoAparelho() === 'compartilha-lotes');
+  }
+
+  // Android e computador: um botão por versão, o toque baixa. Computador com
+  // mais de CONFIRMA_ACIMA fotos: o botão principal já é o ZIP (em partes, se
+  // preciso) e o um a um fica logo abaixo.
   function blocoComum(lista, v, titulo) {
-    const b = opcao(titulo, detalheDaVersao(lista, v));
-    b.dataset.v = v;
-    b.addEventListener('click', function () { baixaComum(daVersao(lista, v), v, null, false, b); });
     const com = daVersao(lista, v);
-    if (noComputador() && com.length > 1) {
-      const c = zipCabe(com, v);
-      const z = opcao(titulo + ' em um ZIP', c.ok ? 'Um arquivo só, sem perguntas do navegador · os mesmos arquivos, sem alteração' : c.motivo + ' Use o botão acima.');
-      z.dataset.zip = '1';
-      if (c.ok) z.addEventListener('click', function () { baixaZip(com, v, z); });
-      else z.disabled = true;
-      return { raiz: b, foco: b, extra: z };
-    }
-    return { raiz: b, foco: b };
+    const muitas = precisaConfirmar(com.length);
+    const zipa = noComputador() && com.length > 1;
+    const b = opcao(zipa && muitas ? titulo + ', um por um' : titulo, detalheDaVersao(lista, v));
+    b.dataset.v = v;
+    b.addEventListener('click', function () { baixaComum(com, v, null, false, b); });
+    if (!zipa) return { raiz: b, foco: b };
+    const partes = partesDeZip(com, ZIP_COM_DISCO ? 'zip-disco' : 'zip-partes', pesoDe(v)).length;
+    const quanto = partes > 1 ? 'Em ' + partes + ' partes, uma após a outra' : 'Um arquivo só';
+    const z = opcao(muitas ? titulo + ' (ZIP)' : titulo + ' em um ZIP', quanto + ', sem perguntas do navegador · os mesmos arquivos, sem alteração');
+    z.dataset.zip = '1';
+    z.addEventListener('click', function () { baixaZip(com, v, z); });
+    return muitas ? { raiz: z, foco: z, extra: b } : { raiz: b, foco: b, extra: z };
   }
 
   // iPhone e iPad: a versão com "Salvar no Fotos" (principal) e "Baixar
@@ -3836,7 +3921,9 @@ const SCRIPT = `
     acoes.className = 'g-ver-a';
     const alvo = daVersao(lista, v);
     const grande = alvo.some(function (f) { return f.video && f.bytes > VIDEO_FOTOS_MAX; });
-    const baixar = botaoAcao('Baixar arquivo', !salvaNoFotos || grande);
+    // iPhone: Salvar no Fotos. Android (muitas fotos): Web Share com arquivos.
+    const lotesOk = IOS ? salvaNoFotos : alvo.length > CONFIRMA_ACIMA && modoDoAparelho() === 'compartilha-lotes';
+    const baixar = botaoAcao(IOS ? 'Baixar arquivo' : 'Baixar um por um', !lotesOk || grande);
     baixar.addEventListener('click', function () { baixaComum(alvo, v, null, false, baixar); });
     let foco = baixar;
     if (grande) {
@@ -3844,8 +3931,11 @@ const SCRIPT = `
       aviso.textContent = 'Vídeo grande: baixe como arquivo (app Arquivos) e salve no Fotos de lá.';
       t.appendChild(aviso);
     }
-    if (salvaNoFotos && !grande) {
-      const rotulo = alvo.length > 1 ? 'Salvar ' + alvo.length + ' fotos no Fotos' : 'Salvar no Fotos';
+    if (lotesOk && !grande) {
+      const nLotes = lotesDeCompartilhar(alvo, pesoDe(v)).length;
+      const rotulo = alvo.length > 1
+        ? (IOS ? 'Salvar ' + alvo.length + ' fotos no Fotos' : 'Salvar ' + alvo.length + ' fotos') + (nLotes > 1 ? ' · ' + nLotes + ' lotes' : '')
+        : 'Salvar no Fotos';
       const salvar = botaoAcao(rotulo, true);
       // Quando o arquivo está pronto, o próximo toque é de quem o espera (o
       // iOS só abre a folha dentro de um toque).
@@ -3880,6 +3970,7 @@ const SCRIPT = `
   // Com filtro ligado (um ano, um fotógrafo), o que está na tela.
   function abreFolhaTudo() {
     if (!folha || !folhaT || !folhaOps || !folhaMsg) return;
+    encerraEspera();
     geracao++;
     if (folha.hidden) focoAntes = document.activeElement;
     folhaT.textContent = 'Baixar tudo';
@@ -3937,6 +4028,7 @@ const SCRIPT = `
     // "esperar lá fora" achava que a foto ainda viria (#271): diz que parou e
     // como voltar, no aviso de baixo, que fica visível com a folha fechada.
     if (filaViva) avisa('Download cancelado ao fechar a janela. Toque em Baixar de novo para voltar à fila.');
+    encerraEspera();
     geracao++;
     folha.hidden = true;
     if (!peloVoltar && noTopo('folha')) history.back();
@@ -3978,26 +4070,12 @@ const SCRIPT = `
     });
   }
 
-  // Lotes para a folha do iOS: ela segura os arquivos todos na memória da aba
-  // do Safari, que é pequena. Até LOTE_MAX_FOTOS fotos e LOTE_MAX_BYTES por vez
-  // (sempre ao menos uma); o resto vem no lote seguinte, sem pedir nada à mão.
+  // Lotes para a folha de compartilhar: ela segura os arquivos todos na
+  // memória da aba, que no iPhone é pequena. Até LOTE_COMPARTILHAR_FOTOS (10)
+  // fotos e LOTE_COMPARTILHAR_BYTES por vez (baixar-modo.js); o resto vem no
+  // lote seguinte, com um toque (o iOS exige um por compartilhamento).
   function emLotes(lista, v) {
-    const lotes = [];
-    let atual = [];
-    let soma = 0;
-    lista.forEach(function (f) {
-      const a = arquivoDe(f, v);
-      const b = a && a.bytes ? a.bytes : 0;
-      if (atual.length && (atual.length >= LOTE_MAX_FOTOS || soma + b > LOTE_MAX_BYTES)) {
-        lotes.push(atual);
-        atual = [];
-        soma = 0;
-      }
-      atual.push(f);
-      soma += b;
-    });
-    if (atual.length) lotes.push(atual);
-    return lotes;
+    return lotesDeCompartilhar(lista, pesoDe(v));
   }
 
   // Abre a folha do sistema com os arquivos. Logo depois de preparar, o toque
@@ -4025,16 +4103,18 @@ const SCRIPT = `
     const minha = geracao;
     const lotes = emLotes(lista, v);
     botao.disabled = true;
-    const volta = function () { botao.disabled = false; botao.textContent = rotulo; };
+    const barra = barraDeProgresso();
+    const volta = function () { botao.disabled = false; botao.textContent = rotulo; barra.remove(); };
     for (let i = 0; i < lotes.length; i++) {
       const lote = lotes[i];
-      const parte = lotes.length > 1 ? ' (parte ' + (i + 1) + ' de ' + lotes.length + ')' : '';
+      const parte = lotes.length > 1 ? ' · lote ' + (i + 1) + ' de ' + lotes.length : '';
+      barra.value = i / lotes.length;
       /** @type {File[]} */
       const arquivos = [];
       try {
         for (let k = 0; k < lote.length; k++) {
           if (minha !== geracao) return;
-          folhaMsg.textContent = 'Preparando ' + (k + 1) + ' de ' + lote.length + parte + '…';
+          folhaMsg.textContent = (lotes.length > 1 ? 'Lote ' + (i + 1) + ' de ' + lotes.length + ': preparando ' : 'Preparando ') + (k + 1) + ' de ' + lote.length + '…';
           arquivos.push(await buscaNaFila(lote[k], v, minha, botao));
         }
       } catch (e) {
@@ -4050,8 +4130,8 @@ const SCRIPT = `
         r = await compartilhaLote(arquivos, function (acao, msg) {
           if (minha !== geracao) return;
           botao.disabled = false;
-          botao.textContent = arquivos.length > 1 ? 'Salvar ' + arquivos.length + ' fotos' + parte : 'Salvar no Fotos';
-          folhaMsg.textContent = msg || 'Pronto. Toque em Salvar no Fotos e, na janela do iPhone, em Salvar imagem.';
+          botao.textContent = arquivos.length > 1 ? 'Salvar ' + arquivos.length + (IOS ? ' imagens' : ' fotos') + parte : 'Salvar no Fotos';
+          folhaMsg.textContent = msg || (IOS ? 'Pronto. Toque no botão e, na janela do iPhone, em Salvar imagem.' : 'Pronto. Toque no botão e escolha onde salvar.') + (lotes.length > 1 ? ' Depois, toque no botão de novo para o próximo lote.' : '');
           defineAoToque(function () { botao.disabled = true; acao(); });
           botao.focus();
         });
@@ -4064,10 +4144,10 @@ const SCRIPT = `
         const jaContadas = new Set(lote.map(function (f) { return f.id; }));
         // A folha fica aberta: a explicação abaixo é o que a pessoa precisa ler.
         baixaComum(restantes, v, jaContadas, true);
-        folhaMsg.textContent = 'O iPhone não aceitou salvar direto no Fotos. Baixando como arquivo (app Arquivos).';
+        folhaMsg.textContent = IOS ? 'O iPhone não aceitou salvar direto no Fotos. Baixando como arquivo (app Arquivos).' : 'O aparelho não aceitou compartilhar os arquivos. Baixando um por um.';
         return;
       }
-      if (i + 1 < lotes.length) botao.textContent = 'Preparando a parte ' + (i + 2) + '…';
+      if (i + 1 < lotes.length) botao.textContent = 'Preparando o lote ' + (i + 2) + ' de ' + lotes.length + '…';
     }
     volta();
     fechaFolha();
