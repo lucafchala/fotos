@@ -493,6 +493,14 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       }
       await page.selectOption('#f-status', 'em-edicao');
       if (PRINTS) await print(page, `${id}-formulario`);
+      if (PRINTS) {
+        for (const aba of ['acesso', 'pagos']) {
+          await page.evaluate((alvo) => /** @type {any} */ (window).irParaBloco('bf-' + alvo, true), aba);
+          await espera(page, 150);
+          await print(page, `${id}-edicao-${aba}`);
+        }
+        await page.evaluate(() => /** @type {any} */ (window).irParaBloco('bf-basico', true));
+      }
       await aciona(page.locator('#submit-btn'), toque);
       const msgCriou = await aviso(page);
       registra(/adicionado/i.test(msgCriou), `${rotulo}: criar um evento`, msgCriou);
