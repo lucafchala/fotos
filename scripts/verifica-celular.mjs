@@ -400,6 +400,24 @@ for (const tela of TELAS) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(200);
   registra((await page.locator('.vz-n').textContent()) === '3 de 4', 'Visor: deslizar para o lado passa para a próxima', await page.locator('.vz-n').textContent());
+  // Elástico na borda (6.7.0): 3ª → 4ª (a última); deslizar de novo para a esquerda não tem foto e tem de empurrar a imagem, sem trocar.
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 420 }] });
+  for (const x of [250, 200, 150, 120]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 425 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(200);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 420 }] });
+  for (const x of [250, 200, 150, 120]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 425 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(60);
+  const naUltima = (await page.locator('.vz-n').textContent()) === '4 de 4';
+  const elastico = await page.locator('.vz-img.vz-borda-d').count();
+  await page.waitForTimeout(500);
+  registra(naUltima && elastico === 1 && await page.locator('.vz-img.vz-borda-d').count() === 0, 'Visor: além da última foto a imagem dá o elástico e a classe sai sozinha', { naUltima, elastico });
+  // Volta uma para o resto do roteiro seguir na "3 de 4".
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 420 }] });
+  for (const x of [170, 220, 270, 320]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 425 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(200);
   // Zoom (v3.8.7): toque duplo amplia; ampliada, deslizar não troca a foto; toque duplo volta; pinça amplia.
   const toqueEm = async (/** @type {number} */ x, /** @type {number} */ y) => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });

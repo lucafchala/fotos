@@ -917,6 +917,15 @@ export const VISOR_CSS = `
 .vz::backdrop{background:#000}
 .vz-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none;transition:opacity .15s ease}
 .vz-img.carregando{opacity:.35}
+/* Troca de foto com fade e um fio de desfoque: a foto nova "assenta" em vez de piscar (dica de UI: crossfade com blur). */
+@media (prefers-reduced-motion:no-preference){.vz-img{transition:opacity .15s ease,filter .15s ease}.vz-img.carregando{filter:blur(6px)}}
+/* Elástico na borda: deslizar além da primeira ou da última foto empurra a imagem e ela volta. Por classe + keyframes (CSP: sem style=). */
+@media (prefers-reduced-motion:no-preference){
+.vz-img.vz-borda-e{animation:vz-borda-e .32s cubic-bezier(.22,1.2,.36,1)}
+.vz-img.vz-borda-d{animation:vz-borda-d .32s cubic-bezier(.22,1.2,.36,1)}
+@keyframes vz-borda-e{0%{transform:translateX(0)}35%{transform:translateX(28px)}100%{transform:translateX(0)}}
+@keyframes vz-borda-d{0%{transform:translateX(0)}35%{transform:translateX(-28px)}100%{transform:translateX(0)}}
+}
 .vz-img{transform-origin:50% 50%;will-change:transform}
 .vz.vz-zoom .vz-topo,.vz.vz-zoom .vz-base,.vz.vz-zoom .vz-seta{opacity:.15;transition:opacity .2s}
 .vz-topo,.vz-base{position:absolute;left:0;right:0;display:flex;align-items:center;gap:.5rem;padding:max(.6rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .6rem max(.75rem,env(safe-area-inset-left));background:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,0));z-index:2}
@@ -927,6 +936,8 @@ export const VISOR_CSS = `
 .vz-b{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 .9rem;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:.9rem;text-decoration:none;cursor:pointer}
 .vz-b:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .vz-baixar{background:#f9de4b;border-color:#f9de4b;color:#141a33;font-weight:700}
+/* Pulso ao confirmar: o botão responde ao toque na hora, antes do navegador começar o download (limiar de Doherty: < 400 ms). */
+@media (prefers-reduced-motion:no-preference){.vz-baixar.vz-pulso{animation:vz-pulso .5s ease-out}@keyframes vz-pulso{0%{box-shadow:0 0 0 0 rgba(249,222,75,.65);transform:scale(1)}40%{transform:scale(.94)}100%{box-shadow:0 0 0 14px rgba(249,222,75,0);transform:scale(1)}}}
 .vz-toast{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));z-index:3;transform:translateX(-50%) translateY(8px);background:#111;color:#f0ebe5;font-size:.85rem;padding:.55rem .95rem;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .2s ease-out,transform .2s ease-out}
 .vz-toast.on{opacity:1;transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){.vz-toast{transition:opacity .1s linear;transform:translateX(-50%)}}
@@ -979,12 +990,12 @@ export const SCRIPT_VISOR = `(function () {
       if (o === 'fechar') fecha();
       else if (o === 'ant') vai(i - 1);
       else if (o === 'prox') vai(i + 1);
-      else if (o === 'baixar') { toastEl.textContent = 'Download iniciado'; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
+      else if (o === 'baixar') { pulsa(baixarA, 'vz-pulso'); toastEl.textContent = 'Download iniciado'; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
       else if (o === 'cheia') { if (document.fullscreenElement) document.exitFullscreen(); else dlg.requestFullscreen().catch(function () {}); }
     });
     dlg.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); vai(i - 1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); vai(i + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); if (i === 0) pulsa(img, 'vz-borda-e'); else vai(i - 1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); if (i === lista.length - 1) pulsa(img, 'vz-borda-d'); else vai(i + 1); }
     });
     dlg.addEventListener('cancel', function (e) { e.preventDefault(); fecha(); });
     // Deslizar: para os lados troca a foto; para baixo fecha (só sem zoom). No
@@ -993,7 +1004,11 @@ export const SCRIPT_VISOR = `(function () {
     // pelo mouse.
     function gesto(dx, dy) {
       if (escala > 1) return;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) vai(dx < 0 ? i + 1 : i - 1);
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+        var alvo = dx < 0 ? i + 1 : i - 1;
+        // Sem foto desse lado: o elástico avisa que acabou (e não parece travado).
+        if (alvo < 0 || alvo >= lista.length) pulsa(img, dx > 0 ? 'vz-borda-e' : 'vz-borda-d'); else vai(alvo);
+      }
       else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) fecha();
     }
     function controle(t) { return t && t.closest && t.closest('[data-vz]'); }
@@ -1058,6 +1073,11 @@ export const SCRIPT_VISOR = `(function () {
   // f.k: o álbum e a assinatura da foto (v3.8.8), lidos do link da grade.
   function src(f, w) { return '/f/' + encodeURIComponent(f.id) + '/' + w + (f.k ? '?k=' + encodeURIComponent(f.k) : ''); }
   // Aplica o zoom; a foto não sai da tela. Ampliada, pede a versão maior.
+  // Liga uma classe de animação por um instante; religar (reflow) permite repetir a cada toque.
+  function pulsa(n, cls) {
+    n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls);
+    n.addEventListener('animationend', function f() { n.classList.remove(cls); n.removeEventListener('animationend', f); });
+  }
   function aplica(e, x, y) {
     escala = e;
     var mx = (escala - 1) * window.innerWidth / 2, my = (escala - 1) * window.innerHeight / 2;
