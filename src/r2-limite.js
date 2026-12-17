@@ -1,14 +1,14 @@
 // Teto de espaço no R2 (v4.9.0). A Cloudflare não tem um limite de gasto que
 // pare o R2 sozinho (só avisos de cobrança), então o teto mora aqui: nenhuma
-// gravação no bucket (a pré-cópia, a cópia do original no primeiro download, a
-// miniatura) passa de `R2_LIMITE_GB` (wrangler.toml; padrão R2_LIMITE_GB_PADRAO).
+// gravação no bucket (a cópia do original no primeiro download, a
+// miniatura, o original) passa de `R2_LIMITE_GB` (wrangler.toml; padrão R2_LIMITE_GB_PADRAO).
 // Com o teto cheio, o site continua igual: o que não está no R2 sai do Google,
 // como antes do R2 existir. O custo máximo de armazenamento fica em
 // (teto − 10 GB grátis) × US$ 0,015 por mês: com 100 GB, US$ 1,35.
 //
-// Como se mede: o cron (src/precopia.js) soma o tamanho de todos os objetos do
-// bucket a cada R2_MEDIR_A_CADA_MS e grava em `r2:uso` no KV; entre medições,
-// a pré-cópia soma o que gravou. Quem grava lê esse número (memória do isolate
+// Como se mede: o cron (src/index.js, usoAtualizado) soma o tamanho de todos os
+// objetos do bucket a cada R2_MEDIR_A_CADA_MS e grava em `r2:uso` no KV; entre
+// medições, quem grava soma o que gravou. Quem grava lê esse número (memória do isolate
 // por R2_USO_MEMO_MS). Sem medição ainda, NADA grava: o teto falha fechado.
 
 export const R2_LIMITE_GB_PADRAO = 100;

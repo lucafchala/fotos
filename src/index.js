@@ -1,6 +1,6 @@
 import { chaveVapid, endpointValido, inscreve, desinscreve, marcaFotosNovas, enviaPendentes, apagaInscricoes, SERVICE_WORKER } from './aviso.js';
 import { registraSaida, listaSaidas, desfazUmaSaida, geracaoDoIndice, marcaIndiceParaApagar, cancelaApagarIndice, indiceSeraApagadoEm, apagaIndiceDoAlbum, apagaIndicesVencidos } from './saidas.js';
-import { varreR2, renovaOriginal, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
+import { varreR2, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
 import { galleryHTML } from './ui/gallery.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow, avisaIndexNow } from './indexnow.js';
 import { eventHTML } from './ui/event.js';
@@ -27,8 +27,7 @@ import { nomeAmigavel } from './nomes.js';
 import { comDataDoDownload, ehJpeg } from './data-download.js';
 import { avisaAutor } from './avisoautor.js';
 import { qrLinhas } from './qr.js';
-import { aqueceAlbuns } from './aquece.js';
-import { precopiaAlbuns, andamentoDaPrecopia, marcoDosOriginais, faxinaUnica } from './precopia.js';
+import { usoAtualizado } from './r2-limite.js';
 import { resumoDoR2 } from './r2-limite.js';
 import { handleVideoLeve, qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
 import { ordemDaLinha, mesDoEvento, idsDeFotoDoIndice, comDatasDoDono, DATA_DO_EVENTO_RE, idDaCapa } from './ui/album.js';
@@ -89,7 +88,7 @@ import {
   EMAIL_CODE_VERIFY_BUCKET, EMAIL_RE, GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO, SITEMAP_PROJETOS_COM_CAPITULOS_PAGO, GALERIA_MAX_OCULTAS,
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
   DOMINIOS_DE_ALBUM, LANCAMENTO_MAX_DIAS, BUSCA_IP_BUCKET, BUSCA_LOTE_MAX, AVISO_INSCRICAO_IP_BUCKET,
-  PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, GALERIA_VIDEO_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
+  PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
   ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_PASSE_TTL_SECS,
   ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR,
   CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
@@ -568,14 +567,10 @@ const worker = {
   async scheduled(event, env, ctx) {
     // `force` pula a trava de tempo, que serve ao tráfego, não ao cron.
     ctx.waitUntil(pushToKuma(env, { force: true }));
-    // Aquecer o álbum que vai ser lançado (v3.7.3, src/aquece.js): a cada
-    // execução, no máximo um álbum e um teto de chamadas ao Drive.
-    ctx.waitUntil(getEvents(env).then(evs => aqueceAlbuns(env, evs)).catch(e => console.error('aquece falhou', e)));
-    // Pré-cópia dos originais para o R2 (v4.9.0, src/precopia.js): o álbum
-    // inteiro copiado antes do lançamento, para o download nem chegar ao Google.
-    ctx.waitUntil(getEvents(env).then(evs => precopiaAlbuns(env, evs)).catch(e => console.error('precopia falhou', e)));
-    // Faxina única do R2 (01/12/2026): roda a cada 5 min até terminar, e para.
-    ctx.waitUntil(getEvents(env).then(evs => faxinaUnica(env, evs)).catch(e => console.error('faxina do R2 falhou', e)));
+    // Medição do bucket do R2 (src/r2-limite.js): é ela que libera as cópias
+    // do primeiro download e as miniaturas (o teto falha fechado sem ela).
+    // Não há mais pré-cópia: o original só vai para o R2 quando alguém o baixa.
+    if (env.FOTOS_R2) ctx.waitUntil(usoAtualizado(env).catch(e => console.error('r2: medição falhou', e)));
     // Aviso de fotos novas no celular (v3.8.4): o que estiver pendente, em lotes.
     ctx.waitUntil(avisosDoCron(env).catch(e => console.error('aviso falhou', e)));
     // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
@@ -583,8 +578,9 @@ const worker = {
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
     if (indexNowLigado(env) && ehPassadaDoIndexNow(event)) ctx.waitUntil(indexNowDoCron(env));
     if (!ehExecucaoDiaria(event)) return;
-    // Cópias do R2 que ninguém pede há 7 dias (src/foto-rota.js, varreR2).
-    ctx.waitUntil(getEvents(env).then(evs => marcoDosOriginais(env, evs)).then(marco => varreR2(env, Date.now(), marco)).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} cópia(s) sem uso apagadas (${r.originais} originais)`); }).catch(e => console.error('r2: varredura falhou', e)));
+    // Cópias do R2 que ninguém pede há 7 dias (miniaturas) e originais com mais
+    // de 30 dias (src/foto-rota.js, varreR2). O lifecycle do bucket faz o mesmo.
+    ctx.waitUntil(varreR2(env, Date.now()).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} cópia(s) sem uso apagadas (${r.originais} originais)`); }).catch(e => console.error('r2: varredura falhou', e)));
     // Carimbo do último disparo diário: o /api/healthz (e o painel de status)
     // detectam um agendamento morto em silêncio — um job parado não emite erro.
     ctx.waitUntil(env.FOTOS.put('cron:last', new Date().toISOString()).catch(e => console.error('cron heartbeat failed', e)));
@@ -3860,8 +3856,6 @@ async function medirSaude(env) {
     // fica "incerto": desconhecido não é ok, e também não é falha
   }
 
-  // A pré-cópia para o R2 (v4.9.0, src/precopia.js): só números somados.
-  const precopia = await andamentoDaPrecopia(env).catch(() => null);
   // O teto do R2 (src/r2-limite.js). Chegando a 90%, vira problema do
   // self-test (o alerta de sempre); cheio, as cópias param e o site segue
   // servindo do Google.
@@ -3872,7 +3866,7 @@ async function medirSaude(env) {
   }
 
   const ok = kv && events !== null;
-  return { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, precopia, r2 };
+  return { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, r2 };
 }
 
 /**
@@ -3884,7 +3878,7 @@ async function medirSaude(env) {
  * @param {'hit'|'miss'} cache
  */
 function healthzResposta(request, env, medicao, cache) {
-  const { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, precopia, r2 } = medicao;
+  const { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, r2 } = medicao;
   // Resto do payload vem de dados já carregados + bindings de env — zero
   // leitura extra de KV. `config` só expõe booleanos, nunca os valores.
   const res = jsonOk({
@@ -3897,7 +3891,6 @@ function healthzResposta(request, env, medicao, cache) {
     d1LatencyMs,
     cron,
     selftest,
-    precopia,
     r2,
     config: {
       resend: !!env.RESEND_API_KEY,
@@ -7056,7 +7049,6 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   let up;
   if (doR2) {
     up = new Response(doR2.body, { headers: { 'Content-Type': doR2.tipo, ...(doR2.size ? { 'Content-Length': String(doR2.size) } : {}) } });
-    if (ctx) ctx.waitUntil(renovaOriginal(env, alvoFoto[0], doR2.uploaded));
   } else try {
     up = await buscaArquivo();
   } catch {
@@ -7190,7 +7182,7 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
     if (limitado) return null;
     limitado = true;
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    const limite = await takeToken(env, ip, 'galeria-video', GALERIA_VIDEO_BUCKET);
+    const limite = await takeToken(env, ip, 'galeria-video', GALERIA_BAIXAR_BUCKET);
     return limite.ok ? null : tooManyRequests(limite.retryAfter);
   };
 
@@ -7237,7 +7229,6 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
   const doR2 = await videoDoR2(env, video[0], intervalo);
   if (doR2 === 'fora') return foraDoArquivo(Number(video[4]) || 0);
   if (doR2) {
-    if (ctx && (!doR2.fatia || doR2.fatia.inicio === 0)) ctx.waitUntil(renovaOriginal(env, video[0], doR2.uploaded));
     return marca(respostaDeVideo(doR2.body, doR2.tipo, doR2.total, doR2.fatia), 'r2', tChecagem);
   }
 

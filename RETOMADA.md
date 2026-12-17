@@ -712,7 +712,7 @@ verdade contra uma API falsa e confere que os segredos e os bindings da prévia
 vão na publicação. Foi assim, em 12/10/2026, que "o script não funciona" virou
 "o build não rodou o script".
 
-### 5.17-a. R2: a miniatura expira, o original não
+### 5.17-a. R2: a miniatura expira, o original tem 30 dias
 
 As miniaturas (`w/<id>/<largura>.webp|jpg`) se refazem com uma ida ao Google,
 então têm validade de 30 dias (`R2_PREVIA_VALIDADE_MS`, `src/foto-rota.js`). O
@@ -721,11 +721,23 @@ foto vista; por isso o uso renova **pela idade**: ao servir uma miniatura com
 mais de 15 dias, `respondeFoto` a regrava (o `uploaded` volta a zero), e a
 varredura diária do cron (`varrePreviasVelhas`, no `scheduled`) apaga o que
 passou de 30. Quem ninguém pede some; quem alguém pede de novo volta do
-Google. Até 30 mil objetos por execução; sobrando, o cursor fica em
-`r2:varredura` no KV. **Os originais (`o/<id>`) não entram de propósito**: são o
-seguro contra a cota do Drive (`src/precopia.js`), e apagá-los desfaria a
-pré-cópia de um álbum que vai a público. Os vídeos tocados na galeria também
-ficam em `o/`, então seguem no bucket até o teto (`R2_LIMITE_GB`).
+Google.
+
+**Os originais (`o/<id>`, o "Baixar" e o vídeo) são sob demanda (sem
+pré-cópia desde 17/12/2026)**: o primeiro download grava no R2 (`copiaOriginalParaR2`,
+em `ctx.waitUntil`) e os seguintes saem de lá. Ficam **30 dias a partir da
+gravação** (`R2_ORIGINAL_VALIDADE_MS`) e **não renovam**. Depois disso
+`originalVencido` os trata como ausentes (não servem; o próximo download vai ao
+Drive e regrava). A regra de ciclo de vida do bucket faz a faxina de verdade; a
+varredura diária (`varreR2`) é a garantia no código. Comando para o dono rodar
+uma vez (o Worker não aplica lifecycle):
+
+```
+npx wrangler r2 bucket lifecycle add fotos-album originais-30d o/ --expire-days 30
+```
+
+Não há mais pré-cópia de álbum (`src/precopia.js` saiu). Os vídeos tocados na
+galeria ficam em `o/` e seguem a mesma regra.
 
 ### 5.17-b. Backup: o JSON do painel tem teto; o registro inteiro sai pelo `wrangler d1 export`
 

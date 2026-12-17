@@ -113,11 +113,10 @@ export const DRIVE_CLICK_BUCKET = { capacity: 1000, perHour: 200 };
 // de Durable Object por download (a ficha), somada às 2 da contagem de
 // baixadas — o dia de um evento de 750 pessoas fica em ~45 mil das 100 mil
 // linhas/dia do plano gratuito (TODO.md).
+// O mesmo balde serve o vídeo tocado no site (v4.4.0, rota /video/): tocar e
+// pular para o meio do vídeo são pedidos com Range, e cada um gasta uma ficha
+// do seu próprio contador por IP ('galeria-video'). Os valores são os mesmos.
 export const GALERIA_BAIXAR_BUCKET = { capacity: 6000, perHour: 20000 };
-// O vídeo tocado no site (v4.4.0, rota /video/): um balde próprio, com os
-// mesmos números — tocar e pular para o meio do vídeo são pedidos com Range,
-// e um vídeo assistido não pode gastar a ficha de quem quer baixar.
-export const GALERIA_VIDEO_BUCKET = { capacity: 6000, perHour: 20000 };
 // Download sob carga (item 1g): o Google pode recusar o arquivo (403
 // downloadQuotaExceeded/rateLimitExceeded ou 429) quando ele é muito baixado.
 // O proxy tenta UMA vez mais, depois de DOWNLOAD_RETENTATIVA_MS a 2x isso
