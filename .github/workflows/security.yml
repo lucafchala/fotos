@@ -236,7 +236,10 @@ jobs:
           # `src/content/legal-docs.js` é gerado a partir dos markdowns e pode
           # conter a URL como texto; o renderizador rebaixa qualquer link de
           # GitHub a texto puro (resolveDocHref), então ele nunca vira <a>.
+          # `https://api.github.com/` é chamada de servidor para servidor (o
+          # Worker dispara o indexador, src/disparo.js), não link de página.
           STRAY=$(grep -rn "github\.com" src/ --include='*.js' \
+                  | grep -v "'https://api\.github\.com/\|\`https://api\.github\.com/" \
                   | grep -v 'src/content/legal-docs.js' \
                   | grep -v 'src/ui/markdown.js' \
                   | grep -v 'footerLegalLinksHTML' \
