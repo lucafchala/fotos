@@ -36,7 +36,7 @@ import {
   EnvioError, envioLigado, saudeDoEnvio, criaSessao, enviaParte, consultaSessao, cancelaSessao, procuraDuplicata, cabeNoDrive,
   selaSessao, abreSessao, nomeDeArquivo, tipoDoArquivo, bytesConferem, fpValido, dataModificada, limpaAssinatura, descricaoDoEnvio,
 } from './envio.js';
-import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, urlLh3, urlOriginal, erroDaApi, idDriveValido, semOcultas, normalizaOcultas, normalizaPendentes, casaRedesCacheado, pastaInstagram, normalizaCreditos, DriveError, alvoDaGaleria, lerResumo, registraResumo, comPrefixoDeCapitulo, listaCapitulos, comOrdemDoDono, politicaDaGaleria, politicaDoInstagram, periodoValido, pastasDeEnvio, arvoreDePastas, parseCreditos, planoPago, capVazio, chavesDeEnvio, chavePasta, medeCapas, normalizaProporcoes } from './drive.js';
+import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, urlLh3, urlOriginal, erroDaApi, idDriveValido, semOcultas, normalizaOcultas, normalizaPendentes, casaRedesCacheado, pastaInstagram, normalizaCreditos, normalizaAjusteHorario, DriveError, alvoDaGaleria, lerResumo, registraResumo, comPrefixoDeCapitulo, listaCapitulos, comOrdemDoDono, politicaDaGaleria, politicaDoInstagram, periodoValido, pastasDeEnvio, arvoreDePastas, parseCreditos, planoPago, capVazio, chavesDeEnvio, chavePasta, medeCapas, normalizaProporcoes } from './drive.js';
 
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
 const GALERIA_PASSE_SECS = 12 * 60 * 60;
@@ -1899,6 +1899,8 @@ function camposDoEvento(body, b, cats) {
     // Tags acima do título (uma por linha; ver tagsTopoFrom).
     tagsTopo: pick('tagsTopo', v => String(v).replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\p{Cc}/gu, '').trim().slice(0, 40)).filter(Boolean).slice(0, 8).join('\n')),
     galeriaOrdem: pick('galeriaOrdem', v => String(v).replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(/\p{Cc}/gu, '').trim().slice(0, 120)).filter(Boolean).slice(0, 60).join('\n')),
+    // Ajuste de relógio por pasta de autor (#440): `pasta = ±HH:MM`; ver normalizaAjusteHorario.
+    galeriaAjusteHorario: pick('galeriaAjusteHorario', normalizaAjusteHorario),
     galeriaAbertura: pick('galeriaAbertura', v => String(v).replace(/\r\n?/g, '\n').trim().slice(0, GALERIA_ABERTURA_MAX)),
     // Fotos escondidas A PEDIDO de um visitante e ainda sem decisão do dono.
     // O painel não as edita pelo formulário (usa os botões do pedido); aqui só
@@ -8403,7 +8405,7 @@ const RESTORE_URL_FIELDS = ['driveUrl', 'driveUrlInstagram', 'driveUrlVideos', '
 // TypeError dentro de galleryHTML e derrubava a home inteira com 500.
 const RESTORE_TEXT_FIELDS = {
   title: 200, longDescription: 5000, eventCredits: 200, internalNotes: 5000, category: MAX_CATEGORY_LEN,
-  galeriaAbertura: GALERIA_ABERTURA_MAX, galeriaOrdem: 7200, tagsTopo: 400, galeriaRecado: GALERIA_RECADO_MAX, pixNome: 40, pixCidade: 30,
+  galeriaAbertura: GALERIA_ABERTURA_MAX, galeriaOrdem: 7200, galeriaAjusteHorario: 2400, tagsTopo: 400, galeriaRecado: GALERIA_RECADO_MAX, pixNome: 40, pixCidade: 30,
 };
 const RESTORE_DATE_FIELDS = ['date', 'promisedDate'];
 

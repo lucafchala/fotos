@@ -1520,6 +1520,11 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
               <textarea id="f-creditos" rows="4" maxlength="2400" placeholder="chala = Luca F. Chala&#10;mag = Mag&#10;turma 2026 = Turma 2026" aria-describedby="dica-creditos" style="width:100%"></textarea>
             </div>
             <div class="field">
+              <label for="f-ajuste">Ajuste de horário por pasta <span class="dica-rotulo">(opcional)</span></label>
+              <div class="field-hint" id="dica-ajuste" style="margin-bottom:.625rem">Para câmera com o relógio errado: uma linha por pasta de autor (as de "Créditos por pasta"), <code>pasta = +HH:MM</code> ou <code>-HH:MM</code>. Só muda a ordem das fotos na galeria; nenhum arquivo nem nome é alterado. Vazio = sem ajuste.</div>
+              <textarea id="f-ajuste" rows="3" maxlength="2400" placeholder="Câmera do João = +00:12&#10;Pasta X = -1:05" aria-describedby="dica-ajuste" style="width:100%"></textarea>
+            </div>
+            <div class="field">
               <div class="toggle-row">
                 <label class="toggle-label" for="f-nomes-amigaveis">Nomes amigáveis nos downloads</label>
                 <label class="toggle">
@@ -2527,6 +2532,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-drive').value = e ? (e.driveUrl || '') : '';
       document.getElementById('f-drive-ig').value = e ? (e.driveUrlInstagram || '') : '';
       document.getElementById('f-creditos').value = e ? (e.galeriaCreditos || '') : '';
+      document.getElementById('f-ajuste').value = e ? (e.galeriaAjusteHorario || '') : '';
       document.getElementById('f-ordem').value = e ? (e.galeriaOrdem || '') : '';
       document.getElementById('f-tags-topo').value = e ? (e.tagsTopo || '') : '';
       document.getElementById('f-abertura').value = e ? (e.galeriaAbertura || '') : '';
@@ -2637,7 +2643,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         // perguntava nada, e o rascunho de sessão expirada voltava sem ela.
         slug: val('f-slug'),
         title: val('f-title'), long: val('f-long'), drive: val('f-drive'),
-        driveIg: val('f-drive-ig'), creditos: val('f-creditos'), ordem: val('f-ordem'), tagsTopo: val('f-tags-topo'), abertura: val('f-abertura'), estilo: val('f-estilo'), recado: val('f-recado'), pixChave: val('f-pix-chave'), pixNome: val('f-pix-nome'), pixCidade: val('f-pix-cidade'), nomesAmigaveis: chk('f-nomes-amigaveis'), galeriaCapitulos: chk('f-galeria-capitulos'), buscaRosto: chk('f-busca-rosto'), buscaLeituras: [chk('f-busca-leitura-texto') && 'texto', chk('f-busca-leitura-coisas') && 'coisas'].filter(Boolean), destaqueMaximo: chk('f-destaque-maximo'), galeriaAuto: chk('f-galeria-auto'), galeriaPeriodo: val('f-galeria-periodo'), driveVideos: val('f-drive-videos'), youtube: val('f-youtube'), youtubeMais: val('f-youtube-mais'), date: val('f-date'), credits: val('f-credits'), purl: val('f-purl'),
+        driveIg: val('f-drive-ig'), creditos: val('f-creditos'), ajuste: val('f-ajuste'), ordem: val('f-ordem'), tagsTopo: val('f-tags-topo'), abertura: val('f-abertura'), estilo: val('f-estilo'), recado: val('f-recado'), pixChave: val('f-pix-chave'), pixNome: val('f-pix-nome'), pixCidade: val('f-pix-cidade'), nomesAmigaveis: chk('f-nomes-amigaveis'), galeriaCapitulos: chk('f-galeria-capitulos'), buscaRosto: chk('f-busca-rosto'), buscaLeituras: [chk('f-busca-leitura-texto') && 'texto', chk('f-busca-leitura-coisas') && 'coisas'].filter(Boolean), destaqueMaximo: chk('f-destaque-maximo'), galeriaAuto: chk('f-galeria-auto'), galeriaPeriodo: val('f-galeria-periodo'), driveVideos: val('f-drive-videos'), youtube: val('f-youtube'), youtubeMais: val('f-youtube-mais'), date: val('f-date'), credits: val('f-credits'), purl: val('f-purl'),
         promised: val('f-promised'),
         visible: chk('f-visible'), comingSoon: chk('f-comingsoon'), lancarEm: val('f-lancar-em'), lancarContagem: chk('f-lancar-contagem'), status: val('f-status'),
         accessType: val('f-access'), category: val('f-category'), notes: val('f-notes'),
@@ -2694,7 +2700,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
       if (!d.editingId) set('f-slug', f.slug); // na edição o slug é só leitura
       set('f-title', f.title); set('f-long', f.long); set('f-drive', f.drive);
-      set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ordem', f.ordem); set('f-tags-topo', f.tagsTopo); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-leitura-texto', leiturasDe(f).includes('texto')); setChk('f-busca-leitura-coisas', leiturasDe(f).includes('coisas')); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
+      set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ajuste', f.ajuste); set('f-ordem', f.ordem); set('f-tags-topo', f.tagsTopo); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-leitura-texto', leiturasDe(f).includes('texto')); setChk('f-busca-leitura-coisas', leiturasDe(f).includes('coisas')); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
       set('f-purl', f.purl); set('f-promised', f.promised); set('f-status', f.status); set('f-access', f.accessType);
       if (typeof f.ctlEmail === 'boolean') { setChk('f-ctl-email', f.ctlEmail); setChk('f-ctl-aprov', f.ctlAprov); set('f-ctl-dias', f.ctlDias || '30'); set('f-disp-ate', f.dispAte); set('f-ctl-emails', f.ctlEmails); mostraControle(); }
       set('f-category', f.category); set('f-notes', f.notes); set('f-alert-expires', f.alertExpires);
@@ -3113,6 +3119,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         driveUrl: drive,
         driveUrlInstagram: document.getElementById('f-drive-ig').value.trim(),
         galeriaCreditos: document.getElementById('f-creditos').value,
+        galeriaAjusteHorario: document.getElementById('f-ajuste').value,
         galeriaOrdem: document.getElementById('f-ordem').value,
         tagsTopo: document.getElementById('f-tags-topo').value,
         galeriaAbertura: document.getElementById('f-abertura').value,
