@@ -842,10 +842,11 @@ fluxo "chega ao dono por e-mail" em vez de erro.
 
 **Download sob carga:** o Google recusa arquivos muito baixados. O Worker tenta
 de novo uma vez e, se continuar, responde 503 "ocupado" com `Retry-After` de
-20 a 60 s (com jitter). No navegador o botão vira "Na fila… tentando de novo em
-N s" e tenta sozinho, com espera crescente, por até ~5 min; "Cancelar" encerra;
-só uma tentativa por vez por aba. Atenção: a fila para se a pessoa fecha a
-janela (não há fila em segundo plano). Sem fila e sem Worker: o botão "Baixar o
+20 a 60 s (com jitter). No navegador: UMA espera (o `Retry-After`, teto 120 s)
+com a contagem "Tentando de novo em m:ss…" e "Cancelar", e UMA tentativa a mais.
+Se ainda estiver ocupado, a folha mostra "O Google está com muitos downloads
+agora." com o botão "Tentar de novo" (toque manual; lote e ZIP seguem a mesma
+regra). Só uma tentativa por vez por aba; fechar a janela cancela a espera. Sem fila e sem Worker: o botão "Baixar o
 evento inteiro (Google Drive)" (por capítulo) abre a pasta no Drive, que
 gera o .zip por conta própria; nenhum link por e-mail.
 

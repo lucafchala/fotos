@@ -126,8 +126,9 @@ export const GALERIA_BAIXAR_BUCKET = { capacity: 6000, perHour: 20000 };
 // downloadQuotaExceeded/rateLimitExceeded ou 429) quando ele é muito baixado.
 // O proxy tenta UMA vez mais, depois de DOWNLOAD_RETENTATIVA_MS a 2x isso
 // (jitter), e então responde "ocupado": 503 com Retry-After sugerido entre
-// MIN e MAX segundos, também com jitter. O script da página faz a fila
-// automática em cima disso (src/ui/galeria.js).
+// MIN e MAX segundos, também com jitter. O script da página espera esse tempo
+// UMA vez, tenta de novo UMA vez e, se ainda estiver ocupado, oferece "Tentar
+// de novo" à mão (src/ui/galeria.js).
 //
 // AUDITORIA DOS LIMITES POR IP (item 1g). Regra: ver a página, ver um capítulo,
 // abrir uma foto e baixar NÃO podem barrar 300 pessoas atrás de um IP (NAT de
