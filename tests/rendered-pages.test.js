@@ -18,6 +18,7 @@
 // O que esta suíte faz é barato e pega justamente isso: renderiza cada página,
 // extrai os blocos e PARSEIA o que saiu.
 
+import { entreTags, entreTagsOuErro, varreBlocos } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import vm from 'node:vm';
 import { dashboardHTML } from './helpers/painel-inline.js';
@@ -30,7 +31,7 @@ import { TURNSTILE_SITE_KEY } from '../src/config.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import {
-  EVENTO, paginas, variacoes, blocos, contaScriptTags, RE_SCRIPT_BLOCO, RE_STYLE_BLOCO,
+  EVENTO, paginas, variacoes, blocos, contaScriptTags,
   handlersInline, scriptsSemNonce, urlsJavascript, tagsDeAbertura,
 } from './helpers/paginas.js';
 
@@ -82,7 +83,7 @@ describe('dicas de conexão no cabeçalho', () => {
     nome => {
       const html = paginas()[nome];
       expect(html, `${nome}: preload da fonte ausente`).toContain(fontPreloadHTML());
-      const css = [...html.matchAll(RE_STYLE_BLOCO)].map(m => m[0]).join('\n');
+      const css = [...varreBlocos(html, 'style')].map(m => m[0]).join('\n');
       expect(css, `${nome}: @font-face ausente do <style>`).toContain(fontFaceCSS());
       const preload = /<link rel="preload" href="([^"]+)" as="font"/.exec(html);
       const urls = [...css.matchAll(/@font-face\{[^}]*src:url\(([^)]+)\)/g)].map(m => m[1]);
@@ -212,7 +213,7 @@ describe('galeria: prioridade e tamanho das capas', () => {
   // sobra. Aqui nada é apagado: marcamos onde cada bloco começa e termina e
   // descartamos as tags que caem dentro. É seleção, não higienização, então a
   // classe inteira de defeito deixa de existir em vez de ser remendada.
-  const faixasDeEstilo = html => [...html.matchAll(RE_STYLE_BLOCO)]
+  const faixasDeEstilo = html => [...varreBlocos(html, 'style')]
     .map(m => [m.index, m.index + m[0].length]);
   const imgs = (html) => {
     const faixas = faixasDeEstilo(html);
@@ -308,19 +309,21 @@ describe('galeria: prioridade e tamanho das capas', () => {
     // <noscript>, quem bloqueia script recebe uma grade de retângulos cinzas
     // que nunca viram foto.
     const html = galeria(evento(0));
-    const ns = html.match(/<noscript\b[^>]*>\s*<style\b[^>]*>([\s\S]*?)<\/style\b[^>]*>\s*<\/noscript\b[^>]*>/i);
+    const inner = (entreTags(html, '<noscript', '</noscript', { ci: true }) ?? '').trim();
+    const [estilo] = varreBlocos(inner, 'style');
+    const ns = estilo && estilo.index === 0 && estilo[0].length === inner.length ? estilo : null;
     expect(ns, 'bloco <noscript> ausente').not.toBeNull();
-    expect(ns[1]).toContain('.thumb.loading img{opacity:1}');
+    expect(ns[2]).toContain('.thumb.loading img{opacity:1}');
   });
 
   it('o prefetch é prefetch, com nonce, e não alcança o painel', () => {
     // `prerender` executaria o JS da página — beacon de performance e o da
     // Cloudflare disparariam por uma visita que talvez não aconteça.
     const html = galeria(evento(0));
-    const bloco = html.match(/<script\b[^>]*type="speculationrules"[^>]*>([\s\S]*?)<\/script\b[^>]*>/i);
-    expect(bloco, 'bloco de speculation rules ausente').not.toBeNull();
+    const bloco = varreBlocos(html, 'script').find(m => m[1].toLowerCase().includes('type="speculationrules"'));
+    expect(bloco, 'bloco de speculation rules ausente').toBeDefined();
     expect(bloco[0]).toContain('nonce="NONCE"');
-    const regras = JSON.parse(bloco[1]);
+    const regras = JSON.parse(bloco[2]);
     expect(regras.prerender).toBeUndefined();
     expect(regras.prefetch[0].eagerness).toBe('moderate');
     const nots = regras.prefetch[0].where.and.filter(c => c.not).map(c => c.not.href_matches);
@@ -609,8 +612,7 @@ describe('JSON-LD da página de projeto', () => {
   // fazia certo; eram os dois blocos discordando sobre o mesmo campo.
   const ld = ev => {
     const html = eventHTML(ev, '2026', null, 'NONCE', 'dn', 'ft');
-    const m = html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/);
-    return JSON.parse(m[1]);
+    return JSON.parse(entreTagsOuErro(html, '<script type="application/ld+json"', '</script'));
   };
 
   it('não deixa entidade HTML entrar na URL da trilha', () => {
@@ -737,7 +739,7 @@ const TAGS_VAZIAS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 
 
 /** @param {string} html */
 function faixasOpacas(html) {
-  const faixas = [...html.matchAll(RE_SCRIPT_BLOCO), ...html.matchAll(RE_STYLE_BLOCO)]
+  const faixas = [...varreBlocos(html, 'script'), ...varreBlocos(html, 'style')]
     .map(m => [m.index, m.index + m[0].length]);
   let i = html.indexOf('<!--');
   while (i !== -1) {

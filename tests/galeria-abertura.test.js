@@ -11,6 +11,7 @@
 //  5. "Quem fotografou", os números e o recado, sem e-mail e escapados;
 //  6. o endereço canônico do álbum com domínio próprio;
 //  7. o painel grava os campos novos com tipo e teto.
+import { entreTagsOuErro, trechoEntre } from './helpers/trechos.js';
 import { describe, it, expect } from 'vitest';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { rotuloDoPeriodo, idDaCapa, ordemDaLinha } from '../src/ui/album.js';
@@ -39,13 +40,13 @@ const RESUMO = {
 const pagina = (ev = {}, resumo = RESUMO, ocultas = [], rosto = null) =>
   galeriaIndiceHTML({ event: /** @type {any} */ ({ ...EVENTO, ...ev }), caps, resumo, ocultas, dono: false, indexavel: true, nonce: 'N', rosto });
 
-/** IDs do Drive nas <img> de um trecho da página. @param {string} h @param {RegExp} trecho */
-const idsEm = (h, trecho) => {
-  const m = h.match(trecho);
+/** IDs do Drive nas <img> de um trecho da página. @param {string} h @param {string} abre começo da tag do trecho */
+const idsEm = (h, abre) => {
   // As fotos passam pelo próprio site (v3.8.3): src="/f/<id>/<largura>".
-  return m ? [...m[0].matchAll(/ src="\/f\/([A-Za-z0-9_-]+)\/[0-9]+"/g)].map(x => x[1]) : [];
+  const t = trechoEntre(h, abre, '</div');
+  return t ? [...t.matchAll(/ src="\/f\/([A-Za-z0-9_-]+)\/[0-9]+"/g)].map(x => x[1]) : [];
 };
-const MOSAICO = /<div class="al-mos"[^>]*>.*?<\/div>/s;
+const MOSAICO = '<div class="al-mos"';
 
 describe('apresentação do álbum', () => {
   it('sem texto de abertura, o índice é o de sempre', () => {
@@ -59,7 +60,7 @@ describe('apresentação do álbum', () => {
     for (const galeriaEstilo of [undefined, 'lixo', '<b>']) {
       const h = pagina({ galeriaEstilo });
       expect(h).toContain('<body class="al al-mosaico">');
-      expect(h).toMatch(MOSAICO);
+      expect(trechoEntre(h, MOSAICO, '</div')).not.toBeNull();
     }
   });
 
@@ -97,7 +98,7 @@ describe('apresentação do álbum', () => {
   });
 
   it('tela cheia: só a 1ª foto da troca tem prioridade alta; as outras esperam a vez', () => {
-    const slides = pagina({ galeriaEstilo: 'tela-cheia' }).match(/<div class="al-slides"[^>]*>(.*?)<\/div>/s)[1];
+    const slides = entreTagsOuErro(pagina({ galeriaEstilo: 'tela-cheia' }), '<div class="al-slides"', '</div');
     const prios = [...slides.matchAll(/<img [^>]*fetchpriority="(\w+)"/g)].map(m => m[1]);
     expect(prios.length).toBeGreaterThan(1);
     expect(prios[0]).toBe('high');
@@ -106,7 +107,7 @@ describe('apresentação do álbum', () => {
 
   it('sem fotos de capa, a abertura usa a capa de cada capítulo (na ordem da linha do tempo)', () => {
     const h = pagina({ galeriaEstilo: 'tela-cheia' }, RESUMO, ['FOTO_C1_000000']);
-    expect(idsEm(h, /<div class="al-slides"[^>]*>.*?<\/div>/s)).toEqual(['FOTO_B1_000000', 'FOTO_C2_000000', 'FOTO_A1_000000']);
+    expect(idsEm(h, '<div class="al-slides"')).toEqual(['FOTO_B1_000000', 'FOTO_C2_000000', 'FOTO_A1_000000']);
   });
 
   it('álbum família ou privado: sem foto na abertura e sem o link da pasta', () => {

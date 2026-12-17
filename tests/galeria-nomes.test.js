@@ -1,6 +1,7 @@
 // Nomes amigáveis nos downloads (v3.1): só o NOME do arquivo muda, calculado no
 // servidor; desligado, o nome exato do Drive; bytes sempre intactos.
 
+import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta } from '../src/drive.js';
@@ -175,7 +176,7 @@ describe('a página leva o necessário para o mesmo nome', () => {
   it('amigavel (prefixo por seção) e cauda por foto só com a opção ligada', async () => {
     const pega = async () => {
       const html = await (await worker.fetch(new Request(`${SITE}/galeria/formatura`), env, { waitUntil() {} })).text();
-      return JSON.parse(html.match(/<script type="application\/json" id="g-dados"[^>]*>([\s\S]*?)<\/script>/)[1]);
+      return JSON.parse(entreTagsOuErro(html, '<script type="application/json" id="g-dados"', '</script'));
     };
     const d = await pega();
     expect(d.amigavel).toEqual(expect.any(Array));

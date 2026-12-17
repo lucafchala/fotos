@@ -10,6 +10,7 @@
 //  3. a página: dica e diálogo só quando há pasta de envio;
 //  4. o script: JS válido, sem innerHTML, ordem da linha do tempo, ano/banda
 //     num segundo passo, só link do Drive, e o caminho de volta se falhar.
+import { trechoEntre } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { chavesDeEnvio, pastasDeEnvio, limpaCacheEnvio, limpaCacheDrive } from '../src/drive.js';
@@ -320,7 +321,10 @@ describe('a página do álbum', () => {
     // v3.8.7: a dica saiu da abertura (a janela de envio explica); o link continua.
     expect(h).not.toContain('Toque em <b>Mandar suas fotos</b>');
     // Em destaque: botão ao lado do principal (v3.8.7).
-    expect(h).toMatch(/<div class="al-btns">.*<a class="al-btn al-b2 al-mandar" href="https:\/\/drive.google.com\/drive\/folders\/[^"]+" target="_blank" rel="nofollow noopener" data-acao="mandar-fotos"><svg[^>]*>.*?<\/svg>Mandar suas fotos<\/a><\/div>/s);
+    const bi = h.indexOf('<div class="al-btns">');
+    const botao = bi === -1 ? null : trechoEntre(h.slice(bi), '<a class="al-btn al-b2 al-mandar" href="https://drive.google.com/drive/folders/', '</a></div');
+    expect(botao).toMatch(/^<a class="al-btn al-b2 al-mandar" href="https:\/\/drive\.google\.com\/drive\/folders\/[^"]+" target="_blank" rel="nofollow noopener" data-acao="mandar-fotos"><svg/);
+    expect(botao?.endsWith('</svg>Mandar suas fotos</a></div>')).toBe(true);
     expect(h).toContain('<dialog class="rs al-env" id="al-env" aria-labelledby="al-env-t" data-slug="entrenos2026">');
     expect(h).toContain(`<script nonce="N">${SCRIPT_ENVIO}</script>`);
     expect(h).toContain(`href="https://drive.google.com/drive/folders/${RAIZ}" target="_blank" rel="nofollow noopener" data-acao="mandar-fotos"><svg`);

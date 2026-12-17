@@ -11,6 +11,7 @@
 //     vídeo.
 //  4. O que sai do "sumiram": o vídeo absorvido pelo Live não é "sumido".
 
+import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta, ehVideo, liveDe, temVideo, achaArquivo } from '../src/drive.js';
@@ -74,7 +75,7 @@ const get = async path => {
   await new Promise(r => setTimeout(r, 0));
   return res;
 };
-const dadosDaPagina = html => JSON.parse(html.match(/<script type="application\/json" id="g-dados"[^>]*>([\s\S]*?)<\/script>/)[1]);
+const dadosDaPagina = html => JSON.parse(entreTagsOuErro(html, '<script type="application/json" id="g-dados"', '</script'));
 const raiz = { id: RAIZ, resourceKey: '' };
 const todas = l => l.secoes.flatMap(s => s.fotos);
 const achaF = (l, id) => todas(l).find(f => f[0] === id);
