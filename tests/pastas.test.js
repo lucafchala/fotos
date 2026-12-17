@@ -190,7 +190,7 @@ describe('o painel', () => {
     expect(pagina).toMatch(/id="fa-pastas" data-onclick="formPastas" hidden>[\s\S]*?Pastas e links…/);
     expect(pagina).toMatch(/id="fa-pedidos" href="#"[^>]*hidden>[\s\S]*?Pedidos de acesso/);
     expect(pagina).toContain("document.getElementById('fa-pastas').hidden = !(e.driveUrl || e.accessType === 'aprovacao');");
-    expect(pagina).toContain("ped.hidden = e.accessType !== 'aprovacao';");
+    expect(pagina).toContain("ped.hidden = !(e.accessType === 'aprovacao' || e.controleAprovacao === true);");
     expect(pagina).toContain('function formPastas(btn) { if (editingId) abrePastas(editingId, btn); }');
   });
 

@@ -1589,6 +1589,59 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
               <div class="field-hint">Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, dá para tocar em "Procurar nas fotos da festa" e ver se o rosto aparece nas fotos (uma busca na AWS por toque, só quando você pede). A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista". A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a></div>
             </div>
           </section>
+          <section class="bf-sec" id="acesso-controle" aria-labelledby="acesso-controle-t">
+            <h3 class="bf-sec-tit" id="acesso-controle-t">Controle de acesso</h3>
+            <div class="field-hint" id="ctl-intro">Ligue um ou mais métodos. Com vários ligados, a pessoa entra por <strong>qualquer um</strong>. Nenhum ligado: o projeto abre como sempre (pelo tipo de acesso acima). Vale para a página, a galeria, as fotos, os downloads e as buscas; você, logado, sempre entra.</div>
+            <div class="field-hint" id="ctl-nota-aprov" hidden>O tipo "Só aprovados" já tem o pedido de acesso próprio (o do Entre Nós): o controle de acesso não vale nele.</div>
+            <div id="ctl-campos" style="margin-top:1rem">
+              <div class="field">
+                <label for="f-ctl-senha">Senha simples <span class="dica-rotulo">(opcional)</span></label>
+                <input type="password" id="f-ctl-senha" autocomplete="new-password" maxlength="100" placeholder="nenhuma" aria-describedby="dica-ctl-senha">
+                <div class="toggle-row" id="f-ctl-senha-tirar" hidden style="margin-top:.5rem">
+                  <label class="toggle-label" for="f-ctl-senha-remover">Tirar a senha (quem entrou por ela sai na hora)</label>
+                  <label class="toggle">
+                    <input type="checkbox" id="f-ctl-senha-remover">
+                    <span class="toggle-track"></span>
+                  </label>
+                </div>
+                <div class="field-hint" id="dica-ctl-senha" style="margin-top:.5rem">De 6 a 100 caracteres. Fica guardada só como hash (nunca em texto). Trocar a senha derruba quem entrou pela antiga.</div>
+              </div>
+              <div class="field">
+                <div class="toggle-row">
+                  <label class="toggle-label" for="f-ctl-email">Código por e-mail</label>
+                  <label class="toggle">
+                    <input type="checkbox" id="f-ctl-email" aria-describedby="dica-ctl-email">
+                    <span class="toggle-track"></span>
+                  </label>
+                </div>
+                <div class="field-hint" id="dica-ctl-email" style="margin-top:.5rem">A pessoa digita o e-mail; se ele estiver na lista abaixo, recebe um código de 6 números (vale 10 minutos, 5 tentativas). O site não diz a ninguém se um e-mail está na lista, e não guarda o e-mail digitado. Divide o limite diário de e-mails do site.</div>
+                <div id="ctl-lista-box" hidden style="margin-top:.6rem">
+                  <label for="f-ctl-emails">E-mails e domínios autorizados</label>
+                  <textarea id="f-ctl-emails" rows="6" spellcheck="false" autocapitalize="none" placeholder="ana@escola.com.br&#10;@minhaempresa.com.br" aria-describedby="dica-ctl-lista"></textarea>
+                  <div class="field-hint" id="dica-ctl-lista" style="margin-top:.5rem">Um por linha (ou separados por vírgula). <code>@empresa.com.br</code> libera o domínio inteiro; Gmail, Hotmail e afins não valem como domínio. Tirar alguém da lista derruba a entrada dele. <span id="ctl-lista-estado"></span></div>
+                </div>
+              </div>
+              <div class="field">
+                <div class="toggle-row">
+                  <label class="toggle-label" for="f-ctl-aprov">Aprovação</label>
+                  <label class="toggle">
+                    <input type="checkbox" id="f-ctl-aprov" aria-describedby="dica-ctl-aprov">
+                    <span class="toggle-track"></span>
+                  </label>
+                </div>
+                <div class="field-hint" id="dica-ctl-aprov" style="margin-top:.5rem">O mesmo pedido do Entre Nós: nome, confirmação do rosto pela câmera e a sua aprovação. <a id="ctl-pedidos" href="#" hidden>Abrir os pedidos de acesso</a></div>
+              </div>
+              <div class="field">
+                <label for="f-ctl-dias">Quantos dias vale a entrada</label>
+                <input type="number" id="f-ctl-dias" min="1" max="365" step="1" value="30" inputmode="numeric" aria-describedby="dica-ctl-dias">
+                <div class="field-hint" id="dica-ctl-dias" style="margin-top:.5rem">Depois disso a pessoa entra de novo. Padrão: 30 dias.</div>
+              </div>
+              <div class="field" id="ctl-encerrar-box" hidden>
+                <button type="button" class="btn-sm" data-onclick="encerraEntradas"><span>Encerrar as entradas por senha e e-mail</span></button>
+                <div class="field-hint" style="margin-top:.5rem">Todo mundo que entrou por senha ou código precisa entrar de novo. Quem entrou por aprovação se gerencia na página dos pedidos.</div>
+              </div>
+            </div>
+          </section>
           <section class="bf-sec" id="acesso-aparece" aria-labelledby="acesso-aparece-t">
             <h3 class="bf-sec-tit" id="acesso-aparece-t">Aparece na galeria</h3>
             <div class="field">
@@ -1628,6 +1681,14 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 </label>
               </div>
               <div class="field-hint" id="dica-lancar-contagem" style="margin-top:.5rem">Na página "em breve" do domínio do álbum (entrenos2026.com): "Chega em 20 de novembro, às 20h", com dias, horas, minutos e segundos. <strong>Revela a data</strong> a quem abrir o endereço. Desligado, a página não diz quando.</div>
+            </div>
+          </section>
+          <section class="bf-sec" id="acesso-validade" aria-labelledby="acesso-validade-t">
+            <h3 class="bf-sec-tit" id="acesso-validade-t">Validade da galeria</h3>
+            <div class="field">
+              <label for="f-disp-ate">Disponível até <span class="dica-rotulo">(opcional, horário de São Paulo)</span></label>
+              <input type="datetime-local" id="f-disp-ate" aria-describedby="dica-disp-ate">
+              <div class="field-hint" id="dica-disp-ate" style="margin-top:.5rem">Nos últimos 14 dias a galeria mostra um aviso discreto ("Disponível até 25/12"). Passada a data, a página e a galeria dizem que ela ficou disponível até aquele dia e que é para falar com você. <strong>Nada é apagado</strong>: as fotos, os downloads e as buscas só deixam de abrir para o público; você segue vendo tudo. Mudar ou limpar a data reabre na hora.</div>
             </div>
           </section>
         </div>
@@ -1842,6 +1903,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     // O que a taxa quer dizer, para a dica (title) de cada lugar onde ela aparece.
     const DICA_TAXA = 'Aberturas (Drive ou galeria) ÷ visitas, limitado a 100%. Quem chega à galeria pelo Google não passa pela página do projeto, e robôs desconhecidos podem entrar na conta.';
     let photoList = [];
+    // A lista de e-mails do controle de acesso foi lida (ou o projeto é novo)? Declarada
+    // aqui porque restoreDraft() roda antes do resto do script (uma let mais abaixo
+    // daria ReferenceError e o rascunho não voltaria).
+    let ctlListaPronta = false;
     // Declared here (not down by stashDraft()) because restoreDraft() runs
     // during init, before that point — a const isn't hoisted like a function,
     // so the call would hit a TDZ ReferenceError, silently swallowed by
@@ -2024,6 +2089,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         case 'switchTab': switchTab(el.dataset.tab, el); break;
         case 'filtraStatus': filtraStatus(el); break;
         case 'irParaBloco': irParaBloco(el.dataset.alvo); break;
+        case 'encerraEntradas': encerraEntradas(); break;
         case 'formQr': formQr(el); break;
         case 'formPastas': formPastas(el); break;
         case 'toggleMassMode': toggleMassMode(); break;
@@ -2181,7 +2247,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       }
       const alvo = document.getElementById('en-projetos');
       if (alvo) alvo.innerHTML = albuns.map(cartaoEntreNos).join('');
-      const aprov = events.filter(e => e.accessType === 'aprovacao');
+      const aprov = events.filter(e => e.accessType === 'aprovacao' || e.controleAprovacao === true);
       const bloco = document.getElementById('bloco-pedidos-acesso');
       if (bloco) {
         bloco.hidden = aprov.length === 0;
@@ -2507,6 +2573,18 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-editora-senha').setAttribute('placeholder', e && e.editoraSenha ? 'definida (digite outra para trocar)' : 'nenhuma');
       document.getElementById('f-editora-remover').checked = false;
       document.getElementById('f-editora-tirar').hidden = !(e && e.editoraSenha);
+      // Controle de acesso (#136) e validade (#441). A senha nunca volta ao
+      // navegador (só "definida" ou não); a lista de e-mails é lida à parte.
+      document.getElementById('f-ctl-senha').value = '';
+      document.getElementById('f-ctl-senha').setAttribute('placeholder', e && e.controleSenha ? 'definida (digite outra para trocar)' : 'nenhuma');
+      document.getElementById('f-ctl-senha-remover').checked = false;
+      document.getElementById('f-ctl-senha-tirar').hidden = !(e && e.controleSenha);
+      document.getElementById('f-ctl-email').checked = !!(e && e.controleEmail === true);
+      document.getElementById('f-ctl-aprov').checked = !!(e && e.controleAprovacao === true);
+      document.getElementById('f-ctl-dias').value = String(e && e.controleDias ? e.controleDias : 30);
+      document.getElementById('f-disp-ate').value = isoParaSP(e && e.disponivelAte);
+      document.getElementById('f-ctl-emails').value = '';
+      carregaListaDoControle(e);
       document.getElementById('f-status').value = e?.status || 'entregue';
       document.getElementById('f-access').value = e?.accessType || 'public';
       document.getElementById('f-album-pai').value = e && e.albumPai ? e.albumPai : (document.querySelector('#f-album-pai option')?.getAttribute('value') || '');
@@ -2563,6 +2641,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         promised: val('f-promised'),
         visible: chk('f-visible'), comingSoon: chk('f-comingsoon'), lancarEm: val('f-lancar-em'), lancarContagem: chk('f-lancar-contagem'), status: val('f-status'),
         accessType: val('f-access'), category: val('f-category'), notes: val('f-notes'),
+        ctlEmail: chk('f-ctl-email'), ctlAprov: chk('f-ctl-aprov'), ctlDias: val('f-ctl-dias'), dispAte: val('f-disp-ate'), ctlEmails: val('f-ctl-emails'),
         albumPai: val('f-album-pai'), aparelhos: val('f-aparelhos'), cartaoNoAlbum: chk('f-cartao-album'),
         alertActive: chk('f-alert-active'), alertExpires: val('f-alert-expires'), alertKind: val('f-alert-kind'),
         // Desligar e religar o aviso nesta edição reinicia o contador ao
@@ -2617,6 +2696,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       set('f-title', f.title); set('f-long', f.long); set('f-drive', f.drive);
       set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ordem', f.ordem); set('f-tags-topo', f.tagsTopo); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-leitura-texto', leiturasDe(f).includes('texto')); setChk('f-busca-leitura-coisas', leiturasDe(f).includes('coisas')); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
       set('f-purl', f.purl); set('f-promised', f.promised); set('f-status', f.status); set('f-access', f.accessType);
+      if (typeof f.ctlEmail === 'boolean') { setChk('f-ctl-email', f.ctlEmail); setChk('f-ctl-aprov', f.ctlAprov); set('f-ctl-dias', f.ctlDias || '30'); set('f-disp-ate', f.dispAte); set('f-ctl-emails', f.ctlEmails); mostraControle(); }
       set('f-category', f.category); set('f-notes', f.notes); set('f-alert-expires', f.alertExpires);
       if (f.albumPai) set('f-album-pai', f.albumPai); if (f.aparelhos) set('f-aparelhos', f.aparelhos); if (typeof f.cartaoNoAlbum === 'boolean') setChk('f-cartao-album', f.cartaoNoAlbum);
       mostraAprovacao();
@@ -2746,7 +2826,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('fa-galeria').href = '/galeria/' + encodeURIComponent(e.slug);
       document.getElementById('fa-pastas').hidden = !(e.driveUrl || e.accessType === 'aprovacao');
       const ped = document.getElementById('fa-pedidos');
-      ped.hidden = e.accessType !== 'aprovacao';
+      ped.hidden = !(e.accessType === 'aprovacao' || e.controleAprovacao === true);
       ped.href = '/acesso/' + encodeURIComponent(e.slug);
       // Relatório para o cliente (#439): página para imprimir ou salvar em PDF.
       document.getElementById('fa-relatorio').href = '/dashboard/relatorio/' + encodeURIComponent(e.slug) + '?dias=30';
@@ -2775,7 +2855,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         'bf-basico': val('f-slug') ? '/' + val('f-slug') : '',
         'bf-fotos': (val('f-drive') ? 'pasta ligada' : 'falta a pasta do Drive') + ' · ' + capas + (capas === 1 ? ' capa' : ' capas'),
         'bf-video': nVideos ? nVideos + (nVideos === 1 ? ' vídeo' : ' vídeos') : 'nenhum',
-        'bf-acesso': acesso + (chk('f-visible') ? '' : ' · oculto') + (chk('f-comingsoon') ? ' · em breve' : '') + (val('f-lancar-em') ? ' · lançamento marcado' : ''),
+        'bf-acesso': acesso + (chk('f-visible') ? '' : ' · oculto') + (chk('f-comingsoon') ? ' · em breve' : '') + (val('f-lancar-em') ? ' · lançamento marcado' : '')
+          + (val('f-access') !== 'aprovacao' && (val('f-ctl-senha') || (editingId && /** @type {any} */ (events.find(ev => ev.id === editingId))?.controleSenha && !chk('f-ctl-senha-remover')) || chk('f-ctl-email') || chk('f-ctl-aprov')) ? ' · entrada controlada' : '')
+          + (val('f-disp-ate') ? ' · disponível até ' + val('f-disp-ate').slice(8, 10) + '/' + val('f-disp-ate').slice(5, 7) : ''),
         'bf-producao': (STATUS_LABELS[val('f-status')] || '') + (ddmm(val('f-promised')) ? ' · prazo ' + ddmm(val('f-promised')) : ''),
         'bf-pagina': chk('f-alert-active') ? 'aviso de novidade ligado' : '',
         // Álbum (v3.8.1): o que está ligado, num relance.
@@ -2795,6 +2877,77 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       const link = document.getElementById('aprov-pedidos');
       link.hidden = !(sim && editingId && slug);
       if (slug) link.setAttribute('href', '/acesso/' + encodeURIComponent(slug));
+    }
+    // Controle de acesso (#136): o que aparece depende do que está ligado.
+    function mostraControle() {
+      const aprovacaoLegada = document.getElementById('f-access').value === 'aprovacao';
+      document.getElementById('ctl-campos').hidden = aprovacaoLegada;
+      document.getElementById('ctl-nota-aprov').hidden = !aprovacaoLegada;
+      document.getElementById('ctl-lista-box').hidden = !document.getElementById('f-ctl-email').checked;
+      const slug = (document.getElementById('f-slug').value || '').trim();
+      const link = document.getElementById('ctl-pedidos');
+      link.hidden = !(editingId && slug && document.getElementById('f-ctl-aprov').checked);
+      if (slug) link.setAttribute('href', '/acesso/' + encodeURIComponent(slug));
+      document.getElementById('ctl-encerrar-box').hidden = !editingId;
+    }
+    document.getElementById('f-access').addEventListener('change', mostraControle);
+    document.getElementById('f-ctl-email').addEventListener('change', mostraControle);
+    document.getElementById('f-ctl-aprov').addEventListener('change', mostraControle);
+    document.getElementById('f-slug').addEventListener('input', mostraControle);
+    // O horário da validade é o de São Paulo, em qualquer aparelho (o Brasil
+    // não tem horário de verão desde 2019: -03:00).
+    function isoParaSP(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+      return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
+    }
+    function spParaIso(v) {
+      if (!v) return '';
+      const t = Date.parse(v + ':00-03:00');
+      return isNaN(t) ? '' : new Date(t).toISOString();
+    }
+    // A lista de e-mails do projeto, lida ao abrir o formulário (D1, à parte do
+    // evento). Enquanto não chega, o campo fica travado e a lista NÃO vai no
+    // envio: salvar não apaga o que não foi lido.
+    function carregaListaDoControle(e) {
+      const caixa = document.getElementById('f-ctl-emails');
+      const estado = document.getElementById('ctl-lista-estado');
+      caixa.disabled = false;
+      ctlListaPronta = false;
+      if (!editingId || !(e && e.slug)) { ctlListaPronta = true; estado.textContent = ''; mostraControle(); return; }
+      caixa.disabled = true;
+      estado.textContent = 'Lendo a lista…';
+      const id = editingId;
+      api('GET', '/api/controle/lista?slug=' + encodeURIComponent(e.slug)).then(r => {
+        if (editingId !== id) return;
+        caixa.value = r.texto || '';
+        caixa.disabled = false;
+        ctlListaPronta = true;
+        estado.textContent = r.total ? r.total + (r.total === 1 ? ' item na lista.' : ' itens na lista.') : '';
+      }).catch(() => {
+        if (editingId !== id) return;
+        estado.textContent = 'Não consegui ler a lista agora: ela fica como está se você salvar.';
+      });
+      mostraControle();
+    }
+    async function encerraEntradas() {
+      const e = events.find(ev => ev.id === editingId);
+      if (!e) return;
+      const ok = await confirmDialog({
+        title: 'Encerrar as entradas de "' + (e.title || e.slug) + '"?',
+        message: 'Quem entrou pela senha ou por um código de e-mail precisa entrar de novo. A senha e a lista continuam valendo.',
+        confirmLabel: 'Encerrar',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await api('POST', '/api/controle/encerrar', { slug: e.slug });
+        toast('Entradas encerradas.', 'ok');
+      } catch (err) {
+        toast(err.message || 'Não foi possível encerrar agora.', 'err');
+      }
     }
     document.getElementById('f-access').addEventListener('change', mostraAprovacao);
     document.getElementById('f-slug').addEventListener('input', mostraAprovacao);
@@ -2938,6 +3091,11 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         mostraCampo('f-previa-senha');
         return toast('A senha da prévia precisa ter pelo menos 6 caracteres.', 'err');
       }
+      const senhaControle = document.getElementById('f-ctl-senha').value.trim();
+      if (senhaControle && senhaControle.length < 6) {
+        mostraCampo('f-ctl-senha');
+        return toast('A senha de entrada precisa ter pelo menos 6 caracteres.', 'err');
+      }
       const senhaEditora = document.getElementById('f-editora-senha').value.trim();
       if (senhaEditora && senhaEditora.length < 8) {
         mostraCampo('f-editora-senha');
@@ -2989,6 +3147,15 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         editoraSenhaNova: document.getElementById('f-editora-senha').value,
         editoraRemover: document.getElementById('f-editora-remover').checked,
         lancarContagem: document.getElementById('f-lancar-contagem').checked,
+        // Controle de acesso (#136) e validade (#441). A lista de e-mails só vai
+        // quando foi lida (ou o projeto é novo): senão salvar apagaria a lista.
+        controleSenhaNova: senhaControle,
+        controleSenhaRemover: document.getElementById('f-ctl-senha-remover').checked,
+        controleEmail: document.getElementById('f-ctl-email').checked,
+        controleAprovacao: document.getElementById('f-ctl-aprov').checked,
+        controleDias: Number(document.getElementById('f-ctl-dias').value) || 30,
+        controleEmails: ctlListaPronta ? document.getElementById('f-ctl-emails').value : undefined,
+        disponivelAte: spParaIso(document.getElementById('f-disp-ate').value),
         status: document.getElementById('f-status').value,
         accessType: document.getElementById('f-access').value,
         // Só aprovados (v6.3.0). Nos outros tipos o servidor guarda, mas não usa.

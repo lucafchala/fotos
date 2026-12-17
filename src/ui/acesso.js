@@ -25,6 +25,9 @@ import { PALETA_ALBUM as P, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_PEDIDO_VA
 // segue para quem aprova, sem busca automática (o aceite foi outro).
 export const ACESSO_ACEITE = `Autorizo que as três fotos do meu rosto tiradas aqui sejam vistas só por quem aprova os pedidos, e que o meu rosto seja procurado nas fotos da festa (pela Amazon Rekognition, que compara e não guarda): se eu aparecer nelas, o acesso é liberado na hora. As fotos ficam só com quem aprova, para conferir, e são apagadas em no máximo ${ACESSO_PEDIDO_VALIDADE_DIAS} dias.`;
 export const ACESSO_ACEITE_V1 = `Autorizo que as três fotos do meu rosto tiradas aqui sejam vistas só por quem aprova os pedidos, e que quem aprova possa procurar o meu rosto nas fotos da festa (pela Amazon Rekognition, que compara e não guarda). As fotos são apagadas assim que o pedido é decidido (no máximo em ${ACESSO_PEDIDO_VALIDADE_DIAS} dias).`;
+// O mesmo aceite no método "Aprovação" de um projeto comum (#136): "festa" vira "projeto".
+// Derivado dos textos acima, para as duas versões nunca divergirem.
+export const ACESSO_ACEITE_PROJETO = ACESSO_ACEITE.replaceAll('fotos da festa', 'fotos deste projeto');
 
 const ICONE_CADEADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 export { ICONE_CADEADO };
@@ -66,9 +69,9 @@ input:focus,textarea:focus{border-color:${P.sol};outline:none}
 `;
 
 /**
- * @param {{ titulo: string, rotulo: string, nonce: string, corpo: string, scripts?: string, marca?: Marca, estilo?: string }} p
+ * @param {{ titulo: string, rotulo: string, nonce: string, corpo: string, scripts?: string, marca?: Marca, estilo?: string, descricao?: string }} p
  */
-function pagina({ titulo, rotulo, nonce, corpo, scripts = '', marca = null, estilo = '' }) {
+export function pagina({ titulo, rotulo, nonce, corpo, scripts = '', marca = null, estilo = '', descricao = 'Só para a turma: peça acesso com o seu nome e a confirmação do rosto.' }) {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -82,7 +85,7 @@ function pagina({ titulo, rotulo, nonce, corpo, scripts = '', marca = null, esti
 <link rel="manifest" href="${marca ? '/manifest-album.json' : '/manifest.json'}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${escape(rotulo)}">
-<meta property="og:description" content="Só para a turma: peça acesso com o seu nome e a confirmação do rosto.">
+<meta property="og:description" content="${escape(descricao)}">
 <style>${fontFaceAlbumCSS()}${CSS_BASE}${estilo}</style>
 </head>
 <body>
@@ -101,7 +104,7 @@ ${scripts}
 // e os dois desafios que o servidor sorteou (src/acesso-prova.js). Na última
 // etapa, o quadro de frente vira uma polaroide com o nome escrito à mão, como
 // as do álbum. Sem JavaScript só a primeira tela aparece, com o aviso.
-const CSS_CADEADO = `
+export const CSS_CADEADO = `
 [hidden]{display:none!important}
 body{padding:0}
 main{width:min(30rem,100%);min-height:100vh;min-height:100svh;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom))}
@@ -218,12 +221,14 @@ export const ROTULO_DO_DESAFIO = Object.freeze({ frente: 'De frente', virar: 'Vi
  * @param {{
  *   slug: string, titulo: string, linha: string, voltar: string, nonce: string,
  *   estado: EstadoDoCadeado, nome?: string, emBreve?: boolean,
- *   formToken?: string, desafio?: string, siteKey?: string, marca?: Marca,
+ *   formToken?: string, desafio?: string, siteKey?: string, marca?: Marca, generico?: boolean,
  * }} p
+ * `generico`: o método "Aprovação" de um projeto comum (#136), com os textos
+ * sem "turma", "festa" e "álbum". O evento só para aprovados segue como era.
  */
-export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado, nome = '', emBreve = false, formToken = '', desafio = 'virar-sorrir', siteKey = '', marca = null }) {
-  const cabeca = `<span class="selo">${ICONE_CADEADO}Só para a turma</span>${linha ? `<span class="k">${escape(linha)}</span>` : ''}<h1>${escape(titulo)}</h1>`;
-  const rodape = `<div class="rodape"><a class="volta" href="${escape(voltar)}">← Voltar ao álbum</a></div>`;
+export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado, nome = '', emBreve = false, formToken = '', desafio = 'virar-sorrir', siteKey = '', marca = null, generico = false }) {
+  const cabeca = `<span class="selo">${ICONE_CADEADO}${generico ? 'Acesso por aprovação' : 'Só para a turma'}</span>${linha ? `<span class="k">${escape(linha)}</span>` : ''}<h1>${escape(titulo)}</h1>`;
+  const rodape = `<div class="rodape"><a class="volta" href="${escape(voltar)}">${generico ? '← Outras formas de entrar' : '← Voltar ao álbum'}</a></div>`;
   /** Uma tela de estado: o título da festa, um ícone e o que está acontecendo. @param {string} icone @param {string} miolo */
   const estadoHTML = (icone, miolo) => `<div class="passo">${cabeca}${icone}${miolo}</div>${rodape}`;
   if (estado === 'aguardando') {
@@ -255,24 +260,24 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
 <form id="ac-form" data-slug="${escape(slug)}" data-ts="${escape(siteKey)}" data-token="${escape(formToken)}" data-desafio="${escape(desafio)}" novalidate>
 <section class="passo" data-p="0">
   ${cabeca}
-  <p>As fotos desta festa são só para quem estava lá. Para entrar, peça acesso:</p>
+  <p>${generico ? 'As fotos deste projeto têm o acesso controlado. Para entrar, peça acesso:' : 'As fotos desta festa são só para quem estava lá. Para entrar, peça acesso:'}</p>
   <ol class="ac-como"><li>Seu nome</li><li>Quem é você</li><li>A confirmação do rosto, pela câmera</li></ol>
-  <p class="dica">Quem organiza o álbum confere e libera.${emBreve ? ' As fotos ainda estão chegando, mas você já pode pedir.' : ''}</p>
+  <p class="dica">${generico ? 'Quem organiza o projeto confere e libera.' : 'Quem organiza o álbum confere e libera.'}${emBreve ? ' As fotos ainda estão chegando, mas você já pode pedir.' : ''}</p>
   ${aviso}
   <button type="button" class="btn b1 grande" id="ac-comecar">Pedir acesso</button>
   <noscript><p class="erro">O pedido precisa de JavaScript (para a câmera).</p></noscript>
 </section>
 <section class="passo" data-p="1" hidden>
   <h2 id="ac-t1" tabindex="-1">Qual é o seu nome completo?</h2>
-  <p class="dica" id="ac-d1">Nome e sobrenome. Quem aprova confere com a lista da turma.</p>
+  <p class="dica" id="ac-d1">${generico ? 'Nome e sobrenome. Quem aprova confere o seu nome.' : 'Nome e sobrenome. Quem aprova confere com a lista da turma.'}</p>
   <div class="ac-campo"><input type="text" id="ac-nome" name="nome" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="${ACESSO_NOME_MAX}" aria-labelledby="ac-t1" aria-describedby="ac-d1" required></div>
   <button type="button" class="btn b1 grande" data-vai="2">Continuar</button>
 </section>
 <section class="passo" data-p="2" hidden>
-  <h2 id="ac-t2" tabindex="-1">Você é da turma?</h2>
+  <h2 id="ac-t2" tabindex="-1">${generico ? 'Você está na lista?' : 'Você é da turma?'}</h2>
   <div class="ac-opcoes">
-    <button type="button" class="ac-opcao" id="ac-turma" aria-pressed="false"><b>Sou da turma</b><span>Estou na lista dos formandos</span></button>
-    <button type="button" class="ac-opcao" id="ac-outro" aria-pressed="false"><b>Vim com alguém</b><span>Namorada, irmão, amigo de alguém da turma</span></button>
+    <button type="button" class="ac-opcao" id="ac-turma" aria-pressed="false"><b>${generico ? 'Estou na lista' : 'Sou da turma'}</b><span>${generico ? 'Meu nome está na lista de quem pode entrar' : 'Estou na lista dos formandos'}</span></button>
+    <button type="button" class="ac-opcao" id="ac-outro" aria-pressed="false"><b>Vim com alguém</b><span>${generico ? 'Convidado ou acompanhante de alguém da lista' : 'Namorada, irmão, amigo de alguém da turma'}</span></button>
   </div>
   <div class="ac-campo" id="ac-recado-box" hidden>
     <label for="ac-recado">Quem é você?</label>
@@ -300,7 +305,7 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
   <h2 id="ac-t4" tabindex="-1">Confira e envie</h2>
   <div class="pol" aria-hidden="true"><span class="pol-foto"><img id="ac-previa2" alt=""></span><span class="pol-nome" id="ac-pol-nome"></span></div>
   <p class="ac-quem" id="ac-quem"></p>
-  <label class="aceite"><input type="checkbox" id="ac-aceite"><span>${escape(ACESSO_ACEITE)} <a href="/privacidade#acesso-aprovacao" target="_blank" rel="noopener">Como funciona</a>.</span></label>
+  <label class="aceite"><input type="checkbox" id="ac-aceite"><span>${escape(generico ? ACESSO_ACEITE_PROJETO : ACESSO_ACEITE)} <a href="/privacidade#acesso-aprovacao" target="_blank" rel="noopener">Como funciona</a>.</span></label>
   ${honeypotFieldHTML()}
   <div id="ac-ts" class="ac-ts"><p class="ac-ts-espera" id="ac-ts-espera" role="status"><span class="spin" id="ac-ts-spin" aria-hidden="true"></span><span id="ac-ts-txt">Preparando a verificação de segurança…</span></p><div id="ac-ts-w"></div></div>
   <button type="submit" class="btn b1 grande" id="ac-enviar">Enviar pedido</button>
@@ -322,7 +327,7 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
 ${rodape}`;
   return pagina({
     titulo, rotulo: titulo, nonce, marca, corpo, estilo: CSS_CADEADO,
-    scripts: `<script nonce="${escape(nonce)}">${SCRIPT_PEDIDO}</script>`,
+    scripts: `<script nonce="${escape(nonce)}">${generico ? SCRIPT_PEDIDO.replaceAll('fotos da festa', 'fotos do projeto') : SCRIPT_PEDIDO}</script>`,
   });
 }
 

@@ -100,6 +100,7 @@ export function privacyHTML() {
       <li><strong>Cookie de contagem da galeria</strong> (<code>gv_…</code>, expira em 1 hora) para não contar a mesma abertura da galeria várias vezes. A contagem segue a mesma regra: só um número por projeto e por dia — quantas aberturas da galeria e quantos downloads de fotos —, sem identificar ninguém.</li>
       <li><strong>Cookie do álbum restrito</strong> (<code>galeria</code>, expira em 12 horas, assinado e preso ao endereço da galeria daquele projeto): é o que mantém a galeria de projetos familiares e privados liberada depois do aceite dos Termos e da declaração de categoria.</li>
       <li><strong>Cookies do evento só para a turma</strong> (<code>pedido_…</code>, até 30 dias, e <code>acesso_…</code>, até 1 ano, assinados): o primeiro liga o seu pedido de acesso ao aparelho que pediu; o segundo, depois da aprovação, é o que abre o evento naquele aparelho. Ver a seção 3.4.</li>
+      <li><strong>Cookies de projeto com acesso controlado</strong> (<code>ctrl_…</code>, para a senha e o código por e-mail, e <code>acesso_…</code>, para o pedido de acesso; 30 dias por padrão, o fotógrafo pode mudar; assinados e presos àquele projeto): mantêm a sua entrada naquele aparelho. Não levam nome, e-mail nem endereço IP. Ver a seção 3.5.</li>
       <li><strong>Medição de acesso anônima e sem cookies</strong> (Cloudflare Web Analytics), que não identifica visitantes individualmente.</li>
       <li><strong>Contagem por capítulo</strong>: nos projetos com a galeria dividida em capítulos, as contagens de aberturas e de downloads também são separadas por capítulo. É só um número por projeto, por capítulo e por dia, sem identificar ninguém, e apagado depois de 400 dias, como as demais.</li>
       <li><strong>Última visita, só no seu aparelho</strong> (<code>localStorage</code>, chaves <code>gal-visita:…</code>): a galeria guarda no seu navegador o instante da sua última visita a cada projeto ou capítulo, só para destacar as fotos que chegaram depois. Não é cookie, não é enviado ao servidor e some quando você limpa os dados do site.</li>
@@ -160,6 +161,17 @@ export function privacyHTML() {
       <li><strong>A busca pelo rosto dentro do evento</strong> (quando ligada) funciona como a da seção 3.1, com um índice só do evento; quem saiu da busca do álbum também fica fora da busca do evento, e sair em um sai dos dois.</li>
     </ul>
 
+    <h2 id="acesso-projeto">3.5. Projeto com acesso controlado (senha, código por e-mail ou pedido de acesso)</h2>
+    <p>Alguns projetos só abrem para quem passa por uma porta que o fotógrafo escolheu. Pode haver mais de uma ao mesmo tempo, e entrar por qualquer uma basta:</p>
+    <ul>
+      <li><strong>Senha:</strong> você digita a senha que o fotógrafo te passou. O site guarda a senha só como um resumo irreversível (hash) e compara; a que você digita não é guardada. O seu endereço IP serve apenas para limitar tentativas erradas, numa janela de no máximo 24 horas, e não fica guardado depois.</li>
+      <li><strong>Código por e-mail:</strong> você digita o seu e-mail; se ele estiver na lista que o fotógrafo cadastrou (um endereço, ou o domínio de uma escola ou empresa), você recebe um código de 6 números, que vale 10 minutos e aceita poucas tentativas. <strong>O e-mail que você digita é usado apenas para enviar o código e não é guardado</strong>: só o resumo irreversível (hash) dele dá nome ao limite de envios por endereço, por até 2 horas. O site responde da mesma forma esteja o e-mail na lista ou não, para não revelar quem foi cadastrado, e o envio passa pelo Resend (seção 4).</li>
+      <li><strong>A lista de e-mails e domínios</strong> é do fotógrafo: ele a cadastrou para quem quis convidar. Fica no banco de dados do site, é vista só por ele e é apagada junto com o projeto ou quando ele a muda ou esvazia. Ela não vai para backup nem para nenhuma página.</li>
+      <li><strong>Pedido de acesso:</strong> o mesmo da seção 3.4 (nome, confirmação do rosto pela câmera e aprovação), num projeto comum; a caixa de autorização diz “fotos deste projeto”, e valem as mesmas regras de retenção e apagamento.</li>
+      <li><strong>Base legal:</strong> para a senha e o código, o legítimo interesse do fotógrafo em restringir o projeto a quem ele quis (art. 7º, IX) e, no código, o seu próprio pedido (art. 7º, V); para o pedido de acesso, o seu consentimento (art. 7º, I), como na seção 3.4.</li>
+      <li><strong>Validade da galeria:</strong> o fotógrafo pode marcar até quando a galeria fica disponível. Passada a data, o público deixa de abrir a página, as fotos e os downloads, e <strong>nada é apagado</strong>: ele pode reabrir a qualquer momento. A data não envolve nenhum dado seu.</li>
+    </ul>
+
     <h2>4. Com quem os dados são compartilhados</h2>
     <p>Para funcionar, o site utiliza serviços de terceiros que podem processar dados:</p>
     <ul>
@@ -188,7 +200,7 @@ export function privacyHTML() {
       <li><strong>Pedido de acesso a um evento só para a turma:</strong> as três fotos do rosto são apagadas na decisão, ou em 7 dias sem decisão. O pedido decidido (nome, recado, aparelho, datas, o desafio pedido e, se quem aprova procurou, em quantas fotos da festa o rosto aparece; sem foto nenhuma) é apagado 30 dias depois da decisão. O cadastro de quem foi aprovado e a lista da turma ficam enquanto o evento existir e são apagados junto com ele.</li>
       <li><strong>Busca pelo rosto:</strong> a selfie da busca não é guardada. O índice de rostos de um álbum não tem prazo: o site não o apaga, nem quando o álbum é excluído ou a busca é desligada (nesses casos a busca deixa de funcionar). Quem não quiser estar nele sai a qualquer momento pelo link <em>“Não quero aparecer na busca”</em> ou por <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a>. O rosto de quem pediu para sair da busca fica guardado só para isso, junto com o índice.</li>
       <li><strong>Mensagens de suporte:</strong> não ficam armazenadas no sistema do site — são entregues por e-mail para mim.</li>
-      <li><strong>E-mail do código de acesso:</strong> não fica armazenado no site; o resumo (hash) usado para limitar envios some em até 2 horas.</li>
+      <li><strong>E-mail do código de acesso</strong> (o do portão do Drive e o de um projeto com acesso controlado): não fica armazenado no site; o resumo (hash) usado para limitar envios some em até 2 horas. A lista de e-mails que o fotógrafo cadastra num projeto fica enquanto ele a mantiver e é apagada junto com o projeto.</li>
       <li><strong>Registros de autorização de uso de imagem:</strong> mantidos como comprovação do consentimento durante o prazo em que a autorização pode ser questionada e <strong>apagados automaticamente após 5 anos</strong>. Uma cópia deles também entra no arquivo de backup do site: fica guardado pelo responsável, protegido, e segue o mesmo prazo de 5 anos.</li>
     </ul>
 
