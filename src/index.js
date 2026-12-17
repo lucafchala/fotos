@@ -1,9 +1,10 @@
 import { chaveVapid, endpointValido, inscreve, desinscreve, marcaFotosNovas, enviaPendentes, apagaInscricoes, SERVICE_WORKER } from './aviso.js';
 import { registraSaida, listaSaidas, desfazUmaSaida, geracaoDoIndice, marcaIndiceParaApagar, cancelaApagarIndice, indiceSeraApagadoEm, apagaIndiceDoAlbum, apagaIndicesVencidos } from './saidas.js';
-import { varreR2, renovaOriginal, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
+import { varreR2, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
 import { galleryHTML } from './ui/gallery.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow, avisaIndexNow } from './indexnow.js';
 import { eventHTML } from './ui/event.js';
+import { relatorioHTML } from './ui/relatorio.js';
 import { loginHTML, dashboardHTML } from './ui/dashboard.js';
 import { supportHTML } from './ui/support.js';
 import { privacyHTML } from './ui/privacy.js';
@@ -26,8 +27,7 @@ import { nomeAmigavel } from './nomes.js';
 import { comDataDoDownload, ehJpeg } from './data-download.js';
 import { avisaAutor } from './avisoautor.js';
 import { qrLinhas } from './qr.js';
-import { aqueceAlbuns } from './aquece.js';
-import { precopiaAlbuns, andamentoDaPrecopia, marcoDosOriginais, faxinaUnica } from './precopia.js';
+import { usoAtualizado } from './r2-limite.js';
 import { resumoDoR2 } from './r2-limite.js';
 import { handleVideoLeve, qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
 import { ordemDaLinha, mesDoEvento, idsDeFotoDoIndice, comDatasDoDono, DATA_DO_EVENTO_RE, idDaCapa } from './ui/album.js';
@@ -51,7 +51,7 @@ import {
   CorpoGrandeDemais, lerCorpo, lerTexto, lerFormulario,
   verifySession, encerraOutrasSessoes, escape, validateSlug, origemDoAlbum, baseDaGaleria, counterStub, enderecoDoAlbum, enderecoDoEvento, albumLancado, albumSurpresa, albumAbertoAoPublico, albumListado, timingSafeEqual, RESERVED_SLUGS, generateId, checkRateLimit, peekRateLimit, takeToken, devolveToken,
   noteKvFailure, noteDegraded, degradacoesDeTodos, guardaDegradacoes, toCount, errMessage,
-  bumpCounter, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
+  bumpCounter, readTopFotos, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
   sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, sendSupportEmail, sendDriveCodeEmail, sendModeracaoEmail, emailCanonico,
   toHttps, safeUrl, isLikelyImage, sortEvents, eventYear, csvResponse, ipParaLimite, stripImageMetadata,
   TERMS_VERSION, CONSENT_LABEL, ACCESS_TYPES, ACCESS_DECLARATIONS, isRestrictedAccess, exigeAprovacao, paiDoAlbum, filhosDoAlbum, marcaDoAlbum, nomeDeConsentimento,
@@ -67,10 +67,11 @@ import {
   pedeAcesso, contaPendentes, lePedido as lePedidoDeAcesso, entregaAcesso, nomeDaPessoa, painelDoAcesso, aprova, recusa,
   liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto, confereLiberado,
 } from './acesso.js';
-import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado, imagensDaBusca, uneBuscasDeRosto } from './rosto.js';
+import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado, imagensDaBusca, uneBuscasDeRosto, precisaOutraEtapa } from './rosto.js';
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje, normalizaBuscaLeituras } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
+import { aguardandoLancamento, esperaHTML, lancamentoICS, nomeDoICS } from './ui/aguarde.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
 import { albumEmDestaque, destaqueParaApi, DESTAQUE_EMBED_JS } from './ui/destaque.js';
@@ -88,7 +89,7 @@ import {
   EMAIL_CODE_VERIFY_BUCKET, EMAIL_RE, GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO, SITEMAP_PROJETOS_COM_CAPITULOS_PAGO, GALERIA_MAX_OCULTAS,
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
   DOMINIOS_DE_ALBUM, LANCAMENTO_MAX_DIAS, BUSCA_IP_BUCKET, BUSCA_LOTE_MAX, AVISO_INSCRICAO_IP_BUCKET,
-  PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, GALERIA_VIDEO_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
+  PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
   ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_PASSE_TTL_SECS,
   ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR,
   CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
@@ -255,6 +256,7 @@ const GALERIA_CAP_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)$/
 // As páginas de ajuda (v3.9.0): antes do capítulo, que casaria "ajuda".
 const GALERIA_AJUDA_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/ajuda(?:\/([a-z]+))?$/;
 // "Turma em números" (v3.9.1), também antes do capítulo.
+const RELATORIO_RE = /^\/dashboard\/relatorio\/([a-z0-9][a-z0-9-]*)$/;
 const GALERIA_NUMEROS_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/numeros$/;
 const GALERIA_CAP_BAIXAR_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/baixar\/([A-Za-z0-9_-]{10,200})$/;
 // O vídeo tocado no próprio site (v4.4.0): o mesmo id e as mesmas checagens
@@ -387,6 +389,8 @@ const worker = {
 
       // Dashboard routes
       if (path === '/dashboard' && method === 'GET') return await handleDashboardPage(request, env, url, nonce);
+      const relatorioMatch = path.match(RELATORIO_RE);
+      if (relatorioMatch && method === 'GET') return await handleRelatorioPage(request, env, relatorioMatch[1], url, nonce);
       if (path === '/dashboard/login' && method === 'POST') return await handleLogin(request, env, ctx);
       if (path === '/dashboard/logout' && method === 'POST') return await handleLogout(request, env, ctx);
 
@@ -430,6 +434,7 @@ const worker = {
       if (path === '/api/categories' && method === 'POST') return await handleCreateCategory(request, env);
       if (path === '/api/categories/delete' && method === 'POST') return await handleDeleteCategory(request, env);
       if (path === '/api/metrics' && method === 'GET') return await handleMetrics(request, env);
+      if (path === '/api/metrics/fotos' && method === 'GET') return await handleMetricsFotos(request, env, url);
       if (path === '/api/metrics/diario' && method === 'GET') return await handleMetricsDiario(request, env, url);
       if (path === '/api/settings/password' && method === 'PUT') return await handleChangePassword(request, env, ctx);
       if (path === '/api/sessions/revoke-others' && method === 'POST') return await handleRevokeOtherSessions(request, env);
@@ -442,6 +447,9 @@ const worker = {
 
       // Health check — tests Worker startup, KV connectivity, and hashing performance
       if (path === '/api/healthz' && method === 'GET') return await handleHealthz(request, env);
+
+      const icsMatch = path.match(/^\/api\/lancamento\/([a-z0-9][a-z0-9-]*)\.ics$/);
+      if (icsMatch && method === 'GET') return await handleLancamentoICS(request, env, icsMatch[1]);
 
       // Support page. ?tema= pre-fills the message field (used by the "reportar
       // bug"/"sugestão" links on the new-interface banner and footer) — cosmetic
@@ -563,14 +571,10 @@ const worker = {
   async scheduled(event, env, ctx) {
     // `force` pula a trava de tempo, que serve ao tráfego, não ao cron.
     ctx.waitUntil(pushToKuma(env, { force: true }));
-    // Aquecer o álbum que vai ser lançado (v3.7.3, src/aquece.js): a cada
-    // execução, no máximo um álbum e um teto de chamadas ao Drive.
-    ctx.waitUntil(getEvents(env).then(evs => aqueceAlbuns(env, evs)).catch(e => console.error('aquece falhou', e)));
-    // Pré-cópia dos originais para o R2 (v4.9.0, src/precopia.js): o álbum
-    // inteiro copiado antes do lançamento, para o download nem chegar ao Google.
-    ctx.waitUntil(getEvents(env).then(evs => precopiaAlbuns(env, evs)).catch(e => console.error('precopia falhou', e)));
-    // Faxina única do R2 (01/12/2026): roda a cada 5 min até terminar, e para.
-    ctx.waitUntil(getEvents(env).then(evs => faxinaUnica(env, evs)).catch(e => console.error('faxina do R2 falhou', e)));
+    // Medição do bucket do R2 (src/r2-limite.js): é ela que libera as cópias
+    // do primeiro download e as miniaturas (o teto falha fechado sem ela).
+    // Não há mais pré-cópia: o original só vai para o R2 quando alguém o baixa.
+    if (env.FOTOS_R2) ctx.waitUntil(usoAtualizado(env).catch(e => console.error('r2: medição falhou', e)));
     // Aviso de fotos novas no celular (v3.8.4): o que estiver pendente, em lotes.
     ctx.waitUntil(avisosDoCron(env).catch(e => console.error('aviso falhou', e)));
     // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
@@ -578,8 +582,9 @@ const worker = {
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
     if (indexNowLigado(env) && ehPassadaDoIndexNow(event)) ctx.waitUntil(indexNowDoCron(env));
     if (!ehExecucaoDiaria(event)) return;
-    // Cópias do R2 que ninguém pede há 7 dias (src/foto-rota.js, varreR2).
-    ctx.waitUntil(getEvents(env).then(evs => marcoDosOriginais(env, evs)).then(marco => varreR2(env, Date.now(), marco)).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} cópia(s) sem uso apagadas (${r.originais} originais)`); }).catch(e => console.error('r2: varredura falhou', e)));
+    // Cópias do R2 que ninguém pede há 7 dias (miniaturas) e originais com mais
+    // de 30 dias (src/foto-rota.js, varreR2). O lifecycle do bucket faz o mesmo.
+    ctx.waitUntil(varreR2(env, Date.now()).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} cópia(s) sem uso apagadas (${r.originais} originais)`); }).catch(e => console.error('r2: varredura falhou', e)));
     // Carimbo do último disparo diário: o /api/healthz (e o painel de status)
     // detectam um agendamento morto em silêncio — um job parado não emite erro.
     ctx.waitUntil(env.FOTOS.put('cron:last', new Date().toISOString()).catch(e => console.error('cron heartbeat failed', e)));
@@ -1259,6 +1264,59 @@ async function handleRecentes(env) {
 // ---------------------------------------------------------------------------
 // Event page
 // ---------------------------------------------------------------------------
+
+/**
+ * A tela de espera do lançamento marcado (v6.8, src/ui/aguarde.js), ou null
+ * quando a página segue normal: sem lançamento no futuro, projeto já no ar,
+ * Entre Nós (domínio próprio e texto de abertura têm tela própria) ou quem
+ * olha é o dono, a editora, a prévia com senha ou o indexador. O servidor
+ * decide a cada pedido, pelo relógio dele; a resposta nunca fica em cache.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {Evento | undefined} event
+ * @param {string} nonce
+ * @returns {Promise<Response | null>}
+ */
+async function telaDeEspera(request, env, event, nonce) {
+  const agora = Date.now();
+  const ate = aguardandoLancamento(event, agora);
+  if (!event || !ate || temApresentacao(event)) return null;
+  if (await verifySession(env, request) || indexadorAutorizado(request, env) || await temPrevia(request, env, event) || await temEditora(request, env, event)) return null;
+  const origem = new URL(request.url).origin;
+  const res = html(esperaHTML(event, {
+    nonce, ate, agora,
+    linkICS: event.lancarContagem === true ? `/api/lancamento/${event.slug}.ics` : '',
+    ogImage: `${origem}/og-coming-soon.png`,
+  }), 200, nonce);
+  // Na hora a página tem de ser outra: nada de CDN, nada de bfcache.
+  res.headers.set('Cache-Control', 'no-store');
+  res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  return res;
+}
+
+/**
+ * GET /api/lancamento/<slug>.ics: o lembrete do lançamento para a agenda.
+ * Só existe enquanto o projeto espera E o dono ligou "Mostrar contagem" (a
+ * data é pública só nesse caso); fora disso, o mesmo 404 de rota inexistente.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} slug
+ */
+async function handleLancamentoICS(request, env, slug) {
+  const event = (await getEvents(env)).find(e => e.slug === slug);
+  const ate = aguardandoLancamento(event);
+  if (!event || !ate || event.lancarContagem !== true || temApresentacao(event)) return notFound();
+  const corpo = lancamentoICS(event, ate, `${new URL(request.url).origin}/${event.slug}`);
+  return new Response(corpo, {
+    headers: {
+      ...dataSecurityHeaders('text/calendar; charset=utf-8'),
+      'Content-Disposition': `attachment; filename="${nomeDoICS(event.slug)}"`,
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex',
+    },
+  });
+}
+
 /**
  * @param {Request} request
  * @param {Env} env
@@ -1274,6 +1332,9 @@ async function handleEventPage(request, env, slug, ctx, nonce, headOnly = false)
   // Álbum com domínio próprio antes do lançamento (v3.5): é surpresa — nem o
   // título aparece. O mesmo 404 de projeto inexistente; o dono, logado, vê.
   if (albumSurpresa(event) && !(await verifySession(env, request)) && !(await temPrevia(request, env, event))) return notFound();
+  // Lançamento marcado (v6.8): antes da hora, a tela de espera (qualquer projeto).
+  const espera = await telaDeEspera(request, env, event, nonce);
+  if (espera) return espera;
   // Evento só para aprovados (v6.3.0): esta página mostraria o título, a
   // descrição e as capas a qualquer um, e o portão do Drive. Ela não existe:
   // leva ao endereço do evento no domínio do álbum, onde mora o cookie de
@@ -2102,7 +2163,7 @@ async function handleDeleteEvent(request, env, path) {
   // Todos os contadores do projeto, não só o de visitas: `drive_clicks:<slug>`
   // ficava para trás na versão em KV e ressurgia somado se um projeto novo
   // reaproveitasse o slug. Os downloads da galeria, pelo mesmo motivo.
-  await deleteCounters(env, [`views:${removed.slug}`, `drive_clicks:${removed.slug}`, `galeria_views:${removed.slug}`, `baixar_redes:${removed.slug}`, `baixar_max:${removed.slug}`, `galeria_views:${removed.slug}:*`]);
+  await deleteCounters(env, [`views:${removed.slug}`, `drive_clicks:${removed.slug}`, `galeria_views:${removed.slug}`, `baixar_redes:${removed.slug}`, `baixar_max:${removed.slug}`, `galeria_views:${removed.slug}:*`, `foto:${removed.slug}:*`]);
   // A foto durável da lista do Drive (nomes de arquivo e autores) vai junto.
   await apagaSnapshotsDoProjeto(env, removed.slug);
   await apagaApagadasDoProjeto(env, removed.slug);
@@ -2509,6 +2570,88 @@ export async function handleMetricsDiario(request, env, url) {
   }
   const gateTotal = Object.fromEntries(GATE_METODOS.map(m => [m, totais[`gate:${m}`] || 0]));
   return jsonOk({ hoje, dias, primeiroDia, projetos, capitulos, gate, gateTotal });
+}
+
+// ---------------------------------------------------------------------------
+// API: fotos mais baixadas por projeto (#265) — só o dono
+// ---------------------------------------------------------------------------
+// `?slug=<projeto>&dias=7|30|90|total` (padrão 30). Cada item leva a miniatura
+// lh3. A contagem mora numa linha por foto no Durable Object (counters.js,
+// `incrementFoto`); 90 dias é o detalhe que cada foto guarda, além disso só o
+// total.
+/** @param {string|null} v @returns {number} 0 = total */
+function periodoDeFotos(v) {
+  if (v === 'total') return 0;
+  const n = parseInt(v || '', 10);
+  return Number.isInteger(n) ? Math.min(90, Math.max(1, n)) : 30;
+}
+
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @param {URL} url
+ */
+export async function handleMetricsFotos(request, env, url) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  const slug = url.searchParams.get('slug') || '';
+  if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
+  const dias = periodoDeFotos(url.searchParams.get('dias'));
+  const top = await readTopFotos(env, slug, dias, 10);
+  return jsonOk({ slug, dias: dias || 'total', fotos: top.map(f => ({ id: f.id, n: f.n, thumb: urlLh3(f.id, 360) })) });
+}
+
+// ---------------------------------------------------------------------------
+// Página: relatório do projeto para o cliente (#439) — só o dono
+// ---------------------------------------------------------------------------
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} slug
+ * @param {URL} url
+ * @param {string} nonce
+ */
+async function handleRelatorioPage(request, env, slug, url, nonce) {
+  /** @type {boolean} */
+  let authed;
+  try {
+    authed = await verifySession(env, request);
+  } catch (e) {
+    noteKvFailure('leitura', e, 'relatório do projeto');
+    return adminHtml(PAINEL_INDISPONIVEL_HTML, 503, nonce);
+  }
+  // Sem sessão: o login do painel. O relatório nunca é público.
+  if (!authed) return redirect('/dashboard');
+
+  const events = await getEvents(env, true);
+  const event = events.find(e => e.slug === slug);
+  if (!event) return notFound();
+
+  const pedido = parseInt(url.searchParams.get('dias') || '', 10);
+  const n = Number.isInteger(pedido) ? Math.min(90, Math.max(1, pedido)) : 30;
+  const hoje = hojeEmSaoPaulo();
+  const dias = [];
+  for (let i = n - 1; i >= 0; i--) dias.push(diaMenos(hoje, i));
+  const indice = new Map(dias.map((d, i) => [d, i]));
+
+  const [{ serie }, top] = await Promise.all([readSerie(env, dias[0]), readTopFotos(env, slug, n, 10)]);
+  const acessosPorDia = new Array(n).fill(0);
+  const totais = { acessos: 0, aberturas: 0, baixadas: 0 };
+  for (const [k, v] of Object.entries(serie)) {
+    // `d:AAAA-MM-DD:<tipo>:<slug>` (counters.js); capítulo (`tipo:slug:cap`) não casa.
+    const i = indice.get(k.slice(2, 12));
+    if (i === undefined) continue;
+    const chave = k.slice(13);
+    if (chave === `views:${slug}`) { acessosPorDia[i] += v; totais.acessos += v; }
+    else if (chave === `galeria_views:${slug}`) totais.aberturas += v;
+    else if (chave === `baixar_redes:${slug}` || chave === `baixar_max:${slug}`) totais.baixadas += v;
+  }
+  const fotografos = [...new Set(parseCreditos(event.galeriaCreditos).values())];
+  return adminHtml(relatorioHTML({
+    projeto: { slug, title: String(event.title || ''), date: String(event.date || ''), thumbnailUrl: String(event.thumbnailUrl || '') },
+    dias, acessosPorDia, totais, top, fotografos, creditoDoProjeto: String(event.eventCredits || ''),
+    geradoEm: hoje, nonce,
+  }), 200, nonce);
 }
 
 // ---------------------------------------------------------------------------
@@ -3777,8 +3920,6 @@ async function medirSaude(env) {
     // fica "incerto": desconhecido não é ok, e também não é falha
   }
 
-  // A pré-cópia para o R2 (v4.9.0, src/precopia.js): só números somados.
-  const precopia = await andamentoDaPrecopia(env).catch(() => null);
   // O teto do R2 (src/r2-limite.js). Chegando a 90%, vira problema do
   // self-test (o alerta de sempre); cheio, as cópias param e o site segue
   // servindo do Google.
@@ -3789,7 +3930,7 @@ async function medirSaude(env) {
   }
 
   const ok = kv && events !== null;
-  return { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, precopia, r2 };
+  return { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, r2 };
 }
 
 /**
@@ -3801,7 +3942,7 @@ async function medirSaude(env) {
  * @param {'hit'|'miss'} cache
  */
 function healthzResposta(request, env, medicao, cache) {
-  const { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, precopia, r2 } = medicao;
+  const { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, r2 } = medicao;
   // Resto do payload vem de dados já carregados + bindings de env — zero
   // leitura extra de KV. `config` só expõe booleanos, nunca os valores.
   const res = jsonOk({
@@ -3814,7 +3955,6 @@ function healthzResposta(request, env, medicao, cache) {
     d1LatencyMs,
     cron,
     selftest,
-    precopia,
     r2,
     config: {
       resend: !!env.RESEND_API_KEY,
@@ -4256,17 +4396,27 @@ export async function handleRosto(request, env, acao, ctx) {
     if (acao !== 'sair') for (let i = 0; i < fichasIp; i++) await devolveToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
     for (let i = 0; i < fichasGlobal; i++) await devolveToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
   };
+  // Uma etapa extra da busca (a próxima selfie): as fichas dela, do IP e do teto
+  // global. Sem ficha, não há etapa: a busca devolve o que já achou, sem 429.
+  const etapaExtra = async () => {
+    const f = await takeToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
+    if (!f.ok) return false;
+    fichasIp++;
+    const g = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
+    if (!g.ok) { await devolveToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET); fichasIp--; return false; }
+    fichasGlobal++;
+    return true;
+  };
   if (acao === 'sair') {
     if (!await checkRateLimit(env, ip, 'rosto-sair', ROSTO_SAIR_POR_IP_DIA, 86400)) {
       return jsonErr('Muitos pedidos deste endereço hoje. Escreva para privacidade@lucafchala.com.', 429);
     }
   } else {
-    // Cada selfie da busca conta no balde do IP (e no global, abaixo).
-    for (let i = 0; i < imagens.length; i++) {
-      const ficha = await takeToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
-      if (!ficha.ok) { await devolveFichas(); return tooManyRequests(ficha.retryAfter); }
-      fichasIp++;
-    }
+    // Busca em etapas: só a 1ª selfie paga agora (uma ficha do IP); a próxima
+    // paga na hora de entrar (etapaExtra).
+    const ficha = await takeToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
+    if (!ficha.ok) { await devolveFichas(); return tooManyRequests(ficha.retryAfter); }
+    fichasIp++;
   }
   if (!(await verifyTurnstile(body.turnstileToken, env))) {
     return jsonErr('Verificação de segurança falhou. Recarregue e tente de novo.', 403);
@@ -4323,14 +4473,12 @@ export async function handleRosto(request, env, acao, ctx) {
       return res;
     }
     // Teto de custo do site inteiro (cada busca são de 1 a 6 chamadas pagas).
-    for (let i = 0; i < imagens.length; i++) {
-      const global = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
-      if (!global.ok) {
-        await devolveFichas();
-        return tooManyRequests(global.retryAfter);
-      }
-      fichasGlobal++;
+    const global = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
+    if (!global.ok) {
+      await devolveFichas();
+      return tooManyRequests(global.retryAfter);
     }
+    fichasGlobal++;
     if (acao === 'atualizar') {
       const ajuste = await ajusteDoAlbum(env, slug);
       const a = await atualizaPorFaces(cred, slug, body.faces, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora]);
@@ -4349,20 +4497,24 @@ export async function handleRosto(request, env, acao, ctx) {
     // No evento só para aprovados (v6.3.0), quem saiu da busca do ÁLBUM também
     // não aparece aqui: uma chamada a mais, à coleção do álbum.
     const pai = paiDoAlbum(slug);
-    if (pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true)) {
-      let paiTemSair = true;
-      try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
-      const sais = await Promise.all(imagens.map(im => saiuDaBusca(cred, pai, /** @type {string} */ (im), { temSair: paiTemSair })));
-      if (sais.every(s => s === 'sem-rosto')) return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
-      if (sais.includes('saiu')) {
-        const res = jsonOk({ ok: true, saiu: true, semIndice: false, resultados: [], faces: [] });
-        res.headers.set('Cache-Control', 'no-store');
-        return res;
-      }
-    }
+    const paiComBusca = !!pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true);
+    let paiTemSair = true;
+    if (paiComBusca) { try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; } }
     const ajuste = await ajusteDoAlbum(env, slug);
     const fora = [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora];
-    const r = uneBuscasDeRosto(await Promise.all(imagens.map(im => buscaPorRosto(cred, slug, /** @type {string} */ (im), fora, { temSair }))));
+    // Busca em etapas: a 1ª selfie; a próxima só se a união ainda achou pouco
+    // (precisaOutraEtapa). Quem saiu para na hora (a união já vale saiu).
+    /** @type {import('./rosto.js').ResultadoBusca[]} */
+    const achados = [];
+    for (let i = 0; i < imagens.length; i++) {
+      if (i > 0 && !(await etapaExtra())) break;
+      const im = /** @type {string} */ (imagens[i]);
+      // A saída do ÁLBUM pai vale também para o evento (só aprovados).
+      const sais = paiComBusca ? await saiuDaBusca(cred, pai, im, { temSair: paiTemSair }) : 'nao';
+      achados.push(sais === 'saiu' ? { tipo: 'saiu' } : sais === 'sem-rosto' ? { tipo: 'sem-rosto' } : await buscaPorRosto(cred, slug, im, fora, { temSair }));
+      if (!precisaOutraEtapa(uneBuscasDeRosto(achados), achados[0])) break;
+    }
+    const r = uneBuscasDeRosto(achados);
     if (r.tipo === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
     const res = jsonOk({ ok: true, saiu: r.tipo === 'saiu', semIndice: r.tipo === 'sem-indice', resultados: r.tipo === 'ok' ? await comChaveDaFoto(env, slug, comOAlbumDeHoje(r.resultados, ajuste)) : [], faces: r.tipo === 'ok' ? r.faces || [] : [] });
     res.headers.set('Cache-Control', 'no-store');
@@ -6502,6 +6654,9 @@ export async function handleAjuda(request, env, slug, tema, nonce) {
  * @param {string} [capSlug] capítulo (galeria por capítulos); vazio = a galeria do projeto, ou o ÍNDICE nos projetos com capítulos
  */
 export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, capSlug = '') {
+  // Lançamento marcado (v6.8): antes da hora, a tela de espera (qualquer projeto).
+  const aguardando = await telaDeEspera(request, env, (await getEvents(env)).find(e => e.slug === slug), nonce);
+  if (aguardando) return aguardando;
   if (!await podeVerGaleria(request, env, slug)) {
     // Evento só para aprovados (v6.3.0): no lugar do 404, a tela do cadeado —
     // o pedido de acesso, sem nada do evento além do título.
@@ -6961,7 +7116,6 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   let up;
   if (doR2) {
     up = new Response(doR2.body, { headers: { 'Content-Type': doR2.tipo, ...(doR2.size ? { 'Content-Length': String(doR2.size) } : {}) } });
-    if (ctx) ctx.waitUntil(renovaOriginal(env, alvoFoto[0], doR2.uploaded));
   } else try {
     up = await buscaArquivo();
   } catch {
@@ -7018,7 +7172,9 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   // mesmo arquivo depois que o iPhone recusou "Salvar no Fotos" — a primeira
   // já contou). A marca só desliga a contagem: o arquivo servido, o limite por
   // IP e todas as checagens são os mesmos. Só o valor exato "0" vale.
-  if (!dono && url.searchParams.get('c') !== '0') bumpCounter(env, ctx || null, `${variante === 'max' ? 'baixar_max' : 'baixar_redes'}:${slug}`);
+  // Por foto (#265): na MESMA chamada ao objeto e no mesmo `put` — uma linha
+  // por foto, não uma por visita, e nenhuma subrequisição a mais.
+  if (!dono && url.searchParams.get('c') !== '0') bumpCounter(env, ctx || null, `${variante === 'max' ? 'baixar_max' : 'baixar_redes'}:${slug}`, 1, { slug, id: foto[0] });
   // Primeiro download deste arquivo com o R2 ligado: a cópia vai para lá.
   if (!doR2 && env.FOTOS_R2 && ctx) ctx.waitUntil(copiaOriginalParaR2(env, alvoFoto[0], alvo, headers, Number(tamanho) || 0, tipo));
   // A foto entra no rolo do celular no dia do download (as datas mudam; a
@@ -7093,7 +7249,7 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
     if (limitado) return null;
     limitado = true;
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    const limite = await takeToken(env, ip, 'galeria-video', GALERIA_VIDEO_BUCKET);
+    const limite = await takeToken(env, ip, 'galeria-video', GALERIA_BAIXAR_BUCKET);
     return limite.ok ? null : tooManyRequests(limite.retryAfter);
   };
 
@@ -7140,7 +7296,6 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
   const doR2 = await videoDoR2(env, video[0], intervalo);
   if (doR2 === 'fora') return foraDoArquivo(Number(video[4]) || 0);
   if (doR2) {
-    if (ctx && (!doR2.fatia || doR2.fatia.inicio === 0)) ctx.waitUntil(renovaOriginal(env, video[0], doR2.uploaded));
     return marca(respostaDeVideo(doR2.body, doR2.tipo, doR2.total, doR2.fatia), 'r2', tChecagem);
   }
 

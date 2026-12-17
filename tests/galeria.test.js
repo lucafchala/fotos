@@ -16,7 +16,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { contentDisposition } from '../src/index.js';
 import { pastaDoDrive, listaPasta, limpaCacheDrive, DriveError, achaFoto, casaRedes, chaveDeNome } from '../src/drive.js';
-import { saveEvents, validateSlug } from '../src/utils.js';
+import { saveEvents, validateSlug, readTopFotos } from '../src/utils.js';
 import { VENDOR } from '../src/content/vendor.js';
 import { dashboardHTML } from '../src/ui/dashboard.js';
 import { GALERIA_MAX_PASTAS, GALERIA_MAX_CHAMADAS, GALERIA_MAX_CHAMADAS_IG } from '../src/config.js';
@@ -473,6 +473,17 @@ describe('download exato — o site não altera o arquivo (só a data da foto JP
     const dez = await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max');
     expect(dez.headers.get('Content-Disposition')).toContain('filename="010.jpg"');
     expect(decodeURIComponent(dez.headers.get('X-Nome-Arquivo'))).toBe('010.jpg');
+  });
+
+  it('cada download conta a foto (#265); a sonda "pronto?" (c=0) não conta', async () => {
+    const v = { logado: false }; // o dono testando não conta
+    await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max');
+    await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max', v);
+    await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max', v);
+    await get('/galeria/formatura/baixar/FOTO_UM_000001?v=max', v);
+    await get('/galeria/formatura/baixar/FOTO_UM_000001?v=max&c=0', v);
+    await new Promise(r => setTimeout(r, 20)); // o contador grava fora do caminho da resposta
+    expect(await readTopFotos(env, 'formatura', 0)).toEqual([{ id: 'FOTO_DEZ_00010', n: 2 }, { id: 'FOTO_UM_000001', n: 1 }]);
   });
 
   it('o nome com acento e espaço sai inteiro no filename* (UTF-8), e o original sem extensão fica sem extensão', async () => {

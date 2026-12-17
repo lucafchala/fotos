@@ -706,6 +706,15 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .overlay.open{display:flex}
     .sheet{background:var(--bg);width:100%;max-width:680px;height:92vh;max-height:92vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}
     @media(min-width:600px){.sheet{border-radius:16px;height:88vh;max-height:88vh}}
+    /* Celular: a edição é uma tela cheia (não uma folha flutuante); cabeçalho e
+       abas ficam no topo, Salvar fica embaixo, ambos respeitando a área segura. */
+    @media(max-width:599px){
+      .sheet{height:100vh;height:100dvh;max-height:none;border-radius:0}
+      .sheet-head{padding-top:calc(.75rem + env(safe-area-inset-top));padding-left:calc(1rem + env(safe-area-inset-left));padding-right:calc(1rem + env(safe-area-inset-right))}
+      .sheet-body{padding:1rem;overflow-x:hidden;overscroll-behavior:contain}
+      .sheet-foot{padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom))}
+      .sheet-foot button{min-height:48px}
+    }
     .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:1.25rem 1.25rem 1rem;border-bottom:1px solid var(--border);flex-shrink:0}
     .sheet-head h2{font-size:.95rem;font-weight:600}
     .sheet-body{flex:1;overflow-y:auto;padding:1.25rem;-webkit-overflow-scrolling:touch}
@@ -1352,6 +1361,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <button type="button" class="btn-sm" id="fa-qr" data-onclick="formQr">${ICONES.qr}<span>QR code…</span></button>
         <button type="button" class="btn-sm" id="fa-pastas" data-onclick="formPastas" hidden>${ICONES.pasta}<span>Pastas e links…</span></button>
         <a class="btn-sm" id="fa-pedidos" href="#" target="_blank" rel="noopener" hidden>${ICONES.pedidos}<span>Pedidos de acesso</span></a>
+        <a class="btn-sm" id="fa-relatorio" href="#" target="_blank" rel="noopener">${ICONES.metricas}<span>Relatório</span></a>
       </div>
       <div class="bf-abas" role="tablist" aria-label="Seções do projeto" id="bf-abas">
         <button type="button" class="ftab" role="tab" id="ftab-basico" aria-controls="bf-basico" aria-selected="true" tabindex="0" data-onclick="irParaBloco" data-alvo="bf-basico">Básico</button>
@@ -1602,6 +1612,24 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
               <div class="field-hint" style="margin-top:.5rem">Quando ativo: o card na galeria e a página do projeto ficam visíveis, mas as fotos de capa são escondidas e o botão do Drive vira "As fotos virão em breve".</div>
             </div>
           </section>
+          <section class="bf-sec" id="acesso-lancamento" aria-labelledby="acesso-lancamento-t">
+            <h3 class="bf-sec-tit" id="acesso-lancamento-t">Lançamento</h3>
+            <div class="field">
+              <label for="f-lancar-em">Lançamento marcado <span class="dica-rotulo">(opcional)</span></label>
+              <input type="datetime-local" id="f-lancar-em" aria-describedby="dica-lancar">
+              <div class="field-hint" id="dica-lancar" style="margin-top:.5rem">No dia e hora marcados (no horário deste aparelho), o projeto sai do <strong>Em breve</strong>, fica <strong>visível</strong> e <strong>destacado</strong>, sozinho, em todo o site ao mesmo tempo. Vazio: você lança à mão, pelo menu ⋯ → <strong>Lançar agora…</strong>. A busca pelo rosto e o destaque máximo seguem como estiverem marcados acima.</div>
+            </div>
+            <div class="field">
+              <div class="toggle-row">
+                <label class="toggle-label" for="f-lancar-contagem">Mostrar contagem regressiva</label>
+                <label class="toggle">
+                  <input type="checkbox" id="f-lancar-contagem" aria-describedby="dica-lancar-contagem">
+                  <span class="toggle-track"></span>
+                </label>
+              </div>
+              <div class="field-hint" id="dica-lancar-contagem" style="margin-top:.5rem">Na página "em breve" do domínio do álbum (entrenos2026.com): "Chega em 20 de novembro, às 20h", com dias, horas, minutos e segundos. <strong>Revela a data</strong> a quem abrir o endereço. Desligado, a página não diz quando.</div>
+            </div>
+          </section>
         </div>
         <div class="bloco-form" role="tabpanel" id="bf-pagina" aria-labelledby="ftab-pagina" hidden>
           <p class="bf-resumo" data-resumo="bf-pagina"></p>
@@ -1663,16 +1691,26 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
             <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
             <div class="field-hint" id="f-saidas" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
+            <div class="field-hint" style="margin-top:.5rem">Custo na AWS: indexar cada foto, uma vez (cerca de US$ 3 num álbum de 3.000 fotos; US$ 0,001 por foto). Cada busca: US$ 0,001 a 0,004, de 1 a 4 chamadas. A selfie em vídeo faz <strong>3 consultas</strong> por busca. Guardar o índice: cerca de US$ 0,10 por mês.</div>
           </div>
           <div class="field">
+            <div class="field-hint" style="margin-bottom:.625rem"><strong>Busca nas fotos</strong>: escolha o que o indexador lê em cada foto. Nada marcado, o campo <em>Procurar nas fotos</em> não aparece no álbum. Só em <strong>álbum público</strong>, e antes do lançamento só você vê. A <strong>moderação</strong> roda sempre que o indexador passa: foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.</div>
             <div class="toggle-row">
-              <label class="toggle-label" for="f-busca-texto">Busca nas fotos (texto e coisas)</label>
+              <label class="toggle-label" for="f-busca-leitura-texto">Palavras e números</label>
               <label class="toggle">
-                <input type="checkbox" id="f-busca-texto" aria-describedby="dica-busca-texto">
+                <input type="checkbox" id="f-busca-leitura-texto" aria-describedby="dica-busca-leitura-texto">
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-busca-texto" style="margin-top:.5rem">O álbum ganha o campo <em>Procurar nas fotos</em>: número da camisa, palavra de uma faixa ou uma coisa (palco, bolo, bola). O indexador da Amazon lê cada foto uma vez (texto, coisas e moderação); a busca em si não custa nada por visita. Só em <strong>álbum público</strong>, e antes do lançamento só você vê. A <strong>moderação</strong> roda sempre que o indexador passa: foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.</div>
+            <div class="field-hint" id="dica-busca-leitura-texto" style="margin-top:.5rem">Acha número de camisa e palavra de faixa (Amazon DetectText). Custo: US$ 0,001 por foto, cerca de US$ 3 uma vez num álbum de 3.000 fotos.</div>
+            <div class="toggle-row" style="margin-top:.75rem">
+              <label class="toggle-label" for="f-busca-leitura-coisas">Objetos e cenas</label>
+              <label class="toggle">
+                <input type="checkbox" id="f-busca-leitura-coisas" aria-describedby="dica-busca-leitura-coisas">
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+            <div class="field-hint" id="dica-busca-leitura-coisas" style="margin-top:.5rem">Acha coisas e cenas: palco, bolo, bola (Amazon DetectLabels). Custo: US$ 0,001 por foto, cerca de US$ 3 uma vez. É a leitura que roda em produção hoje.</div>
           </div>
         </div>
         <div class="bloco-form" role="tabpanel" id="bf-album" aria-labelledby="ftab-album" hidden>
@@ -1704,21 +1742,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <input type="text" id="f-pix-chave" maxlength="77" autocomplete="off" placeholder="chave aleatória, e-mail, +55… ou CNPJ" aria-describedby="dica-pix">
             <input type="text" id="f-pix-nome" maxlength="40" placeholder="Nome do recebedor" aria-label="Nome do recebedor do Pix" style="margin-top:.5rem">
             <input type="text" id="f-pix-cidade" maxlength="30" placeholder="Cidade do recebedor" aria-label="Cidade do recebedor do Pix" style="margin-top:.5rem">
-          </div>
-          <div class="field">
-            <label for="f-lancar-em">Lançamento marcado <span class="dica-rotulo">(opcional)</span></label>
-            <input type="datetime-local" id="f-lancar-em" aria-describedby="dica-lancar">
-            <div class="field-hint" id="dica-lancar" style="margin-top:.5rem">No dia e hora marcados (no horário deste aparelho), o projeto sai do <strong>Em breve</strong>, fica <strong>visível</strong> e <strong>destacado</strong>, sozinho, em todo o site ao mesmo tempo. Vazio: você lança à mão, pelo menu ⋯ → <strong>Lançar agora…</strong>. A busca pelo rosto e o destaque máximo seguem como estiverem marcados acima.</div>
-          </div>
-          <div class="field">
-            <div class="toggle-row">
-              <label class="toggle-label" for="f-lancar-contagem">Mostrar contagem regressiva</label>
-              <label class="toggle">
-                <input type="checkbox" id="f-lancar-contagem" aria-describedby="dica-lancar-contagem">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div class="field-hint" id="dica-lancar-contagem" style="margin-top:.5rem">Na página "em breve" do domínio do álbum (entrenos2026.com): "Chega em 20 de novembro, às 20h", com dias, horas, minutos e segundos. <strong>Revela a data</strong> a quem abrir o endereço. Desligado, a página não diz quando.</div>
           </div>
           <div class="field">
             <label for="f-previa-senha">Senha da prévia <span class="dica-rotulo">(opcional, o "easter egg")</span></label>
@@ -1776,6 +1799,19 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     let massMode = false;
     let selectedIds = new Set();
     let editingId = null;
+    // Projeto do álbum Entre Nós (tem Texto de abertura) é o único que mostra
+    // a aba Entre Nós; criar e editar os outros a esconde. Calculado ao abrir.
+    let formAlbum = false;
+    const ALBUM_CAMPOS = ['galeriaAbertura', 'galeriaEstilo', 'galeriaRecado', 'pixChave', 'pixNome', 'pixCidade', 'previaSenhaNova', 'previaRemover', 'editoraSenhaNova', 'editoraRemover'];
+    // Projeto antigo sem buscaLeituras e com busca nas fotos ligada: produção
+    // roda só "coisas" (ROSTO_LEITURAS=coisas), então marca só essa.
+    function leiturasDe(e) {
+      if (Array.isArray(e?.buscaLeituras)) return e.buscaLeituras.filter(l => l === 'texto' || l === 'coisas');
+      return e?.buscaTexto === true ? ['coisas'] : [];
+    }
+    function mostraSoAlbum() {
+      document.getElementById('ftab-album').hidden = !formAlbum;
+    }
     let metricsLoaded = false;
     let metricsData = [];
     let metricsSort = { key: 'views', dir: 'desc' };
@@ -2414,6 +2450,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     function openForm(id, prefill) {
       editingId = id || null;
       const e = id ? events.find(ev => ev.id === id) : (prefill || null);
+      formAlbum = !!(id && e && String(e.galeriaAbertura || '').trim());
       document.getElementById('form-title').textContent = id ? 'Editar evento' : 'Adicionar evento';
       const slugEl = document.getElementById('f-slug');
       slugEl.value = e ? e.slug : '';
@@ -2435,7 +2472,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-nomes-amigaveis').checked = !!(e && e.nomesAmigaveis);
       document.getElementById('f-galeria-capitulos').checked = !!(e && e.galeriaCapitulos);
       document.getElementById('f-busca-rosto').checked = !!(e && e.buscaRosto);
-      document.getElementById('f-busca-texto').checked = !!(e && e.buscaTexto);
+      document.getElementById('f-busca-leitura-texto').checked = leiturasDe(e).includes('texto');
+      document.getElementById('f-busca-leitura-coisas').checked = leiturasDe(e).includes('coisas');
       document.getElementById('f-destaque-maximo').checked = !!(e && e.destaqueMaximo);
       document.getElementById('f-galeria-auto').checked = !e || e.galeriaAtualizacaoAuto !== false;
       document.getElementById('f-galeria-periodo').value = String(e && e.galeriaPeriodo || 600);
@@ -2475,6 +2513,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       document.getElementById('f-aparelhos').value = String(e && e.aparelhosPorPessoa ? e.aparelhosPorPessoa : 2);
       document.getElementById('f-cartao-album').checked = !(e && e.cartaoNoAlbum === false);
       mostraAprovacao();
+      mostraSoAlbum();
       document.getElementById('f-category').value = e?.category || '';
       document.getElementById('f-notes').value = e?.internalNotes || '';
       const alertActive = e?.photosAlert?.active === true;
@@ -2520,7 +2559,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         // perguntava nada, e o rascunho de sessão expirada voltava sem ela.
         slug: val('f-slug'),
         title: val('f-title'), long: val('f-long'), drive: val('f-drive'),
-        driveIg: val('f-drive-ig'), creditos: val('f-creditos'), ordem: val('f-ordem'), tagsTopo: val('f-tags-topo'), abertura: val('f-abertura'), estilo: val('f-estilo'), recado: val('f-recado'), pixChave: val('f-pix-chave'), pixNome: val('f-pix-nome'), pixCidade: val('f-pix-cidade'), nomesAmigaveis: chk('f-nomes-amigaveis'), galeriaCapitulos: chk('f-galeria-capitulos'), buscaRosto: chk('f-busca-rosto'), buscaTexto: chk('f-busca-texto'), destaqueMaximo: chk('f-destaque-maximo'), galeriaAuto: chk('f-galeria-auto'), galeriaPeriodo: val('f-galeria-periodo'), driveVideos: val('f-drive-videos'), youtube: val('f-youtube'), youtubeMais: val('f-youtube-mais'), date: val('f-date'), credits: val('f-credits'), purl: val('f-purl'),
+        driveIg: val('f-drive-ig'), creditos: val('f-creditos'), ordem: val('f-ordem'), tagsTopo: val('f-tags-topo'), abertura: val('f-abertura'), estilo: val('f-estilo'), recado: val('f-recado'), pixChave: val('f-pix-chave'), pixNome: val('f-pix-nome'), pixCidade: val('f-pix-cidade'), nomesAmigaveis: chk('f-nomes-amigaveis'), galeriaCapitulos: chk('f-galeria-capitulos'), buscaRosto: chk('f-busca-rosto'), buscaLeituras: [chk('f-busca-leitura-texto') && 'texto', chk('f-busca-leitura-coisas') && 'coisas'].filter(Boolean), destaqueMaximo: chk('f-destaque-maximo'), galeriaAuto: chk('f-galeria-auto'), galeriaPeriodo: val('f-galeria-periodo'), driveVideos: val('f-drive-videos'), youtube: val('f-youtube'), youtubeMais: val('f-youtube-mais'), date: val('f-date'), credits: val('f-credits'), purl: val('f-purl'),
         promised: val('f-promised'),
         visible: chk('f-visible'), comingSoon: chk('f-comingsoon'), lancarEm: val('f-lancar-em'), lancarContagem: chk('f-lancar-contagem'), status: val('f-status'),
         accessType: val('f-access'), category: val('f-category'), notes: val('f-notes'),
@@ -2576,7 +2615,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
       if (!d.editingId) set('f-slug', f.slug); // na edição o slug é só leitura
       set('f-title', f.title); set('f-long', f.long); set('f-drive', f.drive);
-      set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ordem', f.ordem); set('f-tags-topo', f.tagsTopo); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-texto', f.buscaTexto); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
+      set('f-drive-ig', f.driveIg); set('f-creditos', f.creditos); set('f-ordem', f.ordem); set('f-tags-topo', f.tagsTopo); set('f-abertura', f.abertura); if (f.estilo) set('f-estilo', f.estilo); set('f-recado', f.recado); set('f-pix-chave', f.pixChave); set('f-pix-nome', f.pixNome); set('f-pix-cidade', f.pixCidade); setChk('f-nomes-amigaveis', f.nomesAmigaveis); setChk('f-galeria-capitulos', f.galeriaCapitulos); setChk('f-busca-rosto', f.buscaRosto); setChk('f-busca-leitura-texto', leiturasDe(f).includes('texto')); setChk('f-busca-leitura-coisas', leiturasDe(f).includes('coisas')); setChk('f-destaque-maximo', f.destaqueMaximo); setChk('f-galeria-auto', f.galeriaAuto); set('f-galeria-periodo', f.galeriaPeriodo); set('f-drive-videos', f.driveVideos); set('f-youtube', f.youtube); set('f-youtube-mais', f.youtubeMais); set('f-date', f.date); set('f-credits', f.credits);
       set('f-purl', f.purl); set('f-promised', f.promised); set('f-status', f.status); set('f-access', f.accessType);
       set('f-category', f.category); set('f-notes', f.notes); set('f-alert-expires', f.alertExpires);
       if (f.albumPai) set('f-album-pai', f.albumPai); if (f.aparelhos) set('f-aparelhos', f.aparelhos); if (typeof f.cartaoNoAlbum === 'boolean') setChk('f-cartao-album', f.cartaoNoAlbum);
@@ -2669,7 +2708,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         const sel = t.getAttribute('aria-controls') === b.id;
         t.setAttribute('aria-selected', String(sel));
         t.setAttribute('tabindex', sel ? '0' : '-1');
-        if (sel && !semFoco) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        // A aba ativa sempre à vista na faixa rolável (no celular a faixa é
+        // mais larga que a tela), sem rolar a página: só o scrollLeft da faixa.
+        if (sel) { const a = /** @type {HTMLElement} */ (t); const f = a.parentElement; if (f) f.scrollLeft = Math.max(0, a.offsetLeft - (f.clientWidth - a.offsetWidth) / 2); }
       });
       document.querySelectorAll('.sheet-body > .bloco-form').forEach(p => { p.toggleAttribute('hidden', p !== b); });
       const corpo = document.querySelector('.sheet-body');
@@ -2681,7 +2722,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     }
     // Teclado nas abas: setas, Home e End andam entre elas (padrão WAI-ARIA).
     document.getElementById('bf-abas').addEventListener('keydown', function(ev) {
-      const abas = Array.from(document.querySelectorAll('#bf-abas .ftab'));
+      const abas = Array.from(document.querySelectorAll('#bf-abas .ftab:not([hidden])'));
       const i = abas.indexOf(document.activeElement);
       if (i < 0) return;
       let j = -1;
@@ -2707,6 +2748,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       const ped = document.getElementById('fa-pedidos');
       ped.hidden = e.accessType !== 'aprovacao';
       ped.href = '/acesso/' + encodeURIComponent(e.slug);
+      // Relatório para o cliente (#439): página para imprimir ou salvar em PDF.
+      document.getElementById('fa-relatorio').href = '/dashboard/relatorio/' + encodeURIComponent(e.slug) + '?dias=30';
     }
     function formQr(btn) { if (editingId) abreQr(editingId, btn); }
     function formPastas(btn) { if (editingId) abrePastas(editingId, btn); }
@@ -2732,12 +2775,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         'bf-basico': val('f-slug') ? '/' + val('f-slug') : '',
         'bf-fotos': (val('f-drive') ? 'pasta ligada' : 'falta a pasta do Drive') + ' · ' + capas + (capas === 1 ? ' capa' : ' capas'),
         'bf-video': nVideos ? nVideos + (nVideos === 1 ? ' vídeo' : ' vídeos') : 'nenhum',
-        'bf-acesso': acesso + (chk('f-visible') ? '' : ' · oculto') + (chk('f-comingsoon') ? ' · em breve' : ''),
+        'bf-acesso': acesso + (chk('f-visible') ? '' : ' · oculto') + (chk('f-comingsoon') ? ' · em breve' : '') + (val('f-lancar-em') ? ' · lançamento marcado' : ''),
         'bf-producao': (STATUS_LABELS[val('f-status')] || '') + (ddmm(val('f-promised')) ? ' · prazo ' + ddmm(val('f-promised')) : ''),
         'bf-pagina': chk('f-alert-active') ? 'aviso de novidade ligado' : '',
         // Álbum (v3.8.1): o que está ligado, num relance.
-        'bf-pagos': [chk('f-busca-rosto') ? 'busca pelo rosto' : '', chk('f-busca-texto') ? 'busca nas fotos' : ''].filter(Boolean).join(' · ') || 'desligados',
-        'bf-album': [val('f-abertura') ? 'apresentação' : '', val('f-lancar-em') ? 'lançamento marcado' : ''].filter(Boolean).join(' · ') || 'desligado',
+        'bf-pagos': [chk('f-busca-rosto') ? 'busca pelo rosto' : '', [chk('f-busca-leitura-texto') ? 'palavras e números' : '', chk('f-busca-leitura-coisas') ? 'objetos e cenas' : ''].filter(Boolean).join(' + ')].filter(Boolean).join(' · ') || 'desligados',
+        'bf-album': val('f-abertura') ? 'apresentação' : 'desligado',
       };
       document.querySelectorAll('[data-resumo]').forEach(el => { el.textContent = resumos[el.dataset.resumo] || ''; });
     }
@@ -2923,7 +2966,11 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         nomesAmigaveis: document.getElementById('f-nomes-amigaveis').checked,
         galeriaCapitulos: document.getElementById('f-galeria-capitulos').checked,
         buscaRosto: document.getElementById('f-busca-rosto').checked,
-        buscaTexto: document.getElementById('f-busca-texto').checked,
+        buscaLeituras: [
+          document.getElementById('f-busca-leitura-texto').checked && 'texto',
+          document.getElementById('f-busca-leitura-coisas').checked && 'coisas',
+        ].filter(Boolean),
+        buscaTexto: document.getElementById('f-busca-leitura-texto').checked || document.getElementById('f-busca-leitura-coisas').checked,
         destaqueMaximo: document.getElementById('f-destaque-maximo').checked,
         galeriaAtualizacaoAuto: document.getElementById('f-galeria-auto').checked,
         galeriaPeriodo: Number(document.getElementById('f-galeria-periodo').value) || 600,
@@ -2962,6 +3009,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           };
         })(),
       };
+
+      // Campos do álbum só seguem quando o formulário os mostrou. Escondido
+      // não é apagado: omitido, o servidor mantém o valor salvo.
+      if (!formAlbum) for (const k of ALBUM_CAMPOS) delete (/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (body)))[k];
 
       const btn = document.getElementById('submit-btn');
       btn.disabled = true;

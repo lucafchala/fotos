@@ -24,7 +24,6 @@ import { albumHTML, cartaoFechadoHTML, posicaoDoFechado } from '../src/ui/album.
 import { capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
 import { assinadorDeFotos, urlFoto } from '../src/foto-rota.js';
 import { limpaCacheDrive } from '../src/drive.js';
-import { precisaAquecer } from '../src/aquece.js';
 import { ACESSO_PEDIDOS_IP_HORA } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
@@ -144,10 +143,9 @@ async function entra(extra = {}) {
 const vePagina = async (/** @type {string} */ cookie) => podeVerGaleria(new Request(`${DOMINIO}/${FESTA.slug}`, { headers: { Cookie: cookie } }), env, FESTA.slug);
 
 describe('a regra: a festa nunca é pública', () => {
-  it('fechada ao público, fora das listas, sem o ciclo de aquecimento', () => {
+  it('fechada ao público e fora das listas', () => {
     expect(albumAbertoAoPublico(/** @type {any} */ (FESTA))).toBe(false);
     expect(albumListado(/** @type {any} */ (FESTA))).toBe(false);
-    expect(precisaAquecer(/** @type {any} */ (FESTA))).toBeNull();
   });
 
   it('o endereço é o do álbum: entrenos2026.com/<slug>', async () => {

@@ -19,6 +19,7 @@ import { galeriaHTML } from '../../src/ui/galeria.js';
 import { galeriaIndiceHTML } from '../../src/ui/galeria-indice.js';
 import { enviarHTML } from '../../src/ui/enviar.js';
 import { paginaDoCadeadoHTML, paginaDosPedidosHTML } from '../../src/ui/acesso.js';
+import { esperaHTML } from '../../src/ui/aguarde.js';
 import { comFaixa, SIMULACOES } from '../../src/previa.js';
 
 export const EVENTO = {
@@ -57,6 +58,8 @@ export function paginas() {
       erro: null,
       nonce: 'NONCE',
     }),
+    // A tela de espera do lançamento marcado (v6.8): relógio, agenda e copiar link.
+    espera: esperaHTML({ ...EVENTO, comingSoon: true, lancarContagem: true }, { nonce: 'NONCE', ate: '2099-11-20T23:00:00.000Z', agora: Date.parse('2099-11-07T15:00:00.000Z'), linkICS: '/api/lancamento/evento.ics' }),
     // Envio pelo site: o script grande da página (fila, partes, Turnstile).
     enviar: enviarHTML({
       event: { ...EVENTO, galeriaCapitulos: true },

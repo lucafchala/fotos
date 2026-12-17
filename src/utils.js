@@ -41,7 +41,6 @@ import { FONTS } from './content/fonts.js';
  *   INDEXNOW?: string,
  *   PREVIA_EMAIL?: string,
  *   FOTOS_R2?: R2Bucket,
- *   R2_PRECOPIA_SLUGS?: string,
  *   R2_LIMITE_GB?: string,
  * }} Env
  */
@@ -1038,11 +1037,12 @@ const COUNTER_OBJ = 'contadores';
  * `DurableObjectNamespace<Counter>` estoura a profundidade do tsc. Um `any`
  * aqui esconderia justamente os nomes que quebrariam num rename.
  * @typedef {{
- *   increment: (key: string, by?: number) => Promise<number>,
+ *   increment: (key: string, by?: number, foto?: { slug: string, id: string }) => Promise<number>,
  *   value: (key: string) => Promise<number>,
  *   snapshot: (keys: string[]) => Promise<{ counts: Record<string, number>, missing: string[] }>,
  *   seed: (map: Record<string, unknown>) => Promise<void>,
  *   remove: (keys: string[]) => Promise<void>,
+ *   topFotos: (slug: string, desde: string|null, n?: number) => Promise<{ id: string, n: number }[]>,
  *   serie: (desde: string, totais?: string[]) => Promise<{ serie: Record<string, number>, primeiroDia: string, totais: Record<string, number> }>,
  * }} CounterRPC
  */
@@ -1063,17 +1063,36 @@ export function counterStub(env) {
  * @param {{ waitUntil?: (p: Promise<any>) => void }|null} ctx
  * @param {string} key
  * @param {number} [by]
+ * @param {{ slug: string, id: string }} [foto] download de foto: conta nela na MESMA chamada (#265)
  */
-export function bumpCounter(env, ctx, key, by = 1) {
+export function bumpCounter(env, ctx, key, by = 1, foto) {
   const work = (async () => {
     try {
-      await counterStub(env).increment(key, by);
+      await counterStub(env).increment(key, by, foto);
     } catch (e) {
       noteDegraded('contador não gravado', `${key} (+${by}) — ${umaLinha(errMessage(e)).slice(0, 120)}`, e);
     }
   })();
   if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(work);
   return work;
+}
+
+// As mais baixadas do projeto. `dias` ausente/0 = total. Nunca lança.
+/**
+ * @param {Env} env
+ * @param {string} slug
+ * @param {number} dias
+ * @param {number} [n]
+ * @returns {Promise<{ id: string, n: number }[]>}
+ */
+export async function readTopFotos(env, slug, dias, n = 10) {
+  try {
+    const desde = dias > 0 ? diaMenos(hojeEmSaoPaulo(), dias - 1) : null;
+    return await counterStub(env).topFotos(slug, desde, n);
+  } catch (e) {
+    noteDegraded('mais baixadas não lidas', `${slug} — ${umaLinha(errMessage(e)).slice(0, 120)}`, e);
+    return [];
+  }
 }
 
 /**
