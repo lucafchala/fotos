@@ -39,7 +39,7 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
     :root{
       --bg-page:#0a0a0a; --text:#f0ebe5; --text-2:#b0a89e; --text-muted:#999; --text-dim:#8c8c8c; --text-dim-2:#888888;
       --border-dim:#1c1c1c; --border-hair:#141414; --footer-link:#888; --accent:#c0a060;
-      --bg-input:#0d0d0d; --text-ph:#808080; --cta-bg:#c0a060; --cta-text:#0a0a0a;
+      --bg-input:#0d0d0d; --text-ph:#808080; --cta-bg:#c0a060; --cta-text:#0a0a0a; --cta-off-bg:#2a2825; --cta-off-text:#b0a89e;
       --ok-bg:#0a120a; --ok-border:#1a2e1a; --ok-text:#4a8a4a; --ok-border-hover:#2a4a2a; --ok-text-hover:#6aaa6a; --ok-bg-hover:#0a120a;
       --err-bg:#1a0a0a; --err-border:#2e1a1a; --err-text:#aa5555;
       --warn-bg:#1d1606; --warn-border:#4a3a12; --warn-text:#d8b25a; --warn-text-strong:#f0d080;
@@ -50,7 +50,7 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
       :root{
         --bg-page:#f0ece8; --text:#1a1715; --text-2:#4a4744; --text-muted:#6b6460; --text-dim:#66605b; --text-dim-2:#6b6560;
         --border-dim:#ddd9d4; --border-hair:#e5e1db; --footer-link:#6b6460; --accent:#8a6428;
-        --bg-input:#fff; --text-ph:#6b6560; --cta-bg:#8a6428; --cta-text:#faf7f3;
+        --bg-input:#fff; --text-ph:#6b6560; --cta-bg:#8a6428; --cta-text:#faf7f3; --cta-off-bg:#d6cfc6; --cta-off-text:#4a4744;
         --ok-bg:#eaf6ea; --ok-border:#b8dab8; --ok-text:#276b2c; --ok-border-hover:#8fc491; --ok-text-hover:#1b5e20; --ok-bg-hover:#eaf6ea;
         --err-bg:#fdecec; --err-border:#f2c6c6; --err-text:#b3261e;
         --warn-bg:#fdf3dc; --warn-border:#e8d1a0; --warn-text:#7a5a17; --warn-text-strong:#5c4310;
@@ -88,8 +88,11 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
     .submit-btn{background:var(--cta-bg);color:var(--cta-text);border:none;border-radius:8px;padding:.8rem 1.5rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:opacity .18s;align-self:flex-start;min-height:44px}
     .submit-btn:hover:not(:disabled){opacity:.88}
     /* O botão nasce desabilitado até o Turnstile passar. Com fundo e cor próprios,
-       o navegador não o acinzenta sozinho: parecia ativo e não fazia nada. */
-    .submit-btn:disabled{opacity:.45;cursor:not-allowed}
+       o navegador não o acinzenta sozinho: parecia ativo e não fazia nada.
+       #383: o estado desabilitado usa cores sólidas próprias (--cta-off-*), que
+       passam 4,5:1 por si. Antes era opacity:.45 sobre o botão dourado, e o texto
+       misturado com o fundo caía abaixo de 4,5:1 (o axe media isso). */
+    .submit-btn:disabled{background:var(--cta-off-bg);color:var(--cta-off-text);cursor:not-allowed}
     .success{background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-text);padding:1rem 1.25rem;border-radius:8px;font-size:.875rem;line-height:1.6}
     .error-msg{background:var(--err-bg);border:1px solid var(--err-border);color:var(--err-text);padding:.75rem 1rem;border-radius:8px;font-size:.82rem}
     .adblock-warn{background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text);padding:.75rem 1rem;border-radius:8px;font-size:.8rem;line-height:1.55}
