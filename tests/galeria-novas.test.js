@@ -10,6 +10,7 @@
 //     mentira): primeira visita não marca nada; a visita seguinte marca só o
 //     que chegou depois; recarregar dentro de 30 min mantém as marcas.
 
+import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta, criadaEmMin, registraResumo, lerResumo } from '../src/drive.js';
@@ -71,7 +72,7 @@ const get = async path => {
   await Promise.all(pend.splice(0));
   return res;
 };
-const dadosDaPagina = html => JSON.parse(html.match(/<script type="application\/json" id="g-dados"[^>]*>([\s\S]*?)<\/script>/)[1]);
+const dadosDaPagina = html => JSON.parse(entreTagsOuErro(html, '<script type="application/json" id="g-dados"', '</script'));
 
 describe('criadaEmMin', () => {
   it('converte createdTime em minutos desde a época', () => {

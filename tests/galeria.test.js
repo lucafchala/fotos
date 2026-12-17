@@ -13,6 +13,7 @@
 //     ordem natural, cache, limites do plano gratuito e o conserto certo
 //     para cada erro do Google.
 
+import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { contentDisposition } from '../src/index.js';
 import { pastaDoDrive, listaPasta, limpaCacheDrive, DriveError, achaFoto, casaRedes, chaveDeNome } from '../src/drive.js';
@@ -728,7 +729,7 @@ describe('casaRedes — a regra de casamento com a pasta do Instagram', () => {
 describe('a página diz a cada foto se há "para redes", com nome e peso do arquivo do Instagram', () => {
   const dadosDa = async (opts) => {
     const html = await (await get('/galeria/formatura', { accept: 'text/html', ...opts })).text();
-    return { html, dados: JSON.parse(html.match(/<script type="application\/json" id="g-dados"[^>]*>([\s\S]*?)<\/script>/)[1]) };
+    return { html, dados: JSON.parse(entreTagsOuErro(html, '<script type="application/json" id="g-dados"', '</script')) };
   };
 
   it('[bytes] quando o nome é igual; [bytes, nome] quando difere; nada nas fotos sem par; nunca o id do arquivo do Instagram', async () => {

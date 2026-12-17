@@ -16,6 +16,7 @@
 // O comportamento no navegador (abrir menu, recolher bloco, navegar) é do
 // scripts/verifica-painel.mjs, que roda o Worker de verdade num Chromium.
 
+import { entreTags, varreBlocos } from './helpers/trechos.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -73,7 +74,7 @@ const ajuda = {
 
 /** O script principal do painel, como sai na página. */
 function scriptDoPainel(/** @type {string} */ html) {
-  const blocos = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(m => m[1]);
+  const blocos = varreBlocos(html, 'script').map(m => m[2]);
   const principal = blocos.find(b => b.includes('const cardProjeto = ('));
   if (!principal) throw new Error('script do painel sem o card compartilhado');
   return principal;
@@ -333,9 +334,9 @@ describe('estrutura do painel', () => {
 describe('formulário: "Visível na galeria" explica o que "oculto" quer dizer (#128)', () => {
   it('a dica fica logo abaixo do interruptor e diz: não listado, mas abre com o link', () => {
     const html = dashboardHTML([], [], 'N');
-    const dica = html.match(/<div class="field-hint" id="dica-visivel"[^>]*>([\s\S]*?)<\/div>/);
+    const dica = entreTags(html, '<div class="field-hint" id="dica-visivel"', '</div');
     expect(dica, 'dica ausente').not.toBeNull();
-    const texto = dica[1].split(/<[^>]*>/).join('');
+    const texto = dica.split(/<[^>]*>/).join('');
     expect(texto).toContain('oculto');
     expect(texto).toContain('não listado');
     expect(texto).toContain('quem tem o link ainda abre');

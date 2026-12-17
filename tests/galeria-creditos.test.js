@@ -7,6 +7,7 @@
 //  3. A página: "Fotos: A, B e C" e o filtro por fotógrafo só com mais de um
 //     autor; JSON-LD por foto; o e-mail do autor NUNCA aparece.
 
+import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { listaPasta, limpaCacheDrive, normalizaCreditos, parseCreditos, emailDoAutor, chavePasta } from '../src/drive.js';
@@ -207,8 +208,8 @@ describe('listaPasta com pastas de autor', () => {
   });
 });
 
-const dadosDaPagina = html => JSON.parse(html.match(/<script type="application\/json" id="g-dados"[^>]*>([\s\S]*?)<\/script>/)[1]);
-const jsonLd = html => JSON.parse(html.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)[1]);
+const dadosDaPagina = html => JSON.parse(entreTagsOuErro(html, '<script type="application/json" id="g-dados"', '</script'));
+const jsonLd = html => JSON.parse(entreTagsOuErro(html, '<script type="application/ld+json"', '</script'));
 const visitante = async path => worker.fetch(new Request(SITE + path), env, { waitUntil() {} });
 
 describe('a página da galeria', () => {

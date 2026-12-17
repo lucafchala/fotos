@@ -7,6 +7,7 @@
 //     o dono), e o título que veio do painel é escapado;
 //  4. a aba está na nav, com a sua <section>, e os botões abrem as janelas.
 
+import { aposAbertura } from './helpers/trechos.js';
 import { describe, it, expect } from 'vitest';
 import { atalhosHTML } from '../src/ui/dashboard.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
@@ -73,7 +74,11 @@ describe('a aba no painel', () => {
   const html = dashboardHTML(EVENTOS, [], 'NONCE');
 
   it('os links do álbum estão na aba Entre Nós (antes de Ajustes) e os do site em Ajustes → Links', () => {
-    expect(html).toMatch(/data-tab="entrenos"[^>]*>[\s\S]*?Entre Nós<\/span><\/button>\s*<button class="tab" data-onclick="switchTab" data-tab="settings"/);
+    const aba = aposAbertura(html, 'data-tab="entrenos"');
+    const cauda = 'Entre Nós</span></button>';
+    const k = aba ? aba.resto.indexOf(cauda) : -1;
+    expect(k).toBeGreaterThanOrEqual(0);
+    expect(aba?.resto.slice(k + cauda.length)).toMatch(/^\s*<button class="tab" data-onclick="switchTab" data-tab="settings"/);
     expect(html).not.toContain('data-tab="atalhos"');
     expect(html).not.toContain('id="tab-atalhos"');
     const entre = html.slice(html.indexOf('<section id="tab-entrenos"'), html.indexOf('<section id="tab-settings"'));

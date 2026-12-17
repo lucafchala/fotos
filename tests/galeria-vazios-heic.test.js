@@ -7,6 +7,7 @@
 //      de mesmo nome (Live Photo) vira o vídeo da foto, e um vídeo avulso é um
 //      item da galeria (item 1f; os detalhes estão em galeria-midia.test.js).
 
+import { entreTagsOuErro, aposAbertura, emOrdem } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta } from '../src/drive.js';
@@ -74,7 +75,7 @@ const get = async (path, { dono = false } = {}) => {
   await new Promise(r => setTimeout(r, 0));
   return res;
 };
-const dadosDaPagina = html => JSON.parse(html.match(/<script type="application\/json" id="g-dados"[^>]*>([\s\S]*?)<\/script>/)[1]);
+const dadosDaPagina = html => JSON.parse(entreTagsOuErro(html, '<script type="application/json" id="g-dados"', '</script'));
 const nomes = h => [...h.matchAll(/class="ix-nome">([^<]*)</g)].map(m => m[1]);
 
 describe('(a) capítulos vazios no índice', () => {
@@ -103,7 +104,8 @@ describe('(a) capítulos vazios no índice', () => {
     await get('/galeria/santa/vazio');
     const dono = await (await get('/galeria/santa', { dono: true })).text();
     expect(nomes(dono)).toEqual(['Cheio', 'Fechado', 'Vazio']);
-    expect(dono).toMatch(/ix-card ix-card-vazio"[^>]*>[\s\S]*?Vazio[\s\S]*?<span class="ix-sub">vazio</);
+    const vazio = aposAbertura(dono, 'ix-card ix-card-vazio"');
+    expect(vazio && emOrdem(vazio.resto, 'Vazio', '<span class="ix-sub">vazio</')).toBe(true);
   });
 
   it('o capítulo vazio ainda abre pelo endereço direto (página, não erro)', async () => {

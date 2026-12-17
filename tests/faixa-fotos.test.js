@@ -6,6 +6,7 @@
 //  3. a página do projeto mostra a faixa só quando há fotos marcadas e a
 //     galeria é pública, nunca com foto oculta;
 //  4. a galeria entrega a lista (e o botão) só ao dono.
+import { entreTags } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { sanitizeRestoredEvent, normalizeEventFields } from '../src/index.js';
 import { normalizaFaixa } from '../src/drive.js';
@@ -112,7 +113,7 @@ describe('página do projeto', () => {
 describe('galeria', () => {
   const listagem = { secoes: [{ nome: '', fotos: [[id(1), 'a.jpg', 3000, 2000]] }], total: 1, atualizadoEm: Date.now() };
   const gal = (/** @type {boolean} */ dono) => galeriaHTML({ event: /** @type {any} */ ({ ...EVENTO, faixaFotos: [id(1)] }), listagem: /** @type {any} */ (listagem), erro: null, nonce: 'N', dono });
-  const dados = (/** @type {string} */ h) => JSON.parse(h.match(/id="g-dados"[^>]*>([\s\S]*?)<\/script>/)?.[1] || '{}');
+  const dados = (/** @type {string} */ h) => JSON.parse(entreTags(h, 'id="g-dados"', '</script') || '{}');
 
   it('o dono recebe a faixa e o botão; o visitante, nada', () => {
     expect(dados(gal(true)).faixa).toEqual([id(1)]);

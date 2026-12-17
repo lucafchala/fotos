@@ -68,6 +68,7 @@ import {
   pedeAcesso, contaPendentes, lePedido as lePedidoDeAcesso, entregaAcesso, nomeDaPessoa, painelDoAcesso, aprova, recusa,
   liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto, confereLiberado,
 } from './acesso.js';
+import { disparoDoCron, disparaIndexador, progressoDosProjetos, tokenDeDisparo, DISPARO_PROJETO_S } from './disparo.js';
 import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado, imagensDaBusca, uneBuscasDeRosto, precisaOutraEtapa } from './rosto.js';
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje, normalizaBuscaLeituras } from './busca.js';
@@ -419,6 +420,8 @@ const worker = {
       if (path === '/api/rosto/sair' && method === 'POST') return await handleRosto(request, env, 'sair', ctx);
       if (path === '/api/rosto/saidas' && method === 'GET') return await handleRostoSaidas(request, env, url);
       if (path === '/api/rosto/desfazer' && method === 'POST') return await handleRostoDesfazer(request, env);
+      if (path === '/api/rosto/progresso' && method === 'GET') return await handleRostoProgresso(request, env);
+      if (path === '/api/rosto/indexar' && method === 'POST') return await handleRostoIndexar(request, env);
       if (path === '/api/busca' && method === 'GET') return await handleBusca(request, env, url);
       if (path === '/api/previa' && method === 'POST') return await handlePrevia(request, env);
       if (path === '/api/busca/indexar' && method === 'POST') return await handleBuscaIndexar(request, env, ctx);
@@ -594,6 +597,8 @@ const worker = {
     if (env.FOTOS_R2) ctx.waitUntil(usoAtualizado(env).catch(e => console.error('r2: medição falhou', e)));
     // Aviso de fotos novas no celular (v3.8.4): o que estiver pendente, em lotes.
     ctx.waitUntil(avisosDoCron(env).catch(e => console.error('aviso falhou', e)));
+    // Indexador de rostos (#349): chama o workflow se houver foto por indexar.
+    ctx.waitUntil(getEvents(env).then(evs => disparoDoCron(env, evs)).catch(e => console.error('rosto: disparo do cron falhou', errMessage(e))));
     // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
     ctx.waitUntil(getEvents(env).then(evs => retomaSumidas(env, evs)).catch(e => noteDegraded('fotos sumidas: fila não andou', '', e)));
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
@@ -5883,6 +5888,48 @@ export async function handleRostoSaidas(request, env, url) {
   const res = jsonOk({ saidas: await listaSaidas(env, slug), apagaEm: await indiceSeraApagadoEm(env, slug), apagaBloqueado: !ROSTO_APAGA_INDICE, tetoDoDia: ROSTO_SAIR_POR_DIA, errosIndexador, progresso });
   res.headers.set('Cache-Control', 'no-store');
   return res;
+}
+
+/**
+ * GET /api/rosto/progresso — só o dono: a conta da leitura dos rostos de cada
+ * projeto com a busca pelo rosto ligada (total, pendentes) e se o token que
+ * dispara o indexador está configurado. Alimenta o cartão e o topo da edição.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleRostoProgresso(request, env) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  const projetos = await progressoDosProjetos(env, await getEvents(env));
+  const res = jsonOk({ projetos, token: !!tokenDeDisparo(env), aviso: tokenDeDisparo(env) ? '' : 'token do indexador não configurado' });
+  res.headers.set('Cache-Control', 'no-store');
+  return res;
+}
+
+/**
+ * POST /api/rosto/indexar { slug } — só o dono: pede ao GitHub uma rodada do
+ * indexador só para este projeto. No máximo um pedido por projeto a cada 2 min.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleRostoIndexar(request, env) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const slug = body.slug;
+  if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
+  const evento = (await getEvents(env)).find(e => e.slug === slug);
+  if (!evento) return jsonErr('Projeto não encontrado.', 404);
+  if (evento.buscaRosto !== true && evento.buscaTexto !== true) return jsonErr('A busca está desligada neste projeto.', 400);
+  if (!tokenDeDisparo(env)) return jsonErr('Token do indexador não configurado (segredo GH_ACTIONS_TOKEN no Worker).', 503);
+  const chave = `rosto:disparo:${slug}`;
+  if (await env.FOTOS.get(chave)) return jsonErr('Indexação já pedida há pouco. Espere 2 minutos.', 429);
+  const r = await disparaIndexador(env, { slug });
+  if (r.motivo === 'rodando') return jsonOk({ ok: true, rodando: true, mensagem: 'Já tem uma indexação rodando.' });
+  if (!r.ok) return jsonErr('O GitHub não aceitou o pedido. Tente de novo em instantes.', 502);
+  await env.FOTOS.put(chave, '1', { expirationTtl: DISPARO_PROJETO_S });
+  return jsonOk({ ok: true, rodando: false, mensagem: 'Indexação pedida.' });
 }
 
 /**

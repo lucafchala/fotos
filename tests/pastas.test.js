@@ -8,6 +8,7 @@
 //  3. o painel: o item "Pastas e links…" e o atalho "Pedidos de acesso" no
 //     menu de quem deve tê-los, e a janela monta os nomes por textContent.
 
+import { aposAbertura } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { arvoreDePastas, limpaCacheDrive } from '../src/drive.js';
@@ -189,7 +190,9 @@ describe('o painel', () => {
     // e o link dos pedidos (só "só aprovados"), decididos por atualizaAcoesForm.
     const pagina = dashboardHTML([BASE], [], 'NONCE');
     expect(pagina).toMatch(/id="fa-pastas" data-onclick="formPastas" hidden>[\s\S]*?Pastas e links…/);
-    expect(pagina).toMatch(/id="fa-pedidos" href="#"[^>]*hidden>[\s\S]*?Pedidos de acesso/);
+    const pedidos = aposAbertura(pagina, 'id="fa-pedidos" href="#"');
+    expect(pedidos?.tag.endsWith('hidden')).toBe(true);
+    expect(pedidos?.resto).toContain('Pedidos de acesso');
     expect(pagina).toContain("document.getElementById('fa-pastas').hidden = !(e.driveUrl || e.accessType === 'aprovacao');");
     expect(pagina).toContain("ped.hidden = !(e.accessType === 'aprovacao' || e.controleAprovacao === true);");
     expect(pagina).toContain('function formPastas(btn) { if (editingId) abrePastas(editingId, btn); }');

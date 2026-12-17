@@ -764,11 +764,12 @@ export const GALERIA_MINIATURA_TENTATIVAS = 2;
 // alguém despejando arquivos fazia o indexador pagar por todos (até 4 chamadas
 // de US$ 0,0013 por foto, 3.000 fotos por execução, uma execução a cada 10 min:
 // mais de dois mil dólares num dia). Com o teto, o pior dia custa
-// ROSTO_FOTOS_POR_DIA × US$ 0,0052 por álbum (US$ 10,40), ou menos com
+// ROSTO_FOTOS_POR_DIA × US$ 0,0052 por álbum (US$ 15,60), ou menos com
 // ROSTO_LEITURAS (só "coisas": 2 chamadas por foto) e a variável ROSTO_MAX_DIA. O que passar fica para o dia
 // seguinte, e o log do indexador diz. Para a primeira indexação de um álbum
-// grande, a variável ROSTO_MAX_DIA do workflow sobe o teto naquele dia.
-export const ROSTO_FOTOS_POR_DIA = 2000;
+// grande, a variável ROSTO_MAX_DIA do workflow sobe o teto naquele dia. 3.000
+// (era 2.000): o dono sobe as fotos dos projetos e quer todas indexadas já.
+export const ROSTO_FOTOS_POR_DIA = 3000;
 // Busca pelo rosto desligada no painel: o índice (os rostos de todo mundo) é
 // apagado depois deste prazo, não na hora. Religar antes cancela. Um clique
 // errado no painel não pode custar o índice inteiro e a lista de quem saiu; e

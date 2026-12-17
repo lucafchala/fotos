@@ -4,6 +4,7 @@
 // precisa deles (rendered-pages e o lint dos scripts embutidos): importar um
 // .test.js de dentro de outro registraria os testes dele de novo, em dobro.
 
+import { varreBlocos } from './trechos.js';
 import { loginHTML } from '../../src/ui/dashboard.js';
 import { dashboardHTML } from './painel-inline.js';
 import { galleryHTML } from '../../src/ui/gallery.js';
@@ -307,12 +308,10 @@ export function urlsJavascript(html) {
 // suíte existe para desarmar.
 //
 // Daí `[^>]*` no fechamento, e não `\s*`: tudo até o `>`, como o tokenizador.
-export const RE_SCRIPT_BLOCO = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
 // Mesmo formato, mesmo motivo, para <style> — ver a lição nº 2 acima. Uma
 // varredura que procura marcação na página precisa pular o <style>, porque os
 // comentários de CSS deste projeto CITAM tags ("a altura da <img> não
 // resolve") e elas saem no HTML tal e qual.
-export const RE_STYLE_BLOCO = /<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>/gi;
 const RE_SCRIPT_ABRE = /<script\b/gi;
 const RE_SCRIPT_FECHA = /<\/script\b[^>]*>/gi;
 const RE_JSON_LD = /type\s*=\s*["']application\/ld\+json["']/i;
@@ -333,7 +332,7 @@ const ehDados = attrs => RE_JSON_LD.test(attrs) || RE_SPEC_RULES.test(attrs) || 
 
 /** @param {string} html */
 export function blocos(html) {
-  const todos = [...html.matchAll(RE_SCRIPT_BLOCO)];
+  const todos = [...varreBlocos(html, 'script')];
   return {
     js: todos.filter(m => !ehDados(m[1])).map(m => m[2]),
     jsonld: todos.filter(m => RE_JSON_LD.test(m[1])).map(m => m[2]),
@@ -346,7 +345,7 @@ export function blocos(html) {
 //
 // Sem regex de propósito. Era `html.replace(/<script\b[\s\S]*?<\/script>/gi,
 // '')`, e o CodeQL do #236 acusou com razão as duas falhas dela: não fecha em
-// `</script >` (o tokenizador fecha — a mesma lição de RE_SCRIPT_BLOCO acima)
+// `</script >` (o tokenizador fecha — a mesma lição de varreBlocos acima)
 // e "tirar uma vez" deixa sobrar `<script` quando os pedaços se recompõem. Aqui
 // a varredura anda como o tokenizador: abre em `<script`, fecha no primeiro
 // `</script` seguido de espaço, `/` ou `>`, e um bloco sem fechamento leva o
