@@ -5609,7 +5609,7 @@ export async function handleBuscaEstado(request, env, url) {
   const estado = await leEstadoDoIndexador(env, slug);
   // `leituras` só vem quando o projeto tem o campo: ausente, o indexador usa a global.
   const leituras = normalizaBuscaLeituras(evento.buscaLeituras);
-  return jsonOk({ ...estado, ...(leituras ? { leituras } : {}), geracao: Math.max(estado.geracao, pedida), geracaoPedida: pedida, rosto: evento.buscaRosto === true, ocultas: normalizaOcultas(evento.fotosOcultas) });
+  return jsonOk({ ...estado, ...(leituras ? { leituras } : {}), geracao: Math.max(estado.geracao, pedida), geracaoPedida: pedida, rosto: evento.buscaRosto === true, texto: evento.buscaTexto === true, ocultas: normalizaOcultas(evento.fotosOcultas) });
 }
 
 /**

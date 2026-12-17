@@ -292,6 +292,12 @@ describe('buscaLeituras (leituras escolhidas por projeto)', () => {
     const so = (/** @type {string[]} */ l) => /** @type {Set<any>} */ (new Set(l));
     expect([...leiturasDoProjeto(undefined, todas)]).toEqual(['texto', 'coisas', 'moderacao']);
     expect([...leiturasDoProjeto(undefined, so(['coisas']))]).toEqual(['coisas']);
+    // Busca nas fotos desligada: só a moderação global (nada de texto/coisas).
+    expect([...leiturasDoProjeto(['texto', 'coisas'], todas, false)]).toEqual(['moderacao']);
+    expect([...leiturasDoProjeto(undefined, so(['coisas']), false)]).toEqual([]);
+    // Sem o campo `texto` (site antigo) ou ligada: como antes.
+    expect([...leiturasDoProjeto(undefined, so(['coisas']), undefined)]).toEqual(['coisas']);
+    expect([...leiturasDoProjeto(['texto'], todas, true)]).toEqual(['texto', 'moderacao']);
     expect([...leiturasDoProjeto(['texto'], so(['coisas']))]).toEqual(['texto']);
     expect([...leiturasDoProjeto(['coisas'], todas)].sort()).toEqual(['coisas', 'moderacao']);
     expect([...leiturasDoProjeto([], todas)]).toEqual(['moderacao']);

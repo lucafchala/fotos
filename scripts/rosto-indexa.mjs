@@ -443,7 +443,11 @@ export function leiturasDaBusca(valor) {
  * @param {Set<'texto'|'coisas'|'moderacao'>} global
  * @returns {Set<'texto'|'coisas'|'moderacao'>}
  */
-export function leiturasDoProjeto(doProjeto, global) {
+export function leiturasDoProjeto(doProjeto, global, textoLigado) {
+  // Busca nas fotos desligada no painel (o site manda `texto: false`): ler
+  // texto e coisas só gastaria, ninguém consulta. Sem o campo (site antigo),
+  // segue como antes.
+  if (textoLigado === false) return new Set(global.has('moderacao') ? ['moderacao'] : []);
   if (!Array.isArray(doProjeto)) return global;
   /** @type {('texto'|'coisas'|'moderacao')[]} */
   const escolhidas = ['texto', 'coisas'].filter(l => doProjeto.includes(l));
@@ -492,7 +496,7 @@ export async function principal() {
     const guarda = guardaDoEstado({ site, slug, token, arquivo: arqEstado });
     const estado = await guarda.le();
     // Leituras deste projeto (ver leiturasDoProjeto): só fotos novas seguem a regra.
-    const leiturasAqui = leiturasDoProjeto(estado.leituras, leituras);
+    const leiturasAqui = leiturasDoProjeto(estado.leituras, leituras, estado.texto);
     const descreveAqui = descrever && leiturasAqui.size > 0;
     // Busca pelo rosto desligada no painel (v3.8.9): nenhum rosto é indexado e
     // a coleção nem é criada (o site apaga o índice depois do prazo). A busca
