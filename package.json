@@ -31,7 +31,8 @@
     "verifica:celular": "node scripts/verifica-celular.mjs",
     "verifica:painel": "node --import ./scripts/node-com-workers.mjs scripts/verifica-painel.mjs",
     "verifica:previa": "node --import ./scripts/node-com-workers.mjs scripts/verifica-previa.mjs",
-    "verifica:envio": "node --import ./scripts/node-com-workers.mjs scripts/verifica-envio.mjs"
+    "verifica:envio": "node --import ./scripts/node-com-workers.mjs scripts/verifica-envio.mjs",
+    "verifica:novidades": "node --import ./scripts/node-com-workers.mjs scripts/verifica-novidades.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.23.0",
