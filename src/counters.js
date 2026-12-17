@@ -16,6 +16,12 @@ import { METRICAS_RETENCAO_DIAS } from './config.js';
 // juntas). No plano gratuito são 100 mil linhas/dia; um evento de 750 pessoas
 // gasta uns 1,5 mil a mais. O que a série NÃO tem é dado pessoal: é contagem.
 const DIARIO = 'd:';
+/** Prefixo dos downloads por foto (ver `incrementFoto`). */
+const FOTO = 'foto:';
+/** Quantos dias de detalhe cada foto guarda (7/30/90 dias; além disso, só o total). */
+const FOTO_DIAS = 90;
+/** Teto de fotos contadas por projeto. */
+const FOTO_MAX_POR_PROJETO = 3000;
 /** Tamanho de `d:AAAA-MM-DD:` — o que vem depois é a chave do total. */
 const PREFIXO_DIA = DIARIO.length + 11;
 /** @param {string} dia @param {string} key */
@@ -81,8 +87,9 @@ export class Counter extends DurableObject {
   /**
    * @param {string} key
    * @param {number} [by]
+   * @param {{ slug: string, id: string }} [foto] download de uma foto (#265): conta nela também, no mesmo `put`
    */
-  async increment(key, by = 1) {
+  async increment(key, by = 1, foto) {
     // Primeiro toque nesta chave: adota o valor do KV pré-migração, para não
     // zerar o histórico. Dentro de `blockConcurrencyWhile` porque isto lê o
     // KV (I/O externo abre o portão de entrada do objeto) — sem o lock, 100
@@ -108,9 +115,81 @@ export class Counter extends DurableObject {
     const next = atual + by;
     this.#counts.set(key, next);
     this.#counts.set(dk, atualDia + by);
-    await this.ctx.storage.put({ [key]: next, [dk]: atualDia + by });
+    /** @type {Record<string, any>} */
+    const grava = { [key]: next, [dk]: atualDia + by };
+    const reg = foto ? this.#registroFoto(foto.slug, foto.id, dia) : null;
+    if (reg) grava[reg[0]] = reg[1];
+    await this.ctx.storage.put(grava);
     if (dia !== this.#podadoEm) await this.#poda(dia);
     return next;
+  }
+
+  // Downloads POR FOTO (#265). Uma linha por foto baixada (`foto:<slug>:<id>`),
+  // NÃO uma por visita nem uma por foto-e-dia: o valor é `{ t, d }` — `t` o
+  // total e `d` os últimos FOTO_DIAS dias (`{ 'AAAA-MM-DD': n }`). Custo: UMA
+  // linha escrita a mais por download, no MESMO `put` do total e do balde do dia
+  // (`increment(chave, 1, { slug, id })`): nenhuma subrequisição a mais. O teto de
+  // FOTO_MAX_POR_PROJETO linhas por projeto limita o armazenamento e a memória
+  // do espelho; passando dele, a foto nova deixa de ser contada (as já contadas
+  // seguem). Apagar o projeto leva tudo pelo prefixo (`foto:<slug>:*`).
+  /**
+   * @param {string} slug
+   * @param {string} id
+   * @param {string} dia
+   * @returns {[string, { t: number, d: Record<string, number> }]|null} chave e valor novo, já no espelho
+   */
+  #registroFoto(slug, id, dia) {
+    const k = `${FOTO}${slug}:${id}`;
+    const antigo = this.#counts.get(k);
+    /** @type {{ t: number, d: Record<string, number> }} */
+    let reg;
+    if (Counter.#fotoValida(antigo)) {
+      reg = antigo;
+    } else {
+      const prefixo = `${FOTO}${slug}:`;
+      let n = 0;
+      for (const chave of this.#counts.keys()) if (chave.startsWith(prefixo)) n++;
+      if (n >= FOTO_MAX_POR_PROJETO) return null;
+      reg = { t: 0, d: {} };
+    }
+    const corte = diaMenos(dia, FOTO_DIAS - 1);
+    /** @type {Record<string, number>} */
+    const d = {};
+    for (const [dd, v] of Object.entries(reg.d)) if (dd >= corte && Counter.#valido(v)) d[dd] = v;
+    d[dia] = (d[dia] || 0) + 1;
+    const novo = { t: reg.t + 1, d };
+    this.#counts.set(k, novo);
+    return [k, novo];
+  }
+
+  /** @param {unknown} v @returns {v is { t: number, d: Record<string, number> }} */
+  static #fotoValida(v) {
+    const o = /** @type {any} */ (v);
+    return !!o && typeof o === 'object' && Counter.#valido(o.t) && !!o.d && typeof o.d === 'object';
+  }
+
+  // As `n` fotos mais baixadas do projeto. `desde` ('AAAA-MM-DD') limita ao
+  // período; ausente, é o total. Uma chamada, lida do espelho em memória.
+  /**
+   * @param {string} slug
+   * @param {string|null} desde
+   * @param {number} [n]
+   */
+  async topFotos(slug, desde, n = 10) {
+    const prefixo = `${FOTO}${slug}:`;
+    /** @type {{ id: string, n: number }[]} */
+    const lista = [];
+    for (const [k, v] of this.#counts) {
+      if (!k.startsWith(prefixo) || !Counter.#fotoValida(v)) continue;
+      let q = v.t;
+      if (desde) {
+        q = 0;
+        for (const [dd, x] of Object.entries(v.d)) if (dd >= desde && Counter.#valido(x)) q += x;
+      }
+      if (q > 0) lista.push({ id: k.slice(prefixo.length), n: q });
+    }
+    lista.sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1));
+    return lista.slice(0, n);
   }
 
   // Poda da série: no primeiro incremento de cada dia, apaga os baldes mais

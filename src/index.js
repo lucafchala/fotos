@@ -4,6 +4,7 @@ import { varreR2, renovaOriginal, lerRotaFoto, lerChaveFoto, respondeFoto, origi
 import { galleryHTML } from './ui/gallery.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow, avisaIndexNow } from './indexnow.js';
 import { eventHTML } from './ui/event.js';
+import { relatorioHTML } from './ui/relatorio.js';
 import { loginHTML, dashboardHTML } from './ui/dashboard.js';
 import { supportHTML } from './ui/support.js';
 import { privacyHTML } from './ui/privacy.js';
@@ -51,7 +52,7 @@ import {
   CorpoGrandeDemais, lerCorpo, lerTexto, lerFormulario,
   verifySession, encerraOutrasSessoes, escape, validateSlug, origemDoAlbum, baseDaGaleria, counterStub, enderecoDoAlbum, enderecoDoEvento, albumLancado, albumSurpresa, albumAbertoAoPublico, albumListado, timingSafeEqual, RESERVED_SLUGS, generateId, checkRateLimit, peekRateLimit, takeToken, devolveToken,
   noteKvFailure, noteDegraded, degradacoesDeTodos, guardaDegradacoes, toCount, errMessage,
-  bumpCounter, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
+  bumpCounter, readTopFotos, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
   sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, sendSupportEmail, sendDriveCodeEmail, sendModeracaoEmail, emailCanonico,
   toHttps, safeUrl, isLikelyImage, sortEvents, eventYear, csvResponse, ipParaLimite, stripImageMetadata,
   TERMS_VERSION, CONSENT_LABEL, ACCESS_TYPES, ACCESS_DECLARATIONS, isRestrictedAccess, exigeAprovacao, paiDoAlbum, filhosDoAlbum, marcaDoAlbum, nomeDeConsentimento,
@@ -255,6 +256,7 @@ const GALERIA_CAP_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)$/
 // As páginas de ajuda (v3.9.0): antes do capítulo, que casaria "ajuda".
 const GALERIA_AJUDA_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/ajuda(?:\/([a-z]+))?$/;
 // "Turma em números" (v3.9.1), também antes do capítulo.
+const RELATORIO_RE = /^\/dashboard\/relatorio\/([a-z0-9][a-z0-9-]*)$/;
 const GALERIA_NUMEROS_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/numeros$/;
 const GALERIA_CAP_BAIXAR_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/baixar\/([A-Za-z0-9_-]{10,200})$/;
 // O vídeo tocado no próprio site (v4.4.0): o mesmo id e as mesmas checagens
@@ -387,6 +389,8 @@ const worker = {
 
       // Dashboard routes
       if (path === '/dashboard' && method === 'GET') return await handleDashboardPage(request, env, url, nonce);
+      const relatorioMatch = path.match(RELATORIO_RE);
+      if (relatorioMatch && method === 'GET') return await handleRelatorioPage(request, env, relatorioMatch[1], url, nonce);
       if (path === '/dashboard/login' && method === 'POST') return await handleLogin(request, env, ctx);
       if (path === '/dashboard/logout' && method === 'POST') return await handleLogout(request, env, ctx);
 
@@ -430,6 +434,7 @@ const worker = {
       if (path === '/api/categories' && method === 'POST') return await handleCreateCategory(request, env);
       if (path === '/api/categories/delete' && method === 'POST') return await handleDeleteCategory(request, env);
       if (path === '/api/metrics' && method === 'GET') return await handleMetrics(request, env);
+      if (path === '/api/metrics/fotos' && method === 'GET') return await handleMetricsFotos(request, env, url);
       if (path === '/api/metrics/diario' && method === 'GET') return await handleMetricsDiario(request, env, url);
       if (path === '/api/settings/password' && method === 'PUT') return await handleChangePassword(request, env, ctx);
       if (path === '/api/sessions/revoke-others' && method === 'POST') return await handleRevokeOtherSessions(request, env);
@@ -2098,7 +2103,7 @@ async function handleDeleteEvent(request, env, path) {
   // Todos os contadores do projeto, não só o de visitas: `drive_clicks:<slug>`
   // ficava para trás na versão em KV e ressurgia somado se um projeto novo
   // reaproveitasse o slug. Os downloads da galeria, pelo mesmo motivo.
-  await deleteCounters(env, [`views:${removed.slug}`, `drive_clicks:${removed.slug}`, `galeria_views:${removed.slug}`, `baixar_redes:${removed.slug}`, `baixar_max:${removed.slug}`, `galeria_views:${removed.slug}:*`]);
+  await deleteCounters(env, [`views:${removed.slug}`, `drive_clicks:${removed.slug}`, `galeria_views:${removed.slug}`, `baixar_redes:${removed.slug}`, `baixar_max:${removed.slug}`, `galeria_views:${removed.slug}:*`, `foto:${removed.slug}:*`]);
   // A foto durável da lista do Drive (nomes de arquivo e autores) vai junto.
   await apagaSnapshotsDoProjeto(env, removed.slug);
   await apagaApagadasDoProjeto(env, removed.slug);
@@ -2505,6 +2510,88 @@ export async function handleMetricsDiario(request, env, url) {
   }
   const gateTotal = Object.fromEntries(GATE_METODOS.map(m => [m, totais[`gate:${m}`] || 0]));
   return jsonOk({ hoje, dias, primeiroDia, projetos, capitulos, gate, gateTotal });
+}
+
+// ---------------------------------------------------------------------------
+// API: fotos mais baixadas por projeto (#265) — só o dono
+// ---------------------------------------------------------------------------
+// `?slug=<projeto>&dias=7|30|90|total` (padrão 30). Cada item leva a miniatura
+// lh3. A contagem mora numa linha por foto no Durable Object (counters.js,
+// `incrementFoto`); 90 dias é o detalhe que cada foto guarda, além disso só o
+// total.
+/** @param {string|null} v @returns {number} 0 = total */
+function periodoDeFotos(v) {
+  if (v === 'total') return 0;
+  const n = parseInt(v || '', 10);
+  return Number.isInteger(n) ? Math.min(90, Math.max(1, n)) : 30;
+}
+
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @param {URL} url
+ */
+export async function handleMetricsFotos(request, env, url) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  const slug = url.searchParams.get('slug') || '';
+  if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
+  const dias = periodoDeFotos(url.searchParams.get('dias'));
+  const top = await readTopFotos(env, slug, dias, 10);
+  return jsonOk({ slug, dias: dias || 'total', fotos: top.map(f => ({ id: f.id, n: f.n, thumb: urlLh3(f.id, 360) })) });
+}
+
+// ---------------------------------------------------------------------------
+// Página: relatório do projeto para o cliente (#439) — só o dono
+// ---------------------------------------------------------------------------
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} slug
+ * @param {URL} url
+ * @param {string} nonce
+ */
+async function handleRelatorioPage(request, env, slug, url, nonce) {
+  /** @type {boolean} */
+  let authed;
+  try {
+    authed = await verifySession(env, request);
+  } catch (e) {
+    noteKvFailure('leitura', e, 'relatório do projeto');
+    return adminHtml(PAINEL_INDISPONIVEL_HTML, 503, nonce);
+  }
+  // Sem sessão: o login do painel. O relatório nunca é público.
+  if (!authed) return redirect('/dashboard');
+
+  const events = await getEvents(env, true);
+  const event = events.find(e => e.slug === slug);
+  if (!event) return notFound();
+
+  const pedido = parseInt(url.searchParams.get('dias') || '', 10);
+  const n = Number.isInteger(pedido) ? Math.min(90, Math.max(1, pedido)) : 30;
+  const hoje = hojeEmSaoPaulo();
+  const dias = [];
+  for (let i = n - 1; i >= 0; i--) dias.push(diaMenos(hoje, i));
+  const indice = new Map(dias.map((d, i) => [d, i]));
+
+  const [{ serie }, top] = await Promise.all([readSerie(env, dias[0]), readTopFotos(env, slug, n, 10)]);
+  const acessosPorDia = new Array(n).fill(0);
+  const totais = { acessos: 0, aberturas: 0, baixadas: 0 };
+  for (const [k, v] of Object.entries(serie)) {
+    // `d:AAAA-MM-DD:<tipo>:<slug>` (counters.js); capítulo (`tipo:slug:cap`) não casa.
+    const i = indice.get(k.slice(2, 12));
+    if (i === undefined) continue;
+    const chave = k.slice(13);
+    if (chave === `views:${slug}`) { acessosPorDia[i] += v; totais.acessos += v; }
+    else if (chave === `galeria_views:${slug}`) totais.aberturas += v;
+    else if (chave === `baixar_redes:${slug}` || chave === `baixar_max:${slug}`) totais.baixadas += v;
+  }
+  const fotografos = [...new Set(parseCreditos(event.galeriaCreditos).values())];
+  return adminHtml(relatorioHTML({
+    projeto: { slug, title: String(event.title || ''), date: String(event.date || ''), thumbnailUrl: String(event.thumbnailUrl || '') },
+    dias, acessosPorDia, totais, top, fotografos, creditoDoProjeto: String(event.eventCredits || ''),
+    geradoEm: hoje, nonce,
+  }), 200, nonce);
 }
 
 // ---------------------------------------------------------------------------
@@ -7026,7 +7113,9 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   // mesmo arquivo depois que o iPhone recusou "Salvar no Fotos" — a primeira
   // já contou). A marca só desliga a contagem: o arquivo servido, o limite por
   // IP e todas as checagens são os mesmos. Só o valor exato "0" vale.
-  if (!dono && url.searchParams.get('c') !== '0') bumpCounter(env, ctx || null, `${variante === 'max' ? 'baixar_max' : 'baixar_redes'}:${slug}`);
+  // Por foto (#265): na MESMA chamada ao objeto e no mesmo `put` — uma linha
+  // por foto, não uma por visita, e nenhuma subrequisição a mais.
+  if (!dono && url.searchParams.get('c') !== '0') bumpCounter(env, ctx || null, `${variante === 'max' ? 'baixar_max' : 'baixar_redes'}:${slug}`, 1, { slug, id: foto[0] });
   // Primeiro download deste arquivo com o R2 ligado: a cópia vai para lá.
   if (!doR2 && env.FOTOS_R2 && ctx) ctx.waitUntil(copiaOriginalParaR2(env, alvoFoto[0], alvo, headers, Number(tamanho) || 0, tipo));
   // A foto entra no rolo do celular no dia do download (as datas mudam; a
