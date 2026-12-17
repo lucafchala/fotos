@@ -201,7 +201,10 @@ describe('RateLimiter — no runtime de verdade', () => {
     const passaram = [];
     for (let i = 0; i < 100; i++) {
       const stub = env.RATELIMIT.get(env.RATELIMIT.idFromName(chave('drive')));
-      const out = await Promise.all(Array.from({ length: 50 }, () => stub.check(10, 3600)));
+      // Janela de ~10 anos: com 3600 s o teste falhava quando a corrida cruzava
+      // a virada da hora (a janela nova zera e deixa passar mais 10 — certo,
+      // mas não é o que este teste mede). Visto no CI às 08:00:20 UTC.
+      const out = await Promise.all(Array.from({ length: 50 }, () => stub.check(10, 315360000)));
       passaram.push(out.filter(Boolean).length);
     }
     expect(passaram.filter(n => n !== 10)).toEqual([]);
