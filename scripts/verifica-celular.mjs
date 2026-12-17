@@ -349,12 +349,16 @@ for (const tela of TELAS) {
   page.on('pageerror', e => { const m = String(e.message || e); if (!TRANSICAO_CANCELADA.test(m)) erros.push(m); });
   let tsCarregado = 0;
   let semRosto = false;
+  /** @type {string[]} */
+  const baixadas = [];
   // As fotos do cartão (/800) vêm coloridas: a selfie de teste (v3.9.0).
   /** @type {Buffer | null} */
   let fotoColorida = null;
   await page.route('**/*', route => {
     const u = route.request().url();
     if (fotoColorida && /\/f\/[A-Za-z0-9_-]+\/800(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: fotoColorida });
+    if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
+    if (u.includes('/baixar/')) { baixadas.push(u); return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'X-Nome-Arquivo': 'foto.png', 'Content-Disposition': 'attachment; filename="foto.png"' }, body: PNG }); }
     if (u.startsWith('https://fotos.test/galeria/')) return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>foto</title><p>foto aberta</p>' });
     if (u === 'https://fotos.test/' || u.startsWith('https://fotos.test/#')) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
     if (u.includes('challenges.cloudflare.com/turnstile')) {
@@ -462,6 +466,24 @@ for (const tela of TELAS) {
   registra(await page.locator('#rs-grade a.rs-ultima').getAttribute('data-id').catch(() => null) === clicada, 'Rosto: a foto que foi aberta fica marcada e à vista', clicada);
   registra(await page.locator('#rs-grade > .rs-ev h3').count() === 2, 'Rosto: o resultado vem separado por evento', await page.locator('#rs-grade > .rs-ev h3').allTextContents());
   registra((await page.locator('#rs-grade .rs-talvez > h3').textContent().catch(() => '')) === 'Talvez seja você (1)' && await page.locator('#rs-grade .rs-talvez a[data-id="FOTO_TALVEZ_004"]').count() === 1, 'Rosto: a menos parecida vai para "Talvez seja você", no fim', '');
+  // Baixar todas as fotos do resultado: o fluxo da galeria (folha, confirmação acima de 10, fila).
+  const botoesBaixar = await page.locator('#rs-baixar .rs-btn').allTextContents();
+  registra(botoesBaixar.length === 2 && botoesBaixar[0] === 'Baixar só as certas (3)' && botoesBaixar[1] === 'Baixar todas, incluindo "Talvez" (4)', 'Baixar: com "Talvez", dois botões (só as certas / todas)', botoesBaixar);
+  const alturaBaixar = await page.locator('#rs-baixar .rs-btn').evaluateAll(bs => bs.map(b => Math.round(b.getBoundingClientRect().height)));
+  registra(alturaBaixar.every(h => h >= 44), 'Baixar: os botões têm 44 px ou mais de altura', alturaBaixar);
+  await page.locator('#rs-baixar').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SAIDA}/390-minhas-baixar.png` });
+  await page.locator('#rs-baixar .rs-btn').nth(1).click();
+  await page.waitForSelector('#g-folha:not([hidden])', { timeout: 5000 }).catch(() => {});
+  registra((await page.locator('#g-folha-t').textContent()) === 'Baixar 4 fotos', 'Baixar: "todas" abre a folha da galeria com as 4 fotos', await page.locator('#g-folha-t').textContent());
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: `${SAIDA}/390-minhas-baixar-folha.png` });
+  await page.locator('#g-folha-ops [data-v="max"]').first().click();
+  await page.waitForTimeout(1500);
+  registra(baixadas.length >= 1 && baixadas[0].includes('/galeria/' + EVENTO.slug + '/festa-junina/baixar/FOTO_ACHADA_001'), 'Baixar: cada foto passa pelo /baixar/ do evento dela', baixadas.slice(0, 2));
+  await page.locator('#g-folha [data-acao="fechar-folha"]').click();
+  await page.waitForTimeout(400);
+  registra(await page.locator('#g-folha').isHidden(), 'Baixar: Fechar fecha a folha', await page.locator('#g-folha-msg').textContent());
   // Cartão "minhas fotos" (v3.9.0): montado no aparelho, num canvas.
   registra(await page.locator('#rs-cartao-abrir').isVisible(), 'Cartão: o botão aparece com o resultado', '');
   await page.locator('#rs-cartao-abrir').click();
