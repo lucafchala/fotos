@@ -8,9 +8,8 @@ com JavaScript puro e HTML renderizado no servidor, sem framework, sem bundler
 e sem etapa de build.
 
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
-  <https://entrenos2026.com> (ainda fechado: mostra "em breve" até o
-  lançamento).
-- Versão atual: **6.7.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+  <https://entrenos2026.com> (lançado).
+- Versão atual: **6.8.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -50,11 +49,14 @@ e sem etapa de build.
 - **Download em resolução completa.** "Tamanho máximo" entrega o original do
   Drive, byte a byte; "Para redes" entrega o arquivo correspondente da pasta
   "Para o Instagram". O site não redimensiona nem recodifica. O download tem
-  fila automática ("Na fila… tentando de novo"), com espera crescente, uma
-  tentativa por aba e "Cancelar".
+  fila: quando o Google recusa, espera **uma vez** (com contagem e "Cancelar"),
+  tenta uma vez mais e, se falhar, mostra "Tentar de novo" (6.8.0).
 - **Baixar tudo.** O botão "Baixar tudo" baixa as fotos do evento pelo próprio
-  site, com a mesma fila do download comum; com um filtro ligado (um ano, um
-  fotógrafo), só o que está na tela. Desde a 3.7.2 a galeria do visitante não
+  site; com um filtro ligado (um ano, um fotógrafo), só o que está na tela.
+  Acima de 10 fotos a folha **pergunta antes** (com o tamanho estimado) e baixa
+  do melhor jeito do aparelho (6.8.0, #248): no computador, num **ZIP** só (no
+  disco, ou em partes de 300 MB); no iPhone, no iPad e no Android com a folha de
+  compartilhar, em lotes de 10; sem isso, uma a uma pela fila. Desde a 3.7.2 a galeria do visitante não
   leva à pasta do Drive: com atalhos e subpastas o Drive não junta tudo, e quem
   não é dono da pasta de destino não entra.
 - **Filtro por ano.** Evento com seções que são anos (2026, 2025…) ganha as
@@ -97,6 +99,16 @@ e sem etapa de build.
   com capa e contagem. Em álbum de família ou privado o cartão sai genérico.
 - **PWA.** Manifest, ícones PNG e instalação como app a partir do `/dashboard`;
   as páginas públicas não pedem instalação.
+- **Acesso controlado por projeto (6.8.0, #136).** O dono liga senha, código
+  por e-mail (com lista de e-mails e domínios) e/ou pedido com aprovação; entra
+  quem passar por qualquer um. A tela de entrada é feita para o celular. Uma
+  porta só vale para a página, a galeria, as fotos, os downloads e as buscas.
+  Com "Disponível até" (#441), a galeria encerra sozinha na data (aviso nos 14
+  dias antes), sem apagar nada.
+- **Lançamento marcado.** Antes da hora, qualquer projeto mostra uma tela com
+  contagem regressiva, a data por extenso e "Adicionar à agenda" (.ics) (6.8.0).
+- **Faixa de fotos escolhidas.** O dono marca até 24 fotos e a página do
+  projeto mostra a faixa, que abre a galeria na foto (6.8.0, #249).
 - **Acesso por tipo de álbum.** A galeria de álbuns públicos abre sem login e
   sem o portão do Drive. Família e privados usam o passe de 12 h emitido pelo
   portão do Drive, que combina Turnstile e aceite dos Termos, validados no
@@ -119,14 +131,18 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   ordem de ano, quem fotografou, recado final e Pix para apoiar o projeto.
   Cada evento mora em `entrenos2026.com/<evento>`. A faixa de eventos mostra
   "N de 25", e as setas de anterior/próximo seguem a mesma ordem (6.0.8).
-- **Busca pelo rosto.** A pessoa tira uma selfie e vê as fotos em que
-  aparece, em todos os eventos ("minhas fotos"). Usa a Amazon Rekognition
+- **Busca pelo rosto.** A pessoa tira uma selfie (a câmera pega três quadros em
+  sequência: de frente, virar, sorrir) e vê as fotos em que aparece, em todos
+  os eventos ("minhas fotos"). A busca é em etapas: a 1ª selfie procura sozinha
+  e as outras só entram se achar menos de 5 fotos. No pico, a tela espera com
+  contagem e "Cancelar" (6.8.0). Usa a Amazon Rekognition
   (São Paulo); o índice é montado por um indexador no GitHub Actions. Há
   "Não quero aparecer na busca", e o índice de rostos nunca é apagado sozinho
   (6.0.0). Vale também na galeria de página única, junto com a busca nas fotos
   (6.5.0). Guia, custos e LGPD: [docs/ROSTO.md](./docs/ROSTO.md).
 - **Procurar nas fotos.** Busca por texto (o número da camisa, uma faixa) e
-  por coisas que aparecem nas fotos.
+  por coisas que aparecem nas fotos. Cada projeto escolhe quais leituras rodam
+  (6.8.0).
 - **Mandar suas fotos.** O botão leva cada pessoa à pasta de envio certa do
   Drive, por evento. Sem pasta de envio, abre a pasta do álbum. O envio pelo
   próprio site (`/enviar`, sem abrir o Drive, com crédito de quem enviou) está
@@ -145,24 +161,32 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   (6.3.0). Guia: [docs/ALBUM.md](./docs/ALBUM.md), "Evento só para a turma".
 - **Créditos por pasta.** Cada subpasta tem o seu fotógrafo; o filtro de
   fotógrafos segue a ordem das linhas dos créditos (5.2.1).
-- **Lançamento.** Até o dono lançar (agora ou com dia e hora marcados), nada do
-  álbum é público. Existe uma prévia com senha para quem testa, e a editora do
+- **Lançamento.** O Entre Nós já foi lançado. Antes disso, nada do álbum era
+  público (agora ou com dia e hora marcados). Existe uma prévia com senha para quem testa, e a editora do
   álbum tem acesso próprio ao painel.
 - **Extras.** "A turma em números" (`/numeros`), ajuda (`/ajuda`), aviso no
   celular quando chegam fotos novas (Web Push) e o cartão "minhas fotos" para
-  os stories.
-- **Originais no R2.** Antes do lançamento, o cron copia os originais do álbum
-  para o Cloudflare R2. Quando muita gente baixa, a conta do Drive não trava.
+  os stories (só no álbum; a galeria comum não o oferece, 6.8.0).
+- **Originais no R2, só sob demanda.** O primeiro download de uma foto a grava
+  no Cloudflare R2 e ela fica lá **30 dias**; o cron não pré-copia nem aquece
+  (6.8.0). Quando muita gente baixa a mesma foto, a conta do Drive não trava.
 
 ### Para o dono
 
 - **Painel `/dashboard`.** Login com senha (PBKDF2) e sessão de 24 h em cookie
   HTTP-only. Uma navegação só: barra lateral no computador e barra de baixo no
-  celular, com as seções **Eventos**, **Pedidos**, **Métricas** e **Ajustes**.
+  celular, com as abas **Projetos**, **Pedidos**, **Métricas**, **Entre Nós** e
+  **Ajustes** (redesenho de 6.8.0, pensado para o celular; o menu "⋯" do
+  projeto tem 5 itens e a edição é em abas, uma delas "Recursos com custo").
 - **Projetos.** Criar, editar, duplicar, excluir, ordenar, destacar, ocultar,
   marcar "Em breve", definir status e prazo, guardar notas privadas, até 6 fotos
   de capa, descrição por foto, link do Drive e link extra. A seleção em massa
   aplica categoria ou tipo de acesso a vários projetos.
+- **Relatório para o cliente (6.8.0, #439, #265).** `/dashboard/relatorio/<slug>`
+  é uma página A4 para imprimir ou salvar em PDF, com as 10 fotos mais baixadas
+  (o site conta os downloads de cada foto).
+- **Ordem entre câmeras (6.8.0, #440).** "Ajuste de horário por pasta"
+  (`pasta = ±HH:MM`) acerta o relógio de uma câmera só na ordenação.
 - **Pedidos.** Pedidos de remoção agrupados por evento, com miniatura,
   identificação, e-mail, motivo, mensagem e o estado dos e-mails. "Remover da
   galeria" esconde a foto e avisa quem pediu e o autor; "Manter na galeria"
@@ -304,9 +328,10 @@ Cloudflare Worker  (src/index.js)
 - O Resend envia pedidos de remoção, códigos de acesso, suporte e alertas.
 - A Cache API e o snapshot no D1 seguram a lista quando o Drive demora.
 - O R2 guarda só o que está em uso: a miniatura e o original vão para lá na
-  primeira vez que alguém os pede, e somem depois de 7 dias sem uso. O álbum
-  Entre Nós é copiado inteiro antes do lançamento (o seguro contra a cota do
-  Drive); depois do lançamento, segue a mesma regra dos 7 dias.
+  primeira vez que alguém os pede. A miniatura some em 7 dias; o original, em
+  30 dias (sem renovar). Não há pré-cópia nem aquecimento (6.8.0). A faxina de
+  verdade é o lifecycle do bucket, que o dono liga uma vez
+  ([docs/REFERENCIA.md](./docs/REFERENCIA.md#pré-cópia-para-o-r2-490)).
 - O indexador da busca (`scripts/rosto-indexa.mjs`, no GitHub Actions) passa
   pelas fotos novas, manda à Rekognition e grava o resultado no site. Ele
   nunca apaga o índice de rostos sozinho.
@@ -349,6 +374,9 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:envio
 PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:navegador
 ```
 
+O roteiro `verifica:celular` aceita outro projeto com
+`--slug=<slug>` (ou `VERIFICA_SLUG`); o padrão é `entrenos2026`.
+
 `verifica:galeria` cobre a galeria própria, a resolução por aparelho, o zoom,
 os downloads exatos, as favoritas, o vídeo no site, a grade virtual, o modo
 rede ruim e o "Pedir remoção". `SO_CENARIO=<trecho>` roda só os cenários com
@@ -366,6 +394,12 @@ Google simulado. `verifica:navegador`
 roda contra o `wrangler dev`; os outros usam o `src/index.js` de verdade num
 servidor local.
 
+A galeria e o painel vão minificados (esbuild). Depois de mexer em
+`src/ui/galeria.js` ou `src/ui/dashboard.js`, rode `npm run build:min`; o teste
+`script-min` reprova se esquecer. Duas medições à mão (precisam de Chromium):
+`node --import ./scripts/node-com-workers.mjs scripts/mede-velocidade.mjs` (o
+painel) e `node scripts/mede-visualizador.mjs` (o visualizador).
+
 Se você editar `docs/legal/`, `fonts/`, `vendor/` ou o SVG dos ícones, regere o
 módulo correspondente antes de commitar:
 
@@ -374,6 +408,7 @@ npm run build:legal
 npm run build:fonts
 npm run build:vendor
 npm run build:icons
+npm run build:min
 ```
 
 ## Deploy
@@ -403,7 +438,7 @@ npm run build:icons
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.7. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.8. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint, como verificar. |

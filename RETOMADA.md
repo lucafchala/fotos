@@ -102,6 +102,7 @@ src/
     legal-docs.js  ← GERADO. Não edite. Veja abaixo.
     fonts.js       ← GERADO de fonts/*.woff2 (npm run build:fonts). Não edite.
     vendor.js      ← GERADO de vendor/ (npm run build:vendor). Não edite.
+    min.js         ← GERADO por `npm run build:min`: galeria.js, galeria-extra.js e dashboard.js minificados. Não edite.
     icons.js       ← GERADO de icon-svg.js (npm run build:icons): os PNG do apple-touch-icon e do manifest. Não edite.
 docs/legal/     ← os documentos de conformidade, em markdown. A FONTE da verdade.
 fonts/          ← o Inter servido em /fonts/ (desde #131, sem Google Fonts) + licença OFL
@@ -110,6 +111,9 @@ scripts/build-legal-docs.mjs  ← markdown → legal-docs.js
 scripts/build-fonts.mjs       ← WOFF2 → fonts.js
 scripts/build-vendor.mjs      ← vendor/ → vendor.js, com o hash do conteúdo no nome publicado
 scripts/build-icons.mjs       ← icon-svg.js → icons.js (PNG 180/192/512/512 maskable, via sharp)
+scripts/build-min.mjs         ← esbuild: galeria, galeria-extra e painel → `src/content/min.js` (GERADO, não edite; `npm run build:min`, §5.31)
+scripts/mede-velocidade.mjs   ← mede as idas ao KV e o tempo do painel contra o Worker local
+scripts/mede-visualizador.mjs ← mede o visualizador no Chromium (`MEDE_CENARIOS`, `MEDE_PEDIDOS`)
 scripts/smoke.sh              ← smoke do deploy (e `npm run smoke:local`)
 scripts/fonte-do-preload.mjs  ← acha a fonte pré-carregada no HTML; o smoke e a suíte usam o mesmo
 scripts/deploy-duplicado.mjs  ← um push publica uma vez só: o deploy.yml pula o push repetido (#186)
@@ -1229,6 +1233,17 @@ Código em `src/controle.js`, `src/ui/entrada.js` e, em `src/index.js`, a seçã
 - **A lista de e-mails não entra no backup** do painel (D1, como a lista de formandos). Restaurar um backup deixa o método ligado e a lista vazia até o dono recadastrar.
 - **O dono configura:** só a migração `0009_controle_email.sql` (o deploy aplica) e, para o código por e-mail, `RESEND_API_KEY` e `SIGNING_SECRET` (já usados pelo portão do Drive; sem eles o método responde 503 e a tela avisa).
 
+### 5.31. Build minificado, worktrees de agente e campo novo do projeto (6.8.0)
+
+- **`npm run build:min` depois de mexer em `src/ui/galeria.js`, `src/ui/galeria-extra.js` ou `src/ui/dashboard.js`.** O que o navegador recebe é o minificado de `src/content/min.js` (nome com o hash do texto legível: `/galeria.<hash>.js`, `/galeria-extra.<hash>.js`, `/painel.<hash>.js`). Se o build atrasar, `scriptAsset()` cai no texto inteiro e funciona, só mais pesado; `tests/script-min.test.js` reprova o atraso, então rode o build antes de commitar. O `[build]` do `wrangler.toml` o roda no deploy, no `dev` e no `versions upload`. Teste que lê o script da galeria ou do painel lê o texto legível (`GALERIA_JS.texto`, `tests/helpers/painel-inline.js`), nunca o HTML.
+- **Os downloads moram em outro arquivo.** Folha de baixar, ZIP, lotes e fila saem de `galeria.js` para `galeria-extra.js`, buscado em tempo ocioso ou no primeiro toque em baixar (ponte `window.__galeriaX`). Mexeu em download? É lá, e o harness de `verifica:galeria` espera a rota nova.
+- **Campo novo do projeto vai em `DEFAULT_EVENT` (§5.30).** Vale para `faixaFotos`, `galeriaAjusteHorario`, `buscaLeituras`, `lancarContagem` e qualquer outro: sem ele um PUT parcial apaga o campo. Sanitize no PUT e limite no restore do backup, também.
+- **Worktree de agente parte da `main`, não do seu branch.** `git worktree add` sem a base explícita herda a `main`; o trabalho dos outros branches não está lá até o merge. Confira `git log --oneline origin/main..HEAD` antes de achar que um commit sumiu, e passe a base ao criar.
+- **R2 sob demanda (§5.17-a):** não há pré-cópia nem aquecimento do cron; só o indexador pede miniaturas (`AQUECE_LARGURAS`, §5.23). O dono roda o lifecycle de 30 dias uma vez.
+- **Download de muitas fotos:** a decisão de modo (ZIP, lotes, fila) é pura, em `src/ui/baixar-modo.js`; a folha confirma acima de 10 fotos. O ZIP é "store" montado no navegador (`src/ui/zip-store.js`), só em ponteiro fino fora do iOS, com limite de 200 arquivos e 3 GB (disco) ou 600 MB (memória).
+- **Busca pelo rosto em etapas:** a 1ª selfie paga sozinha; as outras só se `ROSTO_ETAPAS_MINIMO` não for atingido (`precisaOutraEtapa`). Mexer nas fichas por etapa muda o custo; `tests/rosto-etapas.test.js` prende.
+- **Verificadores por slug:** `verifica:celular` aceita `--slug=` ou `VERIFICA_SLUG` (padrão `entrenos2026`).
+
 ## 6. Como fazer uma mudança
 
 1. Branch a partir de `main`, um assunto por branch — nomes, ciclo de vida e a
@@ -1323,9 +1338,9 @@ revertido.
 ## 8. O que fica pendente
 
 **Depois da v3.0.0 (30/10/2026)** — cada item é uma issue:
-- uso: ZIP no computador (#248), faixa de fotos na página do projeto (#249),
-  selo de fotos novas (#250), QR code no painel (#251), duplicar evento
-  (#140), painel no celular (#220);
+- uso: selo de fotos novas (#250), QR code no painel (#251), duplicar evento
+  (#140); (o ZIP #248, a faixa #249 e o painel no celular #220 entraram na
+  6.8.0);
 - desempenho: script da galeria como arquivo com cache (#252), primeira
   fileira no servidor (#253), proporção real das capas (#254), medição de
   desempenho com p75 no painel (#134, trabalho começado no branch local

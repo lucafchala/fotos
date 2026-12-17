@@ -62,6 +62,8 @@ segurança"; o portão de CSRF, em "Rotas HTTP".
 O que o painel **não** faz: não hospeda fotos (ficam no Drive; o site só guarda
 o link), não edita imagem e não tem mais de um usuário.
 
+> **Redesenho da 6.8.0 (foco no celular).** As abas passam a ser **Projetos, Pedidos, Métricas, Entre Nós e Ajustes** (a aba Entre Nós só aparece com um álbum de domínio próprio); o menu "⋯" do projeto tem 5 itens; a edição do projeto é em abas (Geral, Página, Galeria, Acesso, Busca e **Recursos com custo**, que explica o que gasta na AWS e que nada é cobrado do cliente) e abre em tela cheia no celular; o link do relatório fica na edição. Nenhuma função some, só muda de lugar, e os endpoints são os mesmos. O JS do painel é o arquivo `/painel.<hash>.js` (imutável, gerado por `npm run build:min`). As seções abaixo descrevem os blocos; quando um nome de aba divergir, vale este parágrafo. Novos campos do projeto: Acesso (senha, código por e-mail, aprovação, "Disponível até", lançamento com contagem), Galeria ("Ajuste de horário por pasta") e Busca (leituras do projeto). Relatório: `/dashboard/relatorio/<slug>`.
+
 ### O que o redesenho decidiu
 
 | Decisão | Por quê |

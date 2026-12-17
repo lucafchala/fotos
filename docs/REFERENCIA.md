@@ -914,6 +914,23 @@ Guia em [`docs/ALBUM.md`](./ALBUM.md), "Evento só para a turma"; código em `sr
 | POST | `/api/acesso/lista` | quem aprova | `{slug, texto}`: a lista de formandos, colada como vier (`normalizaLista`) |
 | POST | `/api/acesso/fechar-todos` | quem aprova | `{slug}`: sobe `acessoGeracao` e cancela todo mundo no D1 |
 
+### Rotas da 6.8.0
+
+Todo POST passa pelo portão de CSRF. Guia do controle de acesso: `RETOMADA.md` §5.30.
+
+| Método | Path | Quem | O que faz |
+| --- | --- | --- | --- |
+| POST | `/api/entrada/senha` | qualquer um | `{slug, senha, form_token, turnstileToken}`: confere a senha do projeto e, se certa, põe o cookie `ctrl_<slug>`. Só a senha errada gasta o limite |
+| POST | `/api/entrada/codigo` | qualquer um | `{slug, email, form_token, turnstileToken}`: pede o código de 6 dígitos. A resposta é igual com o e-mail na lista ou fora dela (token HMAC sem o código); o envio roda em `waitUntil` |
+| POST | `/api/entrada/confirmar` | qualquer um | `{slug, email, code, token}`: troca o código (10 min, 5 tentativas) pelo cookie `ctrl_<slug>` |
+| GET | `/api/lancamento/<slug>.ics` | qualquer um | O lembrete do lançamento marcado, para a agenda (só com a contagem ligada) |
+| POST | `/api/galeria/faixa` | dono | A foto marcada (ou desmarcada) na faixa da página do projeto (`faixaFotos`, até 24) |
+| GET | `/api/metrics/fotos` | dono | As 10 fotos mais baixadas (total e 90 dias) |
+| GET | `/dashboard/relatorio/<slug>` | dono | O relatório do projeto para o cliente (A4, para imprimir ou salvar em PDF) |
+| GET | `/painel.<hash>.js` e `/galeria-extra.<hash>.js` | qualquer um | O JS do painel e a folha de download da galeria, imutáveis e minificados (`npm run build:min`) |
+
+Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEmail`/`controleAprovacao` e `controleDias`, `disponivelAte`, `lancarContagem`, `faixaFotos`, `galeriaAjusteHorario`, `buscaLeituras`.
+
 ### Autenticadas (cookie `__Host-session` válido)
 
 | Método | Path | Função |

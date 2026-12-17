@@ -198,7 +198,12 @@ no #178.
    (`src/previa.js`, a faixa e o menu "Testes")? Rode
    `npm run verifica:previa`. Mudou o envio pelo site (`src/envio.js`,
    `src/ui/enviar.js`, as rotas `/api/envio/*`)? Rode `npm run verifica:envio`.
-   Os `verifica:*` que dispensam o wrangler
+   Mudou a galeria ou o painel (`src/ui/galeria*.js`, `dashboard.js`)? Rode
+   `npm run build:min` antes de commitar (o teste `script-min` reprova o
+   atraso; `RETOMADA.md` §5.31). Mudou a velocidade? Meça, não adivinhe:
+   `scripts/mede-velocidade.mjs` (painel) e `scripts/mede-visualizador.mjs`
+   (visualizador). Em worktree de agente, a base é a `main`, não o seu
+   branch (mesma seção). Os `verifica:*` que dispensam o wrangler
    também rodam na CI (job *Roteiros no navegador*), mas rode antes de
    empurrar — a CI é a confirmação, não o primeiro aviso. Mudou login,
    healthz ou algo que o smoke do deploy olha? Rode também
