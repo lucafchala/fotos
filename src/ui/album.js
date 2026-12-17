@@ -19,7 +19,7 @@ import { enderecoDoAlbum, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, font
 import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio } from '../drive.js';
 import { urlFoto } from '../foto-rota.js';
 import { HONEYPOT_CSS } from '../security.js';
-import { ROSTO_CSS, BUSCA_CSS } from './indice-comum.js';
+import { ROSTO_CSS, ROSTO_FOLHA_CSS, BUSCA_CSS } from './indice-comum.js';
 import { GALERIA_ESTILOS, DOMINIOS_DE_ALBUM, PALETA_ALBUM as P } from '../config.js';
 import { brCodePix } from '../pix.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
@@ -514,6 +514,7 @@ export function albumHTML(p) {
     ${CSS_BASE}
     ${cssEstilo}
     ${ROSTO_CSS}
+    ${p.rostoDialog ? ROSTO_FOLHA_CSS : ''}
     ${p.buscaFotos ? BUSCA_CSS : ''}
     ${HONEYPOT_CSS}
   </style>

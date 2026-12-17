@@ -11,6 +11,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken } from '../src/index.js';
 import { saveEvents } from '../src/utils.js';
 import { ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_ETAPAS_MINIMO } from '../src/config.js';
+
+// n ids de foto no formato dos testes (FOTO_ + 8 letras + 2 dígitos).
+const fotos = (/** @type {string} */ l, /** @type {number} */ n) => Array.from({ length: n }, (_, i) => `FOTO_${l.repeat(8)}${String(i + 1).padStart(2, '0')}`);
 import { precisaOutraEtapa } from '../src/rosto.js';
 import { withDurableObjects } from './helpers/do.js';
 
@@ -98,21 +101,21 @@ describe('precisaOutraEtapa: quando a próxima selfie entra', () => {
 
 describe('a busca em etapas no servidor', () => {
   it('1ª selfie com fotos suficientes: para cedo, uma chamada e uma ficha de cada balde', async () => {
-    porSelfie = { A: ['FOTO_AAAAAAAA01', 'FOTO_AAAAAAAA02', 'FOTO_AAAAAAAA03', 'FOTO_AAAAAAAA04', 'FOTO_AAAAAAAA05'], B: ['FOTO_BBBBBBBB01'] };
+    porSelfie = { A: fotos('A', ROSTO_ETAPAS_MINIMO), B: ['FOTO_BBBBBBBB01'] };
     const res = await busca([S.A, S.B]);
     expect(res.status).toBe(200);
-    expect((await res.json()).resultados).toHaveLength(5);
+    expect((await res.json()).resultados).toHaveLength(ROSTO_ETAPAS_MINIMO);
     expect(awsChamadas).toBe(1);
     expect(fichas(DO_IP, CHEIO_IP)).toBe(CHEIO_IP - 1);
     expect(fichas(GLOBAL, CHEIO_GLOBAL)).toBe(CHEIO_GLOBAL - 1);
   });
 
   it('1ª com pouco: segue para a 2ª selfie e une sem repetir foto; uma ficha por etapa', async () => {
-    porSelfie = { A: ['FOTO_AAAAAAAA01', 'FOTO_AAAAAAAA02'], B: ['FOTO_AAAAAAAA02', 'FOTO_BBBBBBBB01', 'FOTO_BBBBBBBB02', 'FOTO_BBBBBBBB03'] };
+    porSelfie = { A: ['FOTO_AAAAAAAA01', 'FOTO_AAAAAAAA02'], B: ['FOTO_AAAAAAAA02', ...fotos('B', ROSTO_ETAPAS_MINIMO)] };
     const res = await busca([S.A, S.B, S.C]);
     const j = await res.json();
     expect(res.status).toBe(200);
-    expect(j.resultados.map((/** @type {{id: string}} */ r) => r.id).sort()).toEqual(['FOTO_AAAAAAAA01', 'FOTO_AAAAAAAA02', 'FOTO_BBBBBBBB01', 'FOTO_BBBBBBBB02', 'FOTO_BBBBBBBB03'].sort());
+    expect(j.resultados.map((/** @type {{id: string}} */ r) => r.id).sort()).toEqual(['FOTO_AAAAAAAA01', 'FOTO_AAAAAAAA02', ...fotos('B', ROSTO_ETAPAS_MINIMO)].sort());
     expect(awsChamadas).toBe(2);
     expect(fichas(DO_IP, CHEIO_IP)).toBe(CHEIO_IP - 2);
     expect(fichas(GLOBAL, CHEIO_GLOBAL)).toBe(CHEIO_GLOBAL - 2);

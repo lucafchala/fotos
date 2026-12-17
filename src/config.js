@@ -643,19 +643,23 @@ export const ROSTO_REGIAO_PADRAO = 'sa-east-1';
 // pessoa de lado, de longe e com pouca luz; o preço é aparecer, no fim da
 // lista, um parecido de vez em quando. Os achados vêm do mais certo para o
 // menos certo. Era 90.
-export const ROSTO_LIMIAR = 80;
+export const ROSTO_LIMIAR = 75;
 // A busca no álbum vai mais longe (v3.8.2, pedido do dono: "que apareçam todas
 // as fotos em que a pessoa possa estar"). De ROSTO_LIMIAR_BUSCA até
 // ROSTO_LIMIAR a foto entra num grupo à parte, "Talvez seja você", no fim.
-export const ROSTO_LIMIAR_BUSCA = 70;
+// 17/12 (dono: "melhor sobrar do que faltar", "é pra ser permissivo"): 70 → 50.
+export const ROSTO_LIMIAR_BUSCA = 50;
 // "Não quero aparecer": apaga do índice todo rosto acima deste limiar — SEMPRE
 // abaixo de ROSTO_LIMIAR_BUSCA (a régua mais baixa da busca, a do "Talvez"),
 // porque aqui errar para mais é o lado seguro: o que a busca acharia, a saída
 // apaga. Era 75 até a 3.8.1 (a busca ia só até 80).
-export const ROSTO_LIMIAR_SAIR = 65;
+export const ROSTO_LIMIAR_SAIR = 45;
 // No máximo quantas fotos voltam numa busca (a pessoa mais fotografada da
 // turma não passa disso num álbum de alguns milhares).
-export const ROSTO_MAX_RESULTADOS = 400;
+// 17/12: sem teto prático ("se a pessoa está em 12 mil fotos, aparecem as 12 mil",
+// do mais provável para o menos). Era 400. A AWS devolve até 4096 por busca; as
+// sementes (SearchFaces) completam o resto.
+export const ROSTO_MAX_RESULTADOS = 20000;
 // A selfie chega já reduzida pelo navegador (640 px, JPEG): ~60 KB. O teto em
 // base64 deixa folga e mantém o JSON.parse dentro dos 10 ms de CPU do plano
 // grátis.
@@ -667,7 +671,7 @@ export const ROSTO_SELFIES_MAX = 3;
 // uma do teto global). Só se ela achar menos que ROSTO_ETAPAS_MINIMO fotos, ou
 // se não tiver rosto, a próxima entra, com as fichas dela, até ROSTO_SELFIES_MAX.
 // Sem ficha para a etapa extra, a busca devolve o que já achou (sem 429).
-export const ROSTO_ETAPAS_MINIMO = 5;
+export const ROSTO_ETAPAS_MINIMO = 50;
 // Busca em duas etapas (v3.3): as fotos em que a pessoa aparece com
 // semelhança ≥ ROSTO_SEMENTE_MIN viram "sementes" e cada uma procura os
 // rostos parecidos com ELA — acha a mesma pessoa de lado, de longe ou com

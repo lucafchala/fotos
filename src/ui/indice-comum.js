@@ -6,6 +6,7 @@
 import { honeypotFieldHTML } from '../security.js';
 import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../config.js';
 import { EMBUTIDO_FONTE } from './navegador-embutido.js';
+import { FOLHA_HTML, FOLHA_CSS, BTN_CSS } from './galeria-extra.js';
 
 /** O CSS do diálogo e do resultado da busca pelo rosto (usa as variáveis de cor da página). */
 export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;font-size:.7rem;opacity:.75}
@@ -31,6 +32,9 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs .rs-dicas li::before{content:"";position:absolute;left:.15rem;top:.5em;width:.45rem;height:.45rem;border-radius:50%;background:var(--accent)}
 .rs-nova{position:relative;outline:2px solid var(--accent);outline-offset:-2px}
 .rs-nova::after{content:"nova";position:absolute;left:.35rem;top:.35rem;padding:.1rem .45rem;border-radius:999px;background:var(--accent);color:var(--bg-page);font-size:.7rem;font-weight:700}
+.rs-baixar{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.rs-baixar[hidden]{display:none}
+.rs-baixar .rs-btn{flex:1 1 12rem;min-height:48px}
 .rs-talvez{margin-top:1.6rem;padding-top:1rem;border-top:1px dashed var(--border)}
 .rs-talvez>p{font-size:.85rem;color:var(--text-muted);margin:.2rem 0 .6rem}
 .rs-erro{color:var(--warn-text);min-height:1.2em;margin:.4rem 0}
@@ -150,15 +154,23 @@ export const SCRIPT_NOVAS = slug => `(function () {
   }
 })();`;
 
+/**
+ * A folha de baixar (a da galeria-extra) nas páginas que não são a galeria: o
+ * índice e o álbum. As cores que só a galeria define vêm das desta página.
+ */
+export const ROSTO_FOLHA_CSS = `.g-folha{--bg-card-2:var(--bg-card);--accent-text:var(--bg-page);--text-dim:var(--text-muted);--sai:cubic-bezier(.23,1,.32,1)}
+${BTN_CSS}
+${FOLHA_CSS}`;
+
 /** O diálogo da busca pelo rosto (o script liga o botão; sem JS, nada aparece). */
 /** @param {string} [base] o começo dos links da galeria (para "Como funciona") */
 /**
  * @param {string} [base]
- * @param {{ semIsca?: boolean, cartao?: boolean }} [opts] `semIsca`: a página já tem o campo-isca; `cartao`: o cartão "minhas fotos" (só o álbum)
+ * @param {{ semIsca?: boolean, cartao?: boolean, folha?: boolean }} [opts] `semIsca`: a página já tem o campo-isca; `cartao`: o cartão "minhas fotos" (só o álbum); `folha`: a folha de baixar (a galeria já tem a sua)
  *   (o pedido de remoção da galeria de página única, 6.5.0): o script lê o
  *   mesmo `id`, e repetir o campo duplicaria o `id`.
  */
-export function rostoHTML(base, { semIsca = false, cartao = false } = {}) {
+export function rostoHTML(base, { semIsca = false, cartao = false, folha = false } = {}) {
   return `<dialog class="rs" id="rs" aria-labelledby="rs-t">
     <form method="dialog" id="rs-form">
       <p class="rs-t" id="rs-t">Achar minhas fotos pelo rosto</p>
@@ -211,7 +223,7 @@ export function rostoHTML(base, { semIsca = false, cartao = false } = {}) {
       <div class="rs-acoes"><button type="button" class="rs-btn" id="rs-cam-cancelar">Cancelar</button></div>
     </div>
   </dialog>
-  <section class="rs-res" id="rs-res" hidden aria-live="polite"><h2 id="rs-res-t" tabindex="-1"></h2><p id="rs-res-sub"></p><div class="rs-grupos" id="rs-grade"></div>${cartao ? '<p class="rs-cartao-linha" id="rs-cartao-linha" hidden><button type="button" class="rs-btn rs-btn-1" id="rs-cartao-abrir">Criar cartão para os stories</button></p>' : ''}<p class="rs-de-novo"><button type="button" class="rs-btn" id="rs-de-novo">Tentar com outra selfie</button> <button type="button" class="rs-link" id="rs-esquecer">Esquecer neste aparelho</button></p></section>
+  <section class="rs-res" id="rs-res" hidden aria-live="polite"><h2 id="rs-res-t" tabindex="-1"></h2><p id="rs-res-sub"></p><div class="rs-baixar" id="rs-baixar" hidden></div><div class="rs-grupos" id="rs-grade"></div>${cartao ? '<p class="rs-cartao-linha" id="rs-cartao-linha" hidden><button type="button" class="rs-btn rs-btn-1" id="rs-cartao-abrir">Criar cartão para os stories</button></p>' : ''}<p class="rs-de-novo"><button type="button" class="rs-btn" id="rs-de-novo">Tentar com outra selfie</button> <button type="button" class="rs-link" id="rs-esquecer">Esquecer neste aparelho</button></p></section>
   ${cartao ? `<dialog class="rs rs-cartao" id="rs-cartao" aria-labelledby="rs-cartao-t">
     <h2 id="rs-cartao-t">Seu cartão</h2>
     <p class="rs-cartao-sub">Feito aqui no seu celular, com as suas melhores fotos. Nada é enviado: só sai daqui se você compartilhar.</p>
@@ -221,7 +233,7 @@ export function rostoHTML(base, { semIsca = false, cartao = false } = {}) {
       <button type="button" class="rs-btn" id="rs-cartao-baixar">Baixar</button>
       <button type="button" class="rs-btn rs-btn-1" id="rs-cartao-enviar" hidden>Compartilhar</button>
     </div>
-  </dialog>` : ''}`;
+  </dialog>` : ''}${folha ? FOLHA_HTML : ''}`;
 }
 
 /**
@@ -701,12 +713,115 @@ export const SCRIPT_ROSTO = `(function () {
     if (m) m.remove();
     document.getElementById('rs-res').hidden = true;
   });
+  // ---- Baixar todas as fotos do resultado ----
+  // O fluxo é o da galeria (galeria-extra.js: a folha, o ZIP em partes, os
+  // lotes do compartilhar no celular, a fila com espera única, a confirmação
+  // acima de 10): vem como o mesmo arquivo imutável e é carregado no primeiro
+  // toque. Cada foto passa pelo mesmo /baixar/ de sempre (mesmo portão, mesma
+  // contagem). Aqui só fica a ponte e os botões.
+  var dlRs = null, dlPedido = null, folhaMinha = false;
+  function ponteDoRosto() {
+    var folha = document.getElementById('g-folha');
+    var flut = document.getElementById('g-aviso-flut'), flutT = 0;
+    return {
+      D: { slug: D.slug, cap: '', amigavel: null }, fotos: [], fav: new Set(), vistas: [], folha: folha,
+      favoritas: function () { return []; },
+      enderecoDaFoto: function (id) { return BASE + (BASE ? '' : '/') + '?foto=' + encodeURIComponent(id); },
+      semExt: function (n) { n = String(n || ''); var i = n.lastIndexOf('.'); return i > 0 ? n.slice(0, i) : n; },
+      extDoNome: function (n) { n = String(n || ''); var i = n.lastIndexOf('.'); var e = i >= 0 ? n.slice(i + 1).toLowerCase() : ''; return e === 'jpeg' ? 'jpg' : e; },
+      fmtBytes: function (n) { if (!n) return ''; var mb = n / 1e6; return mb < 1 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : mb.toLocaleString('pt-BR', { maximumFractionDigits: mb < 10 ? 1 : 0 }) + ' MB'; },
+      noTopo: function (marca) { return !!(history.state && history.state.g === marca); },
+      empilha: function (estado, url) { history.pushState(estado, '', url); },
+      avisa: function (t) {
+        if (!flut) return;
+        flut.textContent = t; flut.classList.add('on');
+        clearTimeout(flutT); flutT = setTimeout(function () { flut.classList.remove('on'); }, 2600);
+      },
+      dl: null
+    };
+  }
+  function carregaDl() {
+    if (dlRs) return Promise.resolve(dlRs);
+    if (dlPedido) return dlPedido;
+    dlPedido = new Promise(function (ok, falha) {
+      var ponte = ponteDoRosto();
+      var s = document.createElement('script');
+      s.galeriaX = ponte;
+      s.src = D.extra;
+      s.onload = function () { dlRs = ponte.dl; if (dlRs) ok(dlRs); else { dlPedido = null; falha(new Error('extra')); } };
+      s.onerror = function () { dlPedido = null; s.remove(); falha(new Error('extra')); };
+      document.head.appendChild(s);
+    });
+    return dlPedido;
+  }
+  // Fechar a folha (botão, fundo, Esc, voltar do celular) quando foi esta busca que a abriu.
+  document.addEventListener('click', function (e) {
+    var folha = document.getElementById('g-folha');
+    if (!dlRs || !folhaMinha || !folha || folha.hidden) return;
+    var b = e.target && e.target.closest ? e.target.closest('[data-acao="fechar-folha"]') : null;
+    if (e.target === folha || b) { folhaMinha = false; dlRs.fechaFolha(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    var folha = document.getElementById('g-folha');
+    if (e.key === 'Escape' && dlRs && folhaMinha && folha && !folha.hidden) { e.preventDefault(); folhaMinha = false; dlRs.fechaFolha(); }
+  });
+  window.addEventListener('popstate', function () {
+    var folha = document.getElementById('g-folha');
+    if (dlRs && folhaMinha && folha && !folha.hidden && !(history.state && history.state.g === 'folha')) { folhaMinha = false; dlRs.fechaFolha(true); }
+  });
+  // Cada achado vira o registro que a galeria-extra espera. Sem o peso (o
+  // servidor não o manda aqui), pesoEst só serve para repartir os ZIPs e os lotes.
+  function paraBaixar(lista) {
+    return lista.map(function (r) {
+      return { id: r.id, cap: r.cap || '', nome: r.id + '.jpg', bytes: 0, pesoEst: 6e6, redes: null, video: false, live: null };
+    });
+  }
+  function baixaTodas(lista, botao) {
+    var fotos = paraBaixar(lista);
+    if (!fotos.length) return;
+    botao.disabled = true;
+    carregaDl().then(function (dl) {
+      botao.disabled = false;
+      folhaMinha = true;
+      dl.abreFolha(fotos, true);
+    }, function () {
+      botao.disabled = false;
+      var f = document.getElementById('g-aviso-flut');
+      if (f) { f.textContent = 'Sem conexão para baixar agora. Tente de novo.'; f.classList.add('on'); setTimeout(function () { f.classList.remove('on'); }, 2600); }
+    });
+  }
+  // Um botão por conjunto: sem "Talvez", "Baixar todas (N)"; com ele, as certas
+  // ou todas (as certas primeiro, na ordem das mais parecidas).
+  function baixaBarra(certas, talvez) {
+    var bar = document.getElementById('rs-baixar');
+    if (!bar) return;
+    bar.textContent = '';
+    var todas = certas.concat(talvez);
+    if (!D.extra || !document.getElementById('g-folha') || !todas.length) { bar.hidden = true; return; }
+    function botaoDe(rotulo, lista, primario) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rs-btn' + (primario ? ' rs-btn-1' : '');
+      b.textContent = rotulo;
+      b.addEventListener('click', function () { baixaTodas(lista, b); });
+      bar.appendChild(b);
+    }
+    if (talvez.length && certas.length) {
+      botaoDe('Baixar só as certas (' + certas.length + ')', certas, true);
+      botaoDe('Baixar todas, incluindo "Talvez" (' + todas.length + ')', todas, false);
+    } else {
+      botaoDe('Baixar todas (' + todas.length + ')', todas, true);
+    }
+    bar.hidden = false;
+  }
   function mostra(j, restaurando) {
     var sec = document.getElementById('rs-res');
     var t = document.getElementById('rs-res-t');
     var sub = document.getElementById('rs-res-sub');
     var grade = document.getElementById('rs-grade');
     grade.textContent = '';
+    var barra = document.getElementById('rs-baixar');
+    if (barra) barra.hidden = true;
     sec.hidden = false;
     if (j.removidas !== undefined) {
       t.textContent = 'Pronto: você saiu da busca';
@@ -737,6 +852,7 @@ export const SCRIPT_ROSTO = `(function () {
         desenhaGrupos(tz, talvez);
         grade.appendChild(tz);
       }
+      baixaBarra(lista, talvez);
       if (!restaurando) guarda(j);
     }
     document.getElementById('rs-de-novo').parentNode.hidden = j.removidas !== undefined;
@@ -1071,6 +1187,13 @@ export const SCRIPT_VISOR = `(function () {
     window.addEventListener('popstate', function () { if (dlg.open && empurrou) { empurrou = false; fechaJa(); } });
   }
   // f.k: o álbum e a assinatura da foto (v3.8.8), lidos do link da grade.
+  // A largura da tela em pixels reais, com densidade até 2x (o modo leve do
+  // site), arredondada para cima na lista de larguras.
+  function larguraAlvo() {
+    var alvo = Math.min(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio || 1, 2) * 1.5;
+    for (var n = 0; n < LARGURAS.length; n++) if (LARGURAS[n] >= alvo) return Math.min(LARGURAS[n], 2400);
+    return 2400;
+  }
   function src(f, w) { return '/f/' + encodeURIComponent(f.id) + '/' + w + (f.k ? '?k=' + encodeURIComponent(f.k) : ''); }
   // Aplica o zoom; a foto não sai da tela. Ampliada, pede a versão maior.
   // Liga uma classe de animação por um instante; religar (reflow) permite repetir a cada toque.
@@ -1095,11 +1218,17 @@ export const SCRIPT_VISOR = `(function () {
     if (k < 0 || k >= lista.length) return;
     i = k;
     var f = lista[i];
-    img.classList.add('carregando');
+    var w = larguraAlvo();
+    var cheia = src(f, w);
     aplica(1, 0, 0);
-    img.srcset = LARGURAS.map(function (w) { return src(f, w) + ' ' + w + 'w'; }).join(', ');
-    img.sizes = '100vw';
-    img.src = src(f, 1600);
+    // Na hora, a miniatura da grade (já está em cache); a foto boa entra quando
+    // chega. Antes o visor esperava a foto grande com a anterior borrada.
+    img.removeAttribute('srcset');
+    img.classList.add('carregando');
+    img.src = src(f, 400);
+    var pre = new Image();
+    pre.onload = function () { if (lista[i] === f) img.src = cheia; };
+    pre.src = cheia;
     nEl.textContent = (i + 1) + ' de ' + lista.length;
     evEl.textContent = f.ev || '';
     verA.href = f.href;
@@ -1107,7 +1236,8 @@ export const SCRIPT_VISOR = `(function () {
     antB.hidden = i === 0;
     proxB.hidden = i === lista.length - 1;
     // Já pede a vizinha: passar para a próxima não espera.
-    [i + 1, i - 1].forEach(function (j) { if (lista[j]) { var p = new Image(); p.src = src(lista[j], 1200); } });
+    // 4 à frente e 1 atrás, no MESMO tamanho que o visor vai pedir (aproveita o cache).
+    [i + 1, i + 2, i + 3, i + 4, i - 1].forEach(function (j) { if (lista[j]) { var p = new Image(); p.src = src(lista[j], w); } });
     if (f.aoAbrir) f.aoAbrir();
   }
   function fechaJa() { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); dlg.close(); img.removeAttribute('src'); img.removeAttribute('srcset'); }

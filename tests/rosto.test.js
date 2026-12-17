@@ -18,7 +18,7 @@ import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { galeriaHTML } from '../src/ui/galeria.js';
 import { fotosDaPagina, capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
 import { saveEvents } from '../src/utils.js';
-import { ROSTO_IMAGEM_MAX_B64, ROSTO_BUSCA_IP_BUCKET, ROSTO_LIMIAR_BUSCA, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../src/config.js';
+import { ROSTO_IMAGEM_MAX_B64, ROSTO_BUSCA_IP_BUCKET, ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { ctxColetor } from './helpers/ctx.js';
@@ -230,7 +230,7 @@ describe('/api/rosto/buscar e /api/rosto/sair', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(awsChamadas.map(c => `${c.op} ${c.corpo.FaceId || ''}`)).toEqual([`SearchFaces ${face}`]);
-    expect(awsChamadas[0].corpo.FaceMatchThreshold).toBe(80);
+    expect(awsChamadas[0].corpo.FaceMatchThreshold).toBe(ROSTO_LIMIAR);
     expect((await busca({ imagem: undefined, faces: [] }, '/api/rosto/atualizar')).status).toBe(400);
     awsChamadas = [];
     turnstileOk = false;

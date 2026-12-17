@@ -6,7 +6,8 @@
 // para desenhar o índice custaria a cota do Google e o teto de subrequisições).
 
 import { HONEYPOT_CSS } from '../security.js';
-import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
+import { GALERIA_EXTRA_JS } from './galeria-extra.js';
+import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { albumHTML, ordemDaLinha } from './album.js';
 import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, escape, jsonParaScript, origemDoAlbum, formatDatePT, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, isRestrictedAccess } from '../utils.js';
@@ -95,7 +96,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   // O cartão "minhas fotos" para os stories é só do álbum (com texto de abertura).
   const emAlbum = !!String(event.galeriaAbertura || '').trim();
   const scripts = `${cartoes.length ? `<script nonce="${nonce}">${SCRIPT_NOVAS(slug)}</script>` : ''}
-  ${comRosto ? `<script type="application/json" id="rs-dados" nonce="${nonce}">${jsonParaScript({ slug, titulo: String(event.title || ''), token: /** @type {{ token: string }} */ (rosto).token, idx: /** @type {{ idx?: number }} */ (rosto).idx || 0, ts: TURNSTILE_SITE_KEY, certo: ROSTO_LIMIAR, tentativas: ROSTO_TENTATIVAS_NO_PICO, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug), cartao: emAlbum })}</script>
+  ${comRosto ? `<script type="application/json" id="rs-dados" nonce="${nonce}">${jsonParaScript({ slug, titulo: String(event.title || ''), token: /** @type {{ token: string }} */ (rosto).token, idx: /** @type {{ idx?: number }} */ (rosto).idx || 0, ts: TURNSTILE_SITE_KEY, certo: ROSTO_LIMIAR, tentativas: ROSTO_TENTATIVAS_NO_PICO, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug), cartao: emAlbum, extra: GALERIA_EXTRA_JS.path })}</script>
   <script nonce="${nonce}">${SCRIPT_ROSTO}</script>` : ''}
   ${comBusca ? `<script type="application/json" id="bf-dados" nonce="${nonce}">${jsonParaScript({ slug, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug) })}</script>
   <script nonce="${nonce}">${SCRIPT_BUSCA}</script>` : ''}
@@ -106,7 +107,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   if (String(event.galeriaAbertura || '').trim()) {
     return albumHTML({
       event, titulo, caps: visiveis, resumo, ocultasSet, restrito, indexavel, origem: origemDoAlbum(slug),
-      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base, { cartao: true }) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite, acessoComo, fechados,
+      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base, { cartao: true, folha: true }) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite, acessoComo, fechados,
     });
   }
 
@@ -166,6 +167,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
     .ab-btn:hover{filter:brightness(1.08)}
     @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
     ${ROSTO_CSS}
+    ${comRosto ? ROSTO_FOLHA_CSS : ''}
     ${comBusca ? BUSCA_CSS : ''}
     ${HONEYPOT_CSS}
   </style>
@@ -181,7 +183,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
     ${botaoRosto ? `<div class="ab-acoes">${botaoRosto}</div>` : ''}
     ${comBusca ? buscaHTML() : ''}
   </header>
-  ${comRosto ? rostoHTML(base) : ''}
+  ${comRosto ? rostoHTML(base, { folha: true }) : ''}
   ${avisoTrunc}
   <main id="g-main" aria-label="Eventos">
     ${cartoes.length ? `<ul class="ix-grade">${cartoes.join('\n    ')}</ul>` : `<p class="ix-vazio-msg">${dono && !caps.caps.length ? 'A pasta não tem subpastas: não há eventos para mostrar.' : 'As fotos estão chegando. Volte em breve.'}</p>`}
