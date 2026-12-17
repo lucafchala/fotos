@@ -257,12 +257,6 @@ export function cardProjetoPainel(e, h, marcado) {
     + itemMenu + '"pin">' + h.icones.destaque + '<span>' + (e.pinned ? 'Remover destaque' : 'Destacar na galeria') + '</span></button>'
     + itemMenu + '"vis">' + (visivel ? h.icones.ocultar : h.icones.mostrar) + '<span>' + (visivel ? 'Ocultar da galeria' : 'Mostrar na galeria') + '</span></button>'
     + (!visivel || e.comingSoon ? itemMenu + '"lancar">' + h.icones.destaque + '<span>Lançar agora…</span></button>' : '')
-    + '<a class="menu-item" role="menuitem" href="/' + slug + '" target="_blank" rel="noopener">' + h.icones.abrir + '<span>Abrir a página do projeto</span></a>'
-    + itemMenu + '"qr">' + h.icones.qr + '<span>QR code da galeria…</span></button>'
-    // Pastas e links (v6.4.0): a pasta do Drive, os capítulos e as pastas de
-    // quem sobe, e no evento só para aprovados as páginas de aprovar.
-    + (e.driveUrl || e.accessType === 'aprovacao' ? itemMenu + '"pastas">' + h.icones.pasta + '<span>Pastas e links…</span></button>' : '')
-    + (e.accessType === 'aprovacao' ? '<a class="menu-item" role="menuitem" href="/acesso/' + slug + '" target="_blank" rel="noopener">' + h.icones.pedidos + '<span>Pedidos de acesso</span></a>' : '')
     + itemMenu + '"dup">' + h.icones.duplicar + '<span>Duplicar</span></button>'
     + '<div class="menu-sep" role="separator"></div>'
     + '<button type="button" class="menu-item danger" role="menuitem" data-id="' + id + '" data-action="del">' + h.icones.excluir + '<span>Excluir…</span></button>'
@@ -284,9 +278,9 @@ export function cardProjetoPainel(e, h, marcado) {
 // permanente); os do álbum, os do domínio dele.
 /**
  * @param {import('../utils.js').Evento[]} events
- * @returns {string}
+ * @returns {{ albuns: string[], site: string[] }}
  */
-export function atalhosHTML(events) {
+function atalhosBlocos(events) {
   const esc = escape;
   const lista = Array.isArray(events) ? events.filter(Boolean) : [];
   /** @param {string} rotulo @param {string} url @param {string} [dica] */
@@ -300,6 +294,8 @@ export function atalhosHTML(events) {
     + (comQr ? '<button type="button" class="btn-sm" data-atalho="qr" data-id="' + esc(e.id) + '">' + ICONES.qr + '<span>QR code…</span></button>' : '')
     + '</div>';
   const blocos = [];
+  /** @type {string[]} */
+  const site = [];
   for (const [dominio, a] of Object.entries(DOMINIOS_DE_ALBUM)) {
     const base = 'https://' + dominio;
     const ev = lista.find(e => e.slug === a.slug);
@@ -337,7 +333,7 @@ export function atalhosHTML(events) {
         + '</div>');
     }
   }
-  blocos.push('<div class="bloco at-bloco">'
+  site.push('<div class="bloco at-bloco">'
     + '<h3>O site <span class="at-dominio">fotos.lucafchala.com</span></h3>'
     + grupo('Páginas', [
       link('A galeria de projetos', '/'),
@@ -349,7 +345,7 @@ export function atalhosHTML(events) {
       link('Termos de uso', '/termos'),
     ])
     + '</div>');
-  blocos.push('<div class="bloco at-bloco">'
+  site.push('<div class="bloco at-bloco">'
     + '<h3>Operação</h3>'
     + grupo('Saúde e testes', [
       link('Status da rede', 'https://status.lucafchala.com', 'o que está no ar, com o histórico'),
@@ -360,7 +356,36 @@ export function atalhosHTML(events) {
     + '</div>');
   // Sem link para o GitHub (Actions, código): a regra do site só o admite no
   // rodapé de código-fonte, e o "Invariantes de segurança" da CI reprova.
-  return '<div class="grade-blocos">' + blocos.join('') + '</div>';
+  return { albuns: blocos, site };
+}
+
+/**
+ * Os links e botões dos álbuns (hoje, o Entre Nós): é o que a aba "Entre Nós"
+ * do painel mostra. Os botões de pastas e QR abrem as janelas do projeto.
+ * @param {import('../utils.js').Evento[]} events
+ * @returns {string}
+ */
+export function atalhosAlbunsHTML(events) {
+  return '<div class="grade-blocos">' + atalhosBlocos(events).albuns.join('') + '</div>';
+}
+
+/**
+ * Os links do site e da operação: Ajustes → Links.
+ * @returns {string}
+ */
+export function atalhosSiteHTML() {
+  return '<div class="grade-blocos">' + atalhosBlocos([]).site.join('') + '</div>';
+}
+
+/**
+ * Tudo junto (álbuns, site, operação): a antiga aba "Atalhos". O painel agora
+ * usa as duas metades em lugares diferentes; esta continua para os testes.
+ * @param {import('../utils.js').Evento[]} events
+ * @returns {string}
+ */
+export function atalhosHTML(events) {
+  const b = atalhosBlocos(events);
+  return '<div class="grade-blocos">' + b.albuns.join('') + b.site.join('') + '</div>';
 }
 
 /**
@@ -385,6 +410,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   /** @param {number} n */
   const noun = n => n === 1 ? 'evento' : 'eventos';
   const ssrCount = `${sorted.length} ${noun(sorted.length)}`;
+  // A aba "Entre Nós" só existe havendo um projeto com texto de abertura.
+  const temEntreNos = events.some(e => e && e.galeriaAbertura);
   // "Atrasado": data prometida já passou e o evento ainda não foi entregue
   // (arquivado não conta — já saiu do fluxo de produção).
   // Hoje em São Paulo, não em UTC (#192) — senão "Atrasado" às 21:00 do
@@ -445,8 +472,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .btn-sm{display:inline-flex;align-items:center;gap:.35rem;background:none;border:1px solid var(--border);color:var(--text2);padding:.45rem .875rem;border-radius:8px;font-size:.75rem;font-weight:500;text-decoration:none;transition:border-color .2s,color .2s}
     .btn-sm:hover{border-color:#444;color:var(--text)}
     /* navegação: barra de baixo no celular */
-    .nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(13,13,13,.97);border-top:1px solid var(--border);padding:.35rem .25rem calc(.35rem + env(safe-area-inset-bottom))}
+    .nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:rgba(13,13,13,.97);border-top:1px solid var(--border);padding:.35rem .25rem calc(.35rem + env(safe-area-inset-bottom))}
     .tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:52px;background:none;border:none;border-radius:10px;color:var(--text3);font-size:.68rem;font-weight:500;letter-spacing:.02em;transition:color .2s,background .2s}
+    .tab[hidden]{display:none}
     .tab svg{width:20px;height:20px;flex-shrink:0}
     .tab.active{color:var(--text)}
     .tab.active svg{color:#c0a060}
@@ -501,6 +529,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .filtros{display:grid;gap:.625rem;padding:1rem}
     @media(min-width:700px){.filtros{grid-template-columns:2fr 1fr;align-items:center}}
     .filtros input,.filtros select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.65rem .8rem;border-radius:9px;font-size:.85rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
+    .filtros-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem}
     .filtros input:focus,.filtros select:focus{border-color:#3a3a3a}
     /* Faixa de chips que rola para o lado: a rolagem corta o que passa da
        caixa, e o contorno de foco passa 4 px do chip — daí os 4 px de recheio,
@@ -675,28 +704,42 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:100;display:none;align-items:flex-end;justify-content:center}
     @media(min-width:600px){.overlay{align-items:center}}
     .overlay.open{display:flex}
-    .sheet{background:var(--bg);width:100%;max-width:680px;max-height:92vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}
-    @media(min-width:600px){.sheet{border-radius:16px;max-height:88vh}}
+    .sheet{background:var(--bg);width:100%;max-width:680px;height:92vh;max-height:92vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}
+    @media(min-width:600px){.sheet{border-radius:16px;height:88vh;max-height:88vh}}
     .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:1.25rem 1.25rem 1rem;border-bottom:1px solid var(--border);flex-shrink:0}
     .sheet-head h2{font-size:.95rem;font-weight:600}
     .sheet-body{flex:1;overflow-y:auto;padding:1.25rem;-webkit-overflow-scrolling:touch}
     .sheet-foot{padding:1rem 1.25rem;border-top:1px solid var(--border);display:flex;gap:.75rem;flex-shrink:0;position:sticky;bottom:0;background:var(--bg);z-index:1}
-    /* blocos do formulário (#220): cada um recolhível, o essencial primeiro */
-    .bf-atalhos{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;margin:calc(-.25rem - 4px) -4px calc(1rem - 4px);padding:4px 4px calc(4px + .1rem)}
-    .bf-atalhos::-webkit-scrollbar{display:none}
-    @media (min-width:700px){.bf-atalhos{flex-wrap:wrap;overflow:visible}}
-    .bloco-form{border:1px solid var(--border);border-radius:14px;background:var(--bg2);margin-bottom:.75rem;scroll-margin-top:.5rem}
-    .bloco-form>summary{display:flex;align-items:center;gap:.6rem;min-height:52px;padding:0 1rem;cursor:pointer;list-style:none;border-radius:14px}
-    .bloco-form>summary::-webkit-details-marker{display:none}
-    .bloco-form>summary::before{content:'';width:8px;height:8px;border-right:2px solid var(--text3);border-bottom:2px solid var(--text3);transform:rotate(-45deg);transition:transform .2s;flex-shrink:0;margin-right:.15rem}
-    .bloco-form[open]>summary::before{transform:rotate(45deg)}
-    .bf-titulo{font-size:.9rem;font-weight:600}
-    .bf-resumo{margin-left:auto;font-size:.75rem;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
-    .bloco-form[open] .bf-resumo{display:none}
-    .bf-dica{font-size:.75rem;color:var(--text3);line-height:1.5;margin:-.15rem 1rem .9rem 1rem}
-    .bloco-form>.field,.bloco-form>.field-row,.bloco-form>.bf-grupo{margin-left:1rem;margin-right:1rem}
-    .bloco-form>:last-child{margin-bottom:1.1rem}
-    .bloco-form .field input,.bloco-form .field textarea,.bloco-form .field select,.bloco-form .slug-prefix{background:var(--bg)}
+    /* Tela de edição do projeto: ações no topo, abas, painéis, barra de salvar
+       fixa embaixo (.sheet-foot). No celular as abas rolam na horizontal. */
+    .form-acoes{display:flex;gap:.4rem;flex-wrap:wrap;padding:.75rem 1.25rem;border-bottom:1px solid var(--border);flex-shrink:0}
+    .form-acoes[hidden]{display:none}
+    .form-acoes .btn-sm{min-height:36px}
+    .form-acoes svg{width:14px;height:14px;flex-shrink:0}
+    @media(max-width:599px){.form-acoes{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.form-acoes::-webkit-scrollbar{display:none}.form-acoes .btn-sm{flex-shrink:0;white-space:nowrap}}
+    .bf-abas{display:flex;gap:.25rem;overflow-x:auto;scrollbar-width:none;padding:.4rem 1rem 0;border-bottom:1px solid var(--border);flex-shrink:0;-webkit-overflow-scrolling:touch}
+    .bf-abas::-webkit-scrollbar{display:none}
+    .ftab{flex-shrink:0;min-height:44px;padding:0 .9rem;background:none;border:none;border-bottom:2px solid transparent;color:var(--text3);font-size:.85rem;font-weight:500;white-space:nowrap;cursor:pointer;border-radius:8px 8px 0 0}
+    .ftab:hover{color:var(--text2)}
+    .ftab[aria-selected="true"]{color:var(--text);border-bottom-color:#c0a060}
+    .ftab:focus-visible{outline:2px solid #c0a060;outline-offset:-2px}
+    .bloco-form[hidden]{display:none}
+    .bf-dica{font-size:.75rem;color:var(--text3);line-height:1.5;margin:0 0 1rem}
+    .bf-resumo{font-size:.75rem;color:var(--text3);margin:0 0 .5rem;min-height:1em}
+    .bf-resumo:empty{display:none}
+    .bf-resumo-inline{font-size:.75rem;font-weight:400;color:var(--text3);margin-left:.4rem}
+    .bf-sec{margin:1.5rem 0 0;padding-top:1.25rem;border-top:1px solid var(--border)}
+    .bf-sec:first-of-type{margin-top:0}
+    .bf-sec-tit{font-size:.9rem;font-weight:600;margin:0 0 .5rem}
+    .avancado{border:1px solid var(--border);border-radius:12px;background:var(--bg2);margin:.5rem 0 1rem}
+    .avancado>summary{display:flex;align-items:center;gap:.5rem;min-height:44px;padding:0 1rem;cursor:pointer;list-style:none;font-size:.85rem;font-weight:500;color:var(--text2);border-radius:12px}
+    .avancado>summary::-webkit-details-marker{display:none}
+    .avancado>summary::before{content:'';width:7px;height:7px;border-right:2px solid var(--text3);border-bottom:2px solid var(--text3);transform:rotate(-45deg);transition:transform .2s}
+    .avancado[open]>summary::before{transform:rotate(45deg)}
+    .avancado>summary:focus-visible{outline:2px solid #c0a060;outline-offset:-2px}
+    .avancado>.field{margin:0 1rem 1.125rem}
+    .avancado>summary+.field{margin-top:.25rem}
+    @media(min-width:900px){.sheet{max-width:820px}}
     /* form fields */
     .field{display:flex;flex-direction:column;gap:.45rem;margin-bottom:1.125rem}
     .field label,.rotulo-campo{font-size:.8125rem;font-weight:500;color:var(--text3)}
@@ -916,10 +959,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   <aside class="lateral">
     <div class="marca">fotos · <strong>Luca F. Chala</strong></div>
     <nav class="nav" aria-label="Seções do painel">
-      <button class="tab active" data-onclick="switchTab" data-tab="events" aria-current="page">${ICONES.projetos}<span>Eventos</span></button>
+      <button class="tab active" data-onclick="switchTab" data-tab="events" aria-current="page">${ICONES.projetos}<span>Projetos</span></button>
       <button class="tab" id="tab-btn-requests" data-onclick="switchTab" data-tab="requests">${ICONES.pedidos}<span>Pedidos</span><span class="tab-badge" id="requests-badge" hidden></span></button>
       <button class="tab" data-onclick="switchTab" data-tab="metrics">${ICONES.metricas}<span>Métricas</span></button>
-      <button class="tab" data-onclick="switchTab" data-tab="atalhos">${ICONES.atalhos}<span>Atalhos</span></button>
+      <button class="tab" id="tab-btn-entrenos" data-onclick="switchTab" data-tab="entrenos"${temEntreNos ? '' : ' hidden'}>${ICONES.atalhos}<span>Entre Nós</span></button>
       <button class="tab" data-onclick="switchTab" data-tab="settings">${ICONES.ajustes}<span>Ajustes</span></button>
     </nav>
     <div class="lateral-pe">
@@ -936,7 +979,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   <section id="tab-events" class="panel active" aria-labelledby="h-projetos">
     <div class="secao-cabeca">
       <div>
-        <h1 id="h-projetos">Eventos</h1>
+        <h1 id="h-projetos">Projetos</h1>
         <p class="secao-sub" id="evt-count">${ssrCount}</p>
       </div>
       <div class="secao-acoes">
@@ -949,7 +992,15 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     </div>
     <div class="bloco filtros">
       <input type="search" id="evt-search" placeholder="Buscar por título, URL ou categoria…" data-oninput="renderEventList" aria-label="Buscar eventos">
-      <select id="category-filter" data-onchange="renderEventList" aria-label="Filtrar por categoria">${catFilterOptionsSSR}</select>
+      <div class="filtros-selects">
+        <select id="category-filter" data-onchange="renderEventList" aria-label="Filtrar por categoria">${catFilterOptionsSSR}</select>
+        <select id="evt-ordem" data-onchange="renderEventList" aria-label="Ordenar projetos por">
+          <option value="data">Ordem: data</option>
+          <option value="titulo">Ordem: título</option>
+          <option value="status">Ordem: status</option>
+          <option value="prazo">Ordem: prazo</option>
+        </select>
+      </div>
       <!-- Filtro rápido de status (#220): botões de um toque, não uma lista. -->
       <div class="chips" id="status-filter" role="group" aria-label="Filtrar por status">
         <button type="button" class="chip" aria-pressed="true" data-onclick="filtraStatus" data-valor="todos">Todos</button>
@@ -987,8 +1038,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   <section id="tab-requests" class="panel" aria-labelledby="h-pedidos">
     <div class="secao-cabeca">
       <div>
-        <h1 id="h-pedidos">Pedidos de remoção</h1>
-        <p class="secao-sub">De quem pediu para tirar uma foto do ar (LGPD). A foto continua no ar até você decidir.</p>
+        <h1 id="h-pedidos">Pedidos</h1>
+        <p class="secao-sub">O que as pessoas pedem: entrar num projeto só para aprovados e tirar uma foto do ar (LGPD).</p>
         <ul class="secao-sub secao-passos">
           <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos. Depois, apague também a foto no Drive.</li>
           <li><strong>Manter na galeria</strong> deixa a foto visível.</li>
@@ -996,6 +1047,18 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <li>Pedido que não veio pela galeria: esconda a foto pelo olho (“Ocultar dos visitantes”) na galeria do projeto e marque como resolvido.</li>
         </ul>
       </div>
+    </div>
+    <div class="bloco" id="bloco-pedidos-acesso" hidden>
+      <h2>Pedidos de acesso</h2>
+      <p class="bloco-desc">Os projetos só para aprovados: cada link abre a página onde você aprova ou nega quem pediu para entrar.</p>
+      <ul class="at-lista" id="pedidos-acesso-lista"></ul>
+    </div>
+    <div class="bloco-cabeca" style="margin:1rem 0 .5rem">
+      <div>
+        <h2 style="font-size:1rem">Pedidos de remoção</h2>
+        <p class="bloco-desc">De quem pediu para tirar uma foto do ar (LGPD). A foto continua no ar até você decidir.</p>
+      </div>
+      <div class="bloco-acoes"><button class="btn-sm" data-onclick="exportRemovalCSV">⬇ Pedidos de remoção (CSV)</button></div>
     </div>
     <div id="requests-body"><p class="empty">Carregando…</p></div>
   </section>
@@ -1120,13 +1183,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <p class="bloco-desc">Toque num projeto para ver só ele nos gráficos; toque de novo para voltar a todos.</p>
         </div>
       </div>
-      <div class="chips" id="metrics-ordem" role="group" aria-label="Ordenar projetos por">
-        <button type="button" class="chip" aria-pressed="true" data-onclick="ordenaRanking" data-ordem="views">Visitas</button>
-        <button type="button" class="chip" aria-pressed="false" data-onclick="ordenaRanking" data-ordem="driveClicks">Abriram o Drive</button>
-        <button type="button" class="chip" aria-pressed="false" data-onclick="ordenaRanking" data-ordem="galeria">Abriram a galeria</button>
-        <button type="button" class="chip" aria-pressed="false" data-onclick="ordenaRanking" data-ordem="baixadas">Fotos baixadas</button>
-        <button type="button" class="chip" aria-pressed="false" data-onclick="ordenaRanking" data-ordem="taxa" title="Aberturas (Drive ou galeria) ÷ visitas, limitado a 100%">Taxa</button>
-      </div>
+      <p class="metrics-nota" style="margin-bottom:.75rem">Para ordenar esta lista, toque nos cabeçalhos da tabela “Total desde o início”, mais abaixo: a mesma ordem vale para as duas.</p>
       <div id="metrics-ranking" class="ranking"><p class="empty">Carregando…</p></div>
     </div>
 
@@ -1148,23 +1205,29 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     </div>
   </section>
 
-  <!-- AJUSTES -->
-  <!-- ATALHOS (v6.4.0): todas as funções do site e dos álbuns -->
-  <section id="tab-atalhos" class="panel" aria-labelledby="h-atalhos">
+  <!-- ENTRE NÓS: tudo que é só do álbum especial (o projeto com texto de
+       abertura). A aba some se não houver nenhum. Os cartões são desenhados
+       no navegador (renderEntreNos) a partir da lista de projetos. -->
+  <section id="tab-entrenos" class="panel" aria-labelledby="h-entrenos">
     <div class="secao-cabeca">
       <div>
-        <h1 id="h-atalhos">Atalhos</h1>
-        <p class="secao-sub">Todas as funções do site e do álbum num lugar só. Os links abrem noutra aba.</p>
+        <h1 id="h-entrenos">Entre Nós</h1>
+        <p class="secao-sub">O álbum especial: abertura, estilo, recado, Pix, senhas, fotos apagadas, quem saiu da busca, e os links e o QR de cada álbum. Os botões abrem a tela de edição do projeto na aba certa.</p>
       </div>
     </div>
-    ${atalhosHTML(events)}
+    <div id="en-projetos"></div>
+    <div class="grupo">
+      <h2 class="grupo-titulo">Links do álbum</h2>
+      <p class="secao-sub" style="margin-bottom:1rem">Todas as funções do álbum num lugar só. Os links abrem noutra aba.</p>
+      ${atalhosAlbunsHTML(events)}
+    </div>
   </section>
 
   <section id="tab-settings" class="panel" aria-labelledby="h-ajustes">
     <div class="secao-cabeca">
       <div>
         <h1 id="h-ajustes">Ajustes</h1>
-        <p class="secao-sub">O que aparece no site, os dados guardados e o acesso ao painel.</p>
+        <p class="secao-sub">O que aparece no site, os dados guardados, o acesso ao painel e os links úteis.</p>
       </div>
     </div>
 
@@ -1181,7 +1244,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         </div>
         <div class="bloco">
           <h3>Categorias</h3>
-          <p class="bloco-desc">Usadas para filtrar a galeria. Para aplicar uma categoria a vários eventos de uma vez, use "Selecionar vários" em Eventos.</p>
+          <p class="bloco-desc">Usadas para filtrar a galeria. Para aplicar uma categoria a vários eventos de uma vez, use "Selecionar vários" em Projetos.</p>
           <div id="cat-list" class="cat-list" style="margin-top:1rem"></div>
           <div class="cat-add">
             <input type="text" id="cat-new" placeholder="Nova categoria" maxlength="40" data-keydown="createCategory" aria-label="Nome da nova categoria">
@@ -1202,12 +1265,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         </div>
         <div class="bloco">
           <h3>Exportar planilhas</h3>
-          <p class="bloco-desc">Planilhas CSV (abrem no Excel e no Google Sheets) dos registros do site.</p>
+          <p class="bloco-desc">Planilha CSV (abre no Excel e no Google Sheets) do registro de consentimento. Os pedidos de remoção exportam em Pedidos; as métricas, em Métricas.</p>
           <div class="export-grid" style="margin-top:1rem">
             <button class="btn-sm" data-onclick="exportConsentCSV">⬇ Consentimentos (CSV)</button>
-            <button class="btn-sm" data-onclick="exportRemovalCSV">⬇ Pedidos de remoção (CSV)</button>
-            <button class="btn-sm" data-onclick="exportMetricsCSV">⬇ Métricas: totais (CSV)</button>
-            <button class="btn-sm" data-onclick="exportSerieCSV">⬇ Métricas por dia (CSV)</button>
           </div>
         </div>
         <div class="bloco sensivel">
@@ -1252,6 +1312,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       </div>
     </div>
 
+    <div class="grupo" id="grupo-links">
+      <h2 class="grupo-titulo">Links</h2>
+      <p class="secao-sub" style="margin-bottom:1rem">As páginas do site e as de saúde e teste. Os links abrem noutra aba.</p>
+      ${atalhosSiteHTML()}
+    </div>
+
     <!-- A versão e o que ela trouxe, para quem testa saber o que olhar. O
          detalhe de cada mudança está no CHANGELOG.md do repositório. -->
     <div class="grupo">
@@ -1280,21 +1346,27 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
+      <div class="form-acoes" id="form-acoes" hidden role="group" aria-label="Atalhos do projeto">
+        <a class="btn-sm" id="fa-abrir" href="#" target="_blank" rel="noopener">${ICONES.abrir}<span>Abrir a página</span></a>
+        <a class="btn-sm" id="fa-galeria" href="#" target="_blank" rel="noopener">${ICONES.galeria}<span>Ver galeria</span></a>
+        <button type="button" class="btn-sm" id="fa-qr" data-onclick="formQr">${ICONES.qr}<span>QR code…</span></button>
+        <button type="button" class="btn-sm" id="fa-pastas" data-onclick="formPastas" hidden>${ICONES.pasta}<span>Pastas e links…</span></button>
+        <a class="btn-sm" id="fa-pedidos" href="#" target="_blank" rel="noopener" hidden>${ICONES.pedidos}<span>Pedidos de acesso</span></a>
+      </div>
+      <div class="bf-abas" role="tablist" aria-label="Seções do projeto" id="bf-abas">
+        <button type="button" class="ftab" role="tab" id="ftab-basico" aria-controls="bf-basico" aria-selected="true" tabindex="0" data-onclick="irParaBloco" data-alvo="bf-basico">Básico</button>
+        <button type="button" class="ftab" role="tab" id="ftab-fotos" aria-controls="bf-fotos" aria-selected="false" tabindex="-1" data-onclick="irParaBloco" data-alvo="bf-fotos">Fotos</button>
+        <button type="button" class="ftab" role="tab" id="ftab-galeria" aria-controls="bf-galeria" aria-selected="false" tabindex="-1" data-onclick="irParaBloco" data-alvo="bf-galeria">Galeria</button>
+        <button type="button" class="ftab" role="tab" id="ftab-video" aria-controls="bf-video" aria-selected="false" tabindex="-1" data-onclick="irParaBloco" data-alvo="bf-video">Vídeo</button>
+        <button type="button" class="ftab" role="tab" id="ftab-acesso" aria-controls="bf-acesso" aria-selected="false" tabindex="-1" data-onclick="irParaBloco" data-alvo="bf-acesso">Acesso</button>
+        <button type="button" class="ftab" role="tab" id="ftab-pagina" aria-controls="bf-pagina" aria-selected="false" tabindex="-1" data-onclick="irParaBloco" data-alvo="bf-pagina">Página</button>
+        <button type="button" class="ftab" role="tab" id="ftab-pagos" aria-controls="bf-pagos" aria-selected="false" tabindex="-1" data-onclick="irParaBloco" data-alvo="bf-pagos">Recursos com custo</button>
+        <button type="button" class="ftab" role="tab" id="ftab-album" aria-controls="bf-album" aria-selected="false" tabindex="-1" data-onclick="irParaBloco" data-alvo="bf-album">Entre Nós</button>
+      </div>
       <div class="sheet-body">
-        <!-- Atalhos para os blocos: o formulário é longo, e no celular rolar até
-             "Acesso" ou "Produção" era o que mais cansava (#220). -->
-        <nav class="bf-atalhos" aria-label="Blocos do formulário">
-          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-basico">Básico</button>
-          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-fotos">Fotos e Drive</button>
-          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-video">Vídeo</button>
-          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-acesso">Acesso e LGPD</button>
-          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-album">Álbum</button>
-          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-producao">Prazo e status</button>
-          <button type="button" class="chip" data-onclick="irParaBloco" data-alvo="bf-pagina">Página</button>
-        </nav>
-        <details class="bloco-form" id="bf-basico" open>
-          <summary><span class="bf-titulo">Básico</span><span class="bf-resumo" data-resumo="bf-basico"></span></summary>
-          <p class="bf-dica">O endereço, o nome e quando foi.</p>
+        <div class="bloco-form" role="tabpanel" id="bf-basico" aria-labelledby="ftab-basico">
+          <p class="bf-resumo" data-resumo="bf-basico"></p>
+          <p class="bf-dica">O endereço, o nome, quando foi e em que pé está a entrega.</p>
           <div class="field">
             <label for="f-slug">URL do projeto <span class="req-star">*</span> <span class="dica-rotulo">(só letras minúsculas, números e -)</span></label>
             <div class="slug-prefix">
@@ -1320,9 +1392,31 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <label for="f-long">Descrição completa <span class="dica-rotulo">(aparece na página do projeto)</span></label>
             <textarea id="f-long" placeholder="Detalhes sobre o evento, contexto, etc."></textarea>
           </div>
-        </details>
-        <details class="bloco-form" id="bf-fotos" open>
-          <summary><span class="bf-titulo">Fotos e Drive</span><span class="bf-resumo" data-resumo="bf-fotos"></span></summary>
+          <div class="bf-sec" id="bf-producao">
+            <h3 class="bf-sec-tit">Prazo e status <span class="bf-resumo-inline" data-resumo="bf-producao"></span></h3>
+            <p class="bf-dica">Em que pé está a entrega — só você vê.</p>
+            <div class="field">
+              <label for="f-status">Status de produção</label>
+              <select id="f-status">
+                <option value="em-edicao">Em edição</option>
+                <option value="em-revisao">Em revisão</option>
+                <option value="entregue" selected>Entregue</option>
+                <option value="arquivado">Arquivado</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-promised">Data prometida de entrega <span class="dica-rotulo">(opcional)</span></label>
+              <div class="field-hint" style="margin-bottom:.625rem">Se passar da data e o evento ainda não estiver "Entregue", ele aparece destacado em vermelho na lista.</div>
+              <input type="date" id="f-promised">
+            </div>
+            <div class="field">
+              <label for="f-notes">Notas privadas <span class="dica-rotulo">(só você vê)</span></label>
+              <textarea id="f-notes" placeholder="Cliente, valor cobrado, observações, links de contrato…" rows="3"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="bloco-form" role="tabpanel" id="bf-fotos" aria-labelledby="ftab-fotos" hidden>
+          <p class="bf-resumo" data-resumo="bf-fotos"></p>
           <p class="bf-dica">De onde as fotos saem: a pasta do Drive (obrigatória) e as capas que aparecem na galeria.</p>
           <div class="field">
             <label for="f-drive">Link da pasta do Google Drive <span class="req-star">*</span></label>
@@ -1352,16 +1446,17 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <textarea id="f-photo-alts" rows="4" maxlength="900" placeholder="Uma descrição por linha, na ordem das fotos. Linha vazia = usa o título do projeto." aria-describedby="dica-photo-alts" style="width:100%"></textarea>
             <div class="field-hint" id="dica-photo-alts">Descreva o que se vê, em uma frase curta (até 140 caracteres), sem “foto de”.</div>
           </div>
-          <div class="field">
-            <label for="f-drive-ig">Link do Drive para o Instagram <span class="dica-rotulo">(opcional)</span></label>
-            <div class="field-hint" style="margin-bottom:.625rem">Pasta com as fotos já redimensionadas e prontas para o Instagram.</div>
-            <input type="url" id="f-drive-ig" placeholder="https://drive.google.com/drive/folders/...">
-          </div>
-          <div class="field">
-            <label for="f-creditos">Créditos por pasta <span class="dica-rotulo">(opcional)</span></label>
-            <div class="field-hint" id="dica-creditos" style="margin-bottom:.625rem">Para álbum com fotos de mais de uma pessoa: uma linha por autor, <code>pasta = Nome</code>. Uma subpasta com esse nome deixa de ser seção: as fotos dela entram na seção de cima, com o crédito. Para avisar o autor por e-mail dos pedidos de remoção e de ocultar/devolver fotos dele, acrescente o e-mail: <code>mag = Mag &lt;mag@example.com&gt;</code>. O e-mail nunca aparece no site. Até 20 linhas, nome até 80 caracteres. Vazio = <code>chala = Luca F. Chala</code>. A foto fora dessas pastas é do Luca, a não ser que uma linha <code>* = Nome</code> diga outro autor padrão (por exemplo <code>* = Turma 2026</code>; também aceita e-mail).</div>
-            <textarea id="f-creditos" rows="4" maxlength="2400" placeholder="chala = Luca F. Chala&#10;mag = Mag&#10;turma 2026 = Turma 2026" aria-describedby="dica-creditos" style="width:100%"></textarea>
-          </div>
+          <details class="avancado">
+            <summary>Avançado</summary>
+            <div class="field">
+              <label for="f-drive-ig">Link do Drive para o Instagram <span class="dica-rotulo">(opcional)</span></label>
+              <div class="field-hint" style="margin-bottom:.625rem">Pasta com as fotos já redimensionadas e prontas para o Instagram.</div>
+              <input type="url" id="f-drive-ig" placeholder="https://drive.google.com/drive/folders/...">
+            </div>
+          </details>
+        </div>
+        <div class="bloco-form" role="tabpanel" id="bf-galeria" aria-labelledby="ftab-galeria" hidden>
+          <p class="bf-dica">Como a galeria do projeto se comporta: capítulos, ordem, atualização e destaque.</p>
           <div class="field">
             <div class="toggle-row">
               <label class="toggle-label" for="f-galeria-capitulos">Galeria por capítulos (uma página por evento/subpasta)</label>
@@ -1371,21 +1466,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
               </label>
             </div>
             <div class="field-hint" id="dica-galeria-capitulos" style="margin-top:.5rem">Desligado, a galeria é uma página só, com uma seção por subpasta. Ligado, <code>/galeria/&lt;projeto&gt;</code> vira um índice com um cartão por <strong>subpasta de primeiro nível</strong> (nome sem o número de ordem, anos do mais novo ao mais antigo) e cada uma abre numa página própria. Boa para pasta com muitos eventos, que no modo comum passa do limite e fica com a lista parcial. Os links antigos de download deixam de valer (os da página nova valem).</div>
-          </div>
-          <div class="field">
-            <label for="f-ordem">Ordem das pastas do Drive <span class="dica-rotulo">(opcional)</span></label>
-            <div class="field-hint" id="dica-ordem" style="margin-bottom:.625rem">Um nome de subpasta por linha, na ordem em que devem aparecer. Vale para as seções da galeria (ou para os capítulos, com "Galeria por capítulos" ligado). As pastas citadas vêm primeiro e as que ficarem de fora seguem na ordem de sempre. Não precisa acertar maiúscula nem acento; nome que não existe é ignorado.</div>
-            <textarea id="f-ordem" rows="4" maxlength="7200" placeholder="Minhas fotos&#10;Imprensa" aria-describedby="dica-ordem" style="width:100%"></textarea>
-          </div>
-          <div class="field">
-            <div class="toggle-row">
-              <label class="toggle-label" for="f-destaque-maximo">Destaque máximo no site</label>
-              <label class="toggle">
-                <input type="checkbox" id="f-destaque-maximo" aria-describedby="dica-destaque-maximo">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div class="field-hint" id="dica-destaque-maximo" style="margin-top:.5rem">Faixa no topo, cartão grande na home e aviso na primeira visita, aqui e nos outros sites (<code>/destaque.js</code>). Só aparece com o álbum <strong>lançado</strong> (visível e fora do "Em breve") e <strong>público</strong>; se houver mais de um marcado, vale o fixado. Detalhes em <code>docs/ALBUM.md</code>.</div>
           </div>
           <div class="field">
             <div class="toggle-row">
@@ -1409,17 +1489,40 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           </div>
           <div class="field">
             <div class="toggle-row">
-              <label class="toggle-label" for="f-nomes-amigaveis">Nomes amigáveis nos downloads</label>
+              <label class="toggle-label" for="f-destaque-maximo">Destaque máximo no site</label>
               <label class="toggle">
-                <input type="checkbox" id="f-nomes-amigaveis" aria-describedby="dica-nomes-amigaveis">
+                <input type="checkbox" id="f-destaque-maximo" aria-describedby="dica-destaque-maximo">
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-nomes-amigaveis" style="margin-top:.5rem">Desligado, o arquivo baixado mantém o nome exato do Drive. Ligado, só o NOME muda, para dizer de onde a foto vem: <em>Título - Capítulo - Seção - Autor - 2026-03-14 10h22m33.jpg</em> (sem data da câmera, entra o número da foto na seção). Os bytes e os dados da foto não mudam.</div>
+            <div class="field-hint" id="dica-destaque-maximo" style="margin-top:.5rem">Faixa no topo, cartão grande na home e aviso na primeira visita, aqui e nos outros sites (<code>/destaque.js</code>). Só aparece com o álbum <strong>lançado</strong> (visível e fora do "Em breve") e <strong>público</strong>; se houver mais de um marcado, vale o fixado. Detalhes em <code>docs/ALBUM.md</code>.</div>
           </div>
-        </details>
-        <details class="bloco-form" id="bf-video">
-          <summary><span class="bf-titulo">Vídeo</span><span class="bf-resumo" data-resumo="bf-video"></span></summary>
+          <details class="avancado">
+            <summary>Avançado</summary>
+            <div class="field">
+              <label for="f-ordem">Ordem das pastas do Drive <span class="dica-rotulo">(opcional)</span></label>
+              <div class="field-hint" id="dica-ordem" style="margin-bottom:.625rem">Um nome de subpasta por linha, na ordem em que devem aparecer. Vale para as seções da galeria (ou para os capítulos, com "Galeria por capítulos" ligado). As pastas citadas vêm primeiro e as que ficarem de fora seguem na ordem de sempre. Não precisa acertar maiúscula nem acento; nome que não existe é ignorado.</div>
+              <textarea id="f-ordem" rows="4" maxlength="7200" placeholder="Minhas fotos&#10;Imprensa" aria-describedby="dica-ordem" style="width:100%"></textarea>
+            </div>
+            <div class="field">
+              <label for="f-creditos">Créditos por pasta <span class="dica-rotulo">(opcional)</span></label>
+              <div class="field-hint" id="dica-creditos" style="margin-bottom:.625rem">Para álbum com fotos de mais de uma pessoa: uma linha por autor, <code>pasta = Nome</code>. Uma subpasta com esse nome deixa de ser seção: as fotos dela entram na seção de cima, com o crédito. Para avisar o autor por e-mail dos pedidos de remoção e de ocultar/devolver fotos dele, acrescente o e-mail: <code>mag = Mag &lt;mag@example.com&gt;</code>. O e-mail nunca aparece no site. Até 20 linhas, nome até 80 caracteres. Vazio = <code>chala = Luca F. Chala</code>. A foto fora dessas pastas é do Luca, a não ser que uma linha <code>* = Nome</code> diga outro autor padrão (por exemplo <code>* = Turma 2026</code>; também aceita e-mail).</div>
+              <textarea id="f-creditos" rows="4" maxlength="2400" placeholder="chala = Luca F. Chala&#10;mag = Mag&#10;turma 2026 = Turma 2026" aria-describedby="dica-creditos" style="width:100%"></textarea>
+            </div>
+            <div class="field">
+              <div class="toggle-row">
+                <label class="toggle-label" for="f-nomes-amigaveis">Nomes amigáveis nos downloads</label>
+                <label class="toggle">
+                  <input type="checkbox" id="f-nomes-amigaveis" aria-describedby="dica-nomes-amigaveis">
+                  <span class="toggle-track"></span>
+                </label>
+              </div>
+              <div class="field-hint" id="dica-nomes-amigaveis" style="margin-top:.5rem">Desligado, o arquivo baixado mantém o nome exato do Drive. Ligado, só o NOME muda, para dizer de onde a foto vem: <em>Título - Capítulo - Seção - Autor - 2026-03-14 10h22m33.jpg</em> (sem data da câmera, entra o número da foto na seção). Os bytes e os dados da foto não mudam.</div>
+            </div>
+          </details>
+        </div>
+        <div class="bloco-form" role="tabpanel" id="bf-video" aria-labelledby="ftab-video" hidden>
+          <p class="bf-resumo" data-resumo="bf-video"></p>
           <p class="bf-dica">Opcional: vídeo no topo da página, mais vídeos abaixo da descrição e a pasta só de vídeos.</p>
           <div class="field">
             <label for="f-youtube">Vídeo do YouTube na página <span class="dica-rotulo">(opcional)</span></label>
@@ -1436,67 +1539,144 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="field-hint" style="margin-bottom:.625rem">Pasta só com os vídeos do evento, para quem já baixou as fotos. Deixe os vídeos também dentro da pasta principal — quem entra por ela deve ver tudo. Preenchido, o projeto ganha o selo "Vídeos" na galeria.</div>
             <input type="url" id="f-drive-videos" placeholder="https://drive.google.com/drive/folders/...">
           </div>
-        </details>
-        <details class="bloco-form" id="bf-acesso">
-          <summary><span class="bf-titulo">Acesso e LGPD</span><span class="bf-resumo" data-resumo="bf-acesso"></span></summary>
-          <p class="bf-dica">Quem pode abrir as fotos e se o evento aparece na galeria.</p>
-          <div class="field">
-            <label for="f-access">Tipo de acesso</label>
-            <select id="f-access">
-              <option value="public" selected>Público</option>
-              <option value="private">Privado</option>
-              <option value="family">Familiar</option>
-              <option value="aprovacao">Só aprovados</option>
-            </select>
-            <div class="field-hint" style="margin-top:.5rem">Define o que o portão pede antes de liberar o Drive. <strong>Público</strong>: só o aceite dos Termos. <strong>Privado/Familiar</strong>: também uma caixa em que o visitante reconhece o uso combinado (pessoal; particular e doméstico) e, quando a verificação de segurança não carrega, o nome. É um registro de consentimento, não uma senha: quem tiver o link do Drive abre. <strong>Só aprovados</strong>: um evento dentro de um álbum que só abre para quem pediu acesso com a confirmação do rosto pela câmera e foi aprovado por você ou pela editora.</div>
-          </div>
-          <div id="aprov-campos" class="bf-grupo" hidden>
+        </div>
+        <div class="bloco-form" role="tabpanel" id="bf-acesso" aria-labelledby="ftab-acesso" hidden>
+          <p class="bf-resumo" data-resumo="bf-acesso"></p>
+          <section class="bf-sec" id="acesso-quem" aria-labelledby="acesso-quem-t">
+            <h3 class="bf-sec-tit" id="acesso-quem-t">Quem pode abrir</h3>
             <div class="field">
-              <label for="f-album-pai">Álbum onde aparece</label>
-              <select id="f-album-pai">
-                ${Object.values(DOMINIOS_DE_ALBUM).map(a => `<option value="${escape(a.slug)}">${escape(a.titulo || a.slug)}</option>`).join('')}
+              <label for="f-access">Tipo de acesso</label>
+              <select id="f-access">
+                <option value="public" selected>Público</option>
+                <option value="private">Privado</option>
+                <option value="family">Familiar</option>
+                <option value="aprovacao">Só aprovados</option>
               </select>
-              <div class="field-hint" style="margin-top:.5rem">O evento ganha o endereço do álbum (por exemplo, <code>entrenos2026.com/<span id="aprov-slug">formatura</span></code>) e um cartão com cadeado na linha do tempo, sem foto. <strong>A pasta do Drive deste projeto tem de ficar FORA da pasta do álbum</strong>: a do álbum é aberta por link, e uma subpasta lá dentro seria vista sem aprovação. O link do Drive deste projeto não aparece em página nenhuma.</div>
+              <div class="field-hint" style="margin-top:.5rem">Define o que o portão pede antes de liberar o Drive. <strong>Público</strong>: só o aceite dos Termos. <strong>Privado/Familiar</strong>: também uma caixa em que o visitante reconhece o uso combinado (pessoal; particular e doméstico) e, quando a verificação de segurança não carrega, o nome. É um registro de consentimento, não uma senha: quem tiver o link do Drive abre. <strong>Só aprovados</strong>: um evento dentro de um álbum que só abre para quem pediu acesso com a confirmação do rosto pela câmera e foi aprovado por você ou pela editora.</div>
             </div>
-            <div class="field">
-              <label for="f-aparelhos">Aparelhos por pessoa</label>
-              <input type="number" id="f-aparelhos" min="1" max="${ACESSO_APARELHOS_MAX}" step="1" value="2" inputmode="numeric">
-              <div class="field-hint" style="margin-top:.5rem">Quantos aparelhos cada nome pode ter aprovados ao mesmo tempo. Um pedido a mais com o mesmo nome fica bloqueado até alguém liberar um aparelho.</div>
+            <div id="aprov-campos" class="bf-grupo" hidden>
+              <div class="field">
+                <label for="f-album-pai">Álbum onde aparece</label>
+                <select id="f-album-pai">
+                  ${Object.values(DOMINIOS_DE_ALBUM).map(a => `<option value="${escape(a.slug)}">${escape(a.titulo || a.slug)}</option>`).join('')}
+                </select>
+                <div class="field-hint" style="margin-top:.5rem">O evento ganha o endereço do álbum (por exemplo, <code>entrenos2026.com/<span id="aprov-slug">formatura</span></code>) e um cartão com cadeado na linha do tempo, sem foto. <strong>A pasta do Drive deste projeto tem de ficar FORA da pasta do álbum</strong>: a do álbum é aberta por link, e uma subpasta lá dentro seria vista sem aprovação. O link do Drive deste projeto não aparece em página nenhuma.</div>
+              </div>
+              <div class="field">
+                <label for="f-aparelhos">Aparelhos por pessoa</label>
+                <input type="number" id="f-aparelhos" min="1" max="${ACESSO_APARELHOS_MAX}" step="1" value="2" inputmode="numeric">
+                <div class="field-hint" style="margin-top:.5rem">Quantos aparelhos cada nome pode ter aprovados ao mesmo tempo. Um pedido a mais com o mesmo nome fica bloqueado até alguém liberar um aparelho.</div>
+              </div>
+              <div class="field">
+                <div class="toggle-row">
+                  <label class="toggle-label" for="f-cartao-album">Mostrar o cartão no álbum</label>
+                  <label class="toggle">
+                    <input type="checkbox" id="f-cartao-album" checked>
+                    <span class="toggle-track"></span>
+                  </label>
+                </div>
+              </div>
+              <div class="field-hint">Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, dá para tocar em "Procurar nas fotos da festa" e ver se o rosto aparece nas fotos (uma busca na AWS por toque, só quando você pede). A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista". A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a></div>
             </div>
+          </section>
+          <section class="bf-sec" id="acesso-aparece" aria-labelledby="acesso-aparece-t">
+            <h3 class="bf-sec-tit" id="acesso-aparece-t">Aparece na galeria</h3>
             <div class="field">
               <div class="toggle-row">
-                <label class="toggle-label" for="f-cartao-album">Mostrar o cartão no álbum</label>
+                <label class="toggle-label" for="f-visible">Visível na galeria</label>
                 <label class="toggle">
-                  <input type="checkbox" id="f-cartao-album" checked>
+                  <input type="checkbox" id="f-visible" checked>
                   <span class="toggle-track"></span>
                 </label>
               </div>
+              <div class="field-hint" id="dica-visivel" style="margin-top:.5rem">Desligado, o projeto fica <strong>oculto</strong> (não listado): some da página inicial, mas quem tem o link ainda abre.</div>
             </div>
-            <div class="field-hint">Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, dá para tocar em "Procurar nas fotos da festa" e ver se o rosto aparece nas fotos (uma busca na AWS por toque, só quando você pede). A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista". A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a></div>
+            <div class="field">
+              <div class="toggle-row">
+                <label class="toggle-label" for="f-comingsoon">Em breve <span style="color:var(--text3);font-size:.7rem;font-weight:400">(oculta as fotos)</span></label>
+                <label class="toggle">
+                  <input type="checkbox" id="f-comingsoon">
+                  <span class="toggle-track"></span>
+                </label>
+              </div>
+              <div class="field-hint" style="margin-top:.5rem">Quando ativo: o card na galeria e a página do projeto ficam visíveis, mas as fotos de capa são escondidas e o botão do Drive vira "As fotos virão em breve".</div>
+            </div>
+          </section>
+        </div>
+        <div class="bloco-form" role="tabpanel" id="bf-pagina" aria-labelledby="ftab-pagina" hidden>
+          <p class="bf-resumo" data-resumo="bf-pagina"></p>
+          <p class="bf-dica">Créditos, link extra e o aviso de fotos novas.</p>
+          <div class="field">
+            <label for="f-credits">Em colaboração com <span class="dica-rotulo">(opcional — instituição, fotógrafo colaborador ou projeto)</span></label>
+            <input type="text" id="f-credits" placeholder="Ex: Colégio Santa Cruz">
           </div>
           <div class="field">
-            <div class="toggle-row">
-              <label class="toggle-label" for="f-visible">Visível na galeria</label>
+            <label for="f-alert-active">Aviso de novidade</label>
+            <div class="toggle-row" style="margin-bottom:.75rem">
+              <span style="font-size:.85rem;color:var(--text2)">Mostrar banner na página do projeto</span>
               <label class="toggle">
-                <input type="checkbox" id="f-visible" checked>
+                <input type="checkbox" id="f-alert-active" data-onchange="toggleAlertOpts">
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-visivel" style="margin-top:.5rem">Desligado, o projeto fica <strong>oculto</strong> (não listado): some da página inicial, mas quem tem o link ainda abre.</div>
+            <div id="alert-opts" style="display:none">
+              <div class="field-hint" style="margin-bottom:.625rem">Exibe "Novas fotos adicionadas há X" (ou "Novos vídeos") com o horário atual. Ao reativar o aviso, o contador reinicia.</div>
+              <select id="f-alert-kind" aria-label="O que foi adicionado" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.75rem .875rem;border-radius:8px;font-size:.875rem;-webkit-appearance:none;margin-bottom:.625rem">
+                <option value="fotos" selected>Novas fotos adicionadas</option>
+                <option value="videos">Novos vídeos adicionados</option>
+              </select>
+              <select id="f-alert-expires" aria-label="Quando o aviso some" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.75rem .875rem;border-radius:8px;font-size:.875rem;-webkit-appearance:none">
+                <option value="0">Não expirar automaticamente</option>
+                <option value="1">Sumir em 1 hora</option>
+                <option value="6">Sumir em 6 horas</option>
+                <option value="24" selected>Sumir em 24 horas</option>
+                <option value="48">Sumir em 2 dias</option>
+                <option value="168">Sumir em 7 dias</option>
+              </select>
+            </div>
           </div>
+          <details class="avancado">
+            <summary>Avançado</summary>
+            <div class="field">
+              <label for="f-tags-topo">Tags no topo da página <span class="dica-rotulo">(opcional)</span></label>
+              <div class="field-hint" id="dica-tags-topo" style="margin-bottom:.625rem">Uma por linha, na ordem em que aparecem acima do título (até 8). <code>data</code> é a data do projeto e <code>vídeos</code> é o "Com vídeos"; qualquer outra linha vira uma tag de texto. Linha omitida some. Vazio = data e vídeos, como sempre.</div>
+              <textarea id="f-tags-topo" rows="3" maxlength="400" placeholder="Showroom&#10;data&#10;vídeos" aria-describedby="dica-tags-topo" style="width:100%"></textarea>
+            </div>
+            <div class="field">
+              <label for="f-purl">Link extra do projeto <span class="dica-rotulo">(opcional)</span></label>
+              <input type="url" id="f-purl" placeholder="https://...">
+            </div>
+          </details>
+        </div>
+        <div class="bloco-form" role="tabpanel" id="bf-pagos" aria-labelledby="ftab-pagos" hidden>
+          <p class="bf-resumo" data-resumo="bf-pagos"></p>
+          <p class="field-hint" style="margin:0 0 .9rem">Ligar aqui gera custo na Amazon (AWS) por foto e por busca. Nada é cobrado do cliente.</p>
           <div class="field">
             <div class="toggle-row">
-              <label class="toggle-label" for="f-comingsoon">Em breve <span style="color:var(--text3);font-size:.7rem;font-weight:400">(oculta as fotos)</span></label>
+              <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto</label>
               <label class="toggle">
-                <input type="checkbox" id="f-comingsoon">
+                <input type="checkbox" id="f-busca-rosto" aria-describedby="dica-busca-rosto">
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" style="margin-top:.5rem">Quando ativo: o card na galeria e a página do projeto ficam visíveis, mas as fotos de capa são escondidas e o botão do Drive vira "As fotos virão em breve".</div>
+            <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador na hora e apaga o índice (os rostos de todo mundo e a lista de quem saiu) depois de 72 horas; religar antes disso cancela.</div>
+            <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
+            <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
+            <div class="field-hint" id="f-saidas" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
           </div>
-        </details>
-        <details class="bloco-form" id="bf-album">
-          <summary><span class="bf-titulo">Álbum Entre Nós</span><span class="bf-resumo" data-resumo="bf-album"></span></summary>
+          <div class="field">
+            <div class="toggle-row">
+              <label class="toggle-label" for="f-busca-texto">Busca nas fotos (texto e coisas)</label>
+              <label class="toggle">
+                <input type="checkbox" id="f-busca-texto" aria-describedby="dica-busca-texto">
+                <span class="toggle-track"></span>
+              </label>
+            </div>
+            <div class="field-hint" id="dica-busca-texto" style="margin-top:.5rem">O álbum ganha o campo <em>Procurar nas fotos</em>: número da camisa, palavra de uma faixa ou uma coisa (palco, bolo, bola). O indexador da Amazon lê cada foto uma vez (texto, coisas e moderação); a busca em si não custa nada por visita. Só em <strong>álbum público</strong>, e antes do lançamento só você vê. A <strong>moderação</strong> roda sempre que o indexador passa: foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.</div>
+          </div>
+        </div>
+        <div class="bloco-form" role="tabpanel" id="bf-album" aria-labelledby="ftab-album" hidden>
+          <p class="bf-resumo" data-resumo="bf-album"></p>
           <p class="field-hint" style="margin:0 0 .9rem">A apresentação, o lançamento e quem entra antes são do álbum por capítulos (o Entre Nós). As buscas (pelo rosto e nas fotos) valem também na galeria de página única, como a da festa. Passo a passo no manual de uso (<code>docs/MANUAL.md</code> no repositório).</p>
           <div class="field">
             <label for="f-abertura">Texto de abertura do álbum <span class="dica-rotulo">(opcional, galeria por capítulos)</span></label>
@@ -1524,29 +1704,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <input type="text" id="f-pix-chave" maxlength="77" autocomplete="off" placeholder="chave aleatória, e-mail, +55… ou CNPJ" aria-describedby="dica-pix">
             <input type="text" id="f-pix-nome" maxlength="40" placeholder="Nome do recebedor" aria-label="Nome do recebedor do Pix" style="margin-top:.5rem">
             <input type="text" id="f-pix-cidade" maxlength="30" placeholder="Cidade do recebedor" aria-label="Cidade do recebedor do Pix" style="margin-top:.5rem">
-          </div>
-          <div class="field">
-            <div class="toggle-row">
-              <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto</label>
-              <label class="toggle">
-                <input type="checkbox" id="f-busca-rosto" aria-describedby="dica-busca-rosto">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador na hora e apaga o índice (os rostos de todo mundo e a lista de quem saiu) depois de 72 horas; religar antes disso cancela.</div>
-            <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
-            <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
-            <div class="field-hint" id="f-saidas" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
-          </div>
-          <div class="field">
-            <div class="toggle-row">
-              <label class="toggle-label" for="f-busca-texto">Busca nas fotos (texto e coisas)</label>
-              <label class="toggle">
-                <input type="checkbox" id="f-busca-texto" aria-describedby="dica-busca-texto">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div class="field-hint" id="dica-busca-texto" style="margin-top:.5rem">O álbum ganha o campo <em>Procurar nas fotos</em>: número da camisa, palavra de uma faixa ou uma coisa (palco, bolo, bola). O indexador da Amazon lê cada foto uma vez (texto, coisas e moderação); a busca em si não custa nada por visita. Só em <strong>álbum público</strong>, e antes do lançamento só você vê. A <strong>moderação</strong> roda sempre que o indexador passa: foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.</div>
           </div>
           <div class="field">
             <label for="f-lancar-em">Lançamento marcado <span class="dica-rotulo">(opcional)</span></label>
@@ -1587,71 +1744,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             </div>
             <div class="field-hint" id="dica-editora" style="margin-top:.5rem">Para quem ajuda a cuidar do álbum. A pessoa entra em <strong>entrenos2026.com/entrar</strong> com esta senha e, por 30 dias, vê o álbum como dona (mesmo antes do lançamento), oculta uma foto, escolhe a capa de um evento e usa "Atualizar agora". Ela <strong>não</strong> entra neste painel. Mínimo de 8 caracteres, diferente da senha da prévia. Trocar ou tirar a senha tira quem estava dentro.</div>
           </div>
-        </details>
-        <details class="bloco-form" id="bf-producao">
-          <summary><span class="bf-titulo">Prazo e status</span><span class="bf-resumo" data-resumo="bf-producao"></span></summary>
-          <p class="bf-dica">Em que pé está a entrega — só você vê.</p>
-          <div class="field">
-            <label for="f-status">Status de produção</label>
-            <select id="f-status">
-              <option value="em-edicao">Em edição</option>
-              <option value="em-revisao">Em revisão</option>
-              <option value="entregue" selected>Entregue</option>
-              <option value="arquivado">Arquivado</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="f-promised">Data prometida de entrega <span class="dica-rotulo">(opcional)</span></label>
-            <div class="field-hint" style="margin-bottom:.625rem">Se passar da data e o evento ainda não estiver "Entregue", ele aparece destacado em vermelho na lista.</div>
-            <input type="date" id="f-promised">
-          </div>
-          <div class="field">
-            <label for="f-notes">Notas privadas <span class="dica-rotulo">(só você vê)</span></label>
-            <textarea id="f-notes" placeholder="Cliente, valor cobrado, observações, links de contrato…" rows="3"></textarea>
-          </div>
-        </details>
-        <details class="bloco-form" id="bf-pagina">
-          <summary><span class="bf-titulo">Página do projeto</span><span class="bf-resumo" data-resumo="bf-pagina"></span></summary>
-          <p class="bf-dica">Créditos, link extra e o aviso de fotos novas.</p>
-          <div class="field">
-            <label for="f-tags-topo">Tags no topo da página <span class="dica-rotulo">(opcional)</span></label>
-            <div class="field-hint" id="dica-tags-topo" style="margin-bottom:.625rem">Uma por linha, na ordem em que aparecem acima do título (até 8). <code>data</code> é a data do projeto e <code>vídeos</code> é o "Com vídeos"; qualquer outra linha vira uma tag de texto. Linha omitida some. Vazio = data e vídeos, como sempre.</div>
-            <textarea id="f-tags-topo" rows="3" maxlength="400" placeholder="Showroom&#10;data&#10;vídeos" aria-describedby="dica-tags-topo" style="width:100%"></textarea>
-          </div>
-          <div class="field">
-            <label for="f-credits">Em colaboração com <span class="dica-rotulo">(opcional — instituição, fotógrafo colaborador ou projeto)</span></label>
-            <input type="text" id="f-credits" placeholder="Ex: Colégio Santa Cruz">
-          </div>
-          <div class="field">
-            <label for="f-purl">Link extra do projeto <span class="dica-rotulo">(opcional)</span></label>
-            <input type="url" id="f-purl" placeholder="https://...">
-          </div>
-          <div class="field">
-            <label for="f-alert-active">Aviso de novidade</label>
-            <div class="toggle-row" style="margin-bottom:.75rem">
-              <span style="font-size:.85rem;color:var(--text2)">Mostrar banner na página do projeto</span>
-              <label class="toggle">
-                <input type="checkbox" id="f-alert-active" data-onchange="toggleAlertOpts">
-                <span class="toggle-track"></span>
-              </label>
-            </div>
-            <div id="alert-opts" style="display:none">
-              <div class="field-hint" style="margin-bottom:.625rem">Exibe "Novas fotos adicionadas há X" (ou "Novos vídeos") com o horário atual. Ao reativar o aviso, o contador reinicia.</div>
-              <select id="f-alert-kind" aria-label="O que foi adicionado" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.75rem .875rem;border-radius:8px;font-size:.875rem;-webkit-appearance:none;margin-bottom:.625rem">
-                <option value="fotos" selected>Novas fotos adicionadas</option>
-                <option value="videos">Novos vídeos adicionados</option>
-              </select>
-              <select id="f-alert-expires" aria-label="Quando o aviso some" style="width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.75rem .875rem;border-radius:8px;font-size:.875rem;-webkit-appearance:none">
-                <option value="0">Não expirar automaticamente</option>
-                <option value="1">Sumir em 1 hora</option>
-                <option value="6">Sumir em 6 horas</option>
-                <option value="24" selected>Sumir em 24 horas</option>
-                <option value="48">Sumir em 2 dias</option>
-                <option value="168">Sumir em 7 dias</option>
-              </select>
-            </div>
-          </div>
-        </details>
+        </div>
       </div>
       <div class="sheet-foot">
         <button class="btn-secondary" data-onclick="closeForm">Cancelar</button>
@@ -1895,6 +1988,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         case 'switchTab': switchTab(el.dataset.tab, el); break;
         case 'filtraStatus': filtraStatus(el); break;
         case 'irParaBloco': irParaBloco(el.dataset.alvo); break;
+        case 'formQr': formQr(el); break;
+        case 'formPastas': formPastas(el); break;
         case 'toggleMassMode': toggleMassMode(); break;
         case 'openForm': openForm(); break;
         case 'applyMassCategory': applyMassCategory(); break;
@@ -1908,7 +2003,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         case 'escolheAbaMetricas': escolheAbaMetricas(el.dataset.aba, false); break;
         case 'exportGaleriaCSV': exportGaleriaCSV(); break;
         case 'escolhePeriodo': escolhePeriodo(el); break;
-        case 'ordenaRanking': ordenaRanking(el); break;
         case 'alternaTabelaAcessos': alternaTabelaAcessos(); break;
         case 'createCategory': createCategory(); break;
         case 'saveAgenda': saveAgenda(); break;
@@ -1963,6 +2057,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     // A seção aberta fica no sessionStorage da aba: recarregar a página (ou o
     // reload depois de restaurar um backup) volta para onde o dono estava, e
     // não para Eventos. sessionStorage, não localStorage: morre com a aba.
+    renderDerivados();
     const CHAVE_SECAO = 'painel:secao';
     function switchTab(name, btn) {
       fechaMenus();
@@ -1980,7 +2075,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       let salva = null;
       try { salva = sessionStorage.getItem(CHAVE_SECAO); } catch (e) {}
       const btn = salva && salva !== 'events' ? document.querySelector('.tab[data-tab="' + salva + '"]') : null;
-      if (btn) switchTab(salva, btn);
+      if (btn && !btn.hasAttribute('hidden')) switchTab(salva, btn);
     })();
 
     // ---- Filtro rápido de status ----
@@ -2037,8 +2132,60 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       }
     });
 
+    // ---- O que se deriva da lista de projetos ----
+    // A aba "Entre Nós" (cartões do álbum; some sem projeto com abertura) e os
+    // pedidos de acesso dos projetos só para aprovados, em Pedidos. Redesenhado
+    // junto com a lista, então um projeto salvo/apagado já aparece aqui.
+    function renderDerivados() {
+      const albuns = events.filter(e => e.galeriaAbertura);
+      const btnEn = document.getElementById('tab-btn-entrenos');
+      if (btnEn) btnEn.hidden = albuns.length === 0;
+      if (!albuns.length && document.getElementById('tab-entrenos').classList.contains('active')) {
+        switchTab('events', document.querySelector('.tab[data-tab="events"]'));
+      }
+      const alvo = document.getElementById('en-projetos');
+      if (alvo) alvo.innerHTML = albuns.map(cartaoEntreNos).join('');
+      const aprov = events.filter(e => e.accessType === 'aprovacao');
+      const bloco = document.getElementById('bloco-pedidos-acesso');
+      if (bloco) {
+        bloco.hidden = aprov.length === 0;
+        document.getElementById('pedidos-acesso-lista').innerHTML = aprov.map(e =>
+          '<li><a href="/acesso/' + encodeURIComponent(e.slug) + '" target="_blank" rel="noopener">' + esc(e.title || e.slug) + '</a><span class="at-dica">/' + esc(e.slug) + '</span></li>').join('');
+      }
+    }
+    function cartaoEntreNos(e) {
+      const ROTULO_ESTILO = { mosaico: 'Mosaico', 'tela-cheia': 'Foto em tela cheia', recordacao: 'Álbum de recordação', linha: 'Linha do tempo' };
+      const id = esc(e.id);
+      const quando = e.lancarEm ? new Date(e.lancarEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      const selos = [
+        ROTULO_ESTILO[e.galeriaEstilo] || 'Mosaico',
+        e.buscaRosto ? 'busca pelo rosto' : '',
+        e.buscaTexto ? 'busca nas fotos' : '',
+        e.pixChave ? 'Pix' : '',
+        e.previaSenha ? 'prévia com senha' : '',
+        e.editoraSenha ? 'editora com senha' : '',
+        quando ? 'lança ' + quando : '',
+      ].filter(Boolean).map(t => '<span class="status-badge st-acesso">' + esc(t) + '</span>').join('');
+      const abertura = String(e.galeriaAbertura || '');
+      const btn = (acao, icone, rotulo) => '<button type="button" class="btn-sm" data-atalho="' + acao + '" data-id="' + id + '">' + icone + '<span>' + rotulo + '</span></button>';
+      return '<div class="bloco at-bloco en-cartao" id="en-' + id + '">'
+        + '<h3>' + esc(e.title || e.slug) + ' <span class="at-dominio">/' + esc(e.slug) + '</span></h3>'
+        + '<div class="evt-selos">' + selos + '</div>'
+        + '<p class="bloco-desc" style="margin-top:.6rem">' + esc(abertura.length > 160 ? abertura.slice(0, 160) + '…' : abertura) + '</p>'
+        + '<div class="at-acoes">'
+        + btn('editar', ICONES.editar, 'Editar o álbum')
+        + btn('apagadas', ICONES.excluir, 'Fotos apagadas')
+        + btn('saidas', ICONES.ocultar, 'Quem saiu da busca')
+        + btn('qr', ICONES.qr, 'QR code…')
+        + (e.driveUrl ? btn('pastas', ICONES.pasta, 'Pastas e links…') : '')
+        + '<a class="btn-sm" href="/' + esc(e.slug) + '" target="_blank" rel="noopener">' + ICONES.abrir + '<span>Abrir a página</span></a>'
+        + '<a class="btn-sm" href="/galeria/' + esc(e.slug) + '" target="_blank" rel="noopener">' + ICONES.galeria + '<span>Ver galeria</span></a>'
+        + '</div></div>';
+    }
+
     // ---- Event List ----
     function renderEventList() {
+      renderDerivados();
       const list = document.getElementById('evt-list');
       const count = document.getElementById('evt-count');
       fechaMenus();
@@ -2056,9 +2203,23 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             (e.slug || '').toLowerCase().includes(q) ||
             (e.category || '').toLowerCase().includes(q))
         : byCategory;
+      // Ordem escolhida (data é a de sempre); o destaque vai sempre primeiro.
+      const ordem = (document.getElementById('evt-ordem') || {}).value || 'data';
+      const POS_STATUS = { 'em-edicao': 0, 'em-revisao': 1, 'entregue': 2, 'arquivado': 3 };
       const sorted = [...filtered].sort((a, b) => {
         if (a.pinned && !b.pinned) return -1;
         if (!a.pinned && b.pinned) return 1;
+        if (ordem === 'titulo') return (a.title || '').localeCompare(b.title || '', 'pt-BR');
+        if (ordem === 'status') {
+          const d = (POS_STATUS[a.status || 'entregue'] ?? 2) - (POS_STATUS[b.status || 'entregue'] ?? 2);
+          return d || byDate(b) - byDate(a);
+        }
+        if (ordem === 'prazo') {
+          const pa = a.promisedDate || '', pb = b.promisedDate || '';
+          if (pa && !pb) return -1;
+          if (!pa && pb) return 1;
+          if (pa !== pb) return pa < pb ? -1 : 1;
+        }
         return byDate(b) - byDate(a);
       });
       // Seleção é só do que está à vista: um filtro que esconde um card tira ele da
@@ -2332,9 +2493,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       closePastePhotos();
       // Todo formulário abre igual: o essencial aberto, o resto recolhido com
       // o resumo à vista. Rola para o topo (o sheet guardava a rolagem anterior).
-      document.querySelectorAll('.bloco-form').forEach(b => { b.open = b.id === 'bf-basico' || b.id === 'bf-fotos'; });
-      const corpo = document.querySelector('.sheet-body');
-      if (corpo) corpo.scrollTop = 0;
+      document.querySelectorAll('.avancado').forEach(d => { d.open = false; });
+      irParaBloco('bf-basico', true);
+      atualizaAcoesForm(e, id);
       atualizaResumos();
       lastFocused = document.activeElement;
       document.getElementById('overlay').classList.add('open');
@@ -2495,21 +2656,67 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
 
     // ---- Blocos do formulário (#220) ----
     // Atalho: abre o bloco (se estiver recolhido) e rola até ele.
-    function irParaBloco(id) {
-      const b = document.getElementById(id);
+    function irParaBloco(id, semFoco) {
+      let b = document.getElementById(id);
       if (!b) return;
-      b.open = true;
-      b.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      const s = b.querySelector('summary');
-      if (s) s.focus({ preventScroll: true });
+      // "bf-producao" (Prazo e status) mora dentro da aba Básico, e os campos
+      // de dentro de um "Avançado" fechado também precisam abrir.
+      const painel = /** @type {HTMLElement | null} */ (b.closest('.bloco-form'));
+      if (painel) b = painel;
+      let av = document.getElementById(id) && document.getElementById(id).closest('details.avancado');
+      if (av) av.open = true;
+      document.querySelectorAll('#bf-abas .ftab').forEach(t => {
+        const sel = t.getAttribute('aria-controls') === b.id;
+        t.setAttribute('aria-selected', String(sel));
+        t.setAttribute('tabindex', sel ? '0' : '-1');
+        if (sel && !semFoco) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
+      document.querySelectorAll('.sheet-body > .bloco-form').forEach(p => { p.toggleAttribute('hidden', p !== b); });
+      const corpo = document.querySelector('.sheet-body');
+      if (corpo) corpo.scrollTop = 0;
+      if (!semFoco) {
+        const alvo = document.getElementById(id);
+        if (alvo && alvo !== b && alvo.scrollIntoView) alvo.scrollIntoView({ block: 'start' });
+      }
     }
-    // Erro de validação num campo que está num bloco recolhido: abre o bloco
-    // e põe o foco no campo — senão o aviso fala de algo que não está à vista.
+    // Teclado nas abas: setas, Home e End andam entre elas (padrão WAI-ARIA).
+    document.getElementById('bf-abas').addEventListener('keydown', function(ev) {
+      const abas = Array.from(document.querySelectorAll('#bf-abas .ftab'));
+      const i = abas.indexOf(document.activeElement);
+      if (i < 0) return;
+      let j = -1;
+      if (ev.key === 'ArrowRight') j = (i + 1) % abas.length;
+      else if (ev.key === 'ArrowLeft') j = (i - 1 + abas.length) % abas.length;
+      else if (ev.key === 'Home') j = 0;
+      else if (ev.key === 'End') j = abas.length - 1;
+      if (j < 0) return;
+      ev.preventDefault();
+      abas[j].focus();
+      irParaBloco(abas[j].dataset.alvo, true);
+    });
+    // O topo da tela de edição: o que antes morava no menu "⋯" do card (abrir a
+    // página, galeria, QR, pastas e links, pedidos de acesso). Só num projeto
+    // que já existe.
+    function atualizaAcoesForm(e, id) {
+      const caixa = document.getElementById('form-acoes');
+      if (!id || !e || !e.slug) { caixa.hidden = true; return; }
+      caixa.hidden = false;
+      document.getElementById('fa-abrir').href = '/' + encodeURIComponent(e.slug);
+      document.getElementById('fa-galeria').href = '/galeria/' + encodeURIComponent(e.slug);
+      document.getElementById('fa-pastas').hidden = !(e.driveUrl || e.accessType === 'aprovacao');
+      const ped = document.getElementById('fa-pedidos');
+      ped.hidden = e.accessType !== 'aprovacao';
+      ped.href = '/acesso/' + encodeURIComponent(e.slug);
+    }
+    function formQr(btn) { if (editingId) abreQr(editingId, btn); }
+    function formPastas(btn) { if (editingId) abrePastas(editingId, btn); }
+    // Erro de validação num campo que está noutra aba (ou num "Avançado"
+    // fechado): vai para a aba e põe o foco no campo — senão o aviso fala de
+    // algo que não está à vista.
     function mostraCampo(id) {
       const el = document.getElementById(id);
       if (!el) return;
-      const b = el.closest('details');
-      if (b) b.open = true;
+      irParaBloco(id, true);
       el.focus();
     }
     // Resumo de cada bloco, visível quando ele está recolhido: o dono vê o
@@ -2529,7 +2736,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         'bf-producao': (STATUS_LABELS[val('f-status')] || '') + (ddmm(val('f-promised')) ? ' · prazo ' + ddmm(val('f-promised')) : ''),
         'bf-pagina': chk('f-alert-active') ? 'aviso de novidade ligado' : '',
         // Álbum (v3.8.1): o que está ligado, num relance.
-        'bf-album': [val('f-abertura') ? 'apresentação' : '', chk('f-busca-rosto') ? 'busca pelo rosto' : '', chk('f-busca-texto') ? 'busca nas fotos' : '', val('f-lancar-em') ? 'lançamento marcado' : ''].filter(Boolean).join(' · ') || 'desligado',
+        'bf-pagos': [chk('f-busca-rosto') ? 'busca pelo rosto' : '', chk('f-busca-texto') ? 'busca nas fotos' : ''].filter(Boolean).join(' · ') || 'desligados',
+        'bf-album': [val('f-abertura') ? 'apresentação' : '', val('f-lancar-em') ? 'lançamento marcado' : ''].filter(Boolean).join(' · ') || 'desligado',
       };
       document.querySelectorAll('[data-resumo]').forEach(el => { el.textContent = resumos[el.dataset.resumo] || ''; });
     }
@@ -3035,12 +3243,20 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       setTimeout(function() { (q('#qr-png').disabled ? q('#qr-fechar') : q('#qr-png')).focus(); }, 30);
     }
 
-    // ---- Aba Atalhos (v6.4.0): os botões abrem as janelas do menu "⋯" ----
-    document.getElementById('tab-atalhos').addEventListener('click', function(ev) {
+    // ---- Botões de projeto fora do menu "⋯" (Entre Nós e os links do álbum) ----
+    // Pastas e QR abrem as janelas do projeto; os outros abrem a tela de edição
+    // já na aba certa (as fotos apagadas e quem saiu da busca moram lá, ligadas
+    // ao projeto aberto).
+    document.addEventListener('click', function(ev) {
       const b = ev.target.closest('[data-atalho]');
       if (!b) return;
-      if (b.dataset.atalho === 'pastas') abrePastas(b.dataset.id, b);
-      else if (b.dataset.atalho === 'qr') abreQr(b.dataset.id, b);
+      const id = b.dataset.id;
+      const acao = b.dataset.atalho;
+      if (acao === 'pastas') abrePastas(id, b);
+      else if (acao === 'qr') abreQr(id, b);
+      else if (acao === 'editar') { openForm(id); irParaBloco('bf-album', true); }
+      else if (acao === 'apagadas') { openForm(id); irParaBloco('bf-galeria', true); carregaApagadas(document.getElementById('f-apagadas-btn')); }
+      else if (acao === 'saidas') { openForm(id); irParaBloco('bf-pagos', true); carregaSaidas(document.getElementById('f-saidas-btn')); }
     });
 
     // ---- Pastas e links do projeto (v6.4.0) ----
@@ -3429,7 +3645,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     // Tudo o que depende do filtro, de uma vez.
     function renderMetricas() {
       document.querySelectorAll('#metrics-periodo .chip').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.dias) === metricsPeriodo)));
-      document.querySelectorAll('#metrics-ordem .chip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ordem === metricsOrdem)));
       recorteAtual = serieDiaria ? recorteMetricas(serieDiaria, metricsPeriodo, metricsProjeto) : null;
       renderResumoMetricas();
       renderGraficoAcessos();
@@ -3465,7 +3680,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     function ordenaRanking(el) {
       if (!['views', 'driveClicks', 'galeria', 'baixadas', 'taxa'].includes(el.dataset.ordem)) return;
       metricsOrdem = el.dataset.ordem;
-      renderMetricas();
+      if (serieDiaria) renderMetricas(); else renderRanking();
     }
     function alternaTabelaAcessos() {
       tabelaAcessosAberta = !tabelaAcessosAberta;
@@ -4255,6 +4470,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     function sortMetrics(key) {
       if (metricsSort.key === key) metricsSort.dir = metricsSort.dir === 'desc' ? 'asc' : 'desc';
       else { metricsSort.key = key; metricsSort.dir = 'desc'; }
+      // Uma ordenação só: o cabeçalho clicado também ordena a lista "Projetos
+      // no período" (antes eram os chips, que saíram).
+      const paraRanking = { views: 'views', driveClicks: 'driveClicks', taxa: 'taxa', galeria: 'galeria', baixar: 'baixadas' };
+      if (paraRanking[key]) ordenaRanking({ dataset: { ordem: paraRanking[key] } });
       renderMetrics();
     }
 

@@ -135,7 +135,10 @@ describe('card de evento: conteúdo', () => {
     expect(c).toMatch(/data-action="menu" data-id="abc123" aria-haspopup="menu" aria-expanded="false"/);
     expect(c).toMatch(/<div class="menu" role="menu"[^>]*hidden>/);
     for (const acao of ['pin', 'vis', 'dup', 'del']) expect(c).toContain(`data-id="abc123" data-action="${acao}"`);
-    expect(c).toContain('href="/formatura-2026" target="_blank" rel="noopener"');
+    // O menu tem só cinco itens (a reorganização do painel): abrir a página, QR,
+    // pastas e pedidos de acesso foram para o topo da tela de edição.
+    expect((c.match(/class="menu-item/g) || []).length).toBe(4);
+    for (const saiu of ['href="/formatura-2026"', 'data-action="qr"', 'data-action="pastas"', 'Pedidos de acesso']) expect(c).not.toContain(saiu);
     // A exclusão vem depois de um separador e marcada como perigosa.
     expect(c.indexOf('menu-sep')).toBeLessThan(c.indexOf('data-action="del"'));
     expect(c).toMatch(/class="menu-item danger"[^>]*data-action="del"/);
@@ -187,7 +190,7 @@ describe('estrutura do painel', () => {
     const navs = html.match(/<nav class="nav"/g) || [];
     expect(navs).toHaveLength(1);
     const abas = [...html.matchAll(/class="tab[^"]*" (?:id="[^"]+" )?data-onclick="switchTab" data-tab="([a-z]+)"/g)].map(m => m[1]);
-    expect(abas).toEqual(['events', 'requests', 'metrics', 'atalhos', 'settings']);
+    expect(abas).toEqual(['events', 'requests', 'metrics', 'entrenos', 'settings']);
     for (const a of abas) expect(html).toContain(`<section id="tab-${a}" class="panel`);
     expect(html.match(/action="\/dashboard\/logout"/g)).toHaveLength(1);
     expect(html).toMatch(/data-tab="events" aria-current="page"/);
@@ -201,12 +204,16 @@ describe('estrutura do painel', () => {
     expect(html).toContain('<span class="tab-badge" id="requests-badge" hidden></span>');
   });
 
-  it('formulário em sete blocos recolhíveis, o essencial aberto (v3.8.1: o do álbum)', () => {
-    const blocos = [...html.matchAll(/<details class="bloco-form" id="([a-z-]+)"( open)?>/g)].map(m => m[1] + (m[2] ? '*' : ''));
-    expect(blocos).toEqual(['bf-basico*', 'bf-fotos*', 'bf-video', 'bf-acesso', 'bf-album', 'bf-producao', 'bf-pagina']);
-    // Cada atalho aponta para um bloco que existe.
-    const alvos = [...html.matchAll(/data-onclick="irParaBloco" data-alvo="([a-z-]+)"/g)].map(m => m[1]);
-    expect(alvos).toEqual(['bf-basico', 'bf-fotos', 'bf-video', 'bf-acesso', 'bf-album', 'bf-producao', 'bf-pagina']);
+  it('formulário em oito abas (Básico já aberto); Prazo e status mora dentro do Básico', () => {
+    const blocos = [...html.matchAll(/<div class="bloco-form" role="tabpanel" id="([a-z-]+)"[^>]*?( hidden)?>/g)].map(m => m[1] + (m[2] ? '' : '*'));
+    expect(blocos).toEqual(['bf-basico*', 'bf-fotos', 'bf-galeria', 'bf-video', 'bf-acesso', 'bf-pagina', 'bf-pagos', 'bf-album']);
+    // Cada aba aponta para um painel que existe.
+    const alvos = [...html.matchAll(/role="tab" id="ftab-[a-z]+" aria-controls="([a-z-]+)"[^>]*data-onclick="irParaBloco" data-alvo="([a-z-]+)"/g)];
+    expect(alvos.map(m => m[2])).toEqual(['bf-basico', 'bf-fotos', 'bf-galeria', 'bf-video', 'bf-acesso', 'bf-pagina', 'bf-pagos', 'bf-album']);
+    for (const m of alvos) expect(m[1]).toBe(m[2]);
+    expect(html).toMatch(/<div class="bf-sec" id="bf-producao">/);
+    // O topo da tela de edição leva o que saiu do menu "⋯".
+    for (const id of ['fa-abrir', 'fa-galeria', 'fa-qr', 'fa-pastas', 'fa-pedidos']) expect(html).toContain(`id="${id}"`);
   });
 
   it('todo rótulo do formulário aponta para um campo que existe', () => {
@@ -227,9 +234,10 @@ describe('estrutura do painel', () => {
     expect(chips.filter(m => m[1] === 'true').map(m => m[2])).toEqual(['todos']);
   });
 
-  it('ajustes em quatro grupos — Site, Dados, Conta, Sobre — e as ações sensíveis marcadas', () => {
-    const grupos = [...html.matchAll(/<h2 class="grupo-titulo">([^<]+)<\/h2>/g)].map(m => m[1]);
-    expect(grupos).toEqual(['Site', 'Dados', 'Conta', 'Sobre']);
+  it('ajustes em cinco grupos — Site, Dados, Conta, Links, Sobre — e as ações sensíveis marcadas', () => {
+    const ajustes = html.slice(html.indexOf('<section id="tab-settings"'));
+    const grupos = [...ajustes.matchAll(/<h2 class="grupo-titulo">([^<]+)<\/h2>/g)].map(m => m[1]);
+    expect(grupos).toEqual(['Site', 'Dados', 'Conta', 'Links', 'Sobre']);
     expect((html.match(/class="bloco sensivel"/g) || []).length).toBe(2);
     expect(html).toMatch(/class="bloco sensivel">[\s\S]*?Restaurar backup/);
     expect(html).toMatch(/class="bloco sensivel">[\s\S]*?Trocar a senha do painel/);

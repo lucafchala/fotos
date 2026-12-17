@@ -245,6 +245,19 @@ const alvosPequenos = (page, escopo) => page.evaluate(sel => {
     .filter(x => x.h < 44);
 }, escopo);
 /** @param {import('playwright-core').Page} page @param {string} nome */
+/** Mostra todos os painéis da folha de edição (e abre os "Avançado") para medir
+ * ou percorrer tudo de uma vez; devolve o que restaura o estado de antes.
+ * @param {import('playwright-core').Page} page */
+const mostraTodasAsAbas = async page => {
+  const antes = await page.$$eval('#overlay .bloco-form, #overlay details.avancado', es => es.map(e => {
+    if (e.tagName === 'DETAILS') { const era = /** @type {HTMLDetailsElement} */ (e).open; /** @type {HTMLDetailsElement} */ (e).open = true; return era; }
+    const era = e.hasAttribute('hidden'); e.removeAttribute('hidden'); return era;
+  }));
+  return () => page.$$eval('#overlay .bloco-form, #overlay details.avancado', (es, a) => es.forEach((e, i) => {
+    if (e.tagName === 'DETAILS') /** @type {HTMLDetailsElement} */ (e).open = a[i];
+    else if (a[i]) e.setAttribute('hidden', '');
+  }), antes);
+};
 const print = async (page, nome) => { if (PRINTS) await page.screenshot({ path: join(PRINTS, `painel-${nome}.png`), fullPage: false }); };
 
 for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
@@ -417,13 +430,31 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       if (perguntouSlug) await aciona(page.locator('.confirm-cancel'), toque);
       registra(perguntouSlug && (await page.locator('#overlay.open').count()) === 1, `${rotulo}: evento novo com só a URL: fechar pergunta antes de descartar`, { perguntouSlug });
       await page.fill('#f-title', 'Teste do roteiro');
+      // A tela de edição tem abas: o Drive mora em Fotos, e só uma aba aparece por vez.
+      await aciona(page.locator('#ftab-fotos'), toque);
       await page.fill('#f-drive', 'https://drive.google.com/drive/folders/PASTA_TESTE_0001');
-      // "Prazo e status" começa recolhido: o atalho abre e leva até ele.
-      await aciona(page.locator('.bf-atalhos [data-alvo="bf-producao"]'), toque);
-      await espera(page, 500);
-      registra(await page.locator('#bf-producao').evaluate(d => /** @type {HTMLDetailsElement} */ (d).open), `${rotulo}: o atalho abre o bloco recolhido`, '');
+      const abas = await page.evaluate(() => ({
+        sel: [...document.querySelectorAll('#bf-abas [aria-selected="true"]')].map(t => t.id),
+        visiveis: [...document.querySelectorAll('#overlay .bloco-form')].filter(p => !p.hasAttribute('hidden')).map(p => p.id),
+        n: document.querySelectorAll('#bf-abas [role="tab"]').length,
+      }));
+      registra(abas.sel.join() === 'ftab-fotos' && abas.visiveis.join() === 'bf-fotos' && abas.n === 8,
+        `${rotulo}: a tela de edição tem 8 abas e mostra só o painel da aba escolhida`, abas);
+      // "Prazo e status" mora na aba Básico.
+      await aciona(page.locator('#ftab-basico'), toque);
+      await espera(page, 300);
+      registra(await page.locator('#bf-producao #f-status').isVisible(), `${rotulo}: Prazo e status aparece na aba Básico`, '');
+      // Teclado nas abas: seta para a direita vai para a próxima.
+      if (!toque) {
+        await page.focus('#ftab-basico');
+        await page.keyboard.press('ArrowRight');
+        const aposSeta = await page.evaluate(() => ({ foco: document.activeElement && document.activeElement.id, sel: document.querySelector('#bf-abas [aria-selected="true"]')?.id }));
+        registra(aposSeta.foco === 'ftab-fotos' && aposSeta.sel === 'ftab-fotos', `${rotulo}: seta para a direita passa para a aba seguinte`, aposSeta);
+        await aciona(page.locator('#ftab-basico'), toque);
+      }
       if (toque) {
-        const eram = await page.$$eval('#overlay details.bloco-form', ds => ds.map(d => { const era = /** @type {HTMLDetailsElement} */ (d).open; /** @type {HTMLDetailsElement} */ (d).open = true; return era; }));
+        // Com todas as abas à vista (e os "Avançado" abertos), mede-se tudo de uma vez.
+        const restaura0 = await mostraTodasAsAbas(page);
         const naFolha = await alvosPequenos(page, '#overlay');
         // Os toggles medem-se com os blocos ainda abertos. O trilho tem 26 px e
         // fica no meio do rótulo de 44 px: a faixa de cima é só do rótulo.
@@ -446,7 +477,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
           if (corpo) corpo.scrollTop = rolagem;
           return { n: lista.length, pequenos, tocado };
         });
-        await page.$$eval('#overlay details.bloco-form', (ds, e) => ds.forEach((d, i) => { /** @type {HTMLDetailsElement} */ (d).open = e[i]; }), eram);
+        await restaura0();
         registra(toggles.n > 0 && toggles.pequenos.length === 0, `${rotulo}: os toggles da folha recebem o toque em pelo menos 44 × 44`, toggles.pequenos.length ? toggles.pequenos : { toggles: toggles.n });
         registra(toggles.tocado === 'rótulo', `${rotulo}: o toque 3 px abaixo da borda de cima do primeiro toggle cai nele`, toggles.tocado);
         registra(naFolha.length === 0, `${rotulo}: todo alvo de toque da folha do formulário tem pelo menos 44 px`, naFolha.slice(0, 6));
@@ -455,9 +486,9 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         // A folha inteira percorrida pelo Tab, como faz quem usa teclado (o da
         // URL do projeto ficava cortado pela caixa do prefixo; os chips dos
         // atalhos, pela faixa que rola; os toggles não mostravam nada).
-        const blocos = await page.$$eval('#overlay details.bloco-form', ds => ds.map(d => { const era = /** @type {HTMLDetailsElement} */ (d).open; /** @type {HTMLDetailsElement} */ (d).open = true; return era; }));
+        const restaura1 = await mostraTodasAsAbas(page);
         const folha = await varreFoco(page, '#overlay', '#f-slug');
-        await page.$$eval('#overlay details.bloco-form', (ds, eram) => ds.forEach((d, i) => { /** @type {HTMLDetailsElement} */ (d).open = eram[i]; }), blocos);
+        await restaura1();
         registra(folha.semAnel.length === 0 && folha.paradas > 30, `${rotulo}: no Tab, toda parada da folha (campos, toggles, botões, blocos) mostra o contorno de foco, sem corte (${folha.paradas} paradas)`, folha.semAnel);
       }
       await page.selectOption('#f-status', 'em-edicao');
@@ -480,6 +511,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       // Colar e remover fotos são cliques, não digitação: o resumo do bloco
       // ("2 capas") tem de acompanhar. Tira as duas no fim — nada é salvo.
       const resumoFotos = async () => ((await page.locator('[data-resumo="bf-fotos"]').textContent()) || '').trim();
+      await aciona(page.locator('#ftab-fotos'), toque);
       await aciona(page.locator('#btn-paste-photos'), toque);
       await page.fill('#paste-photos-input', 'https://lh3.googleusercontent.com/d/FOTO_COLADA_1\nhttps://lh3.googleusercontent.com/d/FOTO_COLADA_2');
       await aciona(page.locator('[data-onclick="commitPastePhotos"]'), toque);
@@ -489,7 +521,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await aciona(page.locator('#photo-list [data-action="removePhoto"]').first(), toque);
       registra(/2 capas$/.test(comDuas) && /1 capa$/.test(comUma), `${rotulo}: colar e remover fotos atualiza o resumo do bloco`, { comDuas, comUma });
       await someAviso(page); // o "2 foto(s) adicionada(s)." do colar não pode ser lido como o do salvar
-      await aciona(page.locator('.bf-atalhos [data-alvo="bf-producao"]'), toque);
+      await aciona(page.locator('#ftab-basico'), toque);
       await espera(page, 400);
       await page.selectOption('#f-status', 'entregue');
       await aciona(page.locator('#submit-btn'), toque);
@@ -509,7 +541,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         await someAviso(page);
         await aciona(novo.locator('[data-action="edit"]'), toque);
         await page.waitForSelector('#overlay.open');
-        await aciona(page.locator('.bf-atalhos [data-alvo="bf-pagina"]'), toque);
+        await aciona(page.locator('#ftab-pagina'), toque);
         await espera(page, 300);
         await mexe();
         await aciona(page.locator('#submit-btn'), toque);
@@ -526,7 +558,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
 
       // Texto alternativo por foto: uma linha por foto, aparado, linha vazia
       // mantida (= usa o título); o que foi salvo volta ao reabrir o formulário.
-      await salvaAviso(async () => { await page.fill('#f-photo-alts', '  Noiva sorrindo \n\nBolo de três andares'); });
+      await salvaAviso(async () => { await aciona(page.locator('#ftab-fotos'), toque); await page.fill('#f-photo-alts', '  Noiva sorrindo \n\nBolo de três andares'); });
       const altsSalvos = (JSON.parse(w.kv.get('events') || '[]').find((/** @type {any} */ e) => e.slug === 'teste-do-roteiro') || {}).photoAlts;
       await someAviso(page);
       await aciona(novo.locator('[data-action="edit"]'), toque);
@@ -810,8 +842,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       // ---- 7. Trocar a senha (e entrar de novo com ela) --------------------
       await aciona(page.locator('nav.nav [data-tab="settings"]'), toque);
       await page.waitForSelector('#tab-settings.active');
-      const grupos = await page.locator('.grupo-titulo').allTextContents();
-      registra(grupos.join('|') === 'Site|Dados|Conta|Sobre', `${rotulo}: ajustes em quatro grupos (o último diz a versão)`, grupos);
+      const grupos = await page.locator('#tab-settings .grupo-titulo').allTextContents();
+      registra(grupos.join('|') === 'Site|Dados|Conta|Links|Sobre', `${rotulo}: ajustes em cinco grupos (Links, e o último diz a versão)`, grupos);
       // Lembrete de backup: a semente não tem `backup:ultimo`, então a linha
       // avisa — com o texto E com o fundo âmbar do .aviso aplicado de verdade
       // (rgb de #1a1408), não só a classe no elemento.
@@ -980,7 +1012,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       const contadorAntes = avisoSalvo().addedAt;
       await aciona(teste.locator('[data-action="edit"]'), toque);
       await page.waitForSelector('#overlay.open');
-      await aciona(page.locator('.bf-atalhos [data-alvo="bf-pagina"]'), toque);
+      await aciona(page.locator('#ftab-pagina'), toque);
       await espera(page, 300);
       await clicaAviso();
       await clicaAviso();
@@ -991,7 +1023,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       registra(perguntou && (await page.locator('#overlay.open').count()) === 1,
         `${rotulo}: desligar e religar o aviso conta como alteração (fechar pergunta antes de descartar)`, { perguntou });
       const NOTA = 'Escrita antes de a sessão cair.';
-      await aciona(page.locator('.bf-atalhos [data-alvo="bf-producao"]'), toque);
+      await aciona(page.locator('#ftab-basico'), toque);
       await espera(page, 300);
       await page.fill('#f-notes', NOTA);
       for (const k of [...w.kv.keys()]) if (k.startsWith('admin_session:')) w.kv.delete(k);
@@ -1172,9 +1204,15 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
   await cenario(`QR code, ${rotulo}`, async () => {
     const { w, ctx, page, estado } = await abre(viewport, dpr, toque);
     try {
+      // O QR saiu do menu "⋯": mora no topo da tela de edição do projeto.
       const card = page.locator('#evt-ev1');
       await aciona(card.locator('[data-action="menu"]'), toque);
-      await aciona(card.locator('.menu [data-action="qr"]'), toque);
+      registra(await card.locator('.menu .menu-item').count() === 4 && await card.locator('.menu [data-action="qr"]').count() === 0,
+        `${rotulo}: o menu "⋯" tem só Destacar, Ocultar, Duplicar e Excluir (QR, pastas e página foram para a edição)`, '');
+      await page.keyboard.press('Escape');
+      await aciona(card.locator('[data-action="edit"]'), toque);
+      await page.waitForSelector('#overlay.open');
+      await aciona(page.locator('#fa-qr'), toque);
       await page.waitForSelector('#qr-tela:not([hidden])', { timeout: 15000 });
       const url = (await page.locator('#qr-url').innerText()).trim();
       registra(/\/galeria\/formatura-medicina-2026$/.test(url), `${rotulo}: o QR do projeto com capítulos leva ao índice da galeria`, url);
@@ -1225,9 +1263,12 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
 
       await page.keyboard.press('Escape');
       await page.waitForSelector('.qr-sheet', { state: 'detached', timeout: 3000 });
-      const foco = await page.evaluate(() => !!document.activeElement && document.activeElement.getAttribute('data-action'));
+      const foco = await page.evaluate(() => !!document.activeElement && document.activeElement.id);
+      const aindaAberta = await page.locator('#overlay.open').count() === 1;
+      await aciona(page.locator('#overlay button.btn-secondary[data-onclick="closeForm"]'), toque);
+      await page.waitForSelector('#overlay.open', { state: 'hidden' });
       const livre = await page.evaluate(() => !(document.getElementById('app') || {}).inert);
-      registra(livre && foco === 'menu', `${rotulo}: Esc fecha o QR, destrava o painel e devolve o foco ao botão "⋯"`, { foco, livre });
+      registra(livre && aindaAberta && foco === 'fa-qr', `${rotulo}: Esc fecha o QR, a edição continua aberta com o foco no botão do QR, e fechá-la destrava o painel`, { foco, aindaAberta, livre });
       registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: QR sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
     } finally {
       await ctx.close();
