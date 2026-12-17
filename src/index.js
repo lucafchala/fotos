@@ -71,6 +71,7 @@ import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, sa
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje, normalizaBuscaLeituras } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
+import { aguardandoLancamento, esperaHTML, lancamentoICS, nomeDoICS } from './ui/aguarde.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
 import { albumEmDestaque, destaqueParaApi, DESTAQUE_EMBED_JS } from './ui/destaque.js';
@@ -446,6 +447,9 @@ const worker = {
 
       // Health check — tests Worker startup, KV connectivity, and hashing performance
       if (path === '/api/healthz' && method === 'GET') return await handleHealthz(request, env);
+
+      const icsMatch = path.match(/^\/api\/lancamento\/([a-z0-9][a-z0-9-]*)\.ics$/);
+      if (icsMatch && method === 'GET') return await handleLancamentoICS(request, env, icsMatch[1]);
 
       // Support page. ?tema= pre-fills the message field (used by the "reportar
       // bug"/"sugestão" links on the new-interface banner and footer) — cosmetic
@@ -1260,6 +1264,59 @@ async function handleRecentes(env) {
 // ---------------------------------------------------------------------------
 // Event page
 // ---------------------------------------------------------------------------
+
+/**
+ * A tela de espera do lançamento marcado (v6.8, src/ui/aguarde.js), ou null
+ * quando a página segue normal: sem lançamento no futuro, projeto já no ar,
+ * Entre Nós (domínio próprio e texto de abertura têm tela própria) ou quem
+ * olha é o dono, a editora, a prévia com senha ou o indexador. O servidor
+ * decide a cada pedido, pelo relógio dele; a resposta nunca fica em cache.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {Evento | undefined} event
+ * @param {string} nonce
+ * @returns {Promise<Response | null>}
+ */
+async function telaDeEspera(request, env, event, nonce) {
+  const agora = Date.now();
+  const ate = aguardandoLancamento(event, agora);
+  if (!event || !ate || temApresentacao(event)) return null;
+  if (await verifySession(env, request) || indexadorAutorizado(request, env) || await temPrevia(request, env, event) || await temEditora(request, env, event)) return null;
+  const origem = new URL(request.url).origin;
+  const res = html(esperaHTML(event, {
+    nonce, ate, agora,
+    linkICS: event.lancarContagem === true ? `/api/lancamento/${event.slug}.ics` : '',
+    ogImage: `${origem}/og-coming-soon.png`,
+  }), 200, nonce);
+  // Na hora a página tem de ser outra: nada de CDN, nada de bfcache.
+  res.headers.set('Cache-Control', 'no-store');
+  res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  return res;
+}
+
+/**
+ * GET /api/lancamento/<slug>.ics: o lembrete do lançamento para a agenda.
+ * Só existe enquanto o projeto espera E o dono ligou "Mostrar contagem" (a
+ * data é pública só nesse caso); fora disso, o mesmo 404 de rota inexistente.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} slug
+ */
+async function handleLancamentoICS(request, env, slug) {
+  const event = (await getEvents(env)).find(e => e.slug === slug);
+  const ate = aguardandoLancamento(event);
+  if (!event || !ate || event.lancarContagem !== true || temApresentacao(event)) return notFound();
+  const corpo = lancamentoICS(event, ate, `${new URL(request.url).origin}/${event.slug}`);
+  return new Response(corpo, {
+    headers: {
+      ...dataSecurityHeaders('text/calendar; charset=utf-8'),
+      'Content-Disposition': `attachment; filename="${nomeDoICS(event.slug)}"`,
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex',
+    },
+  });
+}
+
 /**
  * @param {Request} request
  * @param {Env} env
@@ -1275,6 +1332,9 @@ async function handleEventPage(request, env, slug, ctx, nonce, headOnly = false)
   // Álbum com domínio próprio antes do lançamento (v3.5): é surpresa — nem o
   // título aparece. O mesmo 404 de projeto inexistente; o dono, logado, vê.
   if (albumSurpresa(event) && !(await verifySession(env, request)) && !(await temPrevia(request, env, event))) return notFound();
+  // Lançamento marcado (v6.8): antes da hora, a tela de espera (qualquer projeto).
+  const espera = await telaDeEspera(request, env, event, nonce);
+  if (espera) return espera;
   // Evento só para aprovados (v6.3.0): esta página mostraria o título, a
   // descrição e as capas a qualquer um, e o portão do Drive. Ela não existe:
   // leva ao endereço do evento no domínio do álbum, onde mora o cookie de
@@ -6590,6 +6650,9 @@ export async function handleAjuda(request, env, slug, tema, nonce) {
  * @param {string} [capSlug] capítulo (galeria por capítulos); vazio = a galeria do projeto, ou o ÍNDICE nos projetos com capítulos
  */
 export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, capSlug = '') {
+  // Lançamento marcado (v6.8): antes da hora, a tela de espera (qualquer projeto).
+  const aguardando = await telaDeEspera(request, env, (await getEvents(env)).find(e => e.slug === slug), nonce);
+  if (aguardando) return aguardando;
   if (!await podeVerGaleria(request, env, slug)) {
     // Evento só para aprovados (v6.3.0): no lugar do 404, a tela do cadeado —
     // o pedido de acesso, sem nada do evento além do título.
