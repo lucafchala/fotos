@@ -20,7 +20,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import vm from 'node:vm';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { eventHTML } from '../src/ui/event.js';
 import { aboutHTML } from '../src/ui/about.js';

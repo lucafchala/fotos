@@ -11,7 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, destaqueParaApi, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
 import { albumLancado } from '../src/utils.js';
 import { OG_ENTRENOS } from '../src/content/og-entrenos.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { normalizeEventFields } from '../src/index.js';
 import { withDurableObjects } from './helpers/do.js';
 

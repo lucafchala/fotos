@@ -8,7 +8,8 @@
 //  4. a aba está na nav, com a sua <section>, e os botões abrem as janelas.
 
 import { describe, it, expect } from 'vitest';
-import { atalhosHTML, dashboardHTML } from '../src/ui/dashboard.js';
+import { atalhosHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
 
 const [DOMINIO, { slug: ALBUM }] = Object.entries(DOMINIOS_DE_ALBUM)[0];

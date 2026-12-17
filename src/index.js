@@ -5,7 +5,7 @@ import { galleryHTML } from './ui/gallery.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow, avisaIndexNow } from './indexnow.js';
 import { eventHTML } from './ui/event.js';
 import { relatorioHTML } from './ui/relatorio.js';
-import { loginHTML, dashboardHTML } from './ui/dashboard.js';
+import { loginHTML, dashboardHTML, PAINEL_JS } from './ui/dashboard.js';
 import { supportHTML } from './ui/support.js';
 import { privacyHTML } from './ui/privacy.js';
 import { termsHTML } from './ui/terms.js';
@@ -366,7 +366,9 @@ const worker = {
       // esquema das fontes: busca exata, nome com hash, cache imutável.
       if (method === 'GET' && VENDOR_BY_PATH.has(path)) return await handleVendor(path);
       // O script da galeria (#252): mesmo esquema, nome com hash do texto.
-      if (method === 'GET' && path === GALERIA_JS.path) return new Response(GALERIA_JS.texto, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
+      if (method === 'GET' && path === GALERIA_JS.path) return new Response(GALERIA_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
+      // O script do painel (a parte estática; os dados seguem inline): idem.
+      if (method === 'GET' && path === PAINEL_JS.path) return new Response(PAINEL_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
 
       // SEO
       if (path === '/sitemap.xml' && method === 'GET') return await handleSitemap(env);

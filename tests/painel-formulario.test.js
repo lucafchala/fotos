@@ -8,7 +8,7 @@
 //   4. a busca nas fotos é "buscaLeituras" (texto e/ou coisas) no envio, e um
 //      projeto antigo sem buscaLeituras, com busca ligada, marca só "coisas".
 import { describe, it, expect } from 'vitest';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 
 const html = dashboardHTML(/** @type {any} */ ([]), [], 'N');
 const painel = (id) => {

@@ -19,7 +19,7 @@ import worker, { sanitizeRestoredRequest, mintFormToken } from '../src/index.js'
 import { limpaCacheDrive, normalizaPendentes } from '../src/drive.js';
 import { saveEvents } from '../src/utils.js';
 import { signToken } from '../src/security.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import {
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA,
   GALERIA_MAX_OCULTAS, DEFAULT_EVENT,

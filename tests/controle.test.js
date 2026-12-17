@@ -23,7 +23,7 @@ import {
 import { assinadorDeFotos, urlFoto } from '../src/foto-rota.js';
 import { EMAIL_CODE_DAILY_CAP } from '../src/config.js';
 import { checkRateLimit } from '../src/utils.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { r2Falso } from './helpers/r2.js';

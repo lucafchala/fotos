@@ -16,6 +16,7 @@
 //     menos para quem a galeria também deixa entrar;
 //  5. o navegador guarda por horas, não dias.
 import { limpaMemoDoR2 } from '../src/r2-limite.js';
+import { GALERIA_JS } from '../src/ui/galeria.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { aplicaSenhaPrevia } from '../src/index.js';
 import { saveEvents, degradedHealth } from '../src/utils.js';
@@ -148,7 +149,9 @@ describe('1. as páginas emitem o endereço assinado, e a rota o serve', () => {
     // O script da página lê `as` para montar o endereço (sem isso, 404 em tudo).
     // O script vem como arquivo (#252): o endereço está no HTML, o texto na rota.
     const src = /** @type {RegExpMatchArray} */ (h.match(/<script src="(\/galeria\.[0-9a-f]{10}\.js)"/))[1];
-    expect(await (await pede(src)).text()).toContain("'?k=' + (K[id] || D.slug)");
+    // (o texto LEGÍVEL: a rota serve a versão minificada, e esta a olha pelo nome do código)
+    expect(src).toBe(GALERIA_JS.path);
+    expect(GALERIA_JS.texto).toContain("'?k=' + (K[id] || D.slug)");
   });
 
   it('o modelo do índice não deixa nenhum endereço de foto sem assinatura', async () => {

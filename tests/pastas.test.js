@@ -13,7 +13,8 @@ import worker from '../src/index.js';
 import { arvoreDePastas, limpaCacheDrive } from '../src/drive.js';
 import { saveEvents } from '../src/utils.js';
 import { PAINEL_PASTAS_MAX, DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { dashboardHTML, cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SITE = 'https://fotos.lucafchala.com';

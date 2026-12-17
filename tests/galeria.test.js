@@ -18,14 +18,14 @@ import worker, { contentDisposition } from '../src/index.js';
 import { pastaDoDrive, listaPasta, limpaCacheDrive, DriveError, achaFoto, casaRedes, chaveDeNome } from '../src/drive.js';
 import { saveEvents, validateSlug, readTopFotos } from '../src/utils.js';
 import { VENDOR } from '../src/content/vendor.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { GALERIA_MAX_PASTAS, GALERIA_MAX_CHAMADAS, GALERIA_MAX_CHAMADAS_IG } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';
 import { d1Contado } from './helpers/d1.js';
 import { contaScriptTags, foraDosScripts } from './helpers/paginas.js';
 import { r2Falso } from './helpers/r2.js';
-import { galeriaHTML } from '../src/ui/galeria.js';
+import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const TOKEN = 'e'.repeat(64);
@@ -1312,7 +1312,9 @@ describe('galeria pública no Google', () => {
     expect(html).not.toMatch(/href="https:\/\/drive\.google\.com\//);
     // O <a download> que o script cria para o download.
     // O script vem como arquivo (#252), lido pela própria rota.
-    const js = await (await visitante(/** @type {RegExpMatchArray} */ (html.match(/<script src="(\/galeria\.[0-9a-f]{10}\.js)"/))[1])).text();
+    // (o texto LEGÍVEL: a rota serve a versão minificada)
+    expect(/** @type {RegExpMatchArray} */ (html.match(/<script src="(\/galeria\.[0-9a-f]{10}\.js)"/))[1]).toBe(GALERIA_JS.path);
+    const js = GALERIA_JS.texto;
     const script = js.slice(js.indexOf('function linkDireto'));
     expect(script.slice(0, 300)).toContain("a.rel = 'nofollow';");
     expect(html).not.toMatch(/a\.rel = 'noopener';/);

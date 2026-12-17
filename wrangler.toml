@@ -67,6 +67,12 @@ account_id = "e5869d6881e992cf4681ce85583a6ab2"
 # `wrangler deploy` / `triggers deploy`; o deploy.yml não a confere mais por API.
 preview_urls = true
 
+# Minifica os scripts grandes (galeria, painel) antes de empacotar: gera
+# src/content/min.js (scripts/build-min.mjs). Roda sozinho em `deploy`, `dev` e
+# `versions upload`; o arquivo gerado também vai commitado (tests/script-min.test.js).
+[build]
+command = "npm run build:min"
+
 # Plano do Workers (v3.6): "gratis" ou "pago". "pago" desde 07/11/2026
 # (Workers Paid assinado pelo dono, v3.7). Com "pago", a galeria lê
 # pastas grandes inteiras (tetos GALERIA_*_PAGO em src/config.js). Trocar para

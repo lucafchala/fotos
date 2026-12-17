@@ -1,4 +1,5 @@
 import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, safeUrl, fontPreloadHTML, fontFaceCSS, filhosDoAlbum } from '../utils.js';
+import { scriptAsset } from './script-asset.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
 import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX } from '../config.js';
 
@@ -1847,18 +1848,36 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <script nonce="${nonce}">
-    // Daqui até o fecha-script tudo vive dentro de um template literal: uma
-    // crase solta, em comentário ou string, encerra a string e quebra o módulo.
+    // Só os DADOS do pedido ficam inline (let compartilhado no escopo global
+    // com o script externo, PAINEL_JS, que carrega com defer e é imutável:
+    // a 2ª abertura do painel sai do cache em vez de reparsear ~200 KB).
     let events = ${eventsJSON};
     let categories = ${categoriesJSON};
     // O último backup baixado (ISO), ou null: Ajustes → Dados escreve o "há N
     // dias" daqui (mostraUltimoBackup), e downloadBackup() o atualiza no lugar.
     let backupUltimo = ${backupUltimoJSON};
-    // Ícones e card de evento: a MESMA fonte do servidor. O card é o código da
-    // função cardProjetoPainel() de dashboard.js, inteiro (toString), entre
-    // parênteses — assim o nome que o bundler der à função não importa.
-    const ICONES = ${jsonParaScript(ICONES)};
+    // O card de evento: a MESMA fonte do servidor — o código da função
+    // cardProjetoPainel() de dashboard.js, inteiro (toString), entre
+    // parênteses; assim o nome que o bundler der à função não importa. Fica
+    // INLINE de propósito: o toString() muda de bundler para bundler (vitest,
+    // wrangler), e o arquivo externo precisa ter texto, hash e minificação
+    // idênticos em todo ambiente.
     const cardProjeto = (${cardProjetoPainel.toString()});
+  </script>
+  <script src="${PAINEL_JS.path}" nonce="${nonce}" defer></script>
+</body>
+</html>`;
+}
+
+
+// O script do painel (a parte estática: tudo menos os dados do pedido) vai como
+// ARQUIVO imutável, igual ao da galeria (GALERIA_JS). Dentro de um template
+// literal: uma crase solta, em comentário ou string, encerra a string.
+const PAINEL_SCRIPT = `
+    // Daqui até o fecha-script tudo vive dentro de um template literal: uma
+    // crase solta, em comentário ou string, encerra a string e quebra o módulo.
+    // Ícones: a MESMA fonte do servidor.
+    const ICONES = ${jsonParaScript(ICONES)};
     // Menu "Mais ações" aberto agora (no máximo um). Declarado aqui em cima:
     // renderEventList() o fecha e roda já na inicialização.
     let menuAberto = null;
@@ -5190,7 +5209,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       clearTimeout(el._t);
       el._t = setTimeout(() => { el.classList.remove('show'); }, 3000);
     }
-  </script>
-</body>
-</html>`;
-}
+`;
+
+export const PAINEL_JS = scriptAsset('painel', PAINEL_SCRIPT);
