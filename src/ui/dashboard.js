@@ -2746,6 +2746,7 @@ const PAINEL_SCRIPT = `
       document.querySelectorAll('.avancado').forEach(d => { d.open = false; });
       irParaBloco('bf-basico', true);
       atualizaAcoesForm(e, id);
+      mostraIndexar();
       atualizaResumos();
       lastFocused = document.activeElement;
       document.getElementById('overlay').classList.add('open');
@@ -3025,6 +3026,15 @@ const PAINEL_SCRIPT = `
     }
     document.getElementById('f-access').addEventListener('change', mostraControle);
     document.getElementById('f-ctl-email').addEventListener('change', mostraControle);
+    // "Indexar agora" e "Quem saiu da busca" só fazem sentido com a busca ligada
+    // (e o primeiro, só num projeto já salvo).
+    function mostraIndexar() {
+      const rosto = document.getElementById('f-busca-rosto').checked;
+      const algum = rosto || document.getElementById('f-busca-leitura-texto').checked || document.getElementById('f-busca-leitura-coisas').checked;
+      document.getElementById('rosto-indexar-btn').parentElement.hidden = !(algum && editingId);
+      document.getElementById('f-saidas-btn').parentElement.hidden = !rosto;
+    }
+    ['f-busca-rosto', 'f-busca-leitura-texto', 'f-busca-leitura-coisas'].forEach(i => document.getElementById(i).addEventListener('change', mostraIndexar));
     document.getElementById('f-ctl-aprov').addEventListener('change', mostraControle);
     document.getElementById('f-slug').addEventListener('input', mostraControle);
     // O horário da validade é o de São Paulo, em qualquer aparelho (o Brasil

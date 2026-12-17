@@ -184,3 +184,12 @@ describe('o painel', () => {
     expect(fonte).toMatch(/setTimeout\(carregaRostos,\s*20000\)/);
   });
 });
+
+describe('botões do indexador só com a busca ligada', () => {
+  it('o painel esconde "Indexar agora" e "Quem saiu da busca" sem busca', async () => {
+    const { dashboardHTML } = await import('./helpers/painel-inline.js');
+    const h = dashboardHTML(/** @type {any} */ ([]), [], 'N');
+    expect(h).toContain("document.getElementById('rosto-indexar-btn').parentElement.hidden = !(algum && editingId)");
+    expect(h).toContain("document.getElementById('f-saidas-btn').parentElement.hidden = !rosto");
+  });
+});
