@@ -1361,6 +1361,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <button type="button" class="btn-sm" id="fa-qr" data-onclick="formQr">${ICONES.qr}<span>QR code…</span></button>
         <button type="button" class="btn-sm" id="fa-pastas" data-onclick="formPastas" hidden>${ICONES.pasta}<span>Pastas e links…</span></button>
         <a class="btn-sm" id="fa-pedidos" href="#" target="_blank" rel="noopener" hidden>${ICONES.pedidos}<span>Pedidos de acesso</span></a>
+        <a class="btn-sm" id="fa-relatorio" href="#" target="_blank" rel="noopener">${ICONES.metricas}<span>Relatório</span></a>
       </div>
       <div class="bf-abas" role="tablist" aria-label="Seções do projeto" id="bf-abas">
         <button type="button" class="ftab" role="tab" id="ftab-basico" aria-controls="bf-basico" aria-selected="true" tabindex="0" data-onclick="irParaBloco" data-alvo="bf-basico">Básico</button>
@@ -2707,7 +2708,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         const sel = t.getAttribute('aria-controls') === b.id;
         t.setAttribute('aria-selected', String(sel));
         t.setAttribute('tabindex', sel ? '0' : '-1');
-        if (sel && !semFoco) t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        // A aba ativa sempre à vista na faixa rolável (no celular a faixa é
+        // mais larga que a tela), sem rolar a página: só o scrollLeft da faixa.
+        if (sel) { const f = t.parentElement; if (f) f.scrollLeft = Math.max(0, t.offsetLeft - (f.clientWidth - t.offsetWidth) / 2); }
       });
       document.querySelectorAll('.sheet-body > .bloco-form').forEach(p => { p.toggleAttribute('hidden', p !== b); });
       const corpo = document.querySelector('.sheet-body');
@@ -2745,6 +2748,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       const ped = document.getElementById('fa-pedidos');
       ped.hidden = e.accessType !== 'aprovacao';
       ped.href = '/acesso/' + encodeURIComponent(e.slug);
+      // Relatório para o cliente (#439): página para imprimir ou salvar em PDF.
+      document.getElementById('fa-relatorio').href = '/dashboard/relatorio/' + encodeURIComponent(e.slug) + '?dias=30';
     }
     function formQr(btn) { if (editingId) abreQr(editingId, btn); }
     function formPastas(btn) { if (editingId) abrePastas(editingId, btn); }
