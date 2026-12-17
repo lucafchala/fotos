@@ -1483,7 +1483,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="toggle-row">
               <label class="toggle-label" for="f-galeria-auto">Atualização automática da lista de fotos</label>
               <label class="toggle">
-                <input type="checkbox" id="f-galeria-auto" aria-describedby="dica-galeria-auto" checked>
+                <input type="checkbox" id="f-galeria-auto" aria-describedby="dica-galeria-auto">
                 <span class="toggle-track"></span>
               </label>
             </div>
@@ -2598,7 +2598,9 @@ const PAINEL_SCRIPT = `
       document.getElementById('f-busca-leitura-texto').checked = leiturasDe(e).includes('texto');
       document.getElementById('f-busca-leitura-coisas').checked = leiturasDe(e).includes('coisas');
       document.getElementById('f-destaque-maximo').checked = !!(e && e.destaqueMaximo);
-      document.getElementById('f-galeria-auto').checked = !e || e.galeriaAtualizacaoAuto !== false;
+      // Projeto novo nasce DESLIGADO (17/12, pedido do dono); projeto que já existe
+      // e nunca gravou o campo segue ligado, como sempre foi (o servidor lê "!== false").
+      document.getElementById('f-galeria-auto').checked = !!e && e.galeriaAtualizacaoAuto !== false;
       document.getElementById('f-galeria-periodo').value = String(e && e.galeriaPeriodo || 600);
       document.getElementById('f-apagadas').hidden = true;
       document.getElementById('f-saidas').hidden = true;
