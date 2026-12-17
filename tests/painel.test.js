@@ -19,7 +19,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { dashboardHTML, cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { escape, toHttps } from '../src/utils.js';
 import { VERSAO } from '../src/config.js';
 

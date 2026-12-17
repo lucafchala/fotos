@@ -14,7 +14,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import worker, { handleGetBackup } from '../src/index.js';
 import { degradedHealth, resetDegraded, BACKUP_ULTIMO_KEY, limpaBackupUltimo } from '../src/utils.js';
-import { dashboardHTML, loginHTML } from '../src/ui/dashboard.js';
+import { loginHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const TOKEN = 'a'.repeat(64);

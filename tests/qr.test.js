@@ -16,7 +16,8 @@ import { qrMatriz, qrLinhas, QR_VERSAO_MAX } from '../src/qr.js';
 import { limpaCacheDrive, slugBaseDeCapitulo } from '../src/drive.js';
 import { saveEvents, validateSlug } from '../src/utils.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { dashboardHTML, cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 
 /** Rasteriza a matriz (margem de 4 módulos) e lê com o jsqr. */

@@ -14,7 +14,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { paginaDoCadeadoHTML, paginaDosPedidosHTML } from '../src/ui/acesso.js';
-import { dashboardHTML } from '../src/ui/dashboard.js';
+import { dashboardHTML } from './helpers/painel-inline.js';
 
 const scriptsDe = html => [...html.matchAll(/<script nonce="[^"]*">([\s\S]*?)<\/script>/g)].map(m => m[1]);
 

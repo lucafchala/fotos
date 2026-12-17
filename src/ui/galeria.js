@@ -41,6 +41,7 @@ import { nomesDaListagem } from '../nomes.js';
 import { rotuloDoPeriodo } from './album.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
+import { scriptAsset } from './script-asset.js';
 import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 
 // Álbum com domínio próprio (Entre Nós): a página do evento usa a paleta da
@@ -4533,12 +4534,4 @@ const SCRIPT = `
 // para trocar o nome, não é segurança (o arquivo sai da própria origem, e a
 // CSP já aceita 'self'). `defer` mantém a ordem de antes: roda depois do HTML
 // inteiro, com o <script type="application/json"> dos dados já no DOM.
-export const GALERIA_JS = (() => {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < SCRIPT.length; i++) {
-    h ^= SCRIPT.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  const hash = h.toString(16).padStart(8, '0') + (SCRIPT.length % 256).toString(16).padStart(2, '0');
-  return { path: `/galeria.${hash}.js`, texto: SCRIPT };
-})();
+export const GALERIA_JS = scriptAsset('galeria', SCRIPT);

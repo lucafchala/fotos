@@ -27,7 +27,7 @@ describe('script da galeria como arquivo', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('Content-Type')).toMatch(/^text\/javascript/);
     expect(r.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-    expect(await r.text()).toBe(GALERIA_JS.texto);
+    expect(await r.text()).toBe(GALERIA_JS.servido);
     const outro = await worker.fetch(new Request('https://fotos.lucafchala.com/galeria.0000000000.js'), /** @type {any} */ (env), /** @type {any} */ (ctx));
     expect(outro.status).toBe(404);
   });
