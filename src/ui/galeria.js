@@ -2722,6 +2722,16 @@ const SCRIPT = `
     return c && c.element && c.element.gPlayer ? c.element.gPlayer : null;
   }
 
+  // O quadro de espera do slide: a miniatura da grade quando ela já carregou
+  // (está no cache); se a grade ainda não chegou nessa foto (carga preguiçosa;
+  // currentSrc vazio ou o GIF), a mesma URL de 400 px que a grade pediria,
+  // pequena e já aquecida no R2. Sem isso o slide ficava cinza até a foto.
+  /** @param {Foto} f */
+  function miniaturaDe(f) {
+    const s = f.img.currentSrc;
+    return s && s.indexOf('data:') !== 0 ? s : lh3(f.id, 400);
+  }
+
   function dadosSlide(f) {
     if (f.video) {
       return {
@@ -2750,7 +2760,7 @@ const SCRIPT = `
         gCheio: baixas.length < larguras.length ? conjunto(larguras) : '',
         width: f.w || LONGO_ESTIMADO,
         height: f.h || Math.round(LONGO_ESTIMADO / 1.5),
-        msrc: f.img.currentSrc || undefined,
+        msrc: miniaturaDe(f),
         alt: f.alt,
         element: f.el,
       };
@@ -2768,7 +2778,7 @@ const SCRIPT = `
       gSoAoAmpliar: true,
       width: f.w || LONGO_ESTIMADO,
       height: f.h || Math.round(LONGO_ESTIMADO / 1.5),
-      msrc: f.img.currentSrc || undefined,
+      msrc: miniaturaDe(f),
       alt: f.alt,
       element: f.el,
     };
@@ -2874,6 +2884,11 @@ const SCRIPT = `
       });
       lightbox.addFilter('numItems', function () { return vistas.length; });
       lightbox.addFilter('itemData', function (_d, index) { return dadosSlide(vistas[index]); });
+      // Quadro de espera em TODOS os slides (o padrão do PhotoSwipe só dá o
+      // msrc ao primeiro): quem passa rápido vê a miniatura em vez de cinza.
+      lightbox.addFilter('placeholderSrc', function (src, content) {
+        return src || (content && content.data && content.data.msrc) || false;
+      });
       // Slide de vídeo: a fachada no lugar do <img> (e, ao sair do slide, o
       // player some e ela volta).
       lightbox.on('contentLoad', function (e) {
