@@ -53,7 +53,7 @@ describe('1. a regra, direto na Rekognition de mentira', () => {
   let aws;
   const o = () => ({ fetch: /** @type {any} */ ((/** @type {any} */ i, /** @type {any} */ init) => Promise.resolve(aws.atende(i, init))) });
   beforeEach(() => {
-    aws = rekognitionFalsa({ parecidos: { 'ana|ana-de-lado': DE_LADO, 'ana|prima-da-ana': 50 } });
+    aws = rekognitionFalsa({ parecidos: { 'ana|ana-de-lado': DE_LADO, 'ana|prima-da-ana': ROSTO_LIMIAR_SAIR - 10 } });
     aws.imagem(selfie('A'), ['ana']);
     aws.imagem(selfie('B'), ['bia']);
     aws.imagem(selfie('L'), ['ana-de-lado']);

@@ -1071,6 +1071,13 @@ export const SCRIPT_VISOR = `(function () {
     window.addEventListener('popstate', function () { if (dlg.open && empurrou) { empurrou = false; fechaJa(); } });
   }
   // f.k: o álbum e a assinatura da foto (v3.8.8), lidos do link da grade.
+  // A largura da tela em pixels reais, com densidade até 2x (o modo leve do
+  // site), arredondada para cima na lista de larguras.
+  function larguraAlvo() {
+    var alvo = Math.min(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio || 1, 2) * 1.5;
+    for (var n = 0; n < LARGURAS.length; n++) if (LARGURAS[n] >= alvo) return Math.min(LARGURAS[n], 2400);
+    return 2400;
+  }
   function src(f, w) { return '/f/' + encodeURIComponent(f.id) + '/' + w + (f.k ? '?k=' + encodeURIComponent(f.k) : ''); }
   // Aplica o zoom; a foto não sai da tela. Ampliada, pede a versão maior.
   // Liga uma classe de animação por um instante; religar (reflow) permite repetir a cada toque.
@@ -1095,11 +1102,17 @@ export const SCRIPT_VISOR = `(function () {
     if (k < 0 || k >= lista.length) return;
     i = k;
     var f = lista[i];
-    img.classList.add('carregando');
+    var w = larguraAlvo();
+    var cheia = src(f, w);
     aplica(1, 0, 0);
-    img.srcset = LARGURAS.map(function (w) { return src(f, w) + ' ' + w + 'w'; }).join(', ');
-    img.sizes = '100vw';
-    img.src = src(f, 1600);
+    // Na hora, a miniatura da grade (já está em cache); a foto boa entra quando
+    // chega. Antes o visor esperava a foto grande com a anterior borrada.
+    img.removeAttribute('srcset');
+    img.classList.add('carregando');
+    img.src = src(f, 400);
+    var pre = new Image();
+    pre.onload = function () { if (lista[i] === f) img.src = cheia; };
+    pre.src = cheia;
     nEl.textContent = (i + 1) + ' de ' + lista.length;
     evEl.textContent = f.ev || '';
     verA.href = f.href;
@@ -1107,7 +1120,8 @@ export const SCRIPT_VISOR = `(function () {
     antB.hidden = i === 0;
     proxB.hidden = i === lista.length - 1;
     // Já pede a vizinha: passar para a próxima não espera.
-    [i + 1, i - 1].forEach(function (j) { if (lista[j]) { var p = new Image(); p.src = src(lista[j], 1200); } });
+    // 4 à frente e 1 atrás, no MESMO tamanho que o visor vai pedir (aproveita o cache).
+    [i + 1, i + 2, i + 3, i + 4, i - 1].forEach(function (j) { if (lista[j]) { var p = new Image(); p.src = src(lista[j], w); } });
     if (f.aoAbrir) f.aoAbrir();
   }
   function fechaJa() { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); dlg.close(); img.removeAttribute('src'); img.removeAttribute('srcset'); }
