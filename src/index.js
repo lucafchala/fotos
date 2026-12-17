@@ -69,7 +69,7 @@ import {
 } from './acesso.js';
 import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado } from './rosto.js';
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
-import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje } from './busca.js';
+import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje, normalizaBuscaLeituras } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
@@ -1643,6 +1643,9 @@ function withEventDefaults(ev) {
   for (const k of Object.keys(DEFAULT_EVENT)) {
     if (ev[k] !== undefined && ev[k] !== null) out[k] = ev[k];
   }
+  // Campo sem padrão (buscaLeituras): fora de DEFAULT_EVENT, para projeto antigo
+  // continuar sem ele. Sem esta cópia, salvar pelo painel apagaria a escolha.
+  if (Array.isArray(ev.buscaLeituras)) out.buscaLeituras = ev.buscaLeituras;
   return out;
 }
 
@@ -1773,6 +1776,9 @@ function camposDoEvento(body, b, cats) {
     buscaRosto: pick('buscaRosto', v => v === true),
     // Busca nas fotos (v3.7): texto e "coisas", lidos pelo indexador.
     buscaTexto: pick('buscaTexto', v => v === true),
+    // Quais leituras (texto, coisas) este projeto pede ao indexador. Ausente = a
+    // variável global ROSTO_LEITURAS, como antes; ver normalizaBuscaLeituras.
+    buscaLeituras: pick('buscaLeituras', normalizaBuscaLeituras),
     // Destaque máximo no site (v3.3): faixa, cartão da home e popup — só
     // depois do lançamento (ver albumEmDestaque em src/ui/destaque.js).
     destaqueMaximo: pick('destaqueMaximo', v => v === true),
@@ -5601,7 +5607,9 @@ export async function handleBuscaEstado(request, env, url) {
   const evento = /** @type {any} */ (eventos.find(e => e.slug === slug));
   const pedida = await geracaoDoIndice(env, slug);
   const estado = await leEstadoDoIndexador(env, slug);
-  return jsonOk({ ...estado, geracao: Math.max(estado.geracao, pedida), geracaoPedida: pedida, rosto: evento.buscaRosto === true, ocultas: normalizaOcultas(evento.fotosOcultas) });
+  // `leituras` só vem quando o projeto tem o campo: ausente, o indexador usa a global.
+  const leituras = normalizaBuscaLeituras(evento.buscaLeituras);
+  return jsonOk({ ...estado, ...(leituras ? { leituras } : {}), geracao: Math.max(estado.geracao, pedida), geracaoPedida: pedida, rosto: evento.buscaRosto === true, ocultas: normalizaOcultas(evento.fotosOcultas) });
 }
 
 /**
@@ -7892,6 +7900,7 @@ export function sanitizeRestoredEvent(ev) {
   if (out.galeriaCapitulos !== undefined) out.galeriaCapitulos = out.galeriaCapitulos === true;
   if (out.buscaRosto !== undefined) out.buscaRosto = out.buscaRosto === true;
   if (out.buscaTexto !== undefined) out.buscaTexto = out.buscaTexto === true;
+  if (out.buscaLeituras !== undefined) out.buscaLeituras = normalizaBuscaLeituras(out.buscaLeituras);
   if (out.destaqueMaximo !== undefined) out.destaqueMaximo = out.destaqueMaximo === true;
   // Lançamento marcado (v3.5): restaurar um backup NUNCA lança nada. Data que
   // já passou (ou inválida, ou longe demais) vira "sem lançamento marcado".

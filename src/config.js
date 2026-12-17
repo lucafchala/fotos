@@ -808,6 +808,9 @@ export const BUSCA_IP_BUCKET = { capacity: 60, perHour: 600 };
 // Itens por envio do indexador para /api/busca/indexar (o D1 aceita 100
 // parâmetros por consulta: o slug mais 90 fotos cabem).
 export const BUSCA_LOTE_MAX = 90;
+// Leituras que cada projeto pode escolher (campo `buscaLeituras`). A moderação
+// fica de fora de propósito: segue só a variável global ROSTO_LEITURAS.
+export const BUSCA_LEITURAS_PROJETO = Object.freeze(['texto', 'coisas']);
 
 // Prévia do álbum com senha (v3.7): o "easter egg" da página "em breve" (5
 // toques no título → campo de senha). Quem acerta ganha um cookie de

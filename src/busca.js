@@ -11,7 +11,7 @@
 // português e em inglês, normalizadas) e os rótulos de moderação. Nenhum rosto,
 // nenhuma imagem, nenhum dado de visitante. Ver docs/ROSTO.md e o RIPD.
 
-import { BUSCA_MAX_RESULTADOS, BUSCA_TEXTO_CONFIANCA_MIN, BUSCA_COISA_CONFIANCA_MIN, BUSCA_MODERACAO_CONFIANCA_MIN, BUSCA_MODERACAO_ESCONDE } from './config.js';
+import { BUSCA_MAX_RESULTADOS, BUSCA_TEXTO_CONFIANCA_MIN, BUSCA_COISA_CONFIANCA_MIN, BUSCA_MODERACAO_CONFIANCA_MIN, BUSCA_MODERACAO_ESCONDE, BUSCA_LEITURAS_PROJETO } from './config.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
 const CAP_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -87,6 +87,20 @@ export function descreveFoto({ texto, rotulos, moderacao } = {}) {
     if (BUSCA_MODERACAO_ESCONDE.includes(topo)) mod.add(m.Name.slice(0, 60));
   }
   return { texto: [...palavras].join(' '), coisas: [...coisas].join(' '), moderacao: [...mod].join(', ') };
+}
+
+/**
+ * Campo `buscaLeituras` de um projeto: as leituras que ele pede ao indexador
+ * ('texto' e/ou 'coisas'). Ausente ou não-array vira undefined (o projeto segue
+ * a variável global, como antes; é o caso de todo projeto antigo). Valor
+ * desconhecido ou repetido é descartado; a ordem é a de BUSCA_LEITURAS_PROJETO.
+ * Array vazio vale: nenhuma leitura própria (a moderação segue global).
+ * @param {unknown} v
+ * @returns {('texto'|'coisas')[] | undefined}
+ */
+export function normalizaBuscaLeituras(v) {
+  if (!Array.isArray(v)) return undefined;
+  return /** @type {('texto'|'coisas')[]} */ (BUSCA_LEITURAS_PROJETO.filter(l => v.includes(l)));
 }
 
 /**
