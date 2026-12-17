@@ -55,6 +55,7 @@ export const SENHA_DE_TESTE = 'Senha-De-Teste-2026!';
  *   porta?: number,
  *   kv?: Record<string, string>,
  *   contadores?: Record<string, number>,
+ *   kvMs?: number,
  *   env?: Record<string, unknown>,
  *   externo?: (url: URL, init?: RequestInit, entrada?: RequestInfo | URL) => Response | Promise<Response> | null,
  * }} [o]
@@ -75,6 +76,7 @@ export async function sobeWorker(o = {}) {
      * @param {string | string[]} k @param {string} [tipo]
      */
     async get(k, tipo) {
+      if (o.kvMs) await new Promise(ok => setTimeout(ok, o.kvMs));
       /** @param {string} n */
       const um = n => {
         const v = kv.has(n) ? /** @type {string} */ (kv.get(n)) : null;

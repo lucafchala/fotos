@@ -1423,13 +1423,22 @@ async function handleDashboardPage(request, env, url, nonce) {
   // queda de KV mandaria quem investiga procurar o problema no lugar errado.
   /** @type {string|null} */
   let stored;
-  let authed = false;
-  /** @type {[Evento[], string[]]|null} */
+  let authed;
+  /** @type {[Evento[], string[], string, string|null]|null} */
   let dados = null;
   try {
-    stored = await getAdminHash(env);
-    if (stored) authed = await verifySession(env, request);
-    if (authed) dados = await Promise.all([getEvents(env, true), getCategories(env)]);
+    // O hash e a sessão não dependem um do outro: lidos juntos (uma ida ao KV,
+    // não duas em fila). Sem hash o painel não está configurado e a sessão não
+    // vale nada — `authed` exige os dois, como antes.
+    const [hash, sessaoValida] = await Promise.all([getAdminHash(env), verifySession(env, request)]);
+    stored = hash;
+    authed = !!stored && sessaoValida;
+    // Eventos, categorias, agenda e o último backup também são independentes:
+    // uma rodada só. getAgenda e getUltimoBackup não lançam (nem o selo nem o
+    // lembrete de backup podem ser motivo de "painel indisponível"); só o
+    // getEvents e o getCategories falham fechado, como antes. O lembrete custa
+    // uma leitura de KV por abertura do painel, sem uma ida a mais.
+    if (authed) dados = await Promise.all([getEvents(env, true), getCategories(env), getAgenda(env, true), getUltimoBackup(env)]);
   } catch (e) {
     noteKvFailure('leitura', e, 'abertura do painel');
     return adminHtml(PAINEL_INDISPONIVEL_HTML, 503, nonce);
@@ -1445,12 +1454,7 @@ async function handleDashboardPage(request, env, url, nonce) {
     return adminHtml(loginHTML({ error: erro === '1', indisponivel: erro === 'kv', verificacao: erro === 'ts' }, nonce), 200, nonce);
   }
 
-  const [events, categories] = dados;
-  // Fora do `try` acima de propósito: getAgenda e getUltimoBackup não lançam, e
-  // nem o selo nem o lembrete de backup podem ser motivo de "painel
-  // indisponível". Lidos juntos: o lembrete custa uma leitura de KV por abertura
-  // do painel, sem uma ida a mais.
-  const [agenda, backupUltimo] = await Promise.all([getAgenda(env, true), getUltimoBackup(env)]);
+  const [events, categories, agenda, backupUltimo] = dados;
   return adminHtml(dashboardHTML(events, categories, nonce, agenda, backupUltimo), 200, nonce);
 }
 
