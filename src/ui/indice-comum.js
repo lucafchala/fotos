@@ -34,6 +34,7 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs-talvez{margin-top:1.6rem;padding-top:1rem;border-top:1px dashed var(--border)}
 .rs-talvez>p{font-size:.85rem;color:var(--text-muted);margin:.2rem 0 .6rem}
 .rs-erro{color:var(--warn-text);min-height:1.2em;margin:.4rem 0}
+.rs-espera{min-height:1.2em;margin:.2rem 0;font-size:.9rem;color:var(--text-muted)}
 .rs-acoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;margin-top:.6rem}
 .rs-btn{min-height:44px;padding:0 1rem;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:.9rem;cursor:pointer}
 .rs-btn-1{background:var(--accent);border-color:var(--accent);color:var(--bg-page);font-weight:600}
@@ -192,6 +193,7 @@ export function rostoHTML(base, { semIsca = false, cartao = false } = {}) {
       ${semIsca ? '' : honeypotFieldHTML()}
       <div id="rs-ts"></div>
       <p class="rs-erro" id="rs-erro" role="alert"></p>
+      <p class="rs-espera" id="rs-espera"><span id="rs-espera-txt" aria-live="polite"></span> <span id="rs-espera-vis" aria-hidden="true"></span></p>
       <input type="file" id="rs-arquivo" accept="image/*" capture="user" hidden>
       <input type="file" id="rs-galeria" accept="image/*" hidden>
       <div class="rs-acoes">
@@ -315,6 +317,9 @@ export const SCRIPT_ROSTO = `(function () {
   var CHAVE = 'rs-res:' + D.slug, ULT = 'rs-ult:' + D.slug;
   abrir.hidden = false;
   function msg(t) { erro.textContent = t || ''; }
+  // Busca cancelada (botão Cancelar ou Esc, com a busca ou a espera em curso):
+  // para as novas tentativas e descarta o resultado que ainda chegar.
+  var cancelada = false;
   function botao() {
     tirar.disabled = escolher.disabled = ocupado || !aceite.checked || !token;
     tirar.textContent = ocupado ? 'Procurando…' : (aceite.checked && !token ? 'Só um instante…' : (sair ? 'Enviar selfie e sair' : 'Tirar selfie'));
@@ -390,13 +395,37 @@ export const SCRIPT_ROSTO = `(function () {
   }
   // Um token NOVO do Turnstile, ou erro se ele não vier a tempo.
   function tokenNovo() {
+    if (cancelada) return Promise.resolve();
     return new Promise(function (ok, erro) {
       var prazo = setTimeout(function () { erro(new Error('A verificação de segurança demorou. Feche e tente de novo.')); }, 20000);
       renova();
       quandoToken(function () { clearTimeout(prazo); ok(); });
     });
   }
-  function dorme(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  // A espera do 429 com contagem na tela (0:42). A contagem muda a cada meio
+  // segundo, mas só o começo de cada espera é anunciado (a região aria-live
+  // não tem a contagem); "Cancelar" ou Esc a encerram.
+  function fmtSeg(s) { return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60); }
+  // s > 0: começa uma espera (anunciada uma vez); 0: acabou (some a linha).
+  function avisa(s) {
+    var txt = document.getElementById('rs-espera-txt');
+    if (!txt) return;
+    txt.textContent = s ? 'Muita gente buscando agora.' : '';
+    if (s) contagem(s); else { var vis = document.getElementById('rs-espera-vis'); if (vis) vis.textContent = ''; }
+  }
+  function contagem(s) { var el = document.getElementById('rs-espera-vis'); if (el) el.textContent = 'Tentando de novo em ' + fmtSeg(s) + '…'; }
+  function dorme(ms) {
+    return new Promise(function (ok) {
+      var fim = Date.now() + ms;
+      var t = setInterval(tique, 500);
+      function tique() {
+        var falta = Math.max(0, Math.ceil((fim - Date.now()) / 1000));
+        contagem(falta);
+        if (falta <= 0 || cancelada) { clearInterval(t); ok(); }
+      }
+      tique();
+    });
+  }
   // Muita gente buscando ao mesmo tempo (429): espera o que o servidor pediu e
   // tenta de novo sozinho, até "max" vezes, avisando na tela. A cada tentativa,
   // um token novo do Turnstile (v3.8.8): o servidor GASTA o token ao conferi-lo,
@@ -441,6 +470,7 @@ export const SCRIPT_ROSTO = `(function () {
   modo.addEventListener('click', function () { poeModo(!sair); });
   aceite.addEventListener('change', botao);
   dlg.addEventListener('click', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-rs') === 'fechar') dlg.close(); });
+  dlg.addEventListener('close', function () { if (ocupado) cancelada = true; });
   // "Tirar selfie": a câmera ao vivo, com a sequência guiada (abaixo). Sem ela,
   // ou depois de uma falha, o input de arquivo de sempre (capture="user").
   tirar.addEventListener('click', function () { if (tirar.disabled) return; if (camPodeAbrir()) abreCamera(); else arquivo.click(); });
@@ -548,15 +578,17 @@ export const SCRIPT_ROSTO = `(function () {
     buscaCom(reduz(f).then(function (b64) { return [b64]; }));
   }
   // Manda a(s) selfie(s) e mostra o resultado. Com a câmera são três quadros
-  // (de frente, virando um pouco, sorrindo): o servidor une as buscas deles.
+  // (de frente, virando um pouco, sorrindo): o servidor busca em etapas.
   function buscaCom(quadros) {
-    ocupado = true; botao(); msg('');
+    ocupado = true; cancelada = false; botao(); msg('');
     return quadros.then(manda).then(function (j) {
+      if (cancelada || !j) return;
       dlg.close();
       mostra(j);
     }).catch(function (e) {
-      msg(e && e.message ? e.message : 'A busca não respondeu. Tente de novo.');
+      if (!cancelada) msg(e && e.message ? e.message : 'A busca não respondeu. Tente de novo.');
     }).then(function () {
+      avisa(0);
       // O token vale uma vez: pede outro para a próxima busca. A mensagem de
       // erro fica na tela (antes, poeModo a apagava na hora e a pessoa não via
       // o "Não achei um rosto nessa foto").
@@ -570,6 +602,7 @@ export const SCRIPT_ROSTO = `(function () {
     var hp = document.getElementById('company_website');
     // O corpo é montado A CADA tentativa, com o token do Turnstile da vez.
     function envia() {
+      if (cancelada) return Promise.resolve({ status: 0, ok: false, corpo: {} });
       var corpo = { slug: D.slug, aceite: true, form_token: D.token, turnstileToken: token, company_website: hp ? hp.value : '' };
       if (sair || lista.length === 1) corpo.imagem = lista[0]; else corpo.imagens = lista;
       return fetch(sair ? '/api/rosto/sair' : '/api/rosto/buscar', {
@@ -579,8 +612,8 @@ export const SCRIPT_ROSTO = `(function () {
         return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, ok: r.ok, corpo: j }; });
       });
     }
-    function avisa(s) { msg(s ? 'Muita gente procurando agora. Tentando de novo em ' + s + ' s…' : ''); }
     return comNovasTentativas(envia, tokenNovo, dorme, avisa, D.tentativas || 3).then(function (res) {
+      if (cancelada) return null;
       if (!res.ok) throw new Error((res.corpo && res.corpo.error) || 'A busca não respondeu. Tente de novo.');
       return res.corpo;
     });

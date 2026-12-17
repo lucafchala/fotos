@@ -15,7 +15,7 @@ import {
   ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_PUBLICO_DO_DIA, ROSTO_BUSCAS_POR_PESSOA,
   ROSTO_AWS_TPS, ROSTO_TENTATIVAS_NO_PICO, esperaDaBuscaNoPico,
 } from '../src/config.js';
-import { SCRIPT_ROSTO } from '../src/ui/indice-comum.js';
+import { SCRIPT_ROSTO, rostoHTML } from '../src/ui/indice-comum.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SITE = 'https://fotos.lucafchala.com';
@@ -222,5 +222,80 @@ describe('os números (config.js)', () => {
     expect(esperaDaBuscaNoPico(5, 5)).toBe(8);
     expect(esperaDaBuscaNoPico(-1, 5)).toBe(2);
     for (let i = 0; i < 50; i++) { const s = esperaDaBuscaNoPico(); expect(s).toBeGreaterThanOrEqual(2); expect(s).toBeLessThanOrEqual(8); }
+  });
+});
+
+describe('a espera do 429 com contagem (a página, não o servidor)', () => {
+  // As funções de verdade, tiradas do script da página (como acima), com um
+  // "elemento" que guarda o texto que a contagem mostra.
+  const fmt = /** @type {RegExpMatchArray} */ (SCRIPT_ROSTO.match(/function fmtSeg\(s\) \{[^\n]*\}/));
+  const cont = /** @type {RegExpMatchArray} */ (SCRIPT_ROSTO.match(/function contagem\(s\) \{[^\n]*\}/));
+  const dorm = /** @type {RegExpMatchArray} */ (SCRIPT_ROSTO.match(/function dorme\(ms\) \{[\s\S]*?\n {2}\}/));
+
+  it('a região aria-live só anuncia o começo da espera; a contagem fica fora dela', () => {
+    const h = rostoHTML('/x');
+    expect(h).toContain('id="rs-espera-txt" aria-live="polite"');
+    expect(h).toMatch(/<span id="rs-espera-vis" aria-hidden="true"><\/span>/);
+    // A contagem não pode ser a região anunciada: nada de aria-live nela.
+    expect(h).not.toMatch(/id="rs-espera-vis"[^>]*aria-live/);
+    expect(h).toContain('id="rs-espera"');
+    // E a janela continua com "Cancelar" (fecha, e para a busca).
+    expect(h).toContain('data-rs="fechar">Cancelar');
+  });
+
+  it('o script liga o Cancelar e o Esc à espera, e a nova tentativa não sai depois dele', () => {
+    expect(SCRIPT_ROSTO).toContain("dlg.addEventListener('close', function () { if (ocupado) cancelada = true; });");
+    expect(SCRIPT_ROSTO).toContain("if (cancelada) return Promise.resolve({ status: 0, ok: false, corpo: {} });");
+    expect(SCRIPT_ROSTO).toContain('if (cancelada) return Promise.resolve();');
+    expect(SCRIPT_ROSTO).toContain("document.getElementById('rs-espera-txt')");
+  });
+
+  it('o tempo sai como m:ss (0:42, 0:04)', () => {
+    expect(fmt, 'fmtSeg no SCRIPT_ROSTO').not.toBeNull();
+    const fmtSeg = new Function(`${fmt[0]}; return fmtSeg;`)();
+    expect(fmtSeg(42)).toBe('0:42');
+    expect(fmtSeg(4)).toBe('0:04');
+    expect(fmtSeg(0)).toBe('0:00');
+    expect(fmtSeg(75)).toBe('1:15');
+  });
+
+  it('a contagem desce na tela até zero e a espera termina no tempo pedido', async () => {
+    vi.useFakeTimers();
+    try {
+      const mostrados = /** @type {string[]} */ ([]);
+      const el = { set textContent(/** @type {string} */ v) { mostrados.push(v); } };
+      const { dorme, para } = new Function('document', `let cancelada = false; ${fmt[0]}\n${cont[0]}\n${dorm[0]}\nreturn { dorme, para: () => { cancelada = true; } };`)(
+        { getElementById: () => el });
+      let acabou = false;
+      const p = dorme(4000).then(() => { acabou = true; });
+      expect(mostrados[0]).toBe('Tentando de novo em 0:04…');
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(acabou).toBe(false);
+      expect(mostrados).toContain('Tentando de novo em 0:02…');
+      await vi.advanceTimersByTimeAsync(1000);
+      await p;
+      expect(acabou).toBe(true);
+      expect(mostrados.at(-1)).toBe('Tentando de novo em 0:00…');
+      void para;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Cancelar no meio da espera encerra a contagem logo (sem esperar o resto)', async () => {
+    vi.useFakeTimers();
+    try {
+      const el = { textContent: '' };
+      const { dorme, para } = new Function('document', `let cancelada = false; ${fmt[0]}\n${cont[0]}\n${dorm[0]}\nreturn { dorme, para: () => { cancelada = true; } };`)(
+        { getElementById: () => el });
+      let acabou = false;
+      const p = dorme(20000).then(() => { acabou = true; });
+      para();
+      await vi.advanceTimersByTimeAsync(500);
+      await p;
+      expect(acabou).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
