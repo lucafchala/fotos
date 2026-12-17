@@ -2710,7 +2710,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         t.setAttribute('tabindex', sel ? '0' : '-1');
         // A aba ativa sempre à vista na faixa rolável (no celular a faixa é
         // mais larga que a tela), sem rolar a página: só o scrollLeft da faixa.
-        if (sel) { const f = t.parentElement; if (f) f.scrollLeft = Math.max(0, t.offsetLeft - (f.clientWidth - t.offsetWidth) / 2); }
+        if (sel) { const a = /** @type {HTMLElement} */ (t); const f = a.parentElement; if (f) f.scrollLeft = Math.max(0, a.offsetLeft - (f.clientWidth - a.offsetWidth) / 2); }
       });
       document.querySelectorAll('.sheet-body > .bloco-form').forEach(p => { p.toggleAttribute('hidden', p !== b); });
       const corpo = document.querySelector('.sheet-body');
