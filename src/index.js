@@ -67,7 +67,7 @@ import {
   pedeAcesso, contaPendentes, lePedido as lePedidoDeAcesso, entregaAcesso, nomeDaPessoa, painelDoAcesso, aprova, recusa,
   liberaAparelho, cancelaPessoa, fechaTodosNoD1, gravaLista, podaPedidos, resumoDoDia, apagaAcessoDoProjeto, confereLiberado,
 } from './acesso.js';
-import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado, imagensDaBusca, uneBuscasDeRosto } from './rosto.js';
+import { credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado, imagensDaBusca, uneBuscasDeRosto, precisaOutraEtapa } from './rosto.js';
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 import { termosDaBusca, itemDaBusca, buscaNasFotos, apagaBuscaDoProjeto, leEstadoDoIndexador, gravaEstadoDoIndexador, apagaEstadoDoIndexador, errosDoIndexadorLimpos, leErrosDoIndexador, gravaErrosDoIndexador, ajusteDoAlbum, comOAlbumDeHoje, normalizaBuscaLeituras } from './busca.js';
 import { emBreveHTML, ICONE_ALBUM_SVG } from './ui/em-breve.js';
@@ -4252,17 +4252,27 @@ export async function handleRosto(request, env, acao, ctx) {
     if (acao !== 'sair') for (let i = 0; i < fichasIp; i++) await devolveToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
     for (let i = 0; i < fichasGlobal; i++) await devolveToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
   };
+  // Uma etapa extra da busca (a próxima selfie): as fichas dela, do IP e do teto
+  // global. Sem ficha, não há etapa: a busca devolve o que já achou, sem 429.
+  const etapaExtra = async () => {
+    const f = await takeToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
+    if (!f.ok) return false;
+    fichasIp++;
+    const g = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
+    if (!g.ok) { await devolveToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET); fichasIp--; return false; }
+    fichasGlobal++;
+    return true;
+  };
   if (acao === 'sair') {
     if (!await checkRateLimit(env, ip, 'rosto-sair', ROSTO_SAIR_POR_IP_DIA, 86400)) {
       return jsonErr('Muitos pedidos deste endereço hoje. Escreva para privacidade@lucafchala.com.', 429);
     }
   } else {
-    // Cada selfie da busca conta no balde do IP (e no global, abaixo).
-    for (let i = 0; i < imagens.length; i++) {
-      const ficha = await takeToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
-      if (!ficha.ok) { await devolveFichas(); return tooManyRequests(ficha.retryAfter); }
-      fichasIp++;
-    }
+    // Busca em etapas: só a 1ª selfie paga agora (uma ficha do IP); a próxima
+    // paga na hora de entrar (etapaExtra).
+    const ficha = await takeToken(env, ip, 'rosto-buscar', ROSTO_BUSCA_IP_BUCKET);
+    if (!ficha.ok) { await devolveFichas(); return tooManyRequests(ficha.retryAfter); }
+    fichasIp++;
   }
   if (!(await verifyTurnstile(body.turnstileToken, env))) {
     return jsonErr('Verificação de segurança falhou. Recarregue e tente de novo.', 403);
@@ -4319,14 +4329,12 @@ export async function handleRosto(request, env, acao, ctx) {
       return res;
     }
     // Teto de custo do site inteiro (cada busca são de 1 a 6 chamadas pagas).
-    for (let i = 0; i < imagens.length; i++) {
-      const global = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
-      if (!global.ok) {
-        await devolveFichas();
-        return tooManyRequests(global.retryAfter);
-      }
-      fichasGlobal++;
+    const global = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
+    if (!global.ok) {
+      await devolveFichas();
+      return tooManyRequests(global.retryAfter);
     }
+    fichasGlobal++;
     if (acao === 'atualizar') {
       const ajuste = await ajusteDoAlbum(env, slug);
       const a = await atualizaPorFaces(cred, slug, body.faces, [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora]);
@@ -4345,20 +4353,24 @@ export async function handleRosto(request, env, acao, ctx) {
     // No evento só para aprovados (v6.3.0), quem saiu da busca do ÁLBUM também
     // não aparece aqui: uma chamada a mais, à coleção do álbum.
     const pai = paiDoAlbum(slug);
-    if (pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true)) {
-      let paiTemSair = true;
-      try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; }
-      const sais = await Promise.all(imagens.map(im => saiuDaBusca(cred, pai, /** @type {string} */ (im), { temSair: paiTemSair })));
-      if (sais.every(s => s === 'sem-rosto')) return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
-      if (sais.includes('saiu')) {
-        const res = jsonOk({ ok: true, saiu: true, semIndice: false, resultados: [], faces: [] });
-        res.headers.set('Cache-Control', 'no-store');
-        return res;
-      }
-    }
+    const paiComBusca = !!pai && (await getEvents(env)).some(e => e.slug === pai && e.buscaRosto === true);
+    let paiTemSair = true;
+    if (paiComBusca) { try { paiTemSair = (await env.FOTOS.get(`rosto-sair:${pai}`, { cacheTtl: 60 })) !== null; } catch { paiTemSair = true; } }
     const ajuste = await ajusteDoAlbum(env, slug);
     const fora = [...normalizaOcultas(/** @type {any} */ (evento).fotosOcultas), ...ajuste.fora];
-    const r = uneBuscasDeRosto(await Promise.all(imagens.map(im => buscaPorRosto(cred, slug, /** @type {string} */ (im), fora, { temSair }))));
+    // Busca em etapas: a 1ª selfie; a próxima só se a união ainda achou pouco
+    // (precisaOutraEtapa). Quem saiu para na hora (a união já vale saiu).
+    /** @type {import('./rosto.js').ResultadoBusca[]} */
+    const achados = [];
+    for (let i = 0; i < imagens.length; i++) {
+      if (i > 0 && !(await etapaExtra())) break;
+      const im = /** @type {string} */ (imagens[i]);
+      // A saída do ÁLBUM pai vale também para o evento (só aprovados).
+      const sais = paiComBusca ? await saiuDaBusca(cred, pai, im, { temSair: paiTemSair }) : 'nao';
+      achados.push(sais === 'saiu' ? { tipo: 'saiu' } : sais === 'sem-rosto' ? { tipo: 'sem-rosto' } : await buscaPorRosto(cred, slug, im, fora, { temSair }));
+      if (!precisaOutraEtapa(uneBuscasDeRosto(achados), achados[0])) break;
+    }
+    const r = uneBuscasDeRosto(achados);
     if (r.tipo === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
     const res = jsonOk({ ok: true, saiu: r.tipo === 'saiu', semIndice: r.tipo === 'sem-indice', resultados: r.tipo === 'ok' ? await comChaveDaFoto(env, slug, comOAlbumDeHoje(r.resultados, ajuste)) : [], faces: r.tipo === 'ok' ? r.faces || [] : [] });
     res.headers.set('Cache-Control', 'no-store');

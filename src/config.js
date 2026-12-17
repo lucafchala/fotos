@@ -656,6 +656,11 @@ export const ROSTO_IMAGEM_MAX_B64 = 400_000;
 // Quantas selfies (quadros da sequência guiada) uma busca manda. Cada uma conta
 // nos baldes de busca e é uma SearchFacesByImage; as achadas se unem.
 export const ROSTO_SELFIES_MAX = 3;
+// Busca em etapas (servidor): a 1ª selfie procura sozinha (uma ficha do IP e
+// uma do teto global). Só se ela achar menos que ROSTO_ETAPAS_MINIMO fotos, ou
+// se não tiver rosto, a próxima entra, com as fichas dela, até ROSTO_SELFIES_MAX.
+// Sem ficha para a etapa extra, a busca devolve o que já achou (sem 429).
+export const ROSTO_ETAPAS_MINIMO = 5;
 // Busca em duas etapas (v3.3): as fotos em que a pessoa aparece com
 // semelhança ≥ ROSTO_SEMENTE_MIN viram "sementes" e cada uma procura os
 // rostos parecidos com ELA — acha a mesma pessoa de lado, de longe ou com
