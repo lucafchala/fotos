@@ -3368,7 +3368,8 @@ const SCRIPT = `
       }
       ok = true;
     } catch (e) {
-      folhaMsg.textContent = (e && e.message) || 'Não foi possível montar o ZIP.';
+      if (e && e.ocupado) mostraOcupado(function () { baixaZip(lista, v, botao); });
+      else folhaMsg.textContent = (e && e.message) || 'Não foi possível montar o ZIP.';
     } finally {
       zipVivo = false;
       filaCancelada = false;
@@ -3428,16 +3429,18 @@ const SCRIPT = `
   // ---- Fila de download (item 1g.4a) ----
   // O Google pode recusar o arquivo quando ele é muito baixado (o servidor
   // responde 503 "ocupado" com Retry-After; o limite por IP responde 429).
-  // Nenhum erro cru: o botão vira "Na fila…", conta os segundos e tenta de
-  // novo sozinho, com intervalo crescente, por até ~5 min. Uma tentativa por
-  // vez nesta aba (filaViva). "Cancelar" e fechar a janela encerram a fila.
-  const FILA_MAX_S = 300;
-  const FILA_PASSO_MAX_S = 120;
+  // Nenhum erro cru: UMA espera (o Retry-After, ou FILA_ESPERA_PADRAO_S se não
+  // vier; teto FILA_ESPERA_MAX_S) com contagem e Cancelar, e UMA tentativa a
+  // mais. Se falhar de novo, a folha diz que o Google está ocupado e oferece
+  // "Tentar de novo" à mão. Uma tentativa por vez nesta aba (filaViva).
+  const FILA_ESPERA_PADRAO_S = 30;
+  const FILA_ESPERA_MAX_S = 120;
+  const MSG_OCUPADO = 'O Google está com muitos downloads agora.';
   let filaViva = false;
   let filaCancelada = false;
   function segundosDe(r) {
     const s = Number.parseInt(r.headers.get('Retry-After') || '', 10);
-    return s > 0 ? Math.min(s, FILA_PASSO_MAX_S) : 30;
+    return s > 0 ? Math.min(s, FILA_ESPERA_MAX_S) : FILA_ESPERA_PADRAO_S;
   }
   // Pergunta "está pronto?" sem baixar o arquivo (?p=1: o servidor pede só o
   // primeiro byte ao Drive e responde 204). Rede fora ou resposta estranha:
@@ -3459,27 +3462,25 @@ const SCRIPT = `
     alvo.textContent = texto === null ? botao.dataset.orig : texto;
     if (texto === null) delete botao.dataset.orig;
   }
+  // m:ss, para a contagem ("0:20").
+  function fmtEspera(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   // Espera s segundos mostrando a contagem no botão; a mensagem da folha (que
-  // é aria-live) muda só de 10 em 10 s, para o leitor de tela não narrar cada
-  // segundo. Devolve false se cancelaram ou fecharam a janela.
+  // é aria-live) muda só no início e a cada 10 s, para o leitor de tela não
+  // narrar cada segundo. Devolve false se cancelaram ou fecharam a janela.
   function esperaNaFila(s, minha, botao) {
     return new Promise(function (resolve) {
-      let resta = Math.ceil(s);
+      const total = Math.ceil(s);
+      let resta = total;
       const passo = function () {
         if (minha !== geracao || filaCancelada) { resolve(false); return; }
         if (resta <= 0) { resolve(true); return; }
-        rotuloDoBotao(botao, 'Na fila… tentando de novo em ' + resta + ' s');
-        if (folhaMsg && (resta === Math.ceil(s) || resta % 10 === 0)) folhaMsg.textContent = 'Muita gente baixando agora. Você está na fila: tentamos de novo sozinhos. Deixe esta janela aberta.';
+        rotuloDoBotao(botao, 'Tentando de novo em ' + fmtEspera(resta) + '…');
+        if (folhaMsg && (resta === total || resta % 10 === 0)) folhaMsg.textContent = MSG_OCUPADO + ' Tentando de novo em ' + fmtEspera(resta) + '…';
         resta--;
         setTimeout(passo, 1000);
       };
       passo();
     });
-  }
-  // Cada espera é a anterior x1,5 (limite FILA_PASSO_MAX_S) com ±20% de jitter.
-  function proximaEspera(anterior) {
-    const base = Math.min(FILA_PASSO_MAX_S, Math.max(anterior, anterior * 1.5));
-    return Math.max(5, Math.round(base * (0.8 + Math.random() * 0.4)));
   }
   function botaoCancelarFila() {
     const c = document.createElement('button');
@@ -3490,26 +3491,45 @@ const SCRIPT = `
     c.addEventListener('click', function () { filaCancelada = true; });
     return c;
   }
-  // O mesmo para quem busca o arquivo na memória (iPhone, "Salvar no Fotos"):
-  // 503/429 viram espera na fila e nova tentativa, não erro.
+  // Erro de "ocupado" depois da segunda tentativa: quem chamou mostra
+  // mostraOcupado() com o botão para tentar de novo.
+  function ocupadoErro() {
+    const e = /** @type {any} */ (new Error(MSG_OCUPADO + ' Tente de novo em alguns minutos.'));
+    e.ocupado = true;
+    return e;
+  }
+  // Folha com o aviso e um botão "Tentar de novo" (um toque manual; no ZIP, o
+  // seletor de arquivo do sistema exige esse toque de qualquer forma).
+  function mostraOcupado(tentar) {
+    if (!folhaMsg || !folhaOps) return;
+    folhaMsg.textContent = MSG_OCUPADO + ' Tente de novo em alguns minutos.';
+    const b = botaoAcao('Tentar de novo', true);
+    b.setAttribute('data-acao', 'tenta-de-novo');
+    b.addEventListener('click', function () { b.remove(); tentar(); });
+    folhaOps.appendChild(b);
+    b.focus();
+  }
+  // O mesmo para quem busca o arquivo na memória (iPhone, "Salvar no Fotos",
+  // ZIP): 503/429 viram UMA espera e UMA nova tentativa; a segunda falha vira
+  // ocupadoErro().
   async function buscaNaFila(f, v, minha, botao) {
-    const inicio = Date.now();
-    let espera = 0;
     filaViva = true;
     filaCancelada = false;
     const cancelar = botaoCancelarFila();
     let mostrouCancelar = false;
     try {
-      for (;;) {
-        try {
-          return await buscaArquivo(f, v);
-        } catch (e) {
-          if (!e || !e.espera) throw e;
-          if (Date.now() - inicio > FILA_MAX_S * 1000) throw new Error('Continua muito movimentado. Tente de novo daqui a alguns minutos.');
-          espera = espera ? proximaEspera(espera) : e.espera;
-          if (!mostrouCancelar && folhaOps) { folhaOps.appendChild(cancelar); mostrouCancelar = true; }
-          if (!await esperaNaFila(espera, minha, botao)) throw new Error(minha !== geracao ? 'Cancelado.' : 'Cancelado. Toque para tentar de novo.');
-        }
+      try {
+        return await buscaArquivo(f, v);
+      } catch (e) {
+        if (!e || !e.espera) throw e;
+        if (!mostrouCancelar && folhaOps) { folhaOps.appendChild(cancelar); mostrouCancelar = true; }
+        if (!await esperaNaFila(e.espera, minha, botao)) throw new Error(minha !== geracao ? 'Cancelado.' : 'Cancelado. Toque para tentar de novo.');
+      }
+      try {
+        return await buscaArquivo(f, v);
+      } catch (e) {
+        if (e && e.espera) throw ocupadoErro();
+        throw e;
       }
     } finally {
       filaViva = false;
@@ -3517,37 +3537,31 @@ const SCRIPT = `
       if (mostrouCancelar) cancelar.remove();
     }
   }
-  // Baixa a lista, UM arquivo por vez: sonda; se estiver ocupado, espera na
-  // fila e sonda de novo; se estiver pronto, dispara o download direto (o mesmo
-  // <a download> de sempre). Devolve true se todos saíram.
+  // Baixa a lista, UM arquivo por vez: sonda; se estiver ocupado, UMA espera e
+  // UMA nova sonda; se ainda estiver, devolve o índice da foto que ficou para
+  // o chamador oferecer "Tentar de novo" a partir dela. Se estiver pronto,
+  // dispara o download direto (o mesmo <a download> de sempre). Devolve true se
+  // todos saíram, false se cancelaram ou deu erro.
   async function baixaNaFila(lista, v, jaContadas, minha, botao) {
     filaViva = true;
     filaCancelada = false;
     const cancelar = botaoCancelarFila();
     let mostrouCancelar = false;
-    const inicio = Date.now();
-    let feitos = 0;
     try {
       for (let k = 0; k < lista.length; k++) {
         const f = lista[k];
-        let espera = 0;
-        for (;;) {
+        for (let tentativa = 0; ; tentativa++) {
           if (minha !== geracao || filaCancelada) return false;
           const s = await sondaDownload(f, v);
           if (minha !== geracao || filaCancelada) return false;
           if (s.erro) { if (folhaMsg) folhaMsg.textContent = s.erro; return false; }
           if (s.ok) break;
-          if (Date.now() - inicio > FILA_MAX_S * 1000) {
-            if (folhaMsg) folhaMsg.textContent = 'Continua muito movimentado. Tente de novo daqui a alguns minutos' + (feitos ? ' (' + feitos + ' de ' + lista.length + ' já saíram).' : '.');
-            return false;
-          }
-          espera = espera ? proximaEspera(espera) : s.espera;
+          if (tentativa >= 1) return k;
           if (!mostrouCancelar && folhaOps) { folhaOps.appendChild(cancelar); mostrouCancelar = true; }
-          if (!await esperaNaFila(espera, minha, botao)) return false;
+          if (!await esperaNaFila(s.espera, minha, botao)) return false;
         }
         rotuloDoBotao(botao, null);
         linkDireto(urlBaixar(f, v, !!jaContadas && jaContadas.has(f.id)), D.amigavel ? arquivoDe(f, v).nome : '');
-        feitos++;
         if (k + 1 < lista.length) await new Promise(function (r) { setTimeout(r, 700); });
       }
       return true;
@@ -4058,6 +4072,13 @@ const SCRIPT = `
       : 'Preparando o download…';
     baixaNaFila(lista, v, jaContadas, minha, botao).then(function (saiu) {
       if (minha !== geracao) return;
+      // Número: a foto de índice saiu ficou ocupada depois da segunda
+      // tentativa; o resto da lista espera o botão "Tentar de novo".
+      if (typeof saiu === 'number') {
+        const resto = lista.slice(saiu);
+        mostraOcupado(function () { baixaComum(resto, v, jaContadas, manterAberta, botao); });
+        return;
+      }
       if (!saiu) {
         // Cancelou, desistiu ou deu erro: a mensagem do erro já está na folha.
         if (filaCancelada && folhaMsg) folhaMsg.textContent = 'Cancelado.';
@@ -4119,6 +4140,12 @@ const SCRIPT = `
         }
       } catch (e) {
         volta();
+        // Ocupado de novo: o que falta (este lote e os seguintes) volta com o botão.
+        if (e && e.ocupado) {
+          const falta = lotes.slice(i).reduce(function (t, l) { return t.concat(l); }, []);
+          mostraOcupado(function () { salvarNoFotos(falta, v, botao, rotulo, defineAoToque); });
+          return;
+        }
         folhaMsg.textContent = (e && e.message) || 'Não foi possível preparar a foto.';
         return;
       }

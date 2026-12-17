@@ -1217,8 +1217,8 @@ await cenario('Limite por IP no download (429)', async () => {
   await salvar.tap();
   await espera(page, 1500);
   const msg = (await page.locator('#g-folha-msg').textContent()) || '';
-  registra(/Você está na fila/.test(msg), 'Limite: "Salvar no Fotos" entra na fila e explica na folha', msg);
-  registra(/Na fila… tentando de novo em \d+ s/.test((await salvar.textContent()) || ''), 'Limite: o botão mostra a contagem "Na fila… tentando de novo em N s"', await salvar.textContent());
+  registra(/muitos downloads agora. Tentando de novo em 0:30/.test(msg), 'Limite: "Salvar no Fotos" entra na fila e explica na folha', msg);
+  registra(/Tentando de novo em \d+:\d\d…/.test((await salvar.textContent()) || ''), 'Limite: o botão mostra a contagem "Tentando de novo em m:ss…"', await salvar.textContent());
   registra(await page.locator('[data-acao="cancela-fila"]').count() === 1, 'Limite: aparece o botão Cancelar (um só)', '');
   /** @type {string[]} */
   const baixados = [];
@@ -1250,8 +1250,8 @@ await cenario('Fila de download libera sozinha', async () => {
   await page.waitForSelector('#g-folha:not([hidden])');
   const botao = page.locator('.g-op').first();
   await botao.click();
-  await page.waitForFunction(() => /Na fila/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
-  registra(true, 'Fila: o botão vira "Na fila…" quando a sonda recebe 429', await botao.textContent());
+  await page.waitForFunction(() => /Tentando de novo em/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
+  registra(/Tentando de novo em \d+:\d\d/.test(await botao.textContent() || ''), 'Fila: o botão conta "Tentando de novo em m:ss…" quando a sonda recebe 429', await botao.textContent());
   await page.waitForEvent('download', { timeout: 12000 }).catch(() => null);
   await espera(page, 300);
   registra(baixados.length === 1, 'Fila: depois da espera o download sai sozinho (1 arquivo)', baixados);
@@ -1259,8 +1259,59 @@ await cenario('Fila de download libera sozinha', async () => {
   // route do script): os pedidos vistos são só as duas sondas, ambas leves.
   registra(estado.pedidos.length === 2 && estado.pedidos.every(p => /[?&]p=1/.test(p)) && baixados[0] === '/galeria/formatura/baixar/RAIZFOTO_000000?v=redes',
     'Fila: sonda 429, sonda 204 e então o download da foto (a espera usa só o endpoint leve)', { pedidos: estado.pedidos, baixados });
-  registra(!/Na fila/.test((await botao.textContent()) || ''), 'Fila: o botão volta ao texto normal', await botao.textContent());
+  registra(!/Tentando de novo/.test((await botao.textContent()) || ''), 'Fila: o botão volta ao texto normal', await botao.textContent());
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Fila: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// Uma espera só: a segunda sonda também recebe 429, então a folha diz que o
+// Google está ocupado e oferece "Tentar de novo" à mão. O toque refaz a fila
+// (a terceira sonda já sai) e o download sai.
+await cenario('Fila: segunda falha mostra "Tentar de novo" e o toque retoma', async () => {
+  const { ctx, page, estado } = await abre({ limite429: 1, limite429Vezes: 2 });
+  /** @type {string[]} */
+  const baixados = [];
+  page.on('download', d => baixados.push(urlDe(d)));
+  await page.locator('.g-t').first().click();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 900);
+  await page.locator('.pswp__button--g-baixar').click();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  await page.locator('.g-op').first().click();
+  const tenta = page.locator('[data-acao="tenta-de-novo"]');
+  await tenta.waitFor({ timeout: 8000 }).catch(() => null);
+  const msg = (await page.locator('#g-folha-msg').textContent()) || '';
+  registra(await tenta.count() === 1 && /muitos downloads agora/.test(msg), 'Fila 2x: depois da segunda espera, a folha diz que o Google está ocupado e mostra "Tentar de novo"', msg);
+  registra(baixados.length === 0 && estado.pedidos.length === 2, 'Fila 2x: nenhum download e nenhuma terceira sonda sem toque', { pedidos: estado.pedidos, baixados });
+  const alvo = await tenta.boundingBox();
+  registra(!!alvo && alvo.height >= 44, 'Fila 2x: o botão "Tentar de novo" tem 44 px de altura ou mais', alvo);
+  await tenta.click();
+  await page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
+  await espera(page, 300);
+  registra(baixados.length === 1 && estado.pedidos.length === 3, 'Fila 2x: o toque em "Tentar de novo" refaz a fila e o download sai', { pedidos: estado.pedidos, baixados });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Fila 2x: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// Cancelar durante a espera para a fila: nenhuma nova sonda, nenhum download.
+await cenario('Fila: Cancelar na espera para de vez', async () => {
+  const { ctx, page, estado } = await abre({ limite429: 30, limite429Vezes: 5 });
+  /** @type {string[]} */
+  const baixados = [];
+  page.on('download', d => baixados.push(urlDe(d)));
+  await page.locator('.g-t').first().click();
+  await page.waitForSelector('.pswp--open');
+  await espera(page, 900);
+  await page.locator('.pswp__button--g-baixar').click();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  await page.locator('.g-op').first().click();
+  await page.waitForFunction(() => /Tentando de novo em/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
+  await page.locator('[data-acao="cancela-fila"]').click();
+  await espera(page, 1500);
+  const msgC = (await page.locator('#g-folha-msg').textContent()) || '';
+  registra(/Cancelado/.test(msgC), 'Fila cancelar: a folha diz "Cancelado."', msgC);
+  registra(baixados.length === 0 && estado.pedidos.length === 1 && await page.locator('[data-acao="tenta-de-novo"]').count() === 0, 'Fila cancelar: parou de vez (uma sonda, nenhum download, sem botão de nova tentativa)', { pedidos: estado.pedidos, baixados });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Fila cancelar: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
 
@@ -1277,7 +1328,7 @@ await cenario('Fechar a folha com a fila esperando avisa que parou', async () =>
   await page.locator('.pswp__button--g-baixar').click();
   await page.waitForSelector('#g-folha:not([hidden])');
   await page.locator('.g-op').first().click();
-  await page.waitForFunction(() => /Na fila/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
+  await page.waitForFunction(() => /Tentando de novo em/.test(document.querySelector('.g-op')?.textContent || ''), null, { timeout: 5000 });
   await page.keyboard.press('Escape');
   await espera(page, 300);
   const aviso = (await page.locator('#g-aviso-flut').textContent().catch(() => '')) || '';
