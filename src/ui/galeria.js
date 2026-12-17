@@ -3245,7 +3245,7 @@ const SCRIPT = `
       // Rede ruim: a vizinha seguinte só, para não disputar com a aberta.
       // Com a rede boa, 6 à frente e 2 atrás: quem passa rápido não alcança
       // a que ainda está chegando (cada uma tem de 20 a 400 KB).
-      lb.options.preload = redeRuim ? [0, 1] : [2, 6];
+      lb.options.preload = redeRuim ? [0, 1] : [2, 10];
       lb.loadAndOpen(Math.max(0, i));
     }).catch(function () {
       avisa('O visualizador não carregou. Recarregue a página.');
