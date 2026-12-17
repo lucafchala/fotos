@@ -91,6 +91,7 @@ async function visita(browser, o) {
       Object.defineProperty(navigator, 'connection', { value: { effectiveType: tipo, addEventListener() {} } });
     }, o.conexao);
   }
+  if (process.env.MEDE_PEDIDOS) page.on('request', r => { const m = r.url().match(/\/f\/([^/]+)\/(\d+)/); if (m) console.error('PEDIDO', m[1].slice(-4), m[2]); });
   page.on('pageerror', e => console.error('erro na página:', String(e)));
   await page.route('**/*', async route => {
     const u = new URL(route.request().url());
