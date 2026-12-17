@@ -162,6 +162,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
     .ab-btn-1{background:var(--accent);color:var(--bg-page)}
     .ab-btn-2{color:var(--accent)}
     .ab-btn:hover{filter:brightness(1.08)}
+    @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
     ${ROSTO_CSS}
     ${comBusca ? BUSCA_CSS : ''}
     ${HONEYPOT_CSS}

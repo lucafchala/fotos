@@ -11,6 +11,10 @@
 // A página "em breve" fica de fora de propósito: o dono quer ela como está.
 //
 // Uso: node scripts/verifica-celular.mjs   (sai com 1 se algo falhar)
+// Outro álbum (só o slug muda; os dados continuam os de teste):
+//   node scripts/verifica-celular.mjs --slug=outro-album
+//   VERIFICA_SLUG=outro-album node scripts/verifica-celular.mjs
+// Sem nenhum dos dois, o padrão é entrenos2026, como sempre foi.
 /* global document, window, getComputedStyle, NodeFilter, location */
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
@@ -21,6 +25,9 @@ import { GALERIA_ESTILOS } from '../src/config.js';
 import { SERVICE_WORKER } from '../src/aviso.js';
 
 const SAIDA = process.env.CAPTURAS || 'capturas-celular';
+// Slug do álbum verificado (padrão entrenos2026). Vem de --slug= ou VERIFICA_SLUG.
+const SLUG = process.argv.find(a => a.startsWith('--slug='))?.slice('--slug='.length) || process.env.VERIFICA_SLUG || 'entrenos2026';
+if (!/^[a-z0-9-]+$/.test(SLUG)) { console.error(`Slug inválido: ${SLUG}`); process.exit(1); }
 const TELAS = [
   { nome: 'iPhone SE 320', width: 320, height: 568, dpr: 2 },
   { nome: 'Android 360', width: 360, height: 740, dpr: 3 },
@@ -41,7 +48,7 @@ caps.caps.forEach((c, i) => {
     p: [202300 + (i % 4) * 100 + 3 + (i % 9), 202300 + (i % 4) * 100 + 6 + (i % 6)], a: { 'Luca F. Chala': 80 + i, Mag: 20 + i, 'Turma 2026': 5 } };
 });
 const EVENTO = {
-  slug: 'entrenos2026', title: 'Entre Nós', date: '2026-11-06', accessType: 'public', galeriaCapitulos: true,
+  slug: SLUG, title: 'Entre Nós', date: '2026-11-06', accessType: 'public', galeriaCapitulos: true,
   driveUrl: `https://drive.google.com/drive/folders/${PASTA}`,
   galeriaCreditos: 'chala = Luca F. Chala\nmag = Mariana Magalhães\n* = Turma 2026\n!turma 2026 (adicione suas fotos aqui) = Turma 2026',
   galeriaAbertura: 'Três anos de Santa Cruz, contados em fotos.\n\nDos Amarelinhos à Gala, tudo o que a turma viveu junta, num lugar só.',
@@ -244,7 +251,7 @@ for (const tela of TELAS) {
     if (u === 'https://fotos.test/sw.js') return route.fulfill({ status: 200, contentType: 'text/javascript', body: SERVICE_WORKER });
     if (u.includes('challenges.cloudflare.com/turnstile')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: 'window.turnstile={render:function(){return 1},reset:function(){}};' });
     if (u.includes('/api/galeria/envio')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pastas: PASTAS }) });
-    if (u.includes('/api/busca?')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resultados: [{ cap: 'festa-junina', id: 'FOTO_ACHADA_001', k: 'entrenos2026.AbCdEf12' }, { cap: 'gala', id: 'FOTO_ACHADA_002', k: 'entrenos2026.AbCdEf12' }] }) });
+    if (u.includes('/api/busca?')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resultados: [{ cap: 'festa-junina', id: 'FOTO_ACHADA_001', k: `${SLUG}.AbCdEf12` }, { cap: 'gala', id: 'FOTO_ACHADA_002', k: `${SLUG}.AbCdEf12` }] }) });
     if (/googleusercontent\.com|\/f\/[A-Za-z0-9_-]+\/[0-9]+j?(\?k=[\w.-]+)?$|\.(png|jpe?g|webp|svg)(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     return route.fulfill({ status: 204, body: '' });
   });
@@ -411,7 +418,7 @@ for (const tela of TELAS) {
   await page.waitForTimeout(400);
   await toqueEm(200, 420); await page.waitForTimeout(80); await toqueEm(200, 420);
   await page.waitForTimeout(150);
-  registra(/\/galeria\/entrenos2026\/[a-z-]+\/baixar\/FOTO_/.test((await page.locator('.vz-baixar').getAttribute('href')) || ''), 'Visor: "Baixar" leva ao original daquela foto', await page.locator('.vz-baixar').getAttribute('href'));
+  registra(new RegExp(`/galeria/${SLUG}/[a-z-]+/baixar/FOTO_`).test((await page.locator('.vz-baixar').getAttribute('href')) || ''), 'Visor: "Baixar" leva ao original daquela foto', await page.locator('.vz-baixar').getAttribute('href'));
   // Voltar (botão do celular) fecha o visor e fica no resultado.
   await page.goBack();
   await page.waitForTimeout(300);
@@ -496,7 +503,7 @@ for (const tela of TELAS) {
   page.on('pageerror', e => { const m = String(e.message || e); if (!TRANSICAO_CANCELADA.test(m)) erros.push(m); });
   const salva = { em: Date.now() - 86400000, j: { resultados: [{ cap: 'gala', id: 'FOTO_ACHADA_002', sim: 91 }], semIndice: false, faces: ['11111111-2222-3333-4444-555555555555'] } };
   for (const r of salva.j.resultados) Object.assign(r, { k: `${EVENTO.slug}.AbCdEf12` });
-  await page.addInitScript(v => { try { globalThis.localStorage.setItem('rs-res:entrenos2026', v); } catch { /* sem armazenamento */ } }, JSON.stringify(salva));
+  await page.addInitScript(({ v, chave }) => { try { globalThis.localStorage.setItem(chave, v); } catch { /* sem armazenamento */ } }, { v: JSON.stringify(salva), chave: `rs-res:${SLUG}` });
   /** @type {any} */
   let pedido = null;
   await page.route('**/*', route => {
