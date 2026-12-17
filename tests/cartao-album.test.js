@@ -6,6 +6,16 @@ import { rostoHTML, SCRIPT_ROSTO } from '../src/ui/indice-comum.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { ajudaHTML } from '../src/ui/ajuda.js';
 
+// O JSON do <script id="rs-dados">, sem regex (CodeQL: regex polinomial em HTML).
+/** @param {string} h */
+function rsDados(h) {
+  const abre = 'id="rs-dados" nonce="N">';
+  const ini = h.indexOf(abre);
+  expect(ini).toBeGreaterThan(-1);
+  const fim = h.indexOf('</script>', ini);
+  return JSON.parse(h.slice(ini + abre.length, fim));
+}
+
 const PASTA = 'RAIZ_PASTA_0001';
 const EVENTO = {
   slug: 'entrenos2026', title: 'Entre Nós', date: '2026-11-06', accessType: 'public', galeriaCapitulos: true,
@@ -44,8 +54,7 @@ describe('cartão "minhas fotos": só no álbum', () => {
   it('o álbum (com texto de abertura) liga o cartão no rs-dados', () => {
     const h = pagina();
     expect(h).toContain('id="rs-cartao"');
-    expect(h).toMatch(/id="rs-dados"[^>]*>(.*?)<\/script>/s);
-    const dados = JSON.parse(/** @type {RegExpMatchArray} */ (h.match(/id="rs-dados" nonce="N">(.*?)<\/script>/s))[1]);
+    const dados = rsDados(h);
     expect(dados.cartao).toBe(true);
   });
 
@@ -53,7 +62,7 @@ describe('cartão "minhas fotos": só no álbum', () => {
     const h = pagina({ galeriaAbertura: '' });
     expect(h).toContain('id="rs-dados"');
     expect(h).not.toContain('id="rs-cartao"');
-    const dados = JSON.parse(/** @type {RegExpMatchArray} */ (h.match(/id="rs-dados" nonce="N">(.*?)<\/script>/s))[1]);
+    const dados = rsDados(h);
     expect(dados.cartao).toBeFalsy();
   });
 

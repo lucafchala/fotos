@@ -28,6 +28,14 @@ const SAIDA = process.env.CAPTURAS || 'capturas-celular';
 // Slug do álbum verificado (padrão entrenos2026). Vem de --slug= ou VERIFICA_SLUG.
 const SLUG = process.argv.find(a => a.startsWith('--slug='))?.slice('--slug='.length) || process.env.VERIFICA_SLUG || 'entrenos2026';
 if (!/^[a-z0-9-]+$/.test(SLUG)) { console.error(`Slug inválido: ${SLUG}`); process.exit(1); }
+// "Baixar" do visor aponta para /galeria/<SLUG>/<capítulo>/baixar/FOTO_… (sem
+// montar regex com o slug, que vem da linha de comando).
+/** @param {string} href */
+const ehBaixarDoAlbum = href => {
+  const pre = `/galeria/${SLUG}/`;
+  const i = href.indexOf(pre);
+  return i > -1 && /^[a-z-]+\/baixar\/FOTO_/.test(href.slice(i + pre.length));
+};
 const TELAS = [
   { nome: 'iPhone SE 320', width: 320, height: 568, dpr: 2 },
   { nome: 'Android 360', width: 360, height: 740, dpr: 3 },
@@ -418,7 +426,7 @@ for (const tela of TELAS) {
   await page.waitForTimeout(400);
   await toqueEm(200, 420); await page.waitForTimeout(80); await toqueEm(200, 420);
   await page.waitForTimeout(150);
-  registra(new RegExp(`/galeria/${SLUG}/[a-z-]+/baixar/FOTO_`).test((await page.locator('.vz-baixar').getAttribute('href')) || ''), 'Visor: "Baixar" leva ao original daquela foto', await page.locator('.vz-baixar').getAttribute('href'));
+  registra(ehBaixarDoAlbum((await page.locator('.vz-baixar').getAttribute('href')) || ''), 'Visor: "Baixar" leva ao original daquela foto', await page.locator('.vz-baixar').getAttribute('href'));
   // Voltar (botão do celular) fecha o visor e fica no resultado.
   await page.goBack();
   await page.waitForTimeout(300);
