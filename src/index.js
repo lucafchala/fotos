@@ -36,7 +36,7 @@ import {
   EnvioError, envioLigado, saudeDoEnvio, criaSessao, enviaParte, consultaSessao, cancelaSessao, procuraDuplicata, cabeNoDrive,
   selaSessao, abreSessao, nomeDeArquivo, tipoDoArquivo, bytesConferem, fpValido, dataModificada, limpaAssinatura, descricaoDoEnvio,
 } from './envio.js';
-import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, urlLh3, urlOriginal, erroDaApi, idDriveValido, semOcultas, normalizaOcultas, normalizaPendentes, casaRedesCacheado, pastaInstagram, normalizaCreditos, normalizaAjusteHorario, DriveError, alvoDaGaleria, lerResumo, registraResumo, comPrefixoDeCapitulo, listaCapitulos, comOrdemDoDono, politicaDaGaleria, politicaDoInstagram, periodoValido, pastasDeEnvio, arvoreDePastas, parseCreditos, planoPago, capVazio, chavesDeEnvio, chavePasta, medeCapas, normalizaProporcoes } from './drive.js';
+import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, urlLh3, urlOriginal, erroDaApi, idDriveValido, semOcultas, normalizaOcultas, normalizaFaixa, normalizaPendentes, casaRedesCacheado, pastaInstagram, normalizaCreditos, normalizaAjusteHorario, DriveError, alvoDaGaleria, lerResumo, registraResumo, comPrefixoDeCapitulo, listaCapitulos, comOrdemDoDono, politicaDaGaleria, politicaDoInstagram, periodoValido, pastasDeEnvio, arvoreDePastas, parseCreditos, planoPago, capVazio, chavesDeEnvio, chavePasta, medeCapas, normalizaProporcoes } from './drive.js';
 
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
 const GALERIA_PASSE_SECS = 12 * 60 * 60;
@@ -86,7 +86,7 @@ import {
   NOSCRIPT_SWEEP_MIN_SLUGS, NOSCRIPT_SWEEP_WINDOW_SECS, NOSCRIPT_RESTRITOS_POR_IP, HEALTHZ_CONTRATO, VERSAO,
   DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, DRIVE_CLICK_BUCKET, FORM_LIMIT_PER_HOUR,
   EMAIL_CODE_TTL_SECS, EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_DAILY_CAP,
-  EMAIL_CODE_VERIFY_BUCKET, EMAIL_RE, GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO, SITEMAP_PROJETOS_COM_CAPITULOS_PAGO, GALERIA_MAX_OCULTAS,
+  EMAIL_CODE_VERIFY_BUCKET, EMAIL_RE, GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO, SITEMAP_PROJETOS_COM_CAPITULOS_PAGO, GALERIA_MAX_OCULTAS, FAIXA_MAX_FOTOS,
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
   DOMINIOS_DE_ALBUM, LANCAMENTO_MAX_DIAS, BUSCA_IP_BUCKET, BUSCA_LOTE_MAX, AVISO_INSCRICAO_IP_BUCKET,
   PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
@@ -406,6 +406,7 @@ const worker = {
       if (path.startsWith('/api/events/') && method === 'PUT') return await handleUpdateEvent(request, env, path);
       if (path === '/api/galeria/ocultar' && method === 'POST') return await handleOcultarFoto(request, env, ctx);
       if (path === '/api/galeria/capa' && method === 'POST') return await handleCapaDoEvento(request, env);
+      if (path === '/api/galeria/faixa' && method === 'POST') return await handleFaixaDoProjeto(request, env);
       if (path === '/api/galeria/data' && method === 'POST') return await handleDataDoEvento(request, env);
       if (path === '/api/editora/entrar' && method === 'POST') return await handleEditoraEntrar(request, env);
       if (path === '/api/galeria/remocao' && method === 'POST') return await handleGaleriaRemocao(request, env, ctx);
@@ -1858,6 +1859,8 @@ function camposDoEvento(body, b, cats) {
     // visualizador do dono muda um por vez (POST /api/galeria/ocultar); aqui
     // passa quem devolve o evento inteiro (o formulário, o "Ocultar" da lista).
     fotosOcultas,
+    // Faixa de fotos da página do projeto (#249): ids na ordem da marcação.
+    faixaFotos: pick('faixaFotos', normalizaFaixa),
     // Créditos por pasta de autor ("pasta = Nome", uma linha por autor). Vazio
     // = só o autor padrão. Ver normalizaCreditos (drive.js).
     galeriaCreditos: pick('galeriaCreditos', normalizaCreditos),
@@ -7842,6 +7845,39 @@ async function handleCapaDoEvento(request, env) {
 }
 
 /**
+ * "Na faixa" (#249): o dono marca, na galeria, as fotos que aparecem na faixa
+ * da página do projeto, na ordem da marcação. Só o dono logado (checkAuth, não
+ * a editora). { slug, foto, on } marca/desmarca uma; { slug, limpar: true }
+ * esvazia. Teto: FAIXA_MAX_FOTOS. Guardado em `faixaFotos`.
+ * @param {Request} request
+ * @param {Env} env
+ */
+async function handleFaixaDoProjeto(request, env) {
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  if (typeof body.slug !== 'string') return jsonErr('Projeto inválido.', 400);
+  const limpar = body.limpar === true;
+  const foto = typeof body.foto === 'string' ? body.foto : '';
+  if (!limpar && !idDriveValido(foto)) return jsonErr('Foto inválida.', 400);
+  const events = await getEvents(env, true);
+  const idx = events.findIndex(e => e.slug === body.slug);
+  if (idx === -1) return jsonErr('Projeto não encontrado.', 404);
+  let faixa = limpar ? [] : normalizaFaixa(events[idx].faixaFotos);
+  if (!limpar) {
+    if (body.on === false) faixa = faixa.filter(id => id !== foto);
+    else if (!faixa.includes(foto)) {
+      if (faixa.length >= FAIXA_MAX_FOTOS) return jsonErr(`A faixa aceita até ${FAIXA_MAX_FOTOS} fotos. Tire alguma antes.`, 400);
+      faixa.push(foto);
+    }
+  }
+  events[idx] = { ...events[idx], faixaFotos: faixa, updatedAt: new Date().toISOString() };
+  await saveEvents(env, events);
+  return jsonOk({ faixa });
+}
+
+/**
  * "Ano do evento" (v3.9.0), na faixa do dono na página do evento: a data que
  * vale na linha do tempo quando a das fotos está errada. `data: ''` volta à
  * automática (a das fotos). Guardado em `datasEventos` { [cap]: "AAAA" | "AAAA-MM" }.
@@ -8491,6 +8527,7 @@ export function sanitizeRestoredEvent(ev) {
   if (out.youtubeMais !== undefined) out.youtubeMais = youtubeMaisFrom(out.youtubeMais);
   // Decide o que o público vê na galeria: só IDs do Drive válidos.
   if (out.fotosOcultas !== undefined) out.fotosOcultas = normalizaOcultas(out.fotosOcultas);
+  if (out.faixaFotos !== undefined) out.faixaFotos = normalizaFaixa(out.faixaFotos);
   // A pendência só vale sobre uma foto que continua oculta: restaurada junto
   // da lista (ou, sem ela, descartada — nada de ID solto virar "oculta a pedido").
   if (out.ocultasPendentes !== undefined) out.ocultasPendentes = normalizaPendentes(out.ocultasPendentes, out.fotosOcultas ?? []);

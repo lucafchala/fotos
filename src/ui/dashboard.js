@@ -1704,6 +1704,11 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <label for="f-credits">Em colaboração com <span class="dica-rotulo">(opcional — instituição, fotógrafo colaborador ou projeto)</span></label>
             <input type="text" id="f-credits" placeholder="Ex: Colégio Santa Cruz">
           </div>
+          <div class="field" id="faixa-linha">
+            <label for="faixa-limpar">Faixa da página</label>
+            <p class="field-hint" style="margin:0 0 .5rem"><span id="faixa-n">0 fotos</span> — <a id="faixa-link" href="#">escolher na galeria</a> (toque na estrela "Na faixa" ao abrir uma foto).</p>
+            <button type="button" class="btn-sm" id="faixa-limpar" data-onclick="limparFaixa" hidden>Limpar faixa</button>
+          </div>
           <div class="field">
             <label for="f-alert-active">Aviso de novidade</label>
             <div class="toggle-row" style="margin-bottom:.75rem">
@@ -2122,6 +2127,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         case 'closeForm': closeForm(); break;
         case 'submitForm': submitForm(); break;
         case 'addPhotoInput': addPhotoInput(''); break;
+        case 'limparFaixa': limparFaixa(); break;
         case 'openPastePhotos': openPastePhotos(); break;
         case 'commitPastePhotos': commitPastePhotos(); break;
         case 'closePastePhotos': closePastePhotos(); break;
@@ -2465,6 +2471,31 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       }
     }
 
+    // "Faixa da página" (#249): quantas fotos o dono já marcou na galeria, o
+    // link para escolher lá e o botão que esvazia. Só existe com o projeto salvo.
+    function mostraFaixa(e) {
+      const n = e && Array.isArray(e.faixaFotos) ? e.faixaFotos.length : 0;
+      document.getElementById('faixa-n').textContent = n === 1 ? '1 foto' : n + ' fotos';
+      const link = document.getElementById('faixa-link');
+      link.href = e && e.slug ? '/galeria/' + encodeURIComponent(e.slug) : '#';
+      document.getElementById('faixa-limpar').hidden = !n;
+      document.getElementById('faixa-linha').hidden = !(e && e.slug);
+    }
+    async function limparFaixa() {
+      const ev = events.find(x => x.id === editingId);
+      if (!ev) return;
+      const ok = await confirmDialog({ title: 'Limpar a faixa', message: 'As fotos saem da faixa da página do projeto. Elas continuam na galeria.', confirmLabel: 'Limpar' });
+      if (!ok) return;
+      try {
+        await api('POST', '/api/galeria/faixa', { slug: ev.slug, limpar: true });
+        ev.faixaFotos = [];
+        mostraFaixa(ev);
+        toast('Faixa limpa.');
+      } catch (err) {
+        toast(err.message || 'Erro ao limpar a faixa.', 'err');
+      }
+    }
+
     async function desfazSaida(btn) {
       const ev = events.find(x => x.id === editingId);
       if (!ev) return;
@@ -2564,6 +2595,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         : '';
       document.getElementById('f-date').value = e ? (e.date || '') : '';
       document.getElementById('f-credits').value = e ? (e.eventCredits || '') : '';
+      mostraFaixa(e);
       document.getElementById('f-purl').value = e ? (e.projectUrl || '') : '';
       document.getElementById('f-promised').value = e ? (e.promisedDate || '') : '';
       document.getElementById('f-visible').checked = e ? (e.visible !== false) : true;

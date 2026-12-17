@@ -280,6 +280,8 @@ async function abre(o = {}) {
     erros: /** @type {string[]} */ ([]),
     csp: /** @type {string[]} */ ([]),
     ocultar: /** @type {{ foto: string, oculta: boolean }[]} */ ([]),
+    // "Na faixa" (#249): a lista guardada no servidor de mentira.
+    faixa: /** @type {string[]} */ ([]),
     // Quantas vezes o script do Turnstile foi pedido, e os corpos enviados a
     // /api/galeria/remocao ("Pedir remoção").
     turnstile: 0,
@@ -326,6 +328,12 @@ async function abre(o = {}) {
     }
     if (u.pathname === '/galeria/formatura' || u.pathname === '/galeria/formatura/cerimonia') {
       return route.fulfill({ status: 200, headers: adminHtmlSecurityHeaders(NONCE, o.driveFrame ? { driveFrame: true } : undefined), body: o.pagina || PAGINA });
+    }
+    if (u.pathname === '/api/galeria/faixa' && r.method() === 'POST') {
+      const corpo = JSON.parse(r.postData() || '{}');
+      estado.faixa = estado.faixa.filter(f => f !== corpo.foto);
+      if (corpo.on !== false) estado.faixa.push(corpo.foto);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ faixa: estado.faixa }) });
     }
     if (u.pathname === '/api/galeria/ocultar' && r.method() === 'POST') {
       const corpo = JSON.parse(r.postData() || '{}');
@@ -1731,12 +1739,32 @@ await cenario('Ocultar', async () => {
   if (PRINTS) await cel.page.screenshot({ path: join(PRINTS, 'galeria-ocultar-celular.png') });
   await cel.ctx.close();
 
+  // "Na faixa" (#249): o dono marca e desmarca no celular; o visitante não tem o botão.
+  const fx = await abre({ pagina, viewport: { width: 390, height: 844 }, dpr: 1, toque: true });
+  await fx.page.locator('.g-t').first().click();
+  await fx.page.waitForSelector('.pswp--open', { timeout: 5000 });
+  await espera(fx.page, 500);
+  const bf = fx.page.locator('.pswp__button--g-faixa');
+  registra((await bf.count()) === 1 && (await bf.getAttribute('aria-pressed')) === 'false', 'Dono: o visualizador tem o botão "Na faixa", desligado');
+  const caixaF = await bf.boundingBox();
+  registra(!!caixaF && caixaF.x >= 0 && caixaF.x + caixaF.width <= 390 && caixaF.width >= 40, 'Dono no celular (390 px): o botão "Na faixa" cabe e tem alvo de toque', caixaF);
+  await bf.click();
+  await espera(fx.page, 400);
+  registra(fx.estado.faixa.length === 1 && (await bf.getAttribute('aria-pressed')) === 'true', 'Dono: marcar grava a foto na faixa', fx.estado.faixa);
+  if (PRINTS) await fx.page.screenshot({ path: join(PRINTS, 'galeria-faixa-celular.png') });
+  await bf.click();
+  await espera(fx.page, 400);
+  registra(fx.estado.faixa.length === 0 && (await bf.getAttribute('aria-pressed')) === 'false', 'Dono: tocar de novo tira da faixa');
+  registra(fx.estado.erros.length === 0 && fx.estado.csp.length === 0, 'Na faixa: sem erro de JS nem CSP', [...fx.estado.erros, ...fx.estado.csp]);
+  await fx.ctx.close();
+
   const visit = await abre({ pagina: await paginaAssinada({ event: EVENTO, listagem: LISTAGEM, erro: null, nonce: NONCE, dono: false, redes: REDES }) });
   await visit.page.locator('.g-t').first().click();
   await visit.page.waitForSelector('.pswp--open', { timeout: 5000 });
   await espera(visit.page, 400);
-  registra((await visit.page.locator('.pswp__button--g-ocultar').count()) === 0 && (await visit.page.locator('.g-oc').count()) === 0,
-    'Visitante: nem botão de ocultar nem selo "Oculta"');
+  registra((await visit.page.locator('.pswp__button--g-ocultar').count()) === 0 && (await visit.page.locator('.g-oc').count()) === 0
+    && (await visit.page.locator('.pswp__button--g-faixa').count()) === 0,
+    'Visitante: nem botão de ocultar, nem "Na faixa", nem selo "Oculta"');
   await visit.ctx.close();
 });
 

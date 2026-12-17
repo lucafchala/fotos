@@ -25,7 +25,7 @@ export const DEFAULT_EVENT = {
   title: '', longDescription: '',
   driveUrl: '', driveUrlInstagram: '', driveUrlVideos: '', youtubeId: '', youtubeMais: [], date: '', eventCredits: '',
   projectUrl: '', promisedDate: '', visible: true, comingSoon: false, status: 'entregue',
-  accessType: 'public', category: '', internalNotes: '', pinned: false, galeriaCreditos: '', galeriaAjusteHorario: '', galeriaOrdem: '', tagsTopo: '', galeriaAbertura: '', galeriaEstilo: 'mosaico', galeriaRecado: '', destaqueMaximo: false, lancarEm: '', lancarContagem: false, pixChave: '', pixNome: '', pixCidade: '', buscaRosto: false, buscaTexto: false, galeriaCapitulos: false, nomesAmigaveis: false, galeriaAtualizacaoAuto: true, galeriaPeriodo: 600, photoAlts: [], fotosOcultas: [], ocultasPendentes: [],
+  accessType: 'public', category: '', internalNotes: '', pinned: false, galeriaCreditos: '', galeriaAjusteHorario: '', galeriaOrdem: '', tagsTopo: '', galeriaAbertura: '', galeriaEstilo: 'mosaico', galeriaRecado: '', destaqueMaximo: false, lancarEm: '', lancarContagem: false, pixChave: '', pixNome: '', pixCidade: '', buscaRosto: false, buscaTexto: false, galeriaCapitulos: false, nomesAmigaveis: false, galeriaAtualizacaoAuto: true, galeriaPeriodo: 600, photoAlts: [], fotosOcultas: [], ocultasPendentes: [], faixaFotos: [],
   // Evento só para quem foi aprovado (v6.3.0, src/acesso.js): o álbum onde ele
   // aparece, os aparelhos por pessoa, a geração dos cookies ("Fechar todos"
   // soma 1) e o cartão com cadeado na linha do tempo do álbum.
@@ -441,6 +441,8 @@ export const PAINEL_PASTAS_MAX_PAGO = 100;
 // visualizador, #235). A lista mora no próprio evento, no KV `events`, que
 // toda página lê: 500 IDs são ~20 KB a mais, longe do 1 MB por chave.
 export const GALERIA_MAX_OCULTAS = 500;
+// Teto da faixa de fotos da página do projeto (#249): escolhidas à mão pelo dono.
+export const FAIXA_MAX_FOTOS = 24;
 
 // Créditos por pasta de autor (v3.1): campo do projeto `galeriaCreditos`, uma
 // linha `pasta = Nome` por autor. Vazio = só o autor padrão. Teto de linhas e
