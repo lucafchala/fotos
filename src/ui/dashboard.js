@@ -761,6 +761,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .field input:focus,.field textarea:focus{border-color:#3a3a3a}
     .field textarea{resize:vertical;min-height:100px;line-height:1.55}
     .field-hint{font-size:.7rem;color:var(--text3);line-height:1.5}
+    .field-hint a{color:var(--text2);text-decoration:underline;text-underline-offset:2px}
     .slug-prefix{display:flex;align-items:center;background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden}
     .slug-prefix span{padding:.8rem 0 .8rem .875rem;color:var(--text3);font-size:.9rem;white-space:nowrap}
     .slug-prefix input{border:none;border-radius:0;padding-left:.3rem;background:transparent}
