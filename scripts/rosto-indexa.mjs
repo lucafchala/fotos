@@ -370,12 +370,14 @@ const espera = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms))
 
 /**
  * A foto para indexar: 2400 px (rosto pequeno em foto de grupo ainda tem
- * pixels para a Rekognition); acima do teto de 5 MB da API, cai para 1600.
+ * pixels para a Rekognition). O Drive devolve no formato do original, e PNG
+ * ou foto muito detalhada passa do teto de 5 MB da API mesmo a 1600 px; daí
+ * em diante pede JPEG (`-rj`) e desce de tamanho até caber.
  * @param {string} id
  */
 async function miniatura(id) {
-  for (const w of [2400, 1600]) {
-    const r = await fetch(`https://lh3.googleusercontent.com/d/${id}=w${w}`, { headers: { 'User-Agent': UA } });
+  for (const t of ['w2400', 'w2400-rj', 'w1600-rj', 'w1200-rj', 'w800-rj']) {
+    const r = await fetch(`https://lh3.googleusercontent.com/d/${id}=${t}`, { headers: { 'User-Agent': UA } });
     if (!r.ok) throw new ErroDoIndexador(`miniatura HTTP ${r.status}`);
     const bytes = new Uint8Array(await r.arrayBuffer());
     if (bytes.length <= 5_000_000) return bytes;
