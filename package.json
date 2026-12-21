@@ -1,6 +1,6 @@
 {
   "name": "fotos",
-  "version": "6.8.0",
+  "version": "6.9.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -35,18 +35,18 @@
     "verifica:novidades": "node --import ./scripts/node-com-workers.mjs scripts/verifica-novidades.mjs"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.23.0",
-    "@cloudflare/workers-types": "^5.20261210.1",
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@eslint/js": "^10.0.1",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "axe-core": "^4.14.1",
-    "esbuild": "^0.28.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "jsqr": "^1.4.0",
-    "playwright-core": "^1.66.0",
-    "typescript": "^7.0.2",
-    "vitest": "^4.1.12",
-    "wrangler": "^4.173.1"
+    "playwright-core": "1.66.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
   },
   "overrides": {
     "sharp": "^0.35.5",

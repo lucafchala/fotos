@@ -35,8 +35,8 @@ function chromiumLocal() {
   const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
   if (!existsSync(base)) return undefined;
   const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  const exe = dir && `${base}/${dir}/chrome-linux/chrome`;
-  return exe && existsSync(exe) ? exe : undefined;
+  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
+  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
 }
 
 const PRINTS = process.env.VERIFICA_PRINTS || '';

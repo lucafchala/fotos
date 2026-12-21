@@ -22,7 +22,7 @@ npm test               # as duas
 
 A `unit` é a de sempre: rápida, com dublês nossos, boa para lógica e
 roteamento. A `workers` roda o mesmo código **dentro do runtime da Cloudflare**
-(via `@cloudflare/vitest-pool-workers`), com Durable Objects, KV e D1 reais —
+(via `@cloudflare/vitest-plugin`), com Durable Objects, KV e D1 reais —
 simulados pelo miniflare, mas com o comportamento da plataforma.
 
 A segunda não é luxo, e a história de por que ela existe é curta: o teste que
@@ -143,7 +143,7 @@ import { chromium } from 'playwright-core';
 import { readdirSync } from 'fs';
 const d = readdirSync('/opt/pw-browsers').find(x => x.startsWith('chromium-'));
 const browser = await chromium.launch({
-  executablePath: `/opt/pw-browsers/${d}/chrome-linux/chrome`,
+  executablePath: `/opt/pw-browsers/${d}/chrome-linux64/chrome`,
   args: ['--no-sandbox'],
 });
 ```

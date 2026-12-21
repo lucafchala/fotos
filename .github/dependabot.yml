@@ -16,21 +16,12 @@ updates:
         patterns:
           - "vitest"
           - "@vitest/*"
-          - "@cloudflare/vitest-pool-workers"
+          - "@cloudflare/vitest-plugin"
       # O resto num PR só por semana, em vez de um por pacote (o grupo de
       # cima vem antes: o vitest e a família não caem aqui).
       ferramentas:
         patterns:
           - "*"
-    ignore:
-      # O vitest 5 ainda não é instalável aqui: o @cloudflare/vitest-pool-workers
-      # mais novo (0.22.0, set/2026) exige vitest ^4.1.0. Apague este bloco
-      # quando `npm view @cloudflare/vitest-pool-workers peerDependencies`
-      # aceitar o 5.
-      - dependency-name: "vitest"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@vitest/*"
-        update-types: ["version-update:semver-major"]
   # Keep GitHub Actions (checkout, wrangler-action, setup-node, codeql) current.
   - package-ecosystem: "github-actions"
     directory: "/"

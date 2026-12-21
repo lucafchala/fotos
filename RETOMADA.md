@@ -1346,7 +1346,7 @@ revertido.
   desempenho com p75 no painel (#134, trabalho começado no branch local
   `v3-beacon`);
 - código e testes: dividir o `src/index.js` (#255), testes pesados sob carga
-  (#256), `@cloudflare/vitest-plugin` (#180), teste visual (#135);
+  (#256), teste visual (#135);
 - fora do código: HSTS da borda e "JavaScript detections" na Cloudflare
   (#257), WAF (#132), vigia do Homelab e as checagens novas da v3 no status
   (status.lucafchala.com #64 e #63), autorização de menores (#119).
