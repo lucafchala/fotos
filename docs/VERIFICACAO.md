@@ -22,7 +22,7 @@ npm test               # as duas
 
 A `unit` é a de sempre: rápida, com dublês nossos, boa para lógica e
 roteamento. A `workers` roda o mesmo código **dentro do runtime da Cloudflare**
-(via `@cloudflare/vitest-pool-workers`), com Durable Objects, KV e D1 reais —
+(via `@cloudflare/vitest-plugin`), com Durable Objects, KV e D1 reais —
 simulados pelo miniflare, mas com o comportamento da plataforma.
 
 A segunda não é luxo, e a história de por que ela existe é curta: o teste que

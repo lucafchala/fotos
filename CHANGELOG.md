@@ -21,6 +21,23 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.9.0] — ainda não publicada
+
+- **O destaque da home preenche o espaço (#384).** No computador, a foto do
+  projeto em destaque ficava com faixas vazias dos lados e o painel ao lado só
+  tinha a data e um título pequeno. Agora as faixas mostram a própria foto
+  ampliada e desfocada (a foto continua inteira, sem corte), e o painel tem
+  a data por extenso, o título grande, a descrição do projeto (se houver) e
+  "Ver as fotos". No celular, a foto ganha o mesmo fundo, e o cartão, a
+  descrição e o "Ver as fotos".
+
+**Por dentro**
+
+- Vitest 5 (#180): o `@cloudflare/vitest-pool-workers` parou de receber
+  atualização e virou `@cloudflare/vitest-plugin`, que aceita o 5. O Dependabot
+  deixa de segurar o major. Junto: wrangler 4.176, TypeScript 7.1, esbuild
+  0.28.2, playwright-core 1.66.1 e o aviso do `semver` fechado.
+
 ## [6.8.0] — ainda não publicada
 
 Pensada para o celular, que é onde o painel e a galeria mais abrem.
