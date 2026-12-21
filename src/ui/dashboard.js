@@ -899,6 +899,17 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .at-dica{font-size:.75rem;color:var(--text3)}
     .at-acoes{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
     .at-acoes .btn-sm svg{width:15px;height:15px}
+    /* Escolher as capas do Drive (#217) */
+    /* .confirm-sheet vem depois e fixa 400px: aqui a grade precisa de mais. */
+    .confirm-sheet.ed-sheet{max-width:720px;height:calc(100dvh - 2rem)}
+    .ed-sheet .confirm-body{flex:1;min-height:0}
+    .ed-sheet select{width:100%;margin:.5rem 0}
+    .ed-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:.4rem;margin-top:.5rem}
+    .ed-foto{position:relative;aspect-ratio:1;padding:0;border:0;border-radius:6px;overflow:hidden;background:var(--border);cursor:pointer}
+    .ed-foto img{width:100%;height:100%;object-fit:cover;display:block}
+    .ed-foto[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:-3px}
+    .ed-foto[aria-pressed="true"]::after{content:attr(data-n);position:absolute;top:.3rem;right:.3rem;min-width:1.5rem;height:1.5rem;line-height:1.5rem;border-radius:1rem;background:var(--accent);color:var(--bg);font-size:.8rem;font-weight:700;text-align:center}
+    .ed-mais{margin-top:.75rem}
     /* Pastas e links do projeto (v6.4.0) */
     .pa-sheet{max-width:480px;max-height:calc(100dvh - 2rem);display:flex;flex-direction:column}
     .pa-sheet .confirm-body{overflow-y:auto;padding-bottom:.75rem}
@@ -1444,13 +1455,14 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <!-- Parágrafo, e não rótulo de campo: titula uma LISTA de campos.
                  A lista se apresenta como grupo com este título. -->
             <p class="rotulo-campo" id="rot-capas">Fotos de capa <span class="dica-rotulo">(até 6)</span></p>
-            <div class="field-hint" style="margin-bottom:.625rem">A primeira foto aparece como miniatura na galeria. Cole links do Drive ou URLs diretas de imagem — a conversão é automática.</div>
+            <div class="field-hint" style="margin-bottom:.625rem">A primeira foto aparece como miniatura na galeria. Escolha as fotos na pasta do projeto, ou cole links do Drive ou URLs diretas de imagem.</div>
             <div class="photo-list" id="photo-list" role="group" aria-labelledby="rot-capas"></div>
             <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.25rem">
               <button type="button" class="btn-add-photo" id="btn-add-photo" data-onclick="addPhotoInput">
                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Adicionar foto
               </button>
+              <button type="button" class="btn-sm" id="btn-drive-photos" data-onclick="escolheDoDrive">Escolher do Drive</button>
               <button type="button" class="btn-sm" id="btn-paste-photos" data-onclick="openPastePhotos">📋 Colar vários links</button>
             </div>
             <div id="paste-photos-box" style="display:none;margin-top:.625rem">
@@ -2156,6 +2168,7 @@ const PAINEL_SCRIPT = `
         case 'submitForm': submitForm(); break;
         case 'addPhotoInput': addPhotoInput(''); break;
         case 'limparFaixa': limparFaixa(); break;
+        case 'escolheDoDrive': escolheDoDrive(el); break;
         case 'openPastePhotos': openPastePhotos(); break;
         case 'commitPastePhotos': commitPastePhotos(); break;
         case 'closePastePhotos': closePastePhotos(); break;
@@ -3120,6 +3133,8 @@ const PAINEL_SCRIPT = `
       }
       if (addBtn) addBtn.style.display = photoList.length >= 6 ? 'none' : 'inline-flex';
       if (pasteBtn) pasteBtn.style.display = photoList.length >= 6 ? 'none' : '';
+      const driveBtn = document.getElementById('btn-drive-photos');
+      if (driveBtn) driveBtn.style.display = photoList.length >= 6 ? 'none' : '';
       // Adicionar, remover e colar fotos são cliques, não 'input': o resumo do
       // bloco recolhido ("2 capas") ficava velho até a próxima digitação.
       atualizaResumos();
@@ -3621,12 +3636,10 @@ const PAINEL_SCRIPT = `
       else if (acao === 'saidas') { openForm(id); irParaBloco('bf-pagos', true); carregaSaidas(document.getElementById('f-saidas-btn')); }
     });
 
-    // ---- Pastas e links do projeto (v6.4.0) ----
-    // A árvore vem de /api/pastas (lida no Drive na hora). Tudo é montado com
-    // createElement/textContent: o nome das pastas vem do Drive.
-    async function abrePastas(id, abridor) {
-      const ev = events.find(function(x) { return x.id === id; });
-      if (!ev) return;
+    // A janela de leitura do Drive: o resto do painel fica inerte, Esc e o
+    // toque fora fecham, Tab não sai dela e o foco volta para quem abriu.
+    // Usada por "Pastas e links" e por "Escolher do Drive".
+    function abreFolha(classe, titulo, lendo, abridor) {
       const prev = abridor || document.activeElement;
       const overlay = document.createElement('div');
       overlay.className = 'overlay open';
@@ -3635,7 +3648,7 @@ const PAINEL_SCRIPT = `
         '<div class="confirm-sheet pa-sheet" role="dialog" aria-modal="true" aria-labelledby="pa-titulo">' +
           '<div class="confirm-body">' +
             '<h3 id="pa-titulo"></h3>' +
-            '<p id="pa-aviso" role="status" aria-live="polite"><span class="spinner spinner-claro" aria-hidden="true"></span>Lendo as pastas no Drive…</p>' +
+            '<p id="pa-aviso" role="status" aria-live="polite"><span class="spinner spinner-claro" aria-hidden="true"></span><span></span></p>' +
             '<div id="pa-corpo"></div>' +
           '</div>' +
           '<div class="confirm-foot">' +
@@ -3644,7 +3657,9 @@ const PAINEL_SCRIPT = `
         '</div>';
       document.body.appendChild(overlay);
       const q = function(sel) { return overlay.querySelector(sel); };
-      q('#pa-titulo').textContent = 'Pastas e links: ' + (ev.title || ev.slug);
+      if (classe) q('.confirm-sheet').classList.add(classe);
+      q('#pa-titulo').textContent = titulo;
+      q('#pa-aviso').lastChild.textContent = lendo;
       const atras = [document.getElementById('app'), document.getElementById('overlay')];
       const eraInerte = atras.map(function(el) { return !!el && el.inert; });
       atras.forEach(function(el) { if (el) el.inert = true; });
@@ -3657,7 +3672,7 @@ const PAINEL_SCRIPT = `
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); fecha(); }
         else if (e.key === 'Tab') {
-          const f = Array.prototype.filter.call(overlay.querySelectorAll('a, button'), function(el) { return !el.disabled; });
+          const f = Array.prototype.filter.call(overlay.querySelectorAll('a, button, select'), function(el) { return !el.disabled && !el.hidden; });
           if (!f.length) return;
           const idx = f.indexOf(document.activeElement);
           e.preventDefault();
@@ -3667,7 +3682,131 @@ const PAINEL_SCRIPT = `
       document.addEventListener('keydown', onKey, true);
       overlay.addEventListener('click', function(e) { if (e.target === overlay) fecha(); });
       q('#pa-fechar').addEventListener('click', fecha);
-      setTimeout(function() { q('#pa-fechar').focus(); }, 30);
+      setTimeout(function() { const b = q('#pa-fechar'); if (b) b.focus(); }, 30);
+      return { q: q, fecha: fecha, aberta: function() { return overlay.isConnected; } };
+    }
+
+    // ---- Escolher as capas do Drive (#217) ----
+    // As miniaturas saem de /f/ (a cópia do site), e o que vai para o campo é o
+    // MESMO endereço que convertDriveUrl() monta de um link colado: nada muda
+    // no que é gravado. Tocar marca, tocar de novo desmarca; "Usar" acrescenta
+    // no fim da lista, sem apagar as capas que já estão lá.
+    async function escolheDoDrive(abridor) {
+      const ev = events.find(function(x) { return x.id === editingId; });
+      if (!ev || !ev.driveUrl) return toast('Salve o projeto com a pasta do Drive primeiro.', 'err');
+      if (document.getElementById('f-drive').value.trim() !== ev.driveUrl) return toast('A pasta do Drive mudou. Salve o projeto antes de escolher as fotos.', 'err');
+      const vagas = 6 - photoList.filter(function(u) { return (u || '').trim(); }).length;
+      if (vagas <= 0) return toast('Limite de 6 fotos atingido.', 'err');
+      const folha = abreFolha('ed-sheet', 'Escolher capas: ' + (ev.title || ev.slug), 'Lendo as fotos…', abridor);
+      const q = folha.q;
+      const aviso = function(t) { q('#pa-aviso').textContent = t; };
+      const corpo = q('#pa-corpo');
+      const usar = document.createElement('button');
+      usar.type = 'button';
+      usar.className = 'confirm-ok';
+      usar.disabled = true;
+      q('.confirm-foot').appendChild(usar);
+      let marcadas = [];
+      let pedido = 0;
+      const endereco = function(id) { return 'https://lh3.googleusercontent.com/d/' + id; };
+      function pinta() {
+        usar.disabled = !marcadas.length;
+        usar.textContent = marcadas.length ? 'Usar ' + marcadas.length + (marcadas.length === 1 ? ' foto' : ' fotos') : 'Usar';
+        corpo.querySelectorAll('.ed-foto').forEach(function(b) {
+          const i = marcadas.indexOf(b.dataset.id);
+          b.setAttribute('aria-pressed', i >= 0 ? 'true' : 'false');
+          b.dataset.n = i >= 0 ? String(i + 1) : '';
+        });
+      }
+      const grade = document.createElement('div');
+      grade.className = 'ed-grade';
+      const mais = document.createElement('button');
+      mais.type = 'button';
+      mais.className = 'btn-sm ed-mais';
+      mais.textContent = 'Mostrar mais';
+      mais.hidden = true;
+      let cap = '', proximo = 0;
+      async function carrega() {
+        const meu = ++pedido;
+        mais.disabled = true;
+        let r;
+        try {
+          r = await api('GET', '/api/pasta-fotos?slug=' + encodeURIComponent(ev.slug) + (cap ? '&cap=' + encodeURIComponent(cap) : '') + '&de=' + proximo);
+        } catch (err) {
+          if (meu === pedido && folha.aberta()) { mais.disabled = false; aviso('Não foi possível carregar: ' + err.message); }
+          return null;
+        }
+        // Trocou de capítulo (ou fechou) enquanto esta resposta vinha: não é mais dela.
+        if (meu !== pedido || !folha.aberta()) return null;
+        mais.disabled = false;
+        const jaTem = photoList.map(convertDriveUrl);
+        r.fotos.forEach(function(f, i) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ed-foto';
+          b.dataset.id = f.id;
+          b.disabled = jaTem.indexOf(endereco(f.id)) >= 0;
+          b.setAttribute('aria-label', 'Foto ' + (proximo + i + 1) + (f.nome ? ', ' + f.nome : '') + (b.disabled ? ', já é capa' : ''));
+          const img = document.createElement('img');
+          img.loading = 'lazy';
+          img.decoding = 'async';
+          img.alt = '';
+          img.src = '/f/' + encodeURIComponent(f.id) + '/400' + (f.k ? '?k=' + encodeURIComponent(f.k) : '');
+          b.appendChild(img);
+          grade.appendChild(b);
+        });
+        proximo = r.proximo;
+        mais.hidden = proximo === null;
+        pinta();
+        if (r.total) aviso(r.total + (r.total === 1 ? ' foto' : ' fotos') + '. Toque para marcar, na ordem em que devem aparecer. Cabem mais ' + vagas + '.');
+        else aviso(r.caps.length && !cap ? 'Escolha um capítulo.' : 'Não há fotos aqui.');
+        return r;
+      }
+      grade.addEventListener('click', function(e) {
+        const b = e.target.closest('.ed-foto');
+        if (!b || b.disabled) return;
+        const i = marcadas.indexOf(b.dataset.id);
+        if (i >= 0) marcadas.splice(i, 1);
+        else if (marcadas.length >= vagas) { aviso('Só cabem mais ' + vagas + '. Desmarque uma para trocar.'); return; }
+        else marcadas.push(b.dataset.id);
+        pinta();
+      });
+      mais.addEventListener('click', carrega);
+      usar.addEventListener('click', function() {
+        photoList = photoList.filter(function(u) { return (u || '').trim(); }).concat(marcadas.map(endereco));
+        folha.fecha();
+        renderPhotoList();
+        toast(marcadas.length + (marcadas.length === 1 ? ' foto adicionada.' : ' fotos adicionadas.') + ' Falta salvar o projeto.', 'ok');
+      });
+      pinta();
+      corpo.appendChild(grade);
+      corpo.appendChild(mais);
+      const primeira = await carrega();
+      if (primeira && primeira.caps.length) {
+        const sel = document.createElement('select');
+        sel.setAttribute('aria-label', 'Capítulo');
+        [{ nome: 'Escolha o capítulo…', slug: '' }].concat(primeira.caps).forEach(function(c) {
+          const o = document.createElement('option');
+          o.value = c.slug;
+          o.textContent = c.nome;
+          sel.appendChild(o);
+        });
+        sel.addEventListener('change', function() {
+          cap = sel.value; proximo = 0; grade.textContent = ''; mais.hidden = true;
+          if (cap) { aviso('Lendo as fotos…'); carrega(); } else { pedido++; aviso('Escolha um capítulo.'); }
+        });
+        corpo.insertBefore(sel, grade);
+      }
+    }
+
+    // ---- Pastas e links do projeto (v6.4.0) ----
+    // A árvore vem de /api/pastas (lida no Drive na hora). Tudo é montado com
+    // createElement/textContent: o nome das pastas vem do Drive.
+    async function abrePastas(id, abridor) {
+      const ev = events.find(function(x) { return x.id === id; });
+      if (!ev) return;
+      const folha = abreFolha('', 'Pastas e links: ' + (ev.title || ev.slug), 'Lendo as pastas no Drive…', abridor);
+      const q = folha.q;
       function el(tag, cls, texto) {
         const n = document.createElement(tag);
         if (cls) n.className = cls;

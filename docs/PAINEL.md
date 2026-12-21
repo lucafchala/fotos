@@ -517,7 +517,12 @@ para o topo (a folha guardava a rolagem anterior).
 O `pinned` **não** está no formulário: é o item "Destacar" do menu.
 
 **Fotos de capa.** Até 6 (`photoList`); a primeira é a "capa da galeria", com
-pré-visualização maior. "Colar vários links" abre uma caixa de texto, um link
+pré-visualização maior. "Escolher do Drive" (#217) abre as fotos do projeto
+numa grade (com capítulos, primeiro se escolhe um): tocar marca, na ordem em que
+vão entrar; tocar de novo desmarca; "Usar" acrescenta no fim da lista, e falta
+salvar. Não aparecem vídeos nem fotos ocultas, e o que já é capa não se escolhe
+de novo. Usa a pasta **salva**: num projeto novo, ou com o link do Drive
+trocado, salve antes. "Colar vários links" abre uma caixa de texto, um link
 por linha, e respeita o limite (o toast diz quantos entraram). Links do Drive
 (`/file/d/…`, `/open?id=…`, `/uc?…id=…`) viram `lh3.googleusercontent.com/d/<id>`
 ao sair do campo (`convertDriveUrl`) e de novo ao salvar. O contrato de
@@ -1423,6 +1428,9 @@ acrescenta uma — não é contrato):
 | evento novo com só a URL: fechar pergunta antes de descartar | digita só o slug e fecha: aparece o "Descartar alterações?" (o slug entra no `snapshotForm`), e "Cancelar" mantém a folha |
 | bloco recolhido mostra o resumo | `atualizaResumos` ("Em edição") |
 | colar e remover fotos atualiza o resumo do bloco | cola dois links pelo "Colar vários links": o resumo de "Fotos e Drive" diz "2 capas"; remove uma: "1 capa" (remove a outra no fim — nada é salvo) |
+| "Escolher do Drive" mostra as 8 fotos, sem o vídeo, e cabe na tela | abre a janela com um Drive simulado (`driveFalso`) e mede miniaturas, alvos e bordas |
+| marcar, desmarcar e usar põe as fotos nos campos, na ordem | confere os endereços gravados nos campos: os mesmos de um link colado |
+| o que já é capa não se escolhe de novo, e Esc fecha só a janela | reabre a janela: as duas capas vêm desabilitadas, e o foco volta ao botão |
 | editar e marcar entregue; o card passa a dizer "Entregue" | `PUT /api/events/<id>` e o redesenho |
 | o aviso de editar diz quando o site mostra a mudança | a mesma regex, no toast da edição (§6.2) |
 | "Novas fotos": religar reinicia o contador; salvar sem mexer, não | liga o aviso e salva (grava a hora); edita de novo, liga-desliga-liga sem salvar no meio e salva (a hora muda); salva sem mexer (a hora fica). Lido do KV do `worker-local` (§6.2) |

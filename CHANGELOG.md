@@ -32,6 +32,9 @@ divergirem, e se o README ficar para trás.
 - **Fotos e vídeos que o Drive guardou sem tipo aparecem na galeria (#267).**
   Alguns aparelhos enviam HEIC, RAW e `.mov` como arquivo genérico, e eles
   ficavam de fora. Entram quando o Drive tem uma miniatura deles.
+- **Escolher as capas direto da pasta (#217).** No painel, "Escolher do Drive"
+  abre as fotos do projeto (ou de um capítulo) numa grade: é tocar nas que vão
+  ser capa, na ordem. Colar links continua funcionando.
 - **Painel:** as métricas por capítulo mostram o nome do evento como está na
   pasta ("Colação de grau"), e não mais o do endereço ("Colacao de grau").
 
