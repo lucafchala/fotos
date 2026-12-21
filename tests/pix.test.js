@@ -69,6 +69,22 @@ function leQR(h) {
   return r ? r.data : null;
 }
 
+// 21/12/2026: o QR do Entre Nós era recusado pelos bancos com a chave de
+// telefone. A página tem de mostrar o código que o app do Inter gerou.
+describe('o código pronto do banco', () => {
+  const INTER = '00020101021126580014br.gov.bcb.pix0136eb754dfc-2463-468c-8187-1a1c6f4489375204000053039865802BR5912LUCA F CHALA6009SAO PAULO62070503***6304E68D';
+
+  it('telefone antigo e chave aleatória do dono: QR e copia e cola são os do Inter', () => {
+    expect(crc16(INTER.slice(0, -4))).toBe(INTER.slice(-4));
+    for (const pixChave of ['+5511989211178', 'eb754dfc-2463-468c-8187-1a1c6f448937']) {
+      const h = pagina({ pixChave, pixNome: 'Luca Ferriani Chala', pixCidade: 'São Paulo - SP' });
+      expect(h).toContain(`readonly>${INTER}</textarea>`);
+      expect(leQR(h)).toBe(INTER);
+      expect(h).not.toContain('+5511989211178');
+    }
+  });
+});
+
 describe('"Apoie o projeto" na página do álbum', () => {
   it('o QR da página é lido de volta como o mesmo código do "copia e cola"', () => {
     const h = pagina();

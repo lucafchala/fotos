@@ -21,6 +21,13 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.9.1] — 21/12/2026
+
+- **O Pix do Entre Nós volta a funcionar.** O QR code e o "copia e cola" usavam
+  a chave de telefone, que os bancos recusavam ("Este QR Code é inválido").
+  Agora são o código gerado pelo app do Inter, com a chave aleatória. Vale
+  mesmo com o telefone ainda salvo no painel (`CODIGO_DO_BANCO`, em `src/pix.js`).
+
 ## [6.9.0] — ainda não publicada
 
 - **O destaque da home preenche o espaço (#384).** No computador, a foto do
