@@ -97,6 +97,20 @@ describe('a listagem com vídeos', () => {
     };
   });
 
+  it('arquivo de tipo genérico: entra pela extensão, só com a miniatura do Drive (#267)', async () => {
+    const generico = (id, name, extra = {}) => ({ id, name, mimeType: 'application/octet-stream', size: '1000', hasThumbnail: true, ...extra });
+    arvore = {
+      [RAIZ]: [
+        generico('GENERICO_HEIC_1', 'IMG_0400.HEIC'), generico('GENERICO_ARW_01', 'DSC1.arw'), generico('GENERICO_MOV_01', 'clipe.MOV'),
+        generico('GENERICO_SEM_MI', 'IMG_0500.HEIC', { hasThumbnail: false }), generico('GENERICO_ZIP_01', 'fotos.zip'), generico('GENERICO_SEM_EX', 'arquivo'),
+      ],
+    };
+    const l = await listaPasta(env, raiz);
+    expect(todas(l).map(f => f[0]).sort()).toEqual(['GENERICO_ARW_01', 'GENERICO_HEIC_1', 'GENERICO_MOV_01']);
+    expect(ehVideo(achaF(l, 'GENERICO_MOV_01'))).toBe(true);
+    expect(l.outros).toBe(3);
+  });
+
   it('vídeo vira item com a duração em segundos; vídeo sem metadado vira item com duração 0', async () => {
     const l = await listaPasta(env, raiz);
     const v = achaF(l, 'VIDEO_C_00001');

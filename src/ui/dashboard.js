@@ -1483,7 +1483,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-galeria-capitulos" style="margin-top:.5rem">Desligado, a galeria é uma página só, com uma seção por subpasta. Ligado, <code>/galeria/&lt;projeto&gt;</code> vira um índice com um cartão por <strong>subpasta de primeiro nível</strong> (nome sem o número de ordem, anos do mais novo ao mais antigo) e cada uma abre numa página própria. Boa para pasta com muitos eventos, que no modo comum passa do limite e fica com a lista parcial. Os links antigos de download deixam de valer (os da página nova valem).</div>
+            <div class="field-hint" id="dica-galeria-capitulos" style="margin-top:.5rem">Desligado, a galeria é uma página só, com uma seção por subpasta. Ligado, <code>/galeria/&lt;projeto&gt;</code> vira um índice com um cartão por <strong>subpasta de primeiro nível</strong> (nome sem o número de ordem, anos do mais novo ao mais antigo) e cada uma abre numa página própria. Boa para pasta com muitos eventos, que no modo comum passa do limite e fica com a lista parcial. Os links antigos de download levam à foto dentro do capítulo dela.</div>
           </div>
           <div class="field">
             <div class="toggle-row">
@@ -4407,7 +4407,8 @@ const PAINEL_SCRIPT = `
       escolheAbaMetricas(abas[i], true);
     });
 
-    function nomeDoCapitulo(slug) {
+    function nomeDoCapitulo(slug, nomes) {
+      if (nomes && Object.hasOwn(nomes, slug)) return nomes[slug];
       const t = String(slug).replace(/-/g, ' ');
       return t.charAt(0).toUpperCase() + t.slice(1);
     }
@@ -4491,7 +4492,7 @@ const PAINEL_SCRIPT = `
           lista.innerHTML = g.capitulos.map(function (c) {
             const v = g.temAnterior ? variacao(c.total, c.ant) : null;
             const delta = v ? ' · ' + (v.dir > 0 ? 'alta de ' : v.dir < 0 ? 'queda de ' : 'igual ') + (v.dir ? v.valor + '%' : '') : '';
-            return '<li class="cap-item"><span class="cap-nome">' + esc(nomeDoCapitulo(c.slug)) + '</span><span class="cap-num">' + fmtN(c.total) + (c.total === 1 ? ' abertura' : ' aberturas') + delta + '</span>'
+            return '<li class="cap-item"><span class="cap-nome">' + esc(nomeDoCapitulo(c.slug, serieDiaria.nomesCapitulos && serieDiaria.nomesCapitulos[metricsProjeto])) + '</span><span class="cap-num">' + fmtN(c.total) + (c.total === 1 ? ' abertura' : ' aberturas') + delta + '</span>'
               + '<span class="barra-trilho"><i style="width:' + Math.max(1, c.total / max * 100).toFixed(1) + '%;background:' + COR_GALERIA + '"></i></span></li>';
           }).join('');
         }

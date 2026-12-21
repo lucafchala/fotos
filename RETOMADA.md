@@ -904,8 +904,9 @@ Photo: a galeria aceita todo arquivo que o Drive vê como imagem (JPEG,
 HEIC/HEIF, PNG...) e a miniatura vem do `lh3` do Google. **Não verificado
 contra o Google**: se o `lh3` não servir miniatura para HEIC/RAW ou vídeo, a
 grade mostra o quadrado vazio; a rota de download entrega os bytes originais de
-qualquer forma. Arquivo com tipo `application/octet-stream` (alguns HEIC/RAW
-enviados por apps) não entra na lista. **Desde a 4.4.0** o vídeo toca no
+qualquer forma. Arquivo com tipo `application/octet-stream` (alguns HEIC, RAW e
+vídeos enviados por apps) só entra se a extensão for de foto ou vídeo **e** o
+Drive tiver feito uma miniatura dele (`hasThumbnail`; #267). **Desde a 4.4.0** o vídeo toca no
 próprio visualizador, num `<video>` servido por
 `/galeria/<slug>[/<capítulo>]/video/<id>`, com `Range`. A rota tem as mesmas
 checagens do download e um limite por IP próprio (`GALERIA_VIDEO_BUCKET`), e

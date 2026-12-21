@@ -21,6 +21,20 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.10.0] — ainda não publicada
+
+- **Links antigos de download voltam a funcionar (#266).** Quando um álbum
+  passava a ter capítulos, o link de uma foto compartilhado antes disso dava
+  "não encontrado". Agora ele leva à foto dentro do capítulo dela.
+- **A contagem de fotos de cada evento não inclui as ocultas (#266)**, nem o
+  "N novas" do índice. Um evento já lido acerta o número na próxima vez que
+  alguém o abrir.
+- **Fotos e vídeos que o Drive guardou sem tipo aparecem na galeria (#267).**
+  Alguns aparelhos enviam HEIC, RAW e `.mov` como arquivo genérico, e eles
+  ficavam de fora. Entram quando o Drive tem uma miniatura deles.
+- **Painel:** as métricas por capítulo mostram o nome do evento como está na
+  pasta ("Colação de grau"), e não mais o do endereço ("Colacao de grau").
+
 ## [6.9.0] — ainda não publicada
 
 - **O destaque da home preenche o espaço (#384).** No computador, a foto do

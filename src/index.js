@@ -42,7 +42,7 @@ import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, url
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
 const GALERIA_PASSE_SECS = 12 * 60 * 60;
 import { ehPrevia, fetchDaPrevia } from './previa.js';
-import { apagaSnapshotsDoProjeto, galeriasVaziasNoSnapshot, fotoNoSnapshot } from './snapshot.js';
+import { apagaSnapshotsDoProjeto, galeriasVaziasNoSnapshot, fotoNoSnapshot, pastasComArquivo } from './snapshot.js';
 import { opcoesDaLista, listaApagadas, apagaApagadasDoProjeto, retomaSumidas } from './sumiram.js';
 import { listaPedidos, lePedido, gravaPedido, regravaPedido, migraLegado, podaResolvidos } from './pedidos.js';
 import {
@@ -2625,7 +2625,17 @@ export async function handleMetricsDiario(request, env, url) {
     }
   }
   const gateTotal = Object.fromEntries(GATE_METODOS.map(m => [m, totais[`gate:${m}`] || 0]));
-  return jsonOk({ hoje, dias, primeiroDia, projetos, capitulos, gate, gateTotal });
+  // O nome da subpasta, com acento e maiúscula (#266): o painel só tinha o
+  // slug. Da lista de capítulos já guardada; se falhar, o painel usa o slug.
+  /** @type {Record<string, Record<string, string>>} */
+  const nomesCapitulos = {};
+  await Promise.all(events.filter(e => e.galeriaCapitulos && capitulos[e.slug]).slice(0, 8).map(async e => {
+    try {
+      const a = await alvoDaGaleria(env, e, '');
+      if (a.kind === 'ok' && a.caps) nomesCapitulos[e.slug] = Object.fromEntries(a.caps.caps.map(c => [c.slug, c.nome]));
+    } catch (err) { console.error('metricas: nomes dos capítulos indisponíveis', err); }
+  }));
+  return jsonOk({ hoje, dias, primeiroDia, projetos, capitulos, nomesCapitulos, gate, gateTotal });
 }
 
 // ---------------------------------------------------------------------------
@@ -7173,9 +7183,10 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
     }
   }
   const capitulo = alvo.kind === 'ok' ? alvo.capitulo : null;
-  // O resumo do índice (quantas fotos, as capas) acompanha o que a página leu.
+  // O resumo do índice (quantas fotos, as capas) acompanha o que a página leu,
+  // SEM as ocultas (#266): a contagem e o "N novas" contavam foto que ninguém vê.
   if (capitulo && listagem && alvo.kind === 'ok') {
-    const tarefa = registraResumo(alvo.raiz.id, capitulo.id, listagem, env).catch(() => {});
+    const tarefa = registraResumo(alvo.raiz.id, capitulo.id, semOcultas(listagem, normalizaOcultas(event.fotosOcultas)), env).catch(() => {});
     if (ctx) ctx.waitUntil(tarefa); else await tarefa;
   }
   // Pasta do Instagram: quais fotos têm versão "para redes". Falha dela NUNCA
@@ -7486,6 +7497,40 @@ export async function handleGaleriaBaixar(request, env, slug, fileId, url, ctx, 
 }
 
 /**
+ * O link de download de antes dos capítulos (`/galeria/<projeto>/baixar/<id>`),
+ * que dava 404 depois que o dono ligava os capítulos (#266). A lista durável
+ * (D1) diz em que pasta a foto está e a resposta só REDIRECIONA para a rota do
+ * capítulo, que refaz todas as checagens (portão, ocultas, limite). Foto fora
+ * da lista, oculta ou sem D1: 404, como antes.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {Evento} event
+ * @param {string} fileId
+ * @param {URL} url
+ * @param {ExecutionContext} [ctx]
+ */
+async function linkAntigoDeDownload(request, env, event, fileId, url, ctx) {
+  const dono = await verifySession(env, request);
+  if (!dono) {
+    if (normalizaOcultas(event.fotosOcultas).includes(fileId)) return notFound();
+    const limite = await takeToken(env, request.headers.get('CF-Connecting-IP') || 'unknown', 'galeria-baixar', GALERIA_BAIXAR_BUCKET);
+    if (!limite.ok) return tooManyRequests(limite.retryAfter);
+  }
+  const pastas = await pastasComArquivo(env, event.slug, fileId);
+  if (!pastas.length) return notFound();
+  const alvo = await alvoDaGaleria(env, event, '', false, ctx);
+  const cap = alvo.kind === 'ok' && alvo.caps ? alvo.caps.caps.find(c => pastas.includes(c.id)) : undefined;
+  if (!cap) return notFound();
+  const destino = new URL(`${baseDaGaleria(event.slug, url.hostname)}/${cap.slug}/baixar/${fileId}`, url.origin);
+  for (const k of ['v', 'p']) {
+    const v = url.searchParams.get(k);
+    if (v) destino.searchParams.set(k, v);
+  }
+  // 302 e sem guardar: a foto pode mudar de capítulo, ou o dono desligá-los.
+  return new Response(null, { status: 302, headers: { Location: destino.pathname + destino.search, 'Cache-Control': 'no-store' } });
+}
+
+/**
  * @param {Request} request
  * @param {Env} env
  * @param {string} slug
@@ -7502,8 +7547,10 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   // Projeto com capítulos: o download SÓ vale com o capítulo na rota (a foto é
   // procurada na pasta dele, nunca numa pasta que o navegador mandou). Sem
   // capítulos, a rota com capítulo não existe. As ocultas/remoção/favoritas
-  // seguem por id de foto no projeto.
-  if (!!event.galeriaCapitulos !== !!capSlug) return notFound();
+  // seguem por id de foto no projeto. O link antigo, de antes dos capítulos,
+  // é levado ao capítulo onde a foto está (#266).
+  if (event.galeriaCapitulos && !capSlug) return linkAntigoDeDownload(request, env, event, fileId, url, ctx);
+  if (!event.galeriaCapitulos && capSlug) return notFound();
   const variante = url.searchParams.get('v') === 'redes' ? 'redes' : 'max';
   // "Para redes" sem pasta do Instagram no projeto (ou com a MESMA pasta da
   // galeria): não existe. Antes de qualquer chamada ao Google.
