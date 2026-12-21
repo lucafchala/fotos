@@ -296,22 +296,37 @@ async function abre(o = {}) {
   const ocultasNoServidor = new Set(o.ocultas || []);
   page.on('pageerror', e => estado.erros.push(String(e)));
   vigiaCsp(page, estado.csp);
+  // O cache do navegador, que o Playwright desliga ao interceptar a rede. Até o
+  // Chromium 159 a cópia em memória escondia isso; no 161 a mesma foto era pedida
+  // de novo (a pré-carga e depois a <img>), o que com o cache ligado não acontece
+  // (medido no 161 com o Worker de verdade: 0 repetição em 12 cargas). Sem esta
+  // cópia, as verificações de "1 pedido só" mediriam o Playwright, não a página.
+  // Vale por página carregada, só para o mesmo endereço e só para o que deu certo.
+  /** @type {Map<string, ReturnType<typeof imagem>>} */
+  const cacheDeFotos = new Map();
   await page.route('**/*', async route => {
     const r = route.request();
     const u = new URL(r.url());
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) cacheDeFotos.clear();
     // As fotos pelo próprio site (v3.8.3): /f/<id>/<largura>[j][c]. O "j" pede
     // JPEG; o "c" (v6.1.7), a capa do vídeo (aqui, a mesma imagem de mentira).
     const fotoSite = u.host === 'fotos.test' ? u.pathname.match(/^\/f\/([A-Za-z0-9_-]+)\/(\d+)(j?)(c?)$/) : null;
     if (u.host === 'lh3.googleusercontent.com' || fotoSite) {
       const m = fotoSite ? [fotoSite[0], fotoSite[1], fotoSite[2], fotoSite[3] ? '' : '-rw'] : u.pathname.match(/^\/d\/([A-Za-z0-9_-]+)=w(\d+)(-rw)?$/);
       if (!m) return route.fulfill({ status: 404, body: '' });
+      const guardada = cacheDeFotos.get(r.url());
+      if (guardada) { const img = await guardada; return route.fulfill({ contentType: img.tipo, body: img.corpo }); }
       estado.lh3.push({ id: m[1], w: Number(m[2]), webp: !!m[3], site: !!fotoSite, k: u.searchParams.get('k') || '', capa: !!(fotoSite && fotoSite[4]) });
       // `falhaFotos: N`: os N primeiros pedidos de foto falham (a rajada do lançamento).
       if (o.falhaFotos && estado.lh3.length <= o.falhaFotos) return route.fulfill({ status: 502, body: '' });
       // `atrasoFoto(n)`: espera (ms) antes de responder o n-ésimo pedido de foto (rede ruim).
       const atraso = o.atrasoFoto ? o.atrasoFoto(estado.lh3.length) : 0;
-      if (atraso) await new Promise(r => setTimeout(r, atraso));
-      const img = await imagem(m[1], Number(m[2]), !!m[3]);
+      const resposta = (async () => {
+        if (atraso) await new Promise(r => setTimeout(r, atraso));
+        return imagem(m[1], Number(m[2]), !!m[3]);
+      })();
+      cacheDeFotos.set(r.url(), resposta);
+      const img = await resposta;
       return route.fulfill({ contentType: img.tipo, body: img.corpo });
     }
     if (u.host === 'challenges.cloudflare.com') {
