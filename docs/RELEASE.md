@@ -22,6 +22,7 @@ O workflow `deploy.yml` roda lint, tipos e testes, aplica as migrações D1, sob
 
 - [ ] Abrir `https://fotos.lucafchala.com/api/healthz`: `ok: true` e `versaoSite` igual à versão nova.
 - [ ] Conferir no painel, em Ajustes, que a versão aparece.
+- [ ] Ver o workflow **Olha a produção** verde (roda sozinho depois do Deploy; #135).
 - [ ] Ver o Uptime Kuma verde. O Worker bate nele a cada 5 minutos.
 
 ## Rollback
@@ -37,7 +38,7 @@ O que o rollback **não** desfaz:
 
 ## Backup do registro de consentimento (D1)
 
-O backup do painel (*Ajustes > Baixar backup JSON*, v3) já leva o registro de consentimento, mas com teto: até **1500 aceites** (os mais recentes), porque o JSON tem de caber nos 10 ms de CPU do plano gratuito. O toast avisa quando veio só parte ("parcial") ou nada ("ausente", D1 fora).
+O backup do painel (*Ajustes > Baixar backup JSON*, v3) já leva o registro de consentimento, mas com teto: até **1500 aceites** (os mais recentes), medida que veio dos 10 ms de CPU do plano gratuito. O toast avisa quando veio só parte ("parcial") ou nada ("ausente", D1 fora).
 
 A cópia **completa e fiel** do banco, de qualquer tamanho e com o esquema, é o export do D1:
 
@@ -57,7 +58,7 @@ Para devolver um export a um banco vazio: `npx wrangler d1 execute fotos-consent
 
 ## Cron
 
-`wrangler.toml` tem `crons = ["*/5 * * * *"]`. A cada execução só o batimento do Kuma roda. O carimbo `cron:last` e as podas (pedidos de remoção resolvidos, consentimento vencido) rodam só às 03:00 UTC, para não gastar escritas do KV (288 por dia comeriam quase 30% da cota grátis).
+`wrangler.toml` tem `crons = ["*/5 * * * *"]`. A cada execução só o batimento do Kuma roda. O carimbo `cron:last` e as podas (pedidos de remoção resolvidos, consentimento vencido) rodam só às 03:00 UTC, para não gastar escritas do KV (288 por dia; no pago, viram fatura).
 
 ## Cloudflare Access (segundo fator do painel)
 
@@ -83,6 +84,6 @@ Ocultar a foto no painel (ou atender o pedido de remoção) tira a foto do HTML 
 
 ## Decisões que valem aqui
 
-- Sem Workers Paid: só quando um limite *medido* apertar (`docs/PLANO-PAGO.md`).
+- O site está no Workers Paid desde 07/11/2026 (`docs/PLANO-PAGO.md`).
 - Sem segredos `PREVIA_*` por enquanto: a prévia fica sem e-mail real e sem Drive API.
 - O repositório do status não recebe diff por enquanto.

@@ -74,7 +74,7 @@ o link), não edita imagem e não tem mais de um usuário.
 | **Ação com rótulo; o resto no menu "⋯"**, com a exclusão separada | Eram seis botões de ícone do mesmo tamanho, sem rótulo (só `title`), e o de excluir ficava ao lado do de duplicar |
 | **Formulário em blocos recolhíveis**, o essencial primeiro | ~20 campos numa coluna só: chegar em "Acesso" ou "Prazo e status" era rolar por tudo |
 | **Ação destrutiva ou global pede digitar** | Um toque errado no celular não pode apagar um evento nem trocar a senha |
-| **O servidor não mudou**: mesmos endpoints, mesmos ids, nenhuma escrita a mais no KV | É redesenho de interface, não de dados — e a cota de escrita é de 1000/dia (`TODO.md`, "Plano gratuito") |
+| **O servidor não mudou**: mesmos endpoints, mesmos ids, nenhuma escrita a mais no KV | É redesenho de interface, não de dados — e a cota de escrita é de 1000/dia (`TODO.md`, "Cota e custo") |
 | **Nada de handler inline** | A CSP estrita depende disso (`RETOMADA.md` §5.1): tudo por listener delegado (`data-onclick`, `data-action`) |
 
 ---
@@ -1295,7 +1295,7 @@ Desde o #198 há também a operação `list` do KV: abrir o painel (`loadRequest
 roda na carga, para o selo de pedidos), recarregar a lista depois de resolver um
 pedido, a planilha de pedidos, o backup, o restore de um backup com pedidos e o
 cron diário listam o prefixo `removal_request:` (`src/pedidos.js`). O plano
-gratuito permite 1000 `list` por dia na conta (`TODO.md`, "Plano gratuito") —
+gratuito permite 1000 `list` por dia na conta (`TODO.md`, "Cota e custo") —
 folga de sobra para um dono só, porque o painel não relê sozinho. Nunca ponha um
 `list` em caminho público.
 
@@ -1785,5 +1785,5 @@ pedido de remoção e trocar a senha.
 - [`docs/REFERENCIA.md`](./REFERENCIA.md) — o resumo do painel, rotas, autenticação, galeria própria.
 - [`RETOMADA.md`](../RETOMADA.md) §5.14 — o card e o bundle; §5.1 — a CSP e o handler inline.
 - [`docs/VERIFICACAO.md`](./VERIFICACAO.md) — o harness local (§2), o navegador de verdade (§3) e `verifica:painel`.
-- [`TODO.md`](../TODO.md) — "Plano gratuito" (a cota), "Uma regra escrita duas vezes", "O que roda em produção é o bundle".
+- [`TODO.md`](../TODO.md) — "Cota e custo" (a cota), "Uma regra escrita duas vezes", "O que roda em produção é o bundle".
 - [`src/ui/dashboard.js`](../src/ui/dashboard.js), [`tests/painel.test.js`](../tests/painel.test.js), [`scripts/verifica-painel.mjs`](../scripts/verifica-painel.mjs), [`scripts/worker-local.mjs`](../scripts/worker-local.mjs), [`scripts/node-com-workers.mjs`](../scripts/node-com-workers.mjs).

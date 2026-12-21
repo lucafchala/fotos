@@ -417,6 +417,9 @@ npm run build:min
   antes, na prévia do PR.
 - **Prévia por PR.** Cada PR ganha um site com dados próprios, faixa "PRÉVIA" e
   `noindex`.
+- **Olha a produção.** Depois de cada deploy verde, um workflow abre o site no
+  Chromium, no celular e no computador, e reprova por erro de script, CSP ou
+  imagem quebrada (#135). Não reverte nada.
 - **Migrações D1.** O `deploy.yml` aplica as migrações antes de o código novo
   servir; se o esquema estiver quebrado, o deploy para.
 - **Publicação e reversão.** O workflow sobe uma versão sem tráfego, promove a
@@ -441,6 +444,9 @@ npm run build:min
 | [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.10. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
+| [docs/PLANO-PAGO.md](./docs/PLANO-PAGO.md) | O Workers Paid: o que mudou, o que não desfazer. |
+| [docs/revisao-2026-11-16.md](./docs/revisao-2026-11-16.md) | A revisão geral de novembro de 2026: achados, medições e o que ficou. |
+| [docs/acoes-manuais.md](./docs/acoes-manuais.md) | O que só uma pessoa faz num painel, com o prompt pronto. |
 | [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint, como verificar. |
 | [docs/VERIFICACAO.md](./docs/VERIFICACAO.md) | Como rodar e dirigir o site de verdade, no navegador, em vez de confiar só nos testes. |
 | [docs/RELEASE.md](./docs/RELEASE.md) | Checklist de publicação, rollback e passos manuais na Cloudflare. |

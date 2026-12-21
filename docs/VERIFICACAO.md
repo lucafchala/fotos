@@ -131,7 +131,8 @@ Sai com 1 se algo falhar. O que segue aqui é para a verificação específica d
 sua mudança, que nenhum roteiro genérico cobre.
 
 **Na CI:** os roteiros que não precisam do `wrangler dev` — `verifica:painel`,
-`verifica:galeria`, `verifica:evento` e `verifica:previa` — rodam em todo push
+`verifica:galeria`, `verifica:celular`, `verifica:evento`, `verifica:previa` e
+`verifica:envio` — rodam em todo push
 e PR, no job *Roteiros no navegador (Chromium)* do `checks.yml` (#232). O
 `verifica:navegador` não: ele precisa de um Worker de pé com projetos
 semeados.

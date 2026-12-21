@@ -45,6 +45,12 @@ divergirem, e se o README ficar para trás.
   computador, e avisa se houver erro de script, algo barrado pela CSP, imagem
   quebrada ou página que rola para o lado. Os prints ficam 7 dias no artefato,
   com as fotos borradas.
+- **Chromium 161 nos roteiros de navegador** (`playwright-core` 1.66.1). A
+  suspeita de foto pedida duas vezes, anotada na 6.9.0, era do roteiro: a rede
+  simulada desligava o cache do navegador. Com o cache ligado, o Chromium 161
+  pede cada foto uma vez só.
+- **Documentação revista de ponta a ponta.** A árvore de arquivos da referência
+  volta a estar completa, e um teste reprova quando ela ficar para trás.
 
 ## [6.9.1] — 21/12/2026
 
