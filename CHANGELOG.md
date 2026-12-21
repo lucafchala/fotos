@@ -21,7 +21,7 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
-## [6.10.0] — ainda não publicada
+## [6.10.0] — 21/12/2026
 
 - **Links antigos de download voltam a funcionar (#266).** Quando um álbum
   passava a ter capítulos, o link de uma foto compartilhado antes disso dava
@@ -46,7 +46,14 @@ divergirem, e se o README ficar para trás.
   quebrada ou página que rola para o lado. Os prints ficam 7 dias no artefato,
   com as fotos borradas.
 
-## [6.9.0] — ainda não publicada
+## [6.9.1] — 21/12/2026
+
+- **O Pix do Entre Nós volta a funcionar.** O QR code e o "copia e cola" usavam
+  a chave de telefone, que os bancos recusavam ("Este QR Code é inválido").
+  Agora são o código gerado pelo app do Inter, com a chave aleatória. Vale
+  mesmo com o telefone ainda salvo no painel (`CODIGO_DO_BANCO`, em `src/pix.js`).
+
+## [6.9.0] — 21/12/2026
 
 - **O destaque da home preenche o espaço (#384).** No computador, a foto do
   projeto em destaque ficava com faixas vazias dos lados e o painel ao lado só

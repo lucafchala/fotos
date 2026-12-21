@@ -55,6 +55,21 @@ export function crc16(s) {
 /** Um campo EMV: ID + tamanho (2 dígitos) + valor. @param {string} id @param {string} valor */
 const campo = (id, valor) => `${id}${String(valor.length).padStart(2, '0')}${valor}`;
 
+// O código que o app do Inter gerou para a chave aleatória do dono, sem mexer.
+const CODIGO_INTER = '00020101021126580014br.gov.bcb.pix0136eb754dfc-2463-468c-8187-1a1c6f4489375204000053039865802BR5912LUCA F CHALA6009SAO PAULO62070503***6304E68D';
+
+// Chaves cujo código sai pronto do banco, em vez de montado aqui (21/12/2026).
+// O Entre Nós foi ao ar com o telefone do dono, que os bancos de quem doava
+// recusavam ("Este QR Code é inválido"), embora o BR Code estivesse bem
+// formado. A chave mora no painel (KV); enquanto o telefone estiver salvo lá,
+// a página mostra o código que funciona. A chave aleatória entra junto para o
+// código não mudar quando o painel for corrigido.
+/** @type {Map<string, string>} */
+const CODIGO_DO_BANCO = new Map([
+  ['+5511989211178', CODIGO_INTER],
+  ['eb754dfc-2463-468c-8187-1a1c6f448937', CODIGO_INTER],
+]);
+
 /**
  * O "Pix copia e cola" estático, sem valor. '' se a chave não for aceita ou
  * faltar nome/cidade.
@@ -65,6 +80,8 @@ export function brCodePix({ chave, nome, cidade }) {
   const n = textoPix(nome, 25);
   const c = textoPix(cidade, 15);
   if (!k || !n || !c) return '';
+  const pronto = CODIGO_DO_BANCO.get(k);
+  if (pronto) return pronto;
   const conta = campo('00', 'br.gov.bcb.pix') + campo('01', k);
   const corpo = campo('00', '01') + campo('26', conta) + campo('52', '0000') + campo('53', '986')
     + campo('58', 'BR') + campo('59', n) + campo('60', c) + campo('62', campo('05', '***')) + '6304';
