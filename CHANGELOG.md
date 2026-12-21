@@ -36,7 +36,9 @@ divergirem, e se o README ficar para trás.
 - Vitest 5 (#180): o `@cloudflare/vitest-pool-workers` parou de receber
   atualização e virou `@cloudflare/vitest-plugin`, que aceita o 5. O Dependabot
   deixa de segurar o major. Junto: wrangler 4.176, TypeScript 7.1, esbuild
-  0.28.2, playwright-core 1.66.1 e o aviso do `semver` fechado.
+  0.28.2 e o aviso do `semver` fechado. O `playwright-core` fica preso no 1.66.0:
+  o 1.66.1 traz o Chromium 161, em que a primeira foto da galeria no celular é
+  pedida duas vezes (a investigar antes de subir).
 
 ## [6.8.0] — ainda não publicada
 
