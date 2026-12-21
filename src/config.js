@@ -178,7 +178,7 @@ export const ROBO_UA_RE = new RegExp('\\b(?:' + [
   // relê o índice e todos os capítulos do álbum a cada 5 min, e cada leitura
   // virava uma "abertura da galeria" (~10 mil por dia no Entre Nós). O vigia do
   // status.lucafchala.com também se identifica (lucafchala-status).
-  // E a conferência visual depois do deploy (scripts/olha-producao.mjs).
+  // E a conferência visual depois de cada deploy (scripts/olha-producao.mjs).
   'fotos-rosto-indexador', 'fotos-video-leve', 'fotos-olha-producao', 'lucafchala-status',
 ].join('|') + ')\\b', 'i');
 

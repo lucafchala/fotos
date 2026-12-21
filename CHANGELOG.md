@@ -40,11 +40,11 @@ divergirem, e se o README ficar para trás.
 
 **Por dentro**
 
-- **Conferência visual da produção (#135).** `npm run olha:producao` abre a
-  home, o suporte e um projeto num navegador, no celular e no computador, e
-  avisa se houver erro de script, algo barrado pela CSP, imagem quebrada ou
-  página que rola para o lado. Os prints saem com as fotos borradas. Rodar
-  sozinho depois de cada deploy depende do ok do dono (muda um workflow).
+- **Conferência visual depois de cada deploy (#135).** O workflow "Olha a
+  produção" abre a home, o suporte e um projeto num navegador, no celular e no
+  computador, e avisa se houver erro de script, algo barrado pela CSP, imagem
+  quebrada ou página que rola para o lado. Os prints ficam 7 dias no artefato,
+  com as fotos borradas.
 
 ## [6.9.1] — 21/12/2026
 

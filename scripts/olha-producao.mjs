@@ -1,4 +1,4 @@
-// Olha a produção com um navegador de verdade, depois do deploy (#135).
+// Olha a produção com um navegador de verdade depois de cada deploy (#135).
 //
 //   node scripts/olha-producao.mjs                      # produção
 //   OLHA_BASE=https://… node scripts/olha-producao.mjs  # outro endereço
