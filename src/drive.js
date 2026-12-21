@@ -36,7 +36,8 @@ const FOLDER_MIME = 'application/vnd.google-apps.folder';
 // `description` (v4.0.0): o crédito assinado por quem enviou pelo site ("Crédito:
 // Nome", src/envio.js). O Drive só manda o campo em arquivo que tem descrição:
 // a lista de um álbum comum não cresce um byte.
-const CAMPOS = 'nextPageToken,files(id,name,mimeType,size,description,resourceKey,imageMediaMetadata(width,height,rotation,time),videoMediaMetadata(width,height,durationMillis),createdTime,modifiedTime,shortcutDetails(targetId,targetMimeType,targetResourceKey))';
+// `hasThumbnail` (#267): só para o arquivo de tipo genérico (tipoReal).
+const CAMPOS = 'nextPageToken,files(id,name,mimeType,size,hasThumbnail,description,resourceKey,imageMediaMetadata(width,height,rotation,time),videoMediaMetadata(width,height,durationMillis),createdTime,modifiedTime,shortcutDetails(targetId,targetMimeType,targetResourceKey))';
 // Atalho do Drive (v3.6): ver percorre.
 const SHORTCUT_MIME = 'application/vnd.google-apps.shortcut';
 // ID de arquivo/pasta do Drive. Validado antes de entrar na query `q` da API:
@@ -959,8 +960,9 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
         }
         // Item 1f: tudo o que o Drive vê como imagem (JPEG, HEIC/HEIF, PNG,
         // WEBP, GIF e RAW) e todo vídeo entram na galeria.
-        const ehImg = mime.startsWith('image/');
-        const ehVid = !ehImg && mime.startsWith('video/');
+        const tipo = tipoReal(f, mime);
+        const ehImg = tipo.startsWith('image/');
+        const ehVid = !ehImg && tipo.startsWith('video/');
         if (ehImg || ehVid) {
           const autor = autorDoArquivo(f, atual);
           const item = ehVid ? videoCompacto(f, autor) : fotoCompacta(f, autor, atual.ajuste || 0);
@@ -1202,6 +1204,23 @@ function videoCompacto(f, autor) {
   const criada = criadaEmMin(f.createdTime);
   if (criada) video[8] = criada;
   return video;
+}
+
+const EXT_IMAGEM = new Set(['heic', 'heif', 'dng', 'arw', 'cr2', 'cr3', 'nef', 'raf', 'orf', 'rw2']);
+const EXT_VIDEO = new Set(['mov', 'mp4', 'm4v']);
+/**
+ * O tipo do arquivo para a galeria. Alguns HEIC, RAW e vídeos chegam ao Drive
+ * como `application/octet-stream` (depende do aparelho que enviou) e ficavam
+ * de fora (#267). A extensão decide, mas SÓ quando o próprio Drive fez uma
+ * miniatura: sem ela o item seria um quadro quebrado na grade.
+ * @param {any} f arquivo como a API devolve
+ * @param {string} mime
+ */
+function tipoReal(f, mime) {
+  if (mime !== 'application/octet-stream' || f.hasThumbnail !== true) return mime;
+  const ext = (/\.([A-Za-z0-9]{1,5})$/.exec(String(f.name || '')) || [])[1];
+  const e = ext ? ext.toLowerCase() : '';
+  return EXT_IMAGEM.has(e) ? 'image/' : EXT_VIDEO.has(e) ? 'video/' : mime;
 }
 
 /**
@@ -2026,7 +2045,7 @@ export function capVazio(r, agora = Date.now()) {
  * quente) não gasta subrequisição nenhuma.
  * @param {string} raizId
  * @param {string} capId
- * @param {ListagemDrive} listagem a listagem CRUA do capítulo (com as ocultas)
+ * @param {ListagemDrive} listagem a listagem do capítulo SEM as ocultas (#266)
  * @param {{ FOTOS?: any }} [env] com o KV, guarda também lá quando muda (v3.7.3)
  */
 export async function registraResumo(raizId, capId, listagem, env = undefined) {

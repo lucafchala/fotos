@@ -126,6 +126,19 @@ function contadoresSinteticos() {
 }
 const CONTADORES = contadoresSinteticos();
 
+// A pasta do Drive do projeto criado no roteiro, para "Escolher do Drive"
+// (#217): oito fotos e um vídeo, que não pode aparecer como opção de capa.
+/** @param {URL} url */
+function driveFalso(url) {
+  if (url.host === 'lh3.googleusercontent.com') return new Response(PIXEL, { headers: { 'Content-Type': 'image/png' } });
+  if (url.host !== 'www.googleapis.com' || url.pathname !== '/drive/v3/files') return null;
+  const files = (url.searchParams.get('q') || '').includes("mimeType = 'application/vnd.google-apps.folder'") ? [] : [
+    ...Array.from({ length: 8 }, (_, i) => ({ id: `FOTO_DO_DRIVE_${i + 1}`, name: `${i + 1}.jpg`, mimeType: 'image/jpeg', size: '1000', imageMediaMetadata: { width: 3000, height: 2000 } })),
+    { id: 'VIDEO_DO_DRIVE_1', name: '9.mp4', mimeType: 'video/mp4', size: '9000', videoMediaMetadata: { width: 1920, height: 1080, durationMillis: '5000' } },
+  ];
+  return Response.json({ files });
+}
+
 // O pixel que vale por toda capa do lh3 (vermelho — por isso as miniaturas das capturas são quadrados vermelhos).
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
@@ -139,7 +152,7 @@ await provaOVigia(browser, registra);
  * @param {{ width: number, height: number }} viewport @param {number} dpr @param {boolean} toque
  */
 async function abre(viewport, dpr, toque, semente = SEMENTE) {
-  const w = await sobeWorker({ kv: semente, contadores: CONTADORES });
+  const w = await sobeWorker({ kv: semente, contadores: CONTADORES, env: { GOOGLE_DRIVE_API_KEY: 'AIzaChaveDoRoteiro' }, externo: driveFalso });
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: dpr, hasTouch: toque, isMobile: toque });
   const page = await ctx.newPage();
   const estado = { erros: /** @type {string[]} */ ([]), csp: /** @type {string[]} */ ([]) };
@@ -528,6 +541,41 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       const comUma = await resumoFotos();
       await aciona(page.locator('#photo-list [data-action="removePhoto"]').first(), toque);
       registra(/2 capas$/.test(comDuas) && /1 capa$/.test(comUma), `${rotulo}: colar e remover fotos atualiza o resumo do bloco`, { comDuas, comUma });
+      // "Escolher do Drive" (#217): marca duas, uma delas desmarcada e trocada,
+      // e o campo recebe o mesmo endereço que um link colado receberia.
+      await aciona(page.locator('#btn-drive-photos'), toque);
+      await page.waitForSelector('.ed-foto', { timeout: 8000 });
+      await espera(page, 400);
+      const janela = await page.evaluate(() => {
+        const fs = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('.ed-foto')]);
+        const folha = /** @type {HTMLElement} */ (document.querySelector('.ed-sheet')).getBoundingClientRect();
+        return {
+          n: fs.length, vazias: fs.filter(f => !(/** @type {HTMLImageElement} */ (f.querySelector('img')).naturalWidth)).length,
+          menor: Math.min(...fs.map(f => Math.round(Math.min(f.getBoundingClientRect().width, f.getBoundingClientRect().height)))),
+          cabe: folha.left >= 0 && folha.right <= window.innerWidth && folha.top >= 0 && folha.bottom <= window.innerHeight,
+          usar: /** @type {HTMLButtonElement} */ (document.querySelector('.ed-sheet .confirm-ok')).disabled,
+        };
+      });
+      registra(janela.n === 8 && janela.vazias === 0 && janela.menor >= 44 && janela.cabe && janela.usar,
+        `${rotulo}: "Escolher do Drive" mostra as 8 fotos (sem o vídeo), todas carregadas, e cabe na tela`, janela);
+      await print(page, `${id}-escolher-do-drive`);
+      await aciona(page.locator('.ed-foto').nth(2), toque);
+      await aciona(page.locator('.ed-foto').nth(0), toque);
+      await aciona(page.locator('.ed-foto').nth(2), toque);
+      await aciona(page.locator('.ed-foto').nth(4), toque);
+      const marcadas = await page.$$eval('.ed-foto[aria-pressed="true"]', es => es.map(e => /** @type {HTMLElement} */ (e).dataset.n + ':' + /** @type {HTMLElement} */ (e).dataset.id));
+      await aciona(page.locator('.ed-sheet .confirm-ok'), toque);
+      const doDrive = await page.$$eval('#photo-list [data-photo-input]', es => es.map(e => /** @type {HTMLInputElement} */ (e).value));
+      registra(marcadas.join() === '1:FOTO_DO_DRIVE_1,2:FOTO_DO_DRIVE_5' && doDrive.join() === [lh('FOTO_DO_DRIVE_1'), lh('FOTO_DO_DRIVE_5')].join() && /2 capas$/.test(await resumoFotos()),
+        `${rotulo}: marcar, desmarcar e usar põe as fotos escolhidas nos campos, na ordem`, { marcadas, doDrive });
+      await aciona(page.locator('#btn-drive-photos'), toque);
+      await page.waitForSelector('.ed-foto:disabled', { timeout: 8000 });
+      const jaCapa = await page.locator('.ed-foto:disabled').count();
+      await page.keyboard.press('Escape');
+      const focoVoltou = await page.evaluate(() => !document.querySelector('.ed-sheet') && document.activeElement?.id === 'btn-drive-photos' && !document.getElementById('overlay')?.inert);
+      registra(jaCapa === 2 && focoVoltou, `${rotulo}: o que já é capa não se escolhe de novo, e Esc fecha só a janela, com o foco de volta`, { jaCapa, focoVoltou });
+      await aciona(page.locator('#photo-list [data-action="removePhoto"]').first(), toque);
+      await aciona(page.locator('#photo-list [data-action="removePhoto"]').first(), toque);
       await someAviso(page); // o "2 foto(s) adicionada(s)." do colar não pode ser lido como o do salvar
       await aciona(page.locator('#ftab-basico'), toque);
       await espera(page, 400);

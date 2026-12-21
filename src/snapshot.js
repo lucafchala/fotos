@@ -308,3 +308,25 @@ export async function fotoNoSnapshot(env, slug, id) {
     return null;
   }
 }
+
+/**
+ * As pastas do projeto cuja listagem durável tem este arquivo (a foto, ou o
+ * vídeo de um Live Photo). Serve ao link antigo de download, sem capítulo
+ * (#266): diz em que capítulo a foto está sem ir ao Drive, que custaria uma
+ * leitura por capítulo. Sem D1, sem linha ou com falha: lista vazia.
+ * @param {EnvSnapshot} env
+ * @param {string} slug
+ * @param {string} id
+ * @returns {Promise<string[]>}
+ */
+export async function pastasComArquivo(env, slug, id) {
+  if (!env.CONSENT_DB || !slug || !id) return [];
+  try {
+    const r = await env.CONSENT_DB.prepare("SELECT chave FROM galeria_snapshot WHERE slug = ? AND chave NOT LIKE 'c:%' AND instr(dados, ?) > 0 LIMIT 10")
+      .bind(slug, `"${id}"`).all();
+    return (r && Array.isArray(r.results) ? r.results : []).map(l => String(l.chave));
+  } catch (e) {
+    console.error('galeria: procura do arquivo na lista durável falhou', e);
+    return [];
+  }
+}

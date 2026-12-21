@@ -181,6 +181,14 @@ describe('o índice', () => {
     expect(Object.values(resumo).map(r => r.n)).toEqual([3]);
   });
 
+  it('a contagem do resumo não inclui as fotos ocultas (#266)', async () => {
+    await saveEvents(env, [{ ...EVENTO, fotosOcultas: ['FOTO_A1_000001'] }]);
+    await get('/galeria/formatura/abertura');
+    const r = (await lerResumo(RAIZ, env))[CAP_A];
+    expect(r.n).toBe(1);
+    expect(r.capas).toEqual(['FOTO_A2_000001']);
+  });
+
   it('capa oculta é pulada', async () => {
     vi.stubGlobal('caches', fakeCaches());
     await get('/galeria/formatura/2024-festa');
@@ -307,6 +315,33 @@ describe('segurança: a foto é procurada só na pasta do capítulo da rota', ()
     expect((await get('/galeria/formatura/abertura/baixar/FORA_DA_PASTA_1')).status).toBe(404);
   });
 
+  // #266: com a lista durável (D1), o link de antes dos capítulos é levado ao
+  // capítulo da foto. Sem ela, o teste acima: 404.
+  it('link antigo (sem capítulo): leva ao capítulo da foto, sem ler nenhuma pasta de fotos no Drive', async () => {
+    env.CONSENT_DB = d1Contado().db;
+    await get('/galeria/formatura/abertura'); // grava a listagem do capítulo no D1
+    chamadas.length = 0;
+    const r = await get('/galeria/formatura/baixar/FOTO_A1_000001?v=redes&pasta=x');
+    expect(r.status).toBe(302);
+    expect(r.headers.get('Location')).toBe('/galeria/formatura/abertura/baixar/FOTO_A1_000001?v=redes');
+    expect(r.headers.get('Cache-Control')).toBe('no-store');
+    expect(chamadas.map(u => u.searchParams.get('q')).filter(q => !q.includes(RAIZ))).toEqual([]);
+    expect((await get(r.headers.get('Location'))).status).toBe(200);
+    // Foto que não está em nenhuma lista durável: 404.
+    expect((await get('/galeria/formatura/baixar/FORA_DA_PASTA_1')).status).toBe(404);
+    // Oculta: 404 para o visitante, sem dizer em que capítulo está.
+    await saveEvents(env, [{ ...EVENTO, fotosOcultas: ['FOTO_A1_000001'] }]);
+    expect((await get('/galeria/formatura/baixar/FOTO_A1_000001')).status).toBe(404);
+    expect((await get('/galeria/formatura/baixar/FOTO_A1_000001', { dono: true })).status).toBe(302);
+  });
+
+  it('link antigo num álbum de família, sem o passe: 404, sem dizer onde a foto está', async () => {
+    env.CONSENT_DB = d1Contado().db;
+    await get('/galeria/formatura/abertura');
+    await saveEvents(env, [{ ...EVENTO, accessType: 'family' }]);
+    expect((await get('/galeria/formatura/baixar/FOTO_A1_000001')).status).toBe(404);
+  });
+
   it('o ID de pasta vindo do cliente nunca é lido: query com folder/pasta é ignorada', async () => {
     const r = await get(`/galeria/formatura/abertura/baixar/FOTO_E1_000001?v=max&pasta=${CAP_E}&folder=${CAP_E}&cap=2024-festa`);
     expect(r.status).toBe(404);
@@ -419,6 +454,7 @@ describe('contadores por capítulo', () => {
       { 'User-Agent': 'fotos-rosto-indexador/1.0 (bot; +https://exemplo.test)' },
       { 'User-Agent': 'fotos-video-leve/1.0 (bot; +https://exemplo.test)' },
       { 'User-Agent': 'lucafchala-status/1.0' },
+      { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) Chrome/160.0.0.0 Safari/537.36 fotos-olha-producao/1.0' },
     ]) {
       const r = await worker.fetch(new Request(SITE + '/galeria/formatura/2024-festa', { headers: { 'CF-Connecting-IP': '203.0.113.9', ...headers } }), env, ctx);
       await fundo();
@@ -468,6 +504,13 @@ describe('contadores por capítulo', () => {
     await get('/galeria/formatura/2024-festa', { cookie: 'gv_formatura=1; gv_formatura_2024-festa=1' });
     const v = await contadores(['galeria_views:formatura', 'galeria_views:formatura:2024-festa', 'galeria_views:formatura:abertura']);
     expect(v).toEqual({ 'galeria_views:formatura': 1, 'galeria_views:formatura:2024-festa': 1, 'galeria_views:formatura:abertura': 0 });
+  });
+
+  it('as métricas do painel dão o nome da subpasta, não só o slug (#266)', async () => {
+    await get('/galeria/formatura/colacao-de-grau');
+    const r = await (await get('/api/metrics/diario?dias=7', { dono: true })).json();
+    expect(Object.keys(r.capitulos.formatura)).toEqual(['colacao-de-grau']);
+    expect(r.nomesCapitulos.formatura['colacao-de-grau']).toBe('Colação de grau');
   });
 
   it('dono, robô e prefetch não contam', async () => {

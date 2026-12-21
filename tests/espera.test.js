@@ -64,7 +64,9 @@ describe('a página de quem aprova', () => {
 describe('o painel', () => {
   it('as janelas de pastas e de QR mostram o indicador enquanto carregam', () => {
     const html = dashboardHTML([], [], 'NONCE');
-    expect(html).toContain('<span class="spinner spinner-claro" aria-hidden="true"></span>Lendo as pastas no Drive…');
+    expect(html).toContain('<p id="pa-aviso" role="status" aria-live="polite"><span class="spinner spinner-claro" aria-hidden="true"></span><span></span></p>');
+    expect(html).toContain("'Lendo as pastas no Drive…', abridor)");
+    expect(html).toContain("'Lendo as fotos…', abridor)");
     expect(html).toContain('<span class="spinner spinner-claro" aria-hidden="true"></span>Gerando o QR code…');
   });
 });
