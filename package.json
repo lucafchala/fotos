@@ -29,7 +29,7 @@
     "verifica:evento": "node scripts/verifica-evento.mjs",
     "verifica:galeria": "node scripts/verifica-galeria.mjs",
     "verifica:celular": "node scripts/verifica-celular.mjs",
-    "verifica:painel": "node --import ./scripts/node-com-workers.mjs scripts/diag-chromium.mjs; SO_CENARIO='muito ruim: 2G' node scripts/diag-2g.mjs; COM_CACHE=1 SO_CENARIO='muito ruim: 2G' node scripts/diag-2g.mjs; COM_CACHE=1 SO_CENARIO=0@ node scripts/diag-2g.mjs; exit 1",
+    "verifica:painel": "node --import ./scripts/node-com-workers.mjs scripts/diag-chromium.mjs; exit 1",
     "verifica:previa": "node --import ./scripts/node-com-workers.mjs scripts/verifica-previa.mjs",
     "verifica:envio": "node --import ./scripts/node-com-workers.mjs scripts/verifica-envio.mjs",
     "olha:producao": "node scripts/olha-producao.mjs",

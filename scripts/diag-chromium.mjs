@@ -22,22 +22,30 @@ const w = await sobeWorker({
     return null;
   },
 });
-let pedidos = [];
+let pedidos = [], atraso = 0;
 const original = worker.fetch;
-worker.fetch = async (req, ...r) => { const u = new URL(req.url); if (u.pathname.startsWith('/f/')) pedidos.push({ p: u.pathname, d: req.headers.get('sec-fetch-dest'), a: req.headers.get('accept'), t: Math.round(performance.now()) }); return original.call(worker, req, ...r); };
-for (const [nome, vp, dpr] of [['iPhone', { width: 390, height: 844 }, 3], ['Android', { width: 360, height: 780 }, 2], ['Pixel', { width: 412, height: 915 }, 2.625]]) {
-  for (const modo of ['servidor de verdade', 'route sem cache-control', 'route com immutable']) {
-    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: dpr, isMobile: true, hasTouch: true });
-    const page = await ctx.newPage();
-    pedidos = [];
-    if (modo !== 'servidor de verdade') await page.route('**/f/**', r => { pedidos.push({ p: new URL(r.request().url()).pathname, d: r.request().headers()['sec-fetch-dest'], a: r.request().headers()['accept'], t: Math.round(performance.now()) }); return r.fulfill({ contentType: 'image/webp', body: IMG, headers: modo.includes('immutable') ? { 'cache-control': 'public, max-age=31536000, immutable' } : {} }); });
-    await page.goto(w.url + '/galeria/diag', { waitUntil: 'load' });
-    await page.waitForTimeout(1500);
-    const da1 = pedidos.filter(x => x.p.includes('FOTO_DIAG_000000/'));
-    const conta = {}; for (const x of pedidos) conta[x.p] = (conta[x.p] || 0) + 1;
-    const rt = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.name.includes('FOTO_DIAG_000000')).map(e => [e.initiatorType, e.transferSize, Math.round(e.startTime), new URL(e.name).pathname]));
-    console.log(JSON.stringify({ nome, modo, primeira: da1.length, repetidas: Object.values(conta).filter(n => n > 1).length, total: pedidos.length, da1, rt }));
-    await ctx.close();
+worker.fetch = async (req, ...r) => { const u = new URL(req.url); if (u.pathname.startsWith('/f/')) pedidos.push({ p: u.pathname, d: req.headers.get('sec-fetch-dest'), a: req.headers.get('accept'), t: Math.round(performance.now()) }); if (atraso && u.pathname.startsWith('/f/')) await new Promise(k => setTimeout(k, atraso)); return original.call(worker, req, ...r); };
+for (const modo of ['servidor, cache ligado', 'route.continue em tudo (cache desligado)']) {
+  for (const rede of ['normal', '2g']) {
+    const linhas = [];
+    for (let v = 0; v < 6; v++) {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+      const page = await ctx.newPage();
+      if (rede === '2g') await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { effectiveType: '2g', saveData: false, addEventListener() {}, removeEventListener() {} } }));
+      if (modo.startsWith('route')) await page.route('**/*', r => r.continue());
+      atraso = rede === '2g' ? 150 : 0;
+      pedidos = [];
+      await page.goto(w.url + '/galeria/diag', { waitUntil: 'load' });
+      await page.waitForTimeout(rede === '2g' ? 3500 : 1200);
+      const antes = pedidos.length;
+      await page.locator('.g-grade .g-t').nth(1).tap();
+      const abriu = await page.waitForSelector('.pswp--open', { timeout: 5000 }).then(() => 1, () => 0);
+      await page.waitForTimeout(1500);
+      const conta = {}; for (const x of pedidos) conta[x.p.slice(-9)] = (conta[x.p.slice(-9)] || 0) + 1;
+      linhas.push({ total: pedidos.length, antes, abriu, repetidas: Object.entries(conta).filter(e => e[1] > 1).map(e => e.join('x')) });
+      await ctx.close();
+    }
+    console.log('CACHE', JSON.stringify({ modo, rede, cargasComRepeticao: linhas.filter(l => l.repetidas.length).length + '/6', linhas }));
   }
 }
 await browser.close();
