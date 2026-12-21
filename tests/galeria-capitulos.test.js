@@ -454,6 +454,7 @@ describe('contadores por capítulo', () => {
       { 'User-Agent': 'fotos-rosto-indexador/1.0 (bot; +https://exemplo.test)' },
       { 'User-Agent': 'fotos-video-leve/1.0 (bot; +https://exemplo.test)' },
       { 'User-Agent': 'lucafchala-status/1.0' },
+      { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) Chrome/160.0.0.0 Safari/537.36 fotos-olha-producao/1.0' },
     ]) {
       const r = await worker.fetch(new Request(SITE + '/galeria/formatura/2024-festa', { headers: { 'CF-Connecting-IP': '203.0.113.9', ...headers } }), env, ctx);
       await fundo();

@@ -32,6 +32,7 @@
     "verifica:painel": "node --import ./scripts/node-com-workers.mjs scripts/verifica-painel.mjs",
     "verifica:previa": "node --import ./scripts/node-com-workers.mjs scripts/verifica-previa.mjs",
     "verifica:envio": "node --import ./scripts/node-com-workers.mjs scripts/verifica-envio.mjs",
+    "olha:producao": "node scripts/olha-producao.mjs",
     "verifica:novidades": "node --import ./scripts/node-com-workers.mjs scripts/verifica-novidades.mjs"
   },
   "devDependencies": {

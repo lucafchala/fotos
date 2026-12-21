@@ -1,0 +1,55 @@
+name: Olha a produção
+
+# Conferência visual depois de cada deploy (#135): abre a home, o suporte e um
+# projeto num Chromium de verdade, no celular e no computador, e reprova por
+# erro de script, CSP, imagem quebrada ou página que rola para o lado
+# (scripts/olha-producao.mjs). Os prints ficam 7 dias no artefato, com as fotos
+# BORRADAS: o repositório é público.
+#
+# Separado do deploy de propósito: roda DEPOIS dele e não reverte nada. Quem
+# reverte sozinho é o smoke (scripts/smoke.sh), que é rápido e não depende de
+# navegador; uma falha daqui é para uma pessoa olhar.
+on:
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: olha-producao
+  cancel-in-progress: true
+
+jobs:
+  olha:
+    name: Home, suporte e um projeto
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Sempre o código da main, nunca o de quem disparou.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Chromium do Playwright
+        run: npx playwright-core install --with-deps chromium
+      - name: Olha as páginas
+        env:
+          OLHA_PRINTS: ${{ runner.temp }}/prints
+        run: npm run olha:producao
+      - name: Guarda os prints
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prints-da-producao
+          path: ${{ runner.temp }}/prints
+          retention-days: 7
+          if-no-files-found: ignore

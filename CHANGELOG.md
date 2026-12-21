@@ -35,6 +35,14 @@ divergirem, e se o README ficar para trás.
 - **Painel:** as métricas por capítulo mostram o nome do evento como está na
   pasta ("Colação de grau"), e não mais o do endereço ("Colacao de grau").
 
+**Por dentro**
+
+- **Conferência visual depois de cada deploy (#135).** O workflow "Olha a
+  produção" abre a home, o suporte e um projeto num navegador, no celular e no
+  computador, e avisa se houver erro de script, algo barrado pela CSP, imagem
+  quebrada ou página que rola para o lado. Os prints ficam 7 dias no artefato,
+  com as fotos borradas.
+
 ## [6.9.0] — ainda não publicada
 
 - **O destaque da home preenche o espaço (#384).** No computador, a foto do
