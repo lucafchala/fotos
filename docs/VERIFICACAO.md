@@ -143,7 +143,7 @@ import { chromium } from 'playwright-core';
 import { readdirSync } from 'fs';
 const d = readdirSync('/opt/pw-browsers').find(x => x.startsWith('chromium-'));
 const browser = await chromium.launch({
-  executablePath: `/opt/pw-browsers/${d}/chrome-linux/chrome`,
+  executablePath: `/opt/pw-browsers/${d}/chrome-linux64/chrome`,
   args: ['--no-sandbox'],
 });
 ```

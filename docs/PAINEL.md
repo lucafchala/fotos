@@ -1379,7 +1379,7 @@ Não precisa do `wrangler dev`. Sai com 1 se alguma checagem falhar, e roda em u
   vencido é de janeiro/2026 e o outro, de 2099. As capas do `lh3`
   são interceptadas e viram um pixel (vermelho — por isso as miniaturas das
   capturas são quadrados vermelhos).
-- Chromium: `CHROMIUM_PATH`, ou o `chromium-<n>/chrome-linux/chrome` mais novo em
+- Chromium: `CHROMIUM_PATH`, ou o `chromium-<n>/chrome-linux64/chrome` mais novo em
   `PLAYWRIGHT_BROWSERS_PATH` (padrão `/opt/pw-browsers`, onde ele vem
   pré-instalado nas sessões). Sem esse diretório — é o caso da CI —,
   `chromiumLocal()` devolve `undefined` e o playwright-core usa o Chromium que o

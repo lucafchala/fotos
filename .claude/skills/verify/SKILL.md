@@ -38,7 +38,7 @@ dele apontando para o do repo, senão `playwright-core` não resolve.
 
 ## Dirigir no Chromium
 
-`playwright-core` com o Chromium de `/opt/pw-browsers/chromium-*/chrome-linux/chrome`
+`playwright-core` com o Chromium de `/opt/pw-browsers/chromium-*/chrome-linux64/chrome`
 (veja `chromiumLocal()` em `scripts/verifica-evento.mjs`). Padrões úteis:
 
 - **Bloqueador de anúncio** (caminho noscript do portão): `page.route` com
