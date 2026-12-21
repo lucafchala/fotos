@@ -672,11 +672,11 @@ OLHA_PRINTS=/tmp/prints npm run olha:producao  # e guarda os prints
 
 Abre a home, `/suporte` e um projeto público (o primeiro de `/api/recentes`) no
 celular e no computador e reprova por erro de script, mensagem de CSP, imagem
-quebrada na primeira tela ou página que rola para o lado. O workflow **Olha a
-produção** faz isso sozinho depois de cada Deploy verde e guarda os prints por 7
-dias (#135). Ele **não reverte** nada: quem reverte é o smoke. As fotos saem
-borradas nos prints, porque o repositório é público, e a visita não entra na
-contagem (`fotos-olha-producao` em `ROBO_UA_RE`).
+quebrada na primeira tela ou página que rola para o lado. Hoje
+roda à mão, depois do Deploy verde; o workflow que faria isso sozinho está pronto
+na #135 e espera o ok do dono. O roteiro **não reverte** nada: quem reverte é o
+smoke. As fotos saem borradas nos prints, porque o repositório é público, e a
+visita não entra na contagem (`fotos-olha-producao` em `ROBO_UA_RE`).
 
 ---
 
