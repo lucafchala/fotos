@@ -552,7 +552,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         return {
           n: fs.length, vazias: fs.filter(f => !(/** @type {HTMLImageElement} */ (f.querySelector('img')).naturalWidth)).length,
           menor: Math.min(...fs.map(f => Math.round(Math.min(f.getBoundingClientRect().width, f.getBoundingClientRect().height)))),
-          cabe: folha.left >= 0 && folha.right <= innerWidth && folha.top >= 0 && folha.bottom <= innerHeight,
+          cabe: folha.left >= 0 && folha.right <= window.innerWidth && folha.top >= 0 && folha.bottom <= window.innerHeight,
           usar: /** @type {HTMLButtonElement} */ (document.querySelector('.ed-sheet .confirm-ok')).disabled,
         };
       });

@@ -72,7 +72,7 @@ divergirem, e se o README ficar para trás.
   o 1.66.1 traz o Chromium 161, em que a primeira foto da galeria no celular é
   pedida duas vezes (a investigar antes de subir).
 
-## [6.8.0] — ainda não publicada
+## [6.8.0] — 17/12/2026
 
 Pensada para o celular, que é onde o painel e a galeria mais abrem.
 
@@ -150,7 +150,7 @@ Pensada para o celular, que é onde o painel e a galeria mais abrem.
   controle sem regex nas bordas. Privacidade, ROPA e retenção atualizados
   (código por e-mail, selfie de 3 quadros, R2 por 30 dias).
 
-## [6.7.0] — ainda não publicada
+## [6.7.0] — 14/12/2026
 
 - **Foto em tela cheia mais viva.** Três ajustes de acabamento no visor (o das
   fotos achadas pelo rosto e pela busca): a foto nova entra com um fade e um
@@ -168,7 +168,7 @@ Pensada para o celular, que é onde o painel e a galeria mais abrem.
   metade a conta não muda; a descrição das fotos (texto, coisas, moderação) não
   entra na conta, que é só o rosto.
 
-## [6.6.1] — ainda não publicada
+## [6.6.1] — 13/12/2026
 
 - **Quem é liberado na hora já vê as próprias fotos.** Pedido do dono ("se
   tiver a cara da pessoa, já mostre as fotos do buscar por rosto"). Na
@@ -178,7 +178,7 @@ Pensada para o celular, que é onde o painel e a galeria mais abrem.
   ("Ver minhas fotos"). Se a busca falhar, o acesso vale igual e a festa abre
   normal. Privacidade atualizada.
 
-## [6.6.0] — ainda não publicada
+## [6.6.0] — 13/12/2026
 
 - **Evento só para a turma: quem aparece nas fotos da festa entra na hora.**
   Pedido do dono ("aprove automático todo mundo que tem fotos no evento").
@@ -200,7 +200,7 @@ Pensada para o celular, que é onde o painel e a galeria mais abrem.
     diário de buscas sobe de 300 para 1000. Privacidade, RIPD e ROPA
     atualizados. Testes em `tests/acesso-rosto.test.js`.
 
-## [6.5.2] — ainda não publicada
+## [6.5.2] — 13/12/2026
 
 - **As esperas aparecem e parecem menores.** Pedido do dono: no pedido de
   acesso, quem tocava em "Enviar pedido" antes da verificação de segurança
@@ -220,14 +220,14 @@ Pensada para o celular, que é onde o painel e a galeria mais abrem.
   Testes em `tests/espera.test.js`; o roteiro da festa no navegador confere o
   envio automático com a verificação lenta.
 
-## [6.5.1] — ainda não publicada
+## [6.5.1] — 13/12/2026
 
 - **Painel: o bloco "Álbum Entre Nós" deixou de dizer que as buscas são só do
   álbum por capítulos.** Desde a 6.5.0 a busca pelo rosto e a busca nas fotos
   valem também na galeria de página única (a da festa); o texto antigo fazia
   parecer que desligar os capítulos desligava a busca.
 
-## [6.5.0] — ainda não publicada
+## [6.5.0] — 13/12/2026
 
 - **Busca pelo rosto e busca nas fotos na galeria de página única.** Até aqui
   só o índice da galeria por capítulos tinha as duas, e um projeto de um evento
@@ -274,7 +274,7 @@ Pensada para o celular, que é onde o painel e a galeria mais abrem.
   é chamada para foto nova. `tests/rosto-indexador.test.js` prende que a volta
   não fica mais curta que o período da lista.
 
-## [6.4.0] — ainda não publicada
+## [6.4.0] — 13/12/2026
 
 - **Aba "Atalhos" no painel: todas as funções do site e do álbum num lugar
   só.** Pedido do dono. Um bloco por álbum com domínio próprio (o Entre Nós),
@@ -301,7 +301,7 @@ Pensada para o celular, que é onde o painel e a galeria mais abrem.
   40 (100 no plano pago), só quando o dono abre a janela. Guia:
   [docs/PAINEL.md](./docs/PAINEL.md), §4.3.
 
-## [6.3.0] — ainda não publicada
+## [6.3.0] — 12/12/2026
 
 **O dono precisa:** fazer o `wrangler d1 export` antes do merge (a migração
 `0007_acesso.sql` cria as tabelas novas, e o deploy a aplica); depois, criar o
@@ -355,7 +355,7 @@ o repositório.
 - O teste do fuso do lançamento (`tests/fuso-lancamento.test.js`) congela o
   relógio: vencia sozinho depois da data do lançamento.
 
-## [6.2.0] — ainda não publicada
+## [6.2.0] — 09/12/2026
 
 - **Links diretos para cada função do álbum.** Um link para mandar à turma
   que já abre a função certa: `entrenos2026.com/#enviar` abre "Mandar suas
@@ -371,7 +371,7 @@ o repositório.
   banda com a primeira, que é a que aparece. Antes, o navegador baixava as
   seis com a mesma pressa: perto de 2 MB antes de a primeira terminar.
 
-## [6.1.15] — ainda não publicada
+## [6.1.15] — 09/12/2026
 
 - **"Mandar suas fotos" com todos os eventos, em ordem alfabética.** A janela
   do botão "Mandar suas fotos" do álbum procurava as pastas de envio só nos
@@ -384,7 +384,7 @@ o repositório.
   gerais do evento" primeiro. Antes seguia a ordem da linha do tempo da
   página. Pedido do dono, 09/12.
 
-## [6.1.14] — ainda não publicada
+## [6.1.14] — 08/12/2026
 
 - **Fotos do álbum não saem mais com erro depois de um cancelamento.** Na
   noite do lançamento do Entre Nós (08/12, 22h27), o `/api/healthz` acusou
@@ -399,7 +399,7 @@ o repositório.
   lista em memória cai na consulta exata de antes, sem erro na foto. O defeito
   entrou na leitura em memória de 01/12.
 
-## [6.1.13] — ainda não publicada
+## [6.1.13] — 05/12/2026
 
 - **A hora do lançamento diz o fuso.** "Chega em 9 de dezembro, às 16h" é a
   hora de Brasília, mas quem abria de outro fuso lia "16h" como a hora local.
@@ -409,7 +409,7 @@ o repositório.
   Brasília nada muda. O relógio já contava até o instante certo em qualquer
   fuso. Pedido do dono, 05/12.
 
-## [6.1.12] — ainda não publicada
+## [6.1.12] — 05/12/2026
 
 - **Home no celular: o aviso de cookies não tapa mais o relógio.** Abaixo de
   560 px o aviso encosta na borda de baixo da tela, de ponta a ponta, com
@@ -417,7 +417,7 @@ o repositório.
   relógio do cartão do álbum em destaque fica inteiro na primeira tela. No
   tablet e no computador nada muda. Visto pelo Cowork na rodada N.
 
-## [6.1.11] — ainda não publicada
+## [6.1.11] — 03/12/2026
 
 - **/suporte: alvos de toque maiores no celular (#383).** A caixa "Li e
   concordo" passa de 16 para 24 px (o rótulo inteiro continua marcando), e os
@@ -428,7 +428,7 @@ o repositório.
   Cloudflare documenta como esperado; e o erro de CSP com `data:` não
   aparece na página (0 violações medidas): o CSP fica como está.
 
-## [6.1.10] — ainda não publicada
+## [6.1.10] — 03/12/2026
 
 - **O álbum da turma revelado antes do lançamento, com o relógio.** Com
   "Destaque máximo no site" e "Mostrar contagem" ligados, o entrenos2026 passa
@@ -441,7 +441,7 @@ o repositório.
   (/destaque.js) faz o mesmo. O popup da primeira visita espera o lançamento.
   Nada muda no álbum em si: a galeria continua fechada até 09/12 às 16h.
 
-## [6.1.9] — ainda não publicada
+## [6.1.9] — 03/12/2026
 
 - **O autoteste do site para de acusar o IndexNow por excesso de pedidos.**
   Quando o IndexNow (o aviso de páginas novas a Bing e cia.) responde HTTP 429,
@@ -454,7 +454,7 @@ Por dentro:
 - `avisaIndexNow` (src/indexnow.js) devolve também `adiadas`; a espera mora
   no KV em `indexnow:espera:<domínio>`, com validade, e só é gravada no 429.
 
-## [6.1.8] — ainda não publicada
+## [6.1.8] — 03/12/2026
 
 - **Ícone de dúvida no topo da galeria.** O botão que leva ao suporte, ao
   lado de "Compartilhar", mostrava um inseto (bug); agora é um ponto de
@@ -468,7 +468,7 @@ Por dentro:
   busca quando quiser, pelo link abaixo", porque ali o link de baixo é
   "Quero achar minhas fotos".
 
-## [6.1.7] — ainda não publicada
+## [6.1.7] — 02/12/2026
 
 - **Vídeo com capa de verdade.** A miniatura que o Drive dá a um vídeo é o
   primeiro quadro, e muito vídeo começa preto (no OsMun, os aftermovies e mais
@@ -493,7 +493,7 @@ Por dentro:
 - CHANGELOG 6.1.6: o texto do ícone de baixar do alto dizia "continua com as
   opções"; corrigido para o que o site faz.
 
-## [6.1.6] — ainda não publicada
+## [6.1.6] — 02/12/2026
 
 - **Vídeo não passa mais na frente das fotos.** No OsMun, os 17 vídeos
   editados ("01 OsMun 2026 - Aftermovie 4K...") abriam a galeria antes das
@@ -567,7 +567,7 @@ Por dentro:
   novo em `verifica:galeria` ("Visor no iPhone: Baixar e volta à grade",
   claro e escuro), que falhava antes nos dois pontos.
 
-## [6.1.5] — ainda não publicada
+## [6.1.5] — 02/12/2026
 
 - **A ordem das seções acerta quem não tem a hora da foto.** Uma subpasta cujas
   fotos perderam a hora da câmera (JPG exportado sem EXIF, como a Banda do
@@ -603,7 +603,7 @@ Por dentro:
   200 GB por decisão do dono (02/12/2026), para caber o visor em 1600/2048 px,
   os vídeos leves e as fotos novas da turma. Custo máximo: US$ 2,85/mês.
 
-## [6.1.4] — ainda não publicada
+## [6.1.4] — 02/12/2026
 
 Correção: **passar as fotos no visualizador é instantâneo.** Cada foto aberta
 em tela cheia pedia uma largura que ainda não estava no R2 (no computador com
@@ -622,7 +622,7 @@ Por dentro:
   adiamento dele sai de `scripts/audita-dependencias.mjs` antes de vencer
   (08/12).
 
-## [6.1.3] — ainda não publicada
+## [6.1.3] — 01/12/2026
 
 Correção: **o vídeo toca sem ficar carregando.** Os vídeos da câmera têm 50 a
 70 Mbps (4K): nem uma internet boa segurava, e cada pedaço passava antes por
@@ -646,7 +646,7 @@ Por dentro:
 - Os dados para buscadores (JSON-LD) da galeria não têm mais endereço do
   Drive: o vídeo aponta para a própria página (`?foto=<id>`).
 
-## [6.1.2] — ainda não publicada
+## [6.1.2] — 01/12/2026
 
 Correção: **as seções de um capítulo seguem a ordem dos dias.** Num capítulo
 com subpastas (como "Shows no recreio"), as seções vinham pela ordem do nome
@@ -678,7 +678,7 @@ Por dentro:
 - Saiu o código morto da troca Drive/galeria na janela do projeto (as ações
   `modoDrive`/`modoGaleria` e o estilo `.modo-troca`), sem botão desde a 6.1.0.
 
-## [6.1.1] — ainda não publicada
+## [6.1.1] — 01/12/2026
 
 Correção: **o índice do álbum mostra o ano de todo evento já aberto.** No
 ensaio de 30/11, depois de abrir os 25 capítulos, só 6 ganharam ano no índice;
@@ -701,7 +701,7 @@ antes.
 `tests/resumo-objeto.test.js`, `tests/foto-no-album.test.js` (rajada de 40
 miniaturas = uma ida ao D1), `tests/workers/counters.workers.test.js`.
 
-## [6.1.0] — ainda não publicada
+## [6.1.0] — 01/12/2026
 
 Menor: **a galeria vem primeiro, sem passar pelo Drive.**
 
@@ -724,7 +724,7 @@ Menor: **a galeria vem primeiro, sem passar pelo Drive.**
 `tests/galeria-direta.test.js`; `npm run verifica:galeria` (clique duplo no
 computador, toque duplo e pinça no iPhone).
 
-## [6.0.11] — ainda não publicada
+## [6.0.11] — 01/12/2026
 
 Correção: **a data de cada evento do álbum respeita o ano escrito no nome da
 pasta** ("Dia da Tribo 2025", "Carnaval terceiro 2025"). Antes a data vinha só
@@ -737,7 +737,7 @@ anos ("2024-2025") não decide.
 
 `tests/data-do-evento.test.js` ("o ano no nome da pasta").
 
-## [6.0.10] — ainda não publicada
+## [6.0.10] — 01/12/2026
 
 Correção: **as fotos aparecem na ordem em que foram feitas**, pela hora da
 captura, em toda galeria. Antes isso só valia quando a pasta misturava
