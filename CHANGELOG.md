@@ -21,6 +21,15 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.14.1] — 22/12/2026
+
+- **As capas da home vêm do próprio site.** Aparecem mais rápido e não dependem
+  mais do Google responder na hora (#137). Se o site falhar, cada capa volta ao
+  Google sozinha.
+- **O cartão do link no WhatsApp leva a imagem do site** na home e na página do
+  projeto. Antes o WhatsApp às vezes não conseguia a foto no Google, e o cartão
+  saía só com texto.
+
 ## [6.14.0] — 22/12/2026
 
 - **Contas: lançar várias doações e conferir com o extrato.** No painel, o

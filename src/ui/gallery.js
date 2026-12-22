@@ -1,6 +1,7 @@
 import { urlLh3, comCapasVisiveis } from '../drive.js';
+import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, PERSON_LD, formatDateCurta, formatDatePT, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
+import { escape, PERSON_LD, formatDateCurta, formatDatePT, sortEvents, eventYear, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 const SITE_TITLE = 'Fotos de Luca F. Chala · Eventos, formaturas e viagens';
@@ -59,8 +60,10 @@ export function capaDoCartao(registro) {
  * @param {string|null} analyticsToken
  * @param {string} [nonce]
  * @param {string} [agenda] selo de agenda (#211); vazio, nada aparece
+ * @param {Map<string, (id: string) => string>} [assinaturas] de `assinaturasDasCapas`:
+ *   o álbum que está aqui tem a capa servida pelo site (/f/, #137); os outros, pelo lh3
  */
-export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
+export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', assinaturas = new Map()) {
   // Second guard beyond getEvents(): a null/non-object entry here would throw
   // on e.visible and 500 the whole homepage instead of just skipping it.
   const safe = Array.isArray(events) ? events.filter(e => e && typeof e === 'object') : [];
@@ -82,20 +85,22 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   // acertar a negociação por `Accept` — e se ele devolvesse JPEG mesmo assim, a
   // página continuaria correta, porque o browser decodifica pelo conteúdo real.
   //
-  // `driveSrcset()` devolve vazio para URL que não é do lh3; aí sai uma <img>
+  // `capaDoSiteSrcset()` devolve vazio para URL que não é do lh3; aí sai uma <img>
   // simples com o `src` de sempre, que é o comportamento certo para um host
   // cujas larguras não controlamos.
   /**
+   * @param {import('../utils.js').Evento} e o álbum dono da capa
    * @param {string} base URL já normalizada por safeUrl()
    * @param {number[]} widths
    * @param {string} sizes
    * @param {number} fallbackWidth largura do `src`, usado só sem suporte a srcset
    * @param {string} attrs atributos extras da <img> (alt, class, loading…)
    */
-  const pictureHTML = (base, widths, sizes, fallbackWidth, attrs) => {
-    const src = escape(sizedDriveThumb(base, fallbackWidth));
-    const jpeg = driveSrcset(base, widths);
-    const webp = driveSrcset(base, widths, { webp: true });
+  const pictureHTML = (e, base, widths, sizes, fallbackWidth, attrs) => {
+    const assina = assinaturas.get(e.slug) || null;
+    const src = escape(capaDoSite(e, base, fallbackWidth, { assina }));
+    const jpeg = capaDoSiteSrcset(e, base, widths, { assina });
+    const webp = capaDoSiteSrcset(e, base, widths, { webp: true, assina });
     const responsive = jpeg ? ` srcset="${escape(jpeg)}" sizes="${escape(sizes)}"` : '';
     const source = webp
       ? `<source type="image/webp" srcset="${escape(webp)}" sizes="${escape(sizes)}">`
@@ -121,7 +126,6 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     const capa = capaDoCartao(e);
     const base = capa ? safeUrl(capa) : '';
     const width = featured ? 1600 : 600;
-    const thumb = base ? sizedDriveThumb(base, width) : '';
     // O primeiro card da página é o LCP: sai eager e com prioridade alta. Todos
     // os outros continuam `lazy` — adiantá-los só roubaria banda deste.
     const loadAttrs = priority ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
@@ -136,18 +140,18 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     ].filter(Boolean).join(' ');
     return `
       <a href="${escape(destinoDoCartao(e))}" class="${cls}"${(featured || isPinned) ? '' : ' data-card'} data-title="${title}" data-cat="${catLower}" data-year="${escape(year)}">
-        <div class="thumb${thumb && !e.comingSoon ? ' loading' : ''}"${thumb && !e.comingSoon ? ' aria-busy="true"' : ''}>
+        <div class="thumb${base && !e.comingSoon ? ' loading' : ''}"${base && !e.comingSoon ? ' aria-busy="true"' : ''}>
           ${e.comingSoon
-            ? thumb
-              ? `${pictureHTML(base, featured ? SOON_FEATURED_WIDTHS : SOON_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, featured ? 640 : 320, `alt="${escape(e.title)}" class="thumb-blur" ${loadAttrs}`)}<div class="thumb-soon-ov">${iconClock()}</div><span class="soon-badge">Em breve</span><span class="soon-hint">Clique para saber mais</span>`
+            ? base
+              ? `${pictureHTML(e, base, featured ? SOON_FEATURED_WIDTHS : SOON_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, featured ? 640 : 320, `alt="${escape(e.title)}" class="thumb-blur" ${loadAttrs}`)}<div class="thumb-soon-ov">${iconClock()}</div><span class="soon-badge">Em breve</span><span class="soon-hint">Clique para saber mais</span>`
               : `<div class="thumb-ph">${iconClock()}</div><span class="soon-badge">Em breve</span><span class="soon-hint">Clique para saber mais</span>`
-            : thumb
-              ? pictureHTML(base, featured ? FEATURED_WIDTHS : GRID_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, width, `alt="${escape(e.title)}" ${loadAttrs}`)
+            : base
+              ? pictureHTML(e, base, featured ? FEATURED_WIDTHS : GRID_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, width, `alt="${escape(e.title)}" ${loadAttrs}`)
                 // #384: no super destaque, a foto inteira (contain, nunca
                 // cortada) fica sobre ela mesma ampliada e desfocada, e as
                 // faixas dos lados viram continuação da foto. Mesma URL e
                 // mesmo srcset: o navegador baixa uma vez só.
-                + (featured ? pictureHTML(base, FEATURED_WIDTHS, FEATURED_SIZES, width, `alt="" aria-hidden="true" class="thumb-fundo" ${loadAttrs}`) : '')
+                + (featured ? pictureHTML(e, base, FEATURED_WIDTHS, FEATURED_SIZES, width, `alt="" aria-hidden="true" class="thumb-fundo" ${loadAttrs}`) : '')
               : `<div class="thumb-ph">${iconCamera()}</div>`}
           ${(e.driveUrlVideos || e.youtubeId) && !e.comingSoon ? `<span class="video-badge"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Vídeos</span>` : ''}
         </div>
@@ -221,7 +225,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   // Capa do cartão de link: a primeira foto de projeto já entregue — a de um
   // "em breve" é a versão borrada, que como miniatura de compartilhamento não
   // diz nada.
-  const ogImage = ogImageFor(capaDoCartao(visible.find(ev => capaDoCartao(ev) && !ev.comingSoon) || {}));
+  const doCartao = visible.find(ev => capaDoCartao(ev) && !ev.comingSoon);
+  const ogImage = capaDoCartaoDeLink(doCartao || {}, capaDoCartao(doCartao || {}), doCartao && assinaturas.get(doCartao.slug), SITE_URL);
 
   // O cartão da home mostra o tamanho e o alcance do acervo em vez de repetir
   // o título: quantos projetos, de que tipo e de que período.
@@ -474,7 +479,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
   </header>
   <main>
     <h1 class="sr-only">Galeria de fotos</h1>
-    ${cartaoDestaqueHTML(destaque)}
+    ${cartaoDestaqueHTML(destaque, destaque && assinaturas.get(destaque.slug))}
     ${controlsHTML}
     <div class="grid">${cards}</div>
     <p class="empty" id="no-results" style="display:none">Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar filtros”.</p>
@@ -485,7 +490,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '') {
     ${footerLegalLinksHTML()}
   </footer>
 
-  ${popupDestaqueHTML(destaque, nonce)}
+  ${popupDestaqueHTML(destaque, nonce, destaque && assinaturas.get(destaque.slug))}
   ${contagemDestaqueHTML(destaque, nonce)}
   <aside class="cookie-notice" id="cookie-notice" aria-label="Aviso de cookies">
     <span>Usamos cookies essenciais e medição anônima de acesso. <a href="/privacidade">Saiba mais</a>.</span>

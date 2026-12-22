@@ -3,7 +3,7 @@
 
 import { apagaCopiasDaFoto, assinadorDeFotos } from './foto-rota.js';
 import { comCapasVisiveis, idDaCapa, normalizaOcultas } from './drive.js';
-import { albumAbertoAoPublico, getEvents, noteDegraded } from './utils.js';
+import { albumAbertoAoPublico, albumListado, getEvents, noteDegraded } from './utils.js';
 import { signingSecret } from './respostas.js';
 
 /**
@@ -64,6 +64,24 @@ export async function assinadorDeCapas(env, evento) {
   const assina = await assinadorDeFotos(signingSecret(env), evento.slug, ids);
   // Sem o segredo, `assinadorDeFotos` dá o slug a qualquer ID: a lista vale aqui.
   return id => (ids.has(id) ? assina(id) : '');
+}
+
+/**
+ * O mesmo para a home inteira (#137): o assinador de cada álbum que tem capa
+ * pela rota. Só os das listas entram: os outros nem aparecem na home.
+ * @param {Env} env
+ * @param {import('./utils.js').Evento[]} eventos
+ * @returns {Promise<Map<string, (id: string) => string>>}
+ */
+export async function assinaturasDasCapas(env, eventos) {
+  /** @type {Map<string, (id: string) => string>} */
+  const mapa = new Map();
+  const listados = (Array.isArray(eventos) ? eventos : []).filter(e => e && typeof e === 'object' && albumListado(e));
+  await Promise.all(listados.map(async e => {
+    const assina = await assinadorDeCapas(env, e);
+    if (assina) mapa.set(e.slug, assina);
+  }));
+  return mapa;
 }
 
 /**

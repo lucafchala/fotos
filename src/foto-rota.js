@@ -30,7 +30,7 @@
 import { r2TemEspaco } from './r2-limite.js';
 import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS } from './config.js';
 import { idDriveValido, idDaCapa } from './drive.js';
-import { sizedDriveThumb, driveSrcset } from './utils.js';
+import { sizedDriveThumb, driveSrcset, ogImageFor, OG_IMAGE_W, OG_IMAGE_H } from './utils.js';
 import { assinaCurta, confereCurta } from './security.js';
 
 /** As larguras servidas; o pedido sobe para a próxima da lista. */
@@ -47,7 +47,7 @@ export const FOTO_LARGURAS = [160, 200, 240, 300, 320, 360, 400, 480, 500, 600, 
  */
 export const FOTO_CACHE_S = 4 * 3600;
 
-const ROTA = /^\/f\/([A-Za-z0-9_-]{10,200})\/([0-9]{1,5})(j?)(c?)$/;
+const ROTA = /^\/f\/([A-Za-z0-9_-]{10,200})\/(?:([0-9]{1,5})(j?)(c?)|og)$/;
 
 /**
  * A capa dos vídeos (v6.1.7, pedido do dono em 02/12/2026: "pega um frame
@@ -221,6 +221,23 @@ export function capaDoSiteSrcset(evento, url, larguras, opcoes = {}) {
   return larguras.map(w => `${capaDoSite(evento, url, w, opcoes)} ${w}w`).join(', ');
 }
 
+/**
+ * A imagem do cartão de link (WhatsApp, Instagram…) da capa: o recorte 1200×630
+ * pela rota do site, porque o robô do WhatsApp nem sempre consegue a imagem no
+ * lh3 e o cartão sai só com texto (#137). O endereço é absoluto: quem lê é outro
+ * servidor. Sem assinatura, ou capa de fora, o que `ogImageFor` sempre deu.
+ * @param {Record<string, any>} evento
+ * @param {string} url
+ * @param {((id: string) => string) | null | undefined} assina
+ * @param {string} site origem do endereço, sem barra no fim
+ */
+export function capaDoCartaoDeLink(evento, url, assina, site) {
+  const direto = ogImageFor(url);
+  const id = assina && direto.width ? idDaCapa(url) : '';
+  const k = id && assina && fotoDeCapaDoEvento(evento, id) ? assina(id) : '';
+  return k ? { ...direto, url: `${site}/f/${id}/og?k=${k}` } : direto;
+}
+
 /** @param {number} w */
 export function larguraServida(w) {
   return FOTO_LARGURAS.find(x => x >= w) || FOTO_LARGURAS[FOTO_LARGURAS.length - 1];
@@ -228,11 +245,13 @@ export function larguraServida(w) {
 
 /**
  * @param {string} path
- * @returns {{ id: string, w: number, jpeg: boolean, capa: boolean } | null}
+ * @returns {{ id: string, w: number, jpeg: boolean, capa: boolean, og?: boolean } | null}
  */
 export function lerRotaFoto(path) {
   const m = ROTA.exec(path);
   if (!m || !idDriveValido(m[1])) return null;
+  // `/og`: o recorte 1200×630 do cartão de link (capaDoCartaoDeLink), em JPEG.
+  if (!m[2]) return { id: m[1], w: OG_IMAGE_W, jpeg: true, capa: false, og: true };
   const pedida = Number(m[2]);
   if (!(pedida >= 1)) return null;
   return { id: m[1], w: larguraServida(pedida), jpeg: m[3] === 'j', capa: m[4] === 'c' };
@@ -258,7 +277,7 @@ function cabecalhos(tipo, origem = '', privado = undefined) {
  * @param {Request} request
  * @param {{ FOTOS_R2?: any }} env
  * @param {{ waitUntil(p: Promise<any>): void }} ctx
- * @param {{ id: string, w: number, jpeg: boolean, capa?: boolean }} alvo
+ * @param {{ id: string, w: number, jpeg: boolean, capa?: boolean, og?: boolean }} alvo
  * @param {{ fetch?: typeof fetch, cache?: any, privado?: 'navegador' | 'nunca', renova?: boolean }} [deps]
  *   `fetch` e `cache`: para os testes. `privado`: quem chama já conferiu o
  *   acesso (handleFoto) e esta resposta não é do público:
@@ -302,7 +321,8 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
       console.error('foto: capa do vídeo no R2 falhou, vai ao primeiro quadro', e);
     }
   }
-  const chave = new Request(`${u.origin}/f/${alvo.id}/${alvo.w}${alvo.jpeg ? 'j' : ''}`, { method: 'GET' });
+  const nome = alvo.og ? 'og' : String(alvo.w);
+  const chave = new Request(`${u.origin}/f/${alvo.id}/${nome}${alvo.jpeg && !alvo.og ? 'j' : ''}`, { method: 'GET' });
   if (cache) {
     const guardada = await cache.match(chave).catch(() => null);
     // Os cabeçalhos são os DESTE pedido: a cópia foi guardada como pública.
@@ -311,7 +331,7 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
   // 1. R2, quando existir.
   if (env.FOTOS_R2) {
     try {
-      const chaveR2 = `w/${alvo.id}/${alvo.w}.${alvo.jpeg ? 'jpg' : 'webp'}`;
+      const chaveR2 = `w/${alvo.id}/${nome}.${alvo.jpeg ? 'jpg' : 'webp'}`;
       let obj = await env.FOTOS_R2.get(chaveR2);
       if (obj) {
         const tipoR2 = alvo.jpeg ? 'image/jpeg' : 'image/webp';
@@ -335,7 +355,7 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
     }
   }
   // 2. O Google (lh3), com o cache da Cloudflare na frente.
-  const origem = `https://lh3.googleusercontent.com/d/${alvo.id}=w${alvo.w}${alvo.jpeg ? '' : '-rw'}`;
+  const origem = `https://lh3.googleusercontent.com/d/${alvo.id}=w${alvo.w}${alvo.og ? `-h${OG_IMAGE_H}-c` : alvo.jpeg ? '' : '-rw'}`;
   let r;
   try {
     r = await f(origem, { signal: AbortSignal.timeout(PRAZO_FOTO_GOOGLE_MS), ...(guarda ? { cf: { cacheEverything: true, cacheTtl: FOTO_CACHE_S } } : {}) });
@@ -361,7 +381,7 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
     const copia = publica.clone();
     // Só dentro do teto do bucket (src/r2-limite.js); fora dele, nada grava.
     ctx.waitUntil(copia.arrayBuffer()
-      .then(async b => (await r2TemEspaco(env, b.byteLength)) ? env.FOTOS_R2.put(`w/${alvo.id}/${alvo.w}.${alvo.jpeg ? 'jpg' : 'webp'}`, b, { httpMetadata: { contentType: tipo } }) : null)
+      .then(async b => (await r2TemEspaco(env, b.byteLength)) ? env.FOTOS_R2.put(`w/${alvo.id}/${nome}.${alvo.jpeg ? 'jpg' : 'webp'}`, b, { httpMetadata: { contentType: tipo } }) : null)
       .catch((/** @type {unknown} */ e) => console.error('foto: cópia no R2 falhou', e)));
   }
   return res;

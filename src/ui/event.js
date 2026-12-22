@@ -1,9 +1,9 @@
-import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
+import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY } from '../config.js';
 import { pastaDoDrive, idDaCapa, comCapasVisiveis } from '../drive.js';
-import { capaDoSite, capaDoSiteSrcset } from '../foto-rota.js';
+import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 
 // Larguras das fotos do carrossel/hero, da menor para a maior. A última é a
 // que o servidor emite no src (e o fallback de quem não entende srcset); o
@@ -103,7 +103,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   // dimensões são conhecidas e o WhatsApp monta o cartão grande.
   const ogImage = event.comingSoon
     ? { url: `${SITE_URL}/og-coming-soon.png`, width: OG_IMAGE_W, height: OG_IMAGE_H }
-    : ogImageFor(photos[0]);
+    : capaDoCartaoDeLink(event, photos[0], assinaCapa, SITE_URL);
 
   // Fatos que abrem a descrição do cartão, na ordem em que importam a quem
   // recebe o link: quando foi, com quem foi feito, que tipo de projeto é e se

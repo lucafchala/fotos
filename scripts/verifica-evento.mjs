@@ -28,6 +28,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { eventHTML } from '../src/ui/event.js';
+import { galleryHTML } from '../src/ui/gallery.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
 import { htmlSecurityHeaders } from '../src/security.js';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
@@ -75,6 +76,9 @@ const CAPAS_ROTA = Array.from({ length: 4 }, (_, i) => `CAPA_DA_ROTA_0${i}`);
 const ASSINA_CAPA = await assinadorDeFotos('s'.repeat(48), EVENTO.slug, CAPAS_ROTA);
 const comRota = (/** @type {number} */ n) => eventHTML(/** @type {any} */ ({ ...EVENTO, photos: CAPAS_ROTA.slice(0, n).map(id => `https://lh3.googleusercontent.com/d/${id}`) }),
   2026, '', NONCE, 'drive-nonce', '', null, ASSINA_CAPA);
+// A home com capas pela rota: um álbum em destaque e três na grade.
+const HOME_ROTA = galleryHTML(CAPAS_ROTA.map((id, i) => /** @type {any} */ ({ ...EVENTO, slug: `album-${i}`, title: `Álbum ${i}`, visible: true, pinned: i === 0, photos: [`https://lh3.googleusercontent.com/d/${id}`], thumbnailUrl: `https://lh3.googleusercontent.com/d/${id}` })),
+  null, NONCE, '', new Map(await Promise.all(CAPAS_ROTA.map(async (id, i) => /** @type {[string, (id: string) => string]} */ ([`album-${i}`, await assinadorDeFotos('s'.repeat(48), `album-${i}`, [id])])))));
 // Com tamanho de foto: no PNG de 1 px, o srcset arredonda a largura para 0 e uma
 // imagem carregada fica igual a uma que falhou.
 const FOTO_GRANDE = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#789"/></svg>';
@@ -216,6 +220,23 @@ try {
     await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 10, clientY: 10 })));
     await page.waitForTimeout(300);
     registra(estado.fotos.some(f => f === 'FOTO1=w2400-rw'), `${nome}: ampliar pede w2400`, estado.fotos.slice(-2));
+    registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
+    await ctx.close();
+  }
+
+  // ---- 1f. A home com as capas pela rota, e a volta ao lh3 (#137) -----------
+  for (const rotaFora of [false, true]) {
+    const nome = `home, rota ${rotaFora ? 'fora' : 'de pé'}`;
+    const { ctx, page, estado } = await abre({ html: HOME_ROTA, rotaFora, viewport: { width: 1280, height: 1600 }, dpr: 1 });
+    const capas = await page.locator('.thumb img').evaluateAll(is => is.map(i => {
+      const el = /** @type {HTMLImageElement} */ (i);
+      const t = /** @type {HTMLElement} */ (el.closest('.thumb'));
+      return { src: el.currentSrc, ok: el.complete && el.naturalWidth > 0 && getComputedStyle(el).opacity === '1' && !/loading|failed/.test(t.className) };
+    }));
+    // Quatro cartões e a cópia desfocada do destaque.
+    registra(capas.length === 5 && capas.every(c => c.ok), `${nome}: todas as capas aparecem`, capas);
+    registra(capas.every(c => (new URL(c.src).host === 'lh3.googleusercontent.com') === rotaFora), `${nome}: vêm ${rotaFora ? 'do lh3' : 'do site'}`, capas.map(c => c.src));
+    if (!rotaFora) registra(estado.fotos.length === 0, `${nome}: nada do lh3`, estado.fotos);
     registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
   }

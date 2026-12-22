@@ -24,7 +24,7 @@ import worker, { aplicaSenhaPrevia } from '../src/index.js';
 import { saveEvents, degradedHealth } from '../src/utils.js';
 import { limpaCacheDrive } from '../src/drive.js';
 import { assinadorDeFotos, apagaCopiasDaFoto, capaDoSite, capaDoSiteSrcset, lerChaveFoto, urlFoto, FOTO_CACHE_S } from '../src/foto-rota.js';
-import { assinadorDeCapas } from '../src/foto-copias.js';
+import { assinadorDeCapas, assinaturasDasCapas } from '../src/foto-copias.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { ASSINATURA_CURTA_LEN } from '../src/security.js';
 import { withDurableObjects } from './helpers/do.js';
@@ -411,12 +411,47 @@ describe('6. as capas da página do projeto (#137)', () => {
     expect(fotosDoHtml(await pagina({ dono: true })).length).toBeGreaterThan(0);
   });
 
-  it('a home e a imagem do cartão continuam no lh3', async () => {
-    await salva({ thumbnailUrl: LH3 + F1 });
+  it('a home usa a rota (cartão, destaque e fundo), e cada endereço é servido', async () => {
+    await salva({ thumbnailUrl: LH3 + F1, pinned: true });
     const home = await (await pede('/')).text();
-    expect(home).toContain(`${LH3}${F1}=`);
+    const fotos = [...new Set(fotosDoHtml(home))];
+    expect(fotos.length).toBeGreaterThan(0);
+    expect(home).not.toContain(`<img src="${LH3}`);
+    for (const u of fotos) expect((await pede(u)).status, u).toBe(200);
+  });
+
+  it('a home fica no lh3 no que a rota não serve: "Em breve", interruptor desligado e álbum fora das listas', async () => {
+    await salva({ thumbnailUrl: LH3 + F1, comingSoon: true });
+    let home = await (await pede('/')).text();
     expect(fotosDoHtml(home)).toEqual([]);
+    expect(home).toContain(`${LH3}${F1}=`);
+    await salva({ thumbnailUrl: LH3 + F1 });
+    env.CAPAS_NO_SITE = '0';
+    home = await (await pede('/')).text();
+    env.CAPAS_NO_SITE = '1';
+    expect(fotosDoHtml(home)).toEqual([]);
+    expect(home).toContain(`${LH3}${F1}=`);
+    expect((await assinaturasDasCapas(env, [{ ...EVENTO, photos: CAPAS, visible: false }])).size).toBe(0);
+    expect((await assinaturasDasCapas(env, /** @type {any} */ ([null, { ...EVENTO, photos: CAPAS }]))).size).toBe(1);
+  });
+
+  it('o cartão de link sai do site, recortado, com cópia própria no R2', async () => {
+    await salva({ thumbnailUrl: LH3 + F1 });
+    for (const h of [await pagina(), await (await pede('/')).text()]) {
+      const og = (h.match(/<meta property="og:image" content="([^"]+)"/) || [])[1] || '';
+      expect(og).toMatch(new RegExp(`^https://fotos\\.lucafchala\\.com/f/${F1}/og\\?k=formatura\\.[\\w-]{8}$`));
+      expect(h).toContain('<meta property="og:image:width" content="1200">');
+      const res = await pede(og.replace('https://fotos.lucafchala.com', ''));
+      expect(res.status).toBe(200);
+    }
+    expect(aoGoogle).toContain(`/d/${F1}=w1200-h630-c`);
+    expect(r2.gravadas).toContain(`w/${F1}/og.jpg`);
+    // A assinatura vale para o recorte também: trocada, 404.
+    expect((await pede(`/f/${F1}/og?k=formatura.AAAAAAAA`)).status).toBe(404);
+    // Sem a rota, o cartão volta ao lh3.
+    env.CAPAS_NO_SITE = '0';
     expect(await pagina()).toContain(`<meta property="og:image" content="${LH3}${F1}=w1200-h630-c"`);
+    env.CAPAS_NO_SITE = '1';
   });
 
   it('capaDoSite: só capa DESTE evento, e só com a assinatura', async () => {

@@ -198,6 +198,8 @@ devolvendo um PNG de 1 px e registrando a largura/formato pedidos). Cobre:
   foto baixa uma vez só e o zoom pede `w2400` pela rota; com `/f/` em 404, a
   capa, o lightbox e o ›› vêm do lh3 na mesma largura e a página para de
   insistir;
+- **a home com as capas pela rota (#137)** — grade e destaque: com `/f/` de pé,
+  nada vai ao lh3; com `/f/` em 404, cada capa volta ao lh3 e aparece;
 - **capa lenta (CLS, #141)** — o `lh3` segura a foto: a caixa do carrossel e a
   da foto única já nascem com o tamanho final (3:2 da largura, teto de 72vh),
   no iPhone e no desktop, e quando a foto chega nada abaixo se mexe (CLS do

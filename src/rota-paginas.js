@@ -16,7 +16,7 @@ import { eventHTML } from './ui/event.js';
 import { albumEmDestaque, destaqueParaApi, DESTAQUE_EMBED_JS } from './ui/destaque.js';
 import { controleLigado, validadeDaGaleria } from './controle.js';
 import { respondeControle, comFaixaDeValidade } from './rota-entrada.js';
-import { assinadorDeCapas } from './foto-copias.js';
+import { assinadorDeCapas, assinaturasDasCapas } from './foto-copias.js';
 import { ROBO_UA_RE } from './config.js';
 
 /**
@@ -35,7 +35,8 @@ export async function handleGallery(env, nonce) {
   // getAgenda nunca lança (o selo é enfeite): quem decide se a home cai é só
   // o getEvents, como antes.
   const [events, agenda] = await Promise.all([getEvents(env), getAgenda(env)]);
-  const res = html(galleryHTML(events, env.CF_ANALYTICS_TOKEN ?? null, nonce, agenda), 200, nonce);
+  const assinaturas = await assinaturasDasCapas(env, events);
+  const res = html(galleryHTML(events, env.CF_ANALYTICS_TOKEN ?? null, nonce, agenda, assinaturas), 200, nonce);
   // Agent/crawler discovery hints (RFC 8288)
   res.headers.set('Link', `<${SITE_URL}/>; rel="canonical", <${SITE_URL}/sitemap.xml>; rel="sitemap"`);
   return res;

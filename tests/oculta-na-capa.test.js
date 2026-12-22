@@ -144,8 +144,8 @@ describe('foto oculta não aparece de capa para o público', () => {
   });
 
   it('o og:image do projeto passa à próxima capa, e a foto volta se for mostrada de novo', async () => {
-    expect(og(await abre('/formatura', [{ ...BASE, fotosOcultas: [OCULTA] }]))).toBe(`${LH3}${OUTRA}=w1200-h630-c`);
-    expect(og(await abre('/formatura', [{ ...BASE, fotosOcultas: [] }]))).toBe(`${LH3}${OCULTA}=w1200-h630-c`);
+    expect(og(await abre('/formatura', [{ ...BASE, fotosOcultas: [OCULTA] }]))).toMatch(new RegExp(`/f/${OUTRA}/og\\?k=formatura\\.[\\w-]+$`));
+    expect(og(await abre('/formatura', [{ ...BASE, fotosOcultas: [] }]))).toMatch(new RegExp(`/f/${OCULTA}/og\\?k=formatura\\.[\\w-]+$`));
   });
 
   it('o relatório para o cliente não leva a foto oculta, nem de capa nem entre as mais baixadas', async () => {

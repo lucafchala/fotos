@@ -96,7 +96,8 @@ INDEXNOW = "ligado"
 # 02/12/2026, decisão do dono: 200 GB (até US$ 2,85/mês) para o lançamento do
 # entrenos2026, com as fotos do visor em 1600/2048 e os vídeos leves no R2.
 R2_LIMITE_GB = "200"
-# As capas da página do projeto pela rota /f/ do site (6.13.0, #137). "0" volta
+# As capas da página do projeto (6.13.0), as da home e o cartão de link (6.14.1)
+# pela rota /f/ do site (#137). "0" volta
 # todas para o lh3 do Google, sem mudar código: pode ser no painel da
 # Cloudflare, mas o próximo deploy traz de volta o valor daqui, então mude nos
 # dois. Sem a variável (testes, prévias) fica ligado.
