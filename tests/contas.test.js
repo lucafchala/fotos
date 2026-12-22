@@ -304,3 +304,14 @@ describe('rotas', () => {
     expect(c.lancamentos.find((/** @type {any} */ x) => x.id === 'g1').centavos).toBe(999);
   });
 });
+
+describe('a página pública no computador', () => {
+  const pagina = (/** @type {any} */ c) => contasHTML({ v: visaoPublica(c, HOJE), previa: false, noAlbum: true });
+  it('sem custo fixo nem "onde está", a coluna da esquerda não existe; com eles, sim', () => {
+    expect(pagina(LIVRO)).not.toContain('class="ct-col"');
+    expect(pagina({ ...LIVRO, onde: 'Numa conta separada.' })).toContain('<div class="ct-col"><section');
+  });
+  it('as observações ocupam a linha inteira', () => {
+    expect(pagina({ ...LIVRO, nota: 'Um recado.' })).toContain('<section class="ct-card ct-larga" aria-labelledby="ct-nota">');
+  });
+});
