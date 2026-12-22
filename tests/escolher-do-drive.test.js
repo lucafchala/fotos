@@ -8,7 +8,8 @@
 //  5. o que o painel grava é o endereço de sempre (o do link colado).
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import worker, { PASTA_FOTOS_POR_VEZ } from '../src/index.js';
+import worker from '../src/index.js';
+import { PASTA_FOTOS_POR_VEZ } from '../src/rota-pastas.js';
 import { limpaCacheDrive } from '../src/drive.js';
 import { saveEvents } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
