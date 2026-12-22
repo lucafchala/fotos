@@ -63,7 +63,7 @@ input:focus,textarea:focus{border-color:${P.sol};outline:none}
 .previa.tem{display:block}
 .erro{color:#f0b46a;min-height:1.4em}
 .ok{color:#9ad59a}
-.volta{display:inline-block;margin-top:2.4rem;color:${P.txt2};font-size:.9rem}
+.volta{display:inline-flex;align-items:center;min-height:44px;margin-top:1.7rem;color:${P.txt2};font-size:.9rem}
 .hp-field{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}}
 `;
@@ -195,7 +195,7 @@ main{width:min(30rem,100%);min-height:100vh;min-height:100svh;display:flex;flex-
 .ac-icone.espera::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid ${P.sol};animation:ac-pulso 2.6s ease-out infinite}
 @keyframes ac-pulso{0%{transform:scale(.9);opacity:.55}100%{transform:scale(1.45);opacity:0}}
 .ac-nota{font-size:.88rem;color:${P.mudo}}
-.rodape{margin-top:auto;padding-top:2.4rem}
+.rodape{margin-top:auto;padding-top:1.7rem}
 .rodape .volta{margin:0}
 @media (prefers-reduced-motion:reduce){.passo.entra,.passo.entra-tras,.bio.tem .bio-oval img,.bio-flash.vai,.ac-icone.espera::after,.bio-tempo.corre::after{animation:none!important}.ac-check circle,.ac-check path{animation:none!important;stroke-dashoffset:0}}
 `;

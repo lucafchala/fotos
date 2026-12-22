@@ -27,7 +27,7 @@
 // O script mora numa template string: sem crase, sem dólar-chave e sem barra
 // invertida dentro dele (a barra seria dobrada pelo template).
 
-import { escape, jsonParaScript, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, marcaDoAlbum, footerLegalLinksHTML } from '../utils.js';
+import { escape, jsonParaScript, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, marcaDoAlbum, footerLegalLinksHTML, FOOTER_CSS } from '../utils.js';
 import { HONEYPOT_CSS } from '../security.js';
 import {
   TURNSTILE_SITE_KEY, ENVIO_PARTE_BYTES, ENVIO_PARTE_MIN_BYTES, ENVIO_PARTE_TETO_BYTES, ENVIO_PARTE_MULTIPLO,
@@ -83,8 +83,7 @@ a{color:var(--sol)}
 .ev-lista li[data-tom=erro] span{color:var(--erro)}
 .ev-acoes{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.9rem}
 .ev-ts{margin-top:.8rem;min-height:0}
-.ev-fim{margin-top:2.5rem;font-size:.8rem;color:var(--mudo);text-align:center}
-.ev-fim a{color:var(--mudo)}
+.ev-fim{--footer-link:var(--mudo);--text:var(--txt);margin-top:2.5rem;font-size:.8rem;color:var(--mudo);text-align:center}${FOOTER_CSS}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 `;
