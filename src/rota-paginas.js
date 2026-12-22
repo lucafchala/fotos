@@ -16,6 +16,7 @@ import { eventHTML } from './ui/event.js';
 import { albumEmDestaque, destaqueParaApi, DESTAQUE_EMBED_JS } from './ui/destaque.js';
 import { controleLigado, validadeDaGaleria } from './controle.js';
 import { respondeControle, comFaixaDeValidade } from './rota-entrada.js';
+import { assinadorDeCapas } from './foto-copias.js';
 import { ROBO_UA_RE } from './config.js';
 
 /**
@@ -217,13 +218,14 @@ export async function handleEventPage(request, env, slug, ctx, nonce, headOnly =
 
   // Nonce assinado para este slug, gasto no /api/drive-link — amarra "pedi o
   // link" a "carreguei esta página", senão um token Turnstile varreria slugs.
-  const [driveNonce, removalFormToken] = await Promise.all([
+  const [driveNonce, removalFormToken, assinaCapa] = await Promise.all([
     mintDriveNonce(env, slug),
     mintFormToken(env, 'remocao'),
+    assinadorDeCapas(env, event),
   ]);
 
   const res = html(
-    eventHTML(event, year, env.CF_ANALYTICS_TOKEN ?? null, nonce, driveNonce, removalFormToken, ((d) => (d && d.slug !== event.slug ? d : null))(albumEmDestaque(events))),
+    eventHTML(event, year, env.CF_ANALYTICS_TOKEN ?? null, nonce, driveNonce, removalFormToken, ((d) => (d && d.slug !== event.slug ? d : null))(albumEmDestaque(events)), assinaCapa),
     200,
     nonce
   );

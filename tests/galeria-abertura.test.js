@@ -14,7 +14,8 @@
 import { entreTagsOuErro, trechoEntre, trechoEntreOuErro } from './helpers/trechos.js';
 import { describe, it, expect } from 'vitest';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
-import { rotuloDoPeriodo, idDaCapa, ordemDaLinha } from '../src/ui/album.js';
+import { rotuloDoPeriodo, ordemDaLinha } from '../src/ui/album.js';
+import { idDaCapa } from '../src/drive.js';
 import { normalizeEventFields } from '../src/index.js';
 import { capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
 import { GALERIA_ABERTURA_MAX, GALERIA_RECADO_MAX, GALERIA_ESTILOS } from '../src/config.js';
@@ -92,7 +93,7 @@ describe('apresentação do álbum', () => {
 
   it('fotos da abertura: as de capa do projeto primeiro, completadas pelas capas; sem oculta e sem link de fora', () => {
     const photos = ['https://lh3.googleusercontent.com/d/CAPA_PROJETO_01=w1600', 'https://drive.google.com/file/d/CAPA_PROJETO_02/view', 'https://exemplo.com/x.jpg', 'https://lh3.googleusercontent.com/d/CAPA_OCULTA_003=w800'];
-    const h = pagina({ photos }, RESUMO, ['CAPA_OCULTA_003']);
+    const h = pagina({ photos, fotosOcultas: ['CAPA_OCULTA_003'] }, RESUMO, ['CAPA_OCULTA_003']);
     expect(idsEm(h, MOSAICO)).toEqual(['CAPA_PROJETO_01', 'CAPA_PROJETO_02', 'FOTO_B1_000000', 'FOTO_C1_000000', 'FOTO_A1_000000']);
     expect(h).not.toContain('exemplo.com');
   });

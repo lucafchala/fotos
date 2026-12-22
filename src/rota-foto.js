@@ -1,8 +1,7 @@
 // GET /f/<id>/<largura>: as miniaturas pelo próprio site. O cache e o R2 ficam
 // em foto-rota.js.
 
-import { idDaCapa } from './ui/album.js';
-import { lerRotaFoto, lerChaveFoto, respondeFoto, assinaturaDaFotoConfere } from './foto-rota.js';
+import { lerRotaFoto, lerChaveFoto, respondeFoto, assinaturaDaFotoConfere, fotoDeCapaDoEvento } from './foto-rota.js';
 import { normalizaOcultas } from './drive.js';
 import { fotoNoSnapshot } from './snapshot.js';
 import { getEvents, verifySession, albumAbertoAoPublico, noteKvFailure, exigeAprovacao } from './utils.js';
@@ -27,18 +26,6 @@ import { portaoDoProjeto } from './rota-entrada.js';
 /** O 404 da rota das fotos: texto curto, nunca guardado. */
 function fotoNaoEncontrada() {
   return new Response('Não encontrada.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-}
-
-/**
- * A foto é uma das capas que o dono escolheu para o projeto ("Fotos de capa" e
- * a capa de cada evento)? Elas não precisam estar na lista do álbum.
- * @param {Record<string, any>} evento
- * @param {string} id
- */
-function fotoDeCapaDoEvento(evento, id) {
-  if ((Array.isArray(evento.photos) ? evento.photos : []).some((/** @type {unknown} */ u) => idDaCapa(u) === id)) return true;
-  const por = evento.capasEventos && typeof evento.capasEventos === 'object' ? Object.values(evento.capasEventos) : [];
-  return por.some(v => v === id);
 }
 
 /**
@@ -70,32 +57,35 @@ export async function handleFoto(request, env, ctx, url, path) {
     // qualquer lugar) e o indexador (aquece o R2 com o token dele).
     if (!fotoDeCapaDoEvento(evento, alvo.id) && !indexadorAutorizado(request, env)
       && await fotoNoSnapshot(env, evento.slug, alvo.id) === false) return fotoNaoEncontrada();
+    // A capa não passou pela conferência acima: a cópia dela não se renova
+    // (ver R2_PREVIA_VALIDADE_MS), senão a foto apagada do Drive não sairia.
+    const renova = !fotoDeCapaDoEvento(evento, alvo.id);
     const oculta = normalizaOcultas(evento.fotosOcultas).includes(alvo.id);
     const aberto = albumAbertoAoPublico(evento);
     // Controle de acesso (#136) e validade (#441): sem a entrada, ou depois da
     // validade, só o dono e a editora (a capa do projeto é pública, como na
     // home). A resposta sai privada: nada de cache compartilhado.
     if (controleLigado(evento) || validadeDaGaleria(evento).estado === 'vencida') {
-      if (fotoDeCapaDoEvento(evento, alvo.id) && !oculta && validadeDaGaleria(evento).estado !== 'vencida') return await respondeFoto(request, env, ctx, alvo);
-      if (indexadorAutorizado(request, env) && !oculta) return await respondeFoto(request, env, ctx, alvo, { privado: 'navegador' });
+      if (fotoDeCapaDoEvento(evento, alvo.id) && !oculta && validadeDaGaleria(evento).estado !== 'vencida') return await respondeFoto(request, env, ctx, alvo, { renova });
+      if (indexadorAutorizado(request, env) && !oculta) return await respondeFoto(request, env, ctx, alvo, { renova, privado: 'navegador' });
       const passa = await portaoDoProjeto(request, env, evento) === 'ok';
       if (!passa) return fotoNaoEncontrada();
       if (oculta && !(!!(await verifySession(env, request)) || await temEditora(request, env, evento))) return fotoNaoEncontrada();
-      return await respondeFoto(request, env, ctx, alvo, { privado: oculta ? 'nunca' : 'navegador' });
+      return await respondeFoto(request, env, ctx, alvo, { renova, privado: oculta ? 'nunca' : 'navegador' });
     }
-    if (!oculta && aberto) return await respondeFoto(request, env, ctx, alvo);
+    if (!oculta && aberto) return await respondeFoto(request, env, ctx, alvo, { renova });
     // 3. Foto oculta: só o dono e a editora (o visualizador deles mostra as
     // ocultas, marcadas). Álbum ainda fechado: também quem tem a prévia —
     // os mesmos que a galeria deixa entrar (podeVerGaleria).
     const donoOuEditora = !!(await verifySession(env, request)) || await temEditora(request, env, evento);
-    if (oculta) return donoOuEditora ? await respondeFoto(request, env, ctx, alvo, { privado: 'nunca' }) : fotoNaoEncontrada();
+    if (oculta) return donoOuEditora ? await respondeFoto(request, env, ctx, alvo, { renova, privado: 'nunca' }) : fotoNaoEncontrada();
     // O indexador (com o token dele) também: é ele que aquece o R2 antes do
     // lançamento (v3.8.11, AQUECE_LARGURAS). A resposta sai privada; a cópia
     // guardada é a de sempre.
-    if (donoOuEditora || indexadorAutorizado(request, env) || await temPrevia(request, env, evento)) return await respondeFoto(request, env, ctx, alvo, { privado: 'navegador' });
+    if (donoOuEditora || indexadorAutorizado(request, env) || await temPrevia(request, env, evento)) return await respondeFoto(request, env, ctx, alvo, { renova, privado: 'navegador' });
     // Evento só para aprovados (v6.3.0): o cookie de acesso do aparelho
     // aprovado. Mesma resposta privada (nada de cache compartilhado).
-    if (exigeAprovacao(evento) && await temAcesso(request, env, evento, signingSecret(env))) return await respondeFoto(request, env, ctx, alvo, { privado: 'navegador' });
+    if (exigeAprovacao(evento) && await temAcesso(request, env, evento, signingSecret(env))) return await respondeFoto(request, env, ctx, alvo, { renova, privado: 'navegador' });
     return fotoNaoEncontrada();
   } catch (e) {
     // KV fora e sem cópia da lista: não dá para saber se a foto pode sair.

@@ -43,6 +43,7 @@ import { FONTS } from './content/fonts.js';
  *   PREVIA_EMAIL?: string,
  *   FOTOS_R2?: R2Bucket,
  *   R2_LIMITE_GB?: string,
+ *   CAPAS_NO_SITE?: string,
  * }} Env
  */
 

@@ -16,7 +16,7 @@
 // cartões do índice simples: nenhuma listagem a mais.
 
 import { enderecoDoAlbum, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, footerLegalLinksHTML } from '../utils.js';
-import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio } from '../drive.js';
+import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio, idDaCapa, comCapasVisiveis } from '../drive.js';
 import { urlFoto } from '../foto-rota.js';
 import { HONEYPOT_CSS } from '../security.js';
 import { ROSTO_CSS, ROSTO_FOLHA_CSS, BUSCA_CSS } from './indice-comum.js';
@@ -26,7 +26,6 @@ import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { qrLinhas } from '../qr.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
 
 /**
  * O período de um capítulo, para o rótulo da linha do tempo: "jun 2026",
@@ -42,19 +41,6 @@ export function rotuloDoPeriodo(p) {
   if (a === b) return `${mes(a)} ${ano(a)}`;
   if (ano(a) === ano(b)) return `${mes(a)} – ${mes(b)} ${ano(a)}`;
   return `${ano(a)} – ${ano(b)}`;
-}
-
-/**
- * O ID do Drive de uma das "Fotos de capa" do projeto (link do lh3 ou do
- * Drive), ou ''. Outro endereço não entra: a página só carrega imagem do lh3.
- * @param {unknown} url
- */
-export function idDaCapa(url) {
-  if (typeof url !== 'string') return '';
-  const m = url.match(/^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]+)/)
-    || url.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/)
-    || url.match(/^https:\/\/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:.*&)?id=([\w-]+)/);
-  return m && ID_RE.test(m[1]) ? m[1] : '';
 }
 
 /**
@@ -305,7 +291,8 @@ const ICONE_ROSTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  * }} p
  */
 export function albumHTML(p) {
-  const { event, titulo, resumo, ocultasSet, restrito, indexavel, origem } = p;
+  const { titulo, resumo, ocultasSet, restrito, indexavel, origem } = p;
+  const event = comCapasVisiveis(p.event);
   const assina = typeof p.assina === 'function' ? p.assina : () => '';
   const slug = String(event.slug || '');
   const base = typeof p.base === 'string' ? p.base : `/galeria/${slug}`;
@@ -332,7 +319,7 @@ export function albumHTML(p) {
   // Fotos da abertura: primeiro as "Fotos de capa" do projeto, completadas
   // pela primeira capa de cada capítulo (o mosaico pede 5, a tela cheia até 6).
   // Álbum família/privado não mostra foto na abertura.
-  const doProjeto = (Array.isArray(event.photos) ? event.photos : []).map(idDaCapa).filter(id => id && !ocultasSet.has(id));
+  const doProjeto = (Array.isArray(event.photos) ? event.photos : []).map(idDaCapa).filter(Boolean);
   const dosCaps = caps.map(c => capasDe(c.id)[0]).filter(Boolean);
   const heroi = restrito ? [] : [...new Set([...doProjeto, ...dosCaps])].slice(0, 6);
 

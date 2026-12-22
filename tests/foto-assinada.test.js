@@ -14,14 +14,17 @@
 //  3. foto oculta: 404 para o público; ocultar apaga as cópias do R2;
 //  4. álbum fechado ao público (a regra única, albumAbertoAoPublico): 404,
 //     menos para quem a galeria também deixa entrar;
-//  5. o navegador guarda por horas, não dias.
+//  5. o navegador guarda por horas, não dias;
+//  6. as capas da página do projeto usam a mesma rota (#137), só quando ela as
+//     serve ao público, e `CAPAS_NO_SITE = "0"` volta todas para o lh3.
 import { limpaMemoDoR2 } from '../src/r2-limite.js';
 import { GALERIA_JS } from '../src/ui/galeria.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { aplicaSenhaPrevia } from '../src/index.js';
 import { saveEvents, degradedHealth } from '../src/utils.js';
 import { limpaCacheDrive } from '../src/drive.js';
-import { assinadorDeFotos, apagaCopiasDaFoto, lerChaveFoto, urlFoto, FOTO_CACHE_S } from '../src/foto-rota.js';
+import { assinadorDeFotos, apagaCopiasDaFoto, capaDoSite, capaDoSiteSrcset, lerChaveFoto, urlFoto, FOTO_CACHE_S } from '../src/foto-rota.js';
+import { assinadorDeCapas } from '../src/foto-copias.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { ASSINATURA_CURTA_LEN } from '../src/security.js';
 import { withDurableObjects } from './helpers/do.js';
@@ -321,6 +324,120 @@ describe('5. por quanto tempo fica guardada', () => {
     expect(FOTO_CACHE_S).toBe(4 * 3600);
     const res = await pede(await endereco(F1));
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=14400');
+  });
+});
+
+describe('6. as capas da página do projeto (#137)', () => {
+  const LH3 = 'https://lh3.googleusercontent.com/d/';
+  // A 2ª capa é de fora da pasta do álbum: o dono pode escolher qualquer foto.
+  const CAPAS = [LH3 + F1, LH3 + DE_FORA];
+  const salva = (/** @type {any} */ extra = {}) => saveEvents(env, [{ ...structuredClone(EVENTO), photos: CAPAS, ...extra }]);
+  /** O HTML da página do projeto sem os nonces, que mudam a cada pedido. */
+  const pagina = async (/** @type {any} */ o = {}) => (await (await pede('/formatura', o)).text());
+
+  it('a página emite as capas assinadas, e a rota serve cada uma, com cache e cópia no R2', async () => {
+    await salva();
+    const fotos = [...new Set(fotosDoHtml(await pagina()))];
+    // 1ª foto: 3 larguras em WebP e em JPEG; 2ª: só a do carrossel.
+    expect(fotos).toHaveLength(7);
+    for (const u of fotos) {
+      expect(u).toMatch(/\?k=formatura\.[\w-]{8}$/);
+      const res = await pede(u);
+      expect(res.status, u).toBe(200);
+      expect(res.headers.get('Cache-Control')).toBe(`public, max-age=${FOTO_CACHE_S}`);
+    }
+    expect(r2.gravadas).toContain(`w/${F1}/1200.webp`);
+    expect(r2.gravadas).toContain(`w/${DE_FORA}/1600.jpg`);
+  });
+
+  it('assinatura trocada, cortada ou da outra capa: 404, sem Google e sem R2', async () => {
+    await salva();
+    const u = fotosDoHtml(await pagina()).find(x => x.includes(F1)) || '';
+    const daOutra = fotosDoHtml(await pagina()).find(x => x.includes(DE_FORA)) || '';
+    for (const ruim of [`${u.split('?')[0]}?k=formatura.AAAAAAAA`, u.slice(0, -1), u.split('?')[0], `${u.split('?')[0]}?${daOutra.split('?')[1]}`]) {
+      expect((await pede(ruim)).status, ruim).toBe(404);
+    }
+    expect(aoGoogle).toEqual([]);
+    expect(r2.gravadas).toEqual([]);
+  });
+
+  it('CAPAS_NO_SITE = "0": nenhuma capa pela rota, tudo no lh3 como antes', async () => {
+    await salva();
+    env.CAPAS_NO_SITE = '0';
+    const h = await pagina();
+    expect(fotosDoHtml(h)).toEqual([]);
+    expect(h).toContain(`<img id="c-img" src="${LH3}${F1}=w1600" srcset="${LH3}${F1}=w800 800w, `);
+    env.CAPAS_NO_SITE = '1';
+    expect(fotosDoHtml(await pagina()).length).toBeGreaterThan(0);
+  });
+
+  it('o que a rota não serve ao público sai do lh3, como antes: "Em breve", capa de fora do Google; a oculta não sai', async () => {
+    await salva({ comingSoon: true });
+    let h = await pagina();
+    expect(fotosDoHtml(h)).toEqual([]);
+    expect(h).toContain(`${LH3}${F1}=w1600`);
+
+    await salva({ fotosOcultas: [F1] });
+    h = await pagina();
+    expect(h.includes(F1)).toBe(false);
+    expect(fotosDoHtml(h).every(u => u.includes(DE_FORA))).toBe(true);
+
+    await salva({ photos: ['https://exemplo.com/capa.jpg'] });
+    h = await pagina();
+    expect(fotosDoHtml(h)).toEqual([]);
+    expect(h).toContain('src="https://exemplo.com/capa.jpg"');
+    // Só a miniatura do cadastro, sem "Fotos de capa": não é capa do evento.
+    await salva({ photos: [], thumbnailUrl: LH3 + F2 });
+    h = await pagina();
+    expect(fotosDoHtml(h)).toEqual([]);
+    expect(h).toContain(`${LH3}${F2}=w1600`);
+  });
+
+  it('família/privado: a página só assina as capas, e a assinatura delas não abre outra foto do álbum', async () => {
+    await salva({ accessType: 'family' });
+    const h = await pagina();
+    const ids = new Set(fotosDoHtml(h).map(u => u.split('/')[2]));
+    expect([...ids].sort()).toEqual([DE_FORA, F1].sort());
+    const k = fotosDoHtml(h)[0].split('?')[1];
+    expect((await pede(`/f/${F2}/1600?${k}`)).status).toBe(404);
+  });
+
+  it('com controle de acesso, quem não entrou recebe a tela de entrada, sem nenhum endereço assinado', async () => {
+    await salva({ controleAprovacao: true });
+    const h = await pagina();
+    expect(h).not.toContain('id="c-img"');
+    expect(fotosDoHtml(h)).toEqual([]);
+    // O dono entra e vê as capas pela rota.
+    expect(fotosDoHtml(await pagina({ dono: true })).length).toBeGreaterThan(0);
+  });
+
+  it('a home e a imagem do cartão continuam no lh3', async () => {
+    await salva({ thumbnailUrl: LH3 + F1 });
+    const home = await (await pede('/')).text();
+    expect(home).toContain(`${LH3}${F1}=`);
+    expect(fotosDoHtml(home)).toEqual([]);
+    expect(await pagina()).toContain(`<meta property="og:image" content="${LH3}${F1}=w1200-h630-c"`);
+  });
+
+  it('capaDoSite: só capa DESTE evento, e só com a assinatura', async () => {
+    const ev = { ...EVENTO, photos: CAPAS };
+    // Um assinador que aceitaria qualquer foto: a conferência é também da função.
+    const assina = await assinadorDeFotos(SEGREDO, 'formatura', [F1, F2, DE_FORA]);
+    expect(capaDoSite(ev, LH3 + F1, 1200, { assina })).toBe(`/f/${F1}/1200j?k=${assina(F1)}`);
+    expect(capaDoSite(ev, `${LH3}${F1}=w400`, 1200, { assina, webp: true })).toBe(`/f/${F1}/1200?k=${assina(F1)}`);
+    expect(capaDoSite(ev, LH3 + F2, 1200, { assina, webp: true })).toBe(`${LH3}${F2}=w1200-rw`);
+    expect(capaDoSiteSrcset(ev, LH3 + F2, [800, 1200], { assina })).toBe(`${LH3}${F2}=w800 800w, ${LH3}${F2}=w1200 1200w`);
+    expect(capaDoSite(ev, LH3 + F1, 1200)).toBe(`${LH3}${F1}=w1200`);
+    expect(capaDoSite(ev, LH3 + F1, 1200, { assina: () => '' })).toBe(`${LH3}${F1}=w1200`);
+    expect(capaDoSite(ev, `https://drive.google.com/file/d/${F1}/view`, 1200, { assina })).toBe(`https://drive.google.com/file/d/${F1}/view`);
+    expect(capaDoSiteSrcset(ev, 'https://exemplo.com/x.jpg', [800], { assina })).toBe('');
+  });
+
+  it('assinadorDeCapas: sem o segredo, a foto oculta e a que não é capa continuam de fora', async () => {
+    const assina = await assinadorDeCapas({ ...env, SIGNING_SECRET: undefined }, { ...EVENTO, photos: CAPAS, fotosOcultas: [F1] });
+    expect(assina && assina(DE_FORA)).toBe('formatura');
+    expect(assina && assina(F1)).toBe('');
+    expect(assina && assina(F2)).toBe('');
   });
 });
 

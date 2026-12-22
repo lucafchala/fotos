@@ -79,6 +79,9 @@ export function reais(c) {
   return `${c < 0 ? '−' : ''}R$ ${Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+$)/g, '.')},${String(abs % 100).padStart(2, '0')}`;
 }
 
+/** Sem centavos, para cima: o que falta é estimativa, e pedir a menos deixaria faltar. @param {number} c */
+export const reaisCheios = c => reais(Math.ceil(c / 100) * 100).replace(/,00$/, '');
+
 /** @param {string} iso AAAA-MM-DD */
 export const dataBR = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -195,6 +198,53 @@ function cobranca(data, cada, n) {
 const MAX_ANOS = 10;
 
 /**
+ * A meta das doações (decisão do dono, 22/12/2026): o site no ar por mais dois
+ * anos, até se formar quem estava no 1º ano do ensino médio nas fotos. Depois
+ * desta data a página deixa de pedir.
+ */
+export const META = '2028-12-31';
+
+/** Meses inteiros entre duas datas. @param {string} de @param {string} ate */
+function mesesEntre(de, ate) {
+  const [a1, m1, d1] = de.split('-').map(Number), [a2, m2, d2] = ate.split('-').map(Number);
+  return Math.max(0, (a2 - a1) * 12 + m2 - m1 - (d2 < d1 ? 1 : 0));
+}
+
+/**
+ * As cobranças dos custos que se repetem, depois de hoje e até `limite`, em
+ * ordem de data.
+ * @param {Contas} c @param {string} hoje @param {string} limite
+ */
+function cobrancasAte(c, hoje, limite) {
+  /** @type {{ em: string, centavos: number }[]} */
+  const cobrancas = [];
+  for (const l of c.lancamentos.filter(x => x.tipo === 'fixo')) {
+    const cada = l.cada === 'ano' ? 'ano' : 'mes';
+    // Salta direto para perto de hoje: uma data digitada em 2020 não custa nada.
+    const passados = (Number(hoje.slice(0, 4)) - Number(l.data.slice(0, 4))) * (cada === 'ano' ? 1 : 12);
+    for (let n = Math.max(0, passados - 12); ; n++) {
+      const em = cobranca(l.data, cada, n);
+      if (em > limite) break;
+      if (em > hoje) cobrancas.push({ em, centavos: l.centavos });
+    }
+  }
+  return cobrancas.sort((a, b) => a.em.localeCompare(b.em));
+}
+
+/**
+ * Quanto falta entrar para pagar o site até a META. `null` sem custo que se
+ * repete ou com a data já passada. Saldo no vermelho entra no que falta.
+ * @param {Contas} c @param {string} hoje AAAA-MM-DD em São Paulo
+ * @returns {{ ate: string, custo: number, falta: number, meses: number, porMes: number } | null}
+ */
+export function meta(c, hoje) {
+  const custo = cobrancasAte(c, hoje, META).reduce((n, x) => n + x.centavos, 0);
+  if (!custo) return null;
+  const porMes = c.lancamentos.reduce((n, l) => n + (l.tipo !== 'fixo' ? 0 : l.cada === 'ano' ? l.centavos / 12 : l.centavos), 0);
+  return { ate: META, custo, falta: Math.max(0, custo - totais(c).livre), meses: mesesEntre(hoje, META), porMes: Math.ceil(porMes) };
+}
+
+/**
  * Até quando o saldo livre paga os custos que se repetem: paga as cobranças em
  * ordem de data até uma não caber. `null` sem nenhuma cobrança à frente. É uma
  * estimativa sobre o que já entrou: não conta doação futura.
@@ -209,23 +259,9 @@ const MAX_ANOS = 10;
  *   nenhum: dizer "pago até" com o saldo zerado seria mentira.
  */
 export function duracao(c, hoje) {
-  const fixos = c.lancamentos.filter(l => l.tipo === 'fixo');
-  if (!fixos.length) return null;
   const limite = cobranca(hoje, 'ano', MAX_ANOS);
-  /** @type {{ em: string, centavos: number }[]} */
-  const cobrancas = [];
-  for (const l of fixos) {
-    const cada = l.cada === 'ano' ? 'ano' : 'mes';
-    // Salta direto para perto de hoje: uma data digitada em 2020 não custa nada.
-    const passados = (Number(hoje.slice(0, 4)) - Number(l.data.slice(0, 4))) * (cada === 'ano' ? 1 : 12);
-    for (let n = Math.max(0, passados - 12); ; n++) {
-      const em = cobranca(l.data, cada, n);
-      if (em > limite) break;
-      if (em > hoje) cobrancas.push({ em, centavos: l.centavos });
-    }
-  }
+  const cobrancas = cobrancasAte(c, hoje, limite);
   if (!cobrancas.length) return null;
-  cobrancas.sort((a, b) => a.em.localeCompare(b.em));
   let sobra = totais(c).livre;
   const semSaldo = sobra <= 0;
   let ate = limite, alem = true;
@@ -233,8 +269,7 @@ export function duracao(c, hoje) {
     sobra -= x.centavos;
     if (sobra < 0) { ate = x.em; alem = false; break; }
   }
-  const [a1, m1, d1] = hoje.split('-').map(Number), [a2, m2, d2] = ate.split('-').map(Number);
-  return { ate, alem, meses: Math.max(0, (a2 - a1) * 12 + m2 - m1 - (d2 < d1 ? 1 : 0)), semSaldo };
+  return { ate, alem, meses: mesesEntre(hoje, ate), semSaldo };
 }
 
 /** @param {{ data: string }} a @param {{ data: string }} b */
@@ -260,7 +295,7 @@ export function visaoPublica(c, hoje) {
   return {
     atualizadoEm: c.atualizadoEm, nota: c.nota, onde: c.onde, totais: { recebido, nDoacoes, rendimentos, pago, saldo, reservado, livre },
     primeira: datas[0] || '', ultima: datas[datas.length - 1] || '',
-    gastos, rendimentos: de('rendimento'), previstos: de('previsto'), fixos: de('fixo'), duracao: duracao(c, hoje),
+    gastos, rendimentos: de('rendimento'), previstos: de('previsto'), fixos: de('fixo'), duracao: duracao(c, hoje), meta: meta(c, hoje),
     porCategoria: [...porCategoria].sort((a, b) => b[1] - a[1]),
   };
 }

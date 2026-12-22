@@ -8,7 +8,7 @@ import {
   PERF_ERR_MAX,
 } from './utils.js';
 import { checkAuth, jsonOk, jsonErr, adminHtml, redirect, notFound, readJsonBody } from './respostas.js';
-import { alvoDaGaleria, urlLh3, parseCreditos } from './drive.js';
+import { alvoDaGaleria, urlLh3, parseCreditos, comCapasVisiveis, normalizaOcultas } from './drive.js';
 import { METRICAS_DIAS_MAX, GATE_METODOS } from './config.js';
 import { relatorioHTML } from './ui/relatorio.js';
 import { PAINEL_INDISPONIVEL_HTML } from './rota-login.js';
@@ -200,7 +200,11 @@ export async function handleRelatorioPage(request, env, slug, url, nonce) {
   for (let i = n - 1; i >= 0; i--) dias.push(diaMenos(hoje, i));
   const indice = new Map(dias.map((d, i) => [d, i]));
 
-  const [{ serie }, top] = await Promise.all([readSerie(env, dias[0]), readTopFotos(env, slug, n, 10)]);
+  // O relatório vai para o cliente: foto oculta não entra, nem de capa nem entre
+  // as mais baixadas (pede a mais para ainda sobrarem 10).
+  const ocultas = new Set(normalizaOcultas(event.fotosOcultas));
+  const [{ serie }, maisBaixadas] = await Promise.all([readSerie(env, dias[0]), readTopFotos(env, slug, n, 10 + ocultas.size)]);
+  const top = maisBaixadas.filter(f => !ocultas.has(f.id)).slice(0, 10);
   const acessosPorDia = new Array(n).fill(0);
   const totais = { acessos: 0, aberturas: 0, baixadas: 0 };
   for (const [k, v] of Object.entries(serie)) {
@@ -214,7 +218,7 @@ export async function handleRelatorioPage(request, env, slug, url, nonce) {
   }
   const fotografos = [...new Set(parseCreditos(event.galeriaCreditos).values())];
   return adminHtml(relatorioHTML({
-    projeto: { slug, title: String(event.title || ''), date: String(event.date || ''), thumbnailUrl: String(event.thumbnailUrl || '') },
+    projeto: { slug, title: String(event.title || ''), date: String(event.date || ''), thumbnailUrl: String(comCapasVisiveis(event).thumbnailUrl || '') },
     dias, acessosPorDia, totais, top, fotografos, creditoDoProjeto: String(event.eventCredits || ''),
     geradoEm: hoje, nonce,
   }), 200, nonce);

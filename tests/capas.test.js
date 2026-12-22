@@ -5,6 +5,7 @@
 // `npm run verifica:evento`; aqui fica preso o que o HTML e o script decidem.
 import { describe, it, expect } from 'vitest';
 import { eventHTML } from '../src/ui/event.js';
+import { assinadorDeFotos, FOTO_LARGURAS } from '../src/foto-rota.js';
 import { entreTags } from './helpers/trechos.js';
 
 const base = { id: 'a', slug: 'a', title: 'A', accessType: 'public', date: '2026-01-01', driveUrl: 'https://drive.google.com/drive/folders/x' };
@@ -49,7 +50,7 @@ describe('caixa da capa reservada antes de a foto chegar (CLS)', () => {
 // As funções puras saem do script DA PÁGINA, entre os marcadores, e rodam
 // aqui como o navegador as rodaria.
 const bloco = pagina(3).match(/\/\/ ---- escolha da largura \(início\) ----([\s\S]*?)\/\/ ---- escolha da largura \(fim\) ----/)?.[1] ?? '';
-const { larguraParaTela, urlNaLargura } = /** @type {any} */ (new Function(`${bloco}; return { larguraParaTela, urlNaLargura };`))();
+const { larguraParaTela, urlNaLargura, voltaAoLh3 } = /** @type {any} */ (new Function(`${bloco}; return { larguraParaTela, urlNaLargura, voltaAoLh3 };`))();
 const WS = JSON.parse(pagina(3).match(/const PHOTO_WS = (\[[^\]]*\]);/)?.[1] ?? '[]');
 const LH3 = 'https://lh3.googleusercontent.com/d/';
 
@@ -92,6 +93,54 @@ describe('largura de cada foto por pixels físicos (largura CSS × DPR)', () => 
     expect(html).toContain('lbImg.src = fotoUrl(cur);');
     expect(html).toContain('const u = fotoUrl(i);');
     expect(html).not.toMatch(/\.src = PHOTOS\[/);
+  });
+});
+
+describe('capas pela rota do site (/f/) e a volta ao lh3 (#137)', () => {
+  const IDS = ['CAPA_DO_SITE_01', 'CAPA_DO_SITE_02'];
+  const comRota = async (/** @type {any} */ extra = {}) => eventHTML({ ...base, photos: IDS.map(id => LH3 + id), ...extra }, '2026', null, 'N', 'dn', 'ft', null, await assinadorDeFotos('s'.repeat(48), 'a', IDS));
+
+  it('toda largura que a página pede é servida exata pela rota (senão o srcset mente)', () => {
+    for (const w of [...WS, 2400]) expect(FOTO_LARGURAS).toContain(w);
+  });
+
+  it('a <img>, o srcset, o <source> WebP e o carrossel usam a rota; nenhuma capa fica no lh3', async () => {
+    const html = await comRota();
+    const hero = html.slice(html.indexOf('id="carousel"'), html.indexOf('class="c-btn c-prev"'));
+    const k = '\\?k=a\\.[\\w-]{8}';
+    expect(hero).toMatch(new RegExp(`src="/f/${IDS[0]}/1600j${k}"`));
+    expect(hero).toMatch(new RegExp(` srcset="/f/${IDS[0]}/800j${k} 800w, /f/${IDS[0]}/1200j${k} 1200w, /f/${IDS[0]}/1600j${k} 1600w"`));
+    expect(hero).toMatch(new RegExp(`<source type="image/webp" srcset="/f/${IDS[0]}/800${k} 800w, `));
+    expect(hero).not.toContain('lh3.googleusercontent.com');
+    const fotos = JSON.parse(html.match(/const PHOTOS = (\[[^\]]*\]);/)?.[1] ?? '[]');
+    expect(fotos).toHaveLength(2);
+    fotos.forEach((/** @type {string} */ u, /** @type {number} */ i) => expect(u).toMatch(new RegExp(`^/f/${IDS[i]}/1600j${k}$`)));
+    // O cartão do WhatsApp não muda: endereço absoluto, com o recorte do lh3.
+    expect(html).toContain(`<meta property="og:image" content="${LH3}${IDS[0]}=w1200-h630-c"`);
+  });
+
+  it('o script pede o mesmo endereço que o navegador escolheu no srcset (a 1ª foto não baixa duas vezes)', async () => {
+    const html = await comRota();
+    const u = JSON.parse(html.match(/const PHOTOS = (\[[^\]]*\]);/)?.[1] ?? '[]')[0];
+    for (const w of WS) {
+      expect(html).toContain(`${urlNaLargura(u, w, true, LH3, '=w1600')} ${w}w`);
+      expect(html).toContain(`${urlNaLargura(u, w, false, LH3, '=w1600')} ${w}w`);
+      // Sem o "j", um navegador antigo receberia WebP e a capa sumiria.
+      expect(urlNaLargura(u, w, false, LH3, '=w1600')).toContain(`/${w}j?k=`);
+      expect(urlNaLargura(u, w, true, LH3, '=w1600')).toContain(`/${w}?k=`);
+    }
+  });
+
+  it('voltaAoLh3: a mesma foto, largura e formato; o que não é da rota não volta para lugar nenhum', () => {
+    expect(voltaAoLh3('https://fotos.lucafchala.com/f/CAPA_DO_SITE_01/1200?k=a.Ab3dE9xZ', LH3)).toBe(`${LH3}CAPA_DO_SITE_01=w1200-rw`);
+    expect(voltaAoLh3('/f/CAPA_DO_SITE_01/1600j?k=a.Ab3dE9xZ', LH3)).toBe(`${LH3}CAPA_DO_SITE_01=w1600`);
+    for (const u of [`${LH3}abc=w1600`, 'https://i.ytimg.com/vi/x/hqdefault.jpg', 'https://exemplo.com/x/f/abc/1200?k=1', '', undefined]) expect(voltaAoLh3(u, LH3)).toBe('');
+  });
+
+  it('a volta passa pelo ouvinte da página, sem onerror inline (a CSP o bloquearia)', async () => {
+    const html = await comRota();
+    expect(html).toContain('if (voltaCapa(t)) return;');
+    expect(html).not.toMatch(/<[^>]+\sonerror=/);
   });
 });
 

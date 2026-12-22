@@ -1356,6 +1356,19 @@ export function semOcultas(dados, ocultas) {
 }
 
 /**
+ * O ID do Drive de uma das "Fotos de capa" do projeto (link do lh3 ou do
+ * Drive), ou ''. Outro endereço não entra: a página só carrega imagem do lh3.
+ * @param {unknown} url
+ */
+export function idDaCapa(url) {
+  if (typeof url !== 'string') return '';
+  const m = url.match(/^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]+)/)
+    || url.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/)
+    || url.match(/^https:\/\/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:.*&)?id=([\w-]+)/);
+  return m && ID_RE.test(m[1]) ? m[1] : '';
+}
+
+/**
  * Lista de fotos ocultas como o evento grava: IDs do Drive válidos, sem
  * repetição, no máximo GALERIA_MAX_OCULTAS. Qualquer outra forma vira lista
  * vazia — este campo decide o que o público vê, não pode guardar lixo.
@@ -1370,6 +1383,37 @@ export function normalizaOcultas(v) {
     if (out.size >= GALERIA_MAX_OCULTAS) break;
   }
   return [...out];
+}
+
+/**
+ * O projeto com as capas que o PÚBLICO pode ver: sem as fotos ocultas em
+ * `photos`, `thumbnailUrl` e `capasEventos` (6.13.1). Ocultar é o que o dono
+ * faz quando alguém pede para tirar uma foto, e a capa não pode ficar de fora
+ * disso. Toda página que mostra capa passa por aqui; o painel mostra o registro
+ * cru. A próxima capa assume o lugar; sem nenhuma, é um projeto sem capa.
+ *
+ * O endereço é conferido pelos pedaços com cara de ID, e não por `idDaCapa`:
+ * um formato que ela não conhece (http, link antigo do Drive) deixaria a foto
+ * passar, e aqui o erro tem de ser para o lado de esconder.
+ * @template {Record<string, any>} T
+ * @param {T} evento
+ * @returns {T}
+ */
+export function comCapasVisiveis(evento) {
+  const ocultas = new Set(normalizaOcultas(evento.fotosOcultas));
+  if (!ocultas.size) return evento;
+  const visivel = (/** @type {unknown} */ url) => !(String(url ?? '').match(/[\w-]{10,}/g) || []).some(id => ocultas.has(id));
+  // O texto alternativo casa com a foto pela posição: os dois saem juntos.
+  const alts = Array.isArray(evento.photoAlts) ? evento.photoAlts : [];
+  const ficam = (Array.isArray(evento.photos) ? evento.photos : []).map((url, i) => ({ url, alt: alts[i] ?? '' })).filter(f => visivel(f.url));
+  const porEvento = evento.capasEventos && typeof evento.capasEventos === 'object' ? evento.capasEventos : {};
+  return {
+    ...evento,
+    photos: ficam.map(f => f.url),
+    photoAlts: ficam.map(f => f.alt),
+    thumbnailUrl: visivel(evento.thumbnailUrl) ? evento.thumbnailUrl : ficam[0]?.url || '',
+    capasEventos: Object.fromEntries(Object.entries(porEvento).filter(([, id]) => visivel(id))),
+  };
 }
 
 /**

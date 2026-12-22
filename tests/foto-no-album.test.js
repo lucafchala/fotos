@@ -146,6 +146,16 @@ describe('quando a conferência NÃO bloqueia (falha aberta, só nestes casos)',
     expect((await pede(CAPA)).status).toBe(200);
   });
 
+  it('a cópia velha da capa é servida mas não renovada: apagada do Drive, ela sai; a da lista renova', async () => {
+    guarda('RAIZ_PASTA_0001', [NA_LISTA]);
+    const get = r2.get.bind(r2);
+    r2.get = async (/** @type {any} */ k) => { const o = await get(k); return o && { uploaded: new Date('2026-11-24T12:00:00Z'), body: o.body, arrayBuffer: () => new Response(o.body).arrayBuffer() }; };
+    expect(await (await pede(CAPA)).text()).toBe('R2-CAPA');
+    expect(r2.gravadas).toEqual([]);
+    expect(await (await pede(NA_LISTA)).text()).toBe('R2-A');
+    expect(r2.gravadas).toEqual([`w/${NA_LISTA}/480.webp`]);
+  });
+
   it('indexador (token dele) aquece o R2 sem depender da lista', async () => {
     guarda('RAIZ_PASTA_0001', [NA_LISTA]);
     env.ROSTO_INDEXADOR_TOKEN = 'i'.repeat(48);

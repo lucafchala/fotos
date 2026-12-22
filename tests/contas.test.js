@@ -3,7 +3,7 @@
 // falta devolver ao dono, o registro de mudanças), e quem pode mexer.
 import { describe, it, expect, vi } from 'vitest';
 import { withDurableObjects } from './helpers/do.js';
-import { centavosDe, reais, validaLancamento, normalizaContas, totais, duracao, visaoPublica, importaCSV, leCSV, COLUNAS_CSV, contasVazias } from '../src/contas.js';
+import { centavosDe, reais, validaLancamento, normalizaContas, totais, duracao, meta, META, reaisCheios, visaoPublica, importaCSV, leCSV, COLUNAS_CSV, contasVazias } from '../src/contas.js';
 import { contasHTML } from '../src/ui/contas.js';
 import { validateSlug } from '../src/utils.js';
 
@@ -67,7 +67,8 @@ describe('até quando o saldo paga o site', () => {
       expect(duracao(c, HOJE)).toMatchObject({ semSaldo: true });
       const h = contasHTML({ v: visaoPublica(c, HOJE), previa: false, noAlbum: true });
       expect(h).toContain('não há saldo livre');
-      expect(h).not.toContain('O saldo livre paga');
+      expect(h).not.toContain('O site está pago até');
+      expect(h).toContain('0 de 24 meses pagos');
     }
   });
   it('próxima cobrança a mais de um ano é erro de digitação', () => {
@@ -84,9 +85,43 @@ describe('até quando o saldo paga o site', () => {
   });
   it('a página diz o prazo e que é estimativa', () => {
     const h = contasHTML({ v: visaoPublica(livro(10000, { centavos: 3000, data: '2027-01-19', descricao: 'Servidor' }), HOJE), previa: false, noAlbum: true });
-    expect(h).toContain('cerca de 3 meses de site, até abril de 2027');
+    expect(h).toContain('<h2>O site está pago até</h2><b>Abril de 2027</b>');
+    expect(h).toContain('3 de 24 meses pagos');
     expect(h).toContain('não conta doações futuras');
     expect(h).toContain('por mês');
+  });
+});
+
+describe('a meta: o site no ar até o fim de 2028', () => {
+  const livro = (/** @type {number} */ saldo, /** @type {any[]} */ ...fixos) => ({ ...contasVazias(), lancamentos: [l({ id: 'd', tipo: 'doacao', centavos: saldo }), ...fixos.map((f, i) => l({ id: `f${i}`, tipo: 'fixo', cada: 'mes', ...f }))] });
+  const pagina = (/** @type {any} */ c, hoje = HOJE, noAlbum = true) => contasHTML({ v: visaoPublica(c, hoje), previa: false, noAlbum });
+  const mensal = { centavos: 3000, data: '2027-01-19' }, anual = { centavos: 2401, data: '2027-05-21', cada: 'ano' };
+  it('soma as cobranças até a meta e tira o saldo livre', () => {
+    // 24 mensalidades (19/01/2027 a 19/12/2028) e 2 anuais.
+    expect(meta(livro(10000, mensal, anual), HOJE)).toEqual({ ate: META, custo: 76802, falta: 66802, meses: 24, porMes: 3201 });
+    expect(reaisCheios(66802)).toBe('R$ 669');
+  });
+  it('o vermelho entra no que falta; meta paga não pede mais; sem custo ou com a data passada, não há meta', () => {
+    const c = livro(100, mensal);
+    c.lancamentos.push(l({ id: 'g', centavos: 1100 }));
+    expect(meta(c, HOJE)?.falta).toBe(72000 + 1000);
+    expect(meta(livro(100), HOJE)).toBeNull();
+    expect(meta(livro(100, mensal), META)).toBeNull();
+    const paga = pagina(livro(72000, mensal));
+    expect(paga).toContain('A meta foi alcançada');
+    expect(paga).not.toContain('#apoiar');
+    expect(pagina(livro(72000, mensal), META)).not.toContain('#apoiar');
+  });
+  it('o topo mostra o prazo, o custo por mês e o botão; nem o saldo nem o total que falta; o saldo continua na página', () => {
+    const h = pagina(livro(10000, mensal));
+    const topo = h.slice(h.indexOf('ct-topo duas'), h.indexOf('ct-grade"'));
+    expect(topo).toContain('dezembro de 2028');
+    expect(topo).toContain('cerca de <strong>R$ 30 por mês</strong>');
+    expect(h).not.toMatch(/Faltam|R\$ 620/);
+    expect(topo).toContain('href="/#apoiar"');
+    expect(topo).not.toContain('R$ 100');
+    expect(h.slice(h.indexOf('ct-grade"'))).toContain('<dt>Saldo</dt><dd>R$ 100,00</dd>');
+    expect(pagina(livro(10000, mensal), HOJE, false)).toContain('href="https://entrenos2026.com/#apoiar"');
   });
 });
 

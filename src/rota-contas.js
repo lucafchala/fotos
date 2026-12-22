@@ -2,7 +2,7 @@
 // /contas.csv e a API do painel. As regras do dinheiro estão em src/contas.js.
 
 import {
-  normalizaContas, validaLancamento, registraMudanca, resumoDoLancamento, visaoPublica, totais, duracao, importaCSV, linhasPublicasCSV, idValido, reais, MAX_LANCAMENTOS,
+  normalizaContas, validaLancamento, registraMudanca, resumoDoLancamento, visaoPublica, totais, duracao, meta, importaCSV, linhasPublicasCSV, idValido, reais, MAX_LANCAMENTOS,
 } from './contas.js';
 import { contasHTML } from './ui/contas.js';
 import { CORPO_JSON_MAX, DOMINIOS_DE_ALBUM } from './config.js';
@@ -77,7 +77,7 @@ export async function handleContasPagina(request, env, url, nonce, formato) {
 }
 
 /** @param {Contas} c @param {Record<string, number>} [extra] */
-const paraOPainel = (c, extra) => jsonSemCache({ ...c, totais: totais(c), duracao: duracao(c, hojeEmSaoPaulo()), ...extra });
+const paraOPainel = (c, extra) => jsonSemCache({ ...c, totais: totais(c), duracao: duracao(c, hojeEmSaoPaulo()), meta: meta(c, hojeEmSaoPaulo()), ...extra });
 
 /**
  * GET /api/contas (o livro inteiro) e POST /api/contas `{acao, rev, …}`.

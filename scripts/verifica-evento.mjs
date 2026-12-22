@@ -24,10 +24,11 @@
 // os celulares baixavam 3 fotos de 1600 px só para abrir a página.
 
 // As funções passadas a addInitScript/evaluate rodam DENTRO do Chromium.
-/* global navigator, MouseEvent, document, window, localStorage, PerformanceObserver */
+/* global navigator, MouseEvent, document, window, localStorage, PerformanceObserver, getComputedStyle */
 import { existsSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { eventHTML } from '../src/ui/event.js';
+import { assinadorDeFotos } from '../src/foto-rota.js';
 import { htmlSecurityHeaders } from '../src/security.js';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
@@ -68,6 +69,15 @@ const HTML_COM_BEACON = eventHTML(/** @type {any} */ (EVENTO), 2026, 'tok-de-tes
 // pública" (botão e atalho fixo para /galeria/<slug>). O EVENTO acima usa 'x'
 // de propósito. O popup da nova galeria saiu na v3.1 (cenário 6b).
 const HTML_GALERIA = eventHTML(/** @type {any} */ ({ ...EVENTO, slug: 'galeria-teste', driveUrl: 'https://drive.google.com/drive/folders/PASTA_TESTE_00001' }), 2026, '', NONCE, 'drive-nonce', '');
+// As capas pela rota do site (/f/, #137), com a assinatura de verdade. Os ids
+// das FOTOS acima são curtos demais para a rota: aqueles cenários são os do lh3.
+const CAPAS_ROTA = Array.from({ length: 4 }, (_, i) => `CAPA_DA_ROTA_0${i}`);
+const ASSINA_CAPA = await assinadorDeFotos('s'.repeat(48), EVENTO.slug, CAPAS_ROTA);
+const comRota = (/** @type {number} */ n) => eventHTML(/** @type {any} */ ({ ...EVENTO, photos: CAPAS_ROTA.slice(0, n).map(id => `https://lh3.googleusercontent.com/d/${id}`) }),
+  2026, '', NONCE, 'drive-nonce', '', null, ASSINA_CAPA);
+// Com tamanho de foto: no PNG de 1 px, o srcset arredonda a largura para 0 e uma
+// imagem carregada fica igual a uma que falhou.
+const FOTO_GRANDE = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#789"/></svg>';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 // Turnstile de mentira: `modo` 'ok' entrega ficha em 300 ms; 'erro' chama o
@@ -101,7 +111,7 @@ const abertas = [];
 /**
  * @param {{ viewport?: { width: number, height: number }, dpr?: number, turnstile?: 'ok'|'erro'|'bloqueado', html?: string,
  *   driveLink?: (n: number, body: any) => { status: number, json: any },
- *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean }} o
+ *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean, rotaFora?: boolean }} o
  */
 async function abre(o = {}) {
   const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: o.dpr || 3, colorScheme: o.escuro ? 'dark' : 'light' });
@@ -112,12 +122,12 @@ async function abre(o = {}) {
     });
   }
   const estado = {
-    fotos: /** @type {string[]} */ ([]), driveLink: 0, driveCode: 0, erros: /** @type {string[]} */ ([]), corpos: /** @type {any[]} */ ([]),
+    fotos: /** @type {string[]} */ ([]), rota: /** @type {string[]} */ ([]), driveLink: 0, driveCode: 0, erros: /** @type {string[]} */ ([]), corpos: /** @type {any[]} */ ([]),
     csp: /** @type {string[]} */ ([]), beacon: { script: 0, envio: 0 }, turnstile: 0,
   };
   abertas.push({
     nome: `${o.html === HTML_FAMILIA ? 'família' : o.html === HTML_COM_BEACON ? 'beacon' : o.html === HTML_GALERIA ? 'galeria' : 'público'} ${(o.viewport || { width: 390 }).width}@${o.dpr || 3}`
-      + `${o.turnstile && o.turnstile !== 'ok' ? ` turnstile ${o.turnstile}` : ''}${o.saveData ? ' economia de dados' : ''}${o.escuro ? ' escuro' : ''}`,
+      + `${o.turnstile && o.turnstile !== 'ok' ? ` turnstile ${o.turnstile}` : ''}${o.saveData ? ' economia de dados' : ''}${o.rotaFora ? ' rota /f/ fora' : ''}${o.escuro ? ' escuro' : ''}`,
     csp: estado.csp,
   });
   page.on('pageerror', e => estado.erros.push(String(e)));
@@ -130,12 +140,16 @@ async function abre(o = {}) {
       if (o.turnstile === 'bloqueado') return route.abort();
       return route.fulfill({ contentType: 'text/javascript', body: turnstileFalso(o.turnstile || 'ok') });
     }
-    if (u.host === 'lh3.googleusercontent.com') { estado.fotos.push(u.pathname.replace('/d/', '')); return route.fulfill({ contentType: 'image/png', body: PNG }); }
+    if (u.host === 'lh3.googleusercontent.com') { estado.fotos.push(u.pathname.replace('/d/', '')); return u.pathname.includes('CAPA_DA_ROTA') ? route.fulfill({ contentType: 'image/svg+xml', body: FOTO_GRANDE }) : route.fulfill({ contentType: 'image/png', body: PNG }); }
     if (u.host === 'static.cloudflareinsights.com') { estado.beacon.script++; return route.fulfill({ contentType: 'text/javascript', body: BEACON_FALSO }); }
     if (u.host === 'cloudflareinsights.com') { estado.beacon.envio++; return route.fulfill({ status: 204, body: '' }); }
     if (u.host !== 'fotos.test') return route.fulfill({ status: 204, body: '' });
     // Os cabeçalhos de verdade (CSP estrita com o nonce da página inclusive).
     if (u.pathname === '/evento') return route.fulfill({ status: 200, headers: htmlSecurityHeaders(NONCE), body: o.html || HTML });
+    if (u.pathname.startsWith('/f/')) {
+      estado.rota.push(u.pathname + u.search);
+      return o.rotaFora ? route.fulfill({ status: 404, contentType: 'text/plain', body: 'Não encontrada.' }) : route.fulfill({ contentType: 'image/svg+xml', body: FOTO_GRANDE });
+    }
     if (u.pathname === '/api/drive-link') {
       estado.driveLink++;
       const corpo = JSON.parse(r.postData() || '{}');
@@ -203,6 +217,59 @@ try {
     await page.waitForTimeout(300);
     registra(estado.fotos.some(f => f === 'FOTO1=w2400-rw'), `${nome}: ampliar pede w2400`, estado.fotos.slice(-2));
     registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
+    await ctx.close();
+  }
+
+  // ---- 1e. As capas pela rota do site, e a volta ao lh3 (#137) --------------
+  // Com a rota de pé, nada vai ao Google e a 1ª foto tem um endereço só. Com ela
+  // fora, a mesma foto vem do lh3, na mesma largura e formato, sem a pessoa ver
+  // buraco, e a página para de insistir na rota.
+  /** @param {import('playwright-core').Locator} img */
+  const vista = img => img.evaluate(i => {
+    const el = /** @type {HTMLImageElement} */ (i);
+    return { src: el.currentSrc, ok: el.complete && el.naturalWidth > 0 && getComputedStyle(el).opacity === '1' };
+  });
+  {
+    const { ctx, page, estado } = await abre({ html: comRota(4) });
+    const k = `?k=${ASSINA_CAPA(CAPAS_ROTA[0])}`;
+    const a = await vista(page.locator('#c-img'));
+    registra(a.ok && a.src.endsWith(`/f/${CAPAS_ROTA[0]}/1200${k}`) && estado.fotos.length === 0, 'capa pela rota: carrega por /f/ em w1200 WebP, nada do lh3', { ...a, lh3: estado.fotos });
+    await page.locator('#c-img').dispatchEvent('click');
+    await page.waitForTimeout(300);
+    // Conta endereços, não pedidos: interceptando, o Playwright desliga o cache
+    // HTTP, e o Chromium pode pedir de novo o que na vida real vem do cache (a
+    // rota manda max-age; tests/foto-assinada.test.js). O que evita baixar duas
+    // vezes é o lightbox usar o mesmo endereço da página.
+    registra(new Set(estado.rota.filter(u => u.includes(CAPAS_ROTA[0]))).size === 1, 'capa pela rota: o lightbox usa o mesmo endereço da 1ª foto, sem baixar outra', estado.rota);
+    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 10, clientY: 10 })));
+    await page.waitForTimeout(300);
+    registra(estado.rota.includes(`/f/${CAPAS_ROTA[0]}/2400${k}`), 'capa pela rota: ampliar pede w2400 pela rota', estado.rota.slice(-1));
+    await page.locator('.lb-next').dispatchEvent('click');
+    await page.waitForTimeout(400);
+    const b = await vista(page.locator('#c-img'));
+    registra(b.ok && b.src.includes(`/f/${CAPAS_ROTA[1]}/1200?k=`) && estado.fotos.length === 0, 'capa pela rota: ›› segue na rota', b);
+    registra(estado.erros.length === 0, 'capa pela rota: sem erro de JS', estado.erros);
+    await ctx.close();
+  }
+  for (const n of [4, 1]) {
+    const nome = n > 1 ? 'carrossel' : 'foto única';
+    const { ctx, page, estado } = await abre({ html: comRota(n), rotaFora: true });
+    const sel = n > 1 ? '#c-img' : '.hero-foto img';
+    const a = await vista(page.locator(sel));
+    registra(a.ok && a.src.endsWith(`/d/${CAPAS_ROTA[0]}=w1200-rw`), `rota fora, ${nome}: a capa vem do lh3 e aparece`, a);
+    await page.locator(sel).dispatchEvent('click');
+    await page.waitForTimeout(400);
+    const l = await vista(page.locator('#lb-img'));
+    registra(l.ok && new URL(l.src).host === 'lh3.googleusercontent.com', `rota fora, ${nome}: o lightbox também`, l);
+    if (n > 1) {
+      await page.locator('.lb-next').dispatchEvent('click');
+      await page.waitForTimeout(400);
+      const b = await vista(page.locator(sel));
+      registra(b.ok && b.src.endsWith(`/d/${CAPAS_ROTA[1]}=w1200-rw`), 'rota fora: ›› vem do lh3', b);
+    }
+    // No máximo a 1ª foto e as vizinhas pré-carregadas antes de a falha chegar.
+    registra(estado.rota.length <= 3, `rota fora, ${nome}: a página para de insistir na rota`, estado.rota);
+    registra(estado.erros.length === 0, `rota fora, ${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
   }
 

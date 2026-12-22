@@ -53,7 +53,7 @@ Os créditos ficam no campo **Créditos por pasta** (bloco Fotos e Drive), uma l
 
 1. Entre no site logado e abra a foto na galeria.
 2. Toque no olho **Ocultar dos visitantes**.
-3. A foto some para o público em até 2 minutos, e o download dela deixa de funcionar. Você continua vendo, com o selo "Oculta".
+3. A foto some para o público em até 2 minutos, e o download dela deixa de funcionar. Você continua vendo, com o selo "Oculta". Se ela era capa do projeto, a próxima capa assume o lugar.
 4. Para mostrar de novo, toque no olho outra vez.
 
 ### Como responder um pedido de remoção

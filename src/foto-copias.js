@@ -2,8 +2,8 @@
 // apagar as cópias do que foi ocultado e a faxina diária.
 
 import { apagaCopiasDaFoto, assinadorDeFotos } from './foto-rota.js';
-import { normalizaOcultas } from './drive.js';
-import { getEvents, noteDegraded } from './utils.js';
+import { comCapasVisiveis, idDaCapa, normalizaOcultas } from './drive.js';
+import { albumAbertoAoPublico, getEvents, noteDegraded } from './utils.js';
 import { signingSecret } from './respostas.js';
 
 /**
@@ -45,6 +45,25 @@ export async function faxinaDasOcultasNoR2(env) {
 export async function comChaveDaFoto(env, slug, achados) {
   const assina = await assinadorDeFotos(signingSecret(env), slug, achados.map(a => a.id));
   return achados.map(a => ({ ...a, k: assina(a.id) }));
+}
+
+/**
+ * A assinatura das capas de um projeto, para `capaDoSite` (6.13.0, #137), ou
+ * null: todas direto do lh3, como antes. Só assina o que a rota /f/ serve ao
+ * público: com "Em breve" ela responde 404, e a página faria um pedido perdido
+ * antes de cair no lh3 (a foto oculta nem chega à página, `comCapasVisiveis`). `CAPAS_NO_SITE = "0"` desliga.
+ * @param {Env} env
+ * @param {import('./utils.js').Evento} evento
+ * @returns {Promise<((id: string) => string) | null>}
+ */
+export async function assinadorDeCapas(env, evento) {
+  if (String(env.CAPAS_NO_SITE ?? '').trim() === '0' || !albumAbertoAoPublico(evento)) return null;
+  const { photos } = comCapasVisiveis(evento);
+  const ids = new Set((Array.isArray(photos) ? photos : []).map(idDaCapa).filter(Boolean));
+  if (!ids.size) return null;
+  const assina = await assinadorDeFotos(signingSecret(env), evento.slug, ids);
+  // Sem o segredo, `assinadorDeFotos` dá o slug a qualquer ID: a lista vale aqui.
+  return id => (ids.has(id) ? assina(id) : '');
 }
 
 /**

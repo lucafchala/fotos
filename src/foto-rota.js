@@ -29,7 +29,8 @@
 // imagem como resposta.
 import { r2TemEspaco } from './r2-limite.js';
 import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS } from './config.js';
-import { idDriveValido } from './drive.js';
+import { idDriveValido, idDaCapa } from './drive.js';
+import { sizedDriveThumb, driveSrcset } from './utils.js';
 import { assinaCurta, confereCurta } from './security.js';
 
 /** As larguras servidas; o pedido sobe para a próxima da lista. */
@@ -177,6 +178,49 @@ export function assinaturaDaFotoConfere(secret, slug, id, assinatura) {
   return confereCurta(secret, assinatura, 'foto', `${slug}|${id}`);
 }
 
+/**
+ * A foto é uma das capas que o dono escolheu para o projeto ("Fotos de capa" e
+ * a capa de cada evento)? Elas não precisam estar na lista do álbum.
+ * @param {Record<string, any>} evento
+ * @param {string} id
+ */
+export function fotoDeCapaDoEvento(evento, id) {
+  if ((Array.isArray(evento.photos) ? evento.photos : []).some((/** @type {unknown} */ u) => idDaCapa(u) === id)) return true;
+  const por = evento.capasEventos && typeof evento.capasEventos === 'object' ? Object.values(evento.capasEventos) : [];
+  return por.some(v => v === id);
+}
+
+/**
+ * O endereço de uma capa: a rota do site (`/f/`, com R2 e cache) quando o ID é
+ * capa DESTE evento e veio assinado; senão o que `sizedDriveThumb` sempre deu
+ * (o lh3, ou a URL de fora intacta). Quem decide o que pode ser assinado é
+ * `assinadorDeCapas` (foto-copias.js); sem `assina`, tudo segue no Google.
+ * @param {Record<string, any>} evento
+ * @param {string} url
+ * @param {number} largura
+ * @param {{ webp?: boolean, assina?: ((id: string) => string) | null }} [opcoes]
+ */
+export function capaDoSite(evento, url, largura, { webp = false, assina = null } = {}) {
+  const direto = sizedDriveThumb(url, largura, { webp });
+  if (!assina || !driveSrcset(url, [largura])) return direto;
+  const id = idDaCapa(url);
+  const k = id && fotoDeCapaDoEvento(evento, id) ? assina(id) : '';
+  return k ? `/f/${id}/${larguraServida(largura)}${webp ? '' : 'j'}?k=${k}` : direto;
+}
+
+/**
+ * O `srcset` da mesma capa, com a mesma escolha (site ou lh3) em toda largura.
+ * '' para URL que não é do lh3, como em `driveSrcset`.
+ * @param {Record<string, any>} evento
+ * @param {string} url
+ * @param {number[]} larguras
+ * @param {{ webp?: boolean, assina?: ((id: string) => string) | null }} [opcoes]
+ */
+export function capaDoSiteSrcset(evento, url, larguras, opcoes = {}) {
+  if (!driveSrcset(url, larguras)) return '';
+  return larguras.map(w => `${capaDoSite(evento, url, w, opcoes)} ${w}w`).join(', ');
+}
+
 /** @param {number} w */
 export function larguraServida(w) {
   return FOTO_LARGURAS.find(x => x >= w) || FOTO_LARGURAS[FOTO_LARGURAS.length - 1];
@@ -215,7 +259,7 @@ function cabecalhos(tipo, origem = '', privado = undefined) {
  * @param {{ FOTOS_R2?: any }} env
  * @param {{ waitUntil(p: Promise<any>): void }} ctx
  * @param {{ id: string, w: number, jpeg: boolean, capa?: boolean }} alvo
- * @param {{ fetch?: typeof fetch, cache?: any, privado?: 'navegador' | 'nunca' }} [deps]
+ * @param {{ fetch?: typeof fetch, cache?: any, privado?: 'navegador' | 'nunca', renova?: boolean }} [deps]
  *   `fetch` e `cache`: para os testes. `privado`: quem chama já conferiu o
  *   acesso (handleFoto) e esta resposta não é do público:
  *    - 'navegador' (álbum ainda fechado, visto pela prévia, pela editora ou
@@ -223,6 +267,7 @@ function cabecalhos(tipo, origem = '', privado = undefined) {
  *    - 'nunca' (foto OCULTA, vista pelo dono ou pela editora): ninguém guarda,
  *      e nada é gravado no cache da Cloudflare nem no R2 — ocultar apagou as
  *      cópias de lá, e ver a foto no painel não pode trazê-las de volta.
+ *   `renova: false`: a cópia do R2 é servida, mas não ganha prazo novo.
  * @returns {Promise<Response>}
  */
 export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
@@ -273,7 +318,7 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
         // Miniatura que alguém ainda pede, mas já passou da metade do prazo:
         // regrava (renova o `uploaded`), para a varredura só apagar o que
         // ninguém pede. Uma regravação por miniatura a cada meio prazo.
-        if (guarda && precisaRenovar(obj.uploaded)) {
+        if (guarda && deps.renova !== false && precisaRenovar(obj.uploaded)) {
           const bytes = await obj.arrayBuffer();
           ctx.waitUntil(Promise.resolve(env.FOTOS_R2.put(chaveR2, bytes, { httpMetadata: { contentType: tipoR2 } })).catch((/** @type {unknown} */ e) => console.error('foto: renovar a cópia do R2 falhou', e)));
           obj = { body: new Response(bytes).body };
@@ -325,7 +370,10 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
 // Validade das cópias no R2 (pedido do dono em 01/12/2026: o R2 guarda
 // só o que está em uso). Tudo no bucket deriva do Drive e volta numa ida ao
 // Google, na primeira vez que alguém pede:
-//  - miniaturas (`w/…`): quem é pedido renova a cópia (respondeFoto);
+//  - miniaturas (`w/…`): quem é pedido renova a cópia (respondeFoto), menos a
+//    capa escolhida pelo dono: ela não é conferida contra a lista do álbum, e
+//    renovando sozinha uma foto apagada do Drive ficaria no ar para sempre.
+//    Vencida, sai na varredura e volta do Google, se ainda existir lá;
 //  - originais (`o/…`, o "Baixar" e o vídeo): entram no R2 no primeiro
 //    download e ficam R2_ORIGINAL_VALIDADE_MS (30 dias) a partir da gravação.
 //    Não renovam: depois disso saem (lifecycle do bucket, e a varredura e a

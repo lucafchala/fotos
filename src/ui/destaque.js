@@ -16,6 +16,7 @@
 
 import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, exigeAprovacao, sizedDriveThumb } from '../utils.js';
 import { DOMINIOS_DE_ALBUM } from '../config.js';
+import { comCapasVisiveis } from '../drive.js';
 import { dataDoLancamento, chegaEmHTML, SCRIPT_FUSO } from './em-breve.js';
 
 /**
@@ -44,8 +45,9 @@ export function albumEmDestaque(eventos, agora = Date.now()) {
   return candidatos.find(e => e.pinned) || candidatos[0] || null;
 }
 
-/** Os textos e o link do destaque. @param {import('../utils.js').Evento} e */
-function dados(e) {
+/** Os textos e o link do destaque. @param {import('../utils.js').Evento} registro */
+function dados(registro) {
+  const e = comCapasVisiveis(registro);
   const slug = String(e.slug || '');
   const origem = origemDoAlbum(slug);
   const proprio = origem !== 'https://fotos.lucafchala.com';

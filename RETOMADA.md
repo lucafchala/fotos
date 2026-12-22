@@ -731,13 +731,16 @@ vão na publicação. Foi assim, em 12/10/2026, que "o script não funciona" vir
 ### 5.17-a. R2: a miniatura expira, o original tem 30 dias
 
 As miniaturas (`w/<id>/<largura>.webp|jpg`) se refazem com uma ida ao Google,
-então têm validade de 30 dias (`R2_PREVIA_VALIDADE_MS`, `src/foto-rota.js`). O
+então têm validade de 7 dias (`R2_PREVIA_VALIDADE_MS`, `src/foto-rota.js`). O
 R2 não guarda "último acesso", e gravar um por leitura custaria uma escrita por
 foto vista; por isso o uso renova **pela idade**: ao servir uma miniatura com
-mais de 15 dias, `respondeFoto` a regrava (o `uploaded` volta a zero), e a
+mais de 3 dias e meio, `respondeFoto` a regrava (o `uploaded` volta a zero), e a
 varredura diária do cron (`varrePreviasVelhas`, no `scheduled`) apaga o que
-passou de 30. Quem ninguém pede some; quem alguém pede de novo volta do
-Google.
+passou de 7. Quem ninguém pede some; quem alguém pede de novo volta do
+Google. **A capa escolhida pelo dono não renova** (6.13.0): ela não é conferida
+contra a lista do álbum, e renovando sozinha uma foto apagada do Drive não
+sairia do ar. Assim ela some em cerca de uma semana; para tirar na hora, o dono
+a remove de "Fotos de capa" ou a oculta.
 
 **Os originais (`o/<id>`, o "Baixar" e o vídeo) são sob demanda (sem
 pré-cópia desde 17/12/2026)**: o primeiro download grava no R2 (`copiaOriginalParaR2`,
@@ -975,6 +978,20 @@ O álbum com domínio próprio é surpresa até o dono lançar, e o repositório
   **Nunca assine um ID que veio do navegador ou de texto de pasta**: a
   assinatura é a prova de que o ID saiu de uma listagem nossa. Sem o segredo no
   Worker a assinatura fica desligada (§5.4), o resto continua conferido.
+- **Capa da página do projeto (6.13.0, #137):** passa por `capaDoSite()` com a
+  assinatura de `assinadorDeCapas()` (`src/foto-copias.js`), que só assina o que
+  a rota serve ao público. Mudou uma condição em `handleFoto`? Mude lá também,
+  senão a página pede um 404 antes de cair no lh3 (funciona, e ninguém nota). O
+  lh3 é a rede de segurança (`voltaCapa`, em `src/ui/event.js`):
+  `lh3.googleusercontent.com` continua na CSP. Desligar: `CAPAS_NO_SITE = "0"`
+  no `wrangler.toml` (só no painel, o próximo deploy desfaz, §5.5).
+- **Foto oculta não é capa de nada (6.13.1).** Quem mostra capa ao público
+  (`photos`, `thumbnailUrl` ou `capasEventos`) passa o evento por
+  `comCapasVisiveis()` (`src/drive.js`); o painel lê o registro cru. Até a
+  6.13.0 a oculta seguia na home, na página do projeto e no `og:image`.
+  **Página nova com capa: chame a função e inclua a página em
+  `tests/oculta-na-capa.test.js`**, porque ler `thumbnailUrl` direto funciona e
+  ninguém nota.
 - **Ocultar apaga a cópia.** As miniaturas e o original ficam no R2
   (`w/<id>/…`, `o/<id>`); os quatro caminhos que escondem foto passam por
   `apagaCopiasDasOcultadas()` (`src/foto-copias.js`), e foto apagada no Drive passa
