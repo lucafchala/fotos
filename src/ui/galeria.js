@@ -3470,7 +3470,7 @@ const SCRIPT = `
         if (!r.ok) throw new Error(j.error || 'Não foi possível enviar. Tente de novo.');
         return j;
       });
-    }).then(function (j) {
+    }, function () { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }).then(function (j) {
       const txt = document.getElementById('g-rem-ok-txt');
       if (txt) {
         txt.textContent = 'Recebemos o pedido. O fotógrafo vai analisar e você recebe a resposta no e-mail ' + email + '.';

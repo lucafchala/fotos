@@ -24,6 +24,7 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs-aceite input{width:1.3rem;height:1.3rem;flex:none;margin-top:.1rem;accent-color:var(--accent)}
 .rs .rs-pol{font-size:.8rem;margin:.35rem 0 .6rem;color:var(--text-muted)}
 .rs .rs-pol a{color:var(--text-2);text-decoration:underline}
+.rs .rs-como a{display:inline-flex;align-items:center;min-height:44px;color:var(--text);text-decoration:underline;text-underline-offset:3px}
 @media (max-width:520px){.rs-acoes{flex-direction:column-reverse;align-items:stretch}}
 .rs-guia{display:flex;justify-content:center;color:var(--accent);margin:.2rem 0 .1rem}
 .rs-guia svg{width:6.5rem;height:6.5rem}
@@ -35,6 +36,7 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs-baixar{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
 .rs-baixar[hidden]{display:none}
 .rs-baixar .rs-btn{flex:1 1 12rem;min-height:48px}
+@media (min-width:760px){.rs-baixar .rs-btn{max-width:22rem}}
 .rs-talvez{margin-top:1.6rem;padding-top:1rem;border-top:1px dashed var(--border)}
 .rs-talvez>p{font-size:.85rem;color:var(--text-muted);margin:.2rem 0 .6rem}
 .rs-erro{color:var(--warn-text);min-height:1.2em;margin:.4rem 0}
@@ -59,7 +61,9 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 @media (prefers-reduced-motion:reduce){.rs[open] .rs-destaques>*{animation:none}}
 .rs-link{background:none;border:0;color:var(--text-muted);font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer;min-height:44px;padding:0}
 .rs-res{padding:1rem var(--pad) 0}
-.rs-cartao-linha{margin-top:.9rem}
+/* .rs-res na frente: sozinhos, perdiam para o .rs-res p e colavam nas fotos. */
+.rs-res .rs-cartao-linha,.rs-res .rs-de-novo{margin-top:.9rem}
+.rs-de-novo .rs-link{margin-left:.5rem}
 .rs-cam{text-align:center}
 .rs-cam[hidden]{display:none}
 .rs-cam-palco{position:relative;width:min(70vw,280px);aspect-ratio:3/4;margin:.5rem auto;border-radius:14px;overflow:hidden;background:#000}
@@ -74,7 +78,6 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs-cartao h2{font-size:1.05rem;font-weight:600}
 .rs-cartao-sub{font-size:.82rem;color:var(--text-muted);margin:.3rem 0 .8rem}
 #rs-cartao-cv{display:block;width:min(62vw,250px);height:auto;aspect-ratio:9/16;margin:0 auto;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
-.rs-de-novo{margin-top:.9rem}
 .rs-ev{margin-top:1.1rem}.rs-ev h3{display:flex;align-items:baseline;gap:.5rem;font-size:.98rem;font-weight:700;color:var(--text)}
 .rs-ev h3 small{font-size:.78rem;font-weight:500;color:var(--text-muted)}
 .rs-ev .rs-grade{margin-top:.5rem}
@@ -183,7 +186,7 @@ export function rostoHTML(base, { semIsca = false, cartao = false, folha = false
           <li>A comparação é feita pela Amazon Rekognition, em São Paulo. Nem o site nem a Amazon guardam a selfie.</li>
           <li>O resultado é aproximado: pode faltar foto e pode aparecer alguém parecido.</li>
           <li>Use só com o <strong>seu</strong> rosto.</li>
-        </ul>${typeof base === 'string' ? `<p><a href="${base}/ajuda/rosto">Como funciona e dicas</a></p>` : ''}
+        </ul>${typeof base === 'string' ? `<p class="rs-como"><a href="${base}/ajuda/rosto">Como funciona e dicas</a></p>` : ''}
       </div>
       <div id="rs-txt-sair" hidden>
         <p>Envie uma selfie e o site tira o seu rosto da busca deste álbum: ninguém mais acha as suas fotos por ela, nem as que chegarem depois.</p>
@@ -610,6 +613,8 @@ export const SCRIPT_ROSTO = `(function () {
       msg(aviso);
     });
   }
+  // Sem isto, a mensagem do navegador aparecia na tela, em inglês (Failed to fetch).
+  function semRede() { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }
   function manda(lista) {
     var hp = document.getElementById('company_website');
     // O corpo é montado A CADA tentativa, com o token do Turnstile da vez.
@@ -622,7 +627,7 @@ export const SCRIPT_ROSTO = `(function () {
         body: JSON.stringify(corpo)
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, ok: r.ok, corpo: j }; });
-      });
+      }, semRede);
     }
     return comNovasTentativas(envia, tokenNovo, dorme, avisa, D.tentativas || 3).then(function (res) {
       if (cancelada) return null;
@@ -1471,7 +1476,7 @@ export const SCRIPT_BUSCA = `(function () {
           if (!r.ok) throw new Error(j.error || 'A busca não respondeu. Tente de novo.');
           return j;
         });
-      })
+      }, function () { throw new Error('Sem conexão. Confira a internet e tente de novo.'); })
       .then(function (j) {
         var lista = j.resultados || [];
         mostra(termo, lista, '');

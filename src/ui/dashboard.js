@@ -1511,6 +1511,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <h3>Versão ${escape(VERSAO)}</h3>
         <p class="bloco-desc">O que mudou nas últimas versões:</p>
         <ul class="novidades">
+          <li><strong>6.14</strong>: Contas aceita várias doações seguidas e mostra a soma de cada dia; confirmações e avisos mais claros em todo o painel.</li>
           <li><strong>6.13</strong>: as capas da página do projeto saem do próprio site, e a prestação de contas mostra até quando o site está pago e quanto custa um mês.</li>
           <li><strong>6.12</strong>: a prestação de contas diz até quando o saldo paga o site, com custos que se repetem e importação mais segura.</li>
           <li><strong>6.11</strong>: a prestação de contas das doações, em Contas e na página /contas.</li>

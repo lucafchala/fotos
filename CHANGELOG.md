@@ -21,6 +21,26 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.14.0] — 22/12/2026
+
+- **Contas: lançar várias doações e conferir com o extrato.** No painel, o
+  formulário vem primeiro, já em Doação, e guarda o tipo e a data para o
+  próximo. A lista vem por dia, com quantidade e soma. Um lançamento igual
+  avisa, sem impedir, e "Repetir o último" copia o anterior.
+- **O painel não perde o que foi digitado em Contas.** Sem rede ou com outra aba
+  aberta, o formulário fica como estava; sair ou editar por cima pergunta antes.
+- **Correção no painel:** nas confirmações, Enter com o foco em "Cancelar"
+  confirmava a ação. Agora cancela.
+- Painel: índice em Ajustes, setas nos seletores, título do projeto na folha de
+  edição e erros que dizem o que fazer.
+- **Páginas públicas mais claras.** O "Em breve" fica legível sobre a capa, e o
+  contador da foto ampliada volta ao tamanho certo. Sem internet, as telas
+  avisam em português. Botões que dependem de JavaScript só aparecem quando
+  funcionam.
+- **Álbum:** a abertura e a linha do tempo contam os mesmos eventos. No celular,
+  "Copiar código Pix" vem antes do QR, e o link da prestação de contas parece
+  link. Em `/contas`, "Observações" ocupa a linha inteira no computador.
+
 ## [6.13.1] — 22/12/2026
 
 - **Foto ocultada sai também das capas.** Ocultar tirava a foto da galeria, mas,

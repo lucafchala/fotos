@@ -32,7 +32,6 @@ h1{font-weight:600;letter-spacing:-.025em;line-height:1.1;font-size:clamp(1.75re
 .ct-bt{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:1rem;padding:.5rem 1.25rem;border-radius:12px;background:var(--sol);color:#141a33;font-weight:600;text-decoration:none}
 .ct-grade{display:grid;gap:1rem;margin-top:1rem}
 .ct-col{display:grid;gap:1rem;align-content:start;min-width:0}
-.ct-col:empty{display:none}
 h2{font-size:1.125rem;font-weight:600;line-height:1.3}
 .ct-card p{color:var(--txt2);margin-top:.5rem;max-width:62ch}
 .ct-ajuda p{color:var(--txt);margin-top:0}
@@ -59,6 +58,7 @@ details h2{margin-top:1rem}
   .ct-topo.duas{grid-template-columns:1.2fr 1fr;gap:2.5rem;align-items:center}
   .ct-topo{padding:1.75rem}
   .ct-grade{grid-template-columns:1fr 1fr;align-items:start}
+  .ct-larga,.ct-grade>section:first-child{grid-column:1/-1}
   .ct-lista{columns:2;column-gap:2.5rem}
 }
 `;
@@ -123,6 +123,11 @@ export function contasHTML({ v, previa, noAlbum }) {
   ];
   const periodo = !v.primeira ? '' : v.primeira === v.ultima ? ` As doações entraram em ${dataBR(v.primeira)}.` : ` As doações entraram entre ${dataBR(v.primeira)} e ${dataBR(v.ultima)}.`;
   const quando = v.atualizadoEm ? new Date(v.atualizadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  // Sem custos fixos nem "onde está", a coluna não existe (vazia, deixava um buraco).
+  const esquerda = `${v.fixos.length ? `<section class="ct-card" aria-labelledby="ct-fixos"><h2 id="ct-fixos">Quanto custa manter o site</h2>
+        <dl class="ct-conta">${[...v.fixos].sort((a, b) => b.cada.localeCompare(a.cada) || b.centavos - a.centavos).map(l => contaHTML([l.descricao, `${reais(l.centavos)} ${REPETE[l.cada]}`])).join('')}</dl>
+        <p>O prazo é uma estimativa com estes custos e não conta doações futuras.</p></section>` : ''}
+      ${v.onde ? `<section class="ct-card" aria-labelledby="ct-onde"><h2 id="ct-onde">Onde está o dinheiro guardado</h2><p>${escape(v.onde)}</p></section>` : ''}`.trim();
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -143,15 +148,10 @@ export function contasHTML({ v, previa, noAlbum }) {
     <h1>Prestação de contas</h1>
     <p class="ct-sub">Até quando as doações pagam o ${escape(album.titulo)} e em que elas foram gastas.${quando ? ` Atualizado em ${quando}.` : ''}</p>
     ${topoHTML(v, `${inicio}#apoiar`)}
-    <div class="ct-grade"><div class="ct-col">
-      ${v.fixos.length ? `<section class="ct-card" aria-labelledby="ct-fixos"><h2 id="ct-fixos">Quanto custa manter o site</h2>
-        <dl class="ct-conta">${[...v.fixos].sort((a, b) => b.cada.localeCompare(a.cada) || b.centavos - a.centavos).map(l => contaHTML([l.descricao, `${reais(l.centavos)} ${REPETE[l.cada]}`])).join('')}</dl>
-        <p>O prazo é uma estimativa com estes custos e não conta doações futuras.</p></section>` : ''}
-      ${v.onde ? `<section class="ct-card" aria-labelledby="ct-onde"><h2 id="ct-onde">Onde está o dinheiro guardado</h2><p>${escape(v.onde)}</p></section>` : ''}
-      </div>
+    <div class="ct-grade">${esquerda ? `<div class="ct-col">${esquerda}</div>` : ''}
       <section class="ct-card" aria-labelledby="ct-conta"><h2 id="ct-conta">O que entrou e o que saiu</h2>
         <dl class="ct-conta">${conta.map(contaHTML).join('')}</dl></section>
-      ${v.nota ? `<section class="ct-card" aria-labelledby="ct-nota"><h2 id="ct-nota">Observações</h2><p class="ct-nota">${escape(v.nota)}</p></section>` : ''}
+      ${v.nota ? `<section class="ct-card ct-larga" aria-labelledby="ct-nota"><h2 id="ct-nota">Observações</h2><p class="ct-nota">${escape(v.nota)}</p></section>` : ''}
     </div>
     ${v.gastos.length + v.previstos.length + v.rendimentos.length ? `<details class="ct-card"><summary>Ver cada gasto, com data e valor</summary>
       ${listaHTML('', '', v.gastos)}
