@@ -213,6 +213,8 @@ Código em `src/rosto.js`, `src/aws.js` e `scripts/rosto-indexa.mjs`; guia em [`
 
 A seção mostra um "Pix copia e cola" estático, com a chave do controlador. **O site não trata dado de quem doa:** não registra quem clicou, quem copiou o código nem quem pagou. O pagamento acontece no banco de quem doa, fora do site. A chave publicada nunca é CPF (o painel recusa).
 
+Desde a v6.11.0 há uma prestação de contas em `/contas`. O controlador digita os valores a partir do extrato do banco. O sistema guarda, de cada doação, só a data e o valor, sem nome nem outro dado de quem doou, e a página publica apenas o total e a quantidade.
+
 ---
 
 ## 14. Busca nas fotos e moderação automática (v3.7)

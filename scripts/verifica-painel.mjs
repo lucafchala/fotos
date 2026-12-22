@@ -303,7 +303,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       // um bloco de Ajustes 25 px largo demais passou da primeira vez.
       /** @type {string[]} */
       const vazam = [];
-      for (const aba of ['events', 'requests', 'metrics', 'settings']) {
+      for (const aba of ['events', 'requests', 'metrics', 'contas', 'settings']) {
         await page.evaluate(a => /** @type {HTMLElement} */ (document.querySelector('nav.nav [data-tab="' + a + '"]')).click(), aba);
         await espera(page, 350);
         const m = await page.evaluate(() => ({ sw: document.scrollingElement ? document.scrollingElement.scrollWidth : 0, escala: window.visualViewport ? window.visualViewport.scale : 1 }));
@@ -425,7 +425,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       // ---- 2. Criar um evento ---------------------------------------------
       /** A página atrás de um diálogo: `inert` (nem foco nem leitor de tela chegam lá). */
       const inerte = () => page.evaluate(() => /** @type {HTMLElement} */ (document.getElementById('app')).inert);
-      await aciona(page.locator('button.btn-add'), toque);
+      await aciona(page.locator('#tab-events button.btn-add'), toque);
       await page.waitForSelector('#overlay.open');
       registra(await inerte(), `${rotulo}: com a folha do formulário aberta, a página atrás fica inert`, '');
       // A URL ganha o foco 100 ms depois de a folha abrir — mas não pode
@@ -1365,6 +1365,9 @@ for (const escuro of [false, true]) {
       await page.selectOption('#metrics-projeto', 'formatura-medicina-2026');
       await espera(page, 600);
       await verificaAxe(page, registra, `painel: Métricas, aba Galeria com capítulos (${tema})`);
+      await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('nav.nav [data-tab="contas"]')).click());
+      await page.locator('#ct-publicar').waitFor();
+      await verificaAxe(page, registra, `painel: Contas (${tema})`);
       registra(csp.length === 0 && erros.length === 0, `axe (${tema}): sem erro de JS nem mensagem de CSP`, [...erros, ...csp]);
     } finally {
       await ctx.close();

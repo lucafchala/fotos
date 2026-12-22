@@ -747,6 +747,7 @@ fotos/
     ├── pedidos.js          ← pedidos de remoção, um por chave no KV (#198)
     ├── avisoautor.js       ← aviso por e-mail ao autor de uma foto
     ├── aviso.js            ← aviso de fotos novas no celular (Web Push)
+    ├── contas.js / rota-contas.js ← a prestação de contas: as regras do dinheiro (puro) e as rotas /contas e /api/contas
     ├── pix.js / qr.js      ← o código do Pix e o gerador de QR, sem dependência
     ├── previa-permanente.js ← a entrada do Worker da prévia permanente; produção não o importa
     ├── content/
@@ -771,6 +772,7 @@ fotos/
         ├── acesso.js / entrada.js ← o cadeado do evento da turma; a entrada de projeto com senha, código ou pedido
         ├── aguarde.js / em-breve.js ← a contagem do lançamento; o domínio do álbum antes de existir projeto
         ├── numeros.js / ajuda.js / botao-ajuda.js ← "a turma em números" e a ajuda do álbum
+        ├── contas.js       ← HTML da prestação de contas pública /contas
         ├── destaque.js     ← a faixa, o cartão e o popup do álbum lançado
         ├── navegador-embutido.js ← aviso para quem abre dentro do Instagram e afins
         ├── relatorio.js    ← relatório do projeto para o cliente (#439)
@@ -804,6 +806,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 | `removal_requests` | **Legado, some sozinho.** O array único de antes da v2.0. Lido junto com as chaves próprias até o cron diário copiar cada pedido para a sua chave — só então é apagado | ninguém (desde a v2.0); apagado por `migraLegado()` |
 | `categories` | JSON: array de nomes de categorias gerenciáveis | `handleCreateCategory`, `handleDeleteCategory` |
 | `agenda` | Texto do selo de agenda (até 80 caracteres, uma linha); ausente = sem selo. Lido com cache de 30 s por isolate, mais até 30 s para o KV chegar aos outros locais da Cloudflare (`cacheTtl: 30`): até 1 min. Uma falha de leitura só omite o selo. **Fora do backup** — é uma frase, redigitada em segundos | `handleSaveAgenda` |
+| `contas` | A prestação de contas (v6.11.0), um JSON só: `{rev, publicado, nota, onde, atualizadoEm, lancamentos[], historico[]}`. Valores em centavos; até 1000 lançamentos e as 200 últimas mudanças. **Não guarda nome de doador.** `rev` sobe a cada gravação e evita que uma aba apague o que a outra salvou (409). No backup, seção `contas` | `handleContasAPI`, `handleRestoreBackup` |
 | `cron:last` | ISO da última execução do cron diário | `scheduled()` |
 | `backup:ultimo` | ISO do último backup baixado — alimenta o lembrete "Último backup" em Ajustes → Dados | `handleGetBackup` (via `registraUltimoBackup`, só depois do arquivo pronto e fora do caminho da resposta) |
 | `support-dup:<ip>:<hash>` | `"1"`, TTL 1 h — supressão de mensagem de suporte repetida | `handleSupportRequest` (só depois do envio dar certo) |
@@ -970,6 +973,7 @@ compatibilidade sem comprar segurança.
 | GET | `/legal/<slug>` | `docHTML` | Página própria de cada documento de conformidade, renderizada do markdown de `docs/legal/` (e do `SECURITY.md`). Slug desconhecido → 404, nunca uma página vazia. Estática, sem script. Ver [Páginas dos documentos legais](#páginas-dos-documentos-legais) |
 | GET | `/sobre` | `aboutHTML()` | Bio curta, como funciona o trabalho, contato |
 | GET | `/equipamentos` | `gearHTML()` | Lista de equipamento fotográfico |
+| GET | `/contas`, `/contas.csv` | Prestação de contas das doações (v6.11.0), no site e no domínio do álbum. 404 até o dono publicar (ele, logado, vê a prévia); as doações saem só somadas |
 | GET | `/manifest.json` | `handleManifest` | Manifest PWA |
 | GET | `/vendor/<nome>.<hash>.(js\|css)` | `handleVendor` | Bibliotecas vendorizadas (hoje, o PhotoSwipe da galeria própria). Busca **exata** no mapa de `src/content/vendor.js`; cache `immutable` de um ano, seguro porque o nome leva o hash do conteúdo |
 | GET | `/icon.svg` | `handleIcon` | Ícone SVG inline (rect 256x256 com "f." centralizado) |
@@ -1050,6 +1054,7 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | POST | `/api/envio/estado` | `{sessao}` → `{pos}` ou `{feito: true}`: onde o Google parou (a pergunta de quem volta). 410 `sessao` |
 | PUT | `/api/settings/password` | Trocar senha do admin |
 | PUT | `/api/settings/agenda` | Selo de agenda da galeria e da /sobre (`{texto}`; vazio apaga) — #211 |
+| GET, POST | `/api/contas` | Prestação de contas (v6.11.0). GET: o livro inteiro e os totais. POST `{acao, rev, …}`: `salvar`, `apagar`, `importar` (CSV) ou `ajustar` (publicar e textos). `rev` velha → 409 |
 | GET | `/api/backup` | Download JSON **v3** (eventos + categorias + solicitações + registro de consentimento) |
 | POST | `/api/backup/restore` | Merge de backup (v1, v2 ou v3) com o KV atual (por id, mais recente vence); aceites do registro só entram se faltarem |
 | GET | `/api/removal-requests` | Lista solicitações ordenadas por data desc |
@@ -1725,9 +1730,12 @@ Em paralelo, **Cloudflare Web Analytics** é opcional (controlado por `CF_ANALYT
     "linhas": [["a1b2…", "2026-10-12T21:33:12.123Z", "formatura", "...", "203.0.113.7", "..."]],
     "total": 1014,
     "completo": true
-  }
+  },
+  "contas": { "rev": N, "lancamentos": [ ... ] }
 }
 ```
+
+`contas` (v6.11.0) é a prestação de contas inteira; não sai enquanto não houver nada lançado. Na restauração, só entram os lançamentos que ainda não existem (por `id`): nada é alterado e a página não é publicada (`contasAdded`, `contasError`).
 
 `consent` (v3) é a tabela `image_use_consent` do D1 na forma compacta: os nomes das colunas uma vez (`id` + `CONSENT_COLS`) e cada aceite como uma lista na mesma ordem, mais recente primeiro. **O arquivo passa a ter IP, User-Agent e nome de terceiros**: guarde-o protegido e apague as cópias no prazo do registro (`docs/legal/politica-de-retencao.md`).
 

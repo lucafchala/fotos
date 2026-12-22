@@ -11,7 +11,7 @@ import { CORES_DO_ALBUM } from './album.js';
 import { PALETA_ALBUM as P } from '../config.js';
 
 /**
- * @typedef {{ p: string, r: string, abertura?: boolean }} Pergunta  r: HTML (só texto fixo daqui); abertura: só no álbum
+ * @typedef {{ p: string, r: string, abertura?: boolean, contas?: boolean }} Pergunta  r: HTML (só texto fixo daqui); abertura: só no álbum; contas: só com a prestação de contas publicada
  * @typedef {{ tema: string, titulo: string, resumo: string, perguntas: Pergunta[], so?: 'pix' }} Tema
  */
 
@@ -86,8 +86,9 @@ export const TEMAS_DE_AJUDA = [
     resumo: 'Como ajudar a manter o álbum no ar.',
     so: 'pix',
     perguntas: [
-      { p: 'O álbum custa alguma coisa?', r: 'O álbum é de graça para quem vê. Manter no ar tem custos: o servidor, a busca pelo rosto e o domínio.' },
+      { p: 'O álbum custa alguma coisa?', r: 'O álbum é de graça para quem vê. Manter no ar tem custos: o servidor, a busca pelo rosto, o domínio e as ferramentas usadas para fazer o site.' },
       { p: 'Como ajudo?', r: 'Se quiser contribuir, o Pix está no fim da página do álbum, em <a href="{raiz}#al-apoio-t">Gostou do álbum?</a>. Qualquer valor ajuda, e não é obrigatório.' },
+      { p: 'Para onde vai o dinheiro?', r: 'Cada gasto está na <a href="/contas">prestação de contas</a>, com o total recebido e o que sobrou. As doações aparecem somadas, sem nomes.', contas: true },
     ],
   },
   {
@@ -105,13 +106,14 @@ export const TEMAS_DE_AJUDA = [
 /**
  * Os temas que valem para este álbum (o de apoio só com Pix cadastrado).
  * @param {{ pixChave?: unknown, galeriaAbertura?: unknown }} event
+ * @param {boolean} [contas] a prestação de contas está publicada
  */
-export function temasDoAlbum(event) {
+export function temasDoAlbum(event, contas = false) {
   const temPix = typeof event.pixChave === 'string' && event.pixChave.trim() !== '';
   const emAlbum = !!String(event.galeriaAbertura || '').trim();
   return TEMAS_DE_AJUDA.filter(t => t.so !== 'pix' || temPix)
     // "abertura": só vale no álbum (o cartão para os stories só existe nele).
-    .map(t => ({ ...t, perguntas: t.perguntas.filter(q => !q.abertura || emAlbum) }));
+    .map(t => ({ ...t, perguntas: t.perguntas.filter(q => (!q.abertura || emAlbum) && (!q.contas || contas)) }));
 }
 
 const CSS = `
@@ -188,12 +190,12 @@ function semAcento(s) {
 /**
  * @param {{
  *   event: { slug?: string, title?: string, pixChave?: unknown },
- *   tema: string, base: string, nonce: string,
+ *   tema: string, base: string, nonce: string, contas?: boolean,
  * }} p  tema '' = todos; base: '' no domínio do álbum, '/galeria/<slug>' no site
  * @returns {string | null} null = tema que não existe neste álbum
  */
-export function ajudaHTML({ event, tema, base, nonce }) {
-  const temas = temasDoAlbum(event);
+export function ajudaHTML({ event, tema, base, nonce, contas = false }) {
+  const temas = temasDoAlbum(event, contas);
   const atual = tema ? temas.find(t => t.tema === tema) : null;
   if (tema && !atual) return null;
   const titulo = String(event.title || 'Álbum');

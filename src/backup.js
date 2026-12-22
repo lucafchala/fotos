@@ -12,6 +12,8 @@ import {
   CORPO_BACKUP_MAX,
 } from './config.js';
 import { chavePixValida } from './pix.js';
+import { normalizaContas, registraMudanca, MAX_LANCAMENTOS } from './contas.js';
+import { getContas, gravaContas } from './rota-contas.js';
 import { normalizaBuscaLeituras } from './busca.js';
 import { normalizaDisponivelAte } from './controle.js';
 import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert } from './projeto-regras.js';
@@ -31,10 +33,11 @@ import { checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 // v3 acrescenta `consent`: o registro de consentimento do D1, numa forma
 // compacta (os nomes das colunas uma vez, cada aceite uma lista de valores) —
 // em objetos, os 24 nomes repetidos a cada linha quase dobravam o arquivo.
+// `contas` (v6.11.0) é a prestação de contas inteira; sem ela, a seção não sai.
 /**
- * @param {{ events: Evento[], categories: string[], removalRequests: Record<string, any>[], consent?: Record<string, any> }} data
+ * @param {{ events: Evento[], categories: string[], removalRequests: Record<string, any>[], consent?: Record<string, any>, contas?: import('./contas.js').Contas | null }} data
  */
-export function buildBackup({ events, categories, removalRequests, consent }) {
+export function buildBackup({ events, categories, removalRequests, consent, contas }) {
   return JSON.stringify({
     version: 3,
     backupAt: new Date().toISOString(),
@@ -43,6 +46,7 @@ export function buildBackup({ events, categories, removalRequests, consent }) {
     categories,
     removalRequests,
     consent: consent || consentAusente('seção não gerada'),
+    ...(contas ? { contas } : {}),
   });
 }
 
@@ -492,11 +496,13 @@ export function mergeRestore(current, backupEvents) {
 export async function handleGetBackup(request, env, ctx, headOnly = false) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
-  const [events, categories, removalRequests, consent] = await Promise.all([
+  const [events, categories, removalRequests, consent, contas] = await Promise.all([
     getEvents(env, true), getCategories(env), listaPedidos(env), consentParaBackup(env),
+    // Contas fora do ar não derrubam o backup do resto, mas o healthz acusa.
+    getContas(env, true).then(c => (c.rev ? c : null), e => { noteDegraded('backup sem a prestação de contas', errMessage(e).slice(0, 120), e); return null; }),
   ]);
   const date = new Date().toISOString().split('T')[0];
-  const arquivo = buildBackup({ events, categories, removalRequests, consent });
+  const arquivo = buildBackup({ events, categories, removalRequests, consent, contas });
   if (!headOnly) {
     const marcado = registraUltimoBackup(env);
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(marcado);
@@ -578,6 +584,27 @@ export async function handleRestoreBackup(request, env) {
     } catch (e) {
       noteDegraded('restore das categorias falhou', errMessage(e).slice(0, 120), e);
       result.categoriesError = `Não foi possível restaurar as categorias: ${errMessage(e).slice(0, 200)}`;
+    }
+  }
+
+  // A prestação de contas (v6.11.0): só ACRESCENTA lançamentos que não existem
+  // (por id). Um backup velho não desfaz uma correção nem publica a página.
+  if (body.contas !== undefined) {
+    try {
+      const doArquivo = normalizaContas(body.contas);
+      const atuais = await getContas(env, true);
+      const ids = new Set(atuais.lancamentos.map(l => l.id));
+      const novos = doArquivo.lancamentos.filter(l => !ids.has(l.id)).slice(0, Math.max(0, MAX_LANCAMENTOS - ids.size));
+      if (novos.length) {
+        atuais.lancamentos.push(...novos);
+        if (!atuais.rev) { atuais.nota = doArquivo.nota; atuais.onde = doArquivo.onde; }
+        registraMudanca(atuais, `Restaurou de um backup: ${novos.length} lançamentos`, new Date().toISOString());
+        await gravaContas(env, atuais);
+      }
+      result.contasAdded = novos.length;
+    } catch (e) {
+      noteDegraded('restore da prestação de contas falhou', errMessage(e).slice(0, 120), e);
+      result.contasError = `Não foi possível restaurar a prestação de contas: ${errMessage(e).slice(0, 200)}`;
     }
   }
 

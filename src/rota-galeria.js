@@ -12,6 +12,7 @@ import { getEvents, baseDaGaleria, verifySession, albumLancado, isRestrictedAcce
 import { html, notFound, signingSecret, mintFormToken, adminHtml, redirect, tooManyRequests, contentDisposition, jsonOk, errorPage, jsonErr } from './respostas.js';
 import { podeVerGaleria } from './galeria-acesso.js';
 import { ajudaHTML } from './ui/ajuda.js';
+import { contasPublicadas } from './rota-contas.js';
 import { comFaixaDeValidade, respondeControle } from './rota-entrada.js';
 import { assinadorDeFotos, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2 } from './foto-rota.js';
 import { galeriaHTML } from './ui/galeria.js';
@@ -70,7 +71,7 @@ export async function handleAjuda(request, env, slug, tema, nonce) {
   if (!await podeVerGaleria(request, env, slug)) return notFound();
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event) return notFound();
-  const pagina = ajudaHTML({ event, tema, base: baseDaGaleria(slug, new URL(request.url).hostname), nonce });
+  const pagina = ajudaHTML({ event, tema, base: baseDaGaleria(slug, new URL(request.url).hostname), nonce, contas: !!event.pixChave && await contasPublicadas(env) });
   if (!pagina) return notFound();
   const res = html(pagina, 200, nonce);
   res.headers.set('Cache-Control', 'private, no-cache');
@@ -339,7 +340,7 @@ async function respondeIndiceDaGaleria(request, env, ctx, o) {
     .map(f => ({ slug: String(f.slug), titulo: String(f.title || f.slug), data: String(f.date || ''), href: baseDaGaleria(String(f.slug), host) }));
   // Busca pelo rosto ligada: a câmera abre só nesta página (camera=(self)).
   const opcoesCam = rosto ? { camera: true } : undefined;
-  const pagina = galeriaIndiceHTML({ event, caps: alvo.caps, resumo, ocultas, dono, indexavel, nonce, rosto, busca, host, assina, envioSite, acessoComo: await quemEntrou(request, env, event, dono), fechados });
+  const pagina = galeriaIndiceHTML({ event, caps: alvo.caps, resumo, ocultas, dono, indexavel, nonce, rosto, busca, host, assina, envioSite, acessoComo: await quemEntrou(request, env, event, dono), fechados, contas: !!event.pixChave && await contasPublicadas(env) });
   /** @type {Response} */
   let res;
   if (dono || isRestrictedAccess(event) || exigeAprovacao(event)) {

@@ -21,8 +21,14 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
-## [6.10.1] — 22/12/2026
+## [6.11.0] — 22/12/2026
 
+- **Prestação de contas das doações.** A página `/contas` mostra quanto o álbum
+  recebeu, cada gasto e quanto sobrou, com uma tabela para baixar. As doações
+  aparecem somadas, sem nomes. O link sai na seção "Apoie o projeto" e na ajuda
+  quando a página é publicada.
+- **Painel: nova seção "Contas"**, para lançar, corrigir, importar e publicar.
+  Um registro guarda cada mudança, e o backup leva tudo.
 - **O painel avisa quando há foto solta na raiz do projeto (#266).** Na galeria
   por capítulos, foto e vídeo fora das subpastas não aparecem no site, e nada
   dizia isso. "Pastas e links…" agora mostra quantos são e onde mover.

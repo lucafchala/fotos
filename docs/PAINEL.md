@@ -87,6 +87,7 @@ o link), não edita imagem e não tem mais de um usuário.
 | **Pedidos** | `requests` | `#tab-requests` | pedidos de remoção, um bloco por evento | `GET /api/removal-requests`, **já na abertura da página** (o selo da navegação precisa da contagem) |
 | **Métricas** | `metrics` | `#tab-metrics` | filtros, números do período, gráficos (acessos por dia, dia da semana, portão), projetos do período, total desde o início | `GET /api/metrics` e `GET /api/metrics/diario?dias=180` **a cada vez** que a seção abre (e no "Atualizar") |
 | **Atalhos** | `atalhos` | `#tab-atalhos` | todas as funções do site e dos álbuns, cada uma com link (6.4.0; ver abaixo) | nada: desenhada no servidor (`atalhosHTML`); os botões abrem as janelas "Pastas e links…" e "QR code" |
+| **Contas** | `contas` | `#tab-contas` | a prestação de contas das doações (6.11.0; ver abaixo): resumo, lançar, editar, apagar, importar e exportar CSV, publicar | `GET /api/contas` **a cada vez** que a seção abre |
 | **Ajustes** | `settings` | `#tab-settings` | Site, Dados, Conta e Sobre | nada: o selo de agenda vem no HTML e as categorias, em JSON no script |
 
 ```
@@ -134,6 +135,17 @@ endereços do site são relativos (valem também na prévia permanente); os do
 álbum são os do domínio dele (`DOMINIOS_DE_ALBUM`). Função nova com endereço
 próprio entra aqui no mesmo PR. Testes: `tests/atalhos.test.js`.
 
+**Contas (6.11.0).** O livro das doações e o controle da página pública
+`/contas`. As regras do dinheiro moram em `src/contas.js`; o painel só mostra o
+que `totais()` calcula. Quatro tipos de lançamento: doação, rendimento, gasto e
+gasto previsto. Todo gasto sai das doações. "Eu adiantei: falta devolver para
+mim" marca o que o dono pagou e ainda não tirou do dinheiro guardado: o resumo
+soma quanto devolver e quanto deve haver guardado até lá. Essa marca, as
+doações uma a uma e o registro de mudanças **não saem na página pública**. De
+uma doação o servidor guarda só data e valor, mesmo que venha mais. Importar um
+CSV atualiza por `id` e nunca apaga. A página nasce fora do ar (404); o dono
+logado vê a prévia em `/contas`. Testes: `tests/contas.test.js`.
+
 **Como a página nasce.** O servidor entrega o HTML com a lista de eventos **já
 desenhada** (primeira pintura sem esperar o JS), os eventos e as categorias como
 JSON dentro do script (`let events = …`, com as notas privadas — mais um motivo
@@ -146,7 +158,7 @@ dono estava (§3).
 
 ## 3. Navegação: computador e celular
 
-**Uma `<nav>` só.** As cinco seções são botões de uma única `<nav class="nav">`.
+**Uma `<nav>` só.** As seções são botões de uma única `<nav class="nav">`.
 No computador ela mora numa barra lateral; no celular, a *mesma* nav vira a
 barra de baixo — onde o polegar alcança — e a marca, com "Ver site" e "Sair",
 fica numa barra de cima. Quem muda de lugar é o CSS: o HTML tem um elemento só,

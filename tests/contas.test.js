@@ -1,0 +1,174 @@
+// Prestação de contas (v6.11.0). O que importa travar, porque erraria calado:
+// a soma, o que a página pública NÃO pode mostrar (doação individual, o que
+// falta devolver ao dono, o registro de mudanças), e quem pode mexer.
+import { describe, it, expect, vi } from 'vitest';
+import { withDurableObjects } from './helpers/do.js';
+import { centavosDe, reais, validaLancamento, normalizaContas, totais, visaoPublica, importaCSV, leCSV, COLUNAS_CSV, contasVazias } from '../src/contas.js';
+import { contasHTML } from '../src/ui/contas.js';
+import { validateSlug } from '../src/utils.js';
+
+const HOJE = '2026-12-22';
+const l = (/** @type {any} */ o) => ({ id: 'x', tipo: 'gasto', data: '2026-12-01', descricao: 'Servidor', categoria: 'servidor', centavos: 100, original: '', devolver: false, estimado: false, nota: '', ...o });
+const LIVRO = {
+  ...contasVazias(), rev: 3, publicado: true, atualizadoEm: '2026-12-22T12:00:00.000Z',
+  historico: [{ em: '2026-12-22T12:00:00.000Z', texto: 'SEGREDO-DO-HISTORICO' }],
+  lancamentos: [
+    l({ id: 'd1', tipo: 'doacao', descricao: '', categoria: '', centavos: 12345, data: '2026-12-20' }),
+    l({ id: 'd2', tipo: 'doacao', descricao: '', categoria: '', centavos: 20055, data: '2026-12-21' }),
+    l({ id: 'r1', tipo: 'rendimento', descricao: 'CDB', categoria: '', centavos: 150 }),
+    l({ id: 'g1', centavos: 6682, descricao: 'Domínio', categoria: 'dominio', original: 'US$ 11,17', devolver: true }),
+    l({ id: 'g2', centavos: 3000 }),
+    l({ id: 'p1', tipo: 'previsto', centavos: 5000, descricao: 'Amazon', categoria: 'rosto', data: '2027-01-03' }),
+  ],
+};
+
+describe('dinheiro', () => {
+  it('lê valores em português e com ponto; recusa o ambíguo', () => {
+    for (const [v, c] of /** @type {[any, number][]} */ ([['66,82', 6682], ['1.330,67', 133067], ['R$ 50', 5000], ['50,5', 5050], ['11.17', 1117], [36.5, 3650]])) expect(centavosDe(v), String(v)).toBe(c);
+    for (const v of ['', '0', '-5', '1,234', '12.34.5', '1e3', 'abc', '5,5,5', null, Infinity]) expect(centavosDe(v), String(v)).toBeNull();
+    // Um ponto e três casas é milhar, como se escreve aqui.
+    expect(centavosDe('1.330')).toBe(133000);
+  });
+  it('escreve com milhar, centavos e sinal', () => {
+    expect(reais(133067)).toBe('R$ 1.330,67');
+    expect(reais(5)).toBe('R$ 0,05');
+    expect(reais(-100000000)).toBe('−R$ 1.000.000,00');
+  });
+  it('todo gasto sai das doações; o previsto só reserva; o adiantado é interno', () => {
+    expect(totais(/** @type {any} */ (LIVRO))).toEqual({
+      recebido: 32400, nDoacoes: 2, rendimentos: 150, pago: 9682, saldo: 22868, reservado: 5000, livre: 17868, aDevolver: 6682, guardado: 29550,
+    });
+  });
+});
+
+describe('validação', () => {
+  it('doação guarda só data e valor: nome digitado por engano não entra', () => {
+    const r = validaLancamento({ tipo: 'doacao', data: '2026-12-21', valor: '50', descricao: 'Fulana', nota: 'da Fulana', original: 'Fulana' }, HOJE);
+    expect(JSON.stringify(r)).not.toContain('Fulana');
+    expect(r).toMatchObject({ lancamento: { tipo: 'doacao', centavos: 5000, descricao: '', nota: '' } });
+  });
+  it('recusa tipo, data e valor ruins, e gasto sem descrição', () => {
+    const ok = { tipo: 'gasto', data: '2026-12-01', valor: '10', descricao: 'x' };
+    expect('lancamento' in validaLancamento(ok, HOJE)).toBe(true);
+    for (const m of [{ tipo: 'toString' }, { data: '2026-02-30' }, { data: '2026-12-23' }, { valor: 'dez' }, { descricao: ' ' }]) expect(validaLancamento({ ...ok, ...m }, HOJE), JSON.stringify(m)).toHaveProperty('erro');
+    expect('lancamento' in validaLancamento({ ...ok, tipo: 'previsto', data: '2027-01-03' }, HOJE)).toBe(true);
+  });
+  it('KV estragado não derruba: linha ruim sai, o resto fica', () => {
+    expect(normalizaContas('x')).toEqual(contasVazias());
+    const c = normalizaContas({ publicado: 'sim', lancamentos: [null, l({ id: '../x' }), l({ centavos: -1 }), l({ id: 'a' }), l({ id: 'a' })] });
+    expect(c.publicado).toBe(false);
+    expect(c.lancamentos.map(x => x.id)).toEqual(['a']);
+  });
+});
+
+describe('CSV', () => {
+  const novoId = () => { let n = 0; return () => `n${++n}`; };
+  it('lê vírgula, ponto e vírgula, aspas e BOM', () => {
+    expect(leCSV('\uFEFFa;b\r\n"x;1";"diz ""oi"""\r\n\r\n')).toEqual([['a', 'b'], ['x;1', 'diz "oi"']]);
+    expect(leCSV('a,b\n"1.330,67",y')).toEqual([['a', 'b'], ['1.330,67', 'y']]);
+  });
+  it('importar duas vezes o mesmo arquivo não duplica', () => {
+    const csv = `${COLUNAS_CSV.join(',')}\ng1,gasto,06/11/2026,Domínio,dominio,"66,82","US$ 11,17",sim,sim,'-obs\n`;
+    const c = contasVazias();
+    const r1 = importaCSV(c, csv, HOJE, novoId());
+    expect(r1).toMatchObject({ novos: 1, atualizados: 0, lancamentos: [{ id: 'g1', data: '2026-11-06', centavos: 6682, devolver: true, estimado: true, nota: '-obs' }] });
+    if ('erro' in r1) throw new Error(r1.erro);
+    expect(importaCSV({ ...c, lancamentos: r1.lancamentos }, csv, HOJE, novoId())).toMatchObject({ novos: 0, atualizados: 1 });
+  });
+  it('tudo ou nada: uma linha errada recusa o arquivo e diz qual', () => {
+    expect(importaCSV(contasVazias(), 'tipo,data,valor\ndoacao,2026-12-21,50\ndoacao,2026-12-21,cinquenta', HOJE, novoId())).toEqual({ erro: expect.stringMatching(/^Linha 3: /) });
+    expect(importaCSV(contasVazias(), 'tipo,valor\ndoacao,50', HOJE, novoId())).toEqual({ erro: expect.stringContaining('data') });
+  });
+});
+
+describe('a página pública', () => {
+  const pagina = (/** @type {any} */ livro) => contasHTML({ v: visaoPublica(livro), previa: false, noAlbum: true });
+  it('mostra o total e os gastos; nada de doação individual, devolução ou histórico', () => {
+    const h = pagina(LIVRO);
+    for (const s of ['R$ 324,00', 'Doações recebidas (2)', 'R$ 228,68', 'R$ 66,82', 'US$ 11,17', 'R$ 178,68']) expect(h, s).toContain(s);
+    for (const s of ['123,45', '200,55', 'SEGREDO-DO-HISTORICO', 'devolver', 'adiant', '295,50']) expect(h, s).not.toContain(s);
+  });
+  it('texto do dono sai escapado', () => {
+    const mau = '<img src=x onerror=alert(1)>';
+    const h = pagina({ ...LIVRO, nota: mau, onde: mau, lancamentos: [l({ descricao: mau, nota: mau, original: mau })] });
+    expect(h).not.toContain('<img');
+  });
+  it('sem doação nenhuma ainda não quebra', () => { expect(pagina(contasVazias())).toContain('R$ 0,00'); });
+  it('"contas" é nome reservado', () => { expect(validateSlug('contas')).toBe(false); });
+});
+
+describe('rotas', () => {
+  const TOKEN = 'a'.repeat(64);
+  /** @param {any} [livro] */
+  const kv = (livro) => {
+    const m = new Map([['events', '[]'], [`admin_session:${TOKEN}`, JSON.stringify({ createdAt: Date.now() })]]);
+    if (livro) m.set('contas', JSON.stringify(livro));
+    return { m, async get(/** @type {string} */ k) { return m.get(k) ?? null; }, async put(/** @type {string} */ k, /** @type {string} */ v) { m.set(k, v); }, async delete(/** @type {string} */ k) { m.delete(k); }, async list() { return { keys: [], list_complete: true }; } };
+  };
+  // Isolate frio: o livro tem cache de módulo de 30 s.
+  const pede = async (/** @type {any} */ FOTOS, /** @type {string} */ url, /** @type {any} */ o = {}) => {
+    vi.resetModules();
+    const { default: w } = await import('../src/index.js');
+    const h = { 'Content-Type': 'application/json', 'Sec-Fetch-Site': o.site || 'same-origin', ...(o.dono ? { Cookie: `__Host-session=${TOKEN}` } : {}) };
+    return w.fetch(new Request(url, { method: o.corpo ? 'POST' : 'GET', headers: h, body: o.corpo ? JSON.stringify(o.corpo) : undefined }), withDurableObjects({ FOTOS }), /** @type {any} */ ({ waitUntil() {} }));
+  };
+  const SITE = 'https://fotos.lucafchala.com';
+
+  it('fora do ar: 404 para o público (HTML e CSV); o dono vê a prévia', async () => {
+    const FOTOS = kv({ ...LIVRO, publicado: false });
+    for (const u of [`${SITE}/contas`, `${SITE}/contas.csv`, 'https://entrenos2026.com/contas']) expect((await pede(FOTOS, u)).status, u).toBe(404);
+    const r = await pede(FOTOS, `${SITE}/contas`, { dono: true });
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain('Só você está vendo');
+  });
+  it('publicada: abre no site e no domínio do álbum, e o CSV soma as doações', async () => {
+    const FOTOS = kv(LIVRO);
+    for (const u of [`${SITE}/contas`, 'https://entrenos2026.com/contas']) expect((await pede(FOTOS, u)).status, u).toBe(200);
+    const csv = await (await pede(FOTOS, 'https://entrenos2026.com/contas.csv')).text();
+    expect(csv).toContain('"324,00"');
+    expect(csv).not.toMatch(/123,45|devolver|SEGREDO/);
+  });
+  it('KV fora: 503, nunca "sem contas"', async () => {
+    const FOTOS = kv(LIVRO);
+    const get = FOTOS.get;
+    FOTOS.get = async k => { if (k === 'contas') throw new Error('KV GET failed: 503'); return get(k); };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await pede(FOTOS, `${SITE}/contas`)).status).toBe(503);
+    vi.restoreAllMocks();
+  });
+  it('a API exige sessão e a mesma origem', async () => {
+    const FOTOS = kv(LIVRO);
+    const antes = FOTOS.m.get('contas');
+    const corpo = { acao: 'ajustar', rev: 3, publicado: false };
+    expect((await pede(FOTOS, `${SITE}/api/contas`)).status).toBe(401);
+    expect((await pede(FOTOS, `${SITE}/api/contas`, { corpo })).status).toBe(401);
+    expect((await pede(FOTOS, `${SITE}/api/contas`, { corpo, dono: true, site: 'cross-site' })).status).toBe(403);
+    expect(FOTOS.m.get('contas')).toBe(antes);
+  });
+  it('lança, edita e apaga, com o registro; rev velha é 409 e não grava', async () => {
+    const FOTOS = kv();
+    const api = (/** @type {any} */ corpo) => pede(FOTOS, `${SITE}/api/contas`, { corpo, dono: true });
+    let r = await (await api({ acao: 'salvar', rev: 0, lancamento: { tipo: 'gasto', data: '2026-12-01', valor: '10', descricao: 'Servidor' } })).json();
+    expect(r).toMatchObject({ rev: 1, publicado: false, totais: { saldo: -1000 } });
+    const { id } = r.lancamentos[0];
+    r = await (await api({ acao: 'salvar', rev: 1, lancamento: { id, tipo: 'gasto', data: '2026-12-01', valor: '12', descricao: 'Servidor' } })).json();
+    expect(r.lancamentos).toHaveLength(1);
+    expect(r.historico[1].texto).toContain('R$ 10,00 (Servidor) → ');
+    const antes = FOTOS.m.get('contas');
+    expect((await api({ acao: 'apagar', rev: 1, id })).status).toBe(409);
+    expect(FOTOS.m.get('contas')).toBe(antes);
+    r = await (await api({ acao: 'apagar', rev: 2, id })).json();
+    expect(r.lancamentos).toEqual([]);
+    expect(r.historico[2].texto).toMatch(/^Apagou: /);
+  });
+  it('o backup leva o livro; restaurar só acrescenta e não publica', async () => {
+    const bak = await (await pede(kv(LIVRO), `${SITE}/api/backup`, { dono: true })).json();
+    expect(bak.contas.lancamentos).toHaveLength(6);
+    const FOTOS = kv({ ...contasVazias(), rev: 1, lancamentos: [l({ id: 'g1', centavos: 999 })] });
+    const r = await (await pede(FOTOS, `${SITE}/api/backup/restore`, { dono: true, corpo: bak })).json();
+    expect(r.contasAdded).toBe(5);
+    const c = JSON.parse(/** @type {string} */ (FOTOS.m.get('contas')));
+    expect(c.publicado).toBe(false);
+    expect(c.lancamentos.find((/** @type {any} */ x) => x.id === 'g1').centavos).toBe(999);
+  });
+});

@@ -301,6 +301,7 @@ const ICONE_ROSTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  *   envioSite?: string,
  *   fechados?: EventoFechado[],
  *   acessoComo?: string,
+ *   contas?: boolean,
  * }} p
  */
 export function albumHTML(p) {
@@ -477,7 +478,7 @@ export function albumHTML(p) {
   // "Apoie o projeto" (Pix estático): só com chave, nome e cidade no painel, e
   // só em álbum público. O QR e o "copia e cola" levam o mesmo código.
   const pix = fechado ? '' : brCodePix({ chave: event.pixChave, nome: event.pixNome, cidade: event.pixCidade });
-  const apoio = pix ? apoioHTML(pix, String(event.pixNome || '').trim()) : '';
+  const apoio = pix ? apoioHTML(pix, String(event.pixNome || '').trim(), p.contas === true) : '';
 
   const restritoCartao = restrito || soAprovados;
   const capaOg = heroi[0] || dosCaps[0] || '';
@@ -568,8 +569,8 @@ function qrSVG(texto) {
   return `<svg class="al-pix-qr" viewBox="0 0 ${lado} ${lado}" role="img" aria-label="QR code do Pix" shape-rendering="crispEdges"><rect width="${lado}" height="${lado}" fill="#fff"/><path d="${d}" fill="#141a33"/></svg>`;
 }
 
-/** A seção "Apoie o projeto". @param {string} pix o código copia e cola @param {string} nome o recebedor */
-function apoioHTML(pix, nome) {
+/** A seção "Apoie o projeto". @param {string} pix o código copia e cola @param {string} nome o recebedor @param {boolean} contas a prestação de contas está publicada */
+function apoioHTML(pix, nome, contas) {
   // id="apoiar": o link direto álbum#apoiar (6.2.0) rola até aqui.
   return `<section class="al-sec al-apoio" id="apoiar" aria-labelledby="al-apoio-t">
       <span class="al-kick">Apoie o projeto</span>
@@ -577,12 +578,12 @@ function apoioHTML(pix, nome) {
       <div class="al-pix">
         ${qrSVG(pix)}
         <div class="al-pix-txt">
-          <p>O álbum é gratuito e sem anúncios. Se quiser ajudar com o domínio, o servidor e a busca pelo rosto, qualquer valor é bem-vindo, pelo Pix.</p>
+          <p>O álbum é gratuito e sem anúncios. Se quiser ajudar com o domínio, o servidor, a busca pelo rosto e as ferramentas usadas para fazer o site, qualquer valor é bem-vindo, pelo Pix.</p>${contas ? '\n          <p><a href="/contas">Veja quanto entrou e em que foi gasto</a>.</p>' : ''}
           <label class="al-pix-rot" for="al-pix-cod">Pix copia e cola</label>
           <textarea id="al-pix-cod" class="al-pix-cod" rows="4" readonly>${escape(pix)}</textarea>
           <button type="button" class="al-btn al-b1" id="al-pix-copiar" hidden>Copiar código Pix</button>
           <p class="al-pix-nota" id="al-pix-ok" role="status"></p>
-          <p class="al-pix-nota">${nome ? `Vai direto para ${escape(nome)}. ` : ''}O site não fica sabendo quem doou nem quanto.</p>
+          <p class="al-pix-nota">${nome ? `Vai direto para ${escape(nome)}. ` : ''}O site não registra quem doou.</p>
         </div>
       </div>
     </section>`;

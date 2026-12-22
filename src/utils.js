@@ -1761,6 +1761,8 @@ export const RESERVED_SLUGS = new Set([
   // As páginas de ajuda do álbum (v3.9.0): entrenos2026.com/ajuda; e a
   // "Turma em números" (v3.9.1): entrenos2026.com/numeros.
   'ajuda', 'numeros',
+  // A prestação de contas das doações (v6.11.0).
+  'contas',
   // A página dos pedidos de acesso (v6.3.0): entrenos2026.com/acesso.
   'acesso',
   // Prefixos de rota de dois níveis (/galeria/<slug>, /vendor/<arquivo>):

@@ -1,6 +1,7 @@
 import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, safeUrl, fontPreloadHTML, fontFaceCSS, filhosDoAlbum } from '../utils.js';
 import { scriptAsset } from './script-asset.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
+import { TIPOS as TIPOS_CONTAS, CATEGORIAS as CATEGORIAS_CONTAS, COLUNAS_CSV } from '../contas.js';
 import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX } from '../config.js';
 
 const BASE = `
@@ -155,6 +156,7 @@ export const ICONES = {
   projetos: svg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
   pedidos: svg('<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/>'),
   metricas: svg('<line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="5"/><line x1="18" y1="20" x2="18" y2="9"/>'),
+  contas: svg('<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/>'),
   ajustes: svg('<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="18" r="2" fill="currentColor"/>'),
   camera: svg('<rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>'),
   editar: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z"/>'),
@@ -342,6 +344,7 @@ function atalhosBlocos(events) {
       link('Suporte', '/suporte', 'WhatsApp, e-mail e o formulário'),
       link('Sobre', '/sobre'),
       link('Equipamentos', '/equipamentos'),
+      link('Prestação de contas', '/contas', 'os outros só a veem depois de publicada em Contas'),
       link('Central de transparência', '/legal', 'os documentos de LGPD e segurança'),
       link('Privacidade', '/privacidade'),
       link('Termos de uso', '/termos'),
@@ -454,7 +457,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     /* ================================================================
        Estrutura do painel (redesenho em blocos, out/2026)
        ----------------------------------------------------------------
-       Uma <nav> só, com as cinco seções. No computador (>= 900 px) ela
+       Uma <nav> só, com as seis seções. No computador (>= 900 px) ela
        mora numa barra lateral fixa; no celular, a MESMA nav vira uma barra
        de baixo, ao alcance do polegar, e a marca + "Ver site"/"Sair" ficam
        numa barra de cima. Nada é desenhado duas vezes no HTML: só o CSS
@@ -527,6 +530,26 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     @media(min-width:900px){.grade-blocos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
     .btn-add{display:inline-flex;align-items:center;gap:.4rem;background:var(--accent);color:#0a0a0a;border:none;padding:.6rem 1.1rem;border-radius:9px;font-size:.82rem;font-weight:600;transition:opacity .18s}
     .btn-add:hover{opacity:.85}
+    /* contas */
+    .ct-form{display:grid;gap:0 1rem;grid-template-columns:minmax(0,1fr);margin-top:1rem}
+    .ct-form .field>span,#tab-contas .bloco>.field>span{font-size:.75rem;color:var(--text2)}
+    .ct-form [hidden]{display:none}
+    .ct-marca{display:flex;align-items:center;gap:.6rem;min-height:44px;font-size:.82rem;color:var(--text2)}
+    .ct-form .secao-acoes{margin-top:.5rem}
+    @media(min-width:700px){.ct-form{grid-template-columns:repeat(2,minmax(0,1fr))}.ct-larga{grid-column:1/-1}}
+    #tab-contas .bloco>.field{margin-top:1rem}
+    #ct-resumo{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+    #ct-resumo .resumo-num{font-size:1.2rem;white-space:nowrap}
+    .ct-itens{list-style:none;margin-top:.75rem}
+    .ct-itens li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem 1rem;align-items:center;padding:.75rem 0;border-top:1px solid var(--border);font-size:.85rem}
+    .ct-itens b{font-weight:500;overflow-wrap:anywhere}
+    .ct-itens .ct-v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+    .ct-itens .ct-v.entra{color:var(--verde-texto)}
+    .ct-itens small{color:var(--text3);font-size:.75rem;overflow-wrap:anywhere}
+    .ct-itens .ct-b{display:flex;gap:.4rem;justify-content:flex-end}
+    @media(max-width:699px){.ct-itens small,.ct-itens .ct-b{grid-column:1/-1}.ct-itens .ct-b{margin-top:.3rem}}
+    .ct-hist summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.85rem}
+    .ct-hist ol{padding-left:1.2rem;font-size:.78rem;color:var(--text3);line-height:1.7;overflow-wrap:anywhere}
     /* projetos: busca e filtros num bloco só */
     .filtros{display:grid;gap:.625rem;padding:1rem}
     @media(min-width:700px){.filtros{grid-template-columns:2fr 1fr;align-items:center}}
@@ -989,6 +1012,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <button class="tab active" data-onclick="switchTab" data-tab="events" aria-current="page">${ICONES.projetos}<span>Projetos</span></button>
       <button class="tab" id="tab-btn-requests" data-onclick="switchTab" data-tab="requests">${ICONES.pedidos}<span>Pedidos</span><span class="tab-badge" id="requests-badge" hidden></span></button>
       <button class="tab" data-onclick="switchTab" data-tab="metrics">${ICONES.metricas}<span>Métricas</span></button>
+      <button class="tab" data-onclick="switchTab" data-tab="contas">${ICONES.contas}<span>Contas</span></button>
       <button class="tab" id="tab-btn-entrenos" data-onclick="switchTab" data-tab="entrenos"${temEntreNos ? '' : ' hidden'}>${ICONES.atalhos}<span>Entre Nós</span></button>
       <button class="tab" data-onclick="switchTab" data-tab="settings">${ICONES.ajustes}<span>Ajustes</span></button>
     </nav>
@@ -1235,6 +1259,59 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   <!-- ENTRE NÓS: tudo que é só do álbum especial (o projeto com texto de
        abertura). A aba some se não houver nenhum. Os cartões são desenhados
        no navegador (renderEntreNos) a partir da lista de projetos. -->
+  <!-- CONTAS (v6.11.0): o livro das doações. Regras em src/contas.js. -->
+  <section id="tab-contas" class="panel" aria-labelledby="h-contas">
+    <div class="secao-cabeca">
+      <div>
+        <h1 id="h-contas">Contas</h1>
+        <p class="secao-sub" id="ct-estado">Carregando…</p>
+      </div>
+      <div class="secao-acoes">
+        <a class="btn-sm" href="/contas" target="_blank" rel="noopener">Ver a página</a>
+        <button class="btn-sm" id="ct-publicar" data-onclick="contasPublicar" hidden></button>
+      </div>
+    </div>
+    <div id="ct-resumo" class="metrics-resumo" hidden></div>
+    <div class="bloco">
+      <h2 id="ct-form-t">Novo lançamento</h2>
+      <form id="ct-form" class="ct-form" autocomplete="off">
+        <input type="hidden" id="ct-id" value="">
+        <label class="field"><span>Tipo</span><select id="ct-tipo">${Object.entries(TIPOS_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
+        <label class="field"><span>Data</span><input type="date" id="ct-data" required></label>
+        <label class="field"><span>Valor em reais</span><input type="text" id="ct-valor" inputmode="decimal" placeholder="66,82" maxlength="16" required></label>
+        <label class="field" data-ct-so="gasto previsto"><span>Categoria</span><select id="ct-categoria">${Object.entries(CATEGORIAS_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
+        <label class="field ct-larga" data-ct-so="gasto previsto rendimento"><span>O que foi (aparece na página)</span><input type="text" id="ct-descricao" maxlength="120"></label>
+        <label class="field" data-ct-so="gasto previsto"><span>Preço original (opcional)</span><input type="text" id="ct-original" maxlength="40" placeholder="US$ 11,17"></label>
+        <label class="field ct-larga" data-ct-so="gasto previsto rendimento"><span>Observação (aparece na página)</span><input type="text" id="ct-nota" maxlength="300"></label>
+        <label class="ct-marca" data-ct-so="gasto previsto rendimento"><input type="checkbox" id="ct-estimado"> Valor aproximado</label>
+        <label class="ct-marca" data-ct-so="gasto"><input type="checkbox" id="ct-devolver"> Eu adiantei: falta devolver para mim (só você vê)</label>
+        <p class="bloco-desc ct-larga" data-ct-so="doacao">De uma doação o site guarda só a data e o valor. A página mostra o total, sem nomes.</p>
+        <div class="secao-acoes ct-larga">
+          <button type="submit" class="btn-add" id="ct-salvar">Lançar</button>
+          <button type="button" class="btn-sm" id="ct-cancelar" data-onclick="contasCancelar" hidden>Cancelar edição</button>
+        </div>
+      </form>
+    </div>
+    <div class="bloco">
+      <div class="bloco-cabeca">
+        <div><h2>Lançamentos</h2><p class="bloco-desc" id="ct-lista-desc"></p></div>
+        <div class="bloco-acoes">
+          <button class="btn-sm" data-onclick="contasExportar">⬇ CSV</button>
+          <button class="btn-sm" data-onclick="contasImportar">Importar CSV</button>
+          <input type="file" id="ct-arquivo" accept=".csv,text/csv" hidden aria-label="Arquivo CSV das contas">
+        </div>
+      </div>
+      <ul class="ct-itens" id="ct-lista"></ul>
+    </div>
+    <div class="bloco">
+      <h2>Textos da página</h2>
+      <label class="field"><span>Onde está o saldo</span><input type="text" id="ct-onde" maxlength="300"></label>
+      <label class="field"><span>Observações</span><textarea id="ct-obs" rows="4" maxlength="1000"></textarea></label>
+      <button class="btn-sm" data-onclick="contasTextos">Salvar textos</button>
+    </div>
+    <details class="bloco ct-hist"><summary>Registro de mudanças (só você vê)</summary><ol id="ct-historico"></ol></details>
+  </section>
+
   <section id="tab-entrenos" class="panel" aria-labelledby="h-entrenos">
     <div class="secao-cabeca">
       <div>
@@ -2158,6 +2235,13 @@ const PAINEL_SCRIPT = `
         case 'alternaTabelaAcessos': alternaTabelaAcessos(); break;
         case 'createCategory': createCategory(); break;
         case 'saveAgenda': saveAgenda(); break;
+        case 'contasPublicar': contasPublicar(el); break;
+        case 'contasCancelar': contasLimpaForm(); break;
+        case 'contasExportar': contasExportar(); break;
+        case 'contasImportar': document.getElementById('ct-arquivo').click(); break;
+        case 'contasTextos': contasTextos(el); break;
+        case 'contasEditar': contasEditar(el.dataset.id); break;
+        case 'contasApagar': contasApagar(el.dataset.id); break;
         case 'downloadBackup': downloadBackup(); break;
         case 'exportConsentCSV': exportConsentCSV(); break;
         case 'exportRemovalCSV': exportRemovalCSV(); break;
@@ -2225,6 +2309,7 @@ const PAINEL_SCRIPT = `
       try { sessionStorage.setItem(CHAVE_SECAO, name); } catch (e) {}
       if (name === 'metrics') loadMetrics();
       if (name === 'requests' && !requestsLoaded) loadRequests();
+      if (name === 'contas') carregaContas();
     }
     (function voltaParaSecao() {
       let salva = null;
@@ -5141,7 +5226,7 @@ const PAINEL_SCRIPT = `
         // pessoais de terceiros) — e o aviso diz isso, em vez de sumirem calados.
         const semPedidos = res.removalRequestsSkipped ? ' Pedidos de remoção não entram na prévia (dados pessoais).' : '';
         // Uma seção que falhou não esconde as outras: cada erro vem na frase.
-        const falhas = (res.categoriesError ? ' ' + res.categoriesError : '') + (res.removalRequestsError ? ' ' + res.removalRequestsError : '');
+        const falhas = (res.categoriesError ? ' ' + res.categoriesError : '') + (res.removalRequestsError ? ' ' + res.removalRequestsError : '') + (res.contasError ? ' ' + res.contasError : '');
         toast('Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + semPedidos + textoConsentRestaurado(res) + falhas, res.consentError || falhas ? 'err' : 'ok');
         // Arquivo já usado sai do campo: com ele escolhido, o recarregamento abaixo
         // perguntaria "Sair do site?" (ajustesSujos()).
@@ -5179,6 +5264,142 @@ const PAINEL_SCRIPT = `
     }
     function downloadCSV(name, cols, rows){ var b=new Blob([toCSV(cols,rows)],{type:'text/csv;charset=utf-8'}); var u=URL.createObjectURL(b); var a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u);},1000); }
     function csvDate(){ return hojeEmSaoPaulo(); }
+
+    // ---- Contas (v6.11.0) ----
+    // Declarado com var: switchTab() pode chamar carregaContas() na abertura
+    // da página, antes de o script chegar aqui (TDZ com let).
+    var contas;
+    var CT_TIPOS = ${jsonParaScript(TIPOS_CONTAS)};
+    var CT_CATS = ${jsonParaScript(CATEGORIAS_CONTAS)};
+    function reaisDe(c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+    function diaBR(iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }
+    async function carregaContas() {
+      try { mostraContas(await api('GET', '/api/contas')); } catch (err) {
+        document.getElementById('ct-estado').textContent = err.message || 'Erro ao ler as contas.';
+      }
+    }
+    async function gravaContas(corpo, ok) {
+      if (!contas) { toast('As contas ainda não carregaram.', 'err'); return null; }
+      try {
+        const r = await api('POST', '/api/contas', Object.assign({ rev: contas.rev }, corpo));
+        mostraContas(r);
+        toast(typeof ok === 'function' ? ok(r) : ok, 'ok');
+        return r;
+      } catch (err) { toast(err.message || 'Erro ao salvar as contas.', 'err'); return null; }
+    }
+    function mostraContas(r) {
+      const primeira = !contas;
+      contas = r;
+      const t = r.totais;
+      document.getElementById('ct-estado').textContent = r.publicado ? 'A página está publicada.' : 'A página está fora do ar: só você a vê.';
+      const pub = document.getElementById('ct-publicar');
+      pub.hidden = false;
+      pub.textContent = r.publicado ? 'Tirar do ar' : 'Publicar';
+      const quadros = [['Recebido em doações', t.recebido, t.nDoacoes + (t.nDoacoes === 1 ? ' doação' : ' doações')], ['Gastos do site', t.pago, ''], ['Saldo', t.saldo, t.rendimentos ? 'com ' + reaisDe(t.rendimentos) + ' de rendimento' : ''],
+        ['Livre', t.livre, t.reservado ? 'já sem ' + reaisDe(t.reservado) + ' previstos' : ''], ['A devolver para você', t.aDevolver, 'só você vê'], ['Deve haver guardado', t.guardado, 'até você se devolver']];
+      const res = document.getElementById('ct-resumo');
+      res.hidden = false;
+      res.innerHTML = quadros.map(q => '<div class="resumo-card"><div class="resumo-num">' + esc(reaisDe(q[1])) + '</div><div class="resumo-lab">' + esc(q[0]) + '</div>' + (q[2] ? '<div class="resumo-delta">' + esc(q[2]) + '</div>' : '') + '</div>').join('');
+      const ls = r.lancamentos.slice().sort((a, b) => b.data.localeCompare(a.data));
+      document.getElementById('ct-lista-desc').textContent = ls.length ? ls.length + (ls.length === 1 ? ' lançamento' : ' lançamentos') : 'Nenhum lançamento ainda.';
+      document.getElementById('ct-lista').innerHTML = ls.map(l => {
+        const entra = l.tipo === 'doacao' || l.tipo === 'rendimento';
+        const nome = l.descricao || CT_TIPOS[l.tipo];
+        const det = [diaBR(l.data), l.descricao ? CT_TIPOS[l.tipo] : '', CT_CATS[l.categoria] || '', l.original, l.estimado ? 'aproximado' : '', l.devolver ? 'a devolver para você' : '', l.nota].filter(Boolean).join(' · ');
+        const rotulo = nome + ' de ' + diaBR(l.data);
+        return '<li><b>' + esc(nome) + '</b><span class="ct-v' + (entra ? ' entra' : '') + '">' + (entra ? '+ ' : '− ') + esc(reaisDe(l.centavos)) + '</span><small>' + esc(det) + '</small>' +
+          '<span class="ct-b"><button type="button" class="btn-sm" data-onclick="contasEditar" data-id="' + esc(l.id) + '" aria-label="Editar ' + esc(rotulo) + '">Editar</button><button type="button" class="btn-sm" data-onclick="contasApagar" data-id="' + esc(l.id) + '" aria-label="Apagar ' + esc(rotulo) + '">Apagar</button></span></li>';
+      }).join('');
+      document.getElementById('ct-historico').innerHTML = r.historico.slice().reverse().map(h => '<li>' + esc(new Date(h.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })) + ': ' + esc(h.texto) + '</li>').join('');
+      // Os textos só na primeira leitura: lançar um gasto não pode apagar o que
+      // está sendo digitado aqui.
+      if (primeira) {
+        document.getElementById('ct-onde').value = r.onde;
+        document.getElementById('ct-obs').value = r.nota;
+        contasLimpaForm();
+      }
+    }
+    function contasCampos() {
+      const tipo = document.getElementById('ct-tipo').value;
+      document.querySelectorAll('#ct-form [data-ct-so]').forEach(el => { el.toggleAttribute('hidden', !el.getAttribute('data-ct-so').split(' ').includes(tipo)); });
+    }
+    function contasPreenche(l) {
+      const val = (id, v) => { document.getElementById(id).value = v; };
+      val('ct-id', l ? l.id : '');
+      val('ct-tipo', l ? l.tipo : 'gasto');
+      val('ct-data', l ? l.data : hojeEmSaoPaulo());
+      val('ct-valor', l ? (l.centavos / 100).toFixed(2).replace('.', ',') : '');
+      val('ct-categoria', l && l.categoria ? l.categoria : 'servidor');
+      val('ct-descricao', l ? l.descricao : '');
+      val('ct-original', l ? l.original : '');
+      val('ct-nota', l ? l.nota : '');
+      document.getElementById('ct-estimado').checked = !!(l && l.estimado);
+      document.getElementById('ct-devolver').checked = !!(l && l.devolver);
+      document.getElementById('ct-form-t').textContent = l ? 'Editar lançamento' : 'Novo lançamento';
+      document.getElementById('ct-salvar').textContent = l ? 'Salvar' : 'Lançar';
+      document.getElementById('ct-cancelar').hidden = !l;
+      contasCampos();
+    }
+    function contasLimpaForm() { contasPreenche(null); }
+    function contasEditar(id) {
+      const l = contas && contas.lancamentos.find(x => x.id === id);
+      if (!l) return;
+      contasPreenche(l);
+      document.getElementById('ct-form-t').scrollIntoView({ block: 'center' });
+      document.getElementById('ct-valor').focus({ preventScroll: true });
+    }
+    async function contasApagar(id) {
+      const l = contas && contas.lancamentos.find(x => x.id === id);
+      if (!l) return;
+      const ok = await confirmDialog({ title: 'Apagar lançamento', message: (l.descricao || CT_TIPOS[l.tipo]) + ', ' + diaBR(l.data) + ', ' + reaisDe(l.centavos) + '. O registro de mudanças guarda que ele existiu.', confirmLabel: 'Apagar', danger: true });
+      if (!ok) return;
+      if (await gravaContas({ acao: 'apagar', id: id }, 'Lançamento apagado.') && document.getElementById('ct-id').value === id) contasLimpaForm();
+    }
+    async function contasPublicar(btn) {
+      if (!contas) return;
+      const vai = !contas.publicado;
+      const ok = await confirmDialog(vai
+        ? { title: 'Publicar a prestação de contas', message: 'Qualquer pessoa com o link vê o total das doações, os gastos e o saldo. O álbum ganha um link para ela.', confirmLabel: 'Publicar' }
+        : { title: 'Tirar a página do ar', message: 'A página e o link no álbum somem. Os lançamentos continuam aqui.', confirmLabel: 'Tirar do ar' });
+      if (!ok) return;
+      btn.disabled = true;
+      await gravaContas({ acao: 'ajustar', publicado: vai }, vai ? 'Página publicada. O link aparece no álbum em até 1 min.' : 'Página fora do ar em até 1 min.');
+      btn.disabled = false;
+    }
+    async function contasTextos(btn) {
+      btn.disabled = true;
+      await gravaContas({ acao: 'ajustar', onde: document.getElementById('ct-onde').value, nota: document.getElementById('ct-obs').value }, 'Textos salvos.');
+      btn.disabled = false;
+    }
+    function contasExportar() {
+      if (!contas || !contas.lancamentos.length) return toast('Nenhum lançamento para exportar.', 'err');
+      downloadCSV('contas-' + csvDate() + '.csv', ${JSON.stringify(COLUNAS_CSV)}, contas.lancamentos.map(l => ({
+        id: l.id, tipo: l.tipo, data: l.data, descricao: l.descricao, categoria: l.categoria, valor: (l.centavos / 100).toFixed(2).replace('.', ','),
+        original: l.original, devolver: l.devolver ? 'sim' : '', estimado: l.estimado ? 'sim' : '', nota: l.nota,
+      })));
+    }
+    document.getElementById('ct-tipo').addEventListener('change', contasCampos);
+    document.getElementById('ct-form').addEventListener('submit', async function(ev) {
+      ev.preventDefault();
+      const v = id => document.getElementById(id).value;
+      const btn = document.getElementById('ct-salvar');
+      const id = v('ct-id');
+      btn.disabled = true;
+      const r = await gravaContas({ acao: 'salvar', lancamento: { id: id || undefined, tipo: v('ct-tipo'), data: v('ct-data'), valor: v('ct-valor'), categoria: v('ct-categoria'), descricao: v('ct-descricao'), original: v('ct-original'), nota: v('ct-nota'),
+        estimado: document.getElementById('ct-estimado').checked, devolver: document.getElementById('ct-devolver').checked } }, id ? 'Lançamento salvo.' : 'Lançado.');
+      btn.disabled = false;
+      if (r) contasLimpaForm();
+    });
+    document.getElementById('ct-arquivo').addEventListener('change', async function() {
+      const campo = document.getElementById('ct-arquivo');
+      const arq = campo.files[0];
+      campo.value = '';
+      if (!arq || !contas) return;
+      if (arq.size > 900000) return toast('Arquivo grande demais.', 'err');
+      const csv = await arq.text();
+      const ok = await confirmDialog({ title: 'Importar lançamentos', message: arq.name + ': as linhas com id já existente são atualizadas, as outras entram como novas. Nada é apagado.', confirmLabel: 'Importar' });
+      if (ok) await gravaContas({ acao: 'importar', csv: csv }, r => r.novos + ' novos, ' + r.atualizados + ' atualizados.');
+    });
 
     // ---- Exports ----
     async function exportMetricsCSV() {
