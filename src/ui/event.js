@@ -2,7 +2,7 @@ import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTE
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY } from '../config.js';
-import { pastaDoDrive, idDaCapa } from '../drive.js';
+import { pastaDoDrive, idDaCapa, comCapasVisiveis } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset } from '../foto-rota.js';
 
 // Larguras das fotos do carrossel/hero, da menor para a maior. A última é a
@@ -39,7 +39,7 @@ export function proporcaoDaCapa(event, photos) {
 }
 
 /**
- * @param {import('../utils.js').Evento} event
+ * @param {import('../utils.js').Evento} registro
  * @param {number|string} year
  * @param {string|null} analyticsToken
  * @param {string} [nonce]
@@ -48,7 +48,9 @@ export function proporcaoDaCapa(event, photos) {
  * @param {import('../utils.js').Evento | null} [destaque] o álbum em destaque máximo (faixa no topo)
  * @param {((id: string) => string) | null} [assinaCapa] de `assinadorDeCapas`; sem ele, as capas saem do lh3
  */
-export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = '', removalFormToken = '', destaque = null, assinaCapa = null) {
+export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce = '', removalFormToken = '', destaque = null, assinaCapa = null) {
+  // Foto oculta não aparece nem de capa (6.13.1).
+  const event = comCapasVisiveis(registro);
   // Category-specific self-declaration required at the gateway, on top of the Terms
   // acceptance. Empty for 'public' (and any legacy event without accessType).
   const declaration = /** @type {Record<string, string>} */ (ACCESS_DECLARATIONS)[event.accessType] || '';

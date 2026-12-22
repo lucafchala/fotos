@@ -21,6 +21,17 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.13.1] — 22/12/2026
+
+- **Foto ocultada sai também das capas.** Ocultar tirava a foto da galeria, mas,
+  se ela fosse uma das "Fotos de capa" (ou a capa escolhida de um evento), ela
+  continuava à vista na home, na página do projeto, na espera do lançamento, no
+  destaque e na imagem do link compartilhado. Agora a próxima capa assume o
+  lugar; sem outra, o projeto fica sem capa. Mostrar a foto de novo a devolve.
+- O relatório para o cliente também não leva foto oculta.
+- **Painel:** a capa oculta continua na lista, com o aviso "oculta: não aparece
+  ao público".
+
 ## [6.13.0] — 22/12/2026
 
 - **As capas da página do projeto saem do próprio site (#137).** Antes vinham
@@ -32,10 +43,10 @@ divergirem, e se o README ficar para trás.
   tela de espera, o destaque e a imagem do WhatsApp não mudaram.
 
 - **Prestação de contas mais curta, com uma meta.** `/contas` abre com o mês até
-  o qual o site está pago, quanto falta para mantê-lo no ar até dezembro de 2028
-  e um botão para ajudar. O saldo continua na página, junto do que entrou e do
+  o qual o site está pago, a meta de mantê-lo no ar até dezembro de 2028, quanto
+  custa um mês e um botão para ajudar. O saldo continua na página, junto do que entrou e do
   que saiu. No computador os quadros ficam lado a lado, e a lista de cada gasto
-  abre com um toque. O painel também mostra quanto falta para a meta.
+  abre com um toque. Quanto falta para a meta aparece só no painel.
 
 ## [6.12.0] — 22/12/2026
 

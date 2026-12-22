@@ -34,7 +34,7 @@ import { ehVideo, ordemDosAutores } from '../drive.js';
 import { GALERIA_EXTRA_JS, FOLHA_HTML, FOLHA_CSS, BTN_CSS } from './galeria-extra.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { honeypotFieldHTML, HONEYPOT_CSS, ASSINATURA_CURTA_LEN } from '../security.js';
-import { urlLh3, descreveRenovacao } from '../drive.js';
+import { urlLh3, comCapasVisiveis, descreveRenovacao } from '../drive.js';
 import { urlFoto } from '../foto-rota.js';
 import { nomesDaListagem } from '../nomes.js';
 import { rotuloDoPeriodo } from './album.js';
@@ -307,7 +307,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
   // do WhatsApp mostra aquela foto, não a capa. Só foto desta lista (a do
   // visitante já vem sem as ocultas), nunca em álbum restrito.
   const fotoDoCartao = restrito ? undefined : fotoDaLista(todasFotos, fotoDoLink);
-  const capaDoCartao = restrito ? '' : fotoDoCartao ? urlLh3(fotoDoCartao[0], 1600) : capitulo ? capaDaFoto || event.thumbnailUrl || '' : event.thumbnailUrl || capaDaFoto;
+  const capaDoProjeto = comCapasVisiveis(event).thumbnailUrl;
+  const capaDoCartao = restrito ? '' : fotoDoCartao ? urlLh3(fotoDoCartao[0], 1600) : capitulo ? capaDaFoto || capaDoProjeto || '' : capaDoProjeto || capaDaFoto;
   const ogImage = ogImageFor(capaDoCartao);
   const nomeDoCartao = capitulo ? `${capitulo.nome} · ${titulo}` : tituloPagina;
   const tituloDoCartao = restrito ? `Fotos de ${titulo}` : fotoDoCartao ? `Uma foto de ${capitulo ? capitulo.nome : titulo}` : nomeDoCartao;

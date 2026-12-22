@@ -188,10 +188,10 @@ custo que se repete: contaria duas vezes. Ela não conta doação futura nem ren
 
 **A meta (6.13.0).** `META` em `src/contas.js` é 31/12/2028: quando se forma quem
 estava no 1º ano do ensino médio nas fotos (decisão do dono). `meta()` soma as
-cobranças até lá e tira o saldo livre: é o "falta para a meta" do painel e do topo
-de `/contas`. O topo mostra o prazo e o que falta, **não o saldo**, que fica no
-quadro "O que entrou e o que saiu". Tirá-lo da página quebraria a prestação de
-contas. Depois da data, ou com a meta paga, a página deixa de pedir.
+cobranças até lá e tira o saldo livre: é o "falta para a meta", que aparece **só no
+painel**. O topo de `/contas` mostra o prazo e o custo por mês, **nem o total que
+falta nem o saldo** (decisão do dono); o saldo fica no quadro "O que entrou e o que
+saiu", e tirá-lo da página quebraria a prestação de contas. Depois da data, ou com a meta paga, a página deixa de pedir.
 
 **Como a página nasce.** O servidor entrega o HTML com a lista de eventos **já
 desenhada** (primeira pintura sem esperar o JS), os eventos e as categorias como
@@ -580,7 +580,8 @@ pré-visualização maior. "Escolher do Drive" (#217) abre as fotos do projeto
 numa grade (com capítulos, primeiro se escolhe um): tocar marca, na ordem em que
 vão entrar; tocar de novo desmarca; "Usar" acrescenta no fim da lista, e falta
 salvar. Não aparecem vídeos nem fotos ocultas, e o que já é capa não se escolhe
-de novo. Usa a pasta **salva**: num projeto novo, ou com o link do Drive
+de novo. Uma capa que foi ocultada depois continua na lista, com o aviso "oculta:
+não aparece ao público" (6.13.1): o site a pula, e a próxima vira a capa da galeria. Usa a pasta **salva**: num projeto novo, ou com o link do Drive
 trocado, salve antes. "Colar vários links" abre uma caixa de texto, um link
 por linha, e respeita o limite (o toast diz quantos entraram). Links do Drive
 (`/file/d/…`, `/open?id=…`, `/uc?…id=…`) viram `lh3.googleusercontent.com/d/<id>`

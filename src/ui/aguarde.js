@@ -15,6 +15,7 @@
 // abertura (Entre Nós) já têm a tela deles e ficam de fora.
 
 import { escape, albumLancado, albumSurpresa, exigeAprovacao, safeUrl, sizedDriveThumb, driveSrcset, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML } from '../utils.js';
+import { comCapasVisiveis } from '../drive.js';
 
 const FUSO = 'America/Sao_Paulo';
 
@@ -133,11 +134,12 @@ export function faltaPorExtenso(ms) {
 }
 
 /**
- * @param {import('../utils.js').Evento} event
+ * @param {import('../utils.js').Evento} registro
  * @param {{ nonce: string, ate: string, agora?: number, linkICS?: string, ogImage?: string }} p
  *   `ate`: o ISO do lançamento; `linkICS` e a data só com "Mostrar contagem".
  */
-export function esperaHTML(event, { nonce, ate, agora = Date.now(), linkICS = '', ogImage = '' }) {
+export function esperaHTML(registro, { nonce, ate, agora = Date.now(), linkICS = '', ogImage = '' }) {
+  const event = comCapasVisiveis(registro);
   const titulo = String(event.title || event.slug);
   const comRelogio = event.lancarContagem === true;
   const t = Date.parse(ate);

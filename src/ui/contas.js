@@ -81,9 +81,10 @@ const listaHTML = (titulo, texto, itens) => (itens.length ? `${titulo ? `<h2>${t
 const mesAno = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
 /**
- * O topo da página: até quando o site está pago e quanto falta para a meta. O
- * saldo não vem aqui (decisão do dono, 22/12/2026): um número grande de dinheiro
- * em caixa parece dizer que não falta nada. Ele continua na página, mais abaixo.
+ * O topo da página: até quando o site está pago e quanto custa um mês. Dois
+ * valores ficam de fora por decisão do dono (22/12/2026): o saldo, porque dinheiro
+ * em caixa parece dizer que não precisa de ajuda (ele continua mais abaixo), e o
+ * total que falta para a meta, que desanima quem pode dar pouco (só no painel).
  * @param {Visao} v @param {string} apoiar endereço da seção de doação do álbum
  */
 function topoHTML({ duracao: d, meta: m }, apoiar) {
@@ -95,7 +96,7 @@ function topoHTML({ duracao: d, meta: m }, apoiar) {
   const pagos = m ? Math.min(d.semSaldo ? 0 : d.meses, m.meses) : 0;
   const barra = m && m.meses ? `<progress max="${m.meses}" value="${m.falta ? pagos : m.meses}" aria-label="Meses pagos até a meta"></progress><small>${m.falta ? pagos : m.meses} de ${m.meses} meses pagos, contando só o que já entrou</small>` : '';
   const ajuda = !m ? '' : m.falta ? `<div class="ct-ajuda"><p>A meta é manter o site no ar até <strong>${mesAno(m.ate)}</strong>, quando se forma quem estava no 1º ano do ensino médio nas fotos.</p>
-        <p>Faltam <strong>${reaisCheios(m.falta)}</strong>. Cerca de ${reaisCheios(m.porMes)} pagam um mês.</p>
+        <p>Manter o site custa cerca de <strong>${reaisCheios(m.porMes)} por mês</strong>.</p>
         <a class="ct-bt" href="${escape(apoiar)}">Ajudar a manter o site</a>
         <small>Qualquer valor ajuda. O álbum é gratuito e ninguém precisa doar.</small></div>`
     : `<div class="ct-ajuda"><p>A meta foi alcançada: o site está pago até <strong>${mesAno(m.ate)}</strong>. Muito obrigado a quem ajudou!</p></div>`;

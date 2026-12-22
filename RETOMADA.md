@@ -985,6 +985,13 @@ O álbum com domínio próprio é surpresa até o dono lançar, e o repositório
   lh3 é a rede de segurança (`voltaCapa`, em `src/ui/event.js`):
   `lh3.googleusercontent.com` continua na CSP. Desligar: `CAPAS_NO_SITE = "0"`
   no `wrangler.toml` (só no painel, o próximo deploy desfaz, §5.5).
+- **Foto oculta não é capa de nada (6.13.1).** Quem mostra capa ao público
+  (`photos`, `thumbnailUrl` ou `capasEventos`) passa o evento por
+  `comCapasVisiveis()` (`src/drive.js`); o painel lê o registro cru. Até a
+  6.13.0 a oculta seguia na home, na página do projeto e no `og:image`.
+  **Página nova com capa: chame a função e inclua a página em
+  `tests/oculta-na-capa.test.js`**, porque ler `thumbnailUrl` direto funciona e
+  ninguém nota.
 - **Ocultar apaga a cópia.** As miniaturas e o original ficam no R2
   (`w/<id>/…`, `o/<id>`); os quatro caminhos que escondem foto passam por
   `apagaCopiasDasOcultadas()` (`src/foto-copias.js`), e foto apagada no Drive passa

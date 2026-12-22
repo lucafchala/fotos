@@ -168,8 +168,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   celular quando chegam fotos novas (Web Push) e o cartão "minhas fotos" para
   os stories (só no álbum; a galeria comum não o oferece, 6.8.0).
 - **Prestação de contas (6.11.0).** `/contas` mostra o total das doações, cada
-  gasto, o saldo, até quando ele paga o site (6.12.0) e quanto falta para a meta
-  de dezembro de 2028 (6.13.0), sem nomes; o dono lança
+  gasto, o saldo, até quando ele paga o site (6.12.0) e a meta de
+  mantê-lo no ar até dezembro de 2028 (6.13.0), sem nomes; o dono lança
   e publica em painel → Contas.
 - **Originais no R2, só sob demanda.** O primeiro download de uma foto a grava
   no Cloudflare R2 e ela fica lá **30 dias**; o cron não pré-copia nem aquece
@@ -254,7 +254,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   transferência internacional, direitos do titular, resposta a incidentes,
   política de segurança da informação e declaração de acessibilidade).
 - **Remoção por aprovação.** O pedido não apaga nada sozinho: a foto continua no
-  ar até o dono decidir. Ocultar tira a foto do site sem mexer no Drive.
+  ar até o dono decidir. Ocultar tira a foto do site, inclusive das capas, sem
+  mexer no Drive.
 - **Sem rastreamento de terceiros por padrão.** Fontes servidas pela própria
   origem, sem Google Fonts, e nenhum CDN de terceiro. O Web Analytics da
   Cloudflare é opcional, controlado por token. O player do Drive só carrega

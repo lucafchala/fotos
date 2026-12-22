@@ -1386,6 +1386,37 @@ export function normalizaOcultas(v) {
 }
 
 /**
+ * O projeto com as capas que o PÚBLICO pode ver: sem as fotos ocultas em
+ * `photos`, `thumbnailUrl` e `capasEventos` (6.13.1). Ocultar é o que o dono
+ * faz quando alguém pede para tirar uma foto, e a capa não pode ficar de fora
+ * disso. Toda página que mostra capa passa por aqui; o painel mostra o registro
+ * cru. A próxima capa assume o lugar; sem nenhuma, é um projeto sem capa.
+ *
+ * O endereço é conferido pelos pedaços com cara de ID, e não por `idDaCapa`:
+ * um formato que ela não conhece (http, link antigo do Drive) deixaria a foto
+ * passar, e aqui o erro tem de ser para o lado de esconder.
+ * @template {Record<string, any>} T
+ * @param {T} evento
+ * @returns {T}
+ */
+export function comCapasVisiveis(evento) {
+  const ocultas = new Set(normalizaOcultas(evento.fotosOcultas));
+  if (!ocultas.size) return evento;
+  const visivel = (/** @type {unknown} */ url) => !(String(url ?? '').match(/[\w-]{10,}/g) || []).some(id => ocultas.has(id));
+  // O texto alternativo casa com a foto pela posição: os dois saem juntos.
+  const alts = Array.isArray(evento.photoAlts) ? evento.photoAlts : [];
+  const ficam = (Array.isArray(evento.photos) ? evento.photos : []).map((url, i) => ({ url, alt: alts[i] ?? '' })).filter(f => visivel(f.url));
+  const porEvento = evento.capasEventos && typeof evento.capasEventos === 'object' ? evento.capasEventos : {};
+  return {
+    ...evento,
+    photos: ficam.map(f => f.url),
+    photoAlts: ficam.map(f => f.alt),
+    thumbnailUrl: visivel(evento.thumbnailUrl) ? evento.thumbnailUrl : ficam[0]?.url || '',
+    capasEventos: Object.fromEntries(Object.entries(porEvento).filter(([, id]) => visivel(id))),
+  };
+}
+
+/**
  * A faixa de fotos da página do projeto (`event.faixaFotos`, #249): ids do Drive
  * na ORDEM em que o dono marcou, sem repetição, no máximo FAIXA_MAX_FOTOS.
  * Qualquer outra forma vira lista vazia.
