@@ -48,7 +48,7 @@ build**: o que está no arquivo é o que roda.
 ```bash
 git pull
 npm ci
-npm test          # ~2.700 testes em duas suítes (node + workerd), alguns minutos — dez/2026
+npm test          # ~3.200 testes em duas suítes (node + workerd), alguns minutos — dez/2026
 npm run lint
 ```
 
@@ -63,6 +63,7 @@ npm run verifica:galeria     # galeria própria: grade, zoom, downloads por apar
 npm run verifica:celular     # álbum e evento em 5 telas de celular: vazamento, alvos de 44 px, zoom do iPhone; a faixa do navegador de app
 npm run verifica:painel      # o painel logado, no iPhone, no Android e no computador (não precisa do wrangler)
 npm run verifica:previa      # a faixa e o menu "Testes" da prévia de PR, no celular e no computador (não precisa do wrangler)
+npm run olha:producao        # a produção no Chromium, celular e computador (o workflow faz isso depois de cada deploy)
 npm run verifica:envio       # o envio pelo site no celular, contra o Google simulado: partes, rede caindo, retomada, duplicata
 ```
 
@@ -75,6 +76,10 @@ testes passavam com a interface inteira quebrada. Ver "As armadilhas" abaixo.
 ---
 
 ## 4. Onde está cada coisa
+
+O que você abre primeiro. A árvore inteira, arquivo por arquivo, está em
+[docs/REFERENCIA.md](./docs/REFERENCIA.md#estrutura-de-arquivos), e um teste
+reprova arquivo novo que não entre nela.
 
 ```
 src/
@@ -380,16 +385,15 @@ Consequência prática: **com bloqueador de anúncios, o dono não entra** naque
 navegador — a tela avisa em 5 s. Não há caminho alternativo, ao contrário do
 portão do Drive.
 
-### 5.11. O smoke roda depois da promoção — o portão de preview está indisponível
+### 5.11. O smoke roda depois da promoção
 
 O `deploy.yml` foi feito para rodar o smoke numa versão sem tráfego e só então
 promover. Na prática a Cloudflare nunca entrega a URL de preview deste Worker,
 e não vai entregar: a documentação dela diz que "Version URLs are not generated
 for Workers that implement a Durable Object" (Versions & Deployments → Version
-URLs → Limitations; #179). O resumo de todo deploy diz "Portão de preview: ⚠️
-indisponível". O caminho para um portão antes da promoção são as Worker
-Previews, que têm Durable Objects próprios (o `[previews]` do `wrangler.toml`
-já existe) — isso muda o `deploy.yml` e espera o ok do dono. O deploy então promove, roda o
+URLs → Limitations; #179). O portão saiu do `deploy.yml`, e a checagem antes do merge é a
+prévia do PR (Worker Previews; ela não serve de portão porque sobe outro
+artefato, com os bindings e as chaves de teste da prévia). O deploy promove, roda o
 smoke em produção e **reverte sozinho** se reprovar. Três consequências:
 
 - clientes ficam expostos por segundos a uma versão não verificada;
@@ -1313,7 +1317,7 @@ celular. Serve para rotação de secret, rollback e reverificação.
 | E-mail não chega | `RESEND_API_KEY` e `ADMIN_EMAIL` no `healthz` |
 | Link do Drive não abre | `healthz` → `drive: { bad: N }` |
 | Deploy vermelho, site no ar | O smoke test roda **depois** de publicar (§5.11); se reprovou, a reversão automática já agiu — veja a linha "Reversão" do resumo. Não mergeie nada até reverter o commit no Git |
-| Resumo do deploy: "Portão de preview ⚠️ indisponível" | Normal hoje (#179). O smoke rodou depois da promoção |
+| "Olha a produção" vermelho, site no ar | É a conferência visual depois do deploy (#135): erro de script, CSP, imagem quebrada ou página que rola para o lado. Não reverte nada; veja os prints no artefato do run |
 | Deploy com o job `deploy` **pulado** e "Deploy pulado: este commit já foi publicado" no resumo | O GitHub entregou o mesmo push duas vezes; a primeira execução publicou, e o resumo aponta qual (#186). Nada a fazer. Para republicar de propósito: **Run workflow** |
 | Contagem de visitas estranha | Robô batendo GET; HEAD não conta |
 | Visitantes vendo "Muita gente acessando agora — liberando em N s" | O balde do portão do Drive esvaziou para aquele IP (público num NAT só). A página espera e tenta sozinha (até 5×). Se for frequente, subir `DRIVE_GATE_BUCKET` em `src/config.js` (§5.12, #230) |
@@ -1338,19 +1342,14 @@ revertido.
 
 ## 8. O que fica pendente
 
-**Depois da v3.0.0 (30/10/2026)** — cada item é uma issue:
-- uso: selo de fotos novas (#250), QR code no painel (#251), duplicar evento
-  (#140); (o ZIP #248, a faixa #249 e o painel no celular #220 entraram na
-  6.8.0);
-- desempenho: script da galeria como arquivo com cache (#252), primeira
-  fileira no servidor (#253), proporção real das capas (#254), medição de
-  desempenho com p75 no painel (#134, trabalho começado no branch local
-  `v3-beacon`);
-- código e testes: dividir o `src/index.js` (#255), testes pesados sob carga
-  (#256), teste visual (#135);
-- fora do código: HSTS da borda e "JavaScript detections" na Cloudflare
-  (#257), WAF (#132), vigia do Homelab e as checagens novas da v3 no status
-  (status.lucafchala.com #64 e #63), autorização de menores (#119).
+**O que está aberto em dezembro de 2026** (cada item é uma issue):
+- esperam o dono: conferir em produção o que a sessão não alcança (#178), o
+  OAuth do Google para o envio pelo site (#320), regras de WAF (#132), arquivos
+  de verdade para vídeo, HEIC, RAW e Live Photo (#267);
+- código: dividir o `src/index.js` (#255), o destino do beacon de desempenho
+  (#134), o alerta do CodeQL no indexador (#427), casos de borda dos capítulos
+  (#266), o Service Worker do PWA (#142), as capas no R2 (#137);
+- depois do lançamento: o [roadmap (#204)](https://github.com/lucafchala/fotos/issues/204).
 
 Lista completa nas [Issues do GitHub](https://github.com/lucafchala/fotos/issues)
 — desde 2026-09, item de ação vive lá, não em `TODO.md` (que guarda só
@@ -1362,33 +1361,10 @@ política, orçamento de cota e as regras vivas — ver a nota no topo dele e
 - **`/api/healthz` é público e detalhado** — decisão consciente, com o raciocínio
   registrado em [Regras vivas](./TODO.md#regras-vivas). Se o modelo de ameaça
   mudar, o caminho é autenticar o detalhe, e está descrito lá.
-- **Autorização de imagem para menores** continua sendo o item de conformidade
-  mais relevante em aberto.
-- **Depois da rodada de 23–24/09/2026** (14 PRs, #161–#176), três coisas só o
-  dono pode fazer: importar a proteção da `main` e apagar os 72 branches
-  entregues (#177, fechada em 29/10/2026: ruleset `main-protegida` ativa,
-  "apagar branch no merge" ligado e faxina feita); conferir em produção o que a sessão não alcançava — login
-  com Turnstile num navegador de verdade, Worker `fotos-preview` no painel,
-  rollback manual (#178). O portão de preview (#179) saiu do `deploy.yml` no PR #236 (a URL nunca chegava).
-- **Depois do evento de out/2026** (PR #229 — balde de fichas, código por
-  e-mail, fotos por aparelho): medir o pico e calibrar os baldes (#230),
-  o plano do Resend já foi conferido (#231, ver o código por e-mail acima),
-  e a cota de download do Drive num pico (#233). O `verifica:evento` na CI
-  (#232) entrou no PR #236, junto com os outros roteiros de navegador.
-- **Versão 2.0** (PR #236 — métricas com gráfico, prévia de PR, painel em
-  blocos, pedidos de remoção por chave): o dono testa a prévia (atrás do
-  Cloudflare Access desde 25/10/2026) e só então mergeia. Merge é deploy.
-  Depois do merge: tag `v2.0.0` e Release no commit de merge, pelos comandos
-  de `docs/NOTAS-v2.0.0.md`; roteiro e rollback em `docs/RELEASE.md`.
-- **Painel em blocos** (#220, no PR #236): o "pronto quando" do #220 roda
-  inteiro no `verifica:painel` (iPhone, Android, computador). Falta o dono
-  usar no celular dele e, gostando, fechar o #220.
 - **Galeria própria** (#235): **aberta ao público** desde 29/10/2026 (quem
   vê é decidido por `podeVerGaleria()`, §5.13); ocultar foto e downloads
-  contados já entregues. Segue pendente: registro de consentimento e
-  Turnstile na galeria dos álbuns públicos (decisão do dono, para
-  reavaliar), #134 (destino do beacon de desempenho) e #119 (autorização de
-  menores).
+  contados já entregues. Para reavaliar (decisão do dono): registro de
+  consentimento e Turnstile na galeria dos álbuns públicos.
 - **Termos e o modelo do #146**: reescritos na v2.0 (`TERMS_VERSION`
   2026-10-18) — Familiares e Privados falam em consentimento, não senha — e na
   versão 2026-10-29, SEM revisão jurídica por decisão do dono (29/10/2026): a

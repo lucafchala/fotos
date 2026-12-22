@@ -111,3 +111,30 @@ describe('Dependabot (.github/dependabot.yml)', () => {
     expect(familia.filter(p => !noGrupo(p)), 'fora do grupo: abriria PR sozinho e quebraria o npm ci').toEqual([]);
   });
 });
+
+describe('a árvore de arquivos da referência (docs/REFERENCIA.md)', () => {
+  // A árvore ficou meses parada: 58 arquivos entraram sem aparecer nela, e quem
+  // voltava ao projeto não sabia que existiam. Falha em silêncio, então tem teste.
+  const arvore = (() => {
+    const t = ler('docs/REFERENCIA.md');
+    const ini = t.indexOf('## Estrutura de arquivos');
+    const bloco = t.slice(ini, t.indexOf('\n## ', ini + 5));
+    // Só o nome do arquivo, à esquerda da seta: o citado numa descrição não conta.
+    return new Set(bloco.split('\n').flatMap(l => l.split('←')[0].match(/[\w.-]+\.\w+/g) || []));
+  })();
+  const nomes = ['src', 'src/ui', 'src/content', 'scripts', 'migrations', '.github/workflows']
+    .flatMap(d => readdirSync(raiz(d), { withFileTypes: true }).filter(e => e.isFile())
+      .map(e => ({ pasta: d, nome: e.name })));
+
+  it('todo arquivo de código, migração e workflow está na árvore', () => {
+    expect(nomes.length).toBeGreaterThan(80);
+    const faltam = nomes.filter(n => !arvore.has(n.nome)).map(n => `${n.pasta}/${n.nome}`);
+    expect(faltam).toEqual([]);
+  });
+
+  it('a árvore não cita arquivo que saiu', () => {
+    const todos = new Set(nomes.map(n => n.nome));
+    const orfaos = [...arvore].filter(n => /\.(sql|mjs|py|sh|yml)$/.test(n) && !todos.has(n));
+    expect(orfaos).toEqual([]);
+  });
+});

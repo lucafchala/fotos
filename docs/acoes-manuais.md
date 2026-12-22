@@ -11,6 +11,11 @@ Quando um item for feito, mova para "Feito" com a data.
 
 ### 1. Desligar o "JavaScript detections" da Cloudflare
 
+> **Tentado em 05/11/2026 e não deu:** a opção não aparece no painel desta conta
+> (Security → Settings → Bot traffic), e a #257 foi fechada. Em 21/12/2026 as
+> duas páginas de conferência ainda traziam o script. Só vale repetir se a
+> Cloudflare mudar o painel ou o plano da zona mudar.
+
 **Por quê:** a Cloudflare injeta um script em toda página
 (`/cdn-cgi/challenge-platform/…/main.js`). Num celular lento ele trava a
 página de 0,3 a 1,1 s e derruba a nota de "Boas práticas" do Lighthouse para

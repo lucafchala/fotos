@@ -72,8 +72,10 @@ mergeado — rode os dois, confie no CI.
   terminar verde (`actions_list` → `list_workflow_runs` com `resource_id:
   deploy.yml`) antes do próximo — a regra e o porquê estão em
   `docs/BRANCHES.md`, "Merge = deploy". "Verde" inclui ler o log: o resumo do
-  job diz se o portão de preview rodou (hoje não roda, #179) e o smoke de
-  produção imprime `Resultado: N ok, 0 falha(s)`.
+  job diz o que foi publicado e se houve reversão, e o smoke de
+  produção imprime `Resultado: N ok, 0 falha(s)`. Depois dele roda sozinho o
+  workflow **Olha a produção** (#135), que abre o site num navegador e não
+  reverte nada: vermelho ali é para uma pessoa olhar os prints.
 
 ### Abrir e manter PRs
 

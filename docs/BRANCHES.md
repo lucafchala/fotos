@@ -1,9 +1,8 @@
 # Branches — como uma mudança chega à produção
 
 `main` é produção: cada merge dispara o `deploy.yml`, que publica uma versão
-sem tráfego e a promove — o smoke roda **antes** da promoção quando a
-Cloudflare entrega URL de preview, e **depois** dela, com reversão automática,
-quando não entrega (é o caso hoje: #179). Não existe outro caminho para o
+sem tráfego, a promove e roda o smoke em produção, com reversão automática se
+ele reprovar (`RETOMADA.md` §5.11). Não existe outro caminho para o
 site. Por isso tudo aqui gira em torno de uma ideia só: **o que entra
 na `main` entra por PR, com a CI verde, um assunto por vez.** PR pequeno é
 deploy pequeno — fácil de revisar, fácil de reverter sozinho.
@@ -34,10 +33,10 @@ smoke e reversão automática — o papel que um staging teria. Um branch de
 integração sem ambiente próprio só acumularia diferença em relação à
 produção.
 
-**Preview de PR não é isolado.** A versão enviada usa os bindings do próprio
-Worker — o KV, o D1 e os Durable Objects de produção. Navegue à vontade num
-preview; não teste escrita nele (criar projeto, restaurar backup, resolver
-pedido de remoção).
+**A prévia de PR é isolada desde 12/10/2026** (Worker Previews, bloco
+`[previews]` do `wrangler.toml`): KV, D1 e Durable Objects próprios. Dá para
+testar escrita nela. A cota da conta é a mesma, e o KV é um só para todas as
+prévias.
 
 ## O ciclo de um branch
 
@@ -132,14 +131,15 @@ localmente (`llms.md`, seção 2).
   assim. Siga o número novo.
 - Um bump que não instala (peer dependency recusada) se **fecha com o motivo
   escrito** e vira issue de acompanhamento, não fica aberto em vermelho — ver
-  o vitest 5 (#156, #158 → #180).
+  o vitest 5 (#156, #158 → #180, que entrou meses depois).
 
 ## Proteção da `main`
 
-Não há tool nem API disponível para configurar isso de dentro de uma sessão
-(ver `llms.md`, "O que não existe"), então a regra está versionada em
-[`.github/rulesets/main-protegida.json`](../.github/rulesets/main-protegida.json)
-e se aplica uma vez, à mão: **Settings → Rules → Rulesets → New ruleset →
+**Ativa desde 29/10/2026** (#177), junto com "apagar branch no merge". A
+regra está versionada em
+[`.github/rulesets/main-protegida.json`](../.github/rulesets/main-protegida.json).
+Uma sessão não consegue mudá-la (ver `llms.md`, "O que não existe"); para
+reaplicar, à mão: **Settings → Rules → Rulesets → New ruleset →
 Import a ruleset**, escolha o arquivo, confira e salve. O que ela impõe:
 
 - a `main` não pode ser apagada nem receber force-push;
@@ -162,9 +162,9 @@ Os nomes dos checks exigidos precisam existir num workflow que roda em
 `pull_request`; `tests/repositorio.test.js` reprova se um job for
 renomeado sem atualizar o JSON. Depois de mudar o JSON, reimporte.
 
-Na mesma visita às configurações: **Settings → General → Pull Requests →
-Automatically delete head branches**. É isso que impede os branches velhos
-de voltarem a se acumular.
+O outro ajuste é **Settings → General → Pull Requests → Automatically delete
+head branches**, ligado. É isso que impede os branches velhos de voltarem a se
+acumular.
 
 ## Faxina
 
@@ -178,6 +178,5 @@ Um branch pode ser apagado quando:
 Branch com commit que não está na `main` nem em PR nenhum **não** se apaga
 antes de alguém ler esses commits.
 
-A faxina de 24/09/2026 (72 branches conferidos um a um) está pendente no
-#177: a sessão não tem permissão para apagar branch remoto, e o comando pronto
-ficou num comentário do #162.
+A faxina de 24/09/2026 (72 branches conferidos um a um) foi feita pelo dono em
+29/10/2026 (#177): uma sessão não tem permissão para apagar branch remoto.

@@ -10,7 +10,7 @@ URL de produção: <https://fotos.lucafchala.com>
 > ### 👋 Voltando ao projeto depois de um tempo?
 >
 > Comece por **[RETOMADA.md](../RETOMADA.md)**, não por aqui. São dez minutos e
-> cobre o que verificar antes de mexer, as sete armadilhas que já custaram horas
+> cobre o que verificar antes de mexer, as armadilhas que já custaram horas
 > nesta base, e onde olhar quando algo quebra.
 >
 > Esta é a **referência completa** — boa para consultar, densa demais para
@@ -334,7 +334,7 @@ URL de preview da versão recém-enviada, antes de ela receber tráfego. Essa UR
 `metadata.has_preview = false` (decidido pelo servidor, sem flag que mude),
 `previews_enabled` estava `true`, e a URL derivada do ID respondeu **404**
 durante ~60 s. A causa provável é este Worker usar Durable Objects, que a
-Cloudflare não serve em Preview URLs de versão — a confirmar no #179.
+Cloudflare não serve em Preview URLs de versão.
 
 O portão virou "oportunista" (promovia sem verificar quando a URL não vinha) e
 passou a custar ~60 s de espera, um passo que mexia na configuração do Worker
@@ -604,8 +604,15 @@ fotos/
 │   ├── 0001_consent.sql    ← tabela D1 image_use_consent (log de consentimento)
 │   ├── 0002_access_type.sql← coluna access_type + declaração por tipo de acesso
 │   ├── 0003_galeria_snapshot.sql ← foto durável da lista do Drive (galeria)
-│   └── 0004_galeria_apagadas.sql ← fotos apagadas recentemente (30 dias)
+│   ├── 0004_galeria_apagadas.sql ← fotos apagadas recentemente (30 dias)
+│   ├── 0005_busca_foto.sql ← o que a Rekognition leu em cada foto (texto, coisas, moderação)
+│   ├── 0006_galeria_sumidas_pendentes.sql ← fotos sumidas da pasta que ainda faltam conferir
+│   ├── 0007_acesso.sql     ← evento só para aprovados: pedidos, pessoas, aparelhos e a lista de nomes
+│   ├── 0008_acesso_auto.sql ← aprovação automática e os quadros guardados do pedido
+│   └── 0009_controle_email.sql ← e-mails e domínios autorizados por projeto (#136)
 ├── docs/
+│   ├── *.md                ← os outros guias; para que serve cada um está na tabela do README
+│   ├── healthz-contrato.json ← o contrato do /api/healthz que o status.lucafchala.com lê
 │   ├── PAINEL.md           ← o painel por dentro: seções, blocos, cada ação e o endpoint dela, o card de evento, o formulário, como verificar
 │   └── legal/              ← pacote de conformidade LGPD (fonte da verdade dos textos)
 │       ├── README.md       ← índice + nota "Redigido com auxílio de IA, sem revisão jurídica" + porte do agente
@@ -638,17 +645,35 @@ fotos/
 │   ├── smoke.sh             ← ~50 checagens (mais as de segredo com --expect-configured); roda contra wrangler dev, preview ou produção (npm run smoke)
 │   ├── fonte-do-preload.mjs ← acha no HTML a fonte pré-carregada; o smoke e o tests/smoke.test.js usam o mesmo
 │   ├── deploy-duplicado.mjs ← o deploy.yml pula um push repetido do mesmo commit (#186)
+│   ├── build-min.mjs        ← esbuild: galeria, galeria-extra e painel em src/content/min.js (npm run build:min)
+│   ├── aplica-crons.mjs     ← o deploy confere e aplica pela API os crons do wrangler.toml
+│   ├── previa-publica.mjs   ← publica a prévia do PR com os segredos do build (npm run previa)
+│   ├── previa-permanente.mjs ← publica a prévia permanente, outro Worker (npm run previa:permanente)
+│   ├── olha-producao.mjs    ← abre a produção no Chromium depois de cada deploy, celular e computador (npm run olha:producao)
+│   ├── verifica-celular.mjs ← álbum e evento em 5 telas de celular e no navegador de app (npm run verifica:celular)
+│   ├── verifica-novidades.mjs ← busca pelo rosto com câmera, baixar tudo e o resto das novidades do álbum (npm run verifica:novidades; à mão)
+│   ├── axe.mjs              ← axe-core injetado pelos roteiros: acessibilidade automática
+│   ├── mede-velocidade.mjs / mede-visualizador.mjs ← medições à mão do painel e do visualizador
+│   ├── rosto-indexa.mjs     ← o indexador da busca pelo rosto, no GitHub Actions (docs/ROSTO.md)
+│   ├── video-leve.mjs       ← gera as versões leves dos vídeos, no GitHub Actions
+│   ├── og/                  ← o cartão de compartilhamento do álbum
+│   ├── audita-dependencias.mjs ← o portão do npm audit na CI
 │   ├── d1-migrate.mjs       ← aplica/RETOMA as migrações do D1 e distingue "já estava" de "esquema quebrado"
 │   └── verifica-shell-dos-workflows.py ← bash -n em cada `run:` dos workflows; recusa `${{ inputs.* }}` neles
 ├── .github/
 │   └── workflows/
 │       ├── deploy.yml      ← CI: lint, tipos e testes → migrações D1 → versão sem tráfego → promoção → smoke em produção (reverte se reprovar) → tag
 │       ├── checks.yml      ← CI: lint, tipos, testes, cobertura, bundle dry-run, sintaxe do shell
+│       ├── olha-producao.yml ← depois de cada Deploy verde, abre a produção no Chromium; não reverte nada (#135)
+│       ├── rosto.yml       ← o indexador de rostos, disparado pelo Worker ou à mão
+│       ├── video-leve.yml  ← versões leves dos vídeos, à mão
+│       ├── ensaio-de-carga.yml ← o ensaio de carga contra a prévia, à mão
+│       ├── previa-permanente.yml ← reserva do Workers Builds para a prévia permanente
 │       └── security.yml    ← CI: npm audit (scripts/audita-dependencias.mjs), dependency-review e invariantes de segurança
 ├── fonts/                  ← Inter variável (WOFF2, subset latin) + OFL.txt — a licença exige que vá junto
 ├── vendor/
 │   └── photoswipe/         ← PhotoSwipe 5.4.4 (MIT) byte a byte do npm + LICENSE; versão e integridade no README.md de lá
-├── tests/                  ← Vitest: suíte `unit` (node) e `workers` (workerd)
+├── tests/                  ← Vitest: suíte `unit` (node) e `workers` (workerd). Os principais:
 │   ├── index.test.js       ← backup/restore, normalizeEventFields, cronStale, auditSite
 │   ├── drive-gate.test.js  ← handleDriveLink (cada recusa do gate + nonce de página), handlePerfBeacon, toCount
 │   ├── kv.test.js          ← rate limit, getEvents/saveEvents, resiliência a KV corrompido
@@ -677,9 +702,32 @@ fotos/
     ├── counters.js         ← Durable Objects: Counter (totais + série por dia, poda) e RateLimiter (janela fixa e balde de fichas)
     ├── indexnow.js         ← aviso ao IndexNow (Bing, Yandex…): manda só o que entrou ou saiu, chave pública em /<chave>.txt, só com INDEXNOW = "ligado"
     ├── previa.js           ← a camada da prévia de PR (faixa, noindex, menu "Testes": simulações e ações) — só com AMBIENTE = "previa"
+    ├── config.js           ← constantes compartilhadas, limites e VERSAO
+    ├── snapshot.js         ← foto durável da última listagem do Drive (D1)
+    ├── sumiram.js          ← compara cada releitura da pasta com a anterior: fotos que sumiram
+    ├── nomes.js            ← nomes amigáveis nos downloads
+    ├── data-download.js    ← a foto baixada entra no rolo do celular no dia do download
+    ├── foto-rota.js        ← /f/<id>/<largura>: as miniaturas pelo próprio site, com cópia no R2
+    ├── r2-limite.js        ← o teto de espaço do R2 que o site se impõe
+    ├── video-leve.js       ← escolhe a versão leve de cada vídeo
+    ├── controle.js         ← senha, código por e-mail e pedido por projeto (#136), validade (#441)
+    ├── acesso.js / acesso-prova.js ← evento só para aprovados e a confirmação do rosto
+    ├── rosto.js / saidas.js ← busca pelo rosto; quem saiu dela e o fim do índice
+    ├── busca.js            ← busca nas fotos por texto e coisas, e a moderação
+    ├── aws.js              ← chamada assinada (SigV4) à Rekognition
+    ├── disparo.js          ← o Worker dispara o indexador no GitHub Actions
+    ├── envio.js            ← envio de fotos pelo site até a pasta do Drive (docs/ENVIO.md)
+    ├── pedidos.js          ← pedidos de remoção, um por chave no KV (#198)
+    ├── avisoautor.js       ← aviso por e-mail ao autor de uma foto
+    ├── aviso.js            ← aviso de fotos novas no celular (Web Push)
+    ├── pix.js / qr.js      ← o código do Pix e o gerador de QR, sem dependência
+    ├── previa-permanente.js ← a entrada do Worker da prévia permanente; produção não o importa
     ├── content/
     │   ├── legal-docs.js   ← GERADO por scripts/build-legal-docs.mjs — não editar à mão
     │   ├── fonts.js        ← GERADO por scripts/build-fonts.mjs — não editar à mão
+    │   ├── min.js          ← GERADO por scripts/build-min.mjs — não editar à mão
+    │   ├── icon-svg.js     ← o SVG dos ícones, a fonte do icons.js
+    │   ├── og-entrenos.js, icone-entrenos-png.js ← o cartão e o ícone do álbum
     │   ├── icons.js        ← GERADO por scripts/build-icons.mjs — não editar à mão
     │   └── vendor.js       ← GERADO por scripts/build-vendor.mjs — não editar à mão
     └── ui/
@@ -687,6 +735,20 @@ fotos/
         ├── event.js        ← HTML da página de projeto /<slug>
         ├── dashboard.js    ← HTML do login e do painel admin /dashboard
         ├── galeria.js      ← HTML + script da galeria própria /galeria/<slug> (grade, visualizador, downloads, ocultar)
+        ├── galeria-extra.js ← segundo arquivo da galeria: os downloads (folha, ZIP, lotes, fila)
+        ├── baixar-modo.js / zip-store.js ← como baixar muitas fotos em cada aparelho; o escritor de ZIP
+        ├── galeria-indice.js ← índice da galeria por capítulos
+        ├── album.js        ← a página especial do álbum
+        ├── indice-comum.js ← peças comuns ao índice simples e ao álbum
+        ├── enviar.js       ← "Mandar suas fotos"
+        ├── acesso.js / entrada.js ← o cadeado do evento da turma; a entrada de projeto com senha, código ou pedido
+        ├── aguarde.js / em-breve.js ← a contagem do lançamento; o domínio do álbum antes de existir projeto
+        ├── numeros.js / ajuda.js / botao-ajuda.js ← "a turma em números" e a ajuda do álbum
+        ├── destaque.js     ← a faixa, o cartão e o popup do álbum lançado
+        ├── navegador-embutido.js ← aviso para quem abre dentro do Instagram e afins
+        ├── relatorio.js    ← relatório do projeto para o cliente (#439)
+        ├── erro.js         ← páginas de erro
+        ├── script-asset.js ← script grande servido como arquivo imutável
         ├── support.js      ← HTML da página de suporte /suporte
         ├── privacy.js      ← HTML da Política de Privacidade /privacidade
         ├── terms.js        ← HTML dos Termos de Uso /termos
@@ -697,7 +759,7 @@ fotos/
         └── gear.js         ← HTML de /equipamentos
 ```
 
-Tamanhos aproximados: `fonts.js` ~135 KB (as duas faces do Inter em base64), `legal-docs.js` ~110 KB (texto dos documentos), `index.js` ~90 KB, `dashboard.js` ~85 KB (tem todo o JS do painel inline), `event.js` ~65 KB, `gallery.js` ~24 KB, `utils.js` ~28 KB, `legal.js` ~26 KB, `doc.js` ~10 KB, `support.js` ~10 KB, `security.js` ~14 KB, `markdown.js` ~9 KB. Tudo cabe folgadamente no limite de 10 MB do Workers script.
+Tamanhos aproximados (dez/2026), os maiores: `index.js` ~491 KB, `content/fonts.js` ~367 KB, `ui/dashboard.js` ~351 KB, `content/min.js` ~214 KB, `ui/galeria.js` ~198 KB, `content/legal-docs.js` ~214 KB. Tudo cabe folgadamente no limite de 10 MB do Workers script.
 
 ---
 
@@ -2134,7 +2196,7 @@ visita; sem `no-store`, o voltar do navegador usa o bfcache. A economia de cota
 `lastmod`, sem chamar o Drive. As fotos (`image:image`, até 1000 por URL) ficam
 num sitemap por galeria, `/sitemap-galeria-<slug>.xml`, anunciado pelo índice
 `/sitemap-galerias.xml` (linha `Sitemap:` no `robots.txt`). Um por galeria por
-causa do plano gratuito: uma listagem fria custa até 30 subrequests
+causa do plano gratuito (o da época): uma listagem fria custa até 30 subrequests
 (`GALERIA_MAX_CHAMADAS`) e o teto é 50 — duas no mesmo pedido estourariam.
 Ficam na raiz porque um sitemap só vale para URLs do próprio diretório para
 baixo.
@@ -2297,7 +2359,7 @@ ver `docs/VERIFICACAO.md`).
 - **Sem multi-tenant**: o app inteiro assume um único admin (chave `admin_password`).
 - **CPU budget do Worker**: o hashing PBKDF2 (100k iterações) roda no `/api/healthz` como canário — se não couber no orçamento de CPU, a requisição morre e o CI reprova (healthz sem `ok:true`, login sem 302). Não dá para medir o tempo de dentro do isolate (RETOMADA §5.9); ao mexer no `iterations`, o número real está nas métricas do Worker no painel da Cloudflare.
 - **Upload de remoção limitado a 2 MB**: maior que isso e o request vira 413. Solicitantes com fotos grandes podem usar a opção "link direto" em vez de upload.
-- **Storage de solicitações capado em 500**: solicitações resolvidas mais antigas são apagadas quando passa. Backup manual recomendado antes de atingir esse volume. (O array único no KV também tem uma janela de escrita concorrente — #198.)
+- **Storage de solicitações capado em 500**: solicitações resolvidas mais antigas são apagadas quando passa. Backup manual recomendado antes de atingir esse volume. (Desde a v2.0 cada pedido mora na própria chave do KV, #198.)
 - **Registro de consentimento fora do caminho da resposta**: a gravação no D1 roda em `ctx.waitUntil`, então o visitante recebe o link mesmo se o insert falhar. A falha **não** é silenciosa: entra no `/api/healthz` (`noteDegraded`) e dispara o e-mail de alerta (`sendErrorAlert`). Sem o binding `CONSENT_DB`, o aceite continua barrando o acesso normalmente, porém sem registro — e o autoteste do healthz acusa.
 - **Código por e-mail tem teto diário (40) e depende do Resend**: é o último recurso do gate, e a franquia de e-mail é a mesma da remoção e do suporte. Esgotado o teto, a modal manda para o WhatsApp até a virada UTC. Endereços descartáveis (temp-mail) **não** são barrados — só apelidos `+etiqueta`; o limite por endereço e o teto do dia contêm o abuso.
 - **Rate limit é por IP, e um evento inteiro pode ser um IP só** (o Wi-Fi do local): os baldes do gate foram dimensionados para ~750 pessoas de uma vez (ver "Rate limiting"); um público bem maior num único NAT pode esbarrar na rajada — aí a página espera segundos e tenta sozinha. Calibrar com dados reais: #230.
