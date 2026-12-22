@@ -2,7 +2,7 @@
 // /contas.csv e a API do painel. As regras do dinheiro estão em src/contas.js.
 
 import {
-  normalizaContas, validaLancamento, registraMudanca, resumoDoLancamento, visaoPublica, totais, importaCSV, linhasPublicasCSV, idValido, MAX_LANCAMENTOS,
+  normalizaContas, validaLancamento, registraMudanca, resumoDoLancamento, visaoPublica, totais, duracao, importaCSV, linhasPublicasCSV, idValido, reais, MAX_LANCAMENTOS,
 } from './contas.js';
 import { contasHTML } from './ui/contas.js';
 import { CORPO_JSON_MAX, DOMINIOS_DE_ALBUM } from './config.js';
@@ -65,7 +65,7 @@ export async function handleContasPagina(request, env, url, nonce, formato) {
     noteKvFailure('leitura', e, 'prestação de contas');
     return errorPage('503', 'As contas não abriram agora. Tente de novo em alguns minutos.', 503);
   }
-  const v = visaoPublica(c);
+  const v = visaoPublica(c, hojeEmSaoPaulo());
   if (formato === 'csv') return csvResponse('prestacao-de-contas.csv', ['tipo', 'data', 'descricao', 'categoria', 'valor', 'original', 'estimado', 'nota'], linhasPublicasCSV(v));
   const noAlbum = Object.hasOwn(DOMINIOS_DE_ALBUM, url.hostname.toLowerCase());
   const pagina = contasHTML({ v, previa, noAlbum });
@@ -76,8 +76,8 @@ export async function handleContasPagina(request, env, url, nonce, formato) {
   return res;
 }
 
-/** @param {Contas} c */
-const paraOPainel = c => jsonSemCache({ ...c, totais: totais(c) });
+/** @param {Contas} c @param {Record<string, number>} [extra] */
+const paraOPainel = (c, extra) => jsonSemCache({ ...c, totais: totais(c), duracao: duracao(c, hojeEmSaoPaulo()), ...extra });
 
 /**
  * GET /api/contas (o livro inteiro) e POST /api/contas `{acao, rev, …}`.
@@ -128,11 +128,21 @@ export async function handleContasAPI(request, env) {
     registraMudanca(c, `Apagou: ${resumoDoLancamento(alvo)}`, agora);
   } else if (b.acao === 'importar') {
     if (typeof b.csv !== 'string') return jsonErr('Arquivo inválido.', 400);
-    const r = importaCSV(c, b.csv, hoje, generateId);
+    const r = importaCSV(c, b.csv, hoje, generateId, b.substituir === true);
     if ('erro' in r) return jsonErr(r.erro, 400);
     c.lancamentos = r.lancamentos;
-    extra = { novos: r.novos, atualizados: r.atualizados };
-    registraMudanca(c, `Importou um arquivo: ${r.novos} novos, ${r.atualizados} atualizados`, agora);
+    extra = { novos: r.novos, atualizados: r.atualizados, removidos: r.removidos.length };
+    // Um registro por lançamento que saiu, como em "Apagou": é o que permite
+    // refazer à mão o que uma importação tirou por engano.
+    for (const l of r.removidos) registraMudanca(c, `Saiu na importação: ${resumoDoLancamento(l)}`, agora);
+    registraMudanca(c, `Importou um arquivo: ${r.novos} novos, ${r.atualizados} atualizados, ${r.removidos.length} removidos`, agora);
+  } else if (b.acao === 'devolvido') {
+    const { aDevolver } = totais(c);
+    if (!aDevolver) return jsonErr('Não há nada a devolver.', 400);
+    // Um registro por gasto: com o clique errado, é o que diz quais remarcar.
+    for (const l of c.lancamentos) if (l.devolver) registraMudanca(c, `Devolvido: ${resumoDoLancamento(l)}`, agora);
+    c.lancamentos = c.lancamentos.map(l => (l.devolver ? { ...l, devolver: false } : l));
+    registraMudanca(c, `Devolveu para si o que adiantou: ${reais(aDevolver)}`, agora);
   } else if (b.acao === 'ajustar') {
     const novo = normalizaContas({ ...c, nota: b.nota ?? c.nota, onde: b.onde ?? c.onde, publicado: b.publicado ?? c.publicado });
     const publicou = novo.publicado !== c.publicado;
@@ -144,6 +154,5 @@ export async function handleContasAPI(request, env) {
     noteKvFailure('escrita', e, 'prestação de contas');
     return jsonErr('Não foi possível salvar agora (banco de dados). Tente de novo mais tarde.', 503);
   }
-  const res = paraOPainel(c);
-  return Object.keys(extra).length ? jsonSemCache({ ...c, totais: totais(c), ...extra }) : res;
+  return paraOPainel(c, extra);
 }

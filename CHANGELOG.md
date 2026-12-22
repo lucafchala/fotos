@@ -21,6 +21,21 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.12.0] — 22/12/2026
+
+- **A prestação de contas diz até quando o site está pago.** A página `/contas`
+  mostra os custos que se repetem e, com o saldo livre, por quantos meses eles
+  estão cobertos. É uma estimativa e não conta doações futuras.
+- **Valor aproximado explicado.** Quando há algum, a página diz que ele está
+  arredondado para cima e que o exato entra quando a fatura chega.
+- **Painel → Contas:** novo tipo "Custo que se repete"; o botão "Já me devolvi"
+  limpa de uma vez o que o dono tinha adiantado; e a importação pode apagar o
+  que não estiver no arquivo, com confirmação, tudo no registro e uma cópia do
+  que havia baixada antes.
+- **Importação mais segura:** arquivo com aspas que não fecham é recusado, coluna que
+  falta não apaga o que já estava lançado, e a planilha salva pelo Excel em
+  português entra com os acentos certos.
+
 ## [6.11.0] — 22/12/2026
 
 - **Prestação de contas das doações.** A página `/contas` mostra quanto o álbum
