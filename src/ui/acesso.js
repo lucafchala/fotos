@@ -802,7 +802,7 @@ const SCRIPT_PEDIDOS = `(function () {
   function api(caminho, corpo) {
     erro.textContent = '';
     return fetch(caminho, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ slug: slug }, corpo)) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Não deu certo agora.'); return j; }); });
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Não deu certo agora.'); return j; }); }, function () { throw new Error('Sem conexão. Confira a internet e tente de novo.'); });
   }
   // Uma confirmação dispensada ("Cancelar" no confirm) rejeita sem mensagem: nada a dizer.
   function falhou(e) { if (e && e.message === '') return; erro.textContent = e && e.message ? e.message : 'Não deu certo agora.'; }

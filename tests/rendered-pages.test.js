@@ -24,6 +24,7 @@ import vm from 'node:vm';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { eventHTML } from '../src/ui/event.js';
+import { SCRIPT_BUSCA, SCRIPT_ROSTO } from '../src/ui/indice-comum.js';
 import { aboutHTML } from '../src/ui/about.js';
 import { supportHTML } from '../src/ui/support.js';
 import { perfBootScript, degradedHealth, resetDegraded, fontPreloadHTML, fontFaceCSS } from '../src/utils.js';
@@ -956,5 +957,47 @@ describe('texto alternativo por foto', () => {
       const html = eventHTML({ ...comAlts, photoAlts: lixo }, '2026', null, 'N', 'nd', 'ft');
       expect(html).not.toContain('<img src=x');
     }
+  });
+});
+
+// O navegador rejeita o fetch com uma mensagem dele, em inglês ("Failed to
+// fetch", "Load failed"), e estas telas mostram `e.message`: a falha de rede
+// precisa virar texto nosso logo na saída da chamada.
+describe('sem internet, a mensagem é em português', () => {
+  const evento = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
+  const extra = readFileSync(new URL('../src/ui/galeria-extra.js', import.meta.url), 'utf8');
+  const galeria = readFileSync(new URL('../src/ui/galeria.js', import.meta.url), 'utf8');
+  it.each([
+    ['busca nas fotos', SCRIPT_BUSCA, "fetch('/api/busca?slug='", ".then(function (j) {\n        var lista"],
+    ['pedido de remoção do projeto', evento, "fetch('/api/removal-request'", 'if (!resp.ok)'],
+    ['pedido de remoção da galeria', galeria, "fetch('/api/galeria/remocao'", "getElementById('g-rem-ok-txt')"],
+    ['baixar a foto', extra, 'r = await fetch(urlBaixar(f, v, semConta)', 'r.status === 429'],
+  ])('%s', (_nome, js, de, ate) => {
+    const i = js.indexOf(de);
+    expect(i).toBeGreaterThan(-1);
+    const fim = js.indexOf(ate, i);
+    expect(fim).toBeGreaterThan(i);
+    expect(js.slice(i, fim)).toContain('Sem conexão. Confira a internet e tente de novo.');
+  });
+  it('busca pelo rosto', () => {
+    const i = SCRIPT_ROSTO.indexOf("'/api/rosto/buscar'");
+    expect(SCRIPT_ROSTO.slice(i, SCRIPT_ROSTO.indexOf('return comNovasTentativas(', i))).toContain('}, semRede);');
+  });
+});
+
+describe('contador do visualizador da página do projeto', () => {
+  it('não herda o `right` do contador do carrossel (virava uma barra larga)', () => {
+    const html = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
+    expect(html).toMatch(/#lb-count[{][^}]*right:auto/);
+  });
+});
+
+describe('visualizador da página do projeto e o teclado', () => {
+  it('é um diálogo, e abrir leva o foco para dentro (o Tab andava pela página atrás)', () => {
+    const html = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
+    expect(html).toMatch(/id="lightbox" role="dialog" aria-modal="true" aria-label="[^"]+"/);
+    const i = html.indexOf('function openLightbox(');
+    expect(html.slice(i, html.indexOf('function closeLightbox(', i))).toContain("getElementById('lb-fechar').focus()");
+    expect(html).toContain('id="lb-fechar"');
   });
 });

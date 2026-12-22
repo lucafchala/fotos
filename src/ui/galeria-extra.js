@@ -390,7 +390,8 @@ const SCRIPT_EXTRA = `(function () {
   // O tipo só diz à folha do sistema que é imagem (se o Drive mandou
   // octet-stream, vale a extensão) — não toca em byte nenhum.
   async function buscaArquivo(f, v, semConta) {
-    const r = await fetch(urlBaixar(f, v, semConta), { credentials: 'same-origin' });
+    let r;
+    try { r = await fetch(urlBaixar(f, v, semConta), { credentials: 'same-origin' }); } catch (e) { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }
     if (r.status === 429 || r.status === 503) {
       // Fila (item 1g): quem chamou decide se espera e tenta de novo.
       const e = /** @type {any} */ (new Error('Muita gente baixando esta foto agora. Tente de novo em alguns minutos.'));

@@ -2172,7 +2172,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
             form_token: REMOVAL_FORM_TOKEN,
             company_website: (document.getElementById('company_website') || {}).value || '',
           }),
-        });
+        }).catch(() => { throw new Error('Sem conexão. Confira a internet e tente de novo.'); });
         if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || 'Erro ao enviar.'); }
         document.getElementById('rem-form').style.display = 'none';
         const ok = document.getElementById('rem-success');

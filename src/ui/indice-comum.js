@@ -613,6 +613,8 @@ export const SCRIPT_ROSTO = `(function () {
   function manda(lista) {
     var hp = document.getElementById('company_website');
     // O corpo é montado A CADA tentativa, com o token do Turnstile da vez.
+  // Sem isto, a mensagem do navegador aparecia na tela, em inglês (Failed to fetch).
+  function semRede() { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }
     function envia() {
       if (cancelada) return Promise.resolve({ status: 0, ok: false, corpo: {} });
       var corpo = { slug: D.slug, aceite: true, form_token: D.token, turnstileToken: token, company_website: hp ? hp.value : '' };
@@ -622,7 +624,7 @@ export const SCRIPT_ROSTO = `(function () {
         body: JSON.stringify(corpo)
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, ok: r.ok, corpo: j }; });
-      });
+      }, semRede);
     }
     return comNovasTentativas(envia, tokenNovo, dorme, avisa, D.tentativas || 3).then(function (res) {
       if (cancelada) return null;
@@ -1477,7 +1479,7 @@ export const SCRIPT_BUSCA = `(function () {
         mostra(termo, lista, '');
         try { sessionStorage.setItem(CHAVE, JSON.stringify({ em: Date.now(), termo: termo, lista: lista })); } catch (err) { /* idem */ }
         try { history.replaceState(history.state, '', '#busca=' + encodeURIComponent(termo)); } catch (err) { /* idem */ }
-      })
+      }, function () { throw new Error('Sem conexão. Confira a internet e tente de novo.'); })
       .catch(function (err) { mostra(termo, [], (err && err.message) || 'A busca não respondeu. Tente de novo.'); })
       .then(function () { bt.disabled = false; bt.textContent = 'Procurar'; });
   });
