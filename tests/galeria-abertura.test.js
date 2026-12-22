@@ -82,6 +82,10 @@ describe('apresentação do álbum', () => {
     expect(h).not.toContain('<b>oi');
   });
 
+  it('botão que depende de script fica escondido até o script ligar (o display do .al-btn vencia o hidden)', () => {
+    expect(pagina()).toContain('.al-btn[hidden]{display:none}');
+  });
+
   it('título grande, números e créditos sem e-mail', () => {
     const h = pagina();
     expect(h).toContain('<span class="al-kick">Turma 2026 · Colégio Santa Cruz</span><h1 class="al-tit">Entre Nós</h1>');

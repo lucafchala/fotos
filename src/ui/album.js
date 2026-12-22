@@ -330,7 +330,9 @@ export function albumHTML(p) {
   const autores = todos && porAutor.size ? [...porAutor].sort((a, b) => b[1] - a[1]) : [];
   // Só os eventos (v3.7.2, pedido do dono): contagem de fotos e de fotógrafos
   // na abertura soava como relatório.
-  const meta = caps.length ? `${caps.length} ${caps.length === 1 ? 'evento' : 'eventos'}` : '';
+  // Os de só aprovados contam: a linha do tempo mostra e conta os dois juntos.
+  const nEventos = caps.length ? caps.length + fechados.length : 0;
+  const meta = nEventos ? `${nEventos} ${nEventos === 1 ? 'evento' : 'eventos'}` : '';
 
   const texto = String(event.galeriaAbertura || '').trim();
   const intro = texto.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean)
@@ -564,7 +566,7 @@ function apoioHTML(pix, nome, contas) {
       <div class="al-pix">
         ${qrSVG(pix)}
         <div class="al-pix-txt">
-          <p>O álbum é gratuito e sem anúncios. Se quiser ajudar com o domínio, o servidor, a busca pelo rosto e as ferramentas usadas para fazer o site, qualquer valor é bem-vindo, pelo Pix.</p>${contas ? '\n          <p><a href="/contas">Veja quanto entrou e em que foi gasto</a>.</p>' : ''}
+          <p>O álbum é gratuito e sem anúncios. Se quiser ajudar com o domínio, o servidor, a busca pelo rosto e as ferramentas usadas para fazer o site, qualquer valor é bem-vindo, pelo Pix.</p>${contas ? '\n          <p><a href="/contas">Veja quanto entrou e em que foi gasto</a></p>' : ''}
           <label class="al-pix-rot" for="al-pix-cod">Pix copia e cola</label>
           <textarea id="al-pix-cod" class="al-pix-cod" rows="4" readonly>${escape(pix)}</textarea>
           <button type="button" class="al-btn al-b1" id="al-pix-copiar" hidden>Copiar código Pix</button>
@@ -848,6 +850,9 @@ a{color:inherit;text-decoration:none}
 .al-btn{display:inline-flex;align-items:center;min-height:48px;padding:0 1.25rem;border-radius:999px;font:inherit;font-weight:600;font-size:.9375rem;border:1px solid transparent;cursor:pointer;transition:transform .15s cubic-bezier(.22,1,.36,1),background-color .15s cubic-bezier(.22,1,.36,1),border-color .15s cubic-bezier(.22,1,.36,1)}
 .al-btn:active{transform:scale(.97)}
 .al-b1{background:var(--sol);color:#141a33}
+/* O display de cima vencia o atributo hidden: sem JavaScript, "Achar minhas
+   fotos" e "Copiar código Pix" apareciam e não faziam nada. */
+.al-btn[hidden]{display:none}
 .al-rosto{gap:.5rem;justify-content:center}.al-rosto svg{width:1.125rem;height:1.125rem;flex:none}
 .al-btns:has(#rs-abrir:not([hidden])) .al-ver{background:rgba(240,235,229,.08);color:var(--txt);border-color:rgba(240,235,229,.24)}
 .al-b2{background:rgba(240,235,229,.06);color:var(--sol);border-color:var(--sol)}
@@ -918,10 +923,14 @@ body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
 .al-pix{display:grid;grid-template-columns:1fr;gap:1.25rem;align-items:start;background:var(--card);border:1px solid var(--borda);border-radius:16px;padding:1.25rem}
 .al-pix-qr{display:block;width:min(220px,60vw);height:auto;border-radius:10px;justify-self:center}
 .al-pix-txt p{color:var(--txt2);line-height:1.6}
+.al-pix-txt a{display:inline-flex;align-items:center;min-height:44px;color:var(--sol);text-decoration:underline;text-underline-offset:3px}
 .al-pix-rot{display:block;margin-top:1rem;font-size:.8125rem;color:var(--mudo)}
 .al-pix-cod{display:block;width:100%;margin-top:.25rem;padding:.5rem .75rem;border:1px solid var(--borda);border-radius:10px;background:var(--bg);color:var(--txt2);font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;resize:none;word-break:break-all}
 .al-pix .al-btn{margin-top:.75rem}
 .al-pix-nota{margin-top:.5rem;font-size:.8125rem;color:var(--mudo)}
+/* No celular o texto e o botão de copiar vêm antes do QR: ninguém aponta a
+   câmera para a própria tela. */
+@media (max-width:759.98px){.al-pix-qr{order:1}}
 @media (min-width:760px){.al-pix{grid-template-columns:auto 1fr;padding:1.5rem}.al-pix-qr{width:220px}}
 .al-cred div{padding:.25rem 0}
 .al-cred span{display:block;font-family:'Open Sans',sans-serif;font-size:1rem;font-weight:400;color:var(--txt2);overflow-wrap:anywhere}
