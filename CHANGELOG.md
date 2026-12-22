@@ -42,6 +42,12 @@ divergirem, e se o README ficar para trás.
 - `CAPAS_NO_SITE = "0"` (`wrangler.toml`) volta todas para o Google. A home, a
   tela de espera, o destaque e a imagem do WhatsApp não mudaram.
 
+- **Prestação de contas mais curta, com uma meta.** `/contas` abre com o mês até
+  o qual o site está pago, quanto falta para mantê-lo no ar até dezembro de 2028
+  e um botão para ajudar. O saldo continua na página, junto do que entrou e do
+  que saiu. No computador os quadros ficam lado a lado, e a lista de cada gasto
+  abre com um toque. O painel também mostra quanto falta para a meta.
+
 ## [6.12.0] — 22/12/2026
 
 - **A prestação de contas diz até quando o site está pago.** A página `/contas`

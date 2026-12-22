@@ -5316,6 +5316,7 @@ const PAINEL_SCRIPT = `
         ['Livre', t.livre, t.reservado ? 'já sem ' + reaisDe(t.reservado) + ' previstos' : ''], ['A devolver para você', t.aDevolver, 'só você vê'], ['Deve haver guardado', t.guardado, 'até você se devolver']];
       const d = r.duracao;
       if (d) quadros.push(d.semSaldo ? ['O saldo livre paga até', 'Sem saldo livre', ''] : ['O saldo livre paga até', d.alem ? '10 anos ou mais' : diaBR(d.ate), d.alem ? '' : d.meses < 1 ? 'menos de um mês' : 'cerca de ' + d.meses + (d.meses === 1 ? ' mês' : ' meses')]);
+      if (r.meta) quadros.push(['Falta para a meta', r.meta.falta, 'site pago até ' + diaBR(r.meta.ate)]);
       const res = document.getElementById('ct-resumo');
       res.hidden = false;
       res.innerHTML = quadros.map(q => '<div class="resumo-card"><div class="resumo-num">' + esc(typeof q[1] === 'number' ? reaisDe(q[1]) : q[1]) + '</div><div class="resumo-lab">' + esc(q[0]) + '</div>' + (q[2] ? '<div class="resumo-delta">' + esc(q[2]) + '</div>' : '') + '</div>').join('');
