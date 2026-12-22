@@ -60,6 +60,9 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
     }
     body{font-family:'Inter',sans-serif;background:var(--bg-page);color:var(--text);min-height:100vh}
     :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    /* A caixa do aceite no tom do tema: no escuro nascia branca. */
+    input,textarea{color-scheme:dark}
+    @media (prefers-color-scheme: light){input,textarea{color-scheme:light}}
     ${HONEYPOT_CSS}
     header{padding:1.25rem 1.5rem}
     .back{display:inline-flex;align-items:center;gap:.35rem;text-decoration:none;color:var(--text-dim-2);font-size:.8rem;letter-spacing:.04em;transition:color .2s;min-height:44px}

@@ -326,6 +326,9 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     }
     body{font-family:'Inter',sans-serif;background:var(--bg-page);color:var(--text);min-height:100vh}
     :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    /* Caixas de marcar e opções no tom do tema: no escuro nasciam brancas. */
+    input,textarea{color-scheme:dark}
+    @media (prefers-color-scheme: light){input,textarea{color-scheme:light}}
     ${HONEYPOT_CSS}
     .hero-stage{position:relative}
     /* Chrome sobre a foto (back-pill, controles do carrossel) fica sempre
@@ -359,8 +362,10 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .faixa-lista li{flex:0 0 120px;scroll-snap-align:start}
     .faixa-lista a{display:block;width:120px;height:120px;border-radius:8px;overflow:hidden;background:var(--bg-card)}
     .faixa-lista img{display:block;width:120px;height:120px;object-fit:cover}
-    .hero-soon-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;color:var(--text-dim)}
-    .hero-soon-ov span{font-size:.875rem;font-weight:500;letter-spacing:0;color:var(--text-dim)}
+    .hero-soon-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;color:#f0ebe5;filter:drop-shadow(0 1px 6px rgba(0,0,0,.6))}
+    /* Sobre a foto borrada, claro nos dois temas e com sombra, como no cartão da
+       home: o cinza do tema sumia (menos de 2:1 em capa de tom médio). */
+    .hero-soon-ov span{font-size:.9375rem;font-weight:600;letter-spacing:0}
     .hero-video{aspect-ratio:16/9;max-height:72vh}
     /* Mais vídeos (#209): 16:9 por padrão; vertical (Shorts/reels) em 9:16,
        sem faixa preta, com largura contida para não ocupar a tela inteira. */
@@ -478,7 +483,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     @media(min-width:580px){.modal-sheet{border-radius:14px;max-height:90vh;max-height:90dvh;padding-bottom:2.25rem}}
     .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
     .modal-head h2{font-size:.975rem;font-weight:600}
-    .m-close{background:none;border:1px solid var(--border-dim);color:var(--text-dim);width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:border-color .2s,color .2s}
+    .m-close{background:none;border:1px solid var(--border-dim);color:var(--text-dim);width:40px;height:40px;margin:-4px -4px -4px 0;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:border-color .2s,color .2s}
     .m-close:hover{border-color:var(--border-dim-2);color:var(--text-2)}
     /* drive modal */
     .guide-box{border:1px solid var(--bg-card-border);background:var(--bg-card-2);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1.25rem}
@@ -525,7 +530,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .drive-consent a{color:var(--accent)}
     .flash-warn{animation:flashWarn 1.3s ease}
     @keyframes flashWarn{0%,100%{box-shadow:none}25%,65%{box-shadow:0 0 0 2px #a9714a}}
-    .drive-name-toggle{background:none;border:none;color:var(--text-dim-2);font-size:.74rem;cursor:pointer;margin-top:.625rem;padding:0;text-decoration:underline}
+    .drive-name-toggle{background:none;border:none;color:var(--text-dim-2);font-family:inherit;font-size:.8rem;cursor:pointer;min-height:32px;margin-top:.25rem;padding:0;text-decoration:underline}
     .drive-name-toggle:hover{color:var(--text-muted)}
     #drive-gate-hint{font-size:.82rem;color:var(--warn-text);line-height:1.5;margin-top:.875rem}
     .drive-dl-tip{font-size:.82rem;color:var(--text-2);line-height:1.55;margin-top:1rem;padding:.7rem .875rem;background:var(--bg-card);border-radius:8px}
@@ -536,6 +541,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     .passos-baixar li{counter-increment:passo;display:flex;align-items:baseline;gap:.625rem}
     .passos-baixar li::before{content:counter(passo);flex:none;width:1.375rem;height:1.375rem;border-radius:50%;background:var(--bg-card);color:var(--text);font-size:.75rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center;transform:translateY(-.0625rem)}
     .passos-baixar strong{color:var(--text)}
+    /* Entre os passos e a nota há texto escondido do outro modo: o espaço vem da nota. */
+    #modal.modo-galeria .guide-credit{margin-top:.875rem}
     /* Janela em dois modos (4.7.0): galeria (padrão quando há galeria) e
        Drive. .so-galeria e .so-drive somem no modo do outro; na galeria
        pública o aceite não tem papel, e some também. */
@@ -619,7 +626,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     #lb-img{width:100%;height:100%;object-fit:contain;transition:transform .2s ease;touch-action:pan-y}
     .lb-close{position:absolute;top:1rem;right:1rem;background:rgba(0,0,0,.55);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:1.4rem;line-height:1;cursor:pointer;z-index:2}
     .lb-prev{left:1rem}.lb-next{right:1rem}
-    #lb-count{bottom:1rem;left:50%;transform:translateX(-50%)}
+    /* right:auto: sem ele, o right do .c-count esticava o contador numa barra. */
+    #lb-count{bottom:1rem;right:auto;left:50%;transform:translateX(-50%)}
     @media (prefers-reduced-motion: reduce){
       *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
       .banner-dot{animation:none}
@@ -957,8 +965,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
   </div>` : ''}
 
   <!-- LIGHTBOX -->
-  <div class="modal-ov lightbox-ov" id="lightbox">
-    <button class="lb-close" data-action="closeLightbox" aria-label="Fechar">×</button>
+  <div class="modal-ov lightbox-ov" id="lightbox" role="dialog" aria-modal="true" aria-label="Foto ampliada">
+    <button class="lb-close" id="lb-fechar" data-action="closeLightbox" aria-label="Fechar">×</button>
     <button class="c-btn lb-prev" data-action="cGoPrev" aria-label="Anterior" style="display:none">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
@@ -1953,6 +1961,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
       document.getElementById('lb-count').style.display = PHOTOS.length > 1 ? '' : 'none';
       lbResetZoom();
       cGoto(i);
+      // O foco entra no visualizador: sem isto, o Tab andava pela página atrás.
+      document.getElementById('lb-fechar').focus();
     }
     function closeLightbox() {
       document.getElementById('lightbox').classList.remove('open');
