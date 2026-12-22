@@ -514,10 +514,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .secao-sub{font-size:.8rem;color:var(--text3);margin-top:.2rem}
     .secao-passos{margin:.45rem 0 0;padding-left:1.1rem;line-height:1.55}
     .secao-passos li+li{margin-top:.2rem}
-    .secao-ajuda summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-size:.82rem;color:var(--text2)}
+    .secao-ajuda summary,.ct-planilha summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-size:.82rem;color:var(--text2)}
     /* O display flex tira a setinha do <summary>, e sem ela nada diz que abre. */
-    .secao-ajuda summary::before,.ct-hist summary::before{content:'▸';width:1.1rem;color:var(--text3)}
-    .secao-ajuda[open] summary::before,.ct-hist[open] summary::before{content:'▾'}
+    .secao-ajuda summary::before,.ct-planilha summary::before,.ct-hist summary::before{content:'▸';width:1.1rem;color:var(--text3)}
+    .secao-ajuda[open] summary::before,.ct-planilha[open] summary::before,.ct-hist[open] summary::before{content:'▾'}
     .secao-ajuda .secao-passos{margin-top:0}
     .secao-acoes{display:flex;gap:.5rem;flex-wrap:wrap}
     /* blocos */
@@ -543,24 +543,50 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     @media(min-width:900px){.grade-blocos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
     .btn-add{display:inline-flex;align-items:center;gap:.4rem;background:var(--accent);color:#0a0a0a;border:none;padding:.6rem 1.1rem;border-radius:9px;font-size:.82rem;font-weight:600;transition:opacity .18s}
     .btn-add:hover{opacity:.85}
-    /* contas */
-    .ct-form{display:grid;gap:0 1rem;grid-template-columns:minmax(0,1fr);margin-top:1rem}
+    /* contas: no celular, lançar vem primeiro; no computador, o formulário fica
+       parado ao lado da lista, para conferir enquanto lança. */
+    .ct-grade{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);margin-bottom:1rem}
+    .ct-grade>.bloco,#ct-resumo{margin-bottom:0}
+    .ct-form{display:grid;gap:0 .75rem;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:1rem}
+    .ct-larga{grid-column:1/-1}
+    @media(max-width:359px){.ct-form{grid-template-columns:minmax(0,1fr)}}
     .ct-form .field>span,#tab-contas .bloco>.field>span{font-size:.75rem;color:var(--text2)}
-    .ct-form [hidden]{display:none}
     .ct-marca{display:flex;align-items:center;gap:.6rem;min-height:44px;font-size:.82rem;color:var(--text2)}
     .ct-form .secao-acoes{margin-top:.5rem}
-    @media(min-width:700px){.ct-form{grid-template-columns:repeat(2,minmax(0,1fr))}.ct-larga{grid-column:1/-1}}
+    .ct-aviso{font-size:.8rem;line-height:1.5;color:var(--text2);margin-top:.75rem}
+    .ct-aviso:empty{display:none}
+    .ct-aviso.ok{color:#7ecf7e}
+    .ct-aviso.err{color:var(--red-texto)}
+    .ct-igual{font-size:.8rem;line-height:1.5;color:#e0b870;margin-bottom:.5rem}
     #tab-contas .bloco>.field{margin-top:1rem}
-    #ct-resumo{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
     #ct-resumo .resumo-num{font-size:1.2rem;white-space:nowrap}
-    .ct-itens{list-style:none;margin-top:.75rem}
-    .ct-itens li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem 1rem;align-items:center;padding:.75rem 0;border-top:1px solid var(--border);font-size:.85rem}
+    /* No celular os oito quadros viram linhas de um bloco só: ocupavam uma tela
+       e meia entre o formulário e a lista. */
+    @media(max-width:699px){
+      #ct-resumo{display:block;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:.4rem 1.25rem}
+      #ct-resumo .resumo-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 1rem;background:none;border:0;border-radius:0;padding:.55rem 0}
+      #ct-resumo .resumo-card+.resumo-card{border-top:1px solid var(--border)}
+      #ct-resumo .resumo-num{grid-area:1/2/3/3;font-size:1rem}
+      #ct-resumo .resumo-lab,#ct-resumo .resumo-delta{grid-column:1;margin:0}
+    }
+    @media(min-width:700px){#ct-resumo{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    @media(min-width:1100px){
+      .ct-grade{grid-template-columns:350px minmax(0,1fr);align-items:start}
+      #ct-resumo{grid-area:1/1/2/3}
+      #ct-novo{grid-area:2/1;position:sticky;top:1rem}
+      #ct-lancados{grid-area:2/2}
+    }
+    .ct-dia{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem 1rem;margin-top:1.25rem;padding-bottom:.5rem;border-bottom:1px solid var(--border);font-size:.82rem}
+    .bloco .ct-dia h3{font-size:.82rem}
+    .ct-dia span{color:var(--text2);font-variant-numeric:tabular-nums}
+    .ct-itens{list-style:none}
+    .ct-itens li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 .75rem;align-items:center;padding:.3rem 0;font-size:.85rem}
+    .ct-itens li+li{border-top:1px solid var(--border)}
     .ct-itens b{font-weight:500;overflow-wrap:anywhere}
     .ct-itens .ct-v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
     .ct-itens .ct-v.entra{color:var(--verde-texto)}
-    .ct-itens small{color:var(--text3);font-size:.75rem;overflow-wrap:anywhere}
-    .ct-itens .ct-b{display:flex;gap:.4rem;justify-content:flex-end}
-    @media(max-width:699px){.ct-itens small,.ct-itens .ct-b{grid-column:1/-1}.ct-itens .ct-b{margin-top:.3rem}}
+    .ct-itens small{display:block;color:var(--text3);font-size:.75rem;font-weight:400;line-height:1.45;overflow-wrap:anywhere}
+    .ct-planilha{border-top:1px solid var(--border);margin-top:1.25rem;padding-top:.25rem}
     .ct-hist summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.85rem}
     .ct-hist ol{padding-left:1.2rem;font-size:.78rem;color:var(--text3);line-height:1.7;overflow-wrap:anywhere}
     /* projetos: busca e filtros num bloco só */
@@ -979,6 +1005,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .confirm-foot .confirm-ok.danger{background:none;border-color:var(--red);color:var(--red-texto)}
     .confirm-foot .confirm-ok.danger:hover{background:rgba(192,57,43,.1)}
     .confirm-foot .confirm-ok:disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
+    /* Sem isto, o ícone do calendário saía preto sobre o fundo preto. */
+    input[type=date],input[type=datetime-local]{color-scheme:dark}
     /* Todo seletor do painel tira a aparência do sistema, e a seta ia junto: o
        campo parecia caixa de texto. A seta é desenhada aqui, em dois triângulos,
        num lugar só; o !important vence o "background:" abreviado de cada regra
@@ -1294,49 +1322,66 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="secao-acoes">
         <a class="btn-sm" href="/contas" target="_blank" rel="noopener">Ver a página</a>
         <button class="btn-sm" id="ct-publicar" data-onclick="contasPublicar" hidden></button>
+        <button class="btn-sm" id="ct-tentar" data-onclick="contasTentar" hidden>Tentar de novo</button>
       </div>
     </div>
-    <div id="ct-resumo" class="metrics-resumo" hidden></div>
-    <div class="bloco">
+    <div class="ct-grade">
+    <div class="bloco" id="ct-novo">
       <h2 id="ct-form-t">Novo lançamento</h2>
       <form id="ct-form" class="ct-form" autocomplete="off">
         <input type="hidden" id="ct-id" value="">
-        <label class="field"><span>Tipo</span><select id="ct-tipo">${Object.entries(TIPOS_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
+        <label class="field ct-larga"><span>Tipo</span><select id="ct-tipo">${Object.entries(TIPOS_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
+        <label class="field"><span>Valor em reais</span><input type="text" id="ct-valor" inputmode="decimal" enterkeyhint="done" placeholder="66,82" maxlength="16" required></label>
         <label class="field"><span id="ct-data-t">Data</span><input type="date" id="ct-data" required></label>
-        <label class="field"><span>Valor em reais</span><input type="text" id="ct-valor" inputmode="decimal" placeholder="66,82" maxlength="16" required></label>
         <label class="field" data-ct-so="fixo"><span>Repete</span><select id="ct-cada">${Object.entries(REPETE_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
         <label class="field" data-ct-so="gasto previsto fixo"><span>Categoria</span><select id="ct-categoria">${Object.entries(CATEGORIAS_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
-        <label class="field ct-larga" data-ct-so="gasto previsto rendimento fixo"><span>O que foi (aparece na página)</span><input type="text" id="ct-descricao" maxlength="120"></label>
         <label class="field" data-ct-so="gasto previsto fixo"><span>Preço original (opcional)</span><input type="text" id="ct-original" maxlength="40" placeholder="US$ 11,17"></label>
-        <label class="field ct-larga" data-ct-so="gasto previsto rendimento fixo"><span>Observação (aparece na página)</span><input type="text" id="ct-nota" maxlength="300"></label>
-        <label class="ct-marca" data-ct-so="gasto previsto rendimento fixo"><input type="checkbox" id="ct-estimado"> Valor aproximado</label>
-        <label class="ct-marca" data-ct-so="gasto"><input type="checkbox" id="ct-devolver"> Eu adiantei: falta devolver para mim (só você vê)</label>
-        <p class="bloco-desc ct-larga" data-ct-so="fixo">Serve só para a página calcular até quando o saldo paga o site. Não sai do saldo: lance cada cobrança como gasto quando ela vier. Se a próxima já está lançada como gasto previsto, ponha aqui a data da seguinte.</p>
-        <p class="bloco-desc ct-larga" data-ct-so="doacao">De uma doação o site guarda só a data e o valor. A página mostra o total, sem nomes.</p>
+        <label class="field ct-larga" data-ct-so="gasto previsto rendimento fixo"><span>O que foi (aparece na página)</span><input type="text" id="ct-descricao" maxlength="120"></label>
+        <label class="field ct-larga" data-ct-so="gasto previsto rendimento fixo"><span>Observação (opcional; aparece na página)</span><input type="text" id="ct-nota" maxlength="300"></label>
+        <label class="ct-marca ct-larga" data-ct-so="gasto previsto rendimento fixo"><input type="checkbox" id="ct-estimado"> Valor aproximado</label>
+        <label class="ct-marca ct-larga" data-ct-so="gasto"><input type="checkbox" id="ct-devolver"> Eu adiantei: falta devolver para mim (só você vê)</label>
+        <p class="ct-igual ct-larga" id="ct-igual" role="status"></p>
         <div class="secao-acoes ct-larga">
           <button type="submit" class="btn-add" id="ct-salvar">Lançar</button>
+          <button type="button" class="btn-sm" id="ct-repetir" data-onclick="contasRepetir" hidden>Repetir o último</button>
           <button type="button" class="btn-sm" id="ct-cancelar" data-onclick="contasCancelar" hidden>Cancelar edição</button>
+          <button type="button" class="btn-sm btn-danger" id="ct-apagar" data-onclick="contasApagar" hidden>Apagar…</button>
         </div>
+        <!-- A resposta fica aqui, e não só no toast: com o teclado do celular
+             aberto, o toast nasce atrás dele. -->
+        <p class="ct-aviso ct-larga" id="ct-aviso" role="status"></p>
+        <p class="bloco-desc ct-larga" data-ct-so="fixo">Serve só para a página calcular até quando o saldo paga o site. Não sai do saldo: lance cada cobrança como gasto quando ela vier. Se a próxima já está lançada como gasto previsto, ponha aqui a data da seguinte.</p>
+        <p class="bloco-desc ct-larga" data-ct-so="doacao">De uma doação o site guarda só a data e o valor. A página mostra o total, sem nomes.</p>
       </form>
     </div>
-    <div class="bloco">
+    <div id="ct-resumo" class="metrics-resumo" hidden></div>
+    <div class="bloco" id="ct-lancados">
       <div class="bloco-cabeca">
-        <div><h2>Lançamentos</h2><p class="bloco-desc" id="ct-lista-desc"></p></div>
+        <div><h2 id="ct-lista-t" tabindex="-1">Lançamentos</h2><p class="bloco-desc" id="ct-lista-desc" role="status"></p></div>
         <div class="bloco-acoes">
           <button class="btn-sm" id="ct-devolvido" data-onclick="contasDevolvido" hidden>Já me devolvi</button>
-          <button class="btn-sm" data-onclick="contasExportar">⬇ CSV</button>
+        </div>
+      </div>
+      <div class="chips" id="ct-filtro" role="group" aria-label="Mostrar só um tipo" hidden></div>
+      <div id="ct-lista"></div>
+      <details class="ct-planilha">
+        <summary>Planilha (CSV)</summary>
+        <p class="bloco-desc">Baixe, edite na planilha e importe de volta: a linha com o mesmo id é atualizada, a sem id entra como nova.</p>
+        <label class="ct-marca"><input type="checkbox" id="ct-substituir"> Ao importar, apagar o que não estiver no arquivo</label>
+        <div class="secao-acoes">
+          <button class="btn-sm" data-onclick="contasExportar">⬇ Baixar CSV</button>
           <button class="btn-sm" data-onclick="contasImportar">Importar CSV</button>
           <input type="file" id="ct-arquivo" accept=".csv,text/csv" hidden aria-label="Arquivo CSV das contas">
         </div>
-      </div>
-      <label class="ct-marca"><input type="checkbox" id="ct-substituir"> Ao importar, apagar o que não estiver no arquivo</label>
-      <ul class="ct-itens" id="ct-lista"></ul>
+      </details>
+    </div>
     </div>
     <div class="bloco">
       <h2>Textos da página</h2>
       <label class="field"><span>Onde está o saldo</span><input type="text" id="ct-onde" maxlength="300"></label>
       <label class="field"><span>Observações</span><textarea id="ct-obs" rows="4" maxlength="1000"></textarea></label>
       <button class="btn-sm" data-onclick="contasTextos">Salvar textos</button>
+      <p class="ct-aviso" id="ct-textos-estado" role="status"></p>
     </div>
     <details class="bloco ct-hist"><summary>Registro de mudanças (só você vê)</summary><ol id="ct-historico"></ol></details>
   </section>
@@ -2270,13 +2315,16 @@ const PAINEL_SCRIPT = `
         case 'createCategory': createCategory(); break;
         case 'saveAgenda': saveAgenda(); break;
         case 'contasPublicar': contasPublicar(el); break;
-        case 'contasCancelar': contasLimpaForm(); break;
+        case 'contasCancelar': contasVoltaPara(contasSaiDaEdicao()); break;
+        case 'contasRepetir': contasRepetir(); break;
+        case 'contasFiltro': contasFiltra(el.dataset.tipo); break;
+        case 'contasTentar': carregaContas(); break;
         case 'contasExportar': contasExportar(); break;
         case 'contasImportar': document.getElementById('ct-arquivo').click(); break;
         case 'contasTextos': contasTextos(el); break;
         case 'contasDevolvido': contasDevolvido(el); break;
         case 'contasEditar': contasEditar(el.dataset.id); break;
-        case 'contasApagar': contasApagar(el.dataset.id); break;
+        case 'contasApagar': contasApagar(); break;
         case 'downloadBackup': downloadBackup(); break;
         case 'exportConsentCSV': exportConsentCSV(); break;
         case 'exportRemovalCSV': exportRemovalCSV(); break;
@@ -2346,7 +2394,7 @@ const PAINEL_SCRIPT = `
       try { sessionStorage.setItem(CHAVE_SECAO, name); } catch (e) {}
       if (name === 'metrics') loadMetrics();
       if (name === 'requests' && !requestsLoaded) loadRequests();
-      if (name === 'contas') carregaContas();
+      if (name === 'contas') abreContas();
     }
     (function voltaParaSecao() {
       let salva = null;
@@ -3006,13 +3054,15 @@ const PAINEL_SCRIPT = `
     }
 
     // Ajustes com algo não salvo (senha, categoria nova, selo, arquivo do
-    // restaurar): sair daqui perde isso, e o rascunho não cobre Ajustes.
+    // restaurar) ou Contas (o lançamento e os textos da página): sair daqui
+    // perde isso, e o rascunho só cobre o formulário de evento.
     function ajustesSujos() {
       const val = id => (document.getElementById(id)?.value || '');
       const arquivo = /** @type {HTMLInputElement | null} */ (document.getElementById('restore-file'));
       return val('new-pass') !== '' || val('new-pass2') !== ''
         || val('agenda-texto').trim() !== agendaSalvo
         || val('cat-new').trim() !== ''
+        || contasSujo() || contasTextosSujos()
         || !!(arquivo && arquivo.files && arquivo.files.length);
     }
     // O "Sair do site?" vale também na saída para o login por sessão expirada,
@@ -5313,22 +5363,105 @@ const PAINEL_SCRIPT = `
     var CT_CATS = ${jsonParaScript(CATEGORIAS_CONTAS)};
     function reaisDe(c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
     function diaBR(iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }
+    // O estado do formulário: o tipo e a data do último lançamento ficam para o
+    // próximo (lançar várias doações do mesmo dia), ctBase é o que havia quando
+    // ele abriu (para saber se há algo digitado) e ctDia, o dia em que abriu.
+    var ctTipo, ctData, ctBase, ctDia, ctFiltro;
+    var CT_NOMES = { doacao: ['doação', 'doações'], rendimento: ['rendimento', 'rendimentos'], gasto: ['gasto', 'gastos'], previsto: ['gasto previsto', 'gastos previstos'], fixo: ['custo que se repete', 'custos que se repetem'] };
+    var CT_CHIPS = { doacao: 'Doações', rendimento: 'Rendimentos', gasto: 'Gastos', previsto: 'Previstos', fixo: 'Repetem' };
+
+    // As contas da lista, puras: tests/contas-painel.test.js as executa.
+    // Espelha centavosDe() de src/contas.js, só para o aviso de repetido: quem
+    // decide o valor gravado é o servidor. O teste compara as duas.
+    function ctCentavos(texto) {
+      const s = String(texto).replace(/R\\$|\\s/g, '');
+      const m = /^([1-9]\\d{0,2}(?:\\.\\d{3})+|\\d+)(?:,(\\d{1,2}))?$/.exec(s) || /^(\\d+)(?:\\.(\\d{1,2}))?$/.exec(s);
+      if (!m) return null;
+      const c = Number(m[1].replace(/\\./g, '')) * 100 + Number((m[2] || '').padEnd(2, '0'));
+      return c > 0 && c <= 100000000 ? c : null;
+    }
+    // Os que já existem com o mesmo tipo, dia e valor. É aviso, não trava: duas
+    // pessoas doarem R$ 20 no mesmo dia é comum.
+    function ctIguais(ls, l) {
+      return ls.filter(x => x.id !== l.id && x.tipo === l.tipo && x.data === l.data && x.centavos === l.centavos);
+    }
+    // O livro por dia, do mais novo para o mais velho; no mesmo dia, o lançado
+    // por último primeiro. Previsto e custo que se repete ainda não aconteceram:
+    // vão juntos no fim, na ordem em que vencem.
+    function ctPorDia(ls) {
+      const dias = {}, porVir = [];
+      ls.forEach(l => { if (l.tipo === 'previsto' || l.tipo === 'fixo') porVir.push(l); else (dias[l.data] = dias[l.data] || []).unshift(l); });
+      return {
+        dias: Object.keys(dias).sort().reverse().map(d => ({ data: d, itens: dias[d] })),
+        porVir: porVir.sort((a, b) => a.data.localeCompare(b.data)),
+      };
+    }
+    // "6 doações, R$ 145,00 · 1 gasto, R$ 37,24": o que se confere com o extrato.
+    function ctSoma(ls, nomes, reais) {
+      return Object.keys(nomes).map(t => {
+        const de = ls.filter(l => l.tipo === t);
+        // Custo por mês somado com custo por ano não quer dizer nada: só a contagem.
+        return de.length ? de.length + ' ' + nomes[t][de.length === 1 ? 0 : 1] + (t === 'fixo' ? '' : ', ' + reais(de.reduce((n, l) => n + l.centavos, 0))) : '';
+      }).filter(Boolean).join(' · ');
+    }
+    function ctSemana(iso) { return new Date(iso + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' }).replace('.', ''); }
+
+    // Abrir a seção recomeça o formulário vazio com a data de hoje: a data que
+    // ficou do último lote, dias depois, seria a errada sem ninguém notar.
+    function abreContas() {
+      if (contas && !contasSujo()) { ctData = ''; contasLimpaForm(); }
+      carregaContas();
+    }
     async function carregaContas() {
-      try { mostraContas(await api('GET', '/api/contas')); } catch (err) {
-        document.getElementById('ct-estado').textContent = err.message || 'Erro ao ler as contas.';
+      const tentar = document.getElementById('ct-tentar');
+      try { mostraContas(await api('GET', '/api/contas')); tentar.hidden = true; } catch (err) {
+        document.getElementById('ct-estado').textContent = err.message || 'As contas não abriram.';
+        tentar.hidden = false;
       }
     }
-    async function gravaContas(corpo, ok) {
-      if (!contas) { toast('As contas ainda não carregaram.', 'err'); return null; }
+    // ok: o texto do toast (ou uma função da resposta); vazio, sem toast.
+    // aoErrar: recebe a mensagem no lugar do toast.
+    async function gravaContas(corpo, ok, aoErrar) {
+      const errou = aoErrar || (m => toast(m, 'err'));
+      if (!contas) { errou('As contas ainda não carregaram. Toque em "Tentar de novo", no alto.'); return null; }
       try {
         const r = await api('POST', '/api/contas', Object.assign({ rev: contas.rev }, corpo));
         mostraContas(r);
-        toast(typeof ok === 'function' ? ok(r) : ok, 'ok');
+        if (ok) toast(typeof ok === 'function' ? ok(r) : ok, 'ok');
         return r;
-      } catch (err) { toast(err.message || 'Erro ao salvar as contas.', 'err'); return null; }
+      } catch (err) {
+        if (err.status === 409) {
+          // Outra aba gravou, ou o envio anterior chegou e a resposta se perdeu.
+          // A lista vem de novo sozinha; o que está digitado fica.
+          await carregaContas();
+          errou('As contas mudaram desde que você abriu. A lista já está atualizada: confira se o lançamento não está nela e tente de novo.');
+        } else errou(err.message || 'Não foi possível salvar. Tente de novo.');
+        return null;
+      }
     }
+    function contasAviso(texto, tipo) {
+      const el = document.getElementById('ct-aviso');
+      el.textContent = texto;
+      el.className = 'ct-aviso ct-larga ' + tipo;
+    }
+    // O que está digitado e ainda não foi salvo. Num lançamento novo, tipo e data
+    // não contam: já vêm preenchidos.
+    function contasDigitado() {
+      const v = id => document.getElementById(id).value.trim(), m = id => document.getElementById(id).checked;
+      const o = [v('ct-valor'), v('ct-descricao'), v('ct-original'), v('ct-nota'), m('ct-estimado'), m('ct-devolver')];
+      return JSON.stringify(v('ct-id') ? o.concat(v('ct-tipo'), v('ct-data'), v('ct-categoria'), v('ct-cada')) : o);
+    }
+    function contasSujo() { return !!ctBase && contasDigitado() !== ctBase; }
+    function contasTextosSujos() {
+      return !!contas && (document.getElementById('ct-onde').value.trim() !== contas.onde || document.getElementById('ct-obs').value.trim() !== contas.nota);
+    }
+    function contasTextosEstado() { document.getElementById('ct-textos-estado').textContent = contasTextosSujos() ? 'Há alterações não salvas.' : ''; }
     function mostraContas(r) {
       const primeira = !contas;
+      // Os textos acompanham o servidor só enquanto ninguém mexe neles: lançar um
+      // gasto não pode apagar o que está sendo digitado, e deixá-los parados
+      // faria "Salvar textos" desfazer o que outra aba salvou.
+      const textosLivres = primeira || !contasTextosSujos();
       contas = r;
       const t = r.totais;
       document.getElementById('ct-estado').textContent = r.publicado ? 'A página está publicada.' : 'A página está fora do ar: só você a vê.';
@@ -5336,7 +5469,9 @@ const PAINEL_SCRIPT = `
       pub.hidden = false;
       pub.textContent = r.publicado ? 'Tirar do ar' : 'Publicar';
       const quadros = [['Recebido em doações', t.recebido, t.nDoacoes + (t.nDoacoes === 1 ? ' doação' : ' doações')], ['Gastos do site', t.pago, ''], ['Saldo', t.saldo, t.rendimentos ? 'com ' + reaisDe(t.rendimentos) + ' de rendimento' : ''],
-        ['Livre', t.livre, t.reservado ? 'já sem ' + reaisDe(t.reservado) + ' previstos' : ''], ['A devolver para você', t.aDevolver, 'só você vê'], ['Deve haver guardado', t.guardado, 'até você se devolver']];
+        ['Livre', t.livre, t.reservado ? 'já sem ' + reaisDe(t.reservado) + ' previstos' : '']];
+      // Sem nada a devolver, "guardado" repetiria o saldo.
+      if (t.aDevolver) quadros.push(['A devolver para você', t.aDevolver, 'só você vê'], ['Deve haver guardado', t.guardado, 'até você se devolver']);
       const d = r.duracao;
       if (d) quadros.push(d.semSaldo ? ['O saldo livre paga até', 'Sem saldo livre', ''] : ['O saldo livre paga até', d.alem ? '10 anos ou mais' : diaBR(d.ate), d.alem ? '' : d.meses < 1 ? 'menos de um mês' : 'cerca de ' + d.meses + (d.meses === 1 ? ' mês' : ' meses')]);
       if (r.meta) quadros.push(['Falta para a meta', r.meta.falta, 'site pago até ' + diaBR(r.meta.ate)]);
@@ -5344,24 +5479,42 @@ const PAINEL_SCRIPT = `
       res.hidden = false;
       res.innerHTML = quadros.map(q => '<div class="resumo-card"><div class="resumo-num">' + esc(typeof q[1] === 'number' ? reaisDe(q[1]) : q[1]) + '</div><div class="resumo-lab">' + esc(q[0]) + '</div>' + (q[2] ? '<div class="resumo-delta">' + esc(q[2]) + '</div>' : '') + '</div>').join('');
       document.getElementById('ct-devolvido').hidden = !t.aDevolver;
-      const ls = r.lancamentos.slice().sort((a, b) => b.data.localeCompare(a.data));
-      document.getElementById('ct-lista-desc').textContent = ls.length ? ls.length + (ls.length === 1 ? ' lançamento' : ' lançamentos') : 'Nenhum lançamento ainda.';
-      document.getElementById('ct-lista').innerHTML = ls.map(l => {
-        const entra = l.tipo === 'doacao' || l.tipo === 'rendimento';
-        const nome = l.descricao || CT_TIPOS[l.tipo];
-        const det = [diaBR(l.data), l.descricao ? CT_TIPOS[l.tipo] : '', CT_CATS[l.categoria] || '', l.original, l.estimado ? 'aproximado' : '', l.devolver ? 'a devolver para você' : '', l.nota].filter(Boolean).join(' · ');
-        const rotulo = nome + ' de ' + diaBR(l.data);
-        return '<li><b>' + esc(nome) + '</b><span class="ct-v' + (entra ? ' entra' : '') + '">' + (entra ? '+ ' : l.cada ? '' : '− ') + esc(reaisDe(l.centavos)) + (l.cada ? ' ' + CT_REPETE[l.cada] : '') + '</span><small>' + esc(det) + '</small>' +
-          '<span class="ct-b"><button type="button" class="btn-sm" data-onclick="contasEditar" data-id="' + esc(l.id) + '" aria-label="Editar ' + esc(rotulo) + '">Editar</button><button type="button" class="btn-sm" data-onclick="contasApagar" data-id="' + esc(l.id) + '" aria-label="Apagar ' + esc(rotulo) + '">Apagar</button></span></li>';
-      }).join('');
+      contasLista();
       document.getElementById('ct-historico').innerHTML = r.historico.slice().reverse().map(h => '<li>' + esc(new Date(h.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })) + ': ' + esc(h.texto) + '</li>').join('');
-      // Os textos só na primeira leitura: lançar um gasto não pode apagar o que
-      // está sendo digitado aqui.
-      if (primeira) {
+      if (textosLivres) {
         document.getElementById('ct-onde').value = r.onde;
         document.getElementById('ct-obs').value = r.nota;
-        contasLimpaForm();
       }
+      contasTextosEstado();
+      if (primeira) contasLimpaForm();
+      else contasIgual();
+    }
+    function contasFiltra(tipo) { ctFiltro = tipo; contasLista(); }
+    function contasLista() {
+      const todos = contas.lancamentos;
+      const tipos = Object.keys(CT_CHIPS).filter(t => todos.some(l => l.tipo === t));
+      if (ctFiltro && !tipos.includes(ctFiltro)) ctFiltro = '';
+      const ls = ctFiltro ? todos.filter(l => l.tipo === ctFiltro) : todos;
+      const filtro = document.getElementById('ct-filtro');
+      filtro.hidden = tipos.length < 2;
+      // Redesenhar tira o foco do botão que acabou de ser tocado: ele volta.
+      const comFoco = filtro.contains(document.activeElement);
+      filtro.innerHTML = [''].concat(tipos).map(t => '<button type="button" class="chip" data-onclick="contasFiltro" data-tipo="' + t + '" aria-pressed="' + (t === (ctFiltro || '')) + '">' + (t ? CT_CHIPS[t] : 'Tudo') + '</button>').join('');
+      if (comFoco) filtro.querySelector('[aria-pressed="true"]').focus();
+      document.getElementById('ct-lista-desc').textContent = !todos.length ? 'Nenhum lançamento ainda. O primeiro que você lançar aparece aqui, com a conta de cada dia.' : ctSoma(ctFiltro ? ls : ls.filter(l => l.tipo !== 'fixo' && l.tipo !== 'previsto'), CT_NOMES, reaisDe);
+      const linha = l => {
+        const entra = l.tipo === 'doacao' || l.tipo === 'rendimento';
+        const vir = l.tipo === 'previsto' || l.tipo === 'fixo';
+        const nome = l.descricao || CT_TIPOS[l.tipo];
+        const quando = !vir ? '' : l.tipo === 'fixo' ? 'cobra em ' + diaBR(l.data) : 'previsto para ' + diaBR(l.data) + (l.data < hojeEmSaoPaulo() ? ' (já passou: lance o gasto e apague este)' : '');
+        const det = [quando, l.tipo === 'rendimento' ? CT_TIPOS[l.tipo] : '', CT_CATS[l.categoria] || '', l.original, l.estimado ? 'aproximado' : '', l.devolver ? 'a devolver para você' : '', l.nota].filter(Boolean).join(' · ');
+        return '<li><b>' + esc(nome) + (det ? '<small>' + esc(det) + '</small>' : '') + '</b><span class="ct-v' + (entra ? ' entra' : '') + '">' + (entra ? '+ ' : l.cada ? '' : '− ') + esc(reaisDe(l.centavos)) + (l.cada ? ' ' + CT_REPETE[l.cada] : '') + '</span>' +
+          '<button type="button" class="btn-sm" data-onclick="contasEditar" data-id="' + esc(l.id) + '" aria-label="Editar ' + esc(nome + ' de ' + diaBR(l.data) + ', ' + reaisDe(l.centavos)) + '">Editar</button></li>';
+      };
+      const grupo = (titulo, soma, itens) => '<div class="ct-dia"><h3>' + esc(titulo) + '</h3><span>' + esc(soma) + '</span></div><ul class="ct-itens">' + itens.map(linha).join('') + '</ul>';
+      const d = ctPorDia(ls);
+      document.getElementById('ct-lista').innerHTML = d.dias.map(x => grupo(ctSemana(x.data) + ', ' + diaBR(x.data), ctSoma(x.itens, CT_NOMES, reaisDe), x.itens)).join('')
+        + (d.porVir.length ? grupo('Por vir', '', d.porVir) : '');
     }
     function contasCampos() {
       const tipo = document.getElementById('ct-tipo').value;
@@ -5374,39 +5527,87 @@ const PAINEL_SCRIPT = `
         if (tipo === 'fixo' && data.value === hojeEmSaoPaulo()) data.value = '';
         else if (tipo !== 'fixo' && !data.value) data.value = hojeEmSaoPaulo();
       }
+      contasIgual();
     }
-    function contasPreenche(l) {
+    // Enquanto se digita: já existe um igual nesse dia? E o botão de repetir, que
+    // muda com o tipo escolhido.
+    function contasIgual() {
+      if (!contas) return;
+      const v = id => document.getElementById(id).value;
+      const l = { id: v('ct-id'), tipo: v('ct-tipo'), data: v('ct-data'), centavos: ctCentavos(v('ct-valor')) };
+      const iguais = l.centavos ? ctIguais(contas.lancamentos, l) : [];
+      const texto = !iguais.length ? '' : 'Atenção: ' + (iguais.length === 1 ? 'já há um lançamento igual' : 'já há ' + iguais.length + ' iguais') + ' em ' + diaBR(l.data) + ' (' + (iguais[0].descricao || CT_TIPOS[l.tipo]) + ', ' + reaisDe(l.centavos) + '). Se este é outro, pode ' + (l.id ? 'salvar' : 'lançar') + '.';
+      const el = document.getElementById('ct-igual');
+      if (el.textContent !== texto) el.textContent = texto;
+      document.getElementById('ct-repetir').hidden = !!l.id || !contas.lancamentos.some(x => x.tipo === l.tipo);
+    }
+    // l: o lançamento a editar; com repete, ele serve de modelo para um novo.
+    function contasPreenche(l, repete) {
       const val = (id, v) => { document.getElementById(id).value = v; };
-      val('ct-id', l ? l.id : '');
-      val('ct-tipo', l ? l.tipo : 'gasto');
-      val('ct-data', l ? l.data : hojeEmSaoPaulo());
+      const edita = !!l && !repete;
+      val('ct-id', edita ? l.id : '');
+      val('ct-tipo', l ? l.tipo : ctTipo || 'doacao');
+      val('ct-data', edita ? l.data : ctData || hojeEmSaoPaulo());
       val('ct-valor', l ? (l.centavos / 100).toFixed(2).replace('.', ',') : '');
       val('ct-categoria', l && l.categoria ? l.categoria : 'servidor');
       val('ct-cada', l && l.cada ? l.cada : 'mes');
       val('ct-descricao', l ? l.descricao : '');
       val('ct-original', l ? l.original : '');
-      val('ct-nota', l ? l.nota : '');
+      // A observação é daquele lançamento ("fatura ainda não fechou") e vai para a
+      // página pública: não se repete.
+      val('ct-nota', edita ? l.nota : '');
       document.getElementById('ct-estimado').checked = !!(l && l.estimado);
       document.getElementById('ct-devolver').checked = !!(l && l.devolver);
-      document.getElementById('ct-form-t').textContent = l ? 'Editar lançamento' : 'Novo lançamento';
-      document.getElementById('ct-salvar').textContent = l ? 'Salvar' : 'Lançar';
-      document.getElementById('ct-cancelar').hidden = !l;
+      document.getElementById('ct-form-t').textContent = edita ? 'Editar lançamento' : 'Novo lançamento';
+      document.getElementById('ct-salvar').textContent = edita ? 'Salvar' : 'Lançar';
+      document.getElementById('ct-cancelar').hidden = !edita;
+      document.getElementById('ct-apagar').hidden = !edita;
+      contasAviso('', '');
       contasCampos();
+      ctDia = hojeEmSaoPaulo();
+      // Repetir já é algo digitado: sair sem lançar avisa.
+      if (!repete) ctBase = contasDigitado();
     }
     function contasLimpaForm() { contasPreenche(null); }
-    function contasEditar(id) {
+    /** Fecha a edição e devolve o id que estava aberto. */
+    function contasSaiDaEdicao() {
+      const id = document.getElementById('ct-id').value;
+      contasLimpaForm();
+      return id;
+    }
+    // De volta ao lugar da lista de onde a edição saiu: no celular o formulário
+    // fica no alto da página, e era preciso procurar a linha de novo.
+    function contasVoltaPara(id) {
+      const btn = Array.from(document.querySelectorAll('#ct-lista [data-onclick="contasEditar"]')).find(b => b.dataset.id === id) || document.getElementById('ct-lista-t');
+      btn.scrollIntoView({ block: 'center' });
+      btn.focus({ preventScroll: true });
+    }
+    async function contasPodeTrocar() {
+      return !contasSujo() || confirmDialog({ title: 'Descartar o que está no formulário?', message: 'Há um lançamento digitado e ainda não salvo.', confirmLabel: 'Descartar', danger: true });
+    }
+    async function contasEditar(id) {
       const l = contas && contas.lancamentos.find(x => x.id === id);
-      if (!l) return;
+      if (!l || !await contasPodeTrocar()) return;
       contasPreenche(l);
       document.getElementById('ct-form-t').scrollIntoView({ block: 'center' });
       document.getElementById('ct-valor').focus({ preventScroll: true });
     }
-    async function contasApagar(id) {
+    async function contasRepetir() {
+      const tipo = document.getElementById('ct-tipo').value;
+      const l = contas && contas.lancamentos.filter(x => x.tipo === tipo).pop();
+      if (!l || !await contasPodeTrocar()) return;
+      contasPreenche(l, true);
+      const valor = /** @type {HTMLInputElement} */ (document.getElementById('ct-valor'));
+      valor.focus();
+      valor.select();
+    }
+    async function contasApagar() {
+      const id = document.getElementById('ct-id').value;
       const l = contas && contas.lancamentos.find(x => x.id === id);
       if (!l) return;
       const ok = await confirmDialog({ title: 'Apagar lançamento', message: (l.descricao || CT_TIPOS[l.tipo]) + ', ' + diaBR(l.data) + ', ' + reaisDe(l.centavos) + '. O registro de mudanças guarda que ele existiu.', confirmLabel: 'Apagar', danger: true });
       if (!ok) return;
-      if (await gravaContas({ acao: 'apagar', id: id }, 'Lançamento apagado.') && document.getElementById('ct-id').value === id) contasLimpaForm();
+      if (await gravaContas({ acao: 'apagar', id: id }, 'Lançamento apagado.')) { contasLimpaForm(); contasVoltaPara(''); }
     }
     async function contasPublicar(btn) {
       if (!contas) return;
@@ -5426,12 +5627,15 @@ const PAINEL_SCRIPT = `
       if (!ok) return;
       btn.disabled = true;
       // Um gasto aberto para edição ainda teria a marca, e salvar a poria de volta.
-      if (await gravaContas({ acao: 'devolvido' }, 'Pronto: nada a devolver.')) document.getElementById('ct-devolver').checked = false;
+      const sujo = contasSujo();
+      if (await gravaContas({ acao: 'devolvido' }, 'Pronto: nada a devolver.')) { if (sujo) document.getElementById('ct-devolver').checked = false; else contasLimpaForm(); }
       btn.disabled = false;
     }
     async function contasTextos(btn) {
       btn.disabled = true;
-      await gravaContas({ acao: 'ajustar', onde: document.getElementById('ct-onde').value, nota: document.getElementById('ct-obs').value }, 'Textos salvos.');
+      const r = await gravaContas({ acao: 'ajustar', onde: document.getElementById('ct-onde').value, nota: document.getElementById('ct-obs').value }, 'Textos salvos.');
+      // O servidor apara espaços: o campo fica igual ao que foi gravado.
+      if (r) { document.getElementById('ct-onde').value = r.onde; document.getElementById('ct-obs').value = r.nota; contasTextosEstado(); }
       btn.disabled = false;
     }
     function contasExportar() {
@@ -5446,13 +5650,28 @@ const PAINEL_SCRIPT = `
       ev.preventDefault();
       const v = id => document.getElementById(id).value;
       const btn = document.getElementById('ct-salvar');
-      const id = v('ct-id');
+      const id = v('ct-id'), tipo = v('ct-tipo'), data = v('ct-data');
       btn.disabled = true;
-      const r = await gravaContas({ acao: 'salvar', lancamento: { id: id || undefined, tipo: v('ct-tipo'), data: v('ct-data'), valor: v('ct-valor'), categoria: v('ct-categoria'), cada: v('ct-cada'), descricao: v('ct-descricao'), original: v('ct-original'), nota: v('ct-nota'),
-        estimado: document.getElementById('ct-estimado').checked, devolver: document.getElementById('ct-devolver').checked } }, id ? 'Lançamento salvo.' : 'Lançado.');
+      btn.textContent = 'Salvando…';
+      contasAviso('', '');
+      const r = await gravaContas({ acao: 'salvar', lancamento: { id: id || undefined, tipo: tipo, data: data, valor: v('ct-valor'), categoria: v('ct-categoria'), cada: v('ct-cada'), descricao: v('ct-descricao'), original: v('ct-original'), nota: v('ct-nota'),
+        estimado: document.getElementById('ct-estimado').checked, devolver: document.getElementById('ct-devolver').checked } }, id ? 'Lançamento salvo.' : '', m => contasAviso(m, 'err'));
       btn.disabled = false;
-      if (r) contasLimpaForm();
+      btn.textContent = id ? 'Salvar' : 'Lançar';
+      if (!r) return;
+      if (id) { contasVoltaPara(contasSaiDaEdicao()); return; }
+      // O próximo costuma ser do mesmo tipo e do mesmo dia: ficam os dois.
+      ctTipo = tipo;
+      ctData = tipo === 'fixo' || data === hojeEmSaoPaulo() ? '' : data;
+      const novo = r.lancamentos[r.lancamentos.length - 1];
+      contasLimpaForm();
+      contasAviso('Lançado: ' + (novo.descricao || CT_TIPOS[tipo]) + ', ' + reaisDe(novo.centavos) + ', em ' + diaBR(data) + '.' + (tipo === 'doacao' ? ' O dia ficou com ' + ctSoma(r.lancamentos.filter(l => l.tipo === tipo && l.data === data), CT_NOMES, reaisDe) + '.' : ''), 'ok');
+      document.getElementById('ct-valor').focus({ preventScroll: true });
     });
+    document.getElementById('ct-form').addEventListener('input', contasIgual);
+    ['ct-onde', 'ct-obs'].forEach(id => document.getElementById(id).addEventListener('input', contasTextosEstado));
+    // A página aberta de um dia para o outro guardava a data de ontem.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && ctDia && ctDia !== hojeEmSaoPaulo() && !contasSujo() && !document.getElementById('ct-id').value) { ctData = ''; contasLimpaForm(); } });
     document.getElementById('ct-arquivo').addEventListener('change', async function() {
       const campo = document.getElementById('ct-arquivo');
       const arq = campo.files[0];
@@ -5730,7 +5949,7 @@ const PAINEL_SCRIPT = `
         vaiParaOLogin();
         throw new Error(data.error || 'Sessão expirada.');
       }
-      if (!res.ok) throw new Error(data.error || 'O site respondeu com erro ' + res.status + '. Espere um minuto e tente de novo.');
+      if (!res.ok) throw Object.assign(new Error(data.error || 'O site respondeu com erro ' + res.status + '. Espere um minuto e tente de novo.'), { status: res.status });
       return data;
     }
 

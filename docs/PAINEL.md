@@ -87,7 +87,7 @@ o link), não edita imagem e não tem mais de um usuário.
 | **Pedidos** | `requests` | `#tab-requests` | pedidos de remoção, um bloco por evento | `GET /api/removal-requests`, **já na abertura da página** (o selo da navegação precisa da contagem) |
 | **Métricas** | `metrics` | `#tab-metrics` | filtros, números do período, gráficos (acessos por dia, dia da semana, portão), projetos do período, total desde o início | `GET /api/metrics` e `GET /api/metrics/diario?dias=180` **a cada vez** que a seção abre (e no "Atualizar") |
 | **Atalhos** | `atalhos` | `#tab-atalhos` | todas as funções do site e dos álbuns, cada uma com link (6.4.0; ver abaixo) | nada: desenhada no servidor (`atalhosHTML`); os botões abrem as janelas "Pastas e links…" e "QR code" |
-| **Contas** | `contas` | `#tab-contas` | a prestação de contas das doações (6.11.0; ver abaixo): resumo, lançar, editar, apagar, importar e exportar CSV, publicar | `GET /api/contas` **a cada vez** que a seção abre |
+| **Contas** | `contas` | `#tab-contas` | a prestação de contas das doações (6.11.0; ver abaixo): lançar, resumo, lista por dia com filtro, planilha CSV, textos, publicar | `GET /api/contas` **a cada vez** que a seção abre |
 | **Ajustes** | `settings` | `#tab-settings` | Site, Dados, Conta e Sobre | nada: o selo de agenda vem no HTML e as categorias, em JSON no script |
 
 ```
@@ -149,6 +149,33 @@ marcado (6.12.0) saem os lançamentos ausentes, cada um no registro, e antes dis
 o painel baixa uma cópia do que havia. Coluna que falta no arquivo mantém o valor
 atual, e arquivo com aspas que não fecham é recusado. A página nasce fora do ar (404); o dono
 logado vê a prévia em `/contas`. Testes: `tests/contas.test.js`.
+
+**Lançar e conferir.** O uso real é o dono com o extrato do banco ao lado, no
+celular, passando várias doações de uma vez; já ficaram doações de fora. Por isso:
+
+- o formulário vem **antes** do resumo (no computador, parado ao lado da lista) e
+  abre em Doação, com três campos; depois de lançar, o tipo e a data ficam e o foco
+  volta ao valor. Reabrir a seção, ou virar o dia, volta a data para hoje;
+- a lista vem **por dia** (`ctPorDia`), do mais novo para o mais velho, com a
+  contagem e a soma de cada tipo no título do dia (`ctSoma`): é o que se compara com
+  o extrato. Previstos e custos que se repetem ficam no fim, em "Por vir";
+- um lançamento igual (tipo, dia e valor: `ctIguais`) **avisa e não impede**: duas
+  doações de R$ 20 no mesmo dia são comuns;
+- "Repetir o último" copia o último do tipo escolhido, menos a observação, que é
+  daquele lançamento e vai para a página pública;
+- a resposta aparece **no formulário** (`#ct-aviso`): com o teclado aberto, o toast
+  nasce atrás dele. Só a edição e o resto da seção usam toast;
+- "Apagar…" mora na edição, e não em cada linha: um botão a menos ao lado do dedo.
+
+**Não perder o digitado em Contas.** Um 409 (outra aba gravou, ou o envio chegou e a
+resposta se perdeu) recarrega a lista sozinho e mantém o formulário. Editar ou
+repetir por cima de algo digitado pergunta antes, e sair da página também
+(`contasSujo` e `contasTextosSujos`, somados ao `beforeunload` de Ajustes). Os
+textos da página acompanham o servidor só enquanto ninguém mexe neles.
+
+`ctCentavos` espelha `centavosDe` só para o aviso de repetido; quem decide o valor é
+o servidor. Testes: `tests/contas-painel.test.js` e o bloco "Contas" do
+`verifica:painel`.
 
 **Até quando o saldo paga o site (6.12.0).** O "custo que se repete" tem valor,
 frequência (mês ou ano) e a data da próxima cobrança. Ele **não é gasto**: não
@@ -1371,6 +1398,8 @@ sendo item do checklist do PR (`.github/pull_request_template.md`).
 | --- | --- |
 | `tests/painel.test.js` (23 testes) | as quatro garantias do card (§5); o conteúdo do card (ações com rótulo e menu, rótulos do menu conforme o estado, selos escritos, data em dd/mm/aaaa por texto, modo de seleção, dado hostil); a estrutura (uma nav com as cinco seções e uma só saída, o selo de pedidos com lugar próprio, seis blocos com o essencial aberto e um atalho para cada, todo `for=` apontando para um `id`, chips com um só pressionado, quatro grupos em Ajustes — Site, Dados, Conta, Sobre — com os dois blocos sensíveis, a versão igual à do `package.json`, lista vazia); a acessibilidade (o toast como região viva; o contraste AA dos tokens de texto sobre os três fundos e de cada selo de status sobre a própria cor; nenhuma cor de texto `#…` em estilo em linha; nome para todo campo — rótulo, `aria-label` ou `<label>` em volta — e o `aria-label` das URLs de foto) |
 | `tests/metricas-painel.test.js` (19 testes) | as contas dos gráficos de Métricas (v2, #215), tiradas do script do painel como a página as recebe e executadas no node: a escala do eixo nunca corta o maior valor, dia sem contagem não vira zero, comparação só com base inteira, nenhum `NaN` no SVG, rótulos do eixo x terminando em hoje |
+| `tests/contas-painel.test.js` | Contas: o agrupamento por dia, a contagem e a soma, o aviso de repetido, e o valor digitado lido como o servidor lê |
+| `tests/painel-uso.test.js` | o aviso sem rede em português, o tempo do toast, o índice de Ajustes apontando para grupos que existem, a seta dos seletores |
 | `tests/scripts-embutidos.test.js` | o `<script>` que o painel **emite** passa no lint (`no-undef`, `no-use-before-define`…) e no tsc, com os tipos de `tests/helpers/scripts-embutidos.d.ts` |
 | `tests/rendered-pages.test.js` | o JavaScript emitido é sintaticamente válido (`vm.Script`) e `<script>`/`</script>` ficam balanceados; "painel: dado guardado não vira marcação" (id, status e miniatura hostis); "estrutura do HTML emitido" (nenhuma tag órfã nem aberta) |
 | `tests/security.test.js` | "pares cliente/servidor": `esc`, `safeUrl`, `hojeEmSaoPaulo`, `byDate` e `convertDriveUrl` extraídos do fonte e executados contra os do servidor; os endpoints que o painel chama (destaque, CRUD, backup, senha…) |
