@@ -221,7 +221,7 @@ try {
   }
 
   // ---- 1e. As capas pela rota do site, e a volta ao lh3 (#137) --------------
-  // Com a rota de pé, nada vai ao Google e a 1ª foto baixa uma vez só. Com ela
+  // Com a rota de pé, nada vai ao Google e a 1ª foto tem um endereço só. Com ela
   // fora, a mesma foto vem do lh3, na mesma largura e formato, sem a pessoa ver
   // buraco, e a página para de insistir na rota.
   /** @param {import('playwright-core').Locator} img */
@@ -236,7 +236,11 @@ try {
     registra(a.ok && a.src.endsWith(`/f/${CAPAS_ROTA[0]}/1200${k}`) && estado.fotos.length === 0, 'capa pela rota: carrega por /f/ em w1200 WebP, nada do lh3', { ...a, lh3: estado.fotos });
     await page.locator('#c-img').dispatchEvent('click');
     await page.waitForTimeout(300);
-    registra(estado.rota.filter(u => u.includes(CAPAS_ROTA[0])).length === 1, 'capa pela rota: a 1ª foto é baixada uma vez só, mesmo abrindo o lightbox', estado.rota);
+    // Conta endereços, não pedidos: interceptando, o Playwright desliga o cache
+    // HTTP, e o Chromium pode pedir de novo o que na vida real vem do cache (a
+    // rota manda max-age; tests/foto-assinada.test.js). O que evita baixar duas
+    // vezes é o lightbox usar o mesmo endereço da página.
+    registra(new Set(estado.rota.filter(u => u.includes(CAPAS_ROTA[0]))).size === 1, 'capa pela rota: o lightbox usa o mesmo endereço da 1ª foto, sem baixar outra', estado.rota);
     await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 10, clientY: 10 })));
     await page.waitForTimeout(300);
     registra(estado.rota.includes(`/f/${CAPAS_ROTA[0]}/2400${k}`), 'capa pela rota: ampliar pede w2400 pela rota', estado.rota.slice(-1));
