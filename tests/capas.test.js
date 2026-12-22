@@ -115,8 +115,8 @@ describe('capas pela rota do site (/f/) e a volta ao lh3 (#137)', () => {
     const fotos = JSON.parse(html.match(/const PHOTOS = (\[[^\]]*\]);/)?.[1] ?? '[]');
     expect(fotos).toHaveLength(2);
     fotos.forEach((/** @type {string} */ u, /** @type {number} */ i) => expect(u).toMatch(new RegExp(`^/f/${IDS[i]}/1600j${k}$`)));
-    // O cartão do WhatsApp não muda: endereço absoluto, com o recorte do lh3.
-    expect(html).toContain(`<meta property="og:image" content="${LH3}${IDS[0]}=w1200-h630-c"`);
+    // O cartão do WhatsApp: endereço absoluto, com o recorte feito pela rota.
+    expect(html).toMatch(new RegExp(`<meta property="og:image" content="https://fotos\\.lucafchala\\.com/f/${IDS[0]}/og${k}"`));
   });
 
   it('o script pede o mesmo endereço que o navegador escolheu no srcset (a 1ª foto não baixa duas vezes)', async () => {

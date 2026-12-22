@@ -978,11 +978,12 @@ O álbum com domínio próprio é surpresa até o dono lançar, e o repositório
   **Nunca assine um ID que veio do navegador ou de texto de pasta**: a
   assinatura é a prova de que o ID saiu de uma listagem nossa. Sem o segredo no
   Worker a assinatura fica desligada (§5.4), o resto continua conferido.
-- **Capa da página do projeto (6.13.0, #137):** passa por `capaDoSite()` com a
+- **Capas do projeto (6.13.0) e da home (6.14.1), #137:** passam por `capaDoSite()` com a
   assinatura de `assinadorDeCapas()` (`src/foto-copias.js`), que só assina o que
   a rota serve ao público. Mudou uma condição em `handleFoto`? Mude lá também,
   senão a página pede um 404 antes de cair no lh3 (funciona, e ninguém nota). O
-  lh3 é a rede de segurança (`voltaCapa`, em `src/ui/event.js`):
+  lh3 é a rede de segurança (`voltaCapa`, em `src/ui/event.js`; na home, `lh3()`
+  em `perfBootScript`):
   `lh3.googleusercontent.com` continua na CSP. Desligar: `CAPAS_NO_SITE = "0"`
   no `wrangler.toml` (só no painel, o próximo deploy desfaz, §5.5).
 - **Foto oculta não é capa de nada (6.13.1).** Quem mostra capa ao público
@@ -1372,7 +1373,7 @@ revertido.
   OAuth do Google para o envio pelo site (#320), regras de WAF (#132), arquivos
   de verdade para vídeo, HEIC, RAW e Live Photo (#267);
 - código: o destino do beacon de desempenho (#134), o alerta do CodeQL no indexador (#427), casos de borda dos capítulos
-  (#266), o Service Worker do PWA (#142), as capas no R2 (#137);
+  (#266), o Service Worker do PWA (#142), o cartão de link da galeria pelo site (#137);
 - depois do lançamento: o [roadmap (#204)](https://github.com/lucafchala/fotos/issues/204).
 
 Lista completa nas [Issues do GitHub](https://github.com/lucafchala/fotos/issues)

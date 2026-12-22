@@ -3526,6 +3526,11 @@ const IMG_SLOW_MS = 4000;
 // nada escapa (o bloco está no <head>), e ela existe para o dia em que alguém
 // mover isto para o fim do <body> sem perceber o acoplamento.
 //
+// A capa que falhou na rota /f/ (Worker, KV ou R2 com problema, #137) volta ao
+// lh3 antes de contar como erro: só a segunda falha deixa o cartão sem foto. A
+// que carrega depois de uma falha limpa a marca: no destaque são duas imagens no
+// mesmo cartão, e a varredura pode ver a falha antes do evento de erro.
+//
 // Um beacon por visita (visibilitychange), não por imagem — evitaria repetir
 // o mesmo problema de cota que descartou o cache via Worker.
 //
@@ -3559,13 +3564,16 @@ export function perfBootScript(page, enabled, nonce = '') {
   }
   return `<script nonce="${escape(nonce)}">(function(){
   var busy=function(el,on){if(!el)return;if(on)el.setAttribute('aria-busy','true');else el.removeAttribute('aria-busy');};
-  window.imgSettled=function(img,ok){var p=img&&img.closest?img.closest('.thumb'):null;if(!p)return;p.classList.remove('loading','slow');busy(p,false);if(!ok){p.classList.add('failed');if(img.style)img.style.opacity='0';}};
-  function settle(e){var t=e.target;if(t&&t.tagName==='IMG'&&t.closest&&t.closest('.thumb'))window.imgSettled(t,e.type==='load');}
+  window.imgSettled=function(img,ok){var p=img&&img.closest?img.closest('.thumb'):null;if(!p)return;p.classList.remove('loading','slow');busy(p,false);p.classList.toggle('failed',!ok);if(img.style)img.style.opacity=ok?'':'0';};
+  function lh3(t){var m=/[/]f[/]([A-Za-z0-9_-]+)[/]([0-9]+)(j?)[?]k=/.exec(t.currentSrc||t.src||''),p=t.parentNode,s,i;if(!m)return false;
+    t.removeAttribute('srcset');if(p&&p.nodeName==='PICTURE'){s=p.querySelectorAll('source');for(i=0;i<s.length;i++)p.removeChild(s[i]);}
+    t.src='https://lh3.googleusercontent.com/d/'+m[1]+'=w'+m[2]+(m[3]?'':'-rw');return true;}
+  function settle(e){var t=e.target;if(!t||t.tagName!=='IMG'||!t.closest||!t.closest('.thumb,.dq-cartao,.dq-pop'))return;if(e.type==='error'&&lh3(t))return;window.imgSettled(t,e.type==='load');}
   document.addEventListener('load',settle,true);
   document.addEventListener('error',settle,true);
   addEventListener('DOMContentLoaded',function(){
     var pend=document.querySelectorAll('.thumb.loading img'),i;
-    for(i=0;i<pend.length;i++){if(pend[i].complete)window.imgSettled(pend[i],pend[i].naturalWidth>0);}
+    for(i=0;i<pend.length;i++){if(pend[i].complete&&(pend[i].naturalWidth>0||!lh3(pend[i])))window.imgSettled(pend[i],pend[i].naturalWidth>0);}
     setTimeout(function(){
       var still=document.querySelectorAll('.thumb.loading'),vis=[],k,r;
       for(k=0;k<still.length;k++){r=still[k].getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight)vis.push(still[k]);}

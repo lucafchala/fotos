@@ -296,8 +296,9 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
 - **Fotos pelo próprio site.** As miniaturas e as fotos do visualizador saem
   de `/f/<id>/<largura>`, com cópia no Cloudflare R2 e no cache da
   Cloudflare. Só fotos de álbum do site, assinadas, e nunca uma foto oculta
-  ou apagada do Drive. As capas da página do projeto usam a mesma rota (6.13.0)
-  e, se ela falhar, vêm do Google.
+  ou apagada do Drive. As capas da página do projeto (6.13.0) e da home
+  (6.14.1), e a imagem do cartão de link das duas, usam a mesma rota; se ela
+  falhar, as capas vêm do Google.
 - **Workers Paid.** O site roda no plano pago da Cloudflare desde 07/11/2026 (3.7.0), o
   que libera pastas grandes inteiras e mais CPU por pedido. O ensaio de carga
   ([docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md)) mede o pico antes de

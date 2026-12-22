@@ -14,7 +14,8 @@
 // Cores do álbum da turma (o amarelo e o azul do Colégio Santa Cruz), sem
 // depender do tema da página onde entra.
 
-import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, exigeAprovacao, sizedDriveThumb } from '../utils.js';
+import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, exigeAprovacao } from '../utils.js';
+import { capaDoSite } from '../foto-rota.js';
 import { DOMINIOS_DE_ALBUM } from '../config.js';
 import { comCapasVisiveis } from '../drive.js';
 import { dataDoLancamento, chegaEmHTML, SCRIPT_FUSO } from './em-breve.js';
@@ -122,12 +123,16 @@ export const SCRIPT_DESTAQUE_CONTA = `${SCRIPT_FUSO}(function () {
   tique();
 })();`;
 
-/** O cartão grande no começo da home. @param {import('../utils.js').Evento | null} e */
-export function cartaoDestaqueHTML(e) {
+/**
+ * O cartão grande no começo da home.
+ * @param {import('../utils.js').Evento | null} e
+ * @param {((id: string) => string) | null} [assina] capa pelo site (/f/, #137); sem ele, pelo lh3
+ */
+export function cartaoDestaqueHTML(e, assina = null) {
   if (!e) return '';
   const d = dados(e);
   return `<section class="dq-cartao" aria-labelledby="dq-cartao-t">
-    ${d.capa ? `<img class="dq-c-img" src="${escape(sizedDriveThumb(d.capa, 1200))}" alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer">` : ''}
+    ${d.capa ? `<img class="dq-c-img" src="${escape(capaDoSite(e, d.capa, 1200, { assina }))}" alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer">` : ''}
     <div class="dq-c-txt">
       <span class="dq-k">${escape(d.linha)}</span>
       <h2 id="dq-cartao-t">${escape(d.titulo)}</h2>
@@ -145,14 +150,15 @@ export function cartaoDestaqueHTML(e) {
  * só no localStorage). Sem JS, não aparece — a faixa e o cartão continuam.
  * @param {import('../utils.js').Evento | null} e
  * @param {string} nonce
+ * @param {((id: string) => string) | null} [assina] como em cartaoDestaqueHTML
  */
-export function popupDestaqueHTML(e, nonce) {
+export function popupDestaqueHTML(e, nonce, assina = null) {
   if (!e) return '';
   const d = dados(e);
   // Em contagem, sem popup: ele é uma vez por aparelho e fica para o lançamento.
   if (d.ate) return '';
   return `<dialog class="dq-pop" id="dq-pop" aria-labelledby="dq-pop-t">
-    ${d.capa ? `<img src="${escape(sizedDriveThumb(d.capa, 960))}" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer">` : ''}
+    ${d.capa ? `<img src="${escape(capaDoSite(e, d.capa, 960, { assina }))}" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer">` : ''}
     <div class="dq-pop-txt">
       <span class="dq-k">${escape(d.linha)}</span>
       <p class="dq-pop-t" id="dq-pop-t">${escape(d.titulo)}</p>
