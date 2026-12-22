@@ -692,6 +692,9 @@ evento novo — na edição ele é somente leitura.
 Quem pede para tirar uma foto do ar (LGPD) usa o formulário da página pública
 (README, "Sistema de solicitação de remoção"). Aqui o dono vê e responde.
 
+**A ajuda** ("O que cada botão faz") nasce recolhida: aberta, empurrava o primeiro
+pedido para fora da tela do celular.
+
 **Agrupamento.** Um bloco por evento, com o título, o slug em monoespaçada e o
 selo "N pendente(s)". Dentro do bloco, os pendentes ficam em cima e os
 resolvidos ficam recolhidos sob um botão "▶ N resolvida(s)" (abre como "▼").
@@ -901,7 +904,8 @@ isto com números sem esperar meses de visitas (README, "Prévia de PR").
 
 ## 9. Ajustes
 
-Quatro grupos: Site, Dados, Conta e Sobre. Cada bloco tem título, uma frase do
+Cinco grupos: Site, Dados, Conta, Links e Sobre, com um índice de atalhos no topo
+(`.indice`: no celular a seção tem quatro telas de altura). Cada bloco tem título, uma frase do
 que faz e os controles; o de Sobre não tem controle nenhum — mostra a versão do
 site (`VERSAO`, `src/config.js`) e a lista do que ela trouxe.
 
@@ -914,7 +918,7 @@ site (`VERSAO`, `src/config.js`) e a lista do que ela trouxe.
 | | **Restaurar backup** *(sensível)* | arquivo `#restore-file` (`.json`) e **↩ Restaurar backup** | `POST /api/backup/restore` | digitar `RESTAURAR` |
 | **Conta** | **Trocar a senha do painel** *(sensível)* | `#cur-pass` (senha atual, desde a 5.2.3), `#new-pass`, `#new-pass2` e **Salvar nova senha** | `PUT /api/settings/password` `{ atual, password }` | digitar `TROCAR` |
 | | Sair dos outros aparelhos | botão `data-onclick="revokeOtherSessions"` | `POST /api/sessions/revoke-others` | simples: "Encerrar sessões", sem digitar |
-| **Sobre** | Versão (`#bloco-versao`) | só leitura: "Versão X.Y.Z" e "O que esta versão trouxe" | — | — |
+| **Sobre** | Versão (`#bloco-versao`) | só leitura: "Versão X.Y.Z" e "O que mudou nas últimas versões" (até três, em uma linha cada; troque ao publicar uma versão que o dono note) | — | — |
 
 Os dois blocos **sensíveis** têm borda vermelha e o selo "Pede confirmação
 digitada": mudam dados globais ou a credencial. É o que sobrou da antiga "zona de
@@ -1127,12 +1131,17 @@ renomeie com `grep`: `#evt-list`, `#evt-count`, `#evt-search`,
 ### Toast
 
 `toast(msg, 'ok' | 'err')`: uma caixa no rodapé (acima da barra de baixo no
-celular), verde ou vermelha, que some em **3 s** (`pointer-events: none`; um novo
-aviso substitui o anterior na hora) e é uma região viva (§12). O retorno de
+celular), verde ou vermelha, que some depois do tempo de ler: 3 s num texto curto,
+6 s ou mais num erro, 12 s no máximo (`pointer-events: none`; um novo aviso substitui o anterior na hora) e é uma região viva (§12). O retorno de
 ação, no painel todo:
 **toast** para o resultado, **spinner e "Salvando…"** no botão do formulário,
 **botões desabilitados** enquanto a requisição corre (`setRowBusy`, "Marcar como
 resolvido") e **"Carregando…"** nas seções que buscam dados.
+
+**Sem rede**, `api()` diz em português que não houve resposta e que o digitado
+continua na tela; num envio, avisa que pode não ter chegado (a resposta também se
+perde no caminho). Antes saía o texto do navegador, "Failed to fetch". Pedidos que
+não abrem mostram o motivo e um "Tentar de novo".
 
 ---
 
@@ -1202,6 +1211,11 @@ resolvido") e **"Carregando…"** nas seções que buscam dados.
 ---
 
 ## 13. Celular: as decisões
+
+**A seta dos seletores.** `appearance: none` tira também a seta, e um `<select>`
+ficava igual a uma caixa de texto. Uma regra só (`select{…}`, perto do fim do CSS)
+desenha a seta em todos, com `!important`, porque o `background:` abreviado das
+outras regras apagaria a imagem.
 
 O pedido do #220 é "só pelo celular e sem zoom". O que isso virou:
 

@@ -488,6 +488,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .tab:not(.active):hover{color:var(--text2)}
     .tab-badge{position:absolute;top:.25rem;left:calc(50% + 4px);display:inline-flex;align-items:center;justify-content:center;background:#c0392b;color:#fff;font-size:.6rem;font-weight:700;min-width:16px;height:16px;padding:0 4px;border-radius:8px}
     .conteudo{padding:1.25rem 1rem calc(88px + env(safe-area-inset-bottom));max-width:1100px}
+    /* Tela estreita (320 px, ou letra grande): "Sair" encostava na borda e
+       "Ver site" quebrava em duas linhas. */
+    .lateral-pe .btn-sm{white-space:nowrap}
+    @media(max-width:359px){.marca{letter-spacing:.04em;font-size:.8rem}.tab{font-size:.62rem;letter-spacing:0;white-space:nowrap}}
     /* computador: barra lateral */
     @media(min-width:900px){
       .app{display:grid;grid-template-columns:232px 1fr}
@@ -510,10 +514,16 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .secao-sub{font-size:.8rem;color:var(--text3);margin-top:.2rem}
     .secao-passos{margin:.45rem 0 0;padding-left:1.1rem;line-height:1.55}
     .secao-passos li+li{margin-top:.2rem}
+    .secao-ajuda summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-size:.82rem;color:var(--text2)}
+    /* O display flex tira a setinha do <summary>, e sem ela nada diz que abre. */
+    .secao-ajuda summary::before,.ct-hist summary::before{content:'▸';width:1.1rem;color:var(--text3)}
+    .secao-ajuda[open] summary::before,.ct-hist[open] summary::before{content:'▾'}
+    .secao-ajuda .secao-passos{margin-top:0}
     .secao-acoes{display:flex;gap:.5rem;flex-wrap:wrap}
     /* blocos */
     .bloco{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:1.25rem;margin-bottom:1rem}
     .bloco-cabeca{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;margin-bottom:1rem}
+    .bloco-cabeca .btn-sm{white-space:nowrap}
     .bloco h2,.bloco h3{font-size:.95rem;font-weight:600}
     .bloco-desc{font-size:.78rem;color:var(--text3);line-height:1.55;margin-top:.25rem;max-width:68ch}
     .bloco.sensivel{border-color:rgba(192,57,43,.55)}
@@ -527,6 +537,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
        página inteira (zoom para fora) e a barra de baixo saía do lugar. */
     .grade-blocos{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
     .grade-blocos .bloco{margin-bottom:0;min-width:0}
+    /* Os de dentro não têm margem: sem esta, o bloco depois da grade (em
+       Métricas, "Projetos no período") encostava nela. */
+    .grade-blocos + .bloco{margin-top:1rem}
     @media(min-width:900px){.grade-blocos{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
     .btn-add{display:inline-flex;align-items:center;gap:.4rem;background:var(--accent);color:#0a0a0a;border:none;padding:.6rem 1.1rem;border-radius:9px;font-size:.82rem;font-weight:600;transition:opacity .18s}
     .btn-add:hover{opacity:.85}
@@ -562,6 +575,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .chips{grid-column:1 / -1;display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:4px 4px calc(4px + .1rem);margin:-4px}
     .chips::-webkit-scrollbar{display:none}
     .chip{flex-shrink:0;min-height:40px;padding:0 .9rem;border-radius:999px;border:1px solid var(--border);background:none;color:var(--text2);font-size:.8rem;font-weight:500;transition:background .2s,color .2s,border-color .2s}
+    .indice{margin-bottom:1rem}
+    a.chip{display:inline-flex;align-items:center;text-decoration:none}
+    /* A barra de cima do celular é fixa: sem isto, ela cobria o título do grupo. */
+    .grupo-titulo{scroll-margin-top:5.5rem}
     .chip:hover{border-color:#3a3a3a;color:var(--text)}
     .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0a0a0a}
     /* lista de projetos */
@@ -962,6 +979,11 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .confirm-foot .confirm-ok.danger{background:none;border-color:var(--red);color:var(--red-texto)}
     .confirm-foot .confirm-ok.danger:hover{background:rgba(192,57,43,.1)}
     .confirm-foot .confirm-ok:disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
+    /* Todo seletor do painel tira a aparência do sistema, e a seta ia junto: o
+       campo parecia caixa de texto. A seta é desenhada aqui, em dois triângulos,
+       num lugar só; o !important vence o "background:" abreviado de cada regra
+       (e dos estilos em linha), que apagaria a imagem. */
+    select{-webkit-appearance:none!important;appearance:none!important;padding-right:2.1rem!important;text-overflow:ellipsis;background-image:linear-gradient(45deg,transparent 50%,var(--text2) 50%),linear-gradient(135deg,var(--text2) 50%,transparent 50%)!important;background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%!important;background-size:5px 5px!important;background-repeat:no-repeat!important}
     /* Celular (#220: "só pelo celular e sem zoom"):
        - campo com letra menor que 16 px faz o Safari do iPhone dar zoom ao
          tocar, e a tela fica torta até a pessoa desfazer com dois dedos. O
@@ -1091,12 +1113,15 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div>
         <h1 id="h-pedidos">Pedidos</h1>
         <p class="secao-sub">O que as pessoas pedem: entrar num projeto só para aprovados e tirar uma foto do ar (LGPD).</p>
+        <!-- Recolhida: aberta, empurrava o primeiro pedido para fora da tela do celular. -->
+        <details class="secao-ajuda"><summary>O que cada botão faz</summary>
         <ul class="secao-sub secao-passos">
           <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos. Depois, apague também a foto no Drive.</li>
           <li><strong>Manter na galeria</strong> deixa a foto visível.</li>
           <li>Nos dois casos, a pessoa recebe a resposta por e-mail.</li>
           <li>Pedido que não veio pela galeria: esconda a foto pelo olho (“Ocultar dos visitantes”) na galeria do projeto e marque como resolvido.</li>
         </ul>
+        </details>
       </div>
     </div>
     <div class="bloco" id="bloco-pedidos-acesso" hidden>
@@ -1109,7 +1134,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <h2 style="font-size:1rem">Pedidos de remoção</h2>
         <p class="bloco-desc">De quem pediu para tirar uma foto do ar (LGPD). A foto continua no ar até você decidir.</p>
       </div>
-      <div class="bloco-acoes"><button class="btn-sm" data-onclick="exportRemovalCSV">⬇ Pedidos de remoção (CSV)</button></div>
+      <div class="bloco-acoes"><button class="btn-sm" data-onclick="exportRemovalCSV" aria-label="Baixar os pedidos de remoção em CSV">⬇ CSV</button></div>
     </div>
     <div id="requests-body"><p class="empty">Carregando…</p></div>
   </section>
@@ -1338,9 +1363,14 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <p class="secao-sub">O que aparece no site, os dados guardados, o acesso ao painel e os links úteis.</p>
       </div>
     </div>
+    <!-- No celular, Ajustes tem quatro telas de altura: sem o índice, "Conta" e
+         "Sobre" só se achavam rolando. -->
+    <nav class="chips indice" aria-label="Grupos de Ajustes">
+      <a class="chip" href="#aj-site">Site</a><a class="chip" href="#aj-dados">Dados</a><a class="chip" href="#aj-conta">Conta</a><a class="chip" href="#aj-links">Links</a><a class="chip" href="#aj-sobre">Sobre</a>
+    </nav>
 
     <div class="grupo">
-      <h2 class="grupo-titulo">Site</h2>
+      <h2 class="grupo-titulo" id="aj-site">Site</h2>
       <div class="grade-blocos">
         <div class="bloco">
           <h3>Selo de agenda</h3>
@@ -1363,7 +1393,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     </div>
 
     <div class="grupo">
-      <h2 class="grupo-titulo">Dados</h2>
+      <h2 class="grupo-titulo" id="aj-dados">Dados</h2>
       <div class="grade-blocos">
         <div class="bloco">
           <h3>Backup dos dados</h3>
@@ -1392,7 +1422,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     </div>
 
     <div class="grupo">
-      <h2 class="grupo-titulo">Conta</h2>
+      <h2 class="grupo-titulo" id="aj-conta">Conta</h2>
       <div class="grade-blocos">
         <div class="bloco sensivel">
           <span class="sensivel-aviso">Pede confirmação digitada</span>
@@ -1421,7 +1451,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     </div>
 
     <div class="grupo" id="grupo-links">
-      <h2 class="grupo-titulo">Links</h2>
+      <h2 class="grupo-titulo" id="aj-links">Links</h2>
       <p class="secao-sub" style="margin-bottom:1rem">As páginas do site e as de saúde e teste. Os links abrem noutra aba.</p>
       ${atalhosSiteHTML()}
     </div>
@@ -1429,15 +1459,14 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     <!-- A versão e o que ela trouxe, para quem testa saber o que olhar. O
          detalhe de cada mudança está no CHANGELOG.md do repositório. -->
     <div class="grupo">
-      <h2 class="grupo-titulo">Sobre</h2>
+      <h2 class="grupo-titulo" id="aj-sobre">Sobre</h2>
       <div class="bloco" id="bloco-versao">
         <h3>Versão ${escape(VERSAO)}</h3>
-        <p class="bloco-desc">O que esta versão trouxe:</p>
+        <p class="bloco-desc">O que mudou nas últimas versões:</p>
         <ul class="novidades">
-          <li><strong>Painel em blocos</strong> — navegação de app (barra de baixo no celular), card com estado escrito e menu "⋯", formulário em seis blocos.</li>
-          <li><strong>Métricas com gráfico</strong> — visitas e aberturas do Drive por dia, comparação com o período anterior, dia da semana, modos do portão e cada projeto com a sua curva.</li>
-          <li><strong>Galeria própria</strong> (aberta a todos nos álbuns públicos) — as fotos na resolução da tela, zoom que busca mais pixels e download "para redes" ou "tamanho máximo".</li>
-          <li><strong>Prévia de cada PR</strong> — um site de teste com dados próprios, faixa "PRÉVIA" e controle do Turnstile para testar as salvaguardas.</li>
+          <li><strong>6.13</strong>: as capas da página do projeto saem do próprio site, e a prestação de contas mostra quanto falta para a meta.</li>
+          <li><strong>6.12</strong>: a prestação de contas diz até quando o saldo paga o site, com custos que se repetem e importação mais segura.</li>
+          <li><strong>6.11</strong>: a prestação de contas das doações, em Contas e na página /contas.</li>
         </ul>
       </div>
     </div>
@@ -2228,6 +2257,7 @@ const PAINEL_SCRIPT = `
         case 'applyMassAccess': applyMassAccess(); break;
         case 'exportMetricsCSV': exportMetricsCSV(); break;
         case 'exportSerieCSV': exportSerieCSV(); break;
+        case 'loadRequests': loadRequests(); break;
         case 'loadMetrics': loadMetrics(el); break;
         case 'carregaApagadas': carregaApagadas(el); break;
         case 'carregaSaidas': carregaSaidas(el); break;
@@ -2309,6 +2339,8 @@ const PAINEL_SCRIPT = `
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       btn.classList.add('active');
       btn.setAttribute('aria-current', 'page');
+      // O nome da seção na aba do navegador (e na lista de apps do celular).
+      document.title = btn.querySelector('span').textContent + ' · painel fotos';
       document.getElementById('tab-' + name).classList.add('active');
       window.scrollTo(0, 0);
       try { sessionStorage.setItem(CHAVE_SECAO, name); } catch (e) {}
@@ -4149,7 +4181,9 @@ const PAINEL_SCRIPT = `
           </div>\`;
         }).join('');
       } catch(err) {
-        container.innerHTML = '<p class="empty">Erro ao carregar solicitações.</p>';
+        // O motivo e a saída: antes era só "Erro ao carregar", e recarregar a
+        // página inteira era o único jeito (perdendo o que estivesse aberto).
+        container.innerHTML = '<div class="bloco"><p class="empty">' + esc(err.message || 'Os pedidos não abriram.') + '</p><button type="button" class="btn-sm" data-onclick="loadRequests">Tentar de novo</button></div>';
       }
     }
 
@@ -5549,7 +5583,7 @@ const PAINEL_SCRIPT = `
       if (!categories.length) { el.innerHTML = '<span class="cat-empty">Nenhuma categoria ainda.</span>'; return; }
       el.innerHTML = categories.map(c =>
         '<span class="cat-chip">' + esc(c) +
-        '<button type="button" title="Excluir" aria-label="Excluir categoria" data-cat-del="' + esc(c) + '">×</button></span>'
+        '<button type="button" title="Excluir" aria-label="Excluir categoria ' + esc(c) + '" data-cat-del="' + esc(c) + '">×</button></span>'
       ).join('');
     }
     document.getElementById('cat-list')?.addEventListener('click', function(ev) {
@@ -5634,7 +5668,7 @@ const PAINEL_SCRIPT = `
       const ids = [...selectedIds];
       const ok = await confirmDialog({
         title: 'Aplicar em massa',
-        message: 'Aplicar a categoria "' + category + '" a ' + ids.length + ' evento' + (ids.length !== 1 ? 's' : '') + '? Essa ação não pode ser desfeita em lote.',
+        message: (category ? 'Aplicar a categoria "' + category + '" a ' : 'Tirar a categoria de ') + ids.length + ' evento' + (ids.length !== 1 ? 's' : '') + '? Essa ação não pode ser desfeita em lote.',
         confirmLabel: 'Aplicar',
         danger: true,
         typeToConfirm: String(ids.length),
@@ -5683,17 +5717,20 @@ const PAINEL_SCRIPT = `
       window.location.href = '/dashboard';
     }
     async function api(method, path, body) {
+      // Sem rede, o fetch lança em inglês ("Failed to fetch"), e era isso que
+      // aparecia no aviso. "Pode não ter chegado": num envio, a resposta também
+      // se perde no caminho, então não dá para prometer que nada foi salvo.
       const res = await fetch(path, {
         method,
         headers: body && method !== 'GET' ? { 'Content-Type': 'application/json' } : {},
         body: body && method !== 'GET' ? JSON.stringify(body) : undefined,
-      });
+      }).catch(() => { throw new Error('Sem conexão com o site. ' + (method === 'GET' ? 'Confira a internet e tente de novo.' : 'O que você digitou continua aqui; pode não ter chegado. Confira a internet e tente de novo.')); });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
         vaiParaOLogin();
         throw new Error(data.error || 'Sessão expirada.');
       }
-      if (!res.ok) throw new Error(data.error || 'Erro ' + res.status);
+      if (!res.ok) throw new Error(data.error || 'O site respondeu com erro ' + res.status + '. Espere um minuto e tente de novo.');
       return data;
     }
 
@@ -5725,7 +5762,10 @@ const PAINEL_SCRIPT = `
       el.textContent = msg;
       el.className = 'toast show' + (type ? ' ' + type : '');
       clearTimeout(el._t);
-      el._t = setTimeout(() => { el.classList.remove('show'); }, 3000);
+      // Tempo para ler: 3 s bastam para "Evento salvo.", não para um erro de duas
+      // frases que diz o que fazer.
+      const ms = Math.min(12000, Math.max(type === 'err' ? 6000 : 3000, String(msg).length * 70));
+      el._t = setTimeout(() => { el.classList.remove('show'); }, ms);
     }
 `;
 
