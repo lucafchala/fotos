@@ -371,7 +371,7 @@ describe('6. as capas da página do projeto (#137)', () => {
     expect(fotosDoHtml(await pagina()).length).toBeGreaterThan(0);
   });
 
-  it('o que a rota não serve ao público sai do lh3, como antes: "Em breve", capa oculta, capa de fora do Google', async () => {
+  it('o que a rota não serve ao público sai do lh3, como antes: "Em breve", capa de fora do Google; a oculta não sai', async () => {
     await salva({ comingSoon: true });
     let h = await pagina();
     expect(fotosDoHtml(h)).toEqual([]);
@@ -379,7 +379,7 @@ describe('6. as capas da página do projeto (#137)', () => {
 
     await salva({ fotosOcultas: [F1] });
     h = await pagina();
-    expect(h).toContain(`${LH3}${F1}=w1600`);
+    expect(h.includes(F1)).toBe(false);
     expect(fotosDoHtml(h).every(u => u.includes(DE_FORA))).toBe(true);
 
     await salva({ photos: ['https://exemplo.com/capa.jpg'] });

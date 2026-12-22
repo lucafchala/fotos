@@ -21,6 +21,17 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.13.1] — 22/12/2026
+
+- **Foto ocultada sai também das capas.** Ocultar tirava a foto da galeria, mas,
+  se ela fosse uma das "Fotos de capa" (ou a capa escolhida de um evento), ela
+  continuava à vista na home, na página do projeto, na espera do lançamento, no
+  destaque e na imagem do link compartilhado. Agora a próxima capa assume o
+  lugar; sem outra, o projeto fica sem capa. Mostrar a foto de novo a devolve.
+- O relatório para o cliente também não leva foto oculta.
+- **Painel:** a capa oculta continua na lista, com o aviso "oculta: não aparece
+  ao público".
+
 ## [6.13.0] — 22/12/2026
 
 - **As capas da página do projeto saem do próprio site (#137).** Antes vinham

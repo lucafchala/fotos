@@ -11,7 +11,7 @@ import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRI
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { albumHTML, ordemDaLinha } from './album.js';
 import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, escape, jsonParaScript, origemDoAlbum, formatDatePT, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, isRestrictedAccess } from '../utils.js';
-import { urlLh3, descreveRenovacao, capVazio } from '../drive.js';
+import { urlLh3, comCapasVisiveis, descreveRenovacao, capVazio } from '../drive.js';
 import { urlFoto } from '../foto-rota.js';
 import { TURNSTILE_SITE_KEY, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../config.js';
 
@@ -83,7 +83,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   const ogCapa = og ? og.capas.find(id => !ocultasSet.has(id)) : '';
   // A capa do cartão: a do projeto, se o dono cadastrou; senão a do primeiro
   // capítulo com foto.
-  const ogImage = ogImageFor(restrito || soAprovados ? '' : event.thumbnailUrl || (ogCapa ? urlLh3(ogCapa, 1200) : ''));
+  const ogImage = ogImageFor(restrito || soAprovados ? '' : comCapasVisiveis(event).thumbnailUrl || (ogCapa ? urlLh3(ogCapa, 1200) : ''));
   const avisoTrunc = dono && caps.truncada
     ? '<p class="ix-aviso">O Drive tem mais subpastas do que o índice mostra (até 100). As demais ficam de fora; reúna eventos antigos em outra pasta.</p>'
     : '';

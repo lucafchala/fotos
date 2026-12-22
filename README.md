@@ -253,7 +253,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   transferência internacional, direitos do titular, resposta a incidentes,
   política de segurança da informação e declaração de acessibilidade).
 - **Remoção por aprovação.** O pedido não apaga nada sozinho: a foto continua no
-  ar até o dono decidir. Ocultar tira a foto do site sem mexer no Drive.
+  ar até o dono decidir. Ocultar tira a foto do site, inclusive das capas, sem
+  mexer no Drive.
 - **Sem rastreamento de terceiros por padrão.** Fontes servidas pela própria
   origem, sem Google Fonts, e nenhum CDN de terceiro. O Web Analytics da
   Cloudflare é opcional, controlado por token. O player do Drive só carrega

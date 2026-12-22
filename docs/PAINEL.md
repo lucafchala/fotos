@@ -546,7 +546,8 @@ pré-visualização maior. "Escolher do Drive" (#217) abre as fotos do projeto
 numa grade (com capítulos, primeiro se escolhe um): tocar marca, na ordem em que
 vão entrar; tocar de novo desmarca; "Usar" acrescenta no fim da lista, e falta
 salvar. Não aparecem vídeos nem fotos ocultas, e o que já é capa não se escolhe
-de novo. Usa a pasta **salva**: num projeto novo, ou com o link do Drive
+de novo. Uma capa que foi ocultada depois continua na lista, com o aviso "oculta:
+não aparece ao público" (6.13.1): o site a pula, e a próxima vira a capa da galeria. Usa a pasta **salva**: num projeto novo, ou com o link do Drive
 trocado, salve antes. "Colar vários links" abre uma caixa de texto, um link
 por linha, e respeita o limite (o toast diz quantos entraram). Links do Drive
 (`/file/d/…`, `/open?id=…`, `/uc?…id=…`) viram `lh3.googleusercontent.com/d/<id>`

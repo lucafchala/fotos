@@ -1,4 +1,4 @@
-import { urlLh3 } from '../drive.js';
+import { urlLh3, comCapasVisiveis } from '../drive.js';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { escape, PERSON_LD, formatDateCurta, formatDatePT, sortEvents, eventYear, sizedDriveThumb, driveSrcset, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
 
@@ -38,11 +38,13 @@ const SOON_FEATURED_WIDTHS = [640];
  * (álbum que nunca teve capa cadastrada) usa a mesma foto que a abertura do
  * álbum usa (src/ui/album.js, `heroi`): a primeira "Foto de capa" do projeto e,
  * se não houver, a primeira capa de capítulo escolhida (`capasEventos`). Só o
- * próprio registro do evento: nada de leitura nova ao Drive na home.
- * @param {import('../utils.js').Evento} e
+ * próprio registro do evento: nada de leitura nova ao Drive na home. Nunca uma
+ * foto oculta (`comCapasVisiveis`).
+ * @param {import('../utils.js').Evento} registro
  * @returns {string}
  */
-export function capaDoCartao(e) {
+export function capaDoCartao(registro) {
+  const e = comCapasVisiveis(registro);
   if (e.thumbnailUrl) return e.thumbnailUrl;
   if (!String(e.galeriaAbertura || '').trim()) return '';
   const daLista = Array.isArray(e.photos) ? e.photos.find(u => typeof u === 'string' && u) : '';

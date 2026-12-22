@@ -817,6 +817,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .photo-row-inner input:focus{border-color:#3a3a3a}
     .photo-mini{width:36px;height:36px;border-radius:5px;object-fit:cover;flex-shrink:0;background:var(--bg3);display:none}
     .photo-badge{font-size:.65rem;font-weight:500;letter-spacing:.06em;color:#4a8a4a;background:#091409;border:1px solid #162016;padding:.2rem .5rem;border-radius:4px;display:inline-block;margin-top:.3rem;margin-left:1.5rem}
+    .photo-oculta{color:#d9a441;background:#1a1305;border-color:#3a2b0c}
     .btn-add-photo{display:inline-flex;align-items:center;gap:.4rem;background:none;border:1px dashed var(--border);color:var(--text3);padding:.55rem 1rem;border-radius:7px;font-size:.78rem;font-weight:500;transition:border-color .2s,color .2s;margin-top:.25rem}
     .btn-add-photo:hover{border-color:#3a3a3a;color:var(--text2)}
     /* buttons */
@@ -3218,6 +3219,7 @@ const PAINEL_SCRIPT = `
               </button>
             </div>
             \${i === 0 ? '<span class="photo-badge">capa da galeria</span>' : ''}
+            <span class="photo-badge photo-oculta" id="po-\${i}" \${capaOculta(url) ? '' : 'hidden'}>oculta: não aparece ao público</span>
             \${i === 0 ? \`<img class="photo-cover-preview" id="pcover" src="\${esc(url)}" \${url ? 'style="display:block"' : ''} alt="" data-onerror="hide" data-onload="show">\` : ''}
           </div>\`).join('');
       }
@@ -3228,6 +3230,13 @@ const PAINEL_SCRIPT = `
       // Adicionar, remover e colar fotos são cliques, não 'input': o resumo do
       // bloco recolhido ("2 capas") ficava velho até a próxima digitação.
       atualizaResumos();
+    }
+
+    // A capa que o dono ocultou na galeria: o site a pula (comCapasVisiveis, em
+    // src/drive.js), e sem este aviso ele não saberia por quê.
+    function capaOculta(url) {
+      const ev = events.find(x => x.id === editingId);
+      return !!ev && Array.isArray(ev.fotosOcultas) && ev.fotosOcultas.some(id => String(url || '').includes(id));
     }
 
     function addPhotoInput(url) {
@@ -3276,6 +3285,8 @@ const PAINEL_SCRIPT = `
       const converted = convertDriveUrl(el.value.trim());
       photoList[i] = converted;
       el.value = converted;
+      const aviso = document.getElementById('po-' + i);
+      if (aviso) aviso.hidden = !capaOculta(converted);
       if (i === 0) { updateCoverPreview(converted); return; }
       const mini = document.getElementById('pm-' + i);
       if (mini) { mini.src = converted; mini.style.display = converted ? 'block' : 'none'; }
