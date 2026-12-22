@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
 import { EVENTO } from './helpers/paginas.js';
+import { trechoEntre } from './helpers/trechos.js';
 
 const foto = (/** @type {string} */ id) => [id, 6000, 4000, `${id}.jpg`, 1000];
 const listagem = {
@@ -12,7 +13,7 @@ const listagem = {
 
 describe('texto do pedido de remoção', () => {
   const html = galeriaHTML(/** @type {any} */ ({ event: EVENTO, listagem, erro: null, nonce: 'n', dono: false, formToken: 't' }));
-  const form = (html.match(/<form id="g-rem-f"[\s\S]*?<\/form>/) || [''])[0];
+  const form = trechoEntre(html, '<form id="g-rem-f"', '</form') ?? '';
 
   it('antes de enviar, o formulário não diz que recebeu nada', () => {
     expect(form).toContain('id="g-rem-motivo"');

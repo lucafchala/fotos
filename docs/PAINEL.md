@@ -615,7 +615,7 @@ só copia o que conhece.
 
 1. `DEFAULT_EVENT` (`src/config.js`): o valor inicial — e o de projetos antigos
    que não têm o campo.
-2. `normalizeEventFields` (`src/index.js`): normalização e teto. Criar e editar
+2. `normalizeEventFields` (`src/rota-projetos.js`): normalização e teto. Criar e editar
    passam por ela.
 3. Se o valor vira URL, id ou enum **e pode vir de um backup**:
    `sanitizeRestoredEvent` e as listas `RESTORE_*`. O restore não passa por
@@ -845,7 +845,7 @@ totais); nenhum dia contado ainda ("A contagem por dia começa com a versão
 ainda." (nenhum projeto).
 
 **Do lado do servidor** (`src/counters.js`, `handleMetricsDiario` em
-`src/index.js`): cada incremento soma também no balde do dia,
+`src/rota-metricas.js`): cada incremento soma também no balde do dia,
 `d:<AAAA-MM-DD>:<chave do total>`, no **mesmo** Durable Object e na **mesma**
 gravação do total — nenhuma chamada a mais por visita. A série é podada depois
 de **400 dias** (`METRICAS_RETENCAO_DIAS`, uma vez por dia, no primeiro

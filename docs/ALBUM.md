@@ -130,7 +130,7 @@ Para a Mag, ou quem mais você quiser, ver o álbum pronto antes do lançamento,
 - **Limites:** 8 tentativas por hora por aparelho e 200 por dia no total. Senha errada só diz "Senha errada".
 - **Sem senha cadastrada, o easter egg não existe:** a página "em breve" fica sem script nenhum.
 - **A busca pelo rosto** também vale na prévia (v3.7.1), desde que "Busca pelo rosto" esteja marcada no projeto. Para o público, continua fechada até o lançamento.
-- **Código:** `aplicaSenhaPrevia`, `temPrevia` e `handlePrevia` (`POST /api/previa`) em `src/index.js`; `SCRIPT_PREVIA` em `src/ui/em-breve.js`. LGPD: ROPA, seção 15.
+- **Código:** `aplicaSenhaPrevia`, `temPrevia` e `handlePrevia` (`POST /api/previa`) em `src/rota-previa.js`; `SCRIPT_PREVIA` em `src/ui/em-breve.js`. LGPD: ROPA, seção 15.
 
 ### Endereço e marca do álbum (v3.7.1)
 
@@ -153,7 +153,7 @@ Um projeto com **Texto de abertura** (a apresentação do álbum) não usa mais 
 - **Para quê:** quem ajuda a cuidar do álbum (a Mag) entra sem ter a senha do painel.
 - **Como:** painel → projeto → bloco "Álbum Entre Nós" → **Senha da editora do álbum** (8+ caracteres, diferente da senha da prévia). Ela entra em `entrenos2026.com/entrar`; `/sair` encerra.
 - **O que ela pode:** ver o álbum como dona antes do lançamento, ocultar foto, escolher a capa de um evento e "Atualizar agora". Nada do painel (`checkAuth` continua só para o dono).
-- **Mecânica:** a mesma da prévia, com finalidade própria: hash com sal no evento (`editoraSenha`), cookie assinado `editora_<slug>` por 30 dias, sem sessão guardada; trocar a senha tira quem estava dentro. Tentativas limitadas por IP e por dia. Código: `aplicaSenhaEditora`, `temEditora`, `autorizaNoAlbum`, `handleEditoraEntrar` em `src/index.js`; testes em `tests/editora.test.js`.
+- **Mecânica:** a mesma da prévia, com finalidade própria: hash com sal no evento (`editoraSenha`), cookie assinado `editora_<slug>` por 30 dias, sem sessão guardada; trocar a senha tira quem estava dentro. Tentativas limitadas por IP e por dia. Código: `aplicaSenhaEditora`, `temEditora`, `autorizaNoAlbum`, `handleEditoraEntrar` em `src/rota-previa.js`; testes em `tests/editora.test.js`.
 
 ### Como lançar (v3.5)
 
@@ -492,7 +492,7 @@ a moderação automática está desligada em produção.
   busca pelo rosto segue esses links com um token que passa em qualquer
   portão, e as fotos da festa iriam para o índice do álbum oficial.
 - Código: `src/acesso.js`, `src/ui/acesso.js`, `respondeCadeado` e
-  `handleAcesso*` em `src/index.js`; testes em `tests/acesso.test.js` e
+  `handleAcesso*` em `src/rota-acesso.js`; testes em `tests/acesso.test.js` e
   `tests/acesso-rosto.test.js`.
 
 ## O que virou geral na 6.8.0

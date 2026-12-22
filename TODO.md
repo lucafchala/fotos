@@ -443,7 +443,7 @@ recusam `NaN` explicitamente; `formatDatePT` era o que faltava.
 bytes anônimos num POST viravam 500 e queimavam a janela de 15 min do alerta,
 escondendo a próxima falha de verdade.
 
-Todo handler passa por `readJsonBody()` (`src/index.js`), que devolve objeto ou
+Todo handler passa por `readJsonBody()` (`src/respostas.js`), que devolve objeto ou
 `null`. **Não volte a chamar `request.json()` direto num handler novo.**
 
 ### Fixture que você escreveu concorda com o parser que você escreveu

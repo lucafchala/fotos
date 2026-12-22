@@ -695,7 +695,27 @@ fotos/
 │   ├── deploy-duplicado.test.js ← a regra do push repetido, o script contra uma API falsa e o deploy.yml
 │   └── workers/            ← suíte no workerd de verdade (Durable Objects, KV e D1 reais)
 └── src/
-    ├── index.js            ← entrada do Worker: roteador, cron e os handlers que ainda não saíram (#255); reexporta os que saíram
+    ├── index.js            ← entrada do Worker: roteador e cron. Reexporta os handlers, que moram nos `rota-*.js` (#255)
+    ├── rota-paginas.js     ← home, página do projeto, espera do lançamento, /api/recentes e /api/destaque
+    ├── rota-galeria.js     ← a galeria própria: página, índice, download, vídeo, números, ajuda
+    ├── rota-galeria-dono.js ← capa, faixa, data e fotos ocultas, mudadas de dentro da galeria
+    ├── galeria-acesso.js   ← `podeVerGaleria` e o passe de 12 h do portão do Drive
+    ├── rota-foto.js        ← a rota /f/<id>/<largura> (cache e R2 em foto-rota.js)
+    ├── foto-copias.js      ← endereço assinado da foto, cópias da oculta no R2 e a faxina diária
+    ├── rota-drive.js       ← o portão do Drive: link com aceite, código por e-mail, cliques
+    ├── rota-entrada.js     ← controle por projeto (senha, código, lista) e `portaoDoProjeto`
+    ├── rota-previa.js      ← prévia com senha e editora (`temPrevia`, `temEditora`)
+    ├── rota-acesso.js      ← evento só para aprovados: cadeado, pedido, página de quem aprova
+    ├── rota-busca.js / busca-regras.js ← busca pelo rosto e por texto e as rotas do indexador; onde cada busca está ligada
+    ├── rota-envio.js       ← envio de fotos pelo site
+    ├── rota-aviso.js       ← aviso de fotos novas: inscrição e cron
+    ├── rota-dominio.js     ← o domínio próprio do álbum
+    ├── aceite.js           ← grava um aceite de texto no registro de consentimento
+    ├── rota-pedidos.js     ← suporte e pedidos de remoção (público e painel)
+    ├── rota-login.js       ← página, login, saída e senha do painel
+    ├── rota-projetos.js    ← projetos, agenda e categorias no painel
+    ├── rota-pastas.js      ← pastas do Drive, fotos para capa, sumidas e QR no painel
+    ├── rota-metricas.js    ← métricas, relatório do cliente e beacon de desempenho
     ├── respostas.js        ← html/JSON/redirecionamento/erros, corpo da requisição, sessão do painel, Turnstile e tokens assinados
     ├── estaticos.js        ← manifestos, ícones, fontes, imagem "em breve" e PhotoSwipe
     ├── sitemap.js          ← sitemaps, robots.txt, llms.txt, security.txt, GPC e o IndexNow do cron
@@ -766,7 +786,7 @@ fotos/
         └── gear.js         ← HTML de /equipamentos
 ```
 
-Tamanhos aproximados (dez/2026), os maiores: `index.js` ~376 KB, `content/fonts.js` ~367 KB, `ui/dashboard.js` ~351 KB, `content/min.js` ~214 KB, `ui/galeria.js` ~198 KB, `content/legal-docs.js` ~214 KB. Tudo cabe folgadamente no limite de 10 MB do Workers script.
+Tamanhos aproximados (dez/2026), os maiores: `content/fonts.js` ~367 KB, `ui/dashboard.js` ~351 KB, `content/min.js` ~214 KB, `ui/galeria.js` ~198 KB, `content/legal-docs.js` ~214 KB, `utils.js` ~185 KB. Tudo cabe folgadamente no limite de 10 MB do Workers script.
 
 ---
 
@@ -1956,7 +1976,7 @@ visitante — sem login e sem o portão do Drive. Nos álbuns de **família** e
 caminho `/galeria/<slug>`, que o portão do Drive emite depois da declaração de
 acesso. Álbuns **"Em breve"** continuam fechados, com o mesmo 404 de rota
 inexistente. O dono logado sempre vê. A decisão mora numa função só,
-`podeVerGaleria()` em `src/index.js`.
+`podeVerGaleria()` em `src/galeria-acesso.js`.
 
 A página pública de um álbum público leva primeiro à galeria (**"Ver e baixar
 as fotos"**); o Drive virou opção secundária. A faixa do dono (atalhos do

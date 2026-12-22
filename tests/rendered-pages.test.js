@@ -634,9 +634,9 @@ describe('JSON-LD da página de projeto', () => {
     const [, gallery] = ld(EVENTO);
     expect(gallery.author['@id']).toBe('https://lucafchala.com/#person');
     expect(gallery.author.url).toBe('https://lucafchala.com/');
-    const sobre = aboutHTML('', 'NONCE').match(/<script type="application\/ld\+json" nonce="NONCE">([\s\S]*?)<\/script>/);
+    const sobre = entreTags(aboutHTML('', 'NONCE'), '<script type="application/ld+json"', '</script');
     expect(sobre, '/sobre precisa de JSON-LD').not.toBeNull();
-    const perfil = JSON.parse(sobre[1]);
+    const perfil = JSON.parse(/** @type {string} */ (sobre));
     expect(perfil['@type']).toBe('ProfilePage');
     expect(perfil.mainEntity['@id']).toBe('https://lucafchala.com/#person');
   });

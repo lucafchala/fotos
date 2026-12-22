@@ -4,7 +4,7 @@
 //   paginaDeEntradaHTML — UMA tela, feita para o celular, com só os métodos que
 //     o dono ligou: senha, código por e-mail e pedido com aprovação. A pessoa
 //     entra por qualquer um. Sem foto nenhuma do projeto, sem o link do Drive:
-//     nada além do título. no-store e noindex (src/index.js, respondeControle).
+//     nada além do título. no-store e noindex (src/rota-entrada.js, respondeControle).
 //     O Turnstile e a isca (honeypot) são os das outras telas públicas; o
 //     Turnstile só carrega quando há senha ou e-mail na tela.
 //   paginaVencidaHTML — "Esta galeria ficou disponível até DD/MM. Fale com o

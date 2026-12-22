@@ -3,7 +3,7 @@
 //   paginaDoCadeadoHTML — o que vê quem ainda não tem acesso: o pedido com o
 //     nome e uma selfie, ou "aguardando". Sem foto nenhuma do evento, sem o
 //     link do Drive, sem cartão de link com capa: nada do evento sai daqui
-//     além do título. no-store e noindex (src/index.js, respondeCadeado).
+//     além do título. no-store e noindex (src/rota-acesso.js, respondeCadeado).
 //   paginaDosPedidosHTML — a página de quem aprova (o dono e a editora, em
 //     entrenos2026.com/acesso): os pedidos com a selfie, aprovar e recusar com
 //     um toque, a lista de formandos, quem já entrou e o "Fechar todos". Pensada

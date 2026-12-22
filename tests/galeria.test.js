@@ -13,7 +13,7 @@
 //     ordem natural, cache, limites do plano gratuito e o conserto certo
 //     para cada erro do Google.
 
-import { entreTagsOuErro } from './helpers/trechos.js';
+import { entreTagsOuErro, trechoEntre } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { contentDisposition } from '../src/index.js';
 import { pastaDoDrive, listaPasta, limpaCacheDrive, DriveError, achaFoto, casaRedes, chaveDeNome } from '../src/drive.js';
@@ -793,9 +793,8 @@ describe('galeriaHTML — nomes vindos do Drive são dado, não marcação', () 
     expect(abre).toBe(fecha);
     expect(html).not.toContain('<script>alert(1)');
     expect(html).not.toContain('<img src=x');
-    const ilha = html.match(/<script type="application\/json" id="g-dados" nonce="N">([\s\S]*?)<\/script>/);
-    expect(ilha).not.toBeNull();
-    const dados = JSON.parse(/** @type {RegExpMatchArray} */ (ilha)[1]);
+    const ilha = entreTagsOuErro(html, '<script type="application/json" id="g-dados"', '</script');
+    const dados = JSON.parse(ilha);
     expect(dados.secoes[0].fotos[0][3]).toBe(arquivo);
     expect(dados.secoes[0].nome).toBe(pasta);
   });
@@ -853,9 +852,9 @@ describe('galeriaHTML — cabeçalho de galeria', () => {
     const dono = html.match(/<div class="g-dono">([\s\S]*?)<\/div>\s*<header/);
     expect(dono).not.toBeNull();
     for (const t of ['← Painel', 'Página do projeto', 'Atualizar agora', 'Atualizada em 10/10, 09:00']) expect(dono?.[1]).toContain(t);
-    const cab = html.match(/<header class="g-top"[\s\S]*?<\/header>/);
-    expect(cab?.[0]).not.toContain('Atualizar agora');
-    expect(cab?.[0]).not.toContain('← Painel');
+    const cab = trechoEntre(html, '<header class="g-top"', '</header');
+    expect(cab).not.toContain('Atualizar agora');
+    expect(cab).not.toContain('← Painel');
   });
 
   it('a ação do convidado é "Baixar tudo"; não há mais "Selecionar" (v4.4.0: juntou-se às favoritas)', () => {
@@ -881,8 +880,8 @@ describe('galeriaHTML — cabeçalho de galeria', () => {
   it('a faixa de chips existe (a página decide se aparece); o link do Drive NÃO vai nos dados (v3.7.2)', () => {
     const html = bruto(fotos37.slice(0, 1));
     expect(html).toContain('id="g-chips"');
-    const ilha = html.match(/<script type="application\/json" id="g-dados" nonce="N">([\s\S]*?)<\/script>/);
-    expect(JSON.parse(/** @type {RegExpMatchArray} */ (ilha)[1]).drive).toBeUndefined();
+    const ilha = entreTagsOuErro(html, '<script type="application/json" id="g-dados"', '</script');
+    expect(JSON.parse(ilha).drive).toBeUndefined();
     expect(html).not.toContain(CHAVE);
   });
 });

@@ -11,7 +11,7 @@
 //  5. "Quem fotografou", os números e o recado, sem e-mail e escapados;
 //  6. o endereço canônico do álbum com domínio próprio;
 //  7. o painel grava os campos novos com tipo e teto.
-import { entreTagsOuErro, trechoEntre } from './helpers/trechos.js';
+import { entreTagsOuErro, trechoEntre, trechoEntreOuErro } from './helpers/trechos.js';
 import { describe, it, expect } from 'vitest';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { rotuloDoPeriodo, idDaCapa, ordemDaLinha } from '../src/ui/album.js';
@@ -150,7 +150,7 @@ describe('apresentação do álbum', () => {
 
   it('quem fotografou: soma dos capítulos, do maior para o menor; some se falta resumo', () => {
     const h = pagina();
-    const quem = /** @type {RegExpMatchArray} */ (h.match(/<div class="al-cred">.*?<\/section>/s))[0];
+    const quem = trechoEntreOuErro(h, '<div class="al-cred"', '</section');
     expect([...quem.matchAll(/<span>([^<]+)<\/span>/g)].map(x => x[1])).toEqual(['Mag', 'Luca F. Chala', 'Turma 2026']);
     // v3.7.6: só os nomes, sem a contagem de cada um.
     expect(quem).not.toMatch(/<b>|fotos no álbum/);

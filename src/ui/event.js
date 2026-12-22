@@ -981,7 +981,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     const EVENT_TITLE    = ${jsonParaScript(event.title || '')};
     // Nonce assinado para ESTE slug — impede que um token Turnstile válido
     // seja reaproveitado pra varrer os slugs do site sem carregar a página.
-    // Vazio quando SIGNING_SECRET não está configurado (ver src/index.js).
+    // Vazio quando SIGNING_SECRET não está configurado (ver signingSecret em src/respostas.js).
     const DRIVE_NONCE    = ${JSON.stringify(driveNonce || '')};
     // Álbum de família ou privado (#146): sem o Turnstile, o portão pede o
     // nome antes de liberar, e o servidor recusa sem ele. Com o Turnstile, ou

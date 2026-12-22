@@ -12,7 +12,7 @@
 // Drive: era um proxy aberto (qualquer imagem pública do Google, com o nosso
 // domínio na frente e uma cópia eterna no R2), e uma foto oculta ou removida
 // continuava saindo daqui. Agora o endereço leva `k=<slug>.<assinatura>`, e
-// quem chama (handleFoto, em index.js) confere, NESTA ordem e antes de
+// quem chama (handleFoto, em rota-foto.js) confere, NESTA ordem e antes de
 // qualquer leitura de cache, do R2 ou do Google:
 //   1. a assinatura: HMAC de (álbum, foto) com o segredo do site, emitida só
 //      pelas páginas que montam o endereço (`assinadorDeFotos`);

@@ -22,6 +22,7 @@ import { ROSTO_IMAGEM_MAX_B64, ROSTO_BUSCA_IP_BUCKET, ROSTO_LIMIAR, ROSTO_LIMIAR
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { ctxColetor } from './helpers/ctx.js';
+import { entreTagsOuErro } from './helpers/trechos.js';
 
 const CRED = { chave: 'AKIDEXAMPLE', segredo: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', regiao: 'sa-east-1' };
 const SELFIE = '/9j/' + 'A'.repeat(196);
@@ -342,7 +343,7 @@ describe('índice da galeria com a busca', () => {
     expect(h).toContain('<dialog class="rs" id="rs"');
     expect(h).toContain('id="rs-aceite"');
     expect(h).toContain('capture="user"');
-    const dados = JSON.parse(/** @type {RegExpMatchArray} */ (h.match(/<script type="application\/json" id="rs-dados" nonce="N">(.*?)<\/script>/))[1]);
+    const dados = JSON.parse(entreTagsOuErro(h, '<script type="application/json" id="rs-dados"', '</script'));
     expect(dados).toMatchObject({ slug: 'album', token: 'TOK', caps: { 'cap-a': 'Cap A', 'cap-b': 'Cap B' } });
   });
 

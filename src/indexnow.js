@@ -5,7 +5,7 @@
 // do IndexNow: para ele seguem valendo o sitemap e o robots.txt.
 //
 // Como funciona aqui: o cron calcula as URLs públicas (as mesmas do sitemap,
-// mais os eventos de cada galeria — ver urlsDoIndexNow em src/index.js),
+// mais os eventos de cada galeria — ver urlsDoIndexNow em src/sitemap.js),
 // compara com a última lista avisada (KV `indexnow:avisadas`) e manda só a
 // diferença. A URL que SAIU também vai: o buscador relê, vê o 404/noindex e
 // tira do índice mais cedo. O aviso é por PÁGINA: um álbum ou capítulo que

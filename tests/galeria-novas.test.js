@@ -10,7 +10,7 @@
 //     mentira): primeira visita não marca nada; a visita seguinte marca só o
 //     que chegou depois; recarregar dentro de 30 min mantém as marcas.
 
-import { entreTagsOuErro } from './helpers/trechos.js';
+import { entreTagsOuErro, varreBlocos } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta, criadaEmMin, registraResumo, lerResumo } from '../src/drive.js';
@@ -18,6 +18,9 @@ import { EPOCA_CRIADA_MS, NOVAS_JANELA_DIAS, NOVAS_RESUMO_MAX, NOVAS_SESSAO_MIN 
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { saveEvents } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
+
+// O script do índice é o que só tem o nonce (o da navegação leva `data-nav`).
+const scriptDoIndice = h => varreBlocos(h, 'script').find(b => b[1] === ' nonce="N0NCE"')[2];
 
 const SITE = 'https://fotos.lucafchala.com';
 const RAIZ = 'NOVAS_PASTA_0001';
@@ -164,7 +167,7 @@ describe('o índice (servidor)', () => {
   });
 
   it('o script do navegador não tem crase, ${ nem barra invertida (vive num template literal)', () => {
-    const js = html({}).match(/<script nonce="N0NCE">([\s\S]*?)<\/script>/)[1];
+    const js = scriptDoIndice(html({}));
     expect(js).not.toContain('`');
     expect(js).not.toContain('${');
     expect(js).not.toContain('\\');
@@ -189,7 +192,7 @@ function navegadorFalso(armazem) {
   };
 }
 function rodaIndice(h, armazem, cartoesSpec) {
-  const js = h.match(/<script nonce="N0NCE">([\s\S]*?)<\/script>/)[1];
+  const js = scriptDoIndice(h);
   const nav = navegadorFalso(armazem);
   const porCartao = [];
   for (const c of cartoesSpec) {
