@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import {
   dividirComandos, classificar, planoDaMigracao, nomeDeArquivoSeguro, primeiroJSON,
 } from '../scripts/d1-migrate.mjs';
+import { fonteDoServidor } from './helpers/fonte.js';
 
 // Este script decide se pode ESCREVER no banco de produção. O que ele precisa
 // acertar não é o caminho feliz — é recusar tudo que não souber verificar.
@@ -107,7 +108,7 @@ describe('planoDaMigracao', () => {
     // O esquema e o INSERT são duas cópias da mesma regra e podem divergir em
     // silêncio: a divergência só aparece quando um consentimento real é
     // gravado, e esse caminho é best-effort — ou seja, some.
-    const src = readFileSync('src/index.js', 'utf8');
+    const src = fonteDoServidor();
     const bloco = src.match(/const CONSENT_COLS = \[([\s\S]*?)\];/);
     expect(bloco).not.toBeNull();
     const colunasDoCodigo = [...bloco[1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);

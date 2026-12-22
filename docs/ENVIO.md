@@ -8,7 +8,7 @@ galeria, o indexador de rostos e os créditos leem a pasta como sempre leram.
 Estas rotas são só a IDA.
 
 Código: `src/envio.js` (o caminho até o Drive), as rotas `/api/envio/*` em
-`src/index.js`, a página em `src/ui/enviar.js`. Testes:
+`src/rota-envio.js`, a página em `src/ui/enviar.js`. Testes:
 `tests/envio.test.js` (o protocolo contra um Google simulado) e
 `npm run verifica:envio` (a página num Chromium de celular contra o Worker de
 verdade).

@@ -83,7 +83,15 @@ reprova arquivo novo que não entre nela.
 
 ```
 src/
-  index.js      ← roteador + todos os handlers. É o arquivo grande. Comece por ele.
+  index.js      ← roteador e cron. Comece por ele: cada rota aponta para o módulo dela (#255).
+                  Reexporta os handlers, então teste e script continuam importando dele. Rota nova
+                  vai num módulo, e módulo nenhum importa o index.js de volta (ciclo).
+  rota-*.js     ← os handlers, por assunto: paginas, galeria, galeria-dono, foto, drive, entrada,
+                  previa, acesso, busca, envio, aviso, dominio, pedidos, login, projetos, pastas,
+                  metricas. O que duas rotas usam mora fora delas (galeria-acesso, busca-regras,
+                  foto-copias, aceite, projeto-regras).
+  respostas.js  ← html/JSON/erros, corpo do pedido, sessão do painel, Turnstile, tokens assinados.
+  estaticos.js, sitemap.js, saude.js, backup.js, consentimento.js ← o que o nome diz.
   security.js   ← CSP, CSRF, tokens assinados, headers, senha. Política de segurança fica AQUI.
   utils.js      ← KV, sessão, e-mail, EXIF, CSV, escape, registro de degradação (healthz)
   config.js     ← constantes compartilhadas (chave pública do Turnstile, limites). Não moram no
@@ -471,7 +479,7 @@ Duas coisas da página de projeto que falham em silêncio (#141, out/2026):
 Desde out/2026 existe `/galeria/<slug>` (#234, #235): as fotos da pasta do
 Drive dentro do site, com visualizador (PhotoSwipe) e downloads "para redes" e
 "tamanho máximo" (os dois **sem alterar o arquivo**, ver abaixo). Desde 29/10/2026 (v2.1.0) **não é mais prévia só do dono**.
-Quem vê é decidido por `podeVerGaleria()`, UMA função em `src/index.js` — nada
+Quem vê é decidido por `podeVerGaleria()`, UMA função em `src/galeria-acesso.js` — nada
 de espalhar `if` de acesso pelas rotas: álbum **público** abre para qualquer
 visitante, sem login e sem o portão do Drive; **família e privado** só com o
 passe "galeria" (cookie assinado de 12 h, preso ao caminho `/galeria/<slug>`)
@@ -784,7 +792,7 @@ escolha do dono em out/2026. O que muda é só o caminho sem desafio — o
   pedidos, pelo mesmo motivo do §5.12: o público de um evento é um IP só, e
   todo mundo pedindo o mesmo álbum não pode esbarrar em nada. A conta é a
   mesma do alerta de varredura (#147), numa função só
-  (`concessoesSemTurnstile()`, `src/index.js`) — mexer numa é mexer nas duas.
+  (`concessoesSemTurnstile()`, `src/rota-drive.js`) — mexer numa é mexer nas duas.
   Com o D1 fora, libera (o portão existe para a foto chegar) e avisa no
   healthz;
 - passado o teto, o 403 traz `usarEmail` e a página abre o código por
@@ -969,7 +977,7 @@ O álbum com domínio próprio é surpresa até o dono lançar, e o repositório
   Worker a assinatura fica desligada (§5.4), o resto continua conferido.
 - **Ocultar apaga a cópia.** As miniaturas e o original ficam no R2
   (`w/<id>/…`, `o/<id>`); os quatro caminhos que escondem foto passam por
-  `apagaCopiasDasOcultadas()` (`src/index.js`), e foto apagada no Drive passa
+  `apagaCopiasDasOcultadas()` (`src/foto-copias.js`), e foto apagada no Drive passa
   por `src/sumiram.js`. O dono vendo uma foto oculta NÃO recria a cópia
   (`privado: 'nunca'`). O navegador guarda por 4 h (`FOTO_CACHE_S`). O cron
   diário repete a limpeza para toda foto oculta (`faxinaDasOcultasNoR2`): é a
@@ -1086,7 +1094,7 @@ Pedido do dono: "quero a galeria indexada em tudo". O "Fora dos buscadores"
   IA já treinado.
 - **IndexNow** (`src/indexnow.js`). O cron, a cada 15 min
   (`ehPassadaDoIndexNow`), calcula as URLs públicas (`urlsDoIndexNow` em
-  `src/index.js`: as do sitemap — `paginasDoSitemap`, a MESMA lista que o
+  `src/sitemap.js`: as do sitemap — `paginasDoSitemap`, a MESMA lista que o
   `/sitemap.xml` usa — mais a raiz do domínio próprio e cada capítulo), compara
   com `indexnow:avisadas` no KV e manda só a diferença, inclusive o que SAIU
   (o buscador relê, vê o 404/noindex e tira mais cedo). O aviso é por
@@ -1226,7 +1234,7 @@ acesso é barreira: quem não foi aprovado não vê foto nenhuma.
 
 ### 5.30. Controle de acesso por projeto e validade da galeria (#136, #441)
 
-Código em `src/controle.js`, `src/ui/entrada.js` e, em `src/index.js`, a seção "Controle de acesso por projeto". No painel: aba Acesso → "Controle de acesso" e "Validade da galeria".
+Código em `src/controle.js`, `src/ui/entrada.js` e `src/rota-entrada.js`. No painel: aba Acesso → "Controle de acesso" e "Validade da galeria".
 
 - **Uma porta só: `portaoDoProjeto()`** (`ok` | `vencida` | `entrada`). Página do projeto, galeria (e tudo que passa por `podeVerGaleria`), fotos `/f/`, `/api/drive-link`, `/api/drive-code`, as duas buscas e a faixa "Disponível até" passam por ela. Rota nova que mostra ou entrega foto passa por ela, nunca por um `if` próprio. Dono e editora sempre passam; o indexador da busca entra pelo token dele.
 - **Métodos** (qualquer combinação; entrar por um basta): senha (`controleSenha`, hash PBKDF2 igual ao da prévia), código por e-mail (`controleEmail` + lista no D1 `controle_email`, migração 0009) e aprovação (`controleAprovacao`: o fluxo do Entre Nós, mesmas tabelas `acesso_*`, `aprovacaoLigada()` em vez de `exigeAprovacao()` onde só o pedido importa). Nenhum ligado = o `accessType` legado, intacto. `accessType: 'aprovacao'` (Entre Nós) **ignora** o controle (`controleLigado` dá false).
@@ -1346,8 +1354,7 @@ revertido.
 - esperam o dono: conferir em produção o que a sessão não alcança (#178), o
   OAuth do Google para o envio pelo site (#320), regras de WAF (#132), arquivos
   de verdade para vídeo, HEIC, RAW e Live Photo (#267);
-- código: dividir o `src/index.js` (#255), o destino do beacon de desempenho
-  (#134), o alerta do CodeQL no indexador (#427), casos de borda dos capítulos
+- código: o destino do beacon de desempenho (#134), o alerta do CodeQL no indexador (#427), casos de borda dos capítulos
   (#266), o Service Worker do PWA (#142), as capas no R2 (#137);
 - depois do lançamento: o [roadmap (#204)](https://github.com/lucafchala/fotos/issues/204).
 
@@ -1385,7 +1392,7 @@ O que vence sozinho, e onde o prazo está escrito. Mudou o número no código, m
 | Nonce do Drive e token de formulário | 2 h | `DRIVE_NONCE_TTL_SECS`, `FORM_TOKEN_TTL_SECS` |
 | Listagem da galeria própria (cache) | 10 min | `GALERIA_LISTA_TTL_S` |
 | Foto em `/f/` no navegador e no cache da Cloudflare | 4 h | `FOTO_CACHE_S` (`src/foto-rota.js`) |
-| Pedido de remoção resolvido | 180 dias, poda às 03:00 UTC | `REMOVAL_RETENTION_DAYS` (`src/index.js`) |
+| Pedido de remoção resolvido | 180 dias, poda às 03:00 UTC | `REMOVAL_RETENTION_DAYS` (`src/rota-pedidos.js`) |
 | Registro de consentimento (D1) | 1825 dias (~5 anos), poda às 03:00 UTC | `CONSENT_RETENTION_DAYS` |
 | Aviso de "novas fotos" | 24 h por padrão | `photosAlert.expiresAfterHours` (`src/config.js`) |
 | Lembrete de backup | `backup:ultimo` no KV | painel, Ajustes |

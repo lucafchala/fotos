@@ -23,11 +23,12 @@ import { eventHTML } from '../src/ui/event.js';
 import { degradedHealth, resetDegraded } from '../src/utils.js';
 import { LEGAL_DOCS } from '../src/content/legal-docs.js';
 import { readFileSync } from 'node:fs';
+import { fonteDoServidor } from './helpers/fonte.js';
 
 // Lidos como texto para as guardas estruturais: há acoplamentos entre cliente e
 // servidor (nome de campo de formulário) que nenhum tipo garante e cujo modo de
 // falha é o silêncio.
-const indexSource = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+const servidor = fonteDoServidor();
 const eventSource = readFileSync(new URL('../src/ui/event.js', import.meta.url), 'utf8');
 
 const SECRET = 'segredo-de-teste-para-hmac';
@@ -1439,8 +1440,8 @@ describe('envio completo dos formulários públicos', () => {
     // Guarda estrutural contra a recaída: se um lado renomear o campo, o outro
     // continua funcionando e o formulário morre em silêncio. Barato de fixar.
     expect(eventSource).toContain('form_token: REMOVAL_FORM_TOKEN');
-    expect(indexSource).toContain('body.form_token');
-    expect(indexSource).not.toContain('body.formToken');
+    expect(servidor).toContain('body.form_token');
+    expect(servidor).not.toContain('body.formToken');
   });
 });
 
@@ -2208,7 +2209,7 @@ describe('auditoria: invariantes e entradas não confiáveis', () => {
     // cima do estado atual — uma indisponibilidade temporária de leitura vira
     // perda de dados permanente. Era a única escrita de eventos do painel que
     // lia do cache.
-    const restore = indexSource.slice(indexSource.indexOf('async function handleRestoreBackup'));
+    const restore = servidor.slice(servidor.indexOf('async function handleRestoreBackup'));
     const corpo = restore.slice(0, restore.indexOf('\n}\n'));
     expect(corpo).toContain('getEvents(env, true)');
     expect(corpo).not.toMatch(/getEvents\(env\)\s*;/);
@@ -2222,8 +2223,8 @@ describe('auditoria: invariantes e entradas não confiáveis', () => {
     // toda página. A URL de push do Kuma embute o token do monitor, que é a
     // credencial inteira: quem a tem mantém um monitor verde sobre um serviço
     // caído. Ela vem de `env.KUMA_PUSH_URL`.
-    expect(indexSource).not.toMatch(/api\/push\/[A-Za-z0-9]{6,}/);
-    expect(indexSource).toContain('env.KUMA_PUSH_URL');
+    expect(servidor).not.toMatch(/api\/push\/[A-Za-z0-9]{6,}/);
+    expect(servidor).toContain('env.KUMA_PUSH_URL');
   });
 
   it('normalizar o caminho não é quadrático no número de barras', async () => {
@@ -2233,8 +2234,8 @@ describe('auditoria: invariantes e entradas não confiáveis', () => {
     // contra o teto de 10 ms por requisição do plano gratuito. Como o caminho
     // vem da URL, derrubar uma invocação custaria uma requisição comprida.
     // CodeQL classifica como js/polynomial-redos (alta).
-    expect(indexSource).not.toMatch(/\.replace\(\s*\/\\\/\+\$\//);
-    expect(indexSource).toContain('stripTrailingSlashes');
+    expect(servidor).not.toMatch(/\.replace\(\s*\/\\\/\+\$\//);
+    expect(servidor).toContain('stripTrailingSlashes');
 
     // E a normalização continua valendo: barra final não muda a rota.
     const e = { FOTOS: { async get() { return null; }, async put() {}, async delete() {}, async list() { return { keys: [], list_complete: true }; } } };
@@ -2255,8 +2256,8 @@ describe('auditoria: invariantes e entradas não confiáveis', () => {
     // saída por visita — o plano gratuito dá 50 subrequisições por invocação, e
     // o resto do projeto conta cada uma. A trava de tempo é o que separa
     // "batimento regular" de "um push por página vista".
-    expect(indexSource).toContain('KUMA_MIN_INTERVAL_MS');
-    expect(indexSource).toMatch(/_kumaLastPush\s*<\s*KUMA_MIN_INTERVAL_MS/);
+    expect(servidor).toContain('KUMA_MIN_INTERVAL_MS');
+    expect(servidor).toMatch(/_kumaLastPush\s*<\s*KUMA_MIN_INTERVAL_MS/);
   });
 });
 
@@ -2676,13 +2677,13 @@ describe('pares cliente/servidor: as duas cópias têm de concordar', () => {
     const emailCliente = eventSource.match(/\/(\^\[\^\\\\s@\]\+@\[\^\\\\s@\]\+\\\\\.\[\^\\\\s@\]\{2,\}\$)\//);
     expect(emailCliente, 'regex de e-mail do cliente não encontrada').not.toBeNull();
     // O servidor tem UMA regex (EMAIL_RE, config.js), usada por suporte,
-    // remoção e código por e-mail — e nenhuma cópia solta no index.js.
-    expect(indexSource).not.toContain('[^\\s@]+@');
+    // remoção e código por e-mail — e nenhuma cópia solta nos outros módulos.
+    expect(fonteDoServidor(['config.js'])).not.toContain('[^\\s@]+@');
     // Desdobra o escape do template literal e compara os padrões.
     expect(emailCliente[1].replace(/\\\\/g, '\\')).toBe(EMAIL_RE.source);
 
     // Telefone: mesma faixa de dígitos dos dois lados.
     expect(eventSource).toContain('phoneDigits.length < 10 || phoneDigits.length > 13');
-    expect(indexSource).toContain('phoneDigits.length < 10 || phoneDigits.length > 13');
+    expect(servidor).toContain('phoneDigits.length < 10 || phoneDigits.length > 13');
   });
 });

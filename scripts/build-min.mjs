@@ -13,7 +13,7 @@
 // inline), então o comportamento é o mesmo; `target` baixo o bastante para
 // não reescrever sintaxe que os celulares aceitam.
 
-import { writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transform } from 'esbuild';
@@ -31,5 +31,10 @@ for (const a of [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS]) {
   console.log(`${a.path}: ${a.texto.length} -> ${code.length} bytes`);
 }
 
-writeFileSync(join(ROOT, 'src/content/min.js'),
+// Grava ao lado e troca de nome: a suíte também roda isto, e outra execução em
+// paralelo leria o arquivo pela metade.
+const DESTINO = join(ROOT, 'src/content/min.js');
+const PROVISORIO = `${DESTINO}.${process.pid}.tmp`;
+writeFileSync(PROVISORIO,
   `// ARQUIVO GERADO — não edite à mão. Gerar: npm run build:min\nexport const MIN = ${JSON.stringify(min, null, 2)};\n`);
+renameSync(PROVISORIO, DESTINO);

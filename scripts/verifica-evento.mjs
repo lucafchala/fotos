@@ -14,7 +14,7 @@
 // (tests/drive-gate.test.js e tests/workers/counters.workers.test.js).
 //
 // A página sai com os cabeçalhos REAIS do site (htmlSecurityHeaders, o mesmo
-// que `html()` aplica em src/index.js), a CSP estrita inclusive: antes saía sem
+// que `html()` aplica em src/respostas.js), a CSP estrita inclusive: antes saía sem
 // cabeçalho nenhum, e este roteiro — o que mais mexe em script, Turnstile e
 // beacon — nunca teria visto um script sem nonce. Qualquer mensagem de CSP no
 // console de qualquer cenário é uma FALHA (scripts/vigia-csp.mjs).
@@ -54,7 +54,7 @@ const EVENTO = {
   category: 'Casamento', date: '2026-01-15', eventCredits: '', longDescription: 'x',
   photosAlert: { active: false, addedAt: null, expiresAfterHours: 24 },
 };
-// O nonce da página E o do cabeçalho são o mesmo, como em src/index.js: um
+// O nonce da página E o do cabeçalho são o mesmo, como em src/respostas.js: um
 // nonce no HTML que não casa com o do cabeçalho seria um script bloqueado.
 const NONCE = 'n0nce';
 const HTML = eventHTML(/** @type {any} */ (EVENTO), 2026, '', NONCE, 'drive-nonce', '');

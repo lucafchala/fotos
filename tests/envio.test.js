@@ -1,4 +1,4 @@
-// Envio de fotos pelo site (src/envio.js, rotas /api/envio/* em src/index.js,
+// Envio de fotos pelo site (src/envio.js, rotas /api/envio/* em src/rota-envio.js,
 // docs/ENVIO.md). O arquivo sai do celular em partes, passa pelo Worker e vai
 // para a pasta de envio do evento no Google Drive, por uma sessão de envio
 // retomável aberta com a credencial OAuth do dono.

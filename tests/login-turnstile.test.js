@@ -16,6 +16,7 @@ import { degradedHealth, resetDegraded, hashPassword } from '../src/utils.js';
 import { loginHTML } from '../src/ui/dashboard.js';
 import { TURNSTILE_SITE_KEY } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
+import { varreBlocos } from './helpers/trechos.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const SENHA = 'Senha-Forte-De-Teste-2026!';
@@ -206,7 +207,7 @@ describe('token velho é trocado antes do envio (v5.2.8)', () => {
   /** @param {number} agora */
   function montaPagina(agora) {
     const html = loginHTML({}, 'NONCE');
-    const scripts = [...html.matchAll(/<script nonce="NONCE">([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const scripts = varreBlocos(html, 'script').filter(b => b[1] === ' nonce="NONCE"').map(b => b[2]);
     const codigo = scripts[scripts.length - 1];
     /** @type {Record<string, Function>} */
     const ouvintes = {};

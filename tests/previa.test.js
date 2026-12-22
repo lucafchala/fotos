@@ -7,9 +7,9 @@ import {
 import { saveEvents, getEvents, corpoResend, checkRateLimit, degradedHealth, resetDegraded, hojeEmSaoPaulo } from '../src/utils.js';
 import { TURNSTILE_SITE_KEY, VERSAO, FORM_LIMIT_PER_HOUR, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS } from '../src/config.js';
 import { signToken } from '../src/security.js';
-import { readFileSync } from 'node:fs';
 import { withDurableObjects } from './helpers/do.js';
 import { pedidosGravados } from './helpers/pedidos.js';
+import { fonteDoServidor } from './helpers/fonte.js';
 
 // Prévia de PR (Worker Previews, v2.0). A camada de src/previa.js só existe
 // quando AMBIENTE = "previa" — variável que só o bloco [previews] do
@@ -714,8 +714,8 @@ describe('prévia: ações da faixa', () => {
 
   it('a lista do "zerar" acompanha os limites por IP do código', () => {
     // Uma regra escrita duas vezes é corrigida uma vez só: um limite por IP
-    // novo em src/index.js tem de entrar em LIMITES_DO_APARELHO.
-    const fonte = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+    // novo no servidor tem de entrar em LIMITES_DO_APARELHO.
+    const fonte = fonteDoServidor();
     const porIp = new Set([...fonte.matchAll(/(?:checkRateLimit|takeToken)\(env, ip, '([a-z-]+)'/g)].map(m => m[1]));
     expect([...porIp].sort()).toEqual([...LIMITES_DO_APARELHO].sort());
   });

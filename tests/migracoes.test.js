@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { planoDaMigracao } from '../scripts/d1-migrate.mjs';
+import { fonteDoServidor } from './helpers/fonte.js';
 
 // O D1 é SQLite. Aqui TODAS as migrações de `migrations/` são aplicadas, em
 // ordem, num banco vazio — o que `wrangler d1 migrations apply` faz num banco
@@ -17,7 +18,7 @@ function aplicar(db, lista = arquivos) {
 }
 
 function colunasDoCodigo() {
-  const src = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+  const src = fonteDoServidor();
   const bloco = src.match(/const CONSENT_COLS = \[([\s\S]*?)\];/);
   return [...bloco[1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
 }

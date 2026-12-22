@@ -1,5 +1,5 @@
 // Contrato do beacon de performance ampliado: INP, CLS e erros de JavaScript
-// (handlePerfBeacon em src/index.js, script em perfBootScript, src/utils.js).
+// (handlePerfBeacon em src/rota-metricas.js, script em perfBootScript, src/utils.js).
 // O comportamento antigo (204 sempre, Origin, números implausíveis) continua
 // em tests/drive-gate.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';

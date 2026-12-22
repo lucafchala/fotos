@@ -1,0 +1,778 @@
+// Suporte e pedidos de remoção: o envio público, a lista do painel, a resolução
+// e a retenção. O armazenamento fica em pedidos.js.
+
+import { supportHTML } from './ui/support.js';
+import {
+  lerFormulario, checkRateLimit, noteKvFailure, noteDegraded, sendSupportEmail, sendErrorAlert, getEvents, validateSlug, generateId, isLikelyImage,
+  stripImageMetadata, errMessage, sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, saveEvents,
+} from './utils.js';
+import { verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
+import {
+  FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, FORM_LIMIT_PER_HOUR, EMAIL_RE, CORPO_FORMULARIO_MAX, GALERIA_MAX_OCULTAS,
+  GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
+} from './config.js';
+import { signingSecret, mintFormToken, verifyTurnstile, readJsonBody, html, jsonErr, jsonOk, checkAuth, notFound } from './respostas.js';
+import { shortHash } from './consentimento.js';
+import { gravaPedido, regravaPedido, migraLegado, podaResolvidos, listaPedidos, porCriacaoDesc, lePedido, DESFECHOS_DA_FOTO } from './pedidos.js';
+import { avisaAutor } from './avisoautor.js';
+import { idDriveValido, normalizaOcultas, normalizaPendentes, pastaDoDrive, listaPasta, achaFoto, DriveError, alvoDaGaleria, planoPago } from './drive.js';
+import { apagaCopiasDasOcultadas } from './foto-copias.js';
+import { opcoesDaLista } from './sumiram.js';
+import { CAP_SLUG_RE, podeVerGaleria } from './galeria-acesso.js';
+
+/**
+ * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./utils.js').Pedido} Pedido
+ */
+
+const REMOVAL_RETENTION_DAYS = 180; // resolved removal requests are purged after this
+
+// ---------------------------------------------------------------------------
+// Support page form submission (public)
+// ---------------------------------------------------------------------------
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} nonce
+ * @param {ExecutionContext} ctx
+ */
+export async function handleSupportRequest(request, env, nonce, ctx) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+
+  // Toda resposta de erro precisa de um token novo (senão a correção esbarra
+  // num token já gasto), pré-envelhecido para não bater no piso de idade
+  // quando o visitante corrige e reenvia rápido — ver mintFormToken().
+  /**
+   * @param {boolean} ok
+   * @param {string} [error]
+   * @param {{ name?: string, email?: string, message?: string }} [values]
+   * @param {number} [status]
+   */
+  const page = async (ok, error = '', values = {}, status = 200) =>
+    html(
+      supportHTML(ok, error, values, nonce, await mintFormToken(env, 'suporte', { preAged: !ok })),
+      status,
+      nonce
+    );
+
+  const allowed = await checkRateLimit(env, ip, 'support', FORM_LIMIT_PER_HOUR, 3600);
+  if (!allowed) {
+    return page(false, 'Muitas mensagens enviadas. Tente mais tarde.', {}, 429);
+  }
+
+  let name, email, message, tsToken, consent, honeypot, formToken;
+  const ct = request.headers.get('Content-Type') || '';
+  if (ct.includes('application/x-www-form-urlencoded') || ct.includes('multipart/form-data')) {
+    const fd = await lerFormulario(request, CORPO_FORMULARIO_MAX).catch(() => null);
+    if (!fd) return page(false, 'Erro ao processar formulário.', {}, 400);
+    name = String(fd.get('name') || '').trim().slice(0, 120);
+    email = String(fd.get('email') || '').trim().slice(0, 200);
+    message = String(fd.get('message') || '').trim().slice(0, 2000);
+    tsToken = String(fd.get('cf-turnstile-response') || '');
+    consent = String(fd.get('consent') || '');
+    honeypot = String(fd.get(HONEYPOT_FIELD) || '');
+    formToken = String(fd.get('form_token') || '');
+  } else {
+    const body = await readJsonBody(request);
+    if (!body) return jsonErr('JSON inválido.', 400);
+    name = String(body.name || '').trim().slice(0, 120);
+    email = String(body.email || '').trim().slice(0, 200);
+    message = String(body.message || '').trim().slice(0, 2000);
+    tsToken = String(body['cf-turnstile-response'] || '');
+    consent = String(body.consent || '');
+    honeypot = String(body[HONEYPOT_FIELD] || '');
+    formToken = String(body.form_token || '');
+  }
+
+  // Echo the submitted values back on every validation failure so a stumble
+  // (e.g. a Turnstile hiccup) never makes the visitor retype their message.
+  const values = { name, email, message };
+
+  // Bot que preencheu a isca: mostra a tela de sucesso e não envia nada. Dizer
+  // "deu errado" só ajudaria a calibrar o bot.
+  if (honeypotTripped(honeypot)) return page(true);
+
+  const formSecret = signingSecret(env);
+  if (formSecret) {
+    const t = await verifyToken(formSecret, formToken, {
+      purpose: 'form',
+      scope: 'suporte',
+      ttlSecs: FORM_TOKEN_TTL_SECS,
+      minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
+    });
+    if (!t.ok) {
+      // 'too-fast' é quase sempre automação, mas um humano com autofill muito
+      // rápido cairia aqui também — daí a mensagem pedir só para reenviar.
+      const msg = t.reason === 'too-fast'
+        ? 'Envio rápido demais. Tente novamente.'
+        : 'O formulário expirou. Recarregue a página e envie novamente.';
+      return page(false, msg, values, 403);
+    }
+  }
+
+  const tsOk = await verifyTurnstile(tsToken, env);
+  if (!tsOk) return page(false, 'Verificação de segurança falhou. Recarregue a página e tente novamente.', values, 403);
+
+  if (consent !== '1') {
+    return page(false, 'É necessário concordar com a política de privacidade.', values, 400);
+  }
+
+  if (!message) {
+    return page(false, 'A mensagem não pode estar vazia.', values, 400);
+  }
+
+  if (email && !EMAIL_RE.test(email)) {
+    return page(false, 'E-mail inválido.', values, 400);
+  }
+
+  // Supressão de repetição: o Turnstile barra robô, não a pessoa que aperta
+  // enviar 5x com a mesma mensagem. Chave é hash da mensagem por IP; resposta
+  // é a tela de sucesso, pois o pedido já chegou da primeira vez.
+  const dupKey = `support-dup:${ip}:${await shortHash(message)}`;
+  // A supressão é conforto, não controle: com o KV fora, deixar passar custa
+  // no máximo um e-mail repetido; propagar a falha custava a MENSAGEM — o
+  // e-mail abaixo não depende do KV, e era um 500 que a jogava fora.
+  let repetida = false;
+  try {
+    repetida = !!(await env.FOTOS.get(dupKey));
+  } catch (e) {
+    noteKvFailure('leitura', e, 'supressão de repetição do formulário de suporte');
+  }
+  if (repetida) return page(true);
+
+  // Marca de dedupe só é gravada DEPOIS do envio dar certo — senão uma falha
+  // do Resend faria o dedupe engolir o reenvio de uma mensagem nunca entregue.
+  let sent = false;
+  // O que foi LANÇADO, não uma mensagem: `catch` entrega `unknown`, e
+  // noteDegraded/sendErrorAlert abaixo querem o erro inteiro.
+  /** @type {unknown} */
+  let falha = null;
+  try {
+    sent = await sendSupportEmail(env, { name, email, message });
+  } catch (e) {
+    falha = e;
+  }
+  if (sent) {
+    await env.FOTOS.put(dupKey, '1', { expirationTtl: 3600 })
+      .catch(e => noteKvFailure('escrita', e, 'supressão de repetição do formulário de suporte'));
+  }
+
+  if (!sent) {
+    // Diferente do pedido de remoção, a mensagem de suporte não fica gravada
+    // em lugar nenhum — um envio que falha é uma mensagem perdida de vez, daí
+    // não mentir com a tela de sucesso.
+    noteDegraded(
+      'mensagem de suporte não enviada',
+      'o Resend recusou o envio; o formulário de /suporte não está entregando mensagem nenhuma',
+      falha,
+    );
+    ctx?.waitUntil(sendErrorAlert(env, falha || new Error('sendSupportEmail returned false'),
+      { path: 'POST /suporte (send)' }).catch(() => {}));
+    return page(
+      false,
+      'Não conseguimos enviar sua mensagem agora. Tente novamente em alguns minutos ou escreva direto para suporte@lucafchala.com.',
+      values,
+      503,
+    );
+  }
+
+  return page(true);
+}
+
+// ---------------------------------------------------------------------------
+// API: Removal request (public)
+// ---------------------------------------------------------------------------
+/**
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleRemovalRequest(request, env) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const allowed = await checkRateLimit(env, ip, 'removal', FORM_LIMIT_PER_HOUR, 3600);
+  if (!allowed) return jsonErr('Recebemos muitas solicitações deste endereço agora. Tente de novo mais tarde ou escreva para privacidade@lucafchala.com.', 429);
+
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+
+  // Honeypot antes de qualquer trabalho caro: se o campo isca veio preenchido,
+  // é bot, e a resposta é um 200 comum de propósito — um 4xx aqui só ensinaria
+  // ao autor do bot que existe um campo a evitar.
+  if (honeypotTripped(body[HONEYPOT_FIELD])) return jsonOk({ ok: true });
+
+  // Token de formulário: prova que este POST veio de um /<slug> que nós
+  // renderizamos, e não de um script batendo direto no endpoint. O piso de
+  // idade (3 s) derruba automação que preenche e envia instantaneamente.
+  const formSecret = signingSecret(env);
+  if (formSecret) {
+    // `form_token` (com underline) é o nome que o cliente envia (src/ui/event.js).
+    const t = await verifyToken(formSecret, String(body.form_token || ''), {
+      purpose: 'form',
+      scope: 'remocao',
+      ttlSecs: FORM_TOKEN_TTL_SECS,
+      minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
+    });
+    if (!t.ok) {
+      return t.reason === 'expired'
+        ? jsonErr('O formulário expirou. Recarregue a página e envie novamente.', 410)
+        : jsonErr('Não foi possível validar o envio. Recarregue a página e tente novamente.', 403);
+    }
+  }
+
+  const tsOk = await verifyTurnstile(body.turnstileToken, env);
+  if (!tsOk) return jsonErr('Verificação de segurança falhou. Recarregue e tente novamente.', 403);
+
+  if (body.consent !== true) return jsonErr('É necessário concordar com a política de privacidade.', 400);
+
+  const { eventSlug, method, value, email, phone, message, fileName, fileBase64 } = body;
+  if (!eventSlug || !method) return jsonErr('Dados incompletos.', 400);
+  // `validateSlug`, não `.slice()`: sem teto, um eventSlug de megabytes ia cru
+  // para o registro gravado em `removal_requests` e podia inflar o valor de
+  // KV (teto 25MB) até a escrita falhar e derrubar a lista inteira.
+  if (!validateSlug(eventSlug)) return jsonErr('Projeto inválido.', 400);
+  if (!['number', 'url', 'upload'].includes(method)) return jsonErr('Método inválido.', 400);
+  if (method !== 'upload' && (!value || !String(value).trim())) return jsonErr('Identificação obrigatória.', 400);
+  if (method === 'upload' && !fileBase64) return jsonErr('Arquivo obrigatório.', 400);
+  if (method === 'upload' && fileBase64) {
+    // base64 overhead ≈ 4/3; 2 MB raw → ≈ 2.73 MB base64 string
+    if (typeof fileBase64 !== 'string' || fileBase64.length > 2_900_000) {
+      return jsonErr('Arquivo muito grande (máx. 2 MB).', 413);
+    }
+    // Confirm it's actually an image (magic bytes), not an arbitrary blob.
+    if (!isLikelyImage(fileBase64)) {
+      return jsonErr('Envie uma imagem válida (JPEG, PNG, WebP, HEIC, AVIF ou GIF).', 415);
+    }
+  }
+
+  // Metadados fora antes de virar anexo de e-mail (GPS de onde a foto foi
+  // tirada, que não precisamos para atender ao pedido). O portão é a própria
+  // capacidade de limpar, não uma segunda lista de formatos aceitos: se
+  // `stripped` voltar falso por qualquer motivo — formato desconhecido, arquivo
+  // fora do padrão, ou uma assinatura de metadado que sobreviveu à limpeza — a
+  // foto simplesmente não vai, em vez de manter duas listas sincronizadas.
+  /** @type {Record<string, any>|null} */
+  let photoMeta = null;
+  let cleanFileBase64 = fileBase64;
+  if (method === 'upload' && fileBase64) {
+    const stripped = stripImageMetadata(fileBase64);
+    if (!stripped.stripped) {
+      // Duas causas, conselhos opostos: formato que não sabemos limpar
+      // (converter resolve) vs. formato suportado mas arquivo fora do padrão
+      // (o parser aborta ao primeiro byte errado em vez de arriscar corromper).
+      const sabemosLimpar = ['jpeg', 'png', 'webp', 'heic', 'avif', 'gif'].includes(stripped.format);
+      return jsonErr(
+        sabemosLimpar
+          ? `Este arquivo ${stripped.format.toUpperCase()} tem uma estrutura fora do padrão e não ` +
+            'consegui apagar os metadados dele com segurança — e não envio foto sem apagá-los, ' +
+            'porque costumam incluir a localização por GPS. Abra a foto, salve/exporte de novo ' +
+            '(ou tire um print dela) e envie o novo arquivo. Ou identifique a foto pelo ' +
+            'número/link, sem anexo.'
+          : 'Não consigo apagar os metadados deste arquivo, e não envio foto sem apagá-los — eles ' +
+            'costumam incluir a localização por GPS de onde ela foi tirada. Converta para JPEG, ' +
+            'PNG ou WebP e envie de novo. Ou identifique a foto pelo número/link, sem anexo.',
+        415
+      );
+    }
+    cleanFileBase64 = stripped.base64;
+    photoMeta = { stripped: stripped.stripped, format: stripped.format };
+  }
+
+  const emailTrimmed = String(email || '').trim().toLowerCase();
+  if (!emailTrimmed || !EMAIL_RE.test(emailTrimmed)) {
+    return jsonErr('E-mail inválido.', 400);
+  }
+  const phoneTrimmed = String(phone || '').trim();
+  const phoneDigits = phoneTrimmed.replace(/\D/g, '');
+  if (!phoneTrimmed || phoneDigits.length < 10 || phoneDigits.length > 13) {
+    return jsonErr('Número de telefone inválido (inclua o DDD).', 400);
+  }
+
+  // O título do projeto é enfeite no registro: quem identifica o evento é o
+  // `eventSlug`, já validado acima, e `eventTitle` cai nele quando não há
+  // título. `getEvents` propaga a falha de leitura quando o KV cai sem cópia
+  // no isolate nem na Cache API — e propagar AQUI derrubaria o pedido inteiro
+  // por causa de um campo cosmético.
+  let event = null;
+  try {
+    event = (await getEvents(env)).find(e => e.slug === eventSlug) || null;
+  } catch {
+    noteDegraded(
+      'pedido de remoção sem título do projeto',
+      'a lista de projetos não pôde ser lida; o registro ficou com o slug'
+    );
+  }
+
+  const req = {
+    id:         generateId(),
+    eventSlug,
+    eventTitle: event?.title || eventSlug,
+    method,
+    value:      method !== 'upload' ? String(value || '').slice(0, 500) : null,
+    email:      emailTrimmed.slice(0, 200),
+    phone:      phoneTrimmed.slice(0, 50),
+    message:    String(message || '').slice(0, 1000),
+    fileName:   method === 'upload' ? String(fileName || 'foto').slice(0, 200) : null,
+    fileBase64: method === 'upload' ? cleanFileBase64 : null,
+    resolved:   false,
+    createdAt:  new Date().toISOString(),
+  };
+
+  // Hold a reference to the new record: the MAX_REQUESTS trim below reorders the
+  // array, so we can't rely on it staying last. The trim always keeps it (it's
+  // unresolved), and writing email statuses onto this reference persists because
+  // the same object is still inside `requests` when re-serialized.
+  // O binário nunca é gravado em KV — só viaja no e-mail. `photoMeta` guarda o
+  // resultado da limpeza para que, ao revisar o pedido, dê para saber se a foto
+  // chegou sem metadado ou se o formato não permitiu tratar.
+  // `emailStatus`/`confirmEmailStatus` são preenchidos DEPOIS, pelos dois
+  // envios abaixo, e ficam gravados no registro para o painel mostrar por que
+  // um pedido não gerou aviso. Declarados aqui porque a forma inferida do
+  // literal não os inclui — e sem isso a checagem de tipos não enxerga campos
+  // que o painel lê.
+  /** @type {Record<string, any> & { emailStatus?: string, confirmEmailStatus?: string|null }} */
+  const newReq = { ...req, fileBase64: null, photoMeta };
+
+  const resultado = await registraPedidoPublico(env, req, newReq);
+  if (resultado === 'gravado') return jsonOk({ ok: true });
+  // KV fora: o e-mail é o único registro que existe deste pedido. Se ele saiu,
+  // o pedido chegou a quem tem de agir e o titular recebeu confirmação — o
+  // resultado que interessa aconteceu, e um erro aqui só levaria a pessoa a
+  // reenviar tudo de novo. `stored: false` não muda nada no cliente; existe
+  // para o diagnóstico saber que este pedido não passou pelo painel.
+  if (resultado === 'so-email') return jsonOk({ ok: true, stored: false });
+  return jsonErr(MSG_PEDIDO_NAO_REGISTRADO, 503);
+}
+
+// Nem KV nem e-mail: aqui o pedido realmente não existe em lugar nenhum, e
+// fingir sucesso seria o pior desfecho possível — a pessoa iria embora
+// achando que exerceu um direito que ninguém registrou. 503, e o caminho que
+// não depende de nada nosso.
+const MSG_PEDIDO_NAO_REGISTRADO =
+  'Não consegui registrar seu pedido agora — é uma falha temporária do sistema, não do que você preencheu. ' +
+  'Tente de novo em alguns minutos ou escreva direto para privacidade@lucafchala.com; ' +
+  'o prazo de resposta conta a partir do seu e-mail.';
+
+/**
+ * O miolo comum dos dois caminhos públicos de pedido de remoção (o formulário
+ * do projeto e o "Pedir remoção" da galeria): grava o registro, avisa o dono e
+ * confirma ao titular por e-mail, e carimba o status dos envios no registro.
+ * Nunca lança: cada falha vira degradação registrada e o resultado diz o que
+ * sobrou de registro do pedido.
+ *  - 'gravado':  está no painel (e o e-mail seguiu o caminho dele);
+ *  - 'so-email': o KV recusou, mas o aviso ao dono saiu — o e-mail é o registro;
+ *  - 'perdido':  nem KV nem e-mail — o chamador responde 503.
+ * @param {Env} env
+ * @param {Pedido} req o pedido com o binário (só o e-mail o leva)
+ * @param {Record<string, any> & { emailStatus?: string, confirmEmailStatus?: string|null }} newReq o que vai para o KV
+ * @returns {Promise<'gravado' | 'so-email' | 'perdido'>}
+ */
+async function registraPedidoPublico(env, req, newReq, { semPainel = false } = {}) {
+  // Store request (without binary file).
+  //
+  // A PARTIR DAQUI O PEDIDO É VÁLIDO E O TITULAR JÁ FEZ A PARTE DELE. Ele é
+  // registrado por duas vias independentes: o KV, que alimenta o painel, e o
+  // e-mail, que é o que faz alguém agir dentro do prazo. Só a primeira depende
+  // do KV — e uma queda de KV mandava para o `catch` do roteador, que devolve a
+  // página 500 genérica: o pedido sumia, sem aviso a ninguém, e quem exercia um
+  // direito da LGPD via "algo deu errado" e nada mais. Perder pedido de titular
+  // por indisponibilidade de banco é negar o direito por motivo nosso.
+  //
+  // `gravado === false` daqui para baixo quer dizer "não está gravado": o
+  // e-mail passa a ser o único registro, e a resposta ao titular diz a verdade
+  // sobre isso em vez de fingir 500 ou fingir sucesso.
+  //
+  // Uma chave só deste pedido (#198, src/pedidos.js): gravar não lê nem
+  // regrava a lista, então dois pedidos ao mesmo tempo não se apagam. A poda
+  // dos resolvidos antigos fica com o cron — antes ela vinha de carona aqui
+  // porque a lista inteira era regravada de qualquer jeito.
+  let gravado = false;
+  let gravadoEm = 0;
+  try {
+    // `semPainel` (item 1g): passado o teto "normal" do IP (Wi-Fi de evento com
+    // centenas de pessoas atrás de um endereço), o pedido segue SÓ por e-mail —
+    // sem escrita de KV, que é a cota escassa da conta.
+    if (!semPainel) {
+      await gravaPedido(env, newReq);
+      gravado = true;
+      gravadoEm = Date.now();
+    }
+  } catch (err) {
+    noteDegraded(
+      'pedido de remoção não gravado no painel',
+      'o KV recusou a leitura ou a escrita. O pedido segue só por e-mail e NÃO aparece no painel',
+      err
+    );
+  }
+
+  // Send notification to admin.
+  //
+  // O AVISO é o que faz alguém agir dentro do prazo, e um pedido de remoção é
+  // exercício de direito do titular, com relógio correndo. Falhar aqui deixava
+  // o pedido parado no painel esperando que o dono resolvesse abrir a tela por
+  // conta própria. Vai para o registro de degradações, que o healthz publica e
+  // o painel de status transforma em alerta.
+  //
+  // Os dois envios não dependem um do outro — vão em paralelo, e o aviso ao
+  // dono não espera a confirmação ao titular para sair.
+  const [adminMail, confirmMail] = await Promise.allSettled([
+    sendRemovalEmail(env, req),
+    sendConfirmationEmail(env, req),
+  ]);
+
+  if (adminMail.status === 'fulfilled') {
+    const sent = adminMail.value;
+    newReq.emailStatus = sent ? 'sent' : 'skipped: RESEND_API_KEY não configurada';
+    if (!sent) {
+      noteDegraded(
+        'pedido de remoção sem aviso por e-mail',
+        gravado
+          ? 'RESEND_API_KEY não configurada. O pedido está salvo no painel, mas ninguém foi avisado'
+          : 'RESEND_API_KEY não configurada E o KV recusou a gravação. O pedido NÃO tem registro nenhum'
+      );
+    }
+  } else {
+    // Detalhe do erro fica só no registro (que o painel lê), não no log
+    // compartilhado — a mensagem da Resend pode carregar dado pessoal do
+    // titular (nome, e-mail, telefone).
+    newReq.emailStatus = 'error: ' + errMessage(adminMail.reason).slice(0, 200);
+    noteDegraded(
+      'pedido de remoção sem aviso por e-mail',
+      gravado
+        ? 'o envio falhou. O pedido está salvo no painel, com o motivo no campo emailStatus'
+        : 'o envio falhou E o KV recusou a gravação. O pedido NÃO tem registro nenhum'
+    );
+  }
+
+  newReq.confirmEmailStatus = confirmMail.status === 'fulfilled'
+    ? (confirmMail.value ? 'sent' : null)
+    : 'error: ' + errMessage(confirmMail.reason).slice(0, 200);
+
+  // Segunda gravação: só para carimbar o status dos dois envios no registro.
+  // Se ela falhar, o pedido em si continua gravado pela primeira — o que se
+  // perde é a explicação de por que um pedido não gerou aviso, e isso não vale
+  // um erro na cara de quem pediu a remoção.
+  //
+  // É a MESMA chave da primeira, e o KV recusa (429) a segunda escrita dentro
+  // de um segundo — os e-mails costumam voltar antes disso. `regravaPedido`
+  // espera o resto da janela: a resposta demora até ~1 s a mais, e em troca o
+  // "enviado" que a pessoa vê vale também para o registro do painel.
+  if (gravado) {
+    try {
+      await regravaPedido(env, newReq, gravadoEm);
+    } catch (err) {
+      noteDegraded(
+        'status de e-mail do pedido de remoção não gravado',
+        'o pedido está salvo, mas sem o campo que diz se o aviso saiu',
+        err
+      );
+    }
+  }
+
+  if (gravado) return 'gravado';
+  return newReq.emailStatus === 'sent' ? 'so-email' : 'perdido';
+}
+
+// Cron diário: primeiro termina a migração do array antigo para uma chave por
+// pedido (#198 — ver src/pedidos.js), depois apaga os RESOLVIDOS há mais que o
+// prazo de retenção. Pendente nunca sai. Devolve true se algo foi apagado ou
+// migrado. Falha do KV sobe: o cron registra e alerta (scheduled()).
+//
+// A poda roda mesmo que a migração falhe: são chaves diferentes, e um dia de
+// migração recusada (cota de escrita, KV fora) não pode virar um dia sem o
+// prazo de retenção cumprido. O erro da migração sobe depois da poda.
+/**
+ * @param {Env} env
+ */
+export async function pruneResolvedRemovalRequests(env) {
+  let migrados = 0;
+  /** @type {unknown} */
+  let erroDaMigracao = null;
+  try {
+    ({ migrados } = await migraLegado(env));
+  } catch (e) {
+    erroDaMigracao = e;
+  }
+  const apagados = await podaResolvidos(env, Date.now() - REMOVAL_RETENTION_DAYS * 86400_000);
+  if (erroDaMigracao) throw erroDaMigracao;
+  return migrados > 0 || apagados > 0;
+}
+
+/**
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleGetRemovalRequests(request, env) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  const requests = await listaPedidos(env);
+  return jsonOk(requests.sort(porCriacaoDesc));
+}
+
+/**
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} id
+ * @param {ExecutionContext} [ctx]
+ */
+export async function handleResolveRequest(request, env, id, ctx) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  // Só o registro deste pedido (#198): resolver não regrava a lista e não
+  // apaga um pedido que chegou enquanto o e-mail saía.
+  const req = await lePedido(env, id);
+  if (!req) return jsonErr('Solicitação não encontrada.', 404);
+
+  // Já resolvida: devolve o que está gravado, sem reenviar o e-mail. Resolver
+  // de novo (retry depois de erro de rede, duas abas do painel) mandava outro
+  // "Solicitação atendida" para a pessoa a cada vez.
+  if (req.resolved) return jsonOk(req);
+
+  // Pedido da galeria: o corpo traz o que fazer com a foto.
+  //  - 'removida': a foto sai da galeria (fica oculta); avisa quem pediu e o autor.
+  //  - 'mantida_na_galeria': a foto fica (ou volta) à galeria; avisa quem pediu e o autor.
+  //  - 'mantida' / 'devolvida': os nomes do fluxo antigo (o pedido escondia a
+  //    foto na hora); seguem aceitos para pedidos abertos antes de 3.1.0.
+  // Sem corpo, resolve como sempre (o painel antigo, os testes).
+  const corpo = await readJsonBody(request);
+  const desfecho = req.origem === 'galeria' && corpo && DESFECHOS_DA_FOTO.includes(corpo.desfecho)
+    ? /** @type {Desfecho} */ (corpo.desfecho)
+    : null;
+  if (desfecho) {
+    try {
+      const aplicado = await aplicaDesfechoDaFoto(env, req, desfecho);
+      if (!aplicado) {
+        return jsonErr(`A foto não pôde ser ocultada: o projeto já tem ${GALERIA_MAX_OCULTAS} fotos ocultas (o teto). Devolva alguma à galeria e tente de novo.`, 409);
+      }
+    } catch (e) {
+      noteKvFailure('escrita', e, 'decisão sobre a foto de um pedido da galeria');
+      return jsonErr('A foto não foi atualizada: o banco de dados do site não respondeu. O pedido continua aberto — tente de novo em alguns minutos.', 503);
+    }
+  }
+
+  // O autor da foto, se tem e-mail nos créditos, sabe o desfecho (depois que
+  // a foto foi de fato atualizada; o envio é de fundo e não pode falhar a ação).
+  if (desfecho && req.fotoId) {
+    const ev = (await getEvents(env)).find(e => e.slug === req.eventSlug);
+    if (ev) ctx?.waitUntil(avisaAutor(env, ev, { fotoId: req.fotoId, tipo: desfecho, capitulo: typeof req.capSlug === 'string' ? req.capSlug : '', capituloNome: typeof req.capitulo === 'string' ? req.capitulo : '' }));
+  }
+
+  // E-mail a quem pediu. 'removida': o de sempre ("atendida"). 'mantida_na_galeria':
+  // o aviso de que o pedido foi analisado e a foto fica. Os nomes antigos
+  // seguem como eram: 'mantida' manda "atendida", 'devolvida' não manda nada
+  // (seria falso dizer "removida").
+  let resolvedEmailStatus;
+  if (desfecho === 'devolvida') {
+    resolvedEmailStatus = null;
+  } else {
+    try {
+      const sent = desfecho === 'mantida_na_galeria' ? await sendMantidaEmail(env, req) : await sendResolvedEmail(env, req);
+      resolvedEmailStatus = sent ? 'sent' : null;
+    } catch (err) {
+      resolvedEmailStatus = 'error: ' + errMessage(err).slice(0, 200);
+    }
+  }
+
+  const resolvido = {
+    ...req,
+    resolved: true,
+    resolvedAt: new Date().toISOString(),
+    resolvedEmailStatus,
+    ...(desfecho ? { desfecho } : {}),
+  };
+  // Uma gravação só, depois do e-mail: o status dele mora no mesmo registro, e
+  // o KV recusa uma segunda escrita na mesma chave dentro de um segundo — gravar
+  // antes e atualizar depois falharia justamente em produção.
+  try {
+    await gravaPedido(env, resolvido);
+  } catch (e) {
+    // Era o 500 genérico. O dono precisa saber se o e-mail já saiu: resolver de
+    // novo às cegas mandaria um segundo aviso à pessoa.
+    noteKvFailure('escrita', e, 'resolução de pedido de remoção');
+    const email = resolvedEmailStatus === 'sent'
+      ? 'O e-mail de confirmação JÁ foi enviado — resolver de novo manda outro.'
+      : 'Nenhum e-mail de confirmação foi enviado.';
+    return jsonErr(`O pedido não foi marcado como resolvido: o banco de dados do site não respondeu. ${email} Tente de novo em alguns minutos.`, 503);
+  }
+  return jsonOk(resolvido);
+}
+
+/**
+ * @typedef {'removida' | 'mantida_na_galeria' | 'mantida' | 'devolvida'} Desfecho
+ */
+
+/**
+ * O que o dono decidiu sobre a foto de um pedido da galeria.
+ *  - 'removida' (e o antigo 'mantida'): a foto termina OCULTA (sai da galeria).
+ *  - 'mantida_na_galeria' (e o antigo 'devolvida'): a foto termina VISÍVEL: sai
+ *    de `fotosOcultas`.
+ * Nos dois casos a foto deixa `ocultasPendentes` (campo só de pedidos abertos
+ * antes de 3.1.0; o fluxo novo não o preenche). Uma escrita do evento, e só se
+ * algo mudou. Devolve false só quando a foto TERIA de ser ocultada e o projeto
+ * já está no teto de fotos ocultas — nesse caso nada é gravado.
+ * @param {Env} env
+ * @param {Pedido} req
+ * @param {Desfecho} desfecho
+ * @returns {Promise<boolean>}
+ */
+async function aplicaDesfechoDaFoto(env, req, desfecho) {
+  const foto = typeof req.fotoId === 'string' ? req.fotoId : '';
+  if (!foto || !idDriveValido(foto)) return true;
+  const events = await getEvents(env, true);
+  const idx = events.findIndex(e => e.slug === req.eventSlug);
+  if (idx === -1) return true;
+  const ocultasAntes = normalizaOcultas(events[idx].fotosOcultas);
+  let ocultas = ocultasAntes;
+  if (desfecho === 'devolvida' || desfecho === 'mantida_na_galeria') ocultas = ocultasAntes.filter(id => id !== foto);
+  else if (!ocultasAntes.includes(foto)) {
+    if (ocultasAntes.length >= GALERIA_MAX_OCULTAS) return false;
+    ocultas = [...ocultasAntes, foto];
+  }
+  const pendentesAntes = normalizaPendentes(events[idx].ocultasPendentes);
+  const pendentes = normalizaPendentes(pendentesAntes.filter(p => p.id !== foto), ocultas);
+  if (ocultas.length === ocultasAntes.length && pendentes.length === pendentesAntes.length) return true;
+  events[idx] = { ...events[idx], fotosOcultas: ocultas, ocultasPendentes: pendentes, updatedAt: new Date().toISOString() };
+  await saveEvents(env, events);
+  // "Remover da galeria": além de sair das páginas, as cópias da foto saem do R2.
+  await apagaCopiasDasOcultadas(env, ocultasAntes, ocultas);
+  return true;
+}
+
+
+/**
+ * "Pedir remoção desta foto", feito por um VISITANTE da galeria. O pedido NÃO
+ * esconde a foto: só o dono esconde, depois de analisar (decisão do dono,
+ * nov/2026). Ele é registrado como qualquer outro pedido de remoção — aparece
+ * em Pedidos e gera os dois e-mails (ao dono, na hora; ao visitante, a
+ * confirmação) —, e o dono decide no painel: "Remover da galeria" ou "Manter na
+ * galeria". "Responsável por um menor" leva assunto de prioridade.
+ *
+ * Endpoint próprio, e não o /api/removal-request: aquele pede telefone, o
+ * aceite da política e uma forma de identificar a foto (número, link ou
+ * arquivo) — três campos que aqui não existem (a foto é a que o visitante tem
+ * aberta). O miolo comum (gravar, avisar, confirmar) é `registraPedidoPublico`.
+ *
+ * Ordem, da mais barata à mais cara, e cada passo só roda se o anterior passou:
+ * honeypot, token do formulário, limite de pedidos por IP, Turnstile, corpo,
+ * acesso ao álbum (as mesmas regras da galeria: família/privado só com o passe,
+ * "Em breve" é 404) e a foto estar NA LISTAGEM. Custo no pior caso (listagem
+ * fria): ~45 subrequisições dos 50 do plano free; no caso comum, ~10. Escritas
+ * de KV: só as do pedido (registro + carimbo dos e-mails), NENHUMA do evento —
+ * e nunca uma por visitante.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {ExecutionContext} [ctx]
+ */
+export async function handleGaleriaRemocao(request, env, ctx) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  // Honeypot: 200 comum, como no formulário do projeto — um 4xx ensinaria ao
+  // bot que existe um campo a evitar.
+  if (honeypotTripped(body[HONEYPOT_FIELD])) return jsonOk({ ok: true });
+
+  const formSecret = signingSecret(env);
+  if (formSecret) {
+    const t = await verifyToken(formSecret, String(body.form_token || ''), {
+      purpose: 'form',
+      scope: 'galeria-remocao',
+      ttlSecs: FORM_TOKEN_TTL_SECS,
+      minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
+    });
+    if (!t.ok) {
+      return t.reason === 'expired'
+        ? jsonErr('O formulário expirou. Recarregue a página e envie novamente.', 410)
+        : jsonErr('Não foi possível validar o envio. Recarregue a página e tente novamente.', 403);
+    }
+  }
+
+  // Teto de PEDIDOS por IP/dia (cada um custa 2 escritas de KV). Antes do
+  // Turnstile para que um robô com token válido não gaste siteverify à toa.
+  // Dois degraus: até GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA o pedido vai ao painel
+  // (2 escritas de KV); acima disso vai só por e-mail (0 escritas) até o teto
+  // GALERIA_REMOCAO_EMAIL_POR_IP_DIA. Só depois disso o 429, em português claro.
+  let semPainel = false;
+  if (!await checkRateLimit(env, ip, 'galeria-remocao', GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, 86400)) {
+    if (!await checkRateLimit(env, ip, 'galeria-remocao-email', GALERIA_REMOCAO_EMAIL_POR_IP_DIA, 86400)) {
+      return jsonErr('Recebemos muitos pedidos deste endereço hoje. Para os próximos, escreva para privacidade@lucafchala.com.', 429);
+    }
+    // No plano pago do Workers (v3.8.3) o KV sobra: o pedido vai ao painel
+    // também, porque o e-mail pode estar no teto do dia (EMAIL_TETO_DIA).
+    semPainel = !planoPago(env);
+  }
+  if (!(await verifyTurnstile(body.turnstileToken, env))) {
+    return jsonErr('Verificação de segurança falhou. Recarregue e tente novamente.', 403);
+  }
+
+  const { slug, foto } = body;
+  if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
+  if (typeof foto !== 'string' || !idDriveValido(foto)) return jsonErr('Foto inválida.', 400);
+  if (!GALERIA_REMOCAO_MOTIVOS.includes(body.motivo)) return jsonErr('Escolha o motivo do pedido.', 400);
+  const motivo = /** @type {string} */ (body.motivo);
+  const email = String(body.email || '').trim().toLowerCase();
+  if (!email || email.length > 200 || !EMAIL_RE.test(email)) return jsonErr('E-mail inválido.', 400);
+  const mensagem = String(body.mensagem || '').slice(0, 1000);
+
+  // As regras da galeria, as mesmas de quem abre a página: sem passe, 404.
+  if (!await podeVerGaleria(request, env, slug)) return notFound();
+  const evento = (await getEvents(env)).find(e => e.slug === slug);
+  if (!evento) return notFound();
+  if (!pastaDoDrive(evento.driveUrl)) return notFound();
+  // Projeto com capítulos: o pedido TEM de dizer o capítulo, e a foto é
+  // procurada só na pasta dele (o ID da pasta nunca vem do navegador).
+  const capSlug = typeof body.cap === 'string' ? body.cap : '';
+  if (capSlug && !CAP_SLUG_RE.test(capSlug)) return jsonErr('Capítulo inválido.', 400);
+  if (!!evento.galeriaCapitulos !== !!capSlug) return notFound();
+  const alvoLista = await alvoDaGaleria(env, evento, capSlug, false, ctx);
+  if (alvoLista.kind === 'nao') return notFound();
+  if (alvoLista.kind === 'erro' || !alvoLista.pasta) {
+    return jsonErr('Não consegui conferir a galeria agora. Tente de novo em alguns minutos ou escreva para privacidade@lucafchala.com.', 503);
+  }
+  const capitulo = alvoLista.capitulo;
+
+  /** @type {import('./drive.js').ListagemDrive} */
+  let listagem;
+  try {
+    listagem = await listaPasta(env, alvoLista.pasta, { ctx, ...opcoesDaLista(evento, alvoLista.maxChamadas, alvoLista.capitulo) });
+  } catch (e) {
+    if (!(e instanceof DriveError)) throw e;
+    return jsonErr('Não consegui conferir a galeria agora. Tente de novo em alguns minutos ou escreva para privacidade@lucafchala.com.', 503);
+  }
+  // A foto TEM de estar na listagem do álbum: o ID vem do navegador.
+  const achada = achaFoto(listagem, foto);
+  if (!achada) return jsonErr('Essa foto não está mais nesta galeria.', 404);
+
+  // `ocultada` é só informação para o dono: a foto JÁ estava oculta (ele mesmo
+  // a escondeu antes). O pedido nunca esconde nada.
+  const pedidoId = generateId();
+  const ocultada = normalizaOcultas(evento.fotosOcultas).includes(foto);
+
+  const req = {
+    id:         pedidoId,
+    eventSlug:  slug,
+    eventTitle: evento.title || slug,
+    method:     'galeria',
+    origem:     'galeria',
+    // O link da galeria: o dono, logado, abre a foto e decide.
+    value:      `${new URL(request.url).origin}/galeria/${slug}${capitulo ? `/${capitulo.slug}` : ''}`,
+    fotoId:     foto,
+    fotoNome:   String(achada[3] || '').slice(0, 200),
+    ...(capitulo ? { capSlug: capitulo.slug, capitulo: capitulo.nome.slice(0, 80) } : {}),
+    motivo,
+    prioridade: motivo === 'menor',
+    ocultada,
+    email,
+    phone:      '',
+    message:    mensagem,
+    fileName:   null,
+    fileBase64: null,
+    resolved:   false,
+    createdAt:  new Date().toISOString(),
+  };
+  /** @type {Record<string, any> & { emailStatus?: string, confirmEmailStatus?: string|null }} */
+  const novo = { ...req };
+  const resultado = await registraPedidoPublico(env, req, novo, { semPainel });
+  if (resultado === 'perdido') return jsonErr(MSG_PEDIDO_NAO_REGISTRADO, 503);
+  // Já temos a listagem: o autor da foto é avisado sem nova ida ao Drive. Nada
+  // do solicitante (e-mail, mensagem) vai junto.
+  ctx?.waitUntil(avisaAutor(env, evento, { fotoId: foto, tipo: 'pedido', motivo, ocultada, listagem, capitulo: capitulo ? capitulo.slug : '', capituloNome: capitulo ? capitulo.nome : '' }));
+  return jsonOk({ ok: true });
+}

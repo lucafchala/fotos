@@ -45,7 +45,7 @@ account_id = "e5869d6881e992cf4681ce85583a6ab2"
 # fotos por causa de uma camada adicional), com o contrapeso de nunca ser
 # silenciosa: `auditSite()` acusa a falta, ela aparece em /api/healthz e no
 # painel de status até alguém rodar `npx wrangler secret put SIGNING_SECRET`.
-# Ver a justificativa completa em signingSecret(), src/index.js.
+# Ver a justificativa completa em signingSecret(), src/respostas.js.
 
 # ---------------------------------------------------------------------------
 # Preview URLs de versão (nada do deploy depende delas)

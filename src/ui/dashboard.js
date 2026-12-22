@@ -30,7 +30,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
 
 // Sem modo "criar senha": o painel NÃO tem trust-on-first-use. Sem credencial
 // em KV e sem o secret ADMIN_PASSWORD o login é impossível, em vez de ficar
-// disponível para quem chegar primeiro (ver handleLogin em src/index.js) — e
+// disponível para quem chegar primeiro (ver handleLogin em src/rota-login.js) — e
 // `handleDashboardPage` responde 503 nesse estado, nunca um formulário.
 //
 // O ramo `isSetup` daqui era o resto dessa versão anterior: desenhava um

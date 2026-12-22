@@ -15,8 +15,9 @@
 import { describe, it, expect } from 'vitest';
 import { paginaDoCadeadoHTML, paginaDosPedidosHTML } from '../src/ui/acesso.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
+import { varreBlocos } from './helpers/trechos.js';
 
-const scriptsDe = html => [...html.matchAll(/<script nonce="[^"]*">([\s\S]*?)<\/script>/g)].map(m => m[1]);
+const scriptsDe = html => varreBlocos(html, 'script').filter(b => /^ nonce="[^"]*"$/.test(b[1])).map(b => b[2]);
 
 describe('o pedido de acesso', () => {
   const html = paginaDoCadeadoHTML({ estado: 'pedir', evento: { slug: 'festa', title: 'Festa' }, slug: 'festa', titulo: 'Festa', nonce: 'N', formToken: 'FT', siteKey: 'SK', desafio: 'virar-sorrir' });

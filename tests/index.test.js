@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
 import worker, { mergeRestore, buildBackup, trimRequests, normalizeEventFields, cronStale, auditSite, driveTarget } from '../src/index.js';
 import { DEFAULT_EVENT } from '../src/config.js';
 import { saveEvents, readCounter, RESERVED_SLUGS } from '../src/utils.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { eventHTML } from '../src/ui/event.js';
 import { withDurableObjects } from './helpers/do.js';
+import { fonteDoServidor } from './helpers/fonte.js';
 
 const CATS = ['Casamento', 'Ensaio'];
 
@@ -543,12 +543,12 @@ describe('pasta só de vídeos', () => {
 });
 
 describe('slugs reservados pelas rotas fixas', () => {
-  it('toda rota fixa de um segmento em src/index.js está em RESERVED_SLUGS', () => {
+  it('toda rota fixa de um segmento do servidor está em RESERVED_SLUGS', () => {
     // A lista mora em utils.js e as rotas em index.js — duas cópias da mesma
     // regra. Este teste é o que as mantém concordando: uma rota nova de um
     // segmento que não entre na lista reprova aqui, antes de um projeto com
     // aquele slug sumir atrás dela.
-    const fonte = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
+    const fonte = fonteDoServidor();
     const rotas = [...fonte.matchAll(/path === '\/([a-z0-9-]+)'/g)].map(m => m[1]);
     expect(rotas.length).toBeGreaterThan(5); // o padrão ainda acha as rotas
     for (const r of rotas) expect(RESERVED_SLUGS.has(r), `rota /${r} fora de RESERVED_SLUGS`).toBe(true);

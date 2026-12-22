@@ -3811,7 +3811,7 @@ export function albumAbertoAoPublico(e) {
   // O evento só para aprovados (v6.3.0) nunca abre ao público: com isso fecham
   // sozinhos a galeria, as fotos, os downloads, os buscadores, os sitemaps, o
   // IndexNow e o destaque. Quem entra (o aprovado, com o cookie) é decidido em
-  // podeVerGaleria, em src/index.js.
+  // podeVerGaleria, em src/galeria-acesso.js.
   if (e.accessType === 'aprovacao') return false;
   return e.visible !== false || !temDominioProprio(e.slug);
 }

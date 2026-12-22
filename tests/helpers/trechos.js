@@ -87,6 +87,13 @@ export function trechoEntre(html, abre, fecha, opcoes) {
   return t ? html.slice(t.ini, t.fim) : null;
 }
 
+/** Igual a trechoEntre, mas falha com mensagem clara se o trecho não existir. @returns {string} */
+export function trechoEntreOuErro(html, abre, fecha, opcoes) {
+  const c = trechoEntre(html, abre, fecha, opcoes);
+  if (c === null) throw new Error(`trecho ausente: ${abre}`);
+  return c;
+}
+
 /**
  * O que vem depois da abertura (sem o `>`), e a própria tag. Null se não achar.
  * @param {string} html

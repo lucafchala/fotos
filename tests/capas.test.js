@@ -5,11 +5,12 @@
 // `npm run verifica:evento`; aqui fica preso o que o HTML e o script decidem.
 import { describe, it, expect } from 'vitest';
 import { eventHTML } from '../src/ui/event.js';
+import { entreTags } from './helpers/trechos.js';
 
 const base = { id: 'a', slug: 'a', title: 'A', accessType: 'public', date: '2026-01-01', driveUrl: 'https://drive.google.com/drive/folders/x' };
 const fotos = n => Array.from({ length: n }, (_, i) => `https://lh3.googleusercontent.com/d/f${i}`);
 const pagina = n => eventHTML({ ...base, photos: fotos(n) }, '2026', null, 'N', 'dn', 'ft');
-const css = html => html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? '';
+const css = html => entreTags(html, '<style', '</style') ?? '';
 /** As declarações da regra cujo seletor é exatamente `sel`. */
 const regra = (html, sel) => {
   const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

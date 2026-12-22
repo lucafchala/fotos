@@ -207,7 +207,7 @@ Opcional, e puramente ganho de qualidade do gráfico. Não é obrigatório.
 
 ### 5.3. `fotos` — a mensagem de cota no healthz
 
-**Arquivo:** `src/index.js`, dentro de `auditSite()`.
+**Arquivo:** `src/saude.js`, dentro de `auditSite()`.
 
 A mensagem diz "provável cota diária esgotada … até a virada UTC". No pago o
 modo de falha muda: escrita recusada passa a ser, quase sempre, o limite de **1
