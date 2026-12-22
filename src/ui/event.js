@@ -1,9 +1,9 @@
-import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, sizedDriveThumb, driveSrcset, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
+import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, ogImageFor, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY } from '../config.js';
-import { pastaDoDrive } from '../drive.js';
-import { idDaCapa } from './album.js';
+import { pastaDoDrive, idDaCapa } from '../drive.js';
+import { capaDoSite, capaDoSiteSrcset } from '../foto-rota.js';
 
 // Larguras das fotos do carrossel/hero, da menor para a maior. A última é a
 // que o servidor emite no src (e o fallback de quem não entende srcset); o
@@ -46,8 +46,9 @@ export function proporcaoDaCapa(event, photos) {
  * @param {string} [driveNonce]
  * @param {string} [removalFormToken]
  * @param {import('../utils.js').Evento | null} [destaque] o álbum em destaque máximo (faixa no topo)
+ * @param {((id: string) => string) | null} [assinaCapa] de `assinadorDeCapas`; sem ele, as capas saem do lh3
  */
-export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = '', removalFormToken = '', destaque = null) {
+export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = '', removalFormToken = '', destaque = null, assinaCapa = null) {
   // Category-specific self-declaration required at the gateway, on top of the Terms
   // acceptance. Empty for 'public' (and any legacy event without accessType).
   const declaration = /** @type {Record<string, string>} */ (ACCESS_DECLARATIONS)[event.accessType] || '';
@@ -70,20 +71,20 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     : (safeUrl(event.thumbnailUrl) ? [safeUrl(event.thumbnailUrl)] : []);
 
   // Teasers, not downloads — request right-sized Drive thumbnails so the page loads fast.
-  const displayPhotos = photos.map(/** @param {string} u */ u => sizedDriveThumb(u, PHOTO_WIDTHS[PHOTO_WIDTHS.length - 1]));
+  const displayPhotos = photos.map(/** @param {string} u */ u => capaDoSite(event, u, PHOTO_WIDTHS[PHOTO_WIDTHS.length - 1], { assina: assinaCapa }));
 
   // A 1ª foto sai com srcset: o browser escolhe a largura pela tela ANTES de
   // qualquer JS rodar. As seguintes são escolhidas pelo carrossel (fotoUrl, no
   // script abaixo) com a mesma escada — num Wi-Fi de evento, centenas de
   // celulares baixando 1600 px cada um é o que satura o link do local.
   const proporcao = proporcaoDaCapa(event, photos);
-  const firstSrcset = photos.length ? driveSrcset(photos[0], PHOTO_WIDTHS) : '';
+  const firstSrcset = photos.length ? capaDoSiteSrcset(event, photos[0], PHOTO_WIDTHS, { assina: assinaCapa }) : '';
   const firstSrcsetAttr = firstSrcset ? ` srcset="${escape(firstSrcset)}" sizes="100vw"` : '';
   // WebP (~30% menor que o JPEG na mesma largura) para todo navegador que o
   // decodifica — Chrome/Android e Safari/iOS 14+ igualmente; quem não decodifica
   // pula o <source> e fica no JPEG. O <picture> tem display:contents (CSS),
   // então o layout do hero/carrossel continua vendo só a <img>.
-  const firstWebp = photos.length ? driveSrcset(photos[0], PHOTO_WIDTHS, { webp: true }) : '';
+  const firstWebp = photos.length ? capaDoSiteSrcset(event, photos[0], PHOTO_WIDTHS, { webp: true, assina: assinaCapa }) : '';
   /** @param {string} img */
   const comWebp = img => firstWebp
     ? `<picture><source type="image/webp" srcset="${escape(firstWebp)}" sizes="100vw">${img}</picture>`
@@ -998,8 +999,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     // ocupam a largura da janela inteira (100vw), daí innerWidth. A conta é
     // refeita a cada troca de foto: um tablet girado, ou o lightbox aberto
     // com o celular deitado, pede a largura da janela de AGORA, não a da
-    // carga. O servidor manda tudo em =w1600; aqui só troca o sufixo, e só em
-    // URL do lh3 — qualquer outra passa intacta, como em sizedDriveThumb().
+    // carga. O servidor manda tudo na maior largura; aqui só troca a largura, e
+    // só na rota do site (/f/, capaDoSite) e no lh3: outra URL passa intacta.
     const PHOTO_WS = ${JSON.stringify(PHOTO_WIDTHS)};
     const PHOTO_MAX_SUFFIX = '=w' + PHOTO_WS[PHOTO_WS.length - 1];
     const LH3 = 'https://lh3.googleusercontent.com/d/';
@@ -1010,16 +1011,25 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
       for (let i = 0; i < ws.length; i++) if (need <= ws[i]) return ws[i];
       return ws[ws.length - 1];
     }
+    // /f/<id>/<largura>[j]?k=…: o "j" pede JPEG, sem ele vem WebP.
+    const ROTA_FOTO = /^(?:https?:[/][/][^/]+)?([/]f[/]([A-Za-z0-9_-]+)[/])([0-9]+)(j?)([?]k=.*)$/;
     function urlNaLargura(u, w, webp, lh3, maxSuffix) {
+      const r = ROTA_FOTO.exec(u);
+      if (r) return r[1] + w + (webp ? '' : 'j') + r[5];
       if (u.indexOf(lh3) !== 0 || u.slice(-maxSuffix.length) !== maxSuffix) return u;
       return u.slice(0, -maxSuffix.length) + '=w' + w + (webp ? '-rw' : '');
+    }
+    // A mesma foto, largura e formato direto do Google; '' se não é da rota.
+    function voltaAoLh3(u, lh3) {
+      const r = ROTA_FOTO.exec(u || '');
+      return r ? lh3 + r[2] + '=w' + r[3] + (r[4] ? '' : '-rw') : '';
     }
     // ---- escolha da largura (fim) ----
     // Ampliar (duplo toque/clique no lightbox) troca por esta largura — igual
     // para todo aparelho: o zoom de 2,2× pede mais pixels que a tela.
     const PHOTO_ZOOM_W = 2400;
     const ALTS = ${altsJSON};
-    // As URLs como o servidor mandou (=w1600); a da vez sai de fotoUrl().
+    // As URLs como o servidor mandou (na maior largura); a da vez sai de fotoUrl().
     const PHOTOS = ${photosJSON};
     // WebP: decide uma vez, por decodificação de verdade (não por user-agent —
     // Android e iPhone recebem o mesmo tratamento pelo que o navegador faz).
@@ -1043,6 +1053,8 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     })();
     // URL ampliada da foto i: mesma foto, PHOTO_ZOOM_W de largura.
     function photoZoomUrl(u) {
+      const r = ROTA_FOTO.exec(u);
+      if (r) return urlNaLargura(u, PHOTO_ZOOM_W, !r[4], LH3, PHOTO_MAX_SUFFIX);
       if (u.indexOf(LH3) !== 0) return u;
       return u.replace(/=w[0-9]+(-rw)?$/, function(_m, rw) { return '=w' + PHOTO_ZOOM_W + (rw || ''); });
     }
@@ -1062,6 +1074,29 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     // before the event loop gets a chance to fire any queued load/error task
     // for images already in the markup above, so nothing is missed.
     function heroImgError(el) { el.style.opacity = '0'; }
+    // O srcset e o <source> WebP só servem à 1ª foto, no endereço em que o
+    // servidor os montou; com eles presentes o browser ignoraria a troca de src.
+    function soltaSrcset(img) {
+      img.removeAttribute('srcset');
+      if (img.parentNode && img.parentNode.nodeName === 'PICTURE') {
+        img.parentNode.querySelectorAll('source').forEach(function(so) { so.remove(); });
+      }
+    }
+    // Volta segura das capas (#137): a rota /f/ falhou (Worker, KV ou R2 com
+    // problema, ou a capa trocada há segundos), então a foto vem do lh3, como
+    // era antes. As outras também, até recarregar: insistir na rota custaria um
+    // pedido perdido por foto. O lh3 falhando, segue o erro de sempre.
+    function capasNoLh3() {
+      for (let i = 0; i < PHOTOS.length; i++) PHOTOS[i] = voltaAoLh3(PHOTOS[i], LH3) || PHOTOS[i];
+    }
+    function voltaCapa(img) {
+      const u = img.nodeName === 'IMG' ? voltaAoLh3(img.currentSrc || img.src, LH3) : '';
+      if (!u) return false;
+      capasNoLh3();
+      soltaSrcset(img);
+      img.src = u;
+      return true;
+    }
     // Troca a miniatura pelo player. O ID sai do data-yt, que o servidor só
     // escreve depois de validar o formato.
     function playVideo(el) {
@@ -1083,6 +1118,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
     document.addEventListener('error', function(e) {
       var t = e.target;
       if (!t || !t.dataset) return;
+      if (voltaCapa(t)) return;
       if (t.dataset.onerror === 'heroImgError') heroImgError(t);
       else if (t.dataset.onerror === 'cImgError') cImgError(t);
     }, true);
@@ -1091,6 +1127,11 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
       if (!t || !t.dataset) return;
       if (t.dataset.onload === 'cImgLoad') cImgLoad(t);
     }, true);
+    // A capa pode ter falhado antes de este script existir: a rota é do próprio
+    // site, e um 404 volta mais rápido que o resto da página.
+    document.querySelectorAll('.hero-foto img, #c-img').forEach(function(img) {
+      if (img.complete && !img.naturalWidth) voltaCapa(img);
+    });
     document.addEventListener('click', function(e) {
       var t = e.target;
       // Modal-scrim clicks: only when the click lands on the scrim itself
@@ -1863,7 +1904,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         const u = fotoUrl(i);
         if (_preloaded[u]) continue;
         _preloaded[u] = true;
-        const im = new Image(); im.src = u;
+        const im = new Image(); im.onerror = capasNoLh3; im.src = u;
       }
     }
     // O contador vira o retorno visual da navegação: se a próxima foto ainda não
@@ -1880,12 +1921,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
       const car = document.getElementById('carousel');
       if (img) {
         img.style.opacity = '0';
-        // O srcset (e o <source> WebP do <picture>) só servem à 1ª foto; com
-        // eles presentes o browser ignoraria a troca de src.
-        img.removeAttribute('srcset');
-        if (img.parentNode && img.parentNode.nodeName === 'PICTURE') {
-          img.parentNode.querySelectorAll('source').forEach(function(so) { so.remove(); });
-        }
+        soltaSrcset(img);
         img.src = fotoUrl(cur);
         img.setAttribute('alt', ALTS[cur] || '');
         // Imagem já em cache decodifica antes do próximo frame: só marcamos
@@ -1948,7 +1984,7 @@ export function eventHTML(event, year, analyticsToken, nonce = '', driveNonce = 
         // Mais pixels para o zoom, em qualquer aparelho. Navegar volta ao
         // tamanho de tela (cGoto troca o src).
         const alta = photoZoomUrl(fotoUrl(cur));
-        if (img.src !== alta) img.src = alta;
+        if (img.getAttribute('src') !== alta) img.src = alta;
         const r = img.getBoundingClientRect();
         img.style.transformOrigin = ((x - r.left) / r.width * 100) + '% ' + ((y - r.top) / r.height * 100) + '%';
         img.style.transform = 'scale(2.2)';

@@ -7,7 +7,7 @@ import {
 } from './config.js';
 import {
   normalizaOcultas, normalizaFaixa, normalizaPendentes, normalizaCreditos, normalizaAjusteHorario, periodoValido, pastaDoDrive, listaCapitulos,
-  politicaDaGaleria, medeCapas,
+  politicaDaGaleria, medeCapas, idDaCapa,
 } from './drive.js';
 import {
   toHttps, ACCESS_TYPES, youtubeIdFrom, youtubeMaisFrom, albumLancado, RESERVED_SLUGS, getEvents, saveEvents, getCategories, validateSlug,
@@ -20,7 +20,6 @@ import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert } from './projeto-
 import { checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 import { aplicaSenhaPrevia, aplicaSenhaEditora } from './rota-previa.js';
 import { aplicaControle, salvaListaDoControle } from './rota-entrada.js';
-import { idDaCapa } from './ui/album.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
 import { marcaIndiceParaApagar, cancelaApagarIndice, apagaIndiceDoAlbum } from './saidas.js';
 import { apagaInscricoes } from './aviso.js';

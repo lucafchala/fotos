@@ -14,7 +14,8 @@
 import { entreTagsOuErro, trechoEntre, trechoEntreOuErro } from './helpers/trechos.js';
 import { describe, it, expect } from 'vitest';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
-import { rotuloDoPeriodo, idDaCapa, ordemDaLinha } from '../src/ui/album.js';
+import { rotuloDoPeriodo, ordemDaLinha } from '../src/ui/album.js';
+import { idDaCapa } from '../src/drive.js';
 import { normalizeEventFields } from '../src/index.js';
 import { capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
 import { GALERIA_ABERTURA_MAX, GALERIA_RECADO_MAX, GALERIA_ESTILOS } from '../src/config.js';

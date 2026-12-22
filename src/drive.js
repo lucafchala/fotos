@@ -1356,6 +1356,19 @@ export function semOcultas(dados, ocultas) {
 }
 
 /**
+ * O ID do Drive de uma das "Fotos de capa" do projeto (link do lh3 ou do
+ * Drive), ou ''. Outro endereço não entra: a página só carrega imagem do lh3.
+ * @param {unknown} url
+ */
+export function idDaCapa(url) {
+  if (typeof url !== 'string') return '';
+  const m = url.match(/^https:\/\/lh3\.googleusercontent\.com\/d\/([\w-]+)/)
+    || url.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)/)
+    || url.match(/^https:\/\/drive\.google\.com\/(?:open|uc|thumbnail)\?(?:.*&)?id=([\w-]+)/);
+  return m && ID_RE.test(m[1]) ? m[1] : '';
+}
+
+/**
  * Lista de fotos ocultas como o evento grava: IDs do Drive válidos, sem
  * repetição, no máximo GALERIA_MAX_OCULTAS. Qualquer outra forma vira lista
  * vazia — este campo decide o que o público vê, não pode guardar lixo.

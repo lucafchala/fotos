@@ -21,6 +21,15 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.13.0] — 22/12/2026
+
+- **As capas da página do projeto saem do próprio site (#137).** Antes vinham
+  direto do Google a cada visita. Agora usam o mesmo endereço das fotos da
+  galeria (`/f/`), com cópia no R2 e no cache da Cloudflare. Se o site falhar na
+  imagem, a página busca a mesma foto no Google, como antes.
+- `CAPAS_NO_SITE = "0"` (`wrangler.toml`) volta todas para o Google. A home, a
+  tela de espera, o destaque e a imagem do WhatsApp não mudaram.
+
 ## [6.12.0] — 22/12/2026
 
 - **A prestação de contas diz até quando o site está pago.** A página `/contas`

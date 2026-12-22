@@ -975,6 +975,13 @@ O álbum com domínio próprio é surpresa até o dono lançar, e o repositório
   **Nunca assine um ID que veio do navegador ou de texto de pasta**: a
   assinatura é a prova de que o ID saiu de uma listagem nossa. Sem o segredo no
   Worker a assinatura fica desligada (§5.4), o resto continua conferido.
+- **Capa da página do projeto (6.13.0, #137):** passa por `capaDoSite()` com a
+  assinatura de `assinadorDeCapas()` (`src/foto-copias.js`), que só assina o que
+  a rota serve ao público. Mudou uma condição em `handleFoto`? Mude lá também,
+  senão a página pede um 404 antes de cair no lh3 (funciona, e ninguém nota). O
+  lh3 é a rede de segurança (`voltaCapa`, em `src/ui/event.js`):
+  `lh3.googleusercontent.com` continua na CSP. Desligar: `CAPAS_NO_SITE = "0"`
+  no `wrangler.toml` (só no painel, o próximo deploy desfaz, §5.5).
 - **Ocultar apaga a cópia.** As miniaturas e o original ficam no R2
   (`w/<id>/…`, `o/<id>`); os quatro caminhos que escondem foto passam por
   `apagaCopiasDasOcultadas()` (`src/foto-copias.js`), e foto apagada no Drive passa

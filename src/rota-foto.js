@@ -1,8 +1,7 @@
 // GET /f/<id>/<largura>: as miniaturas pelo próprio site. O cache e o R2 ficam
 // em foto-rota.js.
 
-import { idDaCapa } from './ui/album.js';
-import { lerRotaFoto, lerChaveFoto, respondeFoto, assinaturaDaFotoConfere } from './foto-rota.js';
+import { lerRotaFoto, lerChaveFoto, respondeFoto, assinaturaDaFotoConfere, fotoDeCapaDoEvento } from './foto-rota.js';
 import { normalizaOcultas } from './drive.js';
 import { fotoNoSnapshot } from './snapshot.js';
 import { getEvents, verifySession, albumAbertoAoPublico, noteKvFailure, exigeAprovacao } from './utils.js';
@@ -27,18 +26,6 @@ import { portaoDoProjeto } from './rota-entrada.js';
 /** O 404 da rota das fotos: texto curto, nunca guardado. */
 function fotoNaoEncontrada() {
   return new Response('Não encontrada.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
-}
-
-/**
- * A foto é uma das capas que o dono escolheu para o projeto ("Fotos de capa" e
- * a capa de cada evento)? Elas não precisam estar na lista do álbum.
- * @param {Record<string, any>} evento
- * @param {string} id
- */
-function fotoDeCapaDoEvento(evento, id) {
-  if ((Array.isArray(evento.photos) ? evento.photos : []).some((/** @type {unknown} */ u) => idDaCapa(u) === id)) return true;
-  const por = evento.capasEventos && typeof evento.capasEventos === 'object' ? Object.values(evento.capasEventos) : [];
-  return por.some(v => v === id);
 }
 
 /**

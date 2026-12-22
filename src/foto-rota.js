@@ -29,7 +29,8 @@
 // imagem como resposta.
 import { r2TemEspaco } from './r2-limite.js';
 import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS } from './config.js';
-import { idDriveValido } from './drive.js';
+import { idDriveValido, idDaCapa } from './drive.js';
+import { sizedDriveThumb, driveSrcset } from './utils.js';
 import { assinaCurta, confereCurta } from './security.js';
 
 /** As larguras servidas; o pedido sobe para a próxima da lista. */
@@ -175,6 +176,49 @@ export async function assinadorDeFotos(secret, slug, ids) {
  */
 export function assinaturaDaFotoConfere(secret, slug, id, assinatura) {
   return confereCurta(secret, assinatura, 'foto', `${slug}|${id}`);
+}
+
+/**
+ * A foto é uma das capas que o dono escolheu para o projeto ("Fotos de capa" e
+ * a capa de cada evento)? Elas não precisam estar na lista do álbum.
+ * @param {Record<string, any>} evento
+ * @param {string} id
+ */
+export function fotoDeCapaDoEvento(evento, id) {
+  if ((Array.isArray(evento.photos) ? evento.photos : []).some((/** @type {unknown} */ u) => idDaCapa(u) === id)) return true;
+  const por = evento.capasEventos && typeof evento.capasEventos === 'object' ? Object.values(evento.capasEventos) : [];
+  return por.some(v => v === id);
+}
+
+/**
+ * O endereço de uma capa: a rota do site (`/f/`, com R2 e cache) quando o ID é
+ * capa DESTE evento e veio assinado; senão o que `sizedDriveThumb` sempre deu
+ * (o lh3, ou a URL de fora intacta). Quem decide o que pode ser assinado é
+ * `assinadorDeCapas` (foto-copias.js); sem `assina`, tudo segue no Google.
+ * @param {Record<string, any>} evento
+ * @param {string} url
+ * @param {number} largura
+ * @param {{ webp?: boolean, assina?: ((id: string) => string) | null }} [opcoes]
+ */
+export function capaDoSite(evento, url, largura, { webp = false, assina = null } = {}) {
+  const direto = sizedDriveThumb(url, largura, { webp });
+  if (!assina || !driveSrcset(url, [largura])) return direto;
+  const id = idDaCapa(url);
+  const k = id && fotoDeCapaDoEvento(evento, id) ? assina(id) : '';
+  return k ? `/f/${id}/${larguraServida(largura)}${webp ? '' : 'j'}?k=${k}` : direto;
+}
+
+/**
+ * O `srcset` da mesma capa, com a mesma escolha (site ou lh3) em toda largura.
+ * '' para URL que não é do lh3, como em `driveSrcset`.
+ * @param {Record<string, any>} evento
+ * @param {string} url
+ * @param {number[]} larguras
+ * @param {{ webp?: boolean, assina?: ((id: string) => string) | null }} [opcoes]
+ */
+export function capaDoSiteSrcset(evento, url, larguras, opcoes = {}) {
+  if (!driveSrcset(url, larguras)) return '';
+  return larguras.map(w => `${capaDoSite(evento, url, w, opcoes)} ${w}w`).join(', ');
 }
 
 /** @param {number} w */

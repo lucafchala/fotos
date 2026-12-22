@@ -194,6 +194,10 @@ devolvendo um PNG de 1 px e registrando a largura/formato pedidos). Cobre:
   Galaxy 384@3,75) e desktop: a largura é a menor da escada 800/1200/1600 que
   cobre a tela em pixels físicos, WebP, a 1ª foto baixada uma vez só, ›› troca
   a foto, zoom pede `w2400`; economia de dados não pré-carrega vizinhas;
+- **capas pela rota do site (#137)** — com `/f/` de pé, nada vai ao lh3, a 1ª
+  foto baixa uma vez só e o zoom pede `w2400` pela rota; com `/f/` em 404, a
+  capa, o lightbox e o ›› vêm do lh3 na mesma largura e a página para de
+  insistir;
 - **capa lenta (CLS, #141)** — o `lh3` segura a foto: a caixa do carrossel e a
   da foto única já nascem com o tamanho final (3:2 da largura, teto de 72vh),
   no iPhone e no desktop, e quando a foto chega nada abaixo se mexe (CLS do

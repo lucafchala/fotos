@@ -9,7 +9,7 @@ e sem etapa de build.
 
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (lançado).
-- Versão atual: **6.12.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.13.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -294,7 +294,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
 - **Fotos pelo próprio site.** As miniaturas e as fotos do visualizador saem
   de `/f/<id>/<largura>`, com cópia no Cloudflare R2 e no cache da
   Cloudflare. Só fotos de álbum do site, assinadas, e nunca uma foto oculta
-  ou apagada do Drive.
+  ou apagada do Drive. As capas da página do projeto usam a mesma rota (6.13.0)
+  e, se ela falhar, vêm do Google.
 - **Workers Paid.** O site roda no plano pago da Cloudflare desde 07/11/2026 (3.7.0), o
   que libera pastas grandes inteiras e mais CPU por pedido. O ensaio de carga
   ([docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md)) mede o pico antes de
@@ -444,7 +445,7 @@ npm run build:min
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.12. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.13. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PLANO-PAGO.md](./docs/PLANO-PAGO.md) | O Workers Paid: o que mudou, o que não desfazer. |

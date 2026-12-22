@@ -2,7 +2,7 @@
 // salva), não um 3:2 fixo que dava faixas escuras em capa em pé no celular.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { medeCapas, normalizaProporcoes } from '../src/drive.js';
-import { idDaCapa } from '../src/ui/album.js';
+import { idDaCapa } from '../src/drive.js';
 import { eventHTML, proporcaoDaCapa } from '../src/ui/event.js';
 import { sanitizeRestoredEvent } from '../src/index.js';
 import { EVENTO } from './helpers/paginas.js';
