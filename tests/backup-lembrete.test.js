@@ -287,8 +287,8 @@ describe('Ajustes: o bloco "Sair dos outros aparelhos" e o lembrete na página',
   const html = dashboardHTML([], [], 'N', '', '2026-10-17T15:00:00.000Z');
 
   it('"Sair dos outros aparelhos" está em Conta, depois da senha, e NÃO é um bloco sensível', () => {
-    const conta = html.indexOf('<h2 class="grupo-titulo">Conta</h2>');
-    const sobre = html.indexOf('<h2 class="grupo-titulo">Sobre</h2>');
+    const conta = html.indexOf('<h2 class="grupo-titulo" id="aj-conta">Conta</h2>');
+    const sobre = html.indexOf('<h2 class="grupo-titulo" id="aj-sobre">Sobre</h2>');
     const senha = html.indexOf('<h3>Trocar a senha do painel</h3>');
     const bloco = html.indexOf('<div class="bloco" id="bloco-sessoes">');
     expect(conta).toBeGreaterThan(-1);

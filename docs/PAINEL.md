@@ -500,7 +500,7 @@ roda em produção é o bundle, não o fonte".
 ### 6.1 Anatomia
 
 Uma folha (`#overlay` → `#sheet`, `role="dialog"` `aria-modal="true"`) por cima
-da página: cabeçalho com o título ("Adicionar evento" / "Editar evento") e o
+da página: cabeçalho com o título ("Adicionar evento" / "Editar: <título>") e o
 fechar, corpo rolável e rodapé **fixo** com **Cancelar** e **Salvar**
 (`#submit-btn`). O corpo tem os atalhos e os seis blocos.
 
@@ -1029,7 +1029,9 @@ maiúsculas e ignorando espaços nas pontas. O que se digita:
 | Descartar alterações do formulário | nada: confirmação simples |
 
 O diálogo prende o foco entre o campo, "Cancelar" e o botão; `Esc` cancela;
-`Enter` confirma quando liberado; o foco volta a quem o abriu.
+`Enter` confirma quando liberado, menos com o foco em "Cancelar", onde cancela; o
+que apaga ou descarta (`danger`) começa com o foco em "Cancelar". `opts.cancelLabel`
+troca o texto desse botão ("Continuar editando"). O foco volta a quem o abriu.
 
 ---
 

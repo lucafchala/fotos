@@ -621,7 +621,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .rosto-ind{margin-top:.4rem;font-size:.75rem;color:var(--text2,var(--text3));line-height:1.4}
     .rosto-ind[hidden]{display:none}
     .rosto-ind.pend::before{content:'';display:inline-block;width:.45rem;height:.45rem;border-radius:50%;background:var(--accent,#c9a96e);margin-right:.4rem;vertical-align:middle}
-    #rosto-topo{margin:-.25rem 0 .75rem}
+    #rosto-topo{margin:0;padding:.75rem 1.25rem 0;flex-shrink:0}
     .evt-item.hidden-evt .evt-name{color:var(--text3)}
     .evt-item.hidden-evt .evt-thumb{opacity:.5}
     .evt-actions{grid-column:1 / -1;display:flex;gap:.5rem;align-items:center}
@@ -788,7 +788,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       .sheet-foot button{min-height:48px}
     }
     .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:1.25rem 1.25rem 1rem;border-bottom:1px solid var(--border);flex-shrink:0}
-    .sheet-head h2{font-size:.95rem;font-weight:600}
+    /* O nome do projeto fica à vista em todas as abas; comprido, corta. */
+    .sheet-head h2{font-size:.95rem;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:.75rem}
     .sheet-body{flex:1;overflow-y:auto;padding:1.25rem;-webkit-overflow-scrolling:touch}
     .sheet-foot{padding:1rem 1.25rem;border-top:1px solid var(--border);display:flex;gap:.75rem;flex-shrink:0;position:sticky;bottom:0;background:var(--bg);z-index:1}
     /* Tela de edição do projeto: ações no topo, abas, painéis, barra de salvar
@@ -2828,7 +2829,7 @@ const PAINEL_SCRIPT = `
       editingId = id || null;
       const e = id ? events.find(ev => ev.id === id) : (prefill || null);
       formAlbum = !!(id && e && String(e.galeriaAbertura || '').trim());
-      document.getElementById('form-title').textContent = id ? 'Editar evento' : 'Adicionar evento';
+      document.getElementById('form-title').textContent = id ? 'Editar: ' + ((e && e.title) || 'evento') : 'Adicionar evento';
       const slugEl = document.getElementById('f-slug');
       slugEl.value = e ? e.slug : '';
       slugEl.readOnly = !!id;
@@ -3039,6 +3040,7 @@ const PAINEL_SCRIPT = `
           title: 'Descartar alterações?',
           message: 'Você tem alterações não salvas neste evento.',
           confirmLabel: 'Descartar',
+          cancelLabel: 'Continuar editando',
           danger: true,
         });
         if (!ok) return;
@@ -3556,6 +3558,7 @@ const PAINEL_SCRIPT = `
       const message = opts.message || '';
       const confirmLabel = opts.confirmLabel || 'Confirmar';
       const danger = !!opts.danger;
+      const cancelLabel = opts.cancelLabel || 'Cancelar';
       const typeToConfirm = opts.typeToConfirm || '';
       return new Promise(function(resolve) {
         const prev = document.activeElement;
@@ -3573,7 +3576,7 @@ const PAINEL_SCRIPT = `
                 : '') +
             '</div>' +
             '<div class="confirm-foot">' +
-              '<button type="button" class="confirm-cancel">Cancelar</button>' +
+              '<button type="button" class="confirm-cancel">' + esc(cancelLabel) + '</button>' +
               '<button type="button" class="confirm-ok' + (danger ? ' danger' : '') + '"' + (typeToConfirm ? ' disabled' : '') + '>' + esc(confirmLabel) + '</button>' +
             '</div>' +
           '</div>';
@@ -3607,13 +3610,16 @@ const PAINEL_SCRIPT = `
             e.preventDefault();
             const next = e.shiftKey ? (idx <= 0 ? f.length - 1 : idx - 1) : (idx === f.length - 1 ? 0 : idx + 1);
             f[next].focus();
-          } else if (e.key === 'Enter' && !okBtn.disabled) { e.preventDefault(); done(true); }
+          // Com o foco em "Cancelar", Enter cancela: antes confirmava, e apagava.
+          } else if (e.key === 'Enter' && document.activeElement === cancelBtn) { e.preventDefault(); done(false); }
+          else if (e.key === 'Enter' && !okBtn.disabled) { e.preventDefault(); done(true); }
         }
         okBtn.addEventListener('click', () => done(true));
         cancelBtn.addEventListener('click', () => done(false));
         overlay.addEventListener('click', (e) => { if (e.target === overlay) done(false); });
         document.addEventListener('keydown', onKey, true);
-        setTimeout(() => (typeInput || okBtn).focus(), 30);
+        // O que apaga ou descarta começa no lado seguro.
+        setTimeout(() => (typeInput || (danger ? cancelBtn : okBtn)).focus(), 30);
       });
     }
 
@@ -5407,9 +5413,10 @@ const PAINEL_SCRIPT = `
     function ctSemana(iso) { return new Date(iso + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' }).replace('.', ''); }
 
     // Abrir a seção recomeça o formulário vazio com a data de hoje: a data que
-    // ficou do último lote, dias depois, seria a errada sem ninguém notar.
+    // ficou do último lote, dias depois, seria a errada sem ninguém notar. Vem
+    // antes da leitura: sem resposta do site, os campos já são só os do tipo.
     function abreContas() {
-      if (contas && !contasSujo()) { ctData = ''; contasLimpaForm(); }
+      if (!contasSujo()) { ctData = ''; contasLimpaForm(); }
       carregaContas();
     }
     async function carregaContas() {
@@ -5486,8 +5493,7 @@ const PAINEL_SCRIPT = `
         document.getElementById('ct-obs').value = r.nota;
       }
       contasTextosEstado();
-      if (primeira) contasLimpaForm();
-      else contasIgual();
+      contasIgual();
     }
     function contasFiltra(tipo) { ctFiltro = tipo; contasLista(); }
     function contasLista() {
@@ -5583,7 +5589,7 @@ const PAINEL_SCRIPT = `
       btn.focus({ preventScroll: true });
     }
     async function contasPodeTrocar() {
-      return !contasSujo() || confirmDialog({ title: 'Descartar o que está no formulário?', message: 'Há um lançamento digitado e ainda não salvo.', confirmLabel: 'Descartar', danger: true });
+      return !contasSujo() || confirmDialog({ title: 'Descartar o que está no formulário?', message: 'Há um lançamento digitado e ainda não salvo.', confirmLabel: 'Descartar', cancelLabel: 'Voltar ao formulário', danger: true });
     }
     async function contasEditar(id) {
       const l = contas && contas.lancamentos.find(x => x.id === id);

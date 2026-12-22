@@ -1376,6 +1376,14 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       const perguntou = await texto('#confirm-title');
       await aciona(page.locator('.confirm-ok'), toque);
       await page.locator('#ct-apagar').waitFor();
+      // Enter com o foco em "Cancelar" (onde uma confirmação de apagar começa) já
+      // confirmou: tem de cancelar.
+      await aciona(page.locator('#ct-apagar'), toque);
+      await page.waitForFunction(() => (document.activeElement || {}).className === 'confirm-cancel', null, { timeout: 3000 });
+      await page.keyboard.press('Enter');
+      await page.locator('.confirm-sheet').waitFor({ state: 'detached' });
+      await espera(page, 300);
+      registra(await page.locator('#ct-lista li').count() === 5, `${rotulo}: Contas: Enter em "Cancelar" não apaga`);
       await aciona(page.locator('#ct-apagar'), toque);
       await aciona(page.locator('.confirm-ok'), toque);
       await page.waitForFunction(() => document.querySelectorAll('#ct-lista li').length === 4, null, { timeout: 6000 });
