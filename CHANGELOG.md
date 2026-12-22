@@ -21,6 +21,27 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.11.0] — 22/12/2026
+
+- **Prestação de contas das doações.** A página `/contas` mostra quanto o álbum
+  recebeu, cada gasto e quanto sobrou, com uma tabela para baixar. As doações
+  aparecem somadas, sem nomes. O link sai na seção "Apoie o projeto" e na ajuda
+  quando a página é publicada.
+- **Painel: nova seção "Contas"**, para lançar, corrigir, importar e publicar.
+  Um registro guarda cada mudança, e o backup leva tudo.
+- **O painel avisa quando há foto solta na raiz do projeto (#266).** Na galeria
+  por capítulos, foto e vídeo fora das subpastas não aparecem no site, e nada
+  dizia isso. "Pastas e links…" agora mostra quantos são e onde mover.
+- **Acessibilidade:** a faixa do projeto em destaque, no topo das outras
+  páginas, passa a ser uma região própria para quem usa leitor de tela.
+
+**Por dentro**
+
+- **O `src/index.js` foi dividido (#255).** Eram 9 mil linhas com todas as
+  rotas; ficaram o roteador e o cron, em cerca de 600, e cada assunto virou um
+  arquivo (`src/rota-*.js`). O pacote publicado tem as mesmas declarações de
+  antes, uma a uma; só mudou o arquivo onde cada uma mora.
+
 ## [6.10.0] — 21/12/2026
 
 - **Links antigos de download voltam a funcionar (#266).** Quando um álbum
@@ -51,10 +72,6 @@ divergirem, e se o README ficar para trás.
   pede cada foto uma vez só.
 - **Documentação revista de ponta a ponta.** A árvore de arquivos da referência
   volta a estar completa, e um teste reprova quando ela ficar para trás.
-- **O `src/index.js` foi dividido (#255).** Eram 9 mil linhas com todas as
-  rotas; ficaram o roteador e o cron, em cerca de 600, e cada assunto virou um
-  arquivo (`src/rota-*.js`). O pacote publicado tem as mesmas declarações de
-  antes, uma a uma; só mudou o arquivo onde cada uma mora.
 
 ## [6.9.1] — 21/12/2026
 

@@ -6,7 +6,7 @@ import { getEvents, origemDoAlbum, enderecoDoAlbum, exigeAprovacao } from './uti
 import { SUMIRAM_RETENCAO_DIAS } from './config.js';
 import { checkAuth, jsonOk, jsonErr, SITE_URL } from './respostas.js';
 import { qrLinhas } from './qr.js';
-import { pastaDoDrive, alvoDaGaleria, DriveError, arvoreDePastas, listaPasta, ehVideo, semOcultas, normalizaOcultas } from './drive.js';
+import { pastaDoDrive, alvoDaGaleria, DriveError, arvoreDePastas, fotosSoltas, listaPasta, ehVideo, semOcultas, normalizaOcultas } from './drive.js';
 import { urlDaPasta } from './rota-envio.js';
 import { CAP_SLUG_RE } from './galeria-acesso.js';
 import { comChaveDaFoto } from './foto-copias.js';
@@ -121,9 +121,17 @@ export async function handlePastas(request, env, url) {
   let itens = [];
   let truncada = false;
   let erro = '';
+  // Fotos na raiz de uma galeria por capítulos: não aparecem no site (#266).
+  let soltas = 0;
+  let soltasMais = false;
   if (raiz) {
     try {
-      const a = await arvoreDePastas(env, raiz);
+      const [a, s] = await Promise.all([
+        arvoreDePastas(env, raiz),
+        // Só um aviso: se falhar, a janela abre sem ele.
+        event.galeriaCapitulos === true ? fotosSoltas(env, raiz).catch(() => null) : null,
+      ]);
+      if (s) { soltas = s.n; soltasMais = s.mais; }
       truncada = a.truncada;
       itens = a.itens.map(p => ({
         nome: p.nome, url: urlDaPasta(p), aberta: p.aberta, falhou: !!p.falhou,
@@ -136,7 +144,7 @@ export async function handlePastas(request, env, url) {
   }
   const res = jsonOk({
     slug, titulo: String(event.title || slug), aprovacao,
-    raiz: raiz ? urlDaPasta(raiz) : '', site, outras, itens, truncada, erro,
+    raiz: raiz ? urlDaPasta(raiz) : '', site, outras, itens, truncada, erro, soltas, soltasMais,
   });
   res.headers.set('Cache-Control', 'no-store');
   return res;

@@ -17,6 +17,7 @@ import { usoAtualizado } from './r2-limite.js';
 import { handleVideoLeve } from './video-leve.js';
 import { ehPrevia, fetchDaPrevia } from './previa.js';
 import { retomaSumidas } from './sumiram.js';
+import { handleContasPagina, handleContasAPI } from './rota-contas.js';
 import { getEvents, getAgenda, CorpoGrandeDemais, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
 import { disparoDoCron } from './disparo.js';
 import { credAws } from './rosto.js';
@@ -339,6 +340,7 @@ const worker = {
       if (path === '/api/settings/agenda' && method === 'PUT') return await handleSaveAgenda(request, env);
       // HEAD chega aqui como GET (ver o topo do fetch): ele não baixa nada, então
       // não pode marcar um backup como feito.
+      if (path === '/api/contas' && (method === 'GET' || method === 'POST')) return await handleContasAPI(request, env);
       if (path === '/api/backup' && method === 'GET') return await handleGetBackup(request, env, ctx, interno.headOnly === true);
       if (path === '/api/backup/restore' && method === 'POST') return await handleRestoreBackup(request, env);
       if (path === '/api/consent/export' && method === 'GET') return await handleConsentExport(request, env);
@@ -385,6 +387,9 @@ const worker = {
       if (path === '/sobre' && method === 'GET') return html(aboutHTML(await getAgenda(env), nonce), 200, nonce);
 
       // Gear list
+      if (path === '/contas' && method === 'GET') return await handleContasPagina(request, env, url, nonce, 'html');
+      if (path === '/contas.csv' && method === 'GET') return await handleContasPagina(request, env, url, nonce, 'csv');
+
       if (path === '/equipamentos' && method === 'GET') return html(gearHTML(), 200, nonce);
 
       // Public API
