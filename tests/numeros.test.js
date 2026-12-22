@@ -52,6 +52,12 @@ describe('numerosHTML', () => {
     for (const s of h.match(/<script[^>]*>/gi) || []) expect(s).toContain('nonce="N"');
     expect(h).not.toContain('innerHTML');
   });
+  it('diz quantos eventos só para a turma ficaram fora da conta', () => {
+    const com = (/** @type {number} */ fechados) => numerosHTML({ event: { slug: 'x' }, numeros: numerosDoAlbum(caps, resumo), base: '', nonce: 'N', fechados });
+    expect(com(1)).toContain('O evento só para a turma não entra na conta.');
+    expect(com(3)).toContain('Os 3 eventos só para a turma não entram na conta.');
+    expect(com(0)).not.toContain('só para a turma');
+  });
   it('álbum sem fotos ainda: sem seções vazias', () => {
     const h = numerosHTML({ event: { slug: 'x' }, numeros: numerosDoAlbum(caps, {}), base: '', nonce: 'N' });
     expect(h).toContain('Os números aparecem quando os eventos tiverem fotos.');

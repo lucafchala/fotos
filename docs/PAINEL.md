@@ -161,6 +161,10 @@ celular, passando várias doações de uma vez; já ficaram doações de fora. P
   o extrato. Previstos e custos que se repetem ficam no fim, em "Por vir";
 - um lançamento igual (tipo, dia e valor: `ctIguais`) **avisa e não impede**: duas
   doações de R$ 20 no mesmo dia são comuns;
+- "Virou gasto", nos previstos e nos custos que se repetem, é para quando a fatura
+  chega: o previsto passa a ser o gasto (o mesmo lançamento, sem contar duas
+  vezes) e o custo que se repete fica onde está e gera um gasto novo. Nada é salvo
+  antes de você conferir a data e o valor.
 - "Repetir o último" copia o último do tipo escolhido, menos a observação, que é
   daquele lançamento e vai para a página pública;
 - a resposta aparece **no formulário** (`#ct-aviso`): com o teclado aberto, o toast

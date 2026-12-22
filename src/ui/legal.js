@@ -158,8 +158,10 @@ export function legalHTML() {
     .contacts{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
     .contact{padding:1.1rem;border:1px solid var(--card-border);border-radius:12px;background:var(--card-bg)}
     .contact-role{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.45rem}
-    .contact a{font-size:.86rem;font-weight:500;word-break:break-word}
-    .contact p{font-size:.78rem;color:var(--text-muted);line-height:1.55;margin-top:.4rem}
+    .contact a{display:inline-flex;align-items:center;min-height:44px;font-size:.86rem;font-weight:500;word-break:break-word}
+    .contact .contact-role{margin-bottom:0}
+    .contact p{margin-top:0}
+    .contact p{font-size:.78rem;color:var(--text-muted);line-height:1.55}
 
     .note{font-size:.8rem;color:var(--text-dim);line-height:1.65;border-left:2px solid var(--border-dim);padding-left:1rem;margin-top:1.25rem;max-width:64ch}
 

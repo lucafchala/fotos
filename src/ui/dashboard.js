@@ -7,7 +7,7 @@ import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX } f
 const BASE = `
 ${fontFaceCSS()}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#0d0d0d;--bg2:#141414;--bg3:#1a1a1a;--border:#222;--text:#f0ebe5;--text2:#999;--text3:#8a8a8a;--accent:#f0ebe5;--red:#c0392b;--red-texto:#e07070;--green:#27ae60;--verde-texto:#4a9a4a;--radius:10px}
+:root{--bg:#0d0d0d;--bg2:#141414;--bg3:#1a1a1a;--border:#222;--borda-campo:#6a6a6a;--text:#f0ebe5;--text2:#999;--text3:#8a8a8a;--accent:#f0ebe5;--red:#c0392b;--red-texto:#e07070;--green:#27ae60;--verde-texto:#4a9a4a;--radius:10px}
 body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-text-size-adjust:100%}
 input,textarea,select,button{font-family:inherit;font-size:inherit}
 button{cursor:pointer}
@@ -78,7 +78,7 @@ export function loginHTML(opts = {}, nonce = '') {
     .subtitle{font-size:.8rem;color:var(--text3);margin-bottom:2rem}
     .field{display:flex;flex-direction:column;gap:.5rem;margin-bottom:1.25rem}
     label{font-size:.8125rem;font-weight:500;color:var(--text3)}
-    input[type=password]{width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.875rem 1rem;border-radius:var(--radius);font-size:1rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
+    input[type=password]{width:100%;background:var(--bg2);border:1px solid var(--borda-campo);color:var(--text);padding:.875rem 1rem;border-radius:var(--radius);font-size:1rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
     input[type=password]:focus{border-color:#444}
     .btn-primary{width:100%;background:var(--accent);color:#0a0a0a;padding:.9rem;border:none;border-radius:var(--radius);font-size:.9rem;font-weight:600;letter-spacing:.02em;margin-top:.5rem;transition:opacity .2s,transform .15s;-webkit-appearance:none}
     .btn-primary:hover:not(:disabled){opacity:.9;transform:translateY(-1px)}
@@ -582,6 +582,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .ct-itens{list-style:none}
     .ct-itens li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 .75rem;align-items:center;padding:.3rem 0;font-size:.85rem}
     .ct-itens li+li{border-top:1px solid var(--border)}
+    .ct-bt{display:flex;flex-wrap:wrap;gap:.5rem}
+    @media (max-width:600px){.ct-itens .ct-vir .ct-bt{grid-column:1/-1;padding:.25rem 0 .35rem}}
     .ct-itens b{font-weight:500;overflow-wrap:anywhere}
     .ct-itens .ct-v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
     .ct-itens .ct-v.entra{color:var(--verde-texto)}
@@ -592,9 +594,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     /* projetos: busca e filtros num bloco só */
     .filtros{display:grid;gap:.625rem;padding:1rem}
     @media(min-width:700px){.filtros{grid-template-columns:2fr 1fr;align-items:center}}
-    .filtros input,.filtros select{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.65rem .8rem;border-radius:9px;font-size:.85rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
+    .filtros input,.filtros select{width:100%;background:var(--bg);border:1px solid var(--borda-campo);color:var(--text);padding:.65rem .8rem;border-radius:9px;font-size:.85rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
     .filtros-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem}
-    .filtros input:focus,.filtros select:focus{border-color:#3a3a3a}
+    .filtros input:focus,.filtros select:focus{border-color:#9a9a9a}
     /* Faixa de chips que rola para o lado: a rolagem corta o que passa da
        caixa, e o contorno de foco passa 4 px do chip — daí os 4 px de recheio,
        devolvidos por uma margem negativa (nada sai do lugar). */
@@ -687,8 +689,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .cap-item .barra-trilho{grid-column:1 / -1}
     .filtros-metricas{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;padding:.75rem}
     .filtros-metricas .chips{flex:0 1 auto}
-    .filtros-metricas select{flex:1 1 200px;min-width:0;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.6rem .8rem;border-radius:9px;font-size:.85rem;outline:none;-webkit-appearance:none}
-    .filtros-metricas select:focus{border-color:#3a3a3a}
+    .filtros-metricas select{flex:1 1 200px;min-width:0;background:var(--bg);border:1px solid var(--borda-campo);color:var(--text);padding:.6rem .8rem;border-radius:9px;font-size:.85rem;outline:none;-webkit-appearance:none}
+    .filtros-metricas select:focus{border-color:#9a9a9a}
     .metrics-atualizado{align-self:center;font-size:.72rem;color:var(--text3)}
     .resumo-delta{font-size:.72rem;color:var(--text2);margin-top:.35rem;line-height:1.4;font-variant-numeric:tabular-nums}
     .resumo-num{font-variant-numeric:tabular-nums}
@@ -829,8 +831,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
        (era #555 fixo, 2,5:1 sobre o bloco); o que a separa é a caixa baixa. */
     .dica-rotulo{font-weight:400;text-transform:none;letter-spacing:.02em}
     .field label.toggle-label{font-size:.85rem;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text)}
-    .field input,.field textarea,.field select{width:100%;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.8rem .875rem;border-radius:8px;font-size:.9rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
-    .field input:focus,.field textarea:focus{border-color:#3a3a3a}
+    .field input,.field textarea,.field select{width:100%;background:var(--bg2);border:1px solid var(--borda-campo);color:var(--text);padding:.8rem .875rem;border-radius:8px;font-size:.9rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
+    .field input:focus,.field textarea:focus{border-color:#9a9a9a}
     .field textarea{resize:vertical;min-height:100px;line-height:1.55}
     .field-hint{font-size:.7rem;color:var(--text3);line-height:1.5}
     .field-hint a{color:var(--text2);text-decoration:underline;text-underline-offset:2px}
@@ -857,8 +859,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .photo-list{display:flex;flex-direction:column;gap:.5rem;margin-bottom:.625rem}
     .photo-row-inner{display:flex;align-items:center;gap:.5rem}
     .photo-num{font-size:.7rem;font-weight:600;color:var(--text3);width:1rem;flex-shrink:0;text-align:center}
-    .photo-row-inner input{flex:1;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.65rem .75rem;border-radius:7px;font-size:.82rem;outline:none;transition:border-color .2s;min-width:0}
-    .photo-row-inner input:focus{border-color:#3a3a3a}
+    .photo-row-inner input{flex:1;background:var(--bg2);border:1px solid var(--borda-campo);color:var(--text);padding:.65rem .75rem;border-radius:7px;font-size:.82rem;outline:none;transition:border-color .2s;min-width:0}
+    .photo-row-inner input:focus{border-color:#9a9a9a}
     .photo-mini{width:36px;height:36px;border-radius:5px;object-fit:cover;flex-shrink:0;background:var(--bg3);display:none}
     .photo-badge{font-size:.65rem;font-weight:500;letter-spacing:.06em;color:#4a8a4a;background:#091409;border:1px solid #162016;padding:.2rem .5rem;border-radius:4px;display:inline-block;margin-top:.3rem;margin-left:1.5rem}
     .photo-oculta{color:#d9a441;background:#1a1305;border-color:#3a2b0c}
@@ -929,8 +931,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .cat-chip button:hover{background:rgba(192,57,43,.15);color:var(--red)}
     .cat-empty{font-size:.78rem;color:var(--text3)}
     .cat-add{display:flex;gap:.5rem}
-    .cat-add input{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.6rem .75rem;border-radius:7px;font-size:.82rem;outline:none}
-    .cat-add input:focus{border-color:#3a3a3a}
+    .cat-add input{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--borda-campo);color:var(--text);padding:.6rem .75rem;border-radius:7px;font-size:.82rem;outline:none}
+    .cat-add input:focus{border-color:#9a9a9a}
     /* required marker */
     .req-star{color:var(--red-texto)}
     /* bigger cover preview */
@@ -997,8 +999,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .confirm-body p{font-size:.82rem;color:var(--text2);line-height:1.55}
     .confirm-type-label{display:block;font-size:.78rem;color:var(--text2);margin-top:1rem}
     .confirm-type-label strong{color:var(--text)}
-    .confirm-type-input{display:block;width:100%;margin-top:.5rem;background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:.7rem .875rem;border-radius:8px;font-size:.875rem;outline:none;transition:border-color .2s}
-    .confirm-type-input:focus{border-color:#3a3a3a}
+    .confirm-type-input{display:block;width:100%;margin-top:.5rem;background:var(--bg2);border:1px solid var(--borda-campo);color:var(--text);padding:.7rem .875rem;border-radius:8px;font-size:.875rem;outline:none;transition:border-color .2s}
+    .confirm-type-input:focus{border-color:#9a9a9a}
     .confirm-foot{padding:0 1.5rem 1.5rem;display:flex;gap:.75rem;justify-content:flex-end}
     .confirm-foot button{padding:.7rem 1.25rem;border-radius:8px;font-size:.82rem;font-weight:500;border:1px solid var(--border);background:none;color:var(--text2);transition:border-color .2s,color .2s,background .2s}
     .confirm-foot .confirm-cancel:hover{border-color:#3a3a3a;color:var(--text)}
@@ -1511,6 +1513,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <h3>Versão ${escape(VERSAO)}</h3>
         <p class="bloco-desc">O que mudou nas últimas versões:</p>
         <ul class="novidades">
+          <li><strong>6.15</strong>: em Contas, "Virou gasto" lança a fatura que chegou a partir do previsto ou do custo mensal; campos com borda visível.</li>
           <li><strong>6.14</strong>: Contas aceita várias doações seguidas e mostra a soma de cada dia; confirmações e avisos mais claros em todo o painel.</li>
           <li><strong>6.13</strong>: as capas da página do projeto saem do próprio site, e a prestação de contas mostra até quando o site está pago e quanto custa um mês.</li>
           <li><strong>6.12</strong>: a prestação de contas diz até quando o saldo paga o site, com custos que se repetem e importação mais segura.</li>
@@ -2327,6 +2330,7 @@ const PAINEL_SCRIPT = `
         case 'contasTextos': contasTextos(el); break;
         case 'contasDevolvido': contasDevolvido(el); break;
         case 'contasEditar': contasEditar(el.dataset.id); break;
+        case 'contasVirouGasto': contasVirouGasto(el.dataset.id); break;
         case 'contasApagar': contasApagar(); break;
         case 'downloadBackup': downloadBackup(); break;
         case 'exportConsentCSV': exportConsentCSV(); break;
@@ -5524,10 +5528,11 @@ const PAINEL_SCRIPT = `
         const entra = l.tipo === 'doacao' || l.tipo === 'rendimento';
         const vir = l.tipo === 'previsto' || l.tipo === 'fixo';
         const nome = l.descricao || CT_TIPOS[l.tipo];
-        const quando = !vir ? '' : l.tipo === 'fixo' ? 'cobra em ' + diaBR(l.data) : 'previsto para ' + diaBR(l.data) + (l.data < hojeEmSaoPaulo() ? ' (já passou: lance o gasto e apague este)' : '');
+        const quando = !vir ? '' : l.tipo === 'fixo' ? 'cobra em ' + diaBR(l.data) : 'previsto para ' + diaBR(l.data) + (l.data < hojeEmSaoPaulo() ? ' (já passou: se foi pago, toque em Virou gasto)' : '');
         const det = [quando, l.tipo === 'rendimento' ? CT_TIPOS[l.tipo] : '', CT_CATS[l.categoria] || '', l.original, l.estimado ? 'aproximado' : '', l.devolver ? 'a devolver para você' : '', l.nota].filter(Boolean).join(' · ');
-        return '<li><b>' + esc(nome) + (det ? '<small>' + esc(det) + '</small>' : '') + '</b><span class="ct-v' + (entra ? ' entra' : '') + '">' + (entra ? '+ ' : l.cada ? '' : '− ') + esc(reaisDe(l.centavos)) + (l.cada ? ' ' + CT_REPETE[l.cada] : '') + '</span>' +
-          '<button type="button" class="btn-sm" data-onclick="contasEditar" data-id="' + esc(l.id) + '" aria-label="Editar ' + esc(nome + ' de ' + diaBR(l.data) + ', ' + reaisDe(l.centavos)) + '">Editar</button></li>';
+        return '<li' + (vir ? ' class="ct-vir"' : '') + '><b>' + esc(nome) + (det ? '<small>' + esc(det) + '</small>' : '') + '</b><span class="ct-v' + (entra ? ' entra' : '') + '">' + (entra ? '+ ' : l.cada ? '' : '− ') + esc(reaisDe(l.centavos)) + (l.cada ? ' ' + CT_REPETE[l.cada] : '') + '</span>' +
+          '<span class="ct-bt">' + (vir ? '<button type="button" class="btn-sm" data-onclick="contasVirouGasto" data-id="' + esc(l.id) + '" aria-label="Virou gasto: ' + esc(nome + ', ' + reaisDe(l.centavos)) + '">Virou gasto</button>' : '') +
+          '<button type="button" class="btn-sm" data-onclick="contasEditar" data-id="' + esc(l.id) + '" aria-label="Editar ' + esc(nome + ' de ' + diaBR(l.data) + ', ' + reaisDe(l.centavos)) + '">Editar</button></span></li>';
       };
       const grupo = (titulo, soma, itens) => '<div class="ct-dia"><h3>' + esc(titulo) + '</h3><span>' + esc(soma) + '</span></div><ul class="ct-itens">' + itens.map(linha).join('') + '</ul>';
       const d = ctPorDia(ls);
@@ -5609,6 +5614,24 @@ const PAINEL_SCRIPT = `
       contasPreenche(l);
       document.getElementById('ct-form-t').scrollIntoView({ block: 'center' });
       document.getElementById('ct-valor').focus({ preventScroll: true });
+    }
+    // A fatura chegou. O previsto passa a ser o gasto (o mesmo lançamento, para
+    // não contar duas vezes); o custo que se repete fica e serve de modelo.
+    async function contasVirouGasto(id) {
+      const l = contas && contas.lancamentos.find(x => x.id === id);
+      if (!l || !await contasPodeTrocar()) return;
+      const hoje = hojeEmSaoPaulo();
+      contasPreenche(l, l.tipo === 'fixo');
+      document.getElementById('ct-tipo').value = 'gasto';
+      document.getElementById('ct-data').value = l.tipo === 'previsto' && l.data < hoje ? l.data : hoje;
+      // O valor da fatura é o exato: "aproximado" sai junto.
+      document.getElementById('ct-estimado').checked = false;
+      contasCampos();
+      contasAviso('Confira a data e o valor da fatura antes de salvar.', '');
+      document.getElementById('ct-form-t').scrollIntoView({ block: 'center' });
+      const valor = /** @type {HTMLInputElement} */ (document.getElementById('ct-valor'));
+      valor.focus({ preventScroll: true });
+      valor.select();
     }
     async function contasRepetir() {
       const tipo = document.getElementById('ct-tipo').value;

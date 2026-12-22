@@ -220,6 +220,14 @@ try {
     await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 10, clientY: 10 })));
     await page.waitForTimeout(300);
     registra(estado.fotos.some(f => f === 'FOTO1=w2400-rw'), `${nome}: ampliar pede w2400`, estado.fotos.slice(-2));
+    // Só com o teclado: fechar, voltar à foto e abrir de novo, na mesma foto.
+    if (/^Desktop/.test(nome)) for (const tecla of ['Enter', 'Space']) {
+      await page.keyboard.press('Escape');
+      await page.locator('#c-img').focus();
+      await page.keyboard.press(tecla);
+      const lb = await page.evaluate(() => ({ aberto: !!document.querySelector('#lightbox.open'), foco: (document.activeElement || {}).id, foto: /** @type {HTMLImageElement} */ (document.getElementById('lb-img')).src, y: window.scrollY }));
+      registra(lb.aberto && lb.foco === 'lb-fechar' && lb.foto.includes('FOTO1') && lb.y === 0, `${nome}: a foto amplia com a tecla ${tecla}`, lb);
+    }
     registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
   }

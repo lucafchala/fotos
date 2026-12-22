@@ -1388,6 +1388,26 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await aciona(page.locator('.confirm-ok'), toque);
       await page.waitForFunction(() => document.querySelectorAll('#ct-lista li').length === 4, null, { timeout: 6000 });
       registra(perguntou.includes('Descartar'), `${rotulo}: Contas: editar por cima do que está digitado pergunta antes; apagar confirma`, perguntou);
+      // A fatura chegou: o previsto passa a ser o gasto; o custo mensal fica e gera um.
+      const antes = JSON.parse(String(w.kv.get('contas')));
+      const base = { categoria: 'servidor', original: '', devolver: false, nota: '' };
+      w.kv.set('contas', JSON.stringify({ ...antes, rev: antes.rev + 1, lancamentos: [...antes.lancamentos,
+        { ...base, id: 'p1', tipo: 'previsto', data: '2026-01-12', descricao: 'Fatura', centavos: 4000, estimado: true, cada: '' },
+        { ...base, id: 'f1', tipo: 'fixo', data: '2027-02-01', descricao: 'Servidor', centavos: 3000, estimado: true, cada: 'mes' }] }));
+      await page.reload();
+      const botoes = page.locator('[data-onclick="contasVirouGasto"]');
+      await botoes.first().waitFor();
+      if (toque) registra((await alvosPequenos(page, '#tab-contas')).length === 0, `${rotulo}: Contas: "Virou gasto" com alvo de 44 px`, await alvosPequenos(page, '#tab-contas'));
+      await print(page, `contas-virou-${rotulo.split(' ')[0].toLowerCase()}`);
+      for (const id of ['p1', 'f1']) {
+        await aciona(page.locator(`[data-onclick="contasVirouGasto"][data-id="${id}"]`), toque);
+        await page.waitForFunction(() => (document.activeElement || {}).id === 'ct-valor', null, { timeout: 3000 });
+        await page.fill('#ct-valor', id === 'p1' ? '41,20' : '31,50');
+        await page.press('#ct-valor', 'Enter');
+        await page.waitForFunction(n => document.querySelectorAll('[data-onclick="contasVirouGasto"]').length === 1 && document.querySelectorAll('#ct-lista li').length === n, id === 'p1' ? 6 : 7, { timeout: 6000 });
+      }
+      const fim = JSON.parse(String(w.kv.get('contas'))).lancamentos.map((/** @type {any} */ l) => [l.id === 'p1' || l.id === 'f1' ? l.id : 'x', l.tipo, l.centavos, !!l.estimado].join(' '));
+      registra(fim.includes('p1 gasto 4120 false') && fim.includes('f1 fixo 3000 true') && fim.includes('x gasto 3150 false') && fim.length === 7, `${rotulo}: Contas: "Virou gasto" troca o previsto e copia o custo mensal, com o valor da fatura`, fim);
       registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: Contas sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
     } finally {
       await ctx.close();
