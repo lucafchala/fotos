@@ -17,7 +17,7 @@
 //   cai no login; este fica) → baixar o backup (no computador; a linha "Último
 //   backup" passa a dizer hoje) → a sessão cair no meio de uma edição (e o
 //   rascunho voltar) → excluir o evento de teste → o backup, com a sessão
-//   caída, leva ao login.
+//   caída, leva ao login. À parte, Contas: lançar doações e conferir por dia.
 // E, no caminho, o que só um navegador mostra: a navegação no lugar certo
 // (barra de baixo no celular, lateral no computador), nada vazando para o
 // lado, alvos de toque de 44 px, campo que não dá zoom no iPhone, menu com
@@ -1333,13 +1333,77 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
   });
 }
 
+// ---- Contas: lançar várias doações e conferir ------------------------------
+// O que o dono faz no celular com o extrato ao lado. Valores inventados.
+for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
+  ['iPhone 390@3', { width: 390, height: 844 }, 3, true],
+  ['Computador 1440@1', { width: 1440, height: 900 }, 1, false],
+])) {
+  await cenario(`${rotulo}: Contas`, async () => {
+    const doacao = (/** @type {string} */ id, /** @type {string} */ data, /** @type {number} */ centavos) => ({ id, tipo: 'doacao', data, descricao: '', categoria: '', centavos, original: '', devolver: false, estimado: false, nota: '', cada: '' });
+    const livro = { rev: 1, publicado: false, nota: '', onde: '', atualizadoEm: '', historico: [], lancamentos: [doacao('d1', '2026-01-10', 2000), doacao('d2', '2026-01-10', 5000), doacao('d3', '2026-01-11', 1000)] };
+    const { w, ctx, page, estado } = await abre(viewport, dpr, toque, { ...SEMENTE, contas: JSON.stringify(livro) });
+    const texto = async (/** @type {string} */ s) => ((await page.locator(s).textContent()) || '').replace(/\u00a0/g, ' ');
+    const temTexto = (/** @type {string} */ s, /** @type {string} */ t) => page.waitForFunction(([a, b]) => ((document.querySelector(a) || {}).textContent || '').includes(b), [s, t], { timeout: 6000 });
+    try {
+      await aciona(page.locator('nav.nav [data-tab="contas"]'), toque);
+      await page.locator('#ct-lista li').first().waitFor();
+      const dias = await page.locator('.ct-dia').evaluateAll(es => es.map(e => (e.textContent || '').replace(/\u00a0/g, ' ')));
+      registra(dias.join('|') === 'dom, 11/01/20261 doação, R$ 10,00|sáb, 10/01/20262 doações, R$ 70,00', `${rotulo}: Contas: a lista vem por dia, com contagem e soma`, dias);
+      if (toque) registra((await alvosPequenos(page, '#tab-contas')).length === 0, `${rotulo}: Contas: alvos de 44 px`, await alvosPequenos(page, '#tab-contas'));
+      await page.fill('#ct-data', '2026-01-10');
+      await page.fill('#ct-valor', '20');
+      const avisou = await texto('#ct-igual');
+      await page.press('#ct-valor', 'Enter');
+      await temTexto('#ct-aviso', 'Lançado');
+      const depois = await page.evaluate(() => ['ct-tipo', 'ct-data', 'ct-valor'].map(id => /** @type {HTMLInputElement} */ (document.getElementById(id)).value).concat((document.activeElement || {}).id || ''));
+      registra(avisou.includes('já há um lançamento igual') && (await texto('#ct-aviso')).includes('3 doações, R$ 90,00') && depois.join('|') === 'doacao|2026-01-10||ct-valor',
+        `${rotulo}: Contas: repetido avisa sem impedir, a resposta traz a conta do dia, e tipo, data e foco ficam para a próxima`, { avisou, depois });
+      await print(page, `contas-${rotulo.split(' ')[0].toLowerCase()}`);
+      // Outra aba gravou no meio: nada do digitado se perde, e tentar de novo grava.
+      const outro = JSON.parse(String(w.kv.get('contas')));
+      w.kv.set('contas', JSON.stringify({ ...outro, rev: outro.rev + 1 }));
+      await page.fill('#ct-valor', '33,50');
+      await page.press('#ct-valor', 'Enter');
+      await temTexto('#ct-aviso', 'mudaram');
+      const ficou = await page.inputValue('#ct-valor');
+      await page.press('#ct-valor', 'Enter');
+      await temTexto('#ct-aviso', 'Lançado');
+      registra(ficou === '33,50' && JSON.parse(String(w.kv.get('contas'))).lancamentos.length === 5, `${rotulo}: Contas: com outra aba gravando no meio, o digitado fica e a segunda tentativa grava uma vez só`, ficou);
+      // Editar com algo digitado pergunta; apagar mora na edição e confirma.
+      await page.fill('#ct-valor', '1');
+      await aciona(page.locator('#ct-lista [data-onclick="contasEditar"]').first(), toque);
+      const perguntou = await texto('#confirm-title');
+      await aciona(page.locator('.confirm-ok'), toque);
+      await page.locator('#ct-apagar').waitFor();
+      // Enter com o foco em "Cancelar" (onde uma confirmação de apagar começa) já
+      // confirmou: tem de cancelar.
+      await aciona(page.locator('#ct-apagar'), toque);
+      await page.waitForFunction(() => (document.activeElement || {}).className === 'confirm-cancel', null, { timeout: 3000 });
+      await page.keyboard.press('Enter');
+      await page.locator('.confirm-sheet').waitFor({ state: 'detached' });
+      await espera(page, 300);
+      registra(await page.locator('#ct-lista li').count() === 5, `${rotulo}: Contas: Enter em "Cancelar" não apaga`);
+      await aciona(page.locator('#ct-apagar'), toque);
+      await aciona(page.locator('.confirm-ok'), toque);
+      await page.waitForFunction(() => document.querySelectorAll('#ct-lista li').length === 4, null, { timeout: 6000 });
+      registra(perguntou.includes('Descartar'), `${rotulo}: Contas: editar por cima do que está digitado pergunta antes; apagar confirma`, perguntou);
+      registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: Contas sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    } finally {
+      await ctx.close();
+      await w.fecha();
+    }
+  });
+}
+
 // ---- Acessibilidade automática (axe-core), tela de login e painel, claro e escuro
 // Um Worker novo por tema; a CSP segue valendo (o axe entra por CDP, ver
 // scripts/axe.mjs) e o vigia continua de olho em qualquer mensagem dela.
 for (const escuro of [false, true]) {
   const tema = escuro ? 'tema escuro' : 'tema claro';
   await cenario(`axe, ${tema}`, async () => {
-    const w = await sobeWorker({ kv: SEMENTE, contadores: CONTADORES });
+    // Com lançamentos: vazia, a lista não mostra ao axe nem um dia nem um botão.
+    const w = await sobeWorker({ kv: { ...SEMENTE, contas: JSON.stringify({ rev: 1, lancamentos: [{ id: 'g', tipo: 'gasto', data: '2026-01-10', descricao: 'Servidor', categoria: 'servidor', centavos: 3000, devolver: true }, { id: 'd', tipo: 'doacao', data: '2026-01-10', centavos: 2000 }] }) }, contadores: CONTADORES });
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: escuro ? 'dark' : 'light' });
     try {
       const page = await ctx.newPage();
@@ -1366,7 +1430,7 @@ for (const escuro of [false, true]) {
       await espera(page, 600);
       await verificaAxe(page, registra, `painel: Métricas, aba Galeria com capítulos (${tema})`);
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('nav.nav [data-tab="contas"]')).click());
-      await page.locator('#ct-publicar').waitFor();
+      await page.locator('#ct-lista li').first().waitFor();
       await verificaAxe(page, registra, `painel: Contas (${tema})`);
       registra(csp.length === 0 && erros.length === 0, `axe (${tema}): sem erro de JS nem mensagem de CSP`, [...erros, ...csp]);
     } finally {

@@ -611,8 +611,8 @@ describe('o cartão com cadeado no álbum', () => {
   const resumo = /** @type {any} */ ({ CAP_VIAGEM_0001: { n: 3, capas: [], p: [202605, 202605], a: {} }, CAP_FORMATU_001: { n: 2, capas: [], p: [202612, 202612], a: {} } });
   const fechado = { slug: FESTA.slug, titulo: 'Festa de formatura', data: '2026-11-20', href: `/${FESTA.slug}` };
   /** @param {string} estilo */
-  const pagina = estilo => albumHTML({
-    event: /** @type {any} */ ({ ...ALBUM, galeriaEstilo: estilo }), titulo: 'Entre Nós', caps, resumo, ocultasSet: new Set(), restrito: false, indexavel: false,
+  const pagina = (estilo, capitulos = caps) => albumHTML({
+    event: /** @type {any} */ ({ ...ALBUM, galeriaEstilo: estilo }), titulo: 'Entre Nós', caps: capitulos, resumo, ocultasSet: new Set(), restrito: false, indexavel: false,
     origem: DOMINIO, base: '/galeria/entrenos2026', barraDono: '', avisoTrunc: '', botaoRosto: false, rostoDialog: '', scripts: '', fechados: [fechado],
   });
 
@@ -625,6 +625,14 @@ describe('o cartão com cadeado no álbum', () => {
       expect(capitulosDoIndice(html, 'entrenos2026')).toEqual(['viagem', 'formatura']);
       expect(html).not.toContain(`data-cap="${FESTA.slug}"`);
     }
+  });
+
+  it('conta na abertura e no título da linha do tempo: o mesmo número nos dois', () => {
+    // Mais que EVENTOS_COMPACTOS: é a grade por ano que escreve a conta no título.
+    const muitos = Array.from({ length: 9 }, (_, i) => ({ id: `CAP_EVENTO_000${i}`, slug: `evento-${i}`, nome: `Evento ${i}` }));
+    const html = pagina('mosaico', muitos);
+    expect(html).toContain('<p class="al-meta">10 eventos</p>');
+    expect(html).toContain('>Os 10 eventos</h2>');
   });
 
   it('entra na linha pela data do evento', () => {

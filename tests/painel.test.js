@@ -238,7 +238,7 @@ describe('estrutura do painel', () => {
 
   it('ajustes em cinco grupos — Site, Dados, Conta, Links, Sobre — e as ações sensíveis marcadas', () => {
     const ajustes = html.slice(html.indexOf('<section id="tab-settings"'));
-    const grupos = [...ajustes.matchAll(/<h2 class="grupo-titulo">([^<]+)<\/h2>/g)].map(m => m[1]);
+    const grupos = [...ajustes.matchAll(/<h2 class="grupo-titulo"[^>]*>([^<]+)<\/h2>/g)].map(m => m[1]);
     expect(grupos).toEqual(['Site', 'Dados', 'Conta', 'Links', 'Sobre']);
     expect((html.match(/class="bloco sensivel"/g) || []).length).toBe(2);
     expect(html).toMatch(/class="bloco sensivel">[\s\S]*?Restaurar backup/);

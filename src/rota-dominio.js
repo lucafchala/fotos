@@ -138,9 +138,9 @@ function paginaDaEditora(album, erro) {
 <link rel="icon" type="image/svg+xml" href="/icon-entrenos.svg">
 <style>*{box-sizing:border-box;margin:0}body{min-height:100vh;display:grid;place-items:center;padding:24px;background:${PALETA_ALBUM.bg};color:${PALETA_ALBUM.txt};font:16px/1.5 system-ui,sans-serif}
 form{width:min(22rem,100%);display:flex;flex-direction:column;gap:.8rem}h1{font-size:1.4rem}p{color:${PALETA_ALBUM.txt2};font-size:.92rem}
-input{min-height:48px;padding:0 1rem;border-radius:12px;border:1px solid ${PALETA_ALBUM.borda};background:${PALETA_ALBUM.card};color:${PALETA_ALBUM.txt};font:inherit;font-size:16px}
+input{width:100%;min-height:48px;padding:0 1rem;border-radius:12px;border:1px solid ${PALETA_ALBUM.borda};background:${PALETA_ALBUM.card};color:${PALETA_ALBUM.txt};font:inherit;font-size:16px}
 button{min-height:48px;border:0;border-radius:999px;background:${PALETA_ALBUM.sol};color:#141a33;font:inherit;font-weight:700;cursor:pointer}
-.erro{color:#f0b46a}a{color:${PALETA_ALBUM.txt2};font-size:.85rem}</style></head><body>
+.erro{color:#f0b46a}a{color:${PALETA_ALBUM.txt2};font-size:.85rem;display:inline-flex;align-items:center;min-height:44px;align-self:flex-start}</style></head><body>
 <form method="post" action="/api/editora/entrar"><h1>${escape(album.titulo)}</h1><p>Entrada da editora do álbum.</p>
 <input type="hidden" name="slug" value="${escape(album.slug)}">
 <label><span class="sr" style="position:absolute;left:-9999px">Senha</span><input type="password" name="senha" autocomplete="current-password" required minlength="8" maxlength="100" placeholder="Senha" aria-label="Senha"></label>
