@@ -139,6 +139,8 @@ export async function handleContasAPI(request, env) {
   } else if (b.acao === 'devolvido') {
     const { aDevolver } = totais(c);
     if (!aDevolver) return jsonErr('Não há nada a devolver.', 400);
+    // Um registro por gasto: com o clique errado, é o que diz quais remarcar.
+    for (const l of c.lancamentos) if (l.devolver) registraMudanca(c, `Devolvido: ${resumoDoLancamento(l)}`, agora);
     c.lancamentos = c.lancamentos.map(l => (l.devolver ? { ...l, devolver: false } : l));
     registraMudanca(c, `Devolveu para si o que adiantou: ${reais(aDevolver)}`, agora);
   } else if (b.acao === 'ajustar') {

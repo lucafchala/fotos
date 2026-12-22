@@ -46,7 +46,7 @@ describe('até quando o saldo paga o site', () => {
   it('paga as cobranças em ordem até uma não caber; sem custo fixo, não diz nada', () => {
     expect(duracao(livro(10000), HOJE)).toBeNull();
     // 19/01, 19/02 e 19/03 cabem (90); o domínio de 25/03 não.
-    expect(duracao(livro(10000, { centavos: 3000, data: '2027-01-19' }, { centavos: 2000, data: '2027-03-25', cada: 'ano' }), HOJE)).toEqual({ ate: '2027-03-25', alem: false, meses: 3 });
+    expect(duracao(livro(10000, { centavos: 3000, data: '2027-01-19' }, { centavos: 2000, data: '2027-03-25', cada: 'ano' }), HOJE)).toEqual({ ate: '2027-03-25', alem: false, meses: 3, semSaldo: false });
   });
   it('data velha anda sozinha, e a cobrança de hoje não conta de novo', () => {
     expect(duracao(livro(6000, { centavos: 3000, data: '2020-01-22' }), HOJE)).toMatchObject({ ate: '2027-03-22', meses: 3 });
@@ -56,8 +56,24 @@ describe('até quando o saldo paga o site', () => {
     expect(duracao(livro(300, { centavos: 100, data: '2026-12-31' }), HOJE)?.ate).toBe('2027-03-31');
   });
   it('saldo no vermelho e saldo enorme', () => {
-    expect(duracao(livro(10, { centavos: 100, data: '2026-12-30' }), HOJE)).toEqual({ ate: '2026-12-30', alem: false, meses: 0 });
+    expect(duracao(livro(10, { centavos: 100, data: '2026-12-30' }), HOJE)).toEqual({ ate: '2026-12-30', alem: false, meses: 0, semSaldo: false });
     expect(duracao(livro(99_000_000, { centavos: 1, data: '2027-01-01' }), HOJE)).toMatchObject({ alem: true, meses: 120 });
+  });
+  it('sem saldo livre, nem a página nem o cálculo dizem que o site está pago', () => {
+    // Só o domínio anual, longe: antes a página dizia "cerca de 10 meses" com −R$ 150.
+    const dominio = l({ id: 'f', tipo: 'fixo', cada: 'ano', centavos: 6682, data: '2027-11-06', descricao: 'Domínio' });
+    for (const gasto of [10000, 25000]) {
+      const c = { ...contasVazias(), lancamentos: [l({ id: 'd', tipo: 'doacao', centavos: 10000 }), l({ id: 'g', centavos: gasto }), dominio] };
+      expect(duracao(c, HOJE)).toMatchObject({ semSaldo: true });
+      const h = contasHTML({ v: visaoPublica(c, HOJE), previa: false, noAlbum: true });
+      expect(h).toContain('não há saldo livre');
+      expect(h).not.toContain('O saldo livre paga');
+    }
+  });
+  it('próxima cobrança a mais de um ano é erro de digitação', () => {
+    const b = { tipo: 'fixo', valor: '75', descricao: 'Domínio', cada: 'ano' };
+    expect('lancamento' in validaLancamento({ ...b, data: '2027-12-22' }, HOJE)).toBe(true);
+    expect(validaLancamento({ ...b, data: '2072-11-06' }, HOJE)).toEqual({ erro: expect.stringContaining('até um ano') });
   });
   it('o custo que se repete não mexe no saldo, exige a frequência e aceita data futura', () => {
     expect(totais(livro(10000, { centavos: 3000 }))).toMatchObject({ saldo: 10000, livre: 10000, pago: 0 });
@@ -120,6 +136,20 @@ describe('CSV', () => {
     expect(troca).toMatchObject({ atualizados: 1, removidos: [{ id: 'b' }] });
     // Arquivo com erro não apaga nada.
     expect(importaCSV(c, 'id,tipo,data,valor\na,doacao,2026-12-21,x', HOJE, novoId(), true)).toEqual({ erro: expect.any(String) });
+  });
+  it('aspa que não fecha recusa o arquivo, em vez de engolir e apagar as linhas seguintes', () => {
+    const c = { ...contasVazias(), lancamentos: [l({ id: 'a' }), l({ id: 'b' })] };
+    const cortado = 'id,tipo,data,descricao,valor,nota\na,gasto,2026-12-01,Servidor,"1,00","ver fatura\nb,gasto,2026-12-01,Servidor,"1,00",';
+    expect(leCSV('a,b\n1,"x')).toBeNull();
+    expect(leCSV('a,b\n1,"x"y')).toBeNull();
+    expect(leCSV('a,b\n1,"x"')).toEqual([['a', 'b'], ['1', 'x']]);
+    expect(importaCSV(c, cortado, HOJE, novoId(), true)).toEqual({ erro: expect.stringContaining('aspa') });
+  });
+  it('coluna que falta no arquivo mantém o que já estava lançado; coluna vazia limpa', () => {
+    const antes = l({ id: 'a', categoria: 'servidor', devolver: true, estimado: true, nota: 'n', original: 'US$ 1' });
+    const c = { ...contasVazias(), lancamentos: [antes] };
+    expect(importaCSV(c, 'id,tipo,data,valor\na,gasto,2026-12-01,"9,00"', HOJE, novoId())).toMatchObject({ lancamentos: [{ centavos: 900, descricao: antes.descricao, categoria: 'servidor', devolver: true, estimado: true, nota: 'n', original: 'US$ 1' }] });
+    expect(importaCSV(c, 'id,tipo,data,valor,devolver,nota\na,gasto,2026-12-01,"9,00",,', HOJE, novoId())).toMatchObject({ lancamentos: [{ devolver: false, nota: '', estimado: true }] });
   });
   it('tudo ou nada: uma linha errada recusa o arquivo e diz qual', () => {
     expect(importaCSV(contasVazias(), 'tipo,data,valor\ndoacao,2026-12-21,50\ndoacao,2026-12-21,cinquenta', HOJE, novoId())).toEqual({ erro: expect.stringMatching(/^Linha 3: /) });
@@ -219,8 +249,9 @@ describe('rotas', () => {
     const api = (/** @type {any} */ corpo) => pede(FOTOS, `${SITE}/api/contas`, { corpo, dono: true });
     const r = await (await api({ acao: 'devolvido', rev: 1 })).json();
     expect(r.totais).toMatchObject({ saldo: 5950, aDevolver: 0, guardado: 5950 });
-    expect(r.historico[0].texto).toBe('Devolveu para si o que adiantou: R$ 40,50');
-    expect((await api({ acao: 'devolvido', rev: 2 })).status).toBe(400);
+    expect(r.historico[0].texto).toContain('Devolvido: Gasto de 01/12/2026, R$ 30,00');
+    expect(r.historico.at(-1).texto).toBe('Devolveu para si o que adiantou: R$ 40,50');
+    expect((await api({ acao: 'devolvido', rev: r.rev })).status).toBe(400);
   });
   it('importar substituindo registra cada lançamento que saiu', async () => {
     const FOTOS = kv({ ...contasVazias(), rev: 1, lancamentos: [l({ id: 'd1', tipo: 'doacao', centavos: 6000 }), l({ id: 'd2', tipo: 'doacao', centavos: 2000 })] });

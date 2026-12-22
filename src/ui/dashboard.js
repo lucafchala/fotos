@@ -1286,7 +1286,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <label class="field ct-larga" data-ct-so="gasto previsto rendimento fixo"><span>Observação (aparece na página)</span><input type="text" id="ct-nota" maxlength="300"></label>
         <label class="ct-marca" data-ct-so="gasto previsto rendimento fixo"><input type="checkbox" id="ct-estimado"> Valor aproximado</label>
         <label class="ct-marca" data-ct-so="gasto"><input type="checkbox" id="ct-devolver"> Eu adiantei: falta devolver para mim (só você vê)</label>
-        <p class="bloco-desc ct-larga" data-ct-so="fixo">Serve só para a página calcular até quando o saldo paga o site. Não sai do saldo: lance cada cobrança como gasto quando ela vier.</p>
+        <p class="bloco-desc ct-larga" data-ct-so="fixo">Serve só para a página calcular até quando o saldo paga o site. Não sai do saldo: lance cada cobrança como gasto quando ela vier. Se a próxima já está lançada como gasto previsto, ponha aqui a data da seguinte.</p>
         <p class="bloco-desc ct-larga" data-ct-so="doacao">De uma doação o site guarda só a data e o valor. A página mostra o total, sem nomes.</p>
         <div class="secao-acoes ct-larga">
           <button type="submit" class="btn-add" id="ct-salvar">Lançar</button>
@@ -5304,7 +5304,7 @@ const PAINEL_SCRIPT = `
       const quadros = [['Recebido em doações', t.recebido, t.nDoacoes + (t.nDoacoes === 1 ? ' doação' : ' doações')], ['Gastos do site', t.pago, ''], ['Saldo', t.saldo, t.rendimentos ? 'com ' + reaisDe(t.rendimentos) + ' de rendimento' : ''],
         ['Livre', t.livre, t.reservado ? 'já sem ' + reaisDe(t.reservado) + ' previstos' : ''], ['A devolver para você', t.aDevolver, 'só você vê'], ['Deve haver guardado', t.guardado, 'até você se devolver']];
       const d = r.duracao;
-      if (d) quadros.push(['O saldo livre paga até', d.alem ? '10 anos ou mais' : diaBR(d.ate), d.alem ? '' : d.meses < 1 ? 'menos de um mês' : 'cerca de ' + d.meses + (d.meses === 1 ? ' mês' : ' meses')]);
+      if (d) quadros.push(d.semSaldo ? ['O saldo livre paga até', 'Sem saldo livre', ''] : ['O saldo livre paga até', d.alem ? '10 anos ou mais' : diaBR(d.ate), d.alem ? '' : d.meses < 1 ? 'menos de um mês' : 'cerca de ' + d.meses + (d.meses === 1 ? ' mês' : ' meses')]);
       const res = document.getElementById('ct-resumo');
       res.hidden = false;
       res.innerHTML = quadros.map(q => '<div class="resumo-card"><div class="resumo-num">' + esc(typeof q[1] === 'number' ? reaisDe(q[1]) : q[1]) + '</div><div class="resumo-lab">' + esc(q[0]) + '</div>' + (q[2] ? '<div class="resumo-delta">' + esc(q[2]) + '</div>' : '') + '</div>').join('');
@@ -5332,6 +5332,13 @@ const PAINEL_SCRIPT = `
       const tipo = document.getElementById('ct-tipo').value;
       document.querySelectorAll('#ct-form [data-ct-so]').forEach(el => { el.toggleAttribute('hidden', !el.getAttribute('data-ct-so').split(' ').includes(tipo)); });
       document.getElementById('ct-data-t').textContent = tipo === 'fixo' ? 'Próxima cobrança' : 'Data';
+      // Num custo novo, a data de hoje já preenchida tiraria a primeira cobrança
+      // da estimativa (só contam as de amanhã em diante): melhor pedir a data.
+      const data = document.getElementById('ct-data');
+      if (!document.getElementById('ct-id').value) {
+        if (tipo === 'fixo' && data.value === hojeEmSaoPaulo()) data.value = '';
+        else if (tipo !== 'fixo' && !data.value) data.value = hojeEmSaoPaulo();
+      }
     }
     function contasPreenche(l) {
       const val = (id, v) => { document.getElementById(id).value = v; };
@@ -5383,7 +5390,8 @@ const PAINEL_SCRIPT = `
       const ok = await confirmDialog({ title: 'Já me devolvi ' + reaisDe(contas.totais.aDevolver), message: 'Confirme só depois de tirar esse valor do dinheiro das doações. A marca "Eu adiantei" sai de ' + n + (n === 1 ? ' gasto' : ' gastos') + '. Nada muda na página pública.', confirmLabel: 'Já me devolvi' });
       if (!ok) return;
       btn.disabled = true;
-      await gravaContas({ acao: 'devolvido' }, 'Pronto: nada a devolver.');
+      // Um gasto aberto para edição ainda teria a marca, e salvar a poria de volta.
+      if (await gravaContas({ acao: 'devolvido' }, 'Pronto: nada a devolver.')) document.getElementById('ct-devolver').checked = false;
       btn.disabled = false;
     }
     async function contasTextos(btn) {
@@ -5416,10 +5424,15 @@ const PAINEL_SCRIPT = `
       campo.value = '';
       if (!arq || !contas) return;
       if (arq.size > 900000) return toast('Arquivo grande demais.', 'err');
-      const csv = await arq.text();
+      // O Excel em português costuma salvar CSV em Windows-1252: lido como UTF-8,
+      // "Domínio" iria para a página com os acentos estragados.
+      const bytes = await arq.arrayBuffer();
+      let csv;
+      try { csv = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { csv = new TextDecoder('windows-1252').decode(bytes); }
       const troca = document.getElementById('ct-substituir').checked;
-      const ok = await confirmDialog({ title: troca ? 'Trocar todos os lançamentos' : 'Importar lançamentos', message: arq.name + ': as linhas com id já existente são atualizadas, as outras entram como novas. ' + (troca ? 'Os lançamentos que não estiverem no arquivo são apagados; o registro de mudanças guarda quais eram.' : 'Nada é apagado.'), confirmLabel: troca ? 'Trocar' : 'Importar', danger: troca });
+      const ok = await confirmDialog({ title: troca ? 'Trocar todos os lançamentos' : 'Importar lançamentos', message: arq.name + ': as linhas com id já existente são atualizadas, as outras entram como novas. ' + (troca ? 'Os lançamentos que não estiverem no arquivo são apagados. Antes, uma cópia do que há hoje é baixada: importar essa cópia desfaz a troca.' : 'Nada é apagado.'), confirmLabel: troca ? 'Trocar' : 'Importar', danger: troca });
       if (!ok) return;
+      if (troca && contas.lancamentos.length) contasExportar();
       const r = await gravaContas({ acao: 'importar', csv: csv, substituir: troca }, r => r.novos + ' novos, ' + r.atualizados + ' atualizados' + (r.removidos ? ', ' + r.removidos + (r.removidos === 1 ? ' apagado' : ' apagados') : '') + '.');
       // Desmarca depois de usar: esquecida, a opção apagaria na próxima vez.
       if (r) document.getElementById('ct-substituir').checked = false;

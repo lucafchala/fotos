@@ -145,7 +145,9 @@ soma quanto devolver e quanto deve haver guardado até lá, e "Já me devolvi"
 doações uma a uma e o registro de mudanças **não saem na página pública**. De
 uma doação o servidor guarda só data e valor, mesmo que venha mais. Importar um
 CSV atualiza por `id` e não apaga; só com "apagar o que não estiver no arquivo"
-marcado (6.12.0) saem os lançamentos ausentes, cada um no registro. A página nasce fora do ar (404); o dono
+marcado (6.12.0) saem os lançamentos ausentes, cada um no registro, e antes disso
+o painel baixa uma cópia do que havia. Coluna que falta no arquivo mantém o valor
+atual, e arquivo com aspas que não fecham é recusado. A página nasce fora do ar (404); o dono
 logado vê a prévia em `/contas`. Testes: `tests/contas.test.js`.
 
 **Até quando o saldo paga o site (6.12.0).** O "custo que se repete" tem valor,
@@ -153,7 +155,9 @@ frequência (mês ou ano) e a data da próxima cobrança. Ele **não é gasto**:
 sai do saldo, e cada cobrança é lançada como gasto quando vem. `duracao()` paga
 as próximas cobranças em ordem de data com o saldo **livre** até uma não caber,
 e a página diz o mês. A data anda sozinha quando passa. Sem nenhum custo desses,
-a estimativa não aparece. Ela não conta doação futura nem rendimento.
+a estimativa não aparece; sem saldo livre, a página diz isso em vez de um prazo.
+Uma cobrança já lançada como "gasto previsto" não deve ser também a próxima do
+custo que se repete: contaria duas vezes. Ela não conta doação futura nem rendimento.
 
 **Como a página nasce.** O servidor entrega o HTML com a lista de eventos **já
 desenhada** (primeira pintura sem esperar o JS), os eventos e as categorias como

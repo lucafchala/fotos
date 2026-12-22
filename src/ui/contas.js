@@ -67,6 +67,7 @@ const secaoHTML = (id, titulo, texto, itens) => (itens.length ? `
 function duracaoHTML({ duracao: d, fixos }) {
   if (!d) return '';
   const mes = new Date(`${d.ate}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+  if (d.semSaldo) return secaoHTML('ct-dura', 'Por quanto tempo o site está pago', '<strong>Hoje não há saldo livre para os próximos custos.</strong> Estes são os custos que se repetem.', fixos);
   const prazo = d.alem ? 'O saldo livre paga o site por mais de 10 anos.'
     : d.meses < 1 ? 'O saldo livre paga menos de um mês de site.'
       : `O saldo livre paga cerca de ${d.meses} ${d.meses === 1 ? 'mês' : 'meses'} de site, até ${mes}.`;

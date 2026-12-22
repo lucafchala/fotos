@@ -37,7 +37,9 @@ export const CATEGORIAS = {
 };
 
 export const MAX_LANCAMENTOS = 1000;
-const MAX_HISTORICO = 200;
+// Maior que MAX_LANCAMENTOS: uma importação que troca tudo registra cada
+// lançamento que saiu, e não pode empurrar o próprio registro para fora.
+const MAX_HISTORICO = 1500;
 const MAX_CENTAVOS = 100_000_000; // R$ 1 milhão: acima disso é dedo a mais
 
 /** @returns {Contas} */
@@ -65,7 +67,7 @@ export function centavosDe(v) {
   if (typeof v === 'number') v = Number.isFinite(v) ? v.toFixed(2) : '';
   if (typeof v !== 'string') return null;
   const s = v.replace(/R\$|\s/g, '');
-  const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(s) || /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);
+  const m = /^([1-9]\d{0,2}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(s) || /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);
   if (!m) return null;
   const c = Number(m[1].replace(/\./g, '')) * 100 + Number((m[2] || '').padEnd(2, '0'));
   return c > 0 && c <= MAX_CENTAVOS ? c : null;
@@ -100,6 +102,8 @@ export function validaLancamento(b, hoje) {
   const descricao = linha(b.descricao, 120);
   if (!descricao) return { erro: 'Escreva o que foi.' };
   if (tipo === 'fixo' && !Object.hasOwn(REPETE, String(b.cada))) return { erro: 'Diga se o custo se repete por mês ou por ano.' };
+  // Ano digitado errado (2072) sumiria da estimativa sem ninguém notar.
+  if (tipo === 'fixo' && b.data > cobranca(hoje, 'ano', 1)) return { erro: 'A próxima cobrança tem de ser em até um ano.' };
   return {
     lancamento: {
       tipo, data: b.data, descricao, centavos,
@@ -153,7 +157,7 @@ export function registraMudanca(c, texto, agora) {
 }
 
 /** @param {Omit<Lancamento, 'id'>} l uma linha para o registro de mudanças */
-export const resumoDoLancamento = l => `${TIPOS[l.tipo]} de ${dataBR(l.data)}, ${reais(l.centavos)}${l.descricao ? ` (${l.descricao})` : ''}`;
+export const resumoDoLancamento = l => `${TIPOS[l.tipo]} de ${dataBR(l.data)}, ${reais(l.centavos)}${l.cada ? ` ${REPETE[l.cada]}` : ''}${l.descricao ? ` (${l.descricao})` : ''}`;
 
 /** @param {Lancamento[]} ls */
 const soma = ls => ls.reduce((n, l) => n + l.centavos, 0);
@@ -192,15 +196,17 @@ const MAX_ANOS = 10;
 
 /**
  * Até quando o saldo livre paga os custos que se repetem: paga as cobranças em
- * ordem de data até uma não caber. `null` sem nenhum custo fixo. É uma
+ * ordem de data até uma não caber. `null` sem nenhuma cobrança à frente. É uma
  * estimativa sobre o que já entrou: não conta doação futura.
  *
  * Custo fixo NÃO é gasto: não entra no saldo (cada cobrança é lançada como
  * gasto quando acontece). Por isso só contam as datas depois de hoje; a data
  * lançada pode ficar velha sem estragar a conta.
  * @param {Contas} c @param {string} hoje AAAA-MM-DD em São Paulo
- * @returns {{ ate: string, alem: boolean, meses: number } | null} `ate`: a
- *   primeira cobrança que não cabe (com `alem`, o limite da simulação)
+ * @returns {{ ate: string, alem: boolean, meses: number, semSaldo: boolean } | null}
+ *   `ate`: a primeira cobrança que não cabe (com `alem`, o limite da
+ *   simulação). `semSaldo`: não sobra nada livre, e então `ate` não é prazo
+ *   nenhum: dizer "pago até" com o saldo zerado seria mentira.
  */
 export function duracao(c, hoje) {
   const fixos = c.lancamentos.filter(l => l.tipo === 'fixo');
@@ -218,15 +224,17 @@ export function duracao(c, hoje) {
       if (em > hoje) cobrancas.push({ em, centavos: l.centavos });
     }
   }
+  if (!cobrancas.length) return null;
   cobrancas.sort((a, b) => a.em.localeCompare(b.em));
   let sobra = totais(c).livre;
+  const semSaldo = sobra <= 0;
   let ate = limite, alem = true;
   for (const x of cobrancas) {
     sobra -= x.centavos;
     if (sobra < 0) { ate = x.em; alem = false; break; }
   }
   const [a1, m1, d1] = hoje.split('-').map(Number), [a2, m2, d2] = ate.split('-').map(Number);
-  return { ate, alem, meses: Math.max(0, (a2 - a1) * 12 + m2 - m1 - (d2 < d1 ? 1 : 0)) };
+  return { ate, alem, meses: Math.max(0, (a2 - a1) * 12 + m2 - m1 - (d2 < d1 ? 1 : 0)), semSaldo };
 }
 
 /** @param {{ data: string }} a @param {{ data: string }} b */
@@ -268,7 +276,7 @@ export const COLUNAS_CSV = ['id', 'tipo', 'data', 'descricao', 'categoria', 'val
 export function linhasPublicasCSV(v) {
   const valor = (/** @type {number} */ c) => (c / 100).toFixed(2).replace('.', ',');
   return [
-    { tipo: 'Doações', data: v.ultima, descricao: `${v.totais.nDoacoes} doações somadas`, categoria: '', valor: valor(v.totais.recebido), original: '', estimado: '', nota: '' },
+    { tipo: 'Doações', data: v.ultima, descricao: v.totais.nDoacoes === 1 ? '1 doação' : `${v.totais.nDoacoes} doações somadas`, categoria: '', valor: valor(v.totais.recebido), original: '', estimado: '', nota: '' },
     ...[['Rendimento', v.rendimentos], ['Gasto', v.gastos], ['Gasto previsto', v.previstos], ['Custo por mês', v.fixos.filter(l => l.cada === 'mes')], ['Custo por ano', v.fixos.filter(l => l.cada === 'ano')]].flatMap(([tipo, ls]) => /** @type {typeof v.gastos} */ (ls).map(l => ({
       tipo, data: l.data, descricao: l.descricao, categoria: CATEGORIAS[l.categoria] || '', valor: valor(l.centavos), original: l.original,
       estimado: l.estimado ? 'sim' : '', nota: l.nota,
@@ -278,8 +286,11 @@ export function linhasPublicasCSV(v) {
 
 /**
  * CSV → linhas de células. Aceita vírgula ou ponto e vírgula (o Excel em
- * português salva com ponto e vírgula), aspas e BOM.
+ * português salva com ponto e vírgula), aspas e BOM. `null` quando as aspas
+ * não casam (arquivo cortado ou editado à mão): o resto viraria uma célula só, e com
+ * `substituir` a importação apagaria tudo o que ela engoliu.
  * @param {string} texto
+ * @returns {string[][] | null}
  */
 export function leCSV(texto) {
   const t = texto.replace(/^\uFEFF/, '');
@@ -296,12 +307,18 @@ export function leCSV(texto) {
     const ch = t[i];
     if (aspas) {
       if (ch !== '"') cel += ch;
-      else if (t[i + 1] === '"') { cel += '"'; i++; } else aspas = false;
+      else if (t[i + 1] === '"') { cel += '"'; i++; } else {
+        aspas = false;
+        // Depois da aspa que fecha só cabe o fim da célula: outra coisa é sinal
+        // de que ela era a abertura da célula de uma linha seguinte.
+        if (i + 1 < t.length && ![sep, '\r', '\n'].includes(t[i + 1])) return null;
+      }
     } else if (ch === '"' && !cel) aspas = true;
     else if (ch === sep) fechaCel();
     else if (ch === '\n') fechaLinha();
     else if (ch !== '\r') cel += ch;
   }
+  if (aspas) return null;
   fechaLinha();
   return linhas;
 }
@@ -325,6 +342,7 @@ const sim = v => /^(sim|s|true|1)$/i.test(v || '');
  */
 export function importaCSV(c, texto, hoje, novoId, substituir = false) {
   const linhas = leCSV(texto);
+  if (!linhas) return { erro: 'O arquivo tem aspas (") que não fecham direito. Nada foi importado.' };
   const cols = (linhas.shift() || []).map(s => s.trim().toLowerCase());
   const faltam = ['tipo', 'data', 'valor'].filter(k => !cols.includes(k));
   if (faltam.length) return { erro: `Faltam colunas no arquivo: ${faltam.join(', ')}.` };
@@ -337,9 +355,15 @@ export function importaCSV(c, texto, hoje, novoId, substituir = false) {
     const o = {};
     // O apóstrofo é a defesa contra fórmula que a exportação põe (csvCell).
     cols.forEach((k, j) => { o[k] = (cels[j] || '').trim().replace(/^'(?=[-=+@])/, ''); });
+    // Coluna que o arquivo não tem mantém o que já está lançado: sem isso, uma
+    // planilha sem a coluna "devolver" zerava o que falta devolver, calada.
+    const antes = porId.get(o.id);
+    const tem = (/** @type {string} */ k) => !antes || cols.includes(k);
     const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(o.data);
     const r = validaLancamento({
-      ...o, data: br ? `${br[3]}-${br[2]}-${br[1]}` : o.data, devolver: sim(o.devolver), estimado: sim(o.estimado), cada: /^m[eê]s$/i.test(o.cada || '') ? 'mes' : (o.cada || '').toLowerCase(),
+      ...antes, centavos: undefined, ...o, data: br ? `${br[3]}-${br[2]}-${br[1]}` : o.data,
+      devolver: tem('devolver') ? sim(o.devolver) : antes?.devolver, estimado: tem('estimado') ? sim(o.estimado) : antes?.estimado,
+      cada: !tem('cada') ? antes?.cada : /^m[eê]s$/i.test(o.cada || '') ? 'mes' : (o.cada || '').toLowerCase(),
     }, hoje);
     if ('erro' in r) return { erro: `Linha ${i + 2}: ${r.erro}` };
     if (o.id && !idValido(o.id)) return { erro: `Linha ${i + 2}: id inválido.` };

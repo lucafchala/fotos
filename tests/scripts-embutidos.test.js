@@ -27,7 +27,7 @@ import { variacoes, blocos } from './helpers/paginas.js';
 // legítima entra aqui com o mesmo cuidado com que entraria num import.
 const GLOBAIS_DO_BROWSER = [
   'window', 'document', 'console', 'navigator', 'location', 'history', 'performance',
-  'localStorage', 'sessionStorage', 'fetch', 'URL', 'URLSearchParams', 'Blob', 'FileReader', 'Image',
+  'localStorage', 'sessionStorage', 'fetch', 'URL', 'URLSearchParams', 'Blob', 'TextDecoder', 'FileReader', 'Image',
   'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame',
   'addEventListener', 'innerWidth', 'innerHeight', 'scrollY', 'scrollTo',
   // Galeria própria (#235): diagramação (getComputedStyle, ResizeObserver), a

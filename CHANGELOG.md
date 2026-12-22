@@ -30,7 +30,11 @@ divergirem, e se o README ficar para trás.
   arredondado para cima e que o exato entra quando a fatura chega.
 - **Painel → Contas:** novo tipo "Custo que se repete"; o botão "Já me devolvi"
   limpa de uma vez o que o dono tinha adiantado; e a importação pode apagar o
-  que não estiver no arquivo, com confirmação e tudo no registro.
+  que não estiver no arquivo, com confirmação, tudo no registro e uma cópia do
+  que havia baixada antes.
+- **Importação mais segura:** arquivo com aspas que não fecham é recusado, coluna que
+  falta não apaga o que já estava lançado, e a planilha salva pelo Excel em
+  português entra com os acentos certos.
 
 ## [6.11.0] — 22/12/2026
 
