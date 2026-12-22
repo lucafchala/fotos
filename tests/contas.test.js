@@ -112,11 +112,12 @@ describe('a meta: o site no ar até o fim de 2028', () => {
     expect(paga).not.toContain('#apoiar');
     expect(pagina(livro(72000, mensal), META)).not.toContain('#apoiar');
   });
-  it('o topo mostra o prazo, o que falta e o botão, e não o saldo; o saldo continua na página', () => {
+  it('o topo mostra o prazo, o custo por mês e o botão; nem o saldo nem o total que falta; o saldo continua na página', () => {
     const h = pagina(livro(10000, mensal));
     const topo = h.slice(h.indexOf('ct-topo duas'), h.indexOf('ct-grade"'));
     expect(topo).toContain('dezembro de 2028');
-    expect(topo).toContain('Faltam <strong>R$ 620</strong>');
+    expect(topo).toContain('cerca de <strong>R$ 30 por mês</strong>');
+    expect(h).not.toMatch(/Faltam|R\$ 620/);
     expect(topo).toContain('href="/#apoiar"');
     expect(topo).not.toContain('R$ 100');
     expect(h.slice(h.indexOf('ct-grade"'))).toContain('<dt>Saldo</dt><dd>R$ 100,00</dd>');
