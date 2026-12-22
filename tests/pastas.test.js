@@ -44,11 +44,18 @@ let env;
 let arvore;
 let falha;
 let chamadas;
+let inteiras;
+let naRaiz;
+let falhaSoltas;
+let maisPaginas;
 
 beforeEach(async () => {
   limpaCacheDrive();
   falha = new Set();
   chamadas = [];
+  inteiras = 0;
+  naRaiz = [];
+  falhaSoltas = maisPaginas = false;
   arvore = {
     // Fora de ordem de propósito: a janela mostra em ordem natural.
     [RAIZ]: [pasta('PASTACAP_10_000001', '10 - Pista'), pasta('PASTACAP_02_000001', '2 - Cerimônia', '0-rk2')],
@@ -60,7 +67,13 @@ beforeEach(async () => {
     if (url.pathname === '/drive/v3/files') {
       const id = (url.searchParams.get('q') || '').match(/^'([^']+)' in parents/)?.[1];
       chamadas.push(id);
-      expect(url.searchParams.get('q')).toContain("mimeType = 'application/vnd.google-apps.folder'");
+      if (!(url.searchParams.get('q') || '').includes("mimeType = 'application/vnd.google-apps.folder'")) {
+        // Só a conta das fotos soltas pede a pasta inteira, e só a da raiz.
+        expect(id).toBe(RAIZ);
+        inteiras++;
+        if (falhaSoltas) return new Response('{}', { status: 500 });
+        return Response.json({ files: [...(arvore[id] || []), ...naRaiz], ...(maisPaginas ? { nextPageToken: 'x' } : {}) });
+      }
       if (falha.has(id)) return new Response('{}', { status: 500 });
       return Response.json({ files: arvore[id] || [] });
     }
@@ -165,6 +178,44 @@ describe('GET /api/pastas', () => {
     expect(j.raiz).toBe(`https://drive.google.com/drive/folders/${RAIZ}`);
     expect(j.itens).toEqual([]);
     expect(j.erro).not.toBe('');
+  });
+
+  describe('fotos soltas na raiz de uma galeria por capítulos (#266)', () => {
+    const solto = (id, name, mimeType, extra = {}) => ({ id, name, mimeType, ...extra });
+
+    it('conta fotos e vídeos, e não pastas nem documentos', async () => {
+      naRaiz = [
+        solto('SOLTA_000000000001', 'a.jpg', 'image/jpeg'),
+        solto('SOLTA_000000000002', 'b.mov', 'video/quicktime'),
+        solto('SOLTA_000000000003', 'c.heic', 'application/octet-stream', { hasThumbnail: true }),
+        solto('SOLTA_000000000004', 'leia.pdf', 'application/pdf'),
+      ];
+      const j = await (await api('slug=formatura')).json();
+      expect([j.soltas, j.soltasMais]).toEqual([3, false]);
+      expect(inteiras).toBe(1);
+    });
+
+    it('pasta com mais de uma página: o número é o mínimo', async () => {
+      naRaiz = [solto('SOLTA_000000000001', 'a.jpg', 'image/jpeg')];
+      maisPaginas = true;
+      const j = await (await api('slug=formatura')).json();
+      expect([j.soltas, j.soltasMais]).toEqual([1, true]);
+    });
+
+    it('sem capítulos a foto da raiz aparece no site: nem pergunta', async () => {
+      naRaiz = [solto('SOLTA_000000000001', 'a.jpg', 'image/jpeg')];
+      const j = await (await api('slug=festa-teste')).json();
+      expect(j.soltas).toBe(0);
+      expect(inteiras).toBe(0);
+    });
+
+    it('a conta que falha não derruba a janela', async () => {
+      falhaSoltas = true;
+      const j = await (await api('slug=formatura')).json();
+      expect(j.erro).toBe('');
+      expect(j.soltas).toBe(0);
+      expect(j.itens).toHaveLength(2);
+    });
   });
 
   it('projeto sem pasta: nada do Drive, e nenhuma chamada a ele', async () => {

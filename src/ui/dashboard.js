@@ -3860,6 +3860,7 @@ const PAINEL_SCRIPT = `
         });
         (r.outras || []).forEach(function(o) { const li = el('li'); li.appendChild(link(o.rotulo, o.url)); ul.appendChild(li); });
         corpo.appendChild(ul);
+        if (r.soltas) corpo.appendChild(el('p', 'pa-alerta', (r.soltasMais ? 'Pelo menos ' : '') + (r.soltas === 1 ? '1 foto ou vídeo está solto' : r.soltas + ' fotos ou vídeos estão soltos') + ' na pasta do projeto, fora das subpastas, e não aparece' + (r.soltas === 1 ? '' : 'm') + ' no site. Mova para a subpasta do evento.'));
         if (r.erro) corpo.appendChild(el('p', 'pa-nota', 'O Drive não respondeu agora, então só a pasta do projeto aparece. ' + r.erro));
         else if (r.truncada) corpo.appendChild(el('p', 'pa-nota', 'A lista foi cortada aqui: o resto está dentro da pasta do projeto.'));
       }

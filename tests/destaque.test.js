@@ -81,6 +81,8 @@ describe('rotas', () => {
       const w = await frio();
       const h = await (await w.fetch(new Request('https://fotos.lucafchala.com/'), withDurableObjects({ FOTOS: kv([ev]) }), ctx)).text();
       expect(h.includes('class="dq-faixa"'), JSON.stringify(ev)).toBe(tem);
+      // Dentro de um <aside>: solta no <body>, fica fora de qualquer região para o leitor de tela.
+      expect(h.includes('<aside aria-label="Destaque"><a class="dq-faixa"'), JSON.stringify(ev)).toBe(tem);
       expect(h.includes('class="dq-cartao"')).toBe(tem);
       expect(h.includes('id="dq-pop"')).toBe(tem);
     }

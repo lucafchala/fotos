@@ -1728,7 +1728,8 @@ export function pastaInstagram(event) {
 // nível da pasta do projeto é uma página (`/galeria/<slug>/<capitulo>`) e a
 // raiz vira um índice de cartões. O índice custa UMA página da API (só as
 // subpastas); o capítulo é lido com `listaPasta` como se a subpasta fosse a
-// raiz. Fotos soltas na raiz não aparecem neste modo (documentado).
+// raiz. Fotos soltas na raiz não aparecem neste modo; quem avisa o dono é o
+// "Pastas e links…" do painel (`fotosSoltas`, #266).
 //
 // Quem aparece nas rotas é o `slug` do capítulo, feito do nome da pasta; o ID
 // da pasta nunca vem do navegador — o servidor o acha aqui, na lista que ele
@@ -2486,4 +2487,24 @@ export async function arvoreDePastas(env, pasta) {
   });
   const truncada = raiz.mais || raiz.lista.length > teto || dentro.some(d => !!d && d.mais);
   return { itens, truncada };
+}
+
+/**
+ * Quantas fotos e vídeos estão direto na raiz da pasta, fora de qualquer
+ * subpasta. Na galeria por capítulos eles não aparecem em lugar nenhum, e isso
+ * acontecia em silêncio (#266). Uma chamada, só quando o dono abre "Pastas e
+ * links…"; o índice público não faz nada a mais.
+ * @param {{ GOOGLE_DRIVE_API_KEY?: string }} env
+ * @param {{ id: string, resourceKey: string }} pasta
+ * @returns {Promise<{ n: number, mais: boolean }>} `mais`: a pasta não coube na
+ *   primeira página, então `n` é o mínimo
+ */
+export async function fotosSoltas(env, pasta) {
+  const chave = (env.GOOGLE_DRIVE_API_KEY || '').trim();
+  const pagina = await chamaDrive(chave, { id: pasta.id, rk: pasta.resourceKey }, '');
+  const n = (Array.isArray(pagina.files) ? pagina.files : []).filter((/** @type {any} */ f) => {
+    const tipo = f && typeof f.mimeType === 'string' ? tipoReal(f, f.mimeType) : '';
+    return tipo.startsWith('image/') || tipo.startsWith('video/');
+  }).length;
+  return { n, mais: !!pagina.nextPageToken };
 }

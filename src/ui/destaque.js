@@ -74,7 +74,7 @@ export function faixaDestaqueHTML(e) {
   const t = d.ate
     ? `<b>${escape(d.titulo)}</b> · <span class="dq-f-quando" data-dq-ate="${escape(d.ate)}">chega em ${escape(dataDoLancamento(d.ate))}</span>`
     : `<b>${escape(d.titulo)}</b> · o álbum está no ar`;
-  return `<a class="dq-faixa" href="${escape(d.url)}" data-acao="destaque-faixa"><span class="dq-f-k">${escape(d.linha)}</span><span class="dq-f-t">${t}</span><span class="dq-f-cta">${d.ate ? 'Abrir o site' : 'Ver o álbum'} <span aria-hidden="true">→</span></span></a>`;
+  return `<aside aria-label="Destaque"><a class="dq-faixa" href="${escape(d.url)}" data-acao="destaque-faixa"><span class="dq-f-k">${escape(d.linha)}</span><span class="dq-f-t">${t}</span><span class="dq-f-cta">${d.ate ? 'Abrir o site' : 'Ver o álbum'} <span aria-hidden="true">→</span></span></a></aside>`;
 }
 
 /**
