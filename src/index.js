@@ -2,64 +2,59 @@ import { chaveVapid, endpointValido, inscreve, desinscreve, marcaFotosNovas, env
 import { registraSaida, listaSaidas, desfazUmaSaida, geracaoDoIndice, marcaIndiceParaApagar, cancelaApagarIndice, indiceSeraApagadoEm, apagaIndiceDoAlbum, apagaIndicesVencidos } from './saidas.js';
 import { varreR2, lerRotaFoto, lerChaveFoto, respondeFoto, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2, assinadorDeFotos, assinaturaDaFotoConfere, apagaCopiasDaFoto } from './foto-rota.js';
 import { galleryHTML } from './ui/gallery.js';
-import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow, avisaIndexNow } from './indexnow.js';
+import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow } from './indexnow.js';
 import { eventHTML } from './ui/event.js';
 import { relatorioHTML } from './ui/relatorio.js';
 import { loginHTML, dashboardHTML, PAINEL_JS } from './ui/dashboard.js';
 import { supportHTML } from './ui/support.js';
 import { privacyHTML } from './ui/privacy.js';
 import { termsHTML } from './ui/terms.js';
-import { paginaDeErroHTML } from './ui/erro.js';
 import { aboutHTML } from './ui/about.js';
 import { gearHTML } from './ui/gear.js';
 import { legalHTML } from './ui/legal.js';
 import { docHTML } from './ui/doc.js';
-import { findDoc, LEGAL_DOCS } from './content/legal-docs.js';
-import { FONTS } from './content/fonts.js';
-import { VENDOR } from './content/vendor.js';
+import { findDoc } from './content/legal-docs.js';
 import { galeriaHTML, GALERIA_JS } from './ui/galeria.js';
 import { GALERIA_EXTRA_JS } from './ui/galeria-extra.js';
 import { ajudaHTML } from './ui/ajuda.js';
 import { numerosHTML, numerosDoAlbum } from './ui/numeros.js';
 import { galeriaIndiceHTML } from './ui/galeria-indice.js';
-import { ICON_SVG } from './content/icon-svg.js';
-import { ICONES } from './content/icons.js';
 import { nomeAmigavel } from './nomes.js';
 import { comDataDoDownload, ehJpeg } from './data-download.js';
 import { avisaAutor } from './avisoautor.js';
 import { qrLinhas } from './qr.js';
 import { usoAtualizado } from './r2-limite.js';
-import { resumoDoR2 } from './r2-limite.js';
 import { handleVideoLeve, qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
 import { ordemDaLinha, mesDoEvento, idsDeFotoDoIndice, comDatasDoDono, DATA_DO_EVENTO_RE, idDaCapa } from './ui/album.js';
 import { enviarHTML } from './ui/enviar.js';
 import {
-  EnvioError, envioLigado, saudeDoEnvio, criaSessao, enviaParte, consultaSessao, cancelaSessao, procuraDuplicata, cabeNoDrive,
-  selaSessao, abreSessao, nomeDeArquivo, tipoDoArquivo, bytesConferem, fpValido, dataModificada, limpaAssinatura, descricaoDoEnvio,
+  EnvioError, envioLigado, criaSessao, enviaParte, consultaSessao, cancelaSessao, procuraDuplicata, cabeNoDrive, selaSessao, abreSessao,
+  nomeDeArquivo, tipoDoArquivo, bytesConferem, fpValido, dataModificada, limpaAssinatura, descricaoDoEnvio,
 } from './envio.js';
-import { pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, urlLh3, urlOriginal, erroDaApi, idDriveValido, semOcultas, normalizaOcultas, normalizaFaixa, normalizaPendentes, casaRedesCacheado, pastaInstagram, normalizaCreditos, normalizaAjusteHorario, DriveError, alvoDaGaleria, lerResumo, registraResumo, comPrefixoDeCapitulo, listaCapitulos, comOrdemDoDono, politicaDaGaleria, politicaDoInstagram, periodoValido, pastasDeEnvio, arvoreDePastas, parseCreditos, planoPago, capVazio, chavesDeEnvio, chavePasta, medeCapas, normalizaProporcoes } from './drive.js';
+import {
+  pastaDoDrive, listaPasta, achaFoto, achaArquivo, ehVideo, temVideo, urlLh3, urlOriginal, erroDaApi, idDriveValido, semOcultas, normalizaOcultas,
+  normalizaFaixa, normalizaPendentes, casaRedesCacheado, pastaInstagram, normalizaCreditos, normalizaAjusteHorario, DriveError, alvoDaGaleria,
+  lerResumo, registraResumo, comPrefixoDeCapitulo, listaCapitulos, politicaDaGaleria, politicaDoInstagram, periodoValido, pastasDeEnvio,
+  arvoreDePastas, parseCreditos, planoPago, capVazio, chavesDeEnvio, chavePasta, medeCapas,
+} from './drive.js';
 
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
 const GALERIA_PASSE_SECS = 12 * 60 * 60;
 import { ehPrevia, fetchDaPrevia } from './previa.js';
-import { apagaSnapshotsDoProjeto, galeriasVaziasNoSnapshot, fotoNoSnapshot, pastasComArquivo } from './snapshot.js';
+import { apagaSnapshotsDoProjeto, fotoNoSnapshot, pastasComArquivo } from './snapshot.js';
 import { opcoesDaLista, listaApagadas, apagaApagadasDoProjeto, retomaSumidas } from './sumiram.js';
 import { listaPedidos, lePedido, gravaPedido, regravaPedido, migraLegado, podaResolvidos } from './pedidos.js';
 import {
-  getEvents, saveEvents, getCategories, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN,
-  getAgenda, saveAgenda, limpaAgenda, getUltimoBackup, registraUltimoBackup,
-  hashPassword, verifyPassword, generateToken, sha256Hex,
-  CorpoGrandeDemais, lerCorpo, lerTexto, lerFormulario,
-  verifySession, encerraOutrasSessoes, escape, validateSlug, origemDoAlbum, baseDaGaleria, counterStub, enderecoDoAlbum, enderecoDoEvento, albumLancado, albumSurpresa, albumAbertoAoPublico, albumListado, timingSafeEqual, RESERVED_SLUGS, generateId, checkRateLimit, peekRateLimit, takeToken, devolveToken,
-  noteKvFailure, noteDegraded, degradacoesDeTodos, guardaDegradacoes, toCount, errMessage,
-  bumpCounter, readTopFotos, readCounters, deleteCounters, readSerie, hojeEmSaoPaulo, diaMenos,
-  sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, sendSupportEmail, sendDriveCodeEmail, sendModeracaoEmail, emailCanonico,
-  toHttps, safeUrl, isLikelyImage, sortEvents, eventYear, csvResponse, ipParaLimite, stripImageMetadata,
-  TERMS_VERSION, CONSENT_LABEL, ACCESS_TYPES, ACCESS_DECLARATIONS, isRestrictedAccess, exigeAprovacao, aprovacaoLigada, paiDoAlbum, filhosDoAlbum, marcaDoAlbum, nomeDeConsentimento,
-  sendErrorAlert, sendLoginAlert, sendNoscriptSweepAlert, sendSaidasAlert, sendPedidosDeAcessoAlert, cotaDeEmail,
-  limparMensagemErro, PERF_ERR_MAX,
-  SESSION_TTL_SECS, sessionCookie, sessionRecord, sessionTokenFromRequest,
-  youtubeIdFrom, youtubeMaisFrom,
+  getEvents, saveEvents, getCategories, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN, getAgenda, saveAgenda, limpaAgenda, getUltimoBackup,
+  hashPassword, verifyPassword, generateToken, sha256Hex, CorpoGrandeDemais, lerCorpo, lerTexto, lerFormulario, verifySession, encerraOutrasSessoes,
+  escape, validateSlug, origemDoAlbum, baseDaGaleria, counterStub, enderecoDoAlbum, enderecoDoEvento, albumLancado, albumSurpresa,
+  albumAbertoAoPublico, albumListado, timingSafeEqual, RESERVED_SLUGS, generateId, checkRateLimit, peekRateLimit, takeToken, devolveToken,
+  noteKvFailure, noteDegraded, guardaDegradacoes, toCount, errMessage, bumpCounter, readTopFotos, readCounters, deleteCounters, readSerie,
+  hojeEmSaoPaulo, diaMenos, sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, sendSupportEmail, sendDriveCodeEmail,
+  sendModeracaoEmail, emailCanonico, toHttps, safeUrl, isLikelyImage, sortEvents, eventYear, ipParaLimite, stripImageMetadata, TERMS_VERSION,
+  CONSENT_LABEL, ACCESS_TYPES, ACCESS_DECLARATIONS, isRestrictedAccess, exigeAprovacao, aprovacaoLigada, paiDoAlbum, filhosDoAlbum, marcaDoAlbum,
+  nomeDeConsentimento, sendErrorAlert, sendLoginAlert, sendNoscriptSweepAlert, sendSaidasAlert, sendPedidosDeAcessoAlert, cotaDeEmail,
+  limparMensagemErro, PERF_ERR_MAX, SESSION_TTL_SECS, sessionCookie, sessionRecord, sessionTokenFromRequest, youtubeIdFrom, youtubeMaisFrom,
 } from './utils.js';
 import { chavePixValida } from './pix.js';
 import {
@@ -83,19 +78,19 @@ import {
   HONEYPOT_FIELD, honeypotTripped,
 } from './security.js';
 import {
-  SIGNING_SECRET_MIN_LENGTH, DRIVE_NONCE_TTL_SECS,
-  FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, DEFAULT_EVENT,
-  NOSCRIPT_SWEEP_MIN_SLUGS, NOSCRIPT_SWEEP_WINDOW_SECS, NOSCRIPT_RESTRITOS_POR_IP, HEALTHZ_CONTRATO, VERSAO,
-  DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, DRIVE_CLICK_BUCKET, FORM_LIMIT_PER_HOUR,
-  EMAIL_CODE_TTL_SECS, EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_DAILY_CAP,
-  EMAIL_CODE_VERIFY_BUCKET, EMAIL_RE, GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO, SITEMAP_PROJETOS_COM_CAPITULOS_PAGO, GALERIA_MAX_OCULTAS, FAIXA_MAX_FOTOS,
-  GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
-  DOMINIOS_DE_ALBUM, LANCAMENTO_MAX_DIAS, BUSCA_IP_BUCKET, BUSCA_LOTE_MAX, AVISO_INSCRICAO_IP_BUCKET,
-  PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX, ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico, METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE, SUMIRAM_RETENCAO_DIAS,
-  ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_PASSE_TTL_SECS,
-  ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR,
-  CORPO_JSON_MAX, CORPO_FORMULARIO_MAX, CORPO_BACKUP_MAX, CORPO_INDEXADOR_MAX,
-  PALETA_ALBUM, CONTROLE_DIAS_MAX, CONTROLE_SENHA_MIN, CONTROLE_SENHA_ERROS_IP_HORA, CONTROLE_SENHA_ERROS_DIA, CONTROLE_CODIGO_TENTATIVAS, CONTROLE_CODIGO_TTL_SECS, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, ACESSO_APARELHOS_MAX, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, TURNSTILE_SITE_KEY,
+  DRIVE_NONCE_TTL_SECS, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, DEFAULT_EVENT, NOSCRIPT_SWEEP_MIN_SLUGS, NOSCRIPT_SWEEP_WINDOW_SECS,
+  NOSCRIPT_RESTRITOS_POR_IP, DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, DRIVE_CLICK_BUCKET, FORM_LIMIT_PER_HOUR, EMAIL_CODE_TTL_SECS,
+  EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_DAILY_CAP, EMAIL_CODE_VERIFY_BUCKET, EMAIL_RE, GALERIA_MAX_CHAMADAS_IG,
+  GALERIA_MAX_CHAMADAS_IG_PAGO, GALERIA_MAX_OCULTAS, FAIXA_MAX_FOTOS, GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA,
+  GALERIA_REMOCAO_MOTIVOS, DOMINIOS_DE_ALBUM, LANCAMENTO_MAX_DIAS, BUSCA_IP_BUCKET, BUSCA_LOTE_MAX, AVISO_INSCRICAO_IP_BUCKET, PREVIA_SENHA_MIN,
+  PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, GALERIA_ABERTURA_MAX, GALERIA_ESTILOS, GALERIA_RECADO_MAX,
+  ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_SAIR_POR_IP_DIA, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_INDICE, esperaDaBuscaNoPico,
+  METRICAS_DIAS_MAX, GATE_METODOS, GALERIA_BAIXAR_BUCKET, DOWNLOAD_RETENTATIVA_MS, DOWNLOAD_OCUPADO_MIN_S, DOWNLOAD_OCUPADO_MAX_S, ROBO_UA_RE,
+  SUMIRAM_RETENCAO_DIAS, ENVIO_IP_BUCKET, ENVIO_PASSE_IP_BUCKET, ENVIO_PARTE_IP_BUCKET, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA,
+  ENVIO_PASSE_TTL_SECS, ENVIO_MAX_BYTES, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO, ENVIO_DECLARACAO, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR,
+  CORPO_FORMULARIO_MAX, CORPO_INDEXADOR_MAX, PALETA_ALBUM, CONTROLE_DIAS_MAX, CONTROLE_SENHA_MIN, CONTROLE_SENHA_ERROS_IP_HORA,
+  CONTROLE_SENHA_ERROS_DIA, CONTROLE_CODIGO_TENTATIVAS, CONTROLE_CODIGO_TTL_SECS, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, ACESSO_APARELHOS_MAX,
+  ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, TURNSTILE_SITE_KEY,
 } from './config.js';
 import { paginaDoCadeadoHTML, paginaDosPedidosHTML, ACESSO_ACEITE, ACESSO_ACEITE_V1, ACESSO_ACEITE_PROJETO } from './ui/acesso.js';
 import { paginaDeEntradaHTML, paginaVencidaHTML, comAvisoDeValidade } from './ui/entrada.js';
@@ -103,6 +98,34 @@ import {
   controleLigado, metodosDoControle, cookieDeControle, leControle, normalizaListaDeEmails, emailNaLista, chaveDoEmail,
   leListaDeEmails, gravaListaDeEmails, validadeDaGaleria, normalizaDisponivelAte,
 } from './controle.js';
+import {
+  SITE_URL, signingSecret, mintDriveNonce, mintFormToken, stripBody, PAINEL_INDISPONIVEL_MSG, checkTurnstile, verifyTurnstile, jsonSemCache,
+  tooManyRequests, checkAuth, readJsonBody, html, adminHtml, redirect, jsonOk, jsonErr, contentDisposition, errorPage, notFound, serverError,
+} from './respostas.js';
+import { shortHash, getTermsHash, handleConsentExport, pruneOldConsent } from './consentimento.js';
+import { hashSenhaPrevia, senhaPreviaConfere, marcaDoHash } from './senha-previa.js';
+import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert } from './projeto-regras.js';
+import { porCriacaoDesc, DESFECHOS_DA_FOTO } from './pedidos.js';
+import {
+  handleManifest, ICONES_PNG, handleIconePng, handleIcon, handleComingSoonOgImage, FONT_BY_PATH, handleFont, VENDOR_BY_PATH, handleVendor,
+  handleManifestDoAlbum,
+} from './estaticos.js';
+import {
+  temApresentacao, handleSitemap, indexNowDoCron, handleSitemapGalerias, handleSitemapGaleria, handleRobots, handleLlmsTxt, handleSecurityTxt,
+  handleGpc, galeriaIndexavel,
+} from './sitemap.js';
+import { pushToKuma, handleHealthz, handleCspReport } from './saude.js';
+import { handleGetBackup, handleRestoreBackup } from './backup.js';
+
+// Reexportados: os testes e os scripts importam tudo daqui.
+export { signingSecretProblem, mintDriveNonce, mintFormToken, contentDisposition } from './respostas.js';
+export { trimRequests } from './pedidos.js';
+export { urlsDoIndexNow, galeriaIndexavel } from './sitemap.js';
+export { cronStale, auditSite, handleHealthz, handleCspReport } from './saude.js';
+export {
+  buildBackup, consentParaBackup, linhaDeConsentimentoRestaurada, neutralizaLinksRestritosNaPrevia, sanitizeRestoredEvent, sanitizeRestoredRequest,
+  mergeRestore, handleGetBackup,
+} from './backup.js';
 
 // Classes de Durable Object têm de ser exportadas pelo módulo de entrada — é
 // como o runtime as encontra a partir dos bindings do wrangler.toml. Sem esta
@@ -115,14 +138,7 @@ export { Counter, RateLimiter } from './counters.js';
  * @typedef {import('./utils.js').Pedido} Pedido
  */
 
-const SITE_URL = 'https://fotos.lucafchala.com';
 const REMOVAL_RETENTION_DAYS = 180; // resolved removal requests are purged after this
-const CONSENT_RETENTION_DAYS = 1825; // image-use consent rows purged after this (~5 anos — prazo prescricional de reparação civil)
-// Teto para campos de URL (photos, driveUrl, driveUrlInstagram, driveUrlVideos, projectUrl).
-// Era 500 — curto demais para link do Drive/Fotos com resourcekey ou URL
-// assinada (S3/GCS) com token na querystring; truncar no meio não dava erro,
-// só salvava um link que não carregava. 2000 cobre com folga.
-const MAX_URL_LENGTH = 2000;
 // Prefill text for the support form, keyed by the ?tema= query param — cosmetic
 // only, never trusted server-side beyond seeding the textarea's initial text.
 const TEMA_PREFILLS = {
@@ -140,110 +156,6 @@ const TEMA_PREFILLS = {
 // volta (o que envenenaria a chave permanentemente). Implementação em
 // utils.js; reexportado aqui para não quebrar quem já importava daqui.
 export { toCount };
-
-// ---------------------------------------------------------------------------
-// Segredo de assinatura dos tokens sem estado
-// ---------------------------------------------------------------------------
-// Um único segredo cobre o nonce de página do /api/drive-link e o token dos
-// formulários públicos; `purpose` no payload separa os usos.
-//
-// Sem o segredo, os dois controles ficam DESLIGADOS em vez de recusar tudo —
-// foge do "fail closed" do resto do arquivo de propósito: um segredo ausente é
-// erro de deploy, e fail-closed aqui derrubaria o site inteiro por causa de um
-// controle extra, por cima de defesas que continuam de pé (Turnstile, rate
-// limit, consentimento). `auditSite()` acusa a falta em /api/healthz até
-// alguém rodar `npx wrangler secret put SIGNING_SECRET`.
-//
-// Piso de TAMANHO na chave: um segredo curto permite varrer o espaço offline a
-// partir de um único token assinado e forjar nonce/token à vontade com o
-// painel jurando que está protegido. Ver SIGNING_SECRET_MIN_LENGTH em config.js.
-
-// Fonte única da verdade sobre o estado do segredo — `signingSecret()` e o
-// relatório do /api/healthz/painel leem daqui, para não divergir.
-// `wrangler secret put` aceita valor vazio ou só espaço em branco sem
-// reclamar, então cada estado (ausente / vazio / só espaço / curto demais)
-// tem mensagem própria: "ausente" e "vazio" pedem ações opostas (criar vs.
-// recriar), e o painel da Cloudflare não mostra o valor de um secret — esta
-// mensagem é a única forma de distinguir os dois de fora.
-/**
- * @param {Partial<Env>} env
- */
-export function signingSecretProblem(env) {
-  const raw = env?.SIGNING_SECRET;
-
-  if (raw === undefined || raw === null) {
-    return 'NÃO EXISTE neste Worker — o binding não chegou (confira se salvou no Worker certo)';
-  }
-  if (typeof raw !== 'string') {
-    return `tipo inesperado (${typeof raw}) — esperado texto`;
-  }
-  if (raw === '') {
-    return 'EXISTE neste Worker, mas o valor está VAZIO — recrie colando o valor';
-  }
-
-  const limpo = raw.trim();
-  if (!limpo) {
-    return `EXISTE, mas só contém espaço em branco (${raw.length} caractere(s)) — recrie colando o valor`;
-  }
-  if (limpo.length < SIGNING_SECRET_MIN_LENGTH) {
-    return `curto demais (${limpo.length} de ${SIGNING_SECRET_MIN_LENGTH} caracteres) — o valor entrou cortado`;
-  }
-  return null;
-}
-
-/**
- * @param {Env} env
- */
-function signingSecret(env) {
-  // `?? ''` é inalcançável (signingSecretProblem já garantiu que o segredo
-  // existe); só está aqui porque tsc não enxerga essa prova entre as funções.
-  return signingSecretProblem(env) ? null : (env.SIGNING_SECRET ?? '').trim();
-}
-
-// Janela generosa de propósito: é o último passo de uma leitura de Termos, e
-// ninguém deve perder acesso por ter lido com calma. Ver DRIVE_NONCE_TTL_SECS.
-/**
- * @param {Env} env
- * @param {string} slug
- */
-export async function mintDriveNonce(env, slug) {
-  const secret = signingSecret(env);
-  if (!secret) return '';
-  return signToken(secret, { purpose: 'drive', scope: slug, ttlSecs: DRIVE_NONCE_TTL_SECS });
-}
-
-// `preAged` emite um token que já nasce com a idade mínima cumprida, para as
-// re-renderizações de erro do formulário: sem isso, corrigir e reenviar em
-// poucos segundos levava "envio rápido demais" em cima do erro anterior.
-// Funciona porque verifyToken deriva o instante de emissão de `exp - ttlSecs`
-// — assinar com TTL menor faz o token parecer mais velho do que é.
-/**
- * @param {Env} env
- * @param {string} form
- * @param {{ preAged?: boolean }} [opts]
- */
-export async function mintFormToken(env, form, { preAged = false } = {}) {
-  const secret = signingSecret(env);
-  if (!secret) return '';
-  return signToken(secret, {
-    purpose: 'form',
-    scope: form,
-    ttlSecs: preAged ? FORM_TOKEN_TTL_SECS - FORM_TOKEN_MIN_AGE_SECS : FORM_TOKEN_TTL_SECS,
-  });
-}
-
-// HEAD deve responder exatamente como GET — mesmo status, mesmos cabeçalhos,
-// sem corpo (RFC 9110 §9.3.2). As rotas abaixo só casam `method === 'GET'`,
-// então sem isto todo HEAD caía em 404 (monitor de uptime, verificadores de
-// link e crawlers usam HEAD para não baixar o corpo). Delega ao roteamento
-// normal com um GET equivalente e descarta o corpo — mesmo custo de KV que um
-// GET, o que é correto: cabeçalho inventado sem passar pelo handler mentiria.
-/**
- * @param {Response} res
- */
-function stripBody(res) {
-  return new Response(null, { status: res.status, statusText: res.statusText, headers: res.headers });
-}
 
 // Regexes de rota, hoisted para não recompilar um RegExp por requisição —
 // `fetch()` roda para todo request que chega no Worker.
@@ -896,357 +808,6 @@ async function handleGallery(env, nonce) {
   return res;
 }
 
-// ---------------------------------------------------------------------------
-// SEO: sitemap.xml + robots.txt
-// ---------------------------------------------------------------------------
-/**
- * @param {Env} env
- */
-/**
- * Álbum com apresentação: a página do projeto (/<slug>) redireciona para a
- * galeria. Mesma condição de handleEventPage — uma regra só.
- * @param {Evento} e
- */
-function temApresentacao(e) {
-  return !!(e.galeriaCapitulos && String(e.galeriaAbertura || '').trim() && pastaDoDrive(e.driveUrl) && !isRestrictedAccess(e));
-}
-
-/**
- * A página do projeto (/<slug>) responde com redirecionamento? Então ela fica
- * fora do sitemap: o Search Console acusa "Página com redirecionamento".
- * @param {Evento} e
- */
-function paginaDoProjetoRedireciona(e) {
-  return exigeAprovacao(e) || temApresentacao(e);
-}
-
-/**
- * As páginas do /sitemap.xml: as fixas, a de cada projeto público lançado e a
- * galeria de cada álbum indexável do domínio principal. UMA lista para o
- * sitemap e para o IndexNow (urlsDoIndexNow) — o que um anuncia, o outro avisa.
- * @param {Evento[]} events
- * @param {Set<string>} [vazias] slugs das galerias vazias (galeriasVaziasDoSnapshot): saem do sitemap, como já saem do índice de imagens
- * @returns {{ loc: string, lastmod: string }[]}
- */
-function paginasDoSitemap(events, vazias = new Set()) {
-  // accessType 'private'/'family' são gate de auto-declaração (não confidencial
-  // — SECURITY.md), mas o próprio gate existe para restringir a
-  // membro/participante, e um sitemap público é a forma mais barata de um
-  // crawler achar o slug sem nem visitar a galeria. Fora do sitemap +
-  // X-Robots-Tag na própria página (handleEventPage) — a página continua
-  // abrindo por link direto, só some da indexação de busca.
-  // "Em breve" também fica de fora: a página ainda não tem o que indexar.
-  const visible = events.filter(e => albumLancado(e) && !isRestrictedAccess(e) && !controleLigado(e) && validadeDaGaleria(e).estado !== 'vencida');
-  /** @type {{ loc: string, lastmod: string }[]} */
-  const paginas = [
-    '/', '/sobre', '/equipamentos', '/privacidade', '/termos', '/legal',
-    ...LEGAL_DOCS.map(d => `/legal/${d.slug}`),
-    '/suporte',
-  ].map(c => ({ loc: `${SITE_URL}${c}`, lastmod: '' }));
-  for (const e of visible) if (!paginaDoProjetoRedireciona(e)) paginas.push({ loc: `${SITE_URL}/${e.slug}`, lastmod: lastmodOf(e) });
-  // A galeria própria de cada álbum público (decisão do dono, 29/10/2026): só a
-  // URL e o lastmod — as fotos (image:image) ficam no sitemap de cada galeria
-  // (handleSitemapGaleria), para este aqui nunca chamar o Drive.
-  // Álbum com domínio próprio (entrenos2026.com) fica de fora: o sitemap dele
-  // é anunciado no robots.txt do domínio, com os endereços de lá.
-  for (const e of events.filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL && !vazias.has(x.slug))) {
-    paginas.push({ loc: `${SITE_URL}/galeria/${e.slug}`, lastmod: lastmodOf(e) });
-  }
-  return paginas;
-}
-
-/**
- * Os slugs das galerias indexáveis que a foto durável (D1) mostra vazias: a
- * página delas é `noindex` e o sitemap de imagens dá 404, então não entram nos
- * sitemaps. Uma consulta ao D1, nenhuma chamada ao Drive. Galeria por
- * capítulos fica de fora (a raiz não guarda fotos; cada capítulo decide).
- * @param {Env} env
- * @param {Evento[]} events
- */
-async function galeriasVaziasDoSnapshot(env, events) {
-  /** @type {{ slug: string, pasta: string }[]} */
-  const galerias = [];
-  for (const e of events) {
-    const pasta = !e.galeriaCapitulos && galeriaIndexavel(e) ? pastaDoDrive(e.driveUrl) : null;
-    if (pasta) galerias.push({ slug: e.slug, pasta: pasta.id });
-  }
-  return galeriasVaziasNoSnapshot(env, galerias);
-}
-
-/**
- * @param {Env} env
- */
-async function handleSitemap(env) {
-  // loc e lastmod escapados: um `&` solto (via restore de backup) torna o XML
-  // malformado e o Google descarta o sitemap inteiro.
-  const events = await getEvents(env);
-  const urls = paginasDoSitemap(events, await galeriasVaziasDoSnapshot(env, events))
-    .map(p => `  <url><loc>${escape(p.loc)}</loc>${p.lastmod ? `<lastmod>${escape(p.lastmod)}</lastmod>` : ''}</url>`);
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
-  return new Response(xml, {
-    headers: { ...dataSecurityHeaders('application/xml; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=3600' },
-  });
-}
-
-/**
- * Tudo o que o IndexNow avisa: as páginas do /sitemap.xml, a galeria dos
- * álbuns de domínio próprio (entrenos2026.com/) e o endereço de cada evento
- * das galerias por capítulos — os mesmos endereços canônicos dos sitemaps.
- * Null quando a lista de eventos de algum álbum não pôde ser lida (Drive
- * fora): melhor não avisar nada do que avisar como retirado o que só não foi
- * lido. Sem teto de projetos abertos como o do sitemap: roda no cron, a cada
- * 15 min, com a listagem de capítulos em cache.
- * @param {Env} env
- * @param {Evento[]} events
- * @returns {Promise<string[] | null>}
- */
-export async function urlsDoIndexNow(env, events) {
-  const urls = paginasDoSitemap(events, await galeriasVaziasDoSnapshot(env, events)).map(p => p.loc);
-  for (const e of events.filter(galeriaIndexavel)) {
-    if (origemDoAlbum(e.slug) !== SITE_URL) urls.push(enderecoDoAlbum(e.slug));
-    if (!e.galeriaCapitulos) continue;
-    const caps = await capitulosOuNulo(env, e);
-    if (!caps) return null;
-    for (const c of caps.caps) urls.push(enderecoDoEvento(e.slug, c.slug));
-  }
-  return urls;
-}
-
-/**
- * A passada do cron: calcula, avisa, e registra no healthz o que falhou (o
- * aviso que não saiu é refeito na próxima passada).
- * @param {Env} env
- */
-async function indexNowDoCron(env) {
-  try {
-    const r = await avisaIndexNow(env, await urlsDoIndexNow(env, await getEvents(env)));
-    if (r.falhas.length) noteDegraded('aviso ao IndexNow falhou', `${r.falhas.join('; ')}; a próxima passada (15 min) tenta de novo`);
-    // 429 ("muitos pedidos") não é falha do site: o domínio espera umas horas.
-    if (r.adiadas.length) console.log(`IndexNow: ${r.adiadas.join('; ')}; tenta de novo depois da espera`);
-  } catch (e) {
-    noteDegraded('aviso ao IndexNow falhou', '', e);
-  }
-}
-
-/** @param {Evento} e */
-const lastmodOf = e => String(e.updatedAt || e.date || e.createdAt || '').slice(0, 10);
-
-// Google: até 1000 <image:image> por <url>. A galeria pode ter até
-// GALERIA_MAX_FOTOS; o resto o Google acha pela própria página.
-const SITEMAP_IMAGENS_POR_URL = 1000;
-
-/**
- * Índice dos sitemaps de imagens das galerias: um por galeria indexável. Só
- * lê a lista de eventos (KV com cache) — nenhuma chamada ao Drive.
- * @param {Env} env
- */
-async function handleSitemapGalerias(env) {
-  // Sem os álbuns de domínio próprio (ver handleSitemap).
-  const todos = await getEvents(env);
-  const vazias = await galeriasVaziasDoSnapshot(env, todos);
-  const events = todos.filter(galeriaIndexavel).filter(x => origemDoAlbum(x.slug) === SITE_URL && !vazias.has(x.slug));
-  /** @type {string[]} */
-  const itens = [];
-  const entrada = (/** @type {string} */ loc, /** @type {Evento} */ e) => {
-    const lastmod = lastmodOf(e);
-    return `  <sitemap><loc>${SITE_URL}/${loc}</loc>${lastmod ? `<lastmod>${escape(lastmod)}</lastmod>` : ''}</sitemap>`;
-  };
-  // Galeria por capítulos: o sitemap do projeto (índice + capítulos) e um por
-  // capítulo. Ler a lista de capítulos custa 1 chamada ao Drive no frio, então
-  // só os primeiros SITEMAP_PROJETOS_COM_CAPITULOS projetos são abertos por
-  // pedido (a conta do plano gratuito); os demais entram só com o sitemap do
-  // projeto, e o Google chega aos capítulos por ele.
-  let abertos = 0;
-  for (const e of events) {
-    itens.push(entrada(`sitemap-galeria-${escape(e.slug)}.xml`, e));
-    if (!e.galeriaCapitulos || abertos >= (planoPago(env) ? SITEMAP_PROJETOS_COM_CAPITULOS_PAGO : SITEMAP_PROJETOS_COM_CAPITULOS)) continue;
-    abertos++;
-    const caps = await capitulosOuNulo(env, e);
-    for (const c of caps ? caps.caps : []) itens.push(entrada(`sitemap-galeria-${escape(e.slug)}.${escape(c.slug)}.xml`, e));
-  }
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${itens.join('\n')}${itens.length ? '\n' : ''}</sitemapindex>\n`;
-  return new Response(xml, {
-    headers: { ...dataSecurityHeaders('application/xml; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=3600' },
-  });
-}
-
-const SITEMAP_PROJETOS_COM_CAPITULOS = 8;
-
-/**
- * A lista de capítulos de um projeto, ou null se o Drive não respondeu (o
- * sitemap segue sem eles, em vez de falhar inteiro).
- * @param {Env} env
- * @param {Evento} e
- */
-async function capitulosOuNulo(env, e) {
-  const pasta = pastaDoDrive(e.driveUrl);
-  if (!pasta) return null;
-  try {
-    return comOrdemDoDono(await listaCapitulos(env, pasta, { slug: String(e.slug || ''), ...politicaDaGaleria(e) }), e.galeriaOrdem);
-  } catch (err) {
-    if (!(err instanceof DriveError)) throw err;
-    return null;
-  }
-}
-
-/**
- * Sitemap de imagens de UMA galeria pública: a URL da galeria com as fotos
- * (até 1000) em <image:image>. Um por galeria, e não todas no /sitemap.xml, por
- * causa do plano gratuito: cada listagem fria da pasta custa até
- * GALERIA_MAX_CHAMADAS (28) subrequisições, e o teto é 50 por invocação — dois
- * álbuns frios no mesmo pedido já estourariam. Assim cada pedido custa o mesmo
- * que UMA visita à galeria (a listagem de 10 min do listaPasta, compartilhada
- * com a página). Foto oculta nunca entra (semOcultas), e o lastmod é o do
- * evento — ocultar uma foto o atualiza, então o Google relê.
- * @param {Env} env
- * @param {string} slug
- * @param {string} [capSlug]
- */
-async function handleSitemapGaleria(env, slug, capSlug = '') {
-  const event = (await getEvents(env)).find(e => e.slug === slug);
-  const pasta = event && galeriaIndexavel(event) ? pastaDoDrive(event.driveUrl) : null;
-  if (!event || !pasta) return notFound();
-  if (!event.galeriaCapitulos && capSlug) return notFound();
-  const lastmod = lastmodOf(event);
-  const lm = lastmod ? `<lastmod>${escape(lastmod)}</lastmod>` : '';
-  const indisponivel = () => new Response('Drive indisponível.', {
-    status: 503,
-    headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), 'Retry-After': '3600' },
-  });
-
-  // Com capítulos e sem capítulo na rota: as URLs do índice e de cada capítulo
-  // (sem fotos — elas ficam no sitemap de cada capítulo).
-  if (event.galeriaCapitulos && !capSlug) {
-    const caps = await capitulosOuNulo(env, event);
-    if (!caps) return indisponivel();
-    const urls = [`  <url><loc>${escape(enderecoDoAlbum(event.slug))}</loc>${lm}</url>`,
-      // O endereço canônico do evento: no domínio próprio, /galeria/<slug>/<evento>
-      // responde 301 para /<evento>, e sitemap com redirecionamento é URL perdida.
-      ...caps.caps.map(c => `  <url><loc>${escape(enderecoDoEvento(event.slug, c.slug))}</loc>${lm}</url>`)];
-    return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`, {
-      headers: { ...dataSecurityHeaders('application/xml; charset=utf-8', { store: true }), 'Cache-Control': 'no-cache' },
-    });
-  }
-
-  const alvo = await alvoDaGaleria(env, event, capSlug);
-  if (alvo.kind === 'nao') return notFound();
-  if (alvo.kind === 'erro' || !alvo.pasta) return indisponivel();
-  /** @type {import('./drive.js').ListagemDrive} */
-  let listagem;
-  try {
-    listagem = await listaPasta(env, alvo.pasta, opcoesDaLista(event, alvo.maxChamadas, alvo.capitulo));
-  } catch (e) {
-    if (!(e instanceof DriveError)) throw e;
-    // 503 + Retry-After: o Google mantém a versão anterior e volta depois, em
-    // vez de entender que as fotos sumiram.
-    return indisponivel();
-  }
-  // Só fotos: o sitemap de imagens do Google não aceita vídeo (item 1f).
-  const fotos = semOcultas(listagem, normalizaOcultas(event.fotosOcultas)).secoes
-    .flatMap(s => s.fotos)
-    .filter(f => !ehVideo(f))
-    .slice(0, SITEMAP_IMAGENS_POR_URL);
-  if (!fotos.length) return notFound();
-  const pagina = escape(alvo.capitulo ? enderecoDoEvento(event.slug, alvo.capitulo.slug) : enderecoDoAlbum(event.slug));
-  // A mesma URL que o visualizador da galeria usa como `src` (até 1600 px).
-  const imagens = fotos.map(f => `<image:image><image:loc>${escape(urlLh3(f[0], Math.min(f[1] || 1600, 1600)))}</image:loc></image:image>`);
-  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
-    + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
-    + `  <url><loc>${pagina}</loc>${lm}\n    ${imagens.join('\n    ')}\n  </url>\n`
-    + '</urlset>\n';
-  return new Response(xml, {
-    // no-cache: foto oculta sai do sitemap no próximo pedido, não daqui a 1 h.
-    headers: { ...dataSecurityHeaders('application/xml; charset=utf-8', { store: true }), 'Cache-Control': 'no-cache' },
-  });
-}
-
-/**
- * @param {string} [host] o domínio do robots.txt (o de um álbum, ou o principal)
- * @param {string[]} [sitemaps] os sitemaps anunciados
- */
-function handleRobots(host = 'fotos.lucafchala.com', sitemaps = [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/sitemap-galerias.xml`]) {
-  // Busca, resposta de IA e treino de modelo: tudo liberado (decisão do dono,
-  // 13/11/2026: "quero a galeria indexada em tudo"; até a v3.10 o treino era
-  // `ai-train=no` com Disallow para os robôs de treino). O Content-Signal vale
-  // em cada grupo (um grupo próprio de um robô ignora o do `*`), por isso os
-  // robôs de IA têm grupo próprio com as MESMAS regras do `*`: quem lê só o seu
-  // grupo também fica fora do download. robots.txt é aviso, não controle de
-  // acesso: o /dashboard tem login e a API limite de taxa. Mesmo assim o
-  // painel leva Disallow nos dois grupos (não tem nada a indexar). A /api/
-  // NÃO: a página da galeria busca /api/galeria no navegador, e fechar a API
-  // impediria o Google de renderizar a página como o visitante a vê.
-  // Família e privado não dependem do robots.txt: ficam fora dos sitemaps,
-  // levam noindex e o portão pede a declaração de quem abre.
-  //
-  // O download da galeria (/galeria/<slug>/baixar/<id>) leva Disallow nos dois
-  // grupos que podem rastrear: cada pedido dele é um original pela Drive API ou
-  // uma cópia pelo lh3 passando PELO Worker — cota do Drive e do plano
-  // gratuito gastas por robô. As fotos que o Google indexa são as do lh3
-  // (sitemap de imagens e a própria página), que não passam pelo Worker.
-  // O Content-Signal faz o Lighthouse acusar "Unknown directive" (robots-txt);
-  // fica assim de propósito — o Google ignora a linha, e declarar o uso é
-  // decisão do dono.
-  const sinal = 'Content-Signal: search=yes, ai-train=yes, ai-input=yes\n';
-  const fechado = 'Disallow: /galeria/*/baixar/\nDisallow: /galeria/*/*/baixar/\nDisallow: /dashboard\n';
-  const robosDeIA = [
-    'OAI-SearchBot', 'ChatGPT-User', 'Claude-Web', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Amazonbot',
-    'GPTBot', 'Google-Extended', 'ClaudeBot', 'anthropic-ai', 'CCBot', 'Bytespider', 'Applebot-Extended', 'Meta-ExternalAgent', 'cohere-ai',
-  ];
-  const body =
-    `# robots.txt — ${host}\n` +
-    '# RFC 9309 (https://www.rfc-editor.org/rfc/rfc9309).\n' +
-    '# Preferências de uso: busca, resposta de IA e treino de IA permitidos (https://contentsignals.org).\n\n' +
-    'User-agent: *\n' + sinal + 'Allow: /\n' + fechado + '\n' +
-    robosDeIA.map(a => `User-agent: ${a}`).join('\n') + '\n' + sinal + 'Allow: /\n' + fechado + '\n' +
-    sitemaps.map(u => `Sitemap: ${u}\n`).join('');
-  return new Response(body, {
-    headers: { ...dataSecurityHeaders('text/plain; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=86400' },
-  });
-}
-
-function handleLlmsTxt() {
-  // llms.txt provides machine-readable guidelines for LLM scrapers (RFC draft).
-  // Complements robots.txt with explicit data usage policies.
-  const body =
-    'Allow: *\n' +
-    'Disallow: /dashboard\n' +
-    'Disallow: /api\n' +
-    'Disallow: /.well-known\n\n' +
-    '# LLM Usage Policy\n' +
-    'User-Agent: *\n' +
-    'Allow-User-Agent: *\n' +
-    'Crawl-delay: 1\n' +
-    'Request-limit: 100/1h\n\n' +
-    '# Data usage declaration\n' +
-    'Usage-Policy: Search, AI answers and AI training allowed on public pages. Family and private albums are not public. Image-use consent required for sensitive content.\n' +
-    'Source: https://fotos.lucafchala.com\n' +
-    'Maintainer: Luca F. Chala <security@lucafchala.com>\n';
-  return new Response(body, {
-    headers: { ...dataSecurityHeaders('text/plain; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=86400' },
-  });
-}
-
-function handleSecurityTxt() {
-  const body =
-    'Contact: mailto:security@lucafchala.com\n' +
-    'Expires: ' + new Date(Date.now() + 365 * 86400_000).toISOString() + '\n' +
-    'Encryption: https://keys.openpgp.org/vks/v1/by-fingerprint/48E73F6FA2871E7B86EFEA648EC4329A369B7B33\n' +
-    `Canonical: ${SITE_URL}/.well-known/security.txt\n` +
-    'Preferred-Languages: en, pt-BR\n';
-  return new Response(body, {
-    headers: { ...dataSecurityHeaders('text/plain; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=86400' },
-  });
-}
-
-function handleGpc() {
-  // This site never sells or shares personal data, so the GPC "do not
-  // sell/share" opt-out is honored by default. https://globalprivacycontrol.org
-  const body = JSON.stringify({ gpc: true, lastUpdate: '2026-06-16' });
-  return new Response(body, {
-    headers: { ...dataSecurityHeaders('application/json; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=86400' },
-  });
-}
-
 // Quantos itens a home mostra. Fixo aqui, não por query string: um parâmetro
 // viraria chave de cache nova a cada valor e deixaria qualquer um pedir a
 // lista inteira por um endpoint que existe para ser pequeno.
@@ -1495,13 +1056,6 @@ async function handleDashboardPage(request, env, url, nonce) {
   const [events, categories, agenda, backupUltimo] = dados;
   return adminHtml(dashboardHTML(events, categories, nonce, agenda, backupUltimo), 200, nonce);
 }
-
-// Texto de quem chega ao painel com o KV fora. Sem script, sem formulário: não
-// há o que o dono possa fazer daqui além de esperar, e dizer isso poupa a
-// tentativa de login que falharia de novo pelo mesmo motivo.
-const PAINEL_INDISPONIVEL_MSG =
-  'O painel está temporariamente indisponível: o banco de dados do site (KV) não respondeu. ' +
-  'Nada foi alterado e o site público segue no ar. Tente de novo em alguns minutos.';
 const PAINEL_INDISPONIVEL_HTML = paginaDeAviso(PAINEL_INDISPONIVEL_MSG);
 
 // As páginas curtas do painel (KV fora, painel não configurado) eram um <p>
@@ -1729,12 +1283,10 @@ export async function handleLogout(request, env, ctx) {
   return new Response(null, { status: 302, headers });
 }
 
+
 // ---------------------------------------------------------------------------
 // Event field normalization (shared by create + update)
 // ---------------------------------------------------------------------------
-const EVENT_STATUSES = ['em-edicao', 'em-revisao', 'entregue', 'arquivado'];
-
-
 // Fill any field absent (undefined/null) on an existing event with the default,
 // so the normalizer's fallbacks are always well-defined for legacy records.
 /**
@@ -1750,36 +1302,6 @@ function withEventDefaults(ev) {
   // continuar sem ele. Sem esta cópia, salvar pelo painel apagaria a escolha.
   if (Array.isArray(ev.buscaLeituras)) out.buscaLeituras = ev.buscaLeituras;
   return out;
-}
-
-// Teto do "sumir em N horas" do aviso de novas fotos. O painel oferece no
-// máximo 7 dias; o teto existe para o valor que NÃO veio do painel (API direta,
-// restore de backup). Sem ele, um número grande o bastante fazia
-// `addedAt + horas` passar da data máxima do JavaScript, e o `toISOString()` da
-// página do projeto LANÇAVA RangeError — 500 na página pública, com alerta.
-const PHOTOS_ALERT_MAX_HOURS = 24 * 365;
-const PHOTOS_ALERT_KINDS = ['fotos', 'videos'];
-
-/**
- * @param {any} pa
- * @param {any} fallback
- */
-function normalizePhotosAlert(pa, fallback) {
-  if (!pa || typeof pa !== 'object' || Array.isArray(pa)) return fallback;
-  const horas = parseInt(pa.expiresAfterHours, 10);
-  // Data ilegível vira null em vez de ser gravada: é ela que a página soma às
-  // horas para decidir se o aviso ainda aparece.
-  const addedAt = typeof pa.addedAt === 'string' && Number.isFinite(Date.parse(pa.addedAt))
-    ? pa.addedAt.slice(0, 40)
-    : null;
-  return {
-    active: pa.active === true,
-    addedAt,
-    expiresAfterHours: Number.isInteger(horas) ? Math.min(Math.max(horas, 0), PHOTOS_ALERT_MAX_HOURS) : 0,
-    // O que foi acrescentado: muda só o texto do aviso ("Novas fotos" /
-    // "Novos vídeos"). Qualquer outro valor vira o padrão, fotos.
-    kind: PHOTOS_ALERT_KINDS.includes(pa.kind) ? pa.kind : 'fotos',
-  };
 }
 
 // Normalize the scalar/flag fields common to create and update. A field present
@@ -3096,15 +2618,6 @@ export async function handleSupportRequest(request, env, nonce, ctx) {
   return page(true);
 }
 
-// Hash curto para chaves de KV (dedupe). Não é segredo, só precisa espalhar bem.
-/**
- * @param {string} text
- */
-async function shortHash(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf).slice(0, 8)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
 // ---------------------------------------------------------------------------
 // API: Change password
 // ---------------------------------------------------------------------------
@@ -3523,47 +3036,6 @@ async function registraPedidoPublico(env, req, newReq, { semPainel = false } = {
   return newReq.emailStatus === 'sent' ? 'so-email' : 'perdido';
 }
 
-// Cap stored removal requests: keep every unresolved request, plus the most
-// recent resolved ones up to `max`. Mutates `requests` in place (and returns
-// it). Unresolved records are always retained — the email-status write in
-// handleRemovalRequest relies on the freshly-pushed request surviving this.
-/**
- * @param {Record<string, any>[]} requests
- * @param {number} max
- */
-export function trimRequests(requests, max) {
-  if (requests.length <= max) return requests;
-
-  // `max` é teto de verdade, não só para os resolvidos: um restore de backup
-  // grande (sanitizeRestoredRequest marca tudo como `resolved: false`) podia
-  // estourar o limite de 25MB do valor de KV mesmo com só não-resolvidos.
-  // Prioridade continua sendo dos não-resolvidos; se nem eles couberem, os
-  // mais antigos caem também.
-  //
-  // Comparador compartilhado com a listagem do painel: duas ordenações do
-  // mesmo dado divergiam no registro sem `createdAt` — aqui virava a string
-  // "undefined" (que ordena entre 'u' e 'v'), lá lançava.
-  const unresolved = requests.filter(r => !r.resolved).sort(porCriacaoDesc);
-  const resolved = requests.filter(/** @param {Record<string, any>} r */ r => r.resolved).sort(porCriacaoDesc);
-
-  requests.splice(0, requests.length, ...[...unresolved, ...resolved].slice(0, max));
-  return requests;
-}
-
-// Ordenação por data de criação, mais novo primeiro, à prova de registro sem
-// `createdAt`. `sanitizeRestoredRequest()` só copia o campo quando ele vem como
-// string, então um backup sem ele produz um registro válido e sem data — e o
-// `b.createdAt.localeCompare(...)` que estava aqui lançava TypeError, derrubando
-// a listagem inteira do painel por causa de UM registro. Sem data ordena por
-// último, que é onde um registro de origem duvidosa deve mesmo ficar.
-/**
- * @param {Pedido} a
- * @param {Pedido} b
- */
-function porCriacaoDesc(a, b) {
-  return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
-}
-
 // Cron diário: primeiro termina a migração do array antigo para uma chave por
 // pedido (#198 — ver src/pedidos.js), depois apaga os RESOLVIDOS há mais que o
 // prazo de retenção. Pendente nunca sai. Devolve true se algo foi apagado ou
@@ -3691,7 +3163,6 @@ async function handleResolveRequest(request, env, id, ctx) {
 /**
  * @typedef {'removida' | 'mantida_na_galeria' | 'mantida' | 'devolvida'} Desfecho
  */
-const DESFECHOS_DA_FOTO = ['removida', 'mantida_na_galeria', 'mantida', 'devolvida'];
 
 /**
  * O que o dono decidiu sobre a foto de um pedido da galeria.
@@ -3729,511 +3200,6 @@ async function aplicaDesfechoDaFoto(env, req, desfecho) {
   await apagaCopiasDasOcultadas(env, ocultasAntes, ocultas);
   return true;
 }
-
-// ---------------------------------------------------------------------------
-// Health check
-// ---------------------------------------------------------------------------
-// The daily cron fires at 03:00 UTC. If the last heartbeat is older than one
-// full day plus slack, the schedule is treated as silently dead.
-const CRON_STALE_MS = 26 * 60 * 60 * 1000; // 26h — one daily run + 2h propagation slack
-
-// ---------------------------------------------------------------------------
-// Heartbeat de push para o Uptime Kuma
-// ---------------------------------------------------------------------------
-// URL vem de SEGREDO (`npx wrangler secret put KUMA_PUSH_URL`): ela embute o
-// token do monitor, e este repo é público. Ausente, o heartbeat simplesmente
-// não acontece — telemetria de terceiro não pode derrubar o site. Quem usava
-// o valor antigo precisa ROTACIONAR o token, não só mover para cá (ele esteve
-// legível no histórico do git).
-//
-// Trava de tempo em vez de push por requisição: cada push é uma subrequisição
-// de saída (teto de 50/invocação no plano free — ver src/counters.js), e um
-// monitor de disponibilidade não fica mais correto avisado mil vezes por
-// minuto. Trava é estado de módulo (por isolate); múltiplos isolates batendo
-// na mesma janela é inofensivo.
-const KUMA_MIN_INTERVAL_MS = 60_000;
-let _kumaLastPush = 0;
-
-/**
- * @param {Env} env
- * @param {{ force?: boolean }} [opts] o cron ignora a trava: ele roda uma vez por dia
- */
-async function pushToKuma(env, { force = false } = {}) {
-  const url = (env.KUMA_PUSH_URL || '').trim();
-  if (!url) return;
-
-  const now = Date.now();
-  if (!force && now - _kumaLastPush < KUMA_MIN_INTERVAL_MS) return;
-  // Marcado ANTES do await: duas requisições concorrentes no mesmo isolate
-  // entrariam as duas se a marca esperasse o fim do fetch.
-  _kumaLastPush = now;
-
-  try {
-    const res = await fetch(`${url}?status=up&msg=OK`, { signal: AbortSignal.timeout(5000) });
-    if (!res.ok) console.error(`Kuma push failed: ${res.status}`);
-  } catch (e) {
-    // Sem noteDegraded: indisponibilidade do Kuma (observador externo) não é
-    // degradação deste site, e reportá-la geraria falso positivo no painel.
-    console.error('Kuma push error:', errMessage(e));
-  }
-}
-
-// Pure + unit-tested: is the cron heartbeat stale? A never-written beat
-// (null/undefined) is NOT stale — a fresh deploy hasn't reached 03:00 yet, so we
-// don't want the status dashboard to cry wolf for the first day. Only an
-// existing-but-old beat counts as a real "the cron stopped" signal.
-/**
- * @param {string|null|undefined} lastIso
- * @param {number} [now]
- */
-export function cronStale(lastIso, now = Date.now()) {
-  if (!lastIso) return false;
-  const t = new Date(lastIso).getTime();
-  if (!Number.isFinite(t)) return true; // present but unparseable → something wrote garbage
-  return now - t > CRON_STALE_MS;
-}
-
-// Functional self-test over the already-loaded events array (zero extra KV
-// reads) plus env booleans — catches things a hard 500 wouldn't (broken Drive
-// link, unset form backend). Nominates one healthy event as `sample` for the
-// dashboard to deep-probe.
-const MAX_SELFTEST_PROBLEMS = 12;
-// Quanto o healthz espera o Google antes de dizer "incerto" sobre o envio.
-const HEALTHZ_ENVIO_PRAZO_MS = 4000;
-/**
- * @param {Evento[]} events
- * @param {Partial<Env>} [env] parcial de propósito: a função existe para acusar binding que falta
- * @param {{label: string, detail?: string, agoSecs?: number}[]} [degradacoes]
- */
-export function auditSite(events, env = {}, degradacoes = []) {
-  const problems = [];
-  const seen = new Set();
-  let driveOk = 0, driveBad = 0, live = 0;
-  /** @type {string|null} */
-  let sample = null;
-
-  for (const e of (Array.isArray(events) ? events : [])) {
-    if (!e || typeof e !== 'object') continue;
-    if (e.visible === false) continue; // hidden drafts aren't public — don't audit
-    const slug = typeof e.slug === 'string' ? e.slug : '';
-    const title = typeof e.title === 'string' ? e.title : '';
-    if (!slug) { problems.push(`evento público sem slug${title ? ` ("${title}")` : ''}`); continue; }
-    // Slug que o roteador nunca entrega a este projeto: reservado por uma
-    // página do site (`sobre`) ou fora do formato (só chega por restore antigo
-    // ou edição à mão no KV). O card aparece na galeria e leva a outro lugar.
-    if (!validateSlug(slug)) problems.push(`slug inválido ou reservado: ${slug.slice(0, 60)} (a página do projeto não abre)`);
-    if (seen.has(slug)) problems.push(`slug duplicado: ${slug} (rotas colidem)`); else seen.add(slug);
-    if (!title) problems.push(`evento sem título: ${slug}`);
-    if (e.status && !EVENT_STATUSES.includes(e.status)) problems.push(`status inválido em ${slug}: ${e.status}`);
-
-    // A live (non-comingSoon) event shows a "baixar fotos" CTA, so its Drive
-    // link MUST work. Missing or malformed = Drive access is broken for visitors.
-    if (!e.comingSoon) {
-      live++;
-      const u = typeof e.driveUrl === 'string' ? e.driveUrl : '';
-      let valid = /^https:\/\//i.test(u);
-      if (valid) { try { new URL(u); } catch { valid = false; } }
-      if (!u)            { driveBad++; problems.push(`link do Drive ausente: ${slug}`); }
-      else if (!valid)   { driveBad++; problems.push(`link do Drive inválido: ${slug}`); }
-      else               { driveOk++; if (!sample) sample = slug; }
-    }
-  }
-
-  // Form backends (env bindings → zero KV). All three public forms (support,
-  // removal, Drive consent) verify a Turnstile token server-side and fail
-  // closed, so a missing secret silently breaks every submission.
-  const forms = {
-    turnstile: !!env.TURNSTILE_SECRET_KEY,
-    resend: !!env.RESEND_API_KEY,
-    adminEmail: !!env.ADMIN_EMAIL,
-    // Mesma função que decide se a chave é usada de fato. Relatar por
-    // `!!env.SIGNING_SECRET` seria uma segunda opinião sobre o mesmo fato, e a
-    // divergência apareceria como painel verde sobre um segredo recusado.
-    signing: signingSecretProblem(env) === null,
-  };
-  if (!forms.turnstile)  problems.push('Turnstile ausente — suporte/remoção/Drive recusam todos os envios');
-  if (!forms.resend)     problems.push('Resend ausente — suporte/remoção não disparam e-mail');
-  if (!forms.adminEmail) problems.push('ADMIN_EMAIL ausente — suporte/remoção sem destinatário');
-  // Sem SIGNING_SECRET o site segue no ar como se estivesse protegido, então
-  // precisa aparecer aqui. Mensagem cita o defeito exato (signingSecretProblem)
-  // porque "ausente" e "criado vazio" pedem ações diferentes.
-  if (!forms.signing) {
-    problems.push(`SIGNING_SECRET ${signingSecretProblem(env)} — nonce do Drive e token dos formulários DESLIGADOS`);
-  }
-
-  // Degradações entram sem lista fixa: qualquer chamada a noteDegraded() em
-  // qualquer parte do código aparece aqui sozinha, sem editar esta função.
-  for (const d of (Array.isArray(degradacoes) ? degradacoes : [])) {
-    problems.push(`${d.label} (há ${d.agoSecs}s)${d.detail ? ` — ${d.detail}` : ''}`);
-  }
-
-  const trimmed = problems.slice(0, MAX_SELFTEST_PROBLEMS);
-  if (problems.length > MAX_SELFTEST_PROBLEMS) trimmed.push(`+${problems.length - MAX_SELFTEST_PROBLEMS} outro(s)`);
-
-  return {
-    ok: problems.length === 0,
-    problems: trimmed,
-    drive: { ok: driveOk, bad: driveBad, live },
-    forms,
-    sample, // a healthy live event slug for the dashboard to deep-probe (or null)
-  };
-}
-
-// Qual versão do Worker respondeu, pelo binding de version metadata
-// ([version_metadata] no wrangler.toml). O deploy publica cada versão com
-// `--tag <sha curto do commit>`, então `tag` liga a resposta ao commit — e o
-// painel de status marca "deploy às HH:MM" na linha do tempo, que é onde a
-// causa mais comum de regressão aparece. Custo zero: o binding é um objeto
-// em memória, sem I/O.
-//
-// Ausente (binding removido, runtime antigo) é `null` — "não sei", nunca uma
-// versão inventada.
-/**
- * @param {Env} env
- * @returns {{ id: string, tag: string|null, em: string|null } | null}
- */
-function versaoImplantada(env) {
-  const v = env.CF_VERSION_METADATA;
-  if (!v || typeof v.id !== 'string' || !v.id) return null;
-  return {
-    id: v.id,
-    tag: typeof v.tag === 'string' && v.tag ? v.tag : null,
-    em: typeof v.timestamp === 'string' && v.timestamp ? v.timestamp : null,
-  };
-}
-
-/**
- * @param {Request} request
- * @param {Env} env
- */
-export async function handleHealthz(request, env) {
-  // Sem rate limit de propósito: este endpoint é sondado pelo monitor de
-  // status em intervalo fixo, e o trabalho dele é limitado (leituras de KV e
-  // um hash) e fica atrás da borda da Cloudflare. O motivo original era a cota
-  // de escrita do KV, que o rate limit gastava quando morava lá; hoje ele é um
-  // Durable Object, mas limitar o monitor continua sem proteger nada.
-  //
-  // O que o limita é a memória abaixo (#195): cada pedido fazia duas leituras
-  // de KV sem cache, uma consulta ao D1 e um PBKDF2 de 100k. As leituras de KV
-  // são 100k/dia para a conta inteira (dividida com o status), então ~50k
-  // pedidos anônimos esgotavam a cota da qual a galeria depende. Com a medição
-  // reaproveitada por HEALTHZ_MEMO_MS dentro do isolate, uma rajada custa uma
-  // medição por isolate a cada 10 s — e o monitor (a cada 10 min) e o smoke
-  // (isolate novo a cada deploy) nunca veem a diferença.
-  const agora = Date.now();
-  const memo = healthzMemo;
-  if (memo && memo.env === env && agora - memo.em < HEALTHZ_MEMO_MS) {
-    return healthzResposta(request, env, memo.medicao, 'hit');
-  }
-  const medicao = await medirSaude(env);
-  // Só o que deu certo fica guardado. Uma resposta degradada é a que alguém
-  // está olhando no meio de um incidente: ela é sempre medida de novo, e o
-  // pedido seguinte ao conserto já vê o estado novo.
-  healthzMemo = medicao.ok ? { env, em: agora, medicao } : null;
-  return healthzResposta(request, env, medicao, 'miss');
-}
-
-// Memória do /api/healthz por isolate (#195). A chave inclui o `env`: um
-// isolate atende um Worker só, mas a suíte chama o handler com envs
-// diferentes no mesmo módulo, e uma medição não pode vazar de um para outro.
-const HEALTHZ_MEMO_MS = 10_000;
-/** @type {{ env: Env, em: number, medicao: Awaited<ReturnType<typeof medirSaude>> } | null} */
-let healthzMemo = null;
-
-/**
- * A parte cara do healthz — KV, D1, PBKDF2, cron e o self-test.
- * @param {Env} env
- */
-async function medirSaude(env) {
-  // KV é o binding do qual tudo depende; falha de leitura aqui é a única
-  // condição que vira ok:false.
-  let kv = false;
-  /** @type {number|null} */
-  let events = null;
-  /** @type {any[]} */
-  let eventsList = [];
-  const kvT0 = Date.now();
-  // `fresh: true`: nunca cai para a cópia de sobrevivência, então `kv` reflete
-  // o estado real do binding, não estado compartilhado com outras requisições.
-  try {
-    eventsList = await getEvents(env, true);
-    kv = true;
-    events = Array.isArray(eventsList) ? eventsList.length : null;
-  } catch {
-    // KV unavailable — kv/events keep their pre-failure values, so ok flips false
-  }
-  const kvLatencyMs = Date.now() - kvT0;
-
-  // D1 é opcional/best-effort: ausente ou fora do ar nunca falha o deploy,
-  // só é reportado.
-  let d1 = 'absent';
-  /** @type {number|null} */
-  let d1LatencyMs = null;
-  if (env.CONSENT_DB) {
-    const t0 = Date.now();
-    try {
-      await env.CONSENT_DB.prepare('SELECT 1').first();
-      d1 = 'ok';
-    } catch {
-      d1 = 'down';
-    }
-    d1LatencyMs = Date.now() - t0;
-  }
-
-  // PBKDF2 roda como canário do orçamento de CPU do login, mas o tempo NÃO é
-  // publicado: Workers congela Date.now() durante execução síncrona (mitigação
-  // de ataque de temporização), e um hash de 100k iterações é CPU pura sem
-  // I/O no meio — então antes/depois sempre mediria 0ms, um número inventado.
-  // O sinal real é indireto: se o hash estourasse o orçamento de CPU, o
-  // Workers mataria a requisição e esta rota responderia 5xx (coberto pelo
-  // smoke test e pelo painel de status).
-  await hashPassword('healthcheck');
-
-  // Heartbeat do cron: segunda leitura de KV, detecta agenda diária morta em
-  // silêncio.
-  // `ageHours` só sai como número quando a marca é uma data legível: com um
-  // valor ilegível em KV, `new Date(lixo).getTime()` é NaN, `Math.round(NaN)` é
-  // NaN e o JSON.stringify da resposta o serializa como `null` — o mesmo que
-  // "nunca rodou", que é a leitura oposta da verdadeira. `cronStale()` já trata
-  // esse caso como stale; aqui o campo passa a dizer "não sei" de propósito.
-  const cron = await env.FOTOS.get('cron:last').then(last => {
-    const t = last ? new Date(last).getTime() : NaN;
-    return {
-      lastRunAt: last || null,
-      ageHours: Number.isFinite(t) ? Math.round((Date.now() - t) / 3600000) : null,
-      stale: cronStale(last),
-    };
-  }).catch(() => null);
-
-  // Self-test funcional sobre o array de eventos já carregado (zero leitura
-  // extra de KV): links de Drive quebrados, dados inválidos, backend de
-  // formulário não configurado.
-  // As degradações de TODOS os isolates (v3.11.0): as deste mais as guardadas
-  // no Durable Object. Uma subrequisição; com o objeto fora, só as deste.
-  const selftest = auditSite(eventsList, env, await degradacoesDeTodos(env));
-
-  // O envio de fotos pelo site (v4.0.0, src/envio.js): a credencial do Google e
-  // o espaço do Drive são as duas coisas que quebram em silêncio — a turma
-  // veria "tente de novo" e o dono, nada. O painel de status lê `envio`; os
-  // problemas entram no self-test, que é o que já vira alerta. Nunca derruba
-  // `ok` (o site entrega foto sem o envio) e tem prazo curto: Google lento é
-  // "incerto", não motivo para o healthz atrasar o smoke do deploy.
-  /** @type {{ estado: 'desligado'|'ok'|'falha'|'incerto', livreGb: number|null }} */
-  let envio = { estado: 'incerto', livreGb: null };
-  try {
-    const s = await Promise.race([
-      saudeDoEnvio(env),
-      new Promise(r => setTimeout(() => r(null), HEALTHZ_ENVIO_PRAZO_MS)),
-    ]);
-    if (s) {
-      envio = { estado: s.estado, livreGb: s.livreGb };
-      for (const linha of s.problemas) {
-        if (selftest.problems.length < MAX_SELFTEST_PROBLEMS) selftest.problems.push(linha);
-        selftest.ok = false;
-      }
-    }
-  } catch {
-    // fica "incerto": desconhecido não é ok, e também não é falha
-  }
-
-  // O teto do R2 (src/r2-limite.js). Chegando a 90%, vira problema do
-  // self-test (o alerta de sempre); cheio, as cópias param e o site segue
-  // servindo do Google.
-  const r2 = await resumoDoR2(env).catch(() => null);
-  if (r2 && r2.usoGb >= r2.limiteGb * 0.9 && selftest.problems.length < MAX_SELFTEST_PROBLEMS) {
-    selftest.problems.push(`R2 em ${r2.usoGb} GB de ${r2.limiteGb} GB (teto R2_LIMITE_GB)${r2.cheio ? ': cheio, cópias paradas' : ''}`);
-    selftest.ok = false;
-  }
-
-  const ok = kv && events !== null;
-  return { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, r2 };
-}
-
-/**
- * Monta a resposta: a medição (talvez reaproveitada) mais o que é deste
- * pedido — colo, país e hora — e o que vem de bindings de env, sem I/O.
- * @param {Request} request
- * @param {Env} env
- * @param {Awaited<ReturnType<typeof medirSaude>>} medicao
- * @param {'hit'|'miss'} cache
- */
-function healthzResposta(request, env, medicao, cache) {
-  const { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, r2 } = medicao;
-  // Resto do payload vem de dados já carregados + bindings de env — zero
-  // leitura extra de KV. `config` só expõe booleanos, nunca os valores.
-  const res = jsonOk({
-    // Contrato estável (smoke test + painel já fazem parsing destes nomes),
-    // escrito em docs/healthz-contrato.json e conferido pelos dois lados.
-    // `hashMs` fica de fora de propósito — ver o comentário do PBKDF2 acima.
-    contrato: HEALTHZ_CONTRATO,
-    ok, kv, events, d1,
-    kvLatencyMs,
-    d1LatencyMs,
-    cron,
-    selftest,
-    r2,
-    config: {
-      resend: !!env.RESEND_API_KEY,
-      turnstile: !!env.TURNSTILE_SECRET_KEY,
-      consentDb: !!env.CONSENT_DB,
-      adminEmail: !!env.ADMIN_EMAIL,
-      signing: signingSecretProblem(env) === null,
-      envio: envioLigado(env),
-    },
-    // Envio de fotos pelo site: `desligado` (sem segredos), `ok`, `falha`
-    // (credencial recusada ou Drive cheio) ou `incerto` (o Google não respondeu).
-    envio,
-    termsVersion: TERMS_VERSION,
-    // As duas versões juntas (src/config.js, "Versões"): a do site, que diz o
-    // que mudou, e a implantação da Cloudflare, que diz qual build está no ar.
-    versaoSite: VERSAO,
-    versao: versaoImplantada(env),
-    colo: request.cf?.colo || null,
-    country: request.cf?.country || null,
-    now: new Date().toISOString(),
-  }, ok ? 200 : 503);
-  // Cabeçalho, não campo: o corpo é contrato (docs/healthz-contrato.json), e
-  // quem precisa saber se a medição é deste pedido lê aqui.
-  res.headers.set('X-Healthz-Cache', cache);
-  return res;
-}
-
-// ---------------------------------------------------------------------------
-// Coletor de violações de CSP
-// ---------------------------------------------------------------------------
-// Recebe relatórios de violação da política APLICADA (a estrita, sem
-// 'unsafe-inline' — #126). Serve para ver em produção o que nenhum roteiro de
-// navegador alcança (um script novo que escapou do nonce; uma extensão do
-// visitante, que é ruído conhecido) e para detectar tentativa de XSS (script
-// externo que ninguém colocou ali). Vai para log estruturado, não KV (mesma
-// razão do /api/perf: cota de escrita compartilhada, e este endpoint é
-// acionável por qualquer browser). Amostragem no servidor porque o corpo vem
-// de fora — um browser hostil pode despejar relatórios à vontade.
-const CSP_REPORT_SAMPLE_RATE = 0.2;
-const CSP_REPORT_MAX_BYTES = 8192;
-
-/**
- * @param {Request} request
- * @param {Env} env
- */
-export async function handleCspReport(request, env) {
-  const done = () => new Response(null, { status: 204, headers: dataSecurityHeaders('text/plain; charset=utf-8') });
-  if (Math.random() >= CSP_REPORT_SAMPLE_RATE) return done();
-
-  let raw;
-  // Com teto (v5.2.2): o relatório que passa de CSP_REPORT_MAX_BYTES é
-  // descartado sem ser lido inteiro.
-  try { raw = await lerTexto(request, CSP_REPORT_MAX_BYTES); } catch { return done(); }
-  if (!raw || raw.length > CSP_REPORT_MAX_BYTES) return done();
-
-  let parsed;
-  try { parsed = JSON.parse(raw); } catch { return done(); }
-
-  // Dois formatos convivem: `report-uri` manda {"csp-report": {...}} e
-  // `report-to`/Reporting API manda um array de {type, body}. Aceitar os dois
-  // evita depender de qual deles o browser do visitante implementa.
-  const reports = Array.isArray(parsed)
-    ? parsed.filter(r => r && r.type === 'csp-violation').map(r => r.body || {})
-    : [parsed['csp-report'] || parsed];
-
-  for (const r of reports.slice(0, 5)) {
-    if (!r || typeof r !== 'object') continue;
-    // Só campos conhecidos, truncados: o corpo é entrada não confiável e vai
-    // parar num log que alguém vai ler.
-    /** @param {unknown} v @param {number} n */
-    const clip = (v, n) => (typeof v === 'string' ? v.slice(0, n) : null);
-    console.log('csp-violation ' + JSON.stringify({
-      directive: clip(r['effective-directive'] || r.effectiveDirective || r['violated-directive'], 60),
-      blocked: clip(r['blocked-uri'] || r.blockedURL, 200),
-      document: clip(r['document-uri'] || r.documentURL, 200),
-      sample: clip(r['script-sample'] || r.sample, 120),
-      line: typeof (r['line-number'] ?? r.lineNumber) === 'number' ? (r['line-number'] ?? r.lineNumber) : null,
-    }));
-  }
-  return done();
-}
-
-// ---------------------------------------------------------------------------
-// Turnstile verification
-// ---------------------------------------------------------------------------
-// Três respostas, não duas (#167):
-//   'ok'           — a Cloudflare aprovou o token;
-//   'recusado'     — token ausente, inválido, vencido ou repetido: o que o
-//                    CLIENTE controla;
-//   'indisponivel' — sem secret, siteverify fora do ar, ou a Cloudflare
-//                    recusando a NOSSA chave: o que o cliente não controla.
-// Suporte, remoção e portão do Drive tratam as duas últimas igual e falham
-// fechado (verifyTurnstile). O login do painel não: lá o Turnstile é camada a
-// mais sobre rate limit, PBKDF2 e alerta por e-mail, e uma queda da
-// Cloudflare não pode trancar o dono fora do próprio painel.
-/**
- * @param {string} token
- * @param {Env} env
- * @returns {Promise<'ok' | 'recusado' | 'indisponivel'>}
- */
-async function checkTurnstile(token, env) {
-  const secret = env.TURNSTILE_SECRET_KEY;
-  // Secret ausente é erro de deploy — o auditSite já o acusa no healthz.
-  if (!secret) return 'indisponivel';
-  if (!token) return 'recusado';
-  /** @type {any} */
-  let data;
-  try {
-    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      signal: AbortSignal.timeout(8000),
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ secret, response: token }),
-    });
-    if (!res.ok) throw new Error(`siteverify respondeu HTTP ${res.status}`);
-    data = await res.json();
-  } catch (e) {
-    noteDegraded('Turnstile não respondeu', 'formulários públicos recusam; o login segue com senha e rate limit', e);
-    return 'indisponivel';
-  }
-  if (data && data.success === true) return 'ok';
-  const codigos = Array.isArray(data?.['error-codes']) ? data['error-codes'].map(String) : [];
-  if (codigos.some(c => c === 'missing-input-secret' || c === 'invalid-input-secret' || c === 'internal-error')) {
-    noteDegraded('Turnstile recusou a configuração', `siteverify: ${codigos.join(', ')}`);
-    return 'indisponivel';
-  }
-  // O motivo da recusa (ex.: timeout-or-duplicate = token vencido ou já
-  // usado) vai para o log, sem o token: sem ele não dava para saber por que o
-  // login do painel recusou o dono em 30/11/2026.
-  console.warn(`Turnstile recusou o token: ${codigos.length ? codigos.join(', ') : 'sem código'}`);
-  return 'recusado';
-}
-
-/**
- * Falha fechado em tudo que não for 'ok' — é o que os formulários públicos
- * querem: sem verificação, sem envio.
- * @param {string} token
- * @param {Env} env
- */
-async function verifyTurnstile(token, env) {
-  return (await checkTurnstile(token, env)) === 'ok';
-}
-
-// ---------------------------------------------------------------------------
-// Image-use consent audit log (Cloudflare D1)
-// ---------------------------------------------------------------------------
-// Cached SHA-256 (hex) of the exact Terms text shown, so each consent row pins
-// the content — not just the version. Computed once per isolate.
-/** @type {string|null} */
-let _termsHashHex = null;
-async function getTermsHash() {
-  if (_termsHashHex) return _termsHashHex;
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(termsHTML()));
-  _termsHashHex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-  return _termsHashHex;
-}
-
-const CONSENT_COLS = [
-  'created_at', 'event_slug', 'event_title', 'drive_target', 'access_type',
-  'terms_version', 'terms_hash', 'consent_text', 'declaration_text', 'consenter_name',
-  'turnstile_ok', 'ip', 'country', 'region', 'city', 'timezone', 'asn', 'as_org', 'colo',
-  'user_agent', 'accept_language', 'referrer', 'page_url',
-];
 
 // Public: the only place the real Drive URLs reach the client, and where the
 // image-use consent audit row is written. Turnstile tokens are single-use,
@@ -5095,41 +4061,6 @@ export async function handleEnvioEstado(request, env) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Prévia do álbum com senha (v3.7): o easter egg da página "em breve"
-// ---------------------------------------------------------------------------
-// A senha fica só como hash. Novas: PBKDF2 (o mesmo `hashPassword` da senha do
-// painel), `pbkdf2:<iterações>:<sal>:<hash>`. Antigas (até v3.8.x): sal
-// aleatório + UMA passada de SHA-256, `sal$hash`. Ainda conferem, para não
-// trancar ninguém no deploy, até o dono digitar a senha de novo no painel.
-// Não há regravação automática no login: trocar o hash muda a marca do cookie
-// e derrubaria todo mundo que já está dentro da prévia.
-const SENHA_PREVIA_ANTIGA_RE = /^[a-f0-9]{32}\$[a-f0-9]{64}$/;
-const SENHA_PREVIA_PBKDF2_RE = /^pbkdf2:[0-9]{1,7}:[a-f0-9]{32}:[a-f0-9]{64}$/;
-/** @param {unknown} v */
-const senhaPreviaValida = v => typeof v === 'string' && (SENHA_PREVIA_PBKDF2_RE.test(v) || SENHA_PREVIA_ANTIGA_RE.test(v));
-
-/** @param {string} senha */
-async function hashSenhaPrevia(senha) {
-  return hashPassword(senha);
-}
-
-/** @param {unknown} guardada @param {string} senha */
-async function senhaPreviaConfere(guardada, senha) {
-  if (typeof guardada !== 'string') return false;
-  if (SENHA_PREVIA_PBKDF2_RE.test(guardada)) return verifyPassword(senha, guardada);
-  if (!SENHA_PREVIA_ANTIGA_RE.test(guardada)) return false;
-  const [sal, hash] = guardada.split('$');
-  return timingSafeEqual(await sha256Hex(`${sal}:${senha}`), hash);
-}
-
-/** O pedaço do hash que entra no cookie (os dois formatos). @param {unknown} guardada */
-function marcaDoHash(guardada) {
-  const s = String(guardada || '');
-  if (SENHA_PREVIA_PBKDF2_RE.test(s)) return s.split(':')[3].slice(0, 16);
-  return s.split('$')[1]?.slice(0, 16) || '';
-}
-
 /**
  * O painel manda `previaSenhaNova` (texto, só quando o dono digita uma nova) e
  * `previaRemover` (true para tirar). Nunca volta ao navegador nem vai para o
@@ -5331,13 +4262,6 @@ async function autorizaNoAcesso(request, env, slug) {
   if (erro) return erro;
   if (!env.CONSENT_DB) return jsonErr('O banco de dados (D1) não está ligado neste Worker.', 503);
   return { event };
-}
-
-/** @param {Record<string, any>} dados */
-function jsonSemCache(dados) {
-  const res = jsonOk(dados);
-  res.headers.set('Cache-Control', 'no-store');
-  return res;
 }
 
 /**
@@ -6103,18 +5027,6 @@ async function handleDestaque(env, tipo) {
   });
 }
 
-// 429 com o tempo de espera: no cabeçalho padrão (Retry-After) e no corpo,
-// que é o que o script da página lê para mostrar a contagem e tentar de novo
-// sozinho — uma vez, na hora certa, em vez de martelar.
-/**
- * @param {number} retryAfter segundos
- */
-function tooManyRequests(retryAfter) {
-  const res = jsonOk({ error: 'Muita gente acessando agora. Tentando de novo em instantes.', retryAfter }, 429);
-  res.headers.set('Retry-After', String(retryAfter));
-  return res;
-}
-
 // O último recurso do portão do Drive: um código de 6 dígitos por e-mail, para
 // quem não passa pelo Turnstile (VPN, bloqueador que quebra o desafio) ou
 // esgotou as tentativas. O objetivo do site é a foto chegar — este caminho
@@ -6686,118 +5598,6 @@ async function passouDoTetoDeRestritos(env, ip, slug) {
 }
 
 /**
- * @param {Request} request
- * @param {Env} env
- */
-async function handleConsentExport(request, env) {
-  const authErr = await checkAuth(request, env);
-  if (authErr) return authErr;
-  if (!env.CONSENT_DB) return jsonErr('Registro de consentimentos não configurado.', 503);
-
-  const { results } = await env.CONSENT_DB.prepare(
-    `SELECT ${CONSENT_COLS.join(', ')} FROM image_use_consent ORDER BY created_at DESC`
-  ).all();
-  const date = new Date().toISOString().split('T')[0];
-  return csvResponse(`consentimentos-${date}.csv`, CONSENT_COLS, results || []);
-}
-
-// Retention: delete consent rows older than the window (~5 years, see
-// CONSENT_RETENTION_DAYS). Runs in the daily cron.
-/**
- * @param {Env} env
- */
-async function pruneOldConsent(env) {
-  if (!env.CONSENT_DB) return;
-  const cutoff = new Date(Date.now() - CONSENT_RETENTION_DAYS * 86400_000).toISOString();
-  await env.CONSENT_DB.prepare('DELETE FROM image_use_consent WHERE created_at < ?').bind(cutoff).run();
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-/**
- * @param {Request} request
- * @param {Env} env
- */
-async function checkAuth(request, env) {
-  // Falha FECHADA também com o KV fora — mas 503, não 401 e não 500. O 401
-  // faria o painel achar que a sessão expirou e mandar o dono para um login
-  // que falharia pelo mesmo motivo; o 500 dispararia um e-mail de "erro no
-  // site" por clique. O 503 vira um aviso na tela, e a sessão segue intacta
-  // para quando o KV voltar.
-  let authed;
-  try {
-    authed = await verifySession(env, request);
-  } catch (e) {
-    noteKvFailure('leitura', e, 'verificação de sessão do painel');
-    return jsonErr(PAINEL_INDISPONIVEL_MSG, 503);
-  }
-  if (!authed) return jsonErr('Não autorizado.', 401);
-  return null;
-}
-
-// Corpo JSON que os handlers podem indexar sem medo, ou `null`.
-//
-// `request.json()` só LANÇA quando o texto não é JSON. `null`, `42` e `"oi"`
-// são JSON perfeitamente válidos e passavam pelo `catch`, e aí a primeira
-// leitura de propriedade (`body.slug`, `body[HONEYPOT_FIELD]`) lançava
-// TypeError no corpo do handler — capturado só pelo catch-all do `fetch()`,
-// que responde 500 e dispara e-mail de alerta ao dono.
-//
-// Ou seja: quatro bytes (`null`) num POST anônimo para /api/drive-link viravam
-// um 500 e queimavam a janela de 15 min do alerta de erro, escondendo uma falha
-// de verdade que acontecesse em seguida. Array também fica de fora: nenhum
-// handler espera um, e `[].slug` é `undefined` silencioso.
-//
-// O corpo tem teto (v5.2.2): `max`, ou CORPO_JSON_MAX. Acima dele,
-// CorpoGrandeDemais sobe até o roteador, que responde 413 — de propósito não
-// vira `null`, para o visitante não ler "JSON inválido" num JSON válido.
-/**
- * @param {Request} request
- * @param {number} [max]
- * @returns {Promise<Record<string, any>|null>}
- */
-async function readJsonBody(request, max = CORPO_JSON_MAX) {
-  let texto;
-  try {
-    texto = await lerTexto(request, max);
-  } catch (e) {
-    if (e instanceof CorpoGrandeDemais) throw e;
-    return null;
-  }
-  try {
-    const body = JSON.parse(texto);
-    if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
-    return /** @type {Record<string, any>} */ (body);
-  } catch {
-    return null;
-  }
-}
-
-// Política de cabeçalhos mora em security.js; estes helpers só escolhem o
-// perfil (HTML público, painel, ou dado). `nonce` é opcional para páginas de
-// erro (404/500), que não têm script.
-/**
- * @param {string} content
- * @param {number} [status]
- * @param {string} [nonce]
- * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
- */
-function html(content, status = 200, nonce = '', opcoes) {
-  return new Response(content, { status, headers: htmlSecurityHeaders(nonce, opcoes) });
-}
-
-/**
- * @param {string} content
- * @param {number} [status]
- * @param {string} [nonce]
- * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
- */
-function adminHtml(content, status = 200, nonce = '', opcoes) {
-  return new Response(content, { status, headers: adminHtmlSecurityHeaders(nonce, opcoes) });
-}
-
-/**
  * O desvio de um domínio de álbum, ou null quando a requisição segue o
  * roteamento normal (outro domínio, ou uma rota que responde igual lá).
  * @param {URL} url
@@ -6929,142 +5729,6 @@ button{min-height:48px;border:0;border-radius:999px;background:${PALETA_ALBUM.so
 ${msg ? `<p class="erro" role="alert">${msg}</p>` : ''}<button type="submit">Entrar</button><a href="/">Voltar ao álbum</a></form></body></html>`;
 }
 
-/**
- * @param {string} location
- */
-function redirect(location) {
-  // Mesmo um 302 sai com os cabeçalhos de segurança: é uma resposta da nossa
-  // origem e não há motivo para ela ser a exceção da regra.
-  return new Response(null, {
-    status: 302,
-    headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: location },
-  });
-}
-
-/**
- * @param {any} data
- * @param {number} [status]
- */
-function jsonOk(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: dataSecurityHeaders('application/json; charset=utf-8'),
-  });
-}
-
-/**
- * @param {string} message
- * @param {number} [status]
- */
-function jsonErr(message, status = 400) {
-  return new Response(JSON.stringify({ error: message }), {
-    status,
-    headers: dataSecurityHeaders('application/json; charset=utf-8'),
-  });
-}
-
-function handleManifest() {
-  const manifest = {
-    name: 'fotos · Luca F. Chala',
-    short_name: 'fotos',
-    description: 'Galeria de fotos de Luca F. Chala',
-    // A galeria, não o painel: com `/dashboard` aqui, instalar o PWA a partir
-    // da galeria abriria o app direto na tela de login do admin.
-    start_url: '/',
-    scope: '/',
-    display: 'standalone',
-    background_color: '#0a0a0a',
-    theme_color: '#0a0a0a',
-    icons: [
-      { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-    ],
-  };
-  return new Response(JSON.stringify(manifest), {
-    status: 200,
-    headers: { ...dataSecurityHeaders('application/manifest+json', { store: true }), 'Cache-Control': 'public, max-age=86400' },
-  });
-}
-
-const ICONES_PNG = Object.fromEntries(ICONES.map(i => [i.rota, i]));
-
-/** @param {string} rota */
-function handleIconePng(rota) {
-  const icone = ICONES_PNG[rota];
-  const bytes = Uint8Array.from(atob(icone.b64), c => c.charCodeAt(0));
-  return new Response(bytes, {
-    status: 200,
-    headers: { ...dataSecurityHeaders('image/png', { store: true }), 'Cache-Control': 'public, max-age=604800' },
-  });
-}
-
-function handleIcon() {
-  const svg = ICON_SVG;
-  return new Response(svg, {
-    status: 200,
-    headers: { ...dataSecurityHeaders('image/svg+xml', { store: true }), 'Cache-Control': 'public, max-age=604800' },
-  });
-}
-
-// Static social-preview placeholder for events still marked "comingSoon" — a
-// branded "em breve" card, so the cover (which is still subject to change)
-// never gets baked into a link preview.
-const COMING_SOON_OG_IMAGE_B64 = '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yWTy3e9+t1zId21U3NShMtt/rV9fX59Op81m8+jRo4uLi71er1qths/41FNPLSwsjMfjy5cvLy0t1ev1+zgC77zzzttvv12e71IUxfe+971/8A/+wec+97nNzc1Wq3Xw4MFLly7dyKLZ6w7vd77znR3DWxTFr//6r//Wb/1WlmVZln3mM5956aWXbqF/7uzLV61W19fXX3/99V/91V8dDodHjhw5ePDghQsXwhce1pQeO3Zs//794/G42+3++Mc/DvOcN/u9UavVTp48+eKLL173zJ7wzdNoNPzPE0AQAnAviqjT6YQZp+v+Zn+zq0bLDzudTk+dOnXgwIH5+flPfvKTL730UrkZ78SJE0mSTCaT8ID7Oxc0MzPTaDSazWaIk9BFJ0+e/MIXvnBHhrfdbofJse1zpP/u3/27r3zlK7Ozs1mWzc3NXTtXdl9evjiOf/SjH335y1/O87zb7T799NOnT58un1uWZc8991y9Xg9zp6+99totRHJIvnCCa6fTue7s4k3dZgHAg8DF9AC72PRDTCaTcFjoLXzMcFzke++9l6ZpFEXPPfdcOEEky7LZ2dlPfvKTRVGsrq5evnz51qLiDtra2hqPx8PhcDAYDIfDXq9XFMWTTz45nU6TJBmNRhcuXLidA06Ka+y4we/WkvuOv3xh1ejJkyfPnTtXr9fTNH3++efL5aZ5nrdarWeeeWYymTSbzXfeeecGz579sM+VZdmHPXM1CLDrmCEE2K2uncLa/k+hK27h5M+wWPHcuXO9Xm9paempp56an58fjUaTyeSTn/zk4uJipVI5derU5uZmtVpN0/R+fflFURw9ejRJkrJLm83mpz/96c985jN5ns/Pz3/jG99YXl6+2UNltptMJuPxePsM4XQ6/dznPre4uLi1tdXtdi9fvjwej29qD+FdevniON7c3HzllVeefPLJ4XD4xBNP7N27d2VlpV6vj0ajY8eOHTp0aDKZtFqtH/3oR2HL5S3PELZarQ/7kkejkQ2EAIIQgLsuy7KZmZnf+73fu/af8jxvt9t//ud//sd//Me30CrlJYSnT5/eu3fvnj17jh079pOf/KQoihMnToS1o2+88cbN3uhwx2M4TdO/9bf+1vZkCqezTCaTK1eufOtb3/rhD394a6kWBiGO4yNHjoxGozLYkiQ5evTo3/gbfyNN0ziO8zz/wQ9+cGtnqNzxly9s8HvllVe+8pWvFEUxOzt7/PjxCxcuNJvNNE2fffbZcITM1atX33jjjVtb5homXX/5l3/5i1/84rWXHCZJsrW19bWvfS3sOJWFAIIQgLsrjuOFhYXrFkWn05mZmbnlX8qjKMqy7PXXX//85z8fx/Hzzz//7//9vw+3UOR5PhgM3n777c985jP3/Zf+arW6/YjOsJgzFNrRo0cvX758+vTpZrN5C88zz/OZmZl/+A//4fYxCbORYc6w1Wr9q3/1r954441b+/h3/OULc3fnzp07efJkeJmef/757373u2E16YkTJ8IpQS+//PLq6urtdPLMzEyn07n27eEWjXt85CwAghDg0ZVl2fnz56/NhjDF1Ov1bvmm+FAXb7311ubm5szMzNNPP91oNA4cOHDgwIEoik6dOtXr9W55E9odEQrkpZde2n6rRBzHi4uLzzzzzBNPPHH06NFf/uVf/sM//MMf//jHMzMzt7aks9FolPcQltvkKpXK2bNnv/3tb//whz+85RNl7sbLF57kj370o+eeey4cK7q0tLSysvL4448fPnx4Op2Gg2dup9miKOr1euESyGtfjtFolGWZ/2ECCEIA7rokSTY3N//ZP/tn4Yrz63bFrYVQ5YP1hxcvXjx9+vSzzz67tLR08ODBo0ePhvM8f/rTn4Y2uL8jEMfxd77znXfffTes3iyf0uHDh3/3d393YWGhWq3+vb/39957771wtcPNlk+apu+99164cTFN0wMHDuzZsydN02q1GuYGu93uLffP3Xj5wubP119/fW1trdlszs/PHz9+fHl5+cSJE61WazweX7hw4d13363X67f2XZFlWbvd/tM//dM/+ZM/ue4po2GG9sMOTQXgwWRpB8AulmVZ+iFu85fyKIryPH/99dfDhezHjx8/duxYOLnkzTffDMVy37/8VqtVq9U6H2i3291u9+zZs9///vdbrdbW1taePXuOHj163cvfP7Y2R6PRP//n//xrX/va7//+73/ta1/7wz/8w3CmaJIkf+fv/J1Op3P7s2F39uULGb+ysvLmm2+Gqctnn322Uqk888wzaZo2Go1XX311c3MzXDF/y4qi+LCnbXoQQBACcE8lSVKtVpPrieP4dhYHhlNV3nzzzeFwmKbpX/krf+XJJ58siuLMmTPLy8u3dkblHXftcwiThGFhZxRFURTdzl7KRqPRaDTq9frs7Oy777777W9/u9PpDAaDY8eO/fW//teHw+Ftbpm7Sy/fj370o6Io0jQ9cuTIoUOHDh06lGXZaDR65ZVXbv+4l7CX8sPEcXzfp44BuCmWjALsVkVRDAaDsB7y2t/yw1xWo9G45Q9eq9UuXbp09uzZ48ePHzx4MHyKn/70p+GMzQdhBMbj8XQ63XExYKPR+Pmf//lwiWKWZb1e75afbXn9YDgU9E//9E9/7ud+bmlpaTAYfOUrX3nttddOnToVltE+IC9f+PLffvvt5eXlffv2dbvdX/qlX2o2m9Vq9Z133jlz5sztbHoMNTiZTLIsGwwGH3YxfaPRcMoogCAE4K7XYL1e//KXv3zd9ZAhJ/r9/muvvXY7v/2Px+Of/vSnJ06cCFvdBoPBm2++Wa1WwxTcfR+BT37yk2ESL8RJHMdzc3Of//znn3rqqeFw2G63L1y4cOrUqVveNbdjPDc2Nl544YXf+Z3fGY/HzWbzb//tv/1P/+k/veUavEsvX3ier7322m/8xm8kSfJLv/RL4R6Rn/zkJ+Px+HaOAgqH1hw7duxLX/rSdcMyfKI333zz8uXLmhBAEAJwV+R5nmXZdDqtVqt/9+/+3Q/rjWaz+d5777366qs3voQvTLUF/+GHRLX65ptvDgaD8Lv+yZMnL168WK/XJ5NJmDfb/uB71oFZlhVFMR6Pf/M3f3P79FoURXEcZ1k2mUy63e7W1tbXv/71ra2tmzqdJQzvtV9XOPzz5Zdf/tznPvcLv/ALvV7v+PHjf+2v/bU///M/v+4JK/f+5dteZT/5yU9+5Vd+JbyC4WjQ1157rV6v31qkhTGvVCpbW1uf+tSnPvvZz17344Qh+oM/+IPz58/f30NoARCEAA+tVqs1OzsbruD7sN+5ww7Am1oqGUKi2+1OJpPJZBIOlQlX212+fPn48ePVavWNN94Yj8dhdqhWq83Ozk4mk62trXv55YcdfWEn23UPugxf9auvvvrNb37z/fffv9klnWF4J5NJ5ZqTVMPE3QsvvPDcc88tLi4WRfFbv/Vbp0+fPnny5I231l16+ba/b6PReP/99y9cuPDss88Oh8NOp/PSSy9dunSp1WrdQr2Hb4zZ2dlydWu47PG6D7aHEEAQAnAXJUny4osvvvXWW9Pp9CN+8w6/xK+trd3gb+ch8C5fvvyNb3wjzI+F3/5DFn7zm988duxYlmUvv/xyWH5Zr9dPnTr1L//lv8yybDgc5nl+DzIgPMk33njj61//ekjWax8zmUzW19fPnz9//vz5cKLMTSVQObxhmnHHIJf7Kv/oj/7oySefHI1GMzMz3W73vr9818rz/IUXXigD/tVXX7212yC2f2N89HMuH3z+/HnrRQF2kajVahkFgF1kNBrdYOSEIrrRnwdRlKbpeDwOf52ZmQm//YedhGmaViqV8ryQsJ2snEa78c9yuz+0oih02kc/plqt1uv1yvWOIb2p4S0HYcfH334De7VavamTWu7Sy3ft+5avWqVSqdfrt7yGc8c3xse6nc8FgCAE4GOEibsb/IX7pubHwj0N175j2JtXHrm5442Ve3sn4fbP+2G2P8/bGd4P+7rKx4QZ1Jv6XHfv5fuwgbqFJ3kLY14+8jY/FwCCEAAAgHvBxfQAAACCEAAAAEEIAACAIAQAAEAQAgAAIAgBAAAQhAAAAAhCAAAABCEAAACCEAAAAEEIAACAIAQAAEAQAgAAIAgBAAAQhAAAAAhCAAAABCEAAACCEAAAAEEIAACAIAQAAEAQAgAAIAgBAAAQhAAAAAhCAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAAAEIQAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAAAEIQAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAAAEIQAAgCA0BAAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAAAEIQAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAAAEIQAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAABBCAAAgCAEAABAEAIAACAIAQAAEIQAAAAIQgAAAAQhAAAAghAAAABBCAAAgCAEAABAEAIAACAIAQAAEIQAAAAIQgAAAAQhAAAAghAAAABBCAAAgCAEAABAEAIAACAIAQAAEIQAAAAIQgAAAAQhAACAIAQAAEAQAgAAIAgBAAAQhAAAAAhCAAAABCEAAACCEAAAAEEIAACAIAQAAEAQAgAAIAgBAAAQhAAAAAhCAAAABCEAAACCEAAAAEEIAACAIAQAAEAQAgAAIAgBAAAQhAAAAAhCAAAABCEAAACCEAAAAEEIAAAgCAEAABCEAAAACEIAAAAEIQAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAAAEIQAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAAAEIQAAAIIQAAAAQQgAAIAgBAAAEIQAAAAIQgAAAAQhAAAAghAAAABBCAAAgCAEAABAEAIAACAIAQAAEIQAAAAIQgAAAAQhAAAAghAAAABBCAAAgCAEAABAEAIAACAIAQAAEIQAAAAIQgAAAAQhAAAAghAAAABBCAAAgCAEAABAEAIAACAIAQAABCEAAACCEAAAAEEIAACAIAQAAEAQAgAAIAgBAAAQhAAAAAhCAAAABCEAAACCEAAAAEEIAACAIAQAAEAQAgAAIAgBAAAQhAAAAAhCAAAABCEAAACCEAAAAEEIAACAIAQAAEAQAgAAIAgBAAAQhAAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAAAEIQAAAIIQAAAAQQgAAIAgBAAAQBACAAAgCAEAABCEAAAACEIAAADumv8fXfm1AdIGMrEAAAAASUVORK5CYII=';
-
-function handleComingSoonOgImage() {
-  const bytes = Uint8Array.from(atob(COMING_SOON_OG_IMAGE_B64), c => c.charCodeAt(0));
-  return new Response(bytes, {
-    status: 200,
-    headers: { ...dataSecurityHeaders('image/png', { store: true }), 'Cache-Control': 'public, max-age=604800' },
-  });
-}
-
-// Os WOFF2 do Inter, servidos daqui em vez do Google Fonts (#131). O nome leva
-// um pedaço do sha256 do arquivo (ver scripts/build-fonts.mjs), então a URL
-// muda sempre que o conteúdo muda — daí poder dizer `immutable` por um ano sem
-// risco de prender alguém numa fonte velha.
-//
-// Decodificado uma vez por isolate: o base64 tem ~65 KB por face, e toda
-// página pede a fonte. `new Response()` COPIA os bytes que recebe, então
-// reaproveitar o mesmo Uint8Array entre respostas é seguro (o teste em
-// tests/workers/ prova isso no workerd, não num dublê).
-const FONT_BY_PATH = new Map(FONTS.map(f => [f.path, f]));
-/** @type {Map<string, Uint8Array>} */
-const fontBytes = new Map();
-
-/** @param {string} path */
-function handleFont(path) {
-  let bytes = fontBytes.get(path);
-  if (!bytes) {
-    const font = /** @type {typeof FONTS[number]} */ (FONT_BY_PATH.get(path));
-    // Laço simples, não `Uint8Array.from(str, fn)`: o callback por byte custava
-    // ~6–8 ms de CPU por fonte (medido em node, set/2026) — quase todo o
-    // orçamento de 10 ms do plano gratuito, pago na 1ª fonte de cada isolate
-    // novo. Numa rajada de público a Cloudflare abre muitos isolates de uma vez.
-    const bin = atob(font.b64);
-    bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    fontBytes.set(path, bytes);
-  }
-  return new Response(bytes, {
-    status: 200,
-    headers: { ...dataSecurityHeaders('font/woff2', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' },
-  });
-}
-
-const VENDOR_BY_PATH = new Map(VENDOR.map(v => [v.path, v]));
-
-/** @param {string} path */
-function handleVendor(path) {
-  const v = /** @type {typeof VENDOR[number]} */ (VENDOR_BY_PATH.get(path));
-  return new Response(v.texto, {
-    status: 200,
-    headers: { ...dataSecurityHeaders(v.contentType, { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' },
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Galeria própria (#234/#235)
 // ---------------------------------------------------------------------------
@@ -7107,19 +5771,6 @@ export async function podeVerGaleria(request, env, slug) {
   if (!m) return false;
   const chk = await verifyToken(secret, m[1], { purpose: 'galeria', scope: slug });
   return chk.ok;
-}
-
-/**
- * A galeria deste projeto pode entrar no Google (decisão do dono, 29/10/2026)?
- * Só a de álbum PÚBLICO, listado (visible !== false — "não listado" segue fora
- * de busca, como a página do projeto) e publicado (não "Em breve"), com uma
- * pasta do Drive de verdade. UMA regra para o sitemap, o índice de sitemaps
- * de imagens e o noindex da página — família e privado nunca. A página ainda
- * soma o que só ela sabe (dono logado, prévia de PR, pasta lida com fotos).
- * @param {Evento} event
- */
-export function galeriaIndexavel(event) {
-  return albumLancado(event) && !isRestrictedAccess(event) && !controleLigado(event) && validadeDaGaleria(event).estado !== 'vencida' && !!pastaDoDrive(event.driveUrl);
 }
 
 /**
@@ -8270,19 +6921,6 @@ export async function handleGaleriaRemocao(request, env, ctx) {
 }
 
 /**
- * `attachment` com o nome em UTF-8 (RFC 6266/5987) e um ASCII de reserva para
- * quem não lê o `filename*`. O nome é o do Drive, SEM limpeza: o `filename*`
- * o leva inteiro (aspas, barras e controles viram %XX, então nada fecha o
- * cabeçalho nem injeta outro), e só o ASCII de reserva perde aspas e acentos.
- * @param {string} nome
- */
-export function contentDisposition(nome) {
-  const ascii = nome.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/["\\]/g, '') || 'foto.jpg';
-  const utf8 = encodeURIComponent(nome).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
-}
-
-/**
  * "Muita gente baixando esta foto agora" (item 1g): 503 com `Retry-After`
  * sugerido entre DOWNLOAD_OCUPADO_MIN_S e DOWNLOAD_OCUPADO_MAX_S, com jitter
  * (200 pessoas na fila não voltam no mesmo segundo). O corpo JSON leva o mesmo
@@ -8325,613 +6963,6 @@ function erroDownload(request, mensagem, status) {
     return errorPage('Ops', escape(mensagem), status);
   }
   return jsonErr(mensagem, status);
-}
-
-// ---------------------------------------------------------------------------
-// Backup — full site state (v3), with v1/v2-compatible restore
-// ---------------------------------------------------------------------------
-// v3 acrescenta `consent`: o registro de consentimento do D1, numa forma
-// compacta (os nomes das colunas uma vez, cada aceite uma lista de valores) —
-// em objetos, os 24 nomes repetidos a cada linha quase dobravam o arquivo.
-/**
- * @param {{ events: Evento[], categories: string[], removalRequests: Record<string, any>[], consent?: Record<string, any> }} data
- */
-export function buildBackup({ events, categories, removalRequests, consent }) {
-  return JSON.stringify({
-    version: 3,
-    backupAt: new Date().toISOString(),
-    eventCount: events.length,
-    events,
-    categories,
-    removalRequests,
-    consent: consent || consentAusente('seção não gerada'),
-  });
-}
-
-// O registro de consentimento no backup (v3). `id` vem primeiro: é por ele que
-// o restore deduplica (INSERT OR IGNORE).
-const CONSENT_BACKUP_COLS = ['id', ...CONSENT_COLS];
-
-// Teto de linhas do backup pelo painel. O plano gratuito dá 10 ms de CPU por
-// requisição, e o custo aqui é JSON: o runtime lê o resultado do D1 e o
-// arquivo inteiro é serializado de novo. Medido em node (out/2026), com linhas
-// do tamanho das de produção (~740 bytes): 1000 linhas ≈ 5 ms, 2000 ≈ 8,5 ms,
-// 5000 ≈ 22 ms — só o JSON, sem os eventos. Estourar o orçamento não "corta" o
-// arquivo, derruba o download inteiro; por isso o teto, com folga. Acima
-// dele o backup leva as linhas MAIS RECENTES e diz, na seção, que está
-// incompleto: o caminho completo é `wrangler d1 export` (docs/RELEASE.md).
-// O restore usa o mesmo teto, pelo mesmo orçamento.
-//
-// No Workers Paid (`WORKERS_PLANO = "pago"`, desde nov/2026) o orçamento padrão
-// é de 30 s de CPU, e o teto sobe para CONSENT_BACKUP_MAX_LINHAS_PAGO: pela
-// mesma medida, 30 000 linhas ≈ 130 ms de JSON e ~22 MB, abaixo do teto de 32 MB
-// do corpo do restore (CORPO_BACKUP_MAX). O registro é a prova LGPD de cada
-// aceite; cortar os mais antigos tirava justamente os que uma disputa pede.
-const CONSENT_BACKUP_MAX_LINHAS = 1500;
-const CONSENT_BACKUP_MAX_LINHAS_PAGO = 30_000;
-/** @param {Env} env */
-const tetoDoConsentimento = env => (planoPago(env) ? CONSENT_BACKUP_MAX_LINHAS_PAGO : CONSENT_BACKUP_MAX_LINHAS);
-// Linhas por chamada de `batch()` no restore. Um batch conta como UMA consulta
-// no limite por invocação (50 no gratuito) e roda numa transação: se falhar,
-// perde-se só o lote, e restaurar o mesmo arquivo de novo continua dali
-// (INSERT OR IGNORE). 1500 linhas = 15 lotes.
-const CONSENT_RESTORE_LOTE = 100;
-
-/**
- * @param {string} motivo
- */
-function consentAusente(motivo) {
-  return { tabela: 'image_use_consent', ausente: true, motivo };
-}
-
-// A seção `consent` do backup. Nunca lança: sem D1, ou com ele fora, o backup
-// sai mesmo assim (eventos, categorias, pedidos) e a seção DIZ que faltou —
-// e o healthz também. Sumir calada faria o dono guardar um arquivo achando
-// que tem a prova de aceite dentro.
-/**
- * @param {Env} env
- * @returns {Promise<Record<string, any>>}
- */
-export async function consentParaBackup(env) {
-  if (!env.CONSENT_DB) return consentAusente('Banco do registro de consentimento (D1) não configurado neste ambiente.');
-  try {
-    const db = env.CONSENT_DB;
-    const teto = tetoDoConsentimento(env);
-    const [contagem, linhas] = await Promise.all([
-      db.prepare('SELECT COUNT(*) AS n FROM image_use_consent').first(),
-      db.prepare(`SELECT ${CONSENT_BACKUP_COLS.join(', ')} FROM image_use_consent ORDER BY created_at DESC LIMIT ?`)
-        .bind(teto).raw(),
-    ]);
-    // Um aceite gravado entre as duas consultas não pode fazer o total ficar
-    // menor que o que veio.
-    const total = Math.max(Number(contagem && contagem.n) || 0, linhas.length);
-    const completo = linhas.length >= total;
-    return {
-      tabela: 'image_use_consent',
-      colunas: CONSENT_BACKUP_COLS,
-      linhas,
-      total,
-      completo,
-      ...(completo ? {} : {
-        motivo: `Só os ${linhas.length} aceites mais recentes de ${total}: acima de ${teto} o backup do painel não cabe no limite de CPU. O registro inteiro sai por "wrangler d1 export" (docs/RELEASE.md).`,
-      }),
-    };
-  } catch (e) {
-    noteDegraded('backup sem o registro de consentimento', 'D1 não respondeu à leitura do backup; o arquivo saiu sem a seção consent', e);
-    return consentAusente(`O banco do registro de consentimento (D1) não respondeu: ${errMessage(e).slice(0, 200)}`);
-  }
-}
-
-// Como cada coluna do registro volta de um backup. O restore grava direto no
-// D1, sem passar por handleDriveLink, então tudo o que lá é garantido pelo
-// servidor (tamanhos, tipos, enum) é conferido aqui. Uma linha fora disto é
-// RECUSADA, não aparada: num registro de prova, um valor alterado é pior que
-// um valor ausente. Os tetos são os do INSERT (os `.slice()` dele).
-// `obrigatoria` = NOT NULL na tabela, ou o que o restore precisa (id).
-/** @typedef {{ tipo: 'texto', max: number, re?: RegExp, obrigatoria?: boolean } | { tipo: 'inteiro', min: number, max: number, obrigatoria?: boolean } | { tipo: 'data', obrigatoria: true } | { tipo: 'enum', valores: string[] }} ColunaConsent */
-/** @type {Record<string, ColunaConsent>} */
-const CONSENT_RESTORE_COLS = {
-  id: { tipo: 'texto', max: 64, re: /^[a-f0-9]{1,64}$/, obrigatoria: true },
-  created_at: { tipo: 'data', obrigatoria: true },
-  event_slug: { tipo: 'texto', max: 60, re: /^[a-z0-9-]{1,60}$/, obrigatoria: true },
-  event_title: { tipo: 'texto', max: 200 },
-  drive_target: { tipo: 'texto', max: 32, re: /^[a-z+]*$/ },
-  access_type: { tipo: 'enum', valores: ACCESS_TYPES },
-  terms_version: { tipo: 'texto', max: 40, obrigatoria: true },
-  terms_hash: { tipo: 'texto', max: 64, re: /^(?:[a-f0-9]{64})?$/ },
-  consent_text: { tipo: 'texto', max: 2000 },
-  declaration_text: { tipo: 'texto', max: 2000 },
-  consenter_name: { tipo: 'texto', max: 120 },
-  turnstile_ok: { tipo: 'inteiro', min: 0, max: 2, obrigatoria: true },
-  ip: { tipo: 'texto', max: 64 },
-  country: { tipo: 'texto', max: 8 },
-  region: { tipo: 'texto', max: 80 },
-  city: { tipo: 'texto', max: 120 },
-  timezone: { tipo: 'texto', max: 64 },
-  asn: { tipo: 'inteiro', min: 0, max: 4294967295 },
-  as_org: { tipo: 'texto', max: 160 },
-  colo: { tipo: 'texto', max: 16 },
-  user_agent: { tipo: 'texto', max: 400 },
-  accept_language: { tipo: 'texto', max: 120 },
-  referrer: { tipo: 'texto', max: 400 },
-  page_url: { tipo: 'texto', max: 400 },
-};
-const DATA_ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
-
-/**
- * Um valor de uma coluna do registro, conferido. `undefined` = recusado.
- * @param {ColunaConsent} spec
- * @param {unknown} v
- * @returns {string|number|null|undefined}
- */
-function valorDeConsentimento(spec, v) {
-  if (v === null) return spec.tipo !== 'data' && !('obrigatoria' in spec && spec.obrigatoria) ? null : undefined;
-  if (spec.tipo === 'inteiro') {
-    return typeof v === 'number' && Number.isInteger(v) && v >= spec.min && v <= spec.max ? v : undefined;
-  }
-  if (typeof v !== 'string') return undefined;
-  if (spec.tipo === 'enum') return spec.valores.includes(v) ? v : undefined;
-  if (spec.tipo === 'data') return DATA_ISO_UTC.test(v) && Number.isFinite(Date.parse(v)) ? v : undefined;
-  if (v.length > spec.max) return undefined;
-  if (spec.re && !spec.re.test(v)) return undefined;
-  return v;
-}
-
-/**
- * Uma linha do backup → os valores na ordem de CONSENT_BACKUP_COLS, ou o
- * motivo de não entrar.
- * @param {string[]} colunas os nomes da seção, já conferidos
- * @param {unknown} linha
- * @param {{ corteMs: number, agoraMs: number }} prazo
- * @returns {{ valores: (string|number|null)[] } | { recusa: 'invalida'|'vencida' }}
- */
-export function linhaDeConsentimentoRestaurada(colunas, linha, { corteMs, agoraMs }) {
-  if (!Array.isArray(linha) || linha.length !== colunas.length) return { recusa: 'invalida' };
-  /** @type {Record<string, unknown>} */
-  const porNome = {};
-  colunas.forEach((c, i) => { porNome[c] = linha[i]; });
-  /** @type {(string|number|null)[]} */
-  const valores = [];
-  for (const nome of CONSENT_BACKUP_COLS) {
-    const v = valorDeConsentimento(CONSENT_RESTORE_COLS[nome], nome in porNome ? porNome[nome] : null);
-    if (v === undefined) return { recusa: 'invalida' };
-    valores.push(v);
-  }
-  const quando = Date.parse(String(valores[1]));
-  // Um aceite "do futuro" escaparia da poda por anos; um mais velho que a
-  // retenção já devia ter sido apagado — restaurá-lo desfaria a poda
-  // (docs/legal/politica-de-retencao.md).
-  if (quando > agoraMs + 3600_000) return { recusa: 'invalida' };
-  if (quando < corteMs) return { recusa: 'vencida' };
-  return { valores };
-}
-
-// Restore da seção `consent` (v3). Decisão: SIM, reinsere — o registro é a
-// prova de aceite (LGPD), e um backup que não o devolve não salva nada no dia
-// em que o D1 se perder. Mas só ACRESCENTA: INSERT OR IGNORE por `id`, então
-// uma linha que já existe nunca é alterada (o registro é só de inclusão), e
-// restaurar o mesmo arquivo duas vezes não duplica nada. Na prévia de PR não
-// entra (IP, aparelho e nome de terceiros — como os pedidos de remoção).
-/**
- * @param {Env} env
- * @param {unknown} consent
- * @returns {Promise<Record<string, any>>}
- */
-async function restauraConsentimento(env, consent) {
-  if (!consent || typeof consent !== 'object' || Array.isArray(consent)) return { consentError: 'Seção "consent" inválida.' };
-  const c = /** @type {Record<string, any>} */ (consent);
-  if (c.ausente === true) return { consentMissingInBackup: true };
-  if (!Array.isArray(c.colunas) || !Array.isArray(c.linhas)) return { consentError: 'Seção "consent" sem colunas ou linhas.' };
-  if (ehPrevia(env)) return { consentSkipped: c.linhas.length };
-  if (!env.CONSENT_DB) return { consentError: 'Registro de consentimentos não configurado.', consentAdded: 0 };
-
-  // Colunas: só nomes conhecidos, sem repetição, e as obrigatórias presentes.
-  // Uma lista que não se lê torna TODAS as linhas ilegíveis — aí sim a seção
-  // inteira fica de fora, dizendo por quê.
-  const colunas = c.colunas;
-  const conhecidas = colunas.every(/** @param {unknown} n */ n => typeof n === 'string' && Object.hasOwn(CONSENT_RESTORE_COLS, n));
-  const obrigatorias = Object.entries(CONSENT_RESTORE_COLS).filter(([, s]) => 'obrigatoria' in s && s.obrigatoria).map(([n]) => n);
-  if (!conhecidas || new Set(colunas).size !== colunas.length || !obrigatorias.every(n => colunas.includes(n))) {
-    return { consentError: 'Colunas do registro de consentimento desconhecidas, repetidas ou faltando.', consentAdded: 0 };
-  }
-
-  const agoraMs = Date.now();
-  const prazo = { corteMs: agoraMs - CONSENT_RETENTION_DAYS * 86400_000, agoraMs };
-  let rejeitadas = 0, vencidas = 0;
-  /** @type {(string|number|null)[][]} */
-  const validas = [];
-  const linhas = c.linhas.slice(0, tetoDoConsentimento(env));
-  for (const linha of linhas) {
-    const r = linhaDeConsentimentoRestaurada(colunas, linha, prazo);
-    if ('recusa' in r) { if (r.recusa === 'vencida') vencidas++; else rejeitadas++; continue; }
-    validas.push(r.valores);
-  }
-
-  const db = env.CONSENT_DB;
-  const sql = `INSERT OR IGNORE INTO image_use_consent (${CONSENT_BACKUP_COLS.join(', ')}) VALUES (${CONSENT_BACKUP_COLS.map(() => '?').join(',')})`;
-  let gravadas = 0, processadas = 0;
-  /** @type {Record<string, any>} */
-  const out = {};
-  try {
-    for (let i = 0; i < validas.length; i += CONSENT_RESTORE_LOTE) {
-      const lote = validas.slice(i, i + CONSENT_RESTORE_LOTE);
-      const res = await db.batch(lote.map(v => db.prepare(sql).bind(...v)));
-      for (const r of res) gravadas += Number(r && r.meta && r.meta.changes) || 0;
-      processadas += lote.length;
-    }
-  } catch (e) {
-    noteDegraded('restore do registro de consentimento parou', 'D1 recusou um lote do restore; restaurar o mesmo arquivo de novo continua de onde parou', e);
-    out.consentError = `O banco do registro de consentimento recusou a gravação: ${errMessage(e).slice(0, 200)}`;
-    out.consentNotWritten = validas.length - processadas;
-  }
-  out.consentAdded = gravadas;
-  // Já existiam no D1 (ou vieram repetidas no próprio arquivo — a segunda
-  // cópia esbarra na primeira): o OR IGNORE as deixou como estavam.
-  out.consentDuplicates = processadas - gravadas;
-  if (rejeitadas) out.consentRejected = rejeitadas;
-  if (vencidas) out.consentExpired = vencidas;
-  if (c.linhas.length > linhas.length) out.consentOverLimit = c.linhas.length - linhas.length;
-  if (c.completo === false) out.consentIncompleteBackup = true;
-  return out;
-}
-
-// Restore is the one path that writes events without going through
-// normalizeEventFields(), so a hand-edited backup could inject `javascript:`
-// into a public href or a non-object entry could 500 the gallery. Sanitize
-// shape, identity and the fields the pages use as sinks; pass everything else
-// (unknown fields included) through untouched, and never invent a field the
-// backup did not bring.
-const RESTORE_URL_FIELDS = ['driveUrl', 'driveUrlInstagram', 'driveUrlVideos', 'projectUrl', 'thumbnailUrl'];
-
-// Campos de TEXTO, com os mesmos tetos de normalizeEventFields(). As páginas
-// públicas os tratam como string (`.toLowerCase()` na galeria, `.slice()` e
-// `.split()` na data) — um `"title": 2026` num backup editado à mão LANÇAVA
-// TypeError dentro de galleryHTML e derrubava a home inteira com 500.
-const RESTORE_TEXT_FIELDS = {
-  title: 200, longDescription: 5000, eventCredits: 200, internalNotes: 5000, category: MAX_CATEGORY_LEN,
-  galeriaAbertura: GALERIA_ABERTURA_MAX, galeriaOrdem: 7200, galeriaAjusteHorario: 2400, tagsTopo: 400, galeriaRecado: GALERIA_RECADO_MAX, pixNome: 40, pixCidade: 30,
-};
-const RESTORE_DATE_FIELDS = ['date', 'promisedDate'];
-
-/**
- * @param {unknown} v
- */
-function textoRestaurado(v) {
-  if (typeof v === 'string') return v;
-  // Número vira o texto dele ("title": 2026 → "2026"); objeto, lista e
-  // booleano não têm leitura honesta como texto e viram vazio.
-  return typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
-}
-
-// Link de Drive falso que a PRÉVIA grava no lugar do real nos álbuns restritos.
-// Só precisa ser https e não vazio: a página e `driveTarget` olham se o campo
-// existe, e nenhum dos dois abre o álbum.
-const DRIVE_FALSO_DA_PREVIA = 'https://drive.google.com/drive/folders/previa-sem-album-real';
-const CAMPOS_DRIVE = ['driveUrl', 'driveUrlInstagram', 'driveUrlVideos'];
-
-// O Turnstile da prévia passa para qualquer visitante, então
-// `POST /api/drive-link` devolve o `driveUrl` de quem pedir. Restaurar o backup
-// de produção ali com os links reais dos álbuns private/family os entregaria a
-// qualquer pessoa: nas prévias eles entram trocados por um falso.
-/**
- * @param {unknown[]} eventos
- * @returns {unknown[]}
- */
-export function neutralizaLinksRestritosNaPrevia(eventos) {
-  return eventos.map(ev => {
-    if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return ev;
-    const e = /** @type {Record<string, any>} */ (ev);
-    if (!isRestrictedAccess(e) && !exigeAprovacao(e)) return ev;
-    const out = { ...e };
-    for (const f of CAMPOS_DRIVE) {
-      if (typeof out[f] === 'string' && out[f].trim()) out[f] = DRIVE_FALSO_DA_PREVIA;
-    }
-    return out;
-  });
-}
-
-// Um evento do backup só entra com IDENTIDADE utilizável — sem ela ele não é
-// dado a preservar, é armadilha:
-//   • `id`: é por ele que o painel edita e apaga (`/api/events/<id>`). Sem id,
-//     ou com um que não sobrevive a ser um trecho de URL, o evento ficava
-//     visível e impossível de editar ou apagar — e o restore nunca apaga.
-//   • `slug`: vai cru para o `href` do card (`/<slug>`). Um `/evil.example`
-//     virava `href="//evil.example"`, link de protocolo relativo para FORA do
-//     site; e um slug reservado (`sobre`) simplesmente nunca abre.
-/**
- * @param {any} ev
- */
-function identidadeRestauravel(ev) {
-  return typeof ev.id === 'string' && /^[\w-]{1,64}$/.test(ev.id) && validateSlug(ev.slug);
-}
-
-/**
- * @param {any} ev
- */
-export function sanitizeRestoredEvent(ev) {
-  const out = { ...ev };
-  for (const f of RESTORE_URL_FIELDS) {
-    if (out[f] !== undefined) out[f] = toHttps(String(out[f] ?? '').slice(0, MAX_URL_LENGTH));
-  }
-  if (Array.isArray(out.photos)) {
-    out.photos = out.photos.map(/** @param {unknown} u */ u => toHttps(String(u ?? '').slice(0, MAX_URL_LENGTH))).filter(Boolean);
-  }
-  for (const [f, max] of Object.entries(RESTORE_TEXT_FIELDS)) {
-    if (out[f] !== undefined && out[f] !== null) out[f] = textoRestaurado(out[f]).slice(0, max);
-  }
-  for (const f of RESTORE_DATE_FIELDS) {
-    if (out[f] !== undefined && !(typeof out[f] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(out[f]))) out[f] = '';
-  }
-  // Os dois campos de enum: normalizeEventFields() os valida no caminho
-  // normal, mas restore não passa por lá. Desembocam em atributo de HTML no
-  // painel (escapado no sink); isto impede o valor absurdo de ser GRAVADO.
-  if (out.status !== undefined && !EVENT_STATUSES.includes(out.status)) out.status = DEFAULT_EVENT.status;
-  if (out.accessType !== undefined && !ACCESS_TYPES.includes(out.accessType)) out.accessType = DEFAULT_EVENT.accessType;
-  // O aviso de novas fotos soma horas a uma data para decidir se aparece — um
-  // número absurdo aqui virava RangeError na página do projeto.
-  if (out.photosAlert !== undefined) out.photosAlert = normalizePhotosAlert(out.photosAlert, { ...DEFAULT_EVENT.photosAlert });
-  // Vira pedaço de URL (src do iframe e da miniatura): só um ID válido passa.
-  if (out.youtubeId !== undefined) out.youtubeId = youtubeIdFrom(out.youtubeId);
-  if (out.youtubeMais !== undefined) out.youtubeMais = youtubeMaisFrom(out.youtubeMais);
-  // Decide o que o público vê na galeria: só IDs do Drive válidos.
-  if (out.fotosOcultas !== undefined) out.fotosOcultas = normalizaOcultas(out.fotosOcultas);
-  if (out.faixaFotos !== undefined) out.faixaFotos = normalizaFaixa(out.faixaFotos);
-  // A pendência só vale sobre uma foto que continua oculta: restaurada junto
-  // da lista (ou, sem ela, descartada — nada de ID solto virar "oculta a pedido").
-  if (out.ocultasPendentes !== undefined) out.ocultasPendentes = normalizaPendentes(out.ocultasPendentes, out.fotosOcultas ?? []);
-  // Créditos viram nome na página, no JSON-LD e no arquivo baixado; as duas
-  // opções da galeria são booleanas. Nada de tipo inesperado gravado.
-  if (out.galeriaCreditos !== undefined) out.galeriaCreditos = normalizaCreditos(out.galeriaCreditos);
-  if (out.galeriaCapitulos !== undefined) out.galeriaCapitulos = out.galeriaCapitulos === true;
-  if (out.buscaRosto !== undefined) out.buscaRosto = out.buscaRosto === true;
-  if (out.buscaTexto !== undefined) out.buscaTexto = out.buscaTexto === true;
-  if (out.buscaLeituras !== undefined) out.buscaLeituras = normalizaBuscaLeituras(out.buscaLeituras);
-  if (out.destaqueMaximo !== undefined) out.destaqueMaximo = out.destaqueMaximo === true;
-  // Lançamento marcado (v3.5): restaurar um backup NUNCA lança nada. Data que
-  // já passou (ou inválida, ou longe demais) vira "sem lançamento marcado".
-  if (out.lancarEm !== undefined) {
-    const t = typeof out.lancarEm === 'string' ? Date.parse(out.lancarEm) : NaN;
-    const agora = Date.now();
-    out.lancarEm = Number.isFinite(t) && t > agora && t <= agora + LANCAMENTO_MAX_DIAS * 864e5 ? new Date(t).toISOString() : '';
-  }
-  if (out.lancarContagem !== undefined) out.lancarContagem = out.lancarContagem === true;
-  if (out.previaSenha !== undefined && !senhaPreviaValida(out.previaSenha)) out.previaSenha = '';
-  if (out.editoraSenha !== undefined && !senhaPreviaValida(out.editoraSenha)) out.editoraSenha = '';
-  if (out.controleSenha !== undefined && !senhaPreviaValida(out.controleSenha)) out.controleSenha = '';
-  if (out.controleEmail !== undefined) out.controleEmail = out.controleEmail === true;
-  if (out.controleAprovacao !== undefined) out.controleAprovacao = out.controleAprovacao === true;
-  if (out.controleDias !== undefined) { const n = Math.floor(Number(out.controleDias)); out.controleDias = Number.isFinite(n) && n >= 1 ? Math.min(CONTROLE_DIAS_MAX, n) : 0; }
-  for (const g of ['controleGeracao', 'controleGeracaoEmail']) {
-    if (out[g] !== undefined) { const n = Math.floor(Number(out[g])); out[g] = Number.isFinite(n) && n >= 0 && n < 1e9 ? n : 0; }
-  }
-  if (out.disponivelAte !== undefined) out.disponivelAte = normalizaDisponivelAte(out.disponivelAte);
-  if (out.pixChave !== undefined) out.pixChave = chavePixValida(out.pixChave);
-  if (out.galeriaEstilo !== undefined && !GALERIA_ESTILOS.includes(out.galeriaEstilo)) out.galeriaEstilo = GALERIA_ESTILOS[0];
-  if (out.nomesAmigaveis !== undefined) out.nomesAmigaveis = out.nomesAmigaveis === true;
-  if (out.galeriaAtualizacaoAuto !== undefined) out.galeriaAtualizacaoAuto = out.galeriaAtualizacaoAuto !== false;
-  if (out.galeriaPeriodo !== undefined) out.galeriaPeriodo = periodoValido(out.galeriaPeriodo);
-  // Vira CSS (aspect-ratio) na página do projeto: só ID válido e número na faixa.
-  if (out.capasProporcao !== undefined) out.capasProporcao = normalizaProporcoes(out.capasProporcao);
-  return out;
-}
-
-// Pedidos de remoção restaurados são renderizados no painel e exportados em
-// CSV, então um backup adulterado podia plantar tipo inesperado ou registro
-// sem `id` (colide no Map de dedupe). Só chaves conhecidas sobrevivem.
-const RESTORE_REQUEST_STRINGS = {
-  id: 64, eventSlug: 60, eventTitle: 200, method: 20, value: 500,
-  email: 200, phone: 50, message: 1000, fileName: 200,
-  createdAt: 40, resolvedAt: 40,
-  emailStatus: 220, confirmEmailStatus: 220, resolvedEmailStatus: 220,
-  // Pedido feito pela galeria (POST /api/galeria/remocao).
-  fotoId: 80, fotoNome: 200, motivo: 20, origem: 20, desfecho: 20, capSlug: 60, capitulo: 80,
-};
-
-/**
- * @param {any} r
- */
-export function sanitizeRestoredRequest(r) {
-  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
-  // Sem id não há como deduplicar nem resolver depois — o registro é inútil.
-  if (typeof r.id !== 'string' || !/^[a-f0-9]{1,64}$/.test(r.id)) return null;
-
-  /** @type {Record<string, any>} */
-  const out = { resolved: r.resolved === true };
-  for (const [key, max] of Object.entries(RESTORE_REQUEST_STRINGS)) {
-    if (typeof r[key] === 'string') out[key] = r[key].slice(0, max);
-  }
-  // Os dois sinalizadores do pedido da galeria: só booleano de verdade (o
-  // painel decide cor e selo por eles). `fotoId` vira parte de uma URL de
-  // miniatura, então só um ID do Drive válido sobrevive.
-  for (const k of ['prioridade', 'ocultada']) if (r[k] === true) out[k] = true;
-  if (out.fotoId !== undefined && !idDriveValido(out.fotoId)) delete out.fotoId;
-  if (out.motivo !== undefined && !GALERIA_REMOCAO_MOTIVOS.includes(out.motivo)) delete out.motivo;
-  if (out.desfecho !== undefined && !DESFECHOS_DA_FOTO.includes(out.desfecho)) delete out.desfecho;
-  // O binário nunca é guardado (só viaja no e-mail); um backup que traga um
-  // não vai reintroduzi-lo em KV.
-  out.fileBase64 = null;
-  return out;
-}
-
-/**
- * @param {Evento[]} current
- * @param {any[]} backupEvents
- */
-export function mergeRestore(current, backupEvents) {
-  const result = [...current];
-  let added = 0, updated = 0, skipped = 0;
-  for (const raw of backupEvents) {
-    // Skip junk entries instead of letting them reach KV (null/string/array).
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { skipped++; continue; }
-    // Sem id e slug utilizáveis o evento não entra — nem como novo, nem
-    // SUBSTITUINDO um existente de mesmo id (que perderia o slug que tinha).
-    if (!identidadeRestauravel(raw)) { skipped++; continue; }
-    const bEv = sanitizeRestoredEvent(raw);
-    const idx = result.findIndex(e => e.id === bEv.id);
-    if (idx === -1) {
-      result.push(bEv);
-      added++;
-    } else {
-      const ct = new Date(result[idx].updatedAt || result[idx].createdAt || 0).getTime();
-      const bt = new Date(bEv.updatedAt || bEv.createdAt || 0).getTime();
-      if (bt > ct) { result[idx] = bEv; updated++; }
-    }
-  }
-  return { events: result, added, updated, skipped };
-}
-
-// Marca o instante da entrega em `backup:ultimo` (o lembrete "último backup há N
-// dias" do painel). Só depois de o arquivo estar pronto — um backup que falhou
-// não conta — e fora do caminho da resposta: o download não espera o KV nem
-// falha por ele (a recusa vai para o healthz, ver registraUltimoBackup).
-// `headOnly`: HEAD não baixa nada. Uma escrita por download.
-/**
- * @param {Request} request
- * @param {Env} env
- * @param {ExecutionContext} [ctx]
- * @param {boolean} [headOnly]
- */
-export async function handleGetBackup(request, env, ctx, headOnly = false) {
-  const authErr = await checkAuth(request, env);
-  if (authErr) return authErr;
-  const [events, categories, removalRequests, consent] = await Promise.all([
-    getEvents(env, true), getCategories(env), listaPedidos(env), consentParaBackup(env),
-  ]);
-  const date = new Date().toISOString().split('T')[0];
-  const arquivo = buildBackup({ events, categories, removalRequests, consent });
-  if (!headOnly) {
-    const marcado = registraUltimoBackup(env);
-    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(marcado);
-    else await marcado;
-  }
-  return new Response(arquivo, {
-    headers: {
-      // no-store importa especialmente aqui: o backup traz TODOS os pedidos de
-      // remoção, com e-mail e telefone de cada titular, e o registro de
-      // consentimento, com o IP e o aparelho de cada aceite.
-      ...dataSecurityHeaders('application/json; charset=utf-8'),
-      'Content-Disposition': `attachment; filename="fotos-backup-${date}.json"`,
-      // O painel lê isto para avisar, no toast, um backup sem o registro (D1
-      // fora) ou só com parte dele (acima do teto) — sem abrir o arquivo.
-      'X-Backup-Consentimento': consent.ausente ? 'ausente' : consent.completo ? 'completo' : 'parcial',
-    },
-  });
-}
-
-/**
- * @param {Request} request
- * @param {Env} env
- */
-async function handleRestoreBackup(request, env) {
-  const authErr = await checkAuth(request, env);
-  if (authErr) return authErr;
-  const body = await readJsonBody(request, CORPO_BACKUP_MAX);
-  if (!body) return jsonErr('JSON inválido.', 400);
-  if (!Array.isArray(body.events)) return jsonErr('Backup inválido: campo "events" ausente.', 400);
-
-  // `fresh: true` (read-modify-write, como criar/editar/apagar projeto): sem
-  // ele, restore podia mesclar sobre cache de até 30s (apagando um projeto
-  // criado noutro isolate) ou, pior, sobre a cópia de sobrevivência de até 7
-  // dias se o KV estivesse fora — e gravar isso como se fosse o estado atual.
-  const current = await getEvents(env, true);
-  const doBackup = ehPrevia(env) ? neutralizaLinksRestritosNaPrevia(body.events) : body.events;
-  const { events: merged, added, updated, skipped } = mergeRestore(current, doBackup);
-  await saveEvents(env, merged);
-  // `categories` e `removalRequestsAdded` entram depois, só quando o backup
-  // traz essas seções (v2). A forma inferida do literal não as inclui.
-  // `skipped` é dito sempre: um evento do backup que não entrou (sem id ou
-  // slug utilizável) precisa aparecer na confirmação, não sumir calado.
-  /** @type {Record<string, any>} */
-  const result = { ok: true, added, updated, skipped, total: merged.length };
-
-  // As seções abaixo são independentes: uma que falha NUNCA impede as outras de
-  // rodar nem de aparecer na resposta (`<seção>Error`). E a ordem importa para
-  // o plano gratuito (50 subrequisições por invocação): o registro de
-  // consentimento é poucas chamadas ao D1 (um lote por 100 aceites) e é a PROVA
-  // de aceite — vem ANTES do laço dos pedidos de remoção, que grava uma chave de
-  // KV por pedido (até 500) e é quem estoura o teto. Se o teto chegar, são os
-  // pedidos que ficam para uma segunda restauração do mesmo arquivo (id que já
-  // existe é pulado), não os aceites.
-
-  // v3: o registro de consentimento (D1). Backup v1/v2 não tem a seção.
-  if (body.consent !== undefined) {
-    try {
-      Object.assign(result, await restauraConsentimento(env, body.consent));
-    } catch (e) {
-      noteDegraded('restore do registro de consentimento falhou', errMessage(e).slice(0, 120), e);
-      result.consentError = `Não foi possível restaurar o registro de consentimento: ${errMessage(e).slice(0, 200)}`;
-    }
-  }
-
-  // v2 sections — optional and backward-compatible (v1 backups simply omit them).
-  if (Array.isArray(body.categories)) {
-    try {
-      const union = [...await getCategories(env)];
-      for (const c of body.categories) {
-        if (typeof c === 'string' && c && !union.includes(c)) union.push(c);
-      }
-      // Relatar o que foi GRAVADO, não o que foi juntado: com o backup trazendo
-      // mais que MAX_CATEGORIES, o painel confirmava um número que o KV não tinha
-      // — e o dono só descobriria a diferença ao procurar uma categoria sumida.
-      const saved = union.slice(0, MAX_CATEGORIES);
-      await saveCategories(env, saved);
-      result.categories = saved.length;
-      if (saved.length < union.length) result.categoriesDropped = union.length - saved.length;
-    } catch (e) {
-      noteDegraded('restore das categorias falhou', errMessage(e).slice(0, 120), e);
-      result.categoriesError = `Não foi possível restaurar as categorias: ${errMessage(e).slice(0, 200)}`;
-    }
-  }
-
-  // Na PRÉVIA de PR, os pedidos de remoção do backup ficam de fora: são dados
-  // pessoais de terceiros (e-mail, telefone), e a prévia manda e-mail de
-  // verdade — "resolver" um pedido lá escreveria para uma pessoa real sobre
-  // um teste. Para testar o fluxo, faça um pedido novo pela própria prévia.
-  if (Array.isArray(body.removalRequests) && ehPrevia(env)) {
-    result.removalRequestsSkipped = body.removalRequests.length;
-  } else if (Array.isArray(body.removalRequests)) {
-    let gravados = 0;
-    try {
-      const byId = new Map((await listaPedidos(env)).map(/** @param {Record<string, any>} r */ r => [r.id, r]));
-      /** @type {Record<string, any>[]} */
-      const novos = [];
-      for (const r of body.removalRequests) {
-        const clean = sanitizeRestoredRequest(r);
-        if (clean && !byId.has(clean.id)) { byId.set(clean.id, clean); novos.push(clean); }
-      }
-      // Uma escrita por pedido novo (#198: cada um na sua chave), e a cota é de
-      // 1000 escritas/dia na conta inteira — um backup grande não pode gastar o
-      // dia de uma vez. Teto de 500, com os pendentes primeiro (trimRequests).
-      // Gravados um a um: se o KV recusar no meio, os que já foram ficam, e
-      // restaurar o mesmo arquivo de novo continua de onde parou (id que já
-      // existe é pulado).
-      trimRequests(novos, 500);
-      for (const r of novos) { await gravaPedido(env, r); gravados++; }
-    } catch (e) {
-      noteDegraded('restore dos pedidos de remoção parou', `${gravados} gravados; restaurar o mesmo arquivo de novo continua de onde parou`, e);
-      result.removalRequestsError = `A gravação dos pedidos de remoção parou depois de ${gravados}: ${errMessage(e).slice(0, 200)}. Restaure o mesmo arquivo de novo para continuar.`;
-    }
-    result.removalRequestsAdded = gravados;
-  }
-
-  return jsonOk(result);
-}
-
-/**
- * @param {string|number} code
- * @param {string} message
- * @param {number} status
- */
-function errorPage(code, message, status) {
-  return html(paginaDeErroHTML(code, message), status);
-}
-
-function notFound() {
-  return errorPage('404', 'Página não encontrada.', 404);
-}
-
-function serverError() {
-  return errorPage('500', 'Algo deu errado. Tente novamente em instantes.', 500);
 }
 
 // ---------------------------------------------------------------------------
@@ -9002,28 +7033,4 @@ async function avisosDoCron(env) {
   const recusados = feitos.reduce((n, f) => n + f.recusados, 0);
   if (recusados) noteDegraded('aviso de fotos novas recusado pelo serviço de entrega (403)', `${recusados} inscrições nesta execução`);
   return feitos;
-}
-
-/**
- * O manifesto do álbum com domínio próprio (v3.8.4): o iPhone só manda aviso
- * para o site adicionado à Tela de Início, e isso pede um manifesto.
- * @param {URL} url
- */
-function handleManifestDoAlbum(url) {
-  const host = url.hostname.toLowerCase().replace(/^www\./, '');
-  const a = Object.hasOwn(DOMINIOS_DE_ALBUM, host) ? DOMINIOS_DE_ALBUM[host] : null;
-  const manifest = {
-    name: a ? `${a.titulo} · ${a.linha}` : 'fotos · Luca F. Chala',
-    short_name: a ? a.titulo : 'fotos',
-    start_url: '/',
-    scope: '/',
-    display: 'standalone',
-    background_color: a ? PALETA_ALBUM.bg : '#0a0a0a',
-    theme_color: a ? PALETA_ALBUM.bg : '#0a0a0a',
-    icons: [
-      { src: '/apple-touch-entrenos.png', sizes: '180x180', type: 'image/png', purpose: 'any' },
-      { src: '/icon-entrenos.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-    ],
-  };
-  return new Response(JSON.stringify(manifest), { headers: { ...dataSecurityHeaders('application/manifest+json', { store: true }), 'Cache-Control': 'public, max-age=86400' } });
 }

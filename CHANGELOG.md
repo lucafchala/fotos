@@ -51,6 +51,10 @@ divergirem, e se o README ficar para trás.
   pede cada foto uma vez só.
 - **Documentação revista de ponta a ponta.** A árvore de arquivos da referência
   volta a estar completa, e um teste reprova quando ela ficar para trás.
+- **O `src/index.js` começou a ser dividido (#255).** Saíram as respostas
+  comuns, os arquivos estáticos, os sitemaps, a saúde do site, o backup e o
+  registro de consentimento. O pacote publicado tem as mesmas declarações de
+  antes, uma a uma; só mudou o arquivo onde cada uma mora.
 
 ## [6.9.1] — 21/12/2026
 

@@ -266,7 +266,7 @@ npx wrangler d1 create fotos-consent
 npx wrangler d1 migrations apply fotos-consent --remote
 ```
 
-A migração vive em `migrations/0001_consent.sql`. Retenção: o cron diário apaga linhas com mais de ~5 anos (`CONSENT_RETENTION_DAYS`, em `src/index.js`).
+A migração vive em `migrations/0001_consent.sql`. Retenção: o cron diário apaga linhas com mais de ~5 anos (`CONSENT_RETENTION_DAYS`, em `src/consentimento.js`).
 
 ### Turnstile
 
@@ -695,7 +695,14 @@ fotos/
 │   ├── deploy-duplicado.test.js ← a regra do push repetido, o script contra uma API falsa e o deploy.yml
 │   └── workers/            ← suíte no workerd de verdade (Durable Objects, KV e D1 reais)
 └── src/
-    ├── index.js            ← roteador + todos os handlers HTTP (Worker entry)
+    ├── index.js            ← entrada do Worker: roteador, cron e os handlers que ainda não saíram (#255); reexporta os que saíram
+    ├── respostas.js        ← html/JSON/redirecionamento/erros, corpo da requisição, sessão do painel, Turnstile e tokens assinados
+    ├── estaticos.js        ← manifestos, ícones, fontes, imagem "em breve" e PhotoSwipe
+    ├── sitemap.js          ← sitemaps, robots.txt, llms.txt, security.txt, GPC e o IndexNow do cron
+    ├── saude.js            ← autoteste, /api/healthz, batimento do Kuma e relatórios de CSP
+    ├── backup.js           ← backup (v3) e restauração (v1 a v3)
+    ├── consentimento.js    ← registro de consentimento no D1: colunas, hash dos Termos, CSV e retenção
+    ├── projeto-regras.js / senha-previa.js ← regras de campo do projeto; formato e conferência da senha da prévia
     ├── utils.js            ← getEvents/saveEvents, hash, sessão, rate-limit, e-mails, TERMS_VERSION
     ├── security.js         ← cabeçalhos, CSP, CSRF, tokens HMAC, política de senha, honeypot
     ├── drive.js            ← cliente da Drive API da galeria própria: lista a pasta, mapeia erros, URLs do lh3 e do original
@@ -759,7 +766,7 @@ fotos/
         └── gear.js         ← HTML de /equipamentos
 ```
 
-Tamanhos aproximados (dez/2026), os maiores: `index.js` ~491 KB, `content/fonts.js` ~367 KB, `ui/dashboard.js` ~351 KB, `content/min.js` ~214 KB, `ui/galeria.js` ~198 KB, `content/legal-docs.js` ~214 KB. Tudo cabe folgadamente no limite de 10 MB do Workers script.
+Tamanhos aproximados (dez/2026), os maiores: `index.js` ~376 KB, `content/fonts.js` ~367 KB, `ui/dashboard.js` ~351 KB, `content/min.js` ~214 KB, `ui/galeria.js` ~198 KB, `content/legal-docs.js` ~214 KB. Tudo cabe folgadamente no limite de 10 MB do Workers script.
 
 ---
 
@@ -2183,7 +2190,7 @@ Desde 29/10/2026 (decisão do dono), a galeria de álbum **público e listado**
 alt de cada foto é "<evento> — foto i de n". **Continuam com `noindex`:**
 família, privado (com o perfil do painel: `no-store`), não listado
 (`visible: false`), a prévia de PR, a visão do dono e a página de erro/pasta
-vazia; "Em breve" é 404. A regra é `galeriaIndexavel()` em `src/index.js`
+vazia; "Em breve" é 404. A regra é `galeriaIndexavel()` em `src/sitemap.js`
 (sitemap e página usam a mesma).
 
 **Cache.** Visitante de álbum público recebe `Cache-Control: private,

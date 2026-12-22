@@ -83,7 +83,11 @@ reprova arquivo novo que não entre nela.
 
 ```
 src/
-  index.js      ← roteador + todos os handlers. É o arquivo grande. Comece por ele.
+  index.js      ← roteador, cron e a maior parte dos handlers. É o arquivo grande. Comece por ele.
+                  Está sendo dividido (#255): já saíram respostas.js (respostas, sessão, Turnstile),
+                  estaticos.js, sitemap.js, saude.js, backup.js e consentimento.js. O index.js
+                  reexporta o que saiu, então teste e script continuam importando dele.
+                  Um módulo novo nunca importa o index.js de volta (ciclo).
   security.js   ← CSP, CSRF, tokens assinados, headers, senha. Política de segurança fica AQUI.
   utils.js      ← KV, sessão, e-mail, EXIF, CSV, escape, registro de degradação (healthz)
   config.js     ← constantes compartilhadas (chave pública do Turnstile, limites). Não moram no
@@ -1086,7 +1090,7 @@ Pedido do dono: "quero a galeria indexada em tudo". O "Fora dos buscadores"
   IA já treinado.
 - **IndexNow** (`src/indexnow.js`). O cron, a cada 15 min
   (`ehPassadaDoIndexNow`), calcula as URLs públicas (`urlsDoIndexNow` em
-  `src/index.js`: as do sitemap — `paginasDoSitemap`, a MESMA lista que o
+  `src/sitemap.js`: as do sitemap — `paginasDoSitemap`, a MESMA lista que o
   `/sitemap.xml` usa — mais a raiz do domínio próprio e cada capítulo), compara
   com `indexnow:avisadas` no KV e manda só a diferença, inclusive o que SAIU
   (o buscador relê, vê o 404/noindex e tira mais cedo). O aviso é por
@@ -1346,7 +1350,7 @@ revertido.
 - esperam o dono: conferir em produção o que a sessão não alcança (#178), o
   OAuth do Google para o envio pelo site (#320), regras de WAF (#132), arquivos
   de verdade para vídeo, HEIC, RAW e Live Photo (#267);
-- código: dividir o `src/index.js` (#255), o destino do beacon de desempenho
+- código: terminar de dividir o `src/index.js` (#255), o destino do beacon de desempenho
   (#134), o alerta do CodeQL no indexador (#427), casos de borda dos capítulos
   (#266), o Service Worker do PWA (#142), as capas no R2 (#137);
 - depois do lançamento: o [roadmap (#204)](https://github.com/lucafchala/fotos/issues/204).

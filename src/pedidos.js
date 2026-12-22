@@ -258,3 +258,45 @@ export async function podaResolvidos(env, limiteMs) {
   }
   return apagados;
 }
+
+// Cap stored removal requests: keep every unresolved request, plus the most
+// recent resolved ones up to `max`. Mutates `requests` in place (and returns
+// it). Unresolved records are always retained — the email-status write in
+// handleRemovalRequest relies on the freshly-pushed request surviving this.
+/**
+ * @param {Record<string, any>[]} requests
+ * @param {number} max
+ */
+export function trimRequests(requests, max) {
+  if (requests.length <= max) return requests;
+
+  // `max` é teto de verdade, não só para os resolvidos: um restore de backup
+  // grande (sanitizeRestoredRequest marca tudo como `resolved: false`) podia
+  // estourar o limite de 25MB do valor de KV mesmo com só não-resolvidos.
+  // Prioridade continua sendo dos não-resolvidos; se nem eles couberem, os
+  // mais antigos caem também.
+  //
+  // Comparador compartilhado com a listagem do painel: duas ordenações do
+  // mesmo dado divergiam no registro sem `createdAt` — aqui virava a string
+  // "undefined" (que ordena entre 'u' e 'v'), lá lançava.
+  const unresolved = requests.filter(r => !r.resolved).sort(porCriacaoDesc);
+  const resolved = requests.filter(/** @param {Record<string, any>} r */ r => r.resolved).sort(porCriacaoDesc);
+
+  requests.splice(0, requests.length, ...[...unresolved, ...resolved].slice(0, max));
+  return requests;
+}
+
+// Ordenação por data de criação, mais novo primeiro, à prova de registro sem
+// `createdAt`. `sanitizeRestoredRequest()` só copia o campo quando ele vem como
+// string, então um backup sem ele produz um registro válido e sem data — e o
+// `b.createdAt.localeCompare(...)` que estava aqui lançava TypeError, derrubando
+// a listagem inteira do painel por causa de UM registro. Sem data ordena por
+// último, que é onde um registro de origem duvidosa deve mesmo ficar.
+/**
+ * @param {Pedido} a
+ * @param {Pedido} b
+ */
+export function porCriacaoDesc(a, b) {
+  return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+}
+export const DESFECHOS_DA_FOTO = ['removida', 'mantida_na_galeria', 'mantida', 'devolvida'];
