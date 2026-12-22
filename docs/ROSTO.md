@@ -35,6 +35,8 @@ Worker e a opção estar marcada no projeto.
 
 1. **Conta da AWS:** crie em aws.amazon.com e ative a região **São Paulo**.
 
+   **Use o plano pago, nunca o Free.** No Free, a conta fecha sozinha quando o crédito acaba ou depois de 6 meses, a busca para e, 90 dias depois, o índice é apagado com a conta ([documentação da AWS](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html)). O crédito que sobra continua valendo depois do upgrade. Não ative o limite de gasto que para os recursos: use os alertas do Budgets. O índice não pode ser exportado; refazê-lo custa uma chamada `IndexFaces` por foto (US$ 0,0013 em São Paulo).
+
 2. **Usuário só para isso:** em IAM → Users → Create user, crie `fotos-rosto`, sem acesso ao console. Anexe esta política, trocando `<CONTA>` pelo número da conta:
 
    ```json
@@ -54,7 +56,7 @@ Worker e a opção estar marcada no projeto.
    Depois, em Security credentials → Create access key ("Application running outside AWS"), guarde a chave e o segredo.
 
 3. **Não deixar a Amazon treinar com os rostos.** Sem isso, a AWS pode usar o conteúdo processado pela Rekognition para melhorar o serviço.
-   1. AWS Organizations → Create organization (é grátis).
+   1. AWS Organizations → Create organization (é grátis, e passa a conta Free para o plano pago).
    2. Policies → AI services opt-out policies → Enable.
    3. Crie uma política com `{"services":{"default":{"opt_out_policy":{"@@assign":"optOut"}}}}` e anexe à raiz da organização.
 
