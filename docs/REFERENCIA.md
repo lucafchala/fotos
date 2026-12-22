@@ -1054,7 +1054,7 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | POST | `/api/envio/estado` | `{sessao}` → `{pos}` ou `{feito: true}`: onde o Google parou (a pergunta de quem volta). 410 `sessao` |
 | PUT | `/api/settings/password` | Trocar senha do admin |
 | PUT | `/api/settings/agenda` | Selo de agenda da galeria e da /sobre (`{texto}`; vazio apaga) — #211 |
-| GET, POST | `/api/contas` | Prestação de contas (v6.11.0). GET: o livro inteiro e os totais. POST `{acao, rev, …}`: `salvar`, `apagar`, `importar` (CSV) ou `ajustar` (publicar e textos). `rev` velha → 409 |
+| GET, POST | `/api/contas` | Prestação de contas (v6.11.0). GET: o livro inteiro e os totais. POST `{acao, rev, …}`: `salvar`, `apagar`, `importar` (CSV; com `substituir`, sai o que não está no arquivo), `devolvido` (o dono tirou o que tinha adiantado) ou `ajustar` (publicar e textos). As respostas trazem `totais` e `duracao` (`{ate, alem, meses}`, ou `null` sem custo que se repete). `rev` velha → 409 |
 | GET | `/api/backup` | Download JSON **v3** (eventos + categorias + solicitações + registro de consentimento) |
 | POST | `/api/backup/restore` | Merge de backup (v1, v2 ou v3) com o KV atual (por id, mais recente vence); aceites do registro só entram se faltarem |
 | GET | `/api/removal-requests` | Lista solicitações ordenadas por data desc |

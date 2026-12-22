@@ -1,7 +1,7 @@
 import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, safeUrl, fontPreloadHTML, fontFaceCSS, filhosDoAlbum } from '../utils.js';
 import { scriptAsset } from './script-asset.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
-import { TIPOS as TIPOS_CONTAS, CATEGORIAS as CATEGORIAS_CONTAS, COLUNAS_CSV } from '../contas.js';
+import { TIPOS as TIPOS_CONTAS, REPETE as REPETE_CONTAS, CATEGORIAS as CATEGORIAS_CONTAS, COLUNAS_CSV } from '../contas.js';
 import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX } from '../config.js';
 
 const BASE = `
@@ -1277,14 +1277,16 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <form id="ct-form" class="ct-form" autocomplete="off">
         <input type="hidden" id="ct-id" value="">
         <label class="field"><span>Tipo</span><select id="ct-tipo">${Object.entries(TIPOS_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
-        <label class="field"><span>Data</span><input type="date" id="ct-data" required></label>
+        <label class="field"><span id="ct-data-t">Data</span><input type="date" id="ct-data" required></label>
         <label class="field"><span>Valor em reais</span><input type="text" id="ct-valor" inputmode="decimal" placeholder="66,82" maxlength="16" required></label>
-        <label class="field" data-ct-so="gasto previsto"><span>Categoria</span><select id="ct-categoria">${Object.entries(CATEGORIAS_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
-        <label class="field ct-larga" data-ct-so="gasto previsto rendimento"><span>O que foi (aparece na página)</span><input type="text" id="ct-descricao" maxlength="120"></label>
-        <label class="field" data-ct-so="gasto previsto"><span>Preço original (opcional)</span><input type="text" id="ct-original" maxlength="40" placeholder="US$ 11,17"></label>
-        <label class="field ct-larga" data-ct-so="gasto previsto rendimento"><span>Observação (aparece na página)</span><input type="text" id="ct-nota" maxlength="300"></label>
-        <label class="ct-marca" data-ct-so="gasto previsto rendimento"><input type="checkbox" id="ct-estimado"> Valor aproximado</label>
+        <label class="field" data-ct-so="fixo"><span>Repete</span><select id="ct-cada">${Object.entries(REPETE_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
+        <label class="field" data-ct-so="gasto previsto fixo"><span>Categoria</span><select id="ct-categoria">${Object.entries(CATEGORIAS_CONTAS).map(([k, r]) => `<option value="${k}">${esc(r)}</option>`).join('')}</select></label>
+        <label class="field ct-larga" data-ct-so="gasto previsto rendimento fixo"><span>O que foi (aparece na página)</span><input type="text" id="ct-descricao" maxlength="120"></label>
+        <label class="field" data-ct-so="gasto previsto fixo"><span>Preço original (opcional)</span><input type="text" id="ct-original" maxlength="40" placeholder="US$ 11,17"></label>
+        <label class="field ct-larga" data-ct-so="gasto previsto rendimento fixo"><span>Observação (aparece na página)</span><input type="text" id="ct-nota" maxlength="300"></label>
+        <label class="ct-marca" data-ct-so="gasto previsto rendimento fixo"><input type="checkbox" id="ct-estimado"> Valor aproximado</label>
         <label class="ct-marca" data-ct-so="gasto"><input type="checkbox" id="ct-devolver"> Eu adiantei: falta devolver para mim (só você vê)</label>
+        <p class="bloco-desc ct-larga" data-ct-so="fixo">Serve só para a página calcular até quando o saldo paga o site. Não sai do saldo: lance cada cobrança como gasto quando ela vier.</p>
         <p class="bloco-desc ct-larga" data-ct-so="doacao">De uma doação o site guarda só a data e o valor. A página mostra o total, sem nomes.</p>
         <div class="secao-acoes ct-larga">
           <button type="submit" class="btn-add" id="ct-salvar">Lançar</button>
@@ -1296,11 +1298,13 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="bloco-cabeca">
         <div><h2>Lançamentos</h2><p class="bloco-desc" id="ct-lista-desc"></p></div>
         <div class="bloco-acoes">
+          <button class="btn-sm" id="ct-devolvido" data-onclick="contasDevolvido" hidden>Já me devolvi</button>
           <button class="btn-sm" data-onclick="contasExportar">⬇ CSV</button>
           <button class="btn-sm" data-onclick="contasImportar">Importar CSV</button>
           <input type="file" id="ct-arquivo" accept=".csv,text/csv" hidden aria-label="Arquivo CSV das contas">
         </div>
       </div>
+      <label class="ct-marca"><input type="checkbox" id="ct-substituir"> Ao importar, apagar o que não estiver no arquivo</label>
       <ul class="ct-itens" id="ct-lista"></ul>
     </div>
     <div class="bloco">
@@ -2240,6 +2244,7 @@ const PAINEL_SCRIPT = `
         case 'contasExportar': contasExportar(); break;
         case 'contasImportar': document.getElementById('ct-arquivo').click(); break;
         case 'contasTextos': contasTextos(el); break;
+        case 'contasDevolvido': contasDevolvido(el); break;
         case 'contasEditar': contasEditar(el.dataset.id); break;
         case 'contasApagar': contasApagar(el.dataset.id); break;
         case 'downloadBackup': downloadBackup(); break;
@@ -5270,6 +5275,7 @@ const PAINEL_SCRIPT = `
     // da página, antes de o script chegar aqui (TDZ com let).
     var contas;
     var CT_TIPOS = ${jsonParaScript(TIPOS_CONTAS)};
+    var CT_REPETE = ${jsonParaScript(REPETE_CONTAS)};
     var CT_CATS = ${jsonParaScript(CATEGORIAS_CONTAS)};
     function reaisDe(c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
     function diaBR(iso) { return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }
@@ -5297,9 +5303,12 @@ const PAINEL_SCRIPT = `
       pub.textContent = r.publicado ? 'Tirar do ar' : 'Publicar';
       const quadros = [['Recebido em doações', t.recebido, t.nDoacoes + (t.nDoacoes === 1 ? ' doação' : ' doações')], ['Gastos do site', t.pago, ''], ['Saldo', t.saldo, t.rendimentos ? 'com ' + reaisDe(t.rendimentos) + ' de rendimento' : ''],
         ['Livre', t.livre, t.reservado ? 'já sem ' + reaisDe(t.reservado) + ' previstos' : ''], ['A devolver para você', t.aDevolver, 'só você vê'], ['Deve haver guardado', t.guardado, 'até você se devolver']];
+      const d = r.duracao;
+      if (d) quadros.push(['O saldo livre paga até', d.alem ? '10 anos ou mais' : diaBR(d.ate), d.alem ? '' : d.meses < 1 ? 'menos de um mês' : 'cerca de ' + d.meses + (d.meses === 1 ? ' mês' : ' meses')]);
       const res = document.getElementById('ct-resumo');
       res.hidden = false;
-      res.innerHTML = quadros.map(q => '<div class="resumo-card"><div class="resumo-num">' + esc(reaisDe(q[1])) + '</div><div class="resumo-lab">' + esc(q[0]) + '</div>' + (q[2] ? '<div class="resumo-delta">' + esc(q[2]) + '</div>' : '') + '</div>').join('');
+      res.innerHTML = quadros.map(q => '<div class="resumo-card"><div class="resumo-num">' + esc(typeof q[1] === 'number' ? reaisDe(q[1]) : q[1]) + '</div><div class="resumo-lab">' + esc(q[0]) + '</div>' + (q[2] ? '<div class="resumo-delta">' + esc(q[2]) + '</div>' : '') + '</div>').join('');
+      document.getElementById('ct-devolvido').hidden = !t.aDevolver;
       const ls = r.lancamentos.slice().sort((a, b) => b.data.localeCompare(a.data));
       document.getElementById('ct-lista-desc').textContent = ls.length ? ls.length + (ls.length === 1 ? ' lançamento' : ' lançamentos') : 'Nenhum lançamento ainda.';
       document.getElementById('ct-lista').innerHTML = ls.map(l => {
@@ -5307,7 +5316,7 @@ const PAINEL_SCRIPT = `
         const nome = l.descricao || CT_TIPOS[l.tipo];
         const det = [diaBR(l.data), l.descricao ? CT_TIPOS[l.tipo] : '', CT_CATS[l.categoria] || '', l.original, l.estimado ? 'aproximado' : '', l.devolver ? 'a devolver para você' : '', l.nota].filter(Boolean).join(' · ');
         const rotulo = nome + ' de ' + diaBR(l.data);
-        return '<li><b>' + esc(nome) + '</b><span class="ct-v' + (entra ? ' entra' : '') + '">' + (entra ? '+ ' : '− ') + esc(reaisDe(l.centavos)) + '</span><small>' + esc(det) + '</small>' +
+        return '<li><b>' + esc(nome) + '</b><span class="ct-v' + (entra ? ' entra' : '') + '">' + (entra ? '+ ' : l.cada ? '' : '− ') + esc(reaisDe(l.centavos)) + (l.cada ? ' ' + CT_REPETE[l.cada] : '') + '</span><small>' + esc(det) + '</small>' +
           '<span class="ct-b"><button type="button" class="btn-sm" data-onclick="contasEditar" data-id="' + esc(l.id) + '" aria-label="Editar ' + esc(rotulo) + '">Editar</button><button type="button" class="btn-sm" data-onclick="contasApagar" data-id="' + esc(l.id) + '" aria-label="Apagar ' + esc(rotulo) + '">Apagar</button></span></li>';
       }).join('');
       document.getElementById('ct-historico').innerHTML = r.historico.slice().reverse().map(h => '<li>' + esc(new Date(h.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })) + ': ' + esc(h.texto) + '</li>').join('');
@@ -5322,6 +5331,7 @@ const PAINEL_SCRIPT = `
     function contasCampos() {
       const tipo = document.getElementById('ct-tipo').value;
       document.querySelectorAll('#ct-form [data-ct-so]').forEach(el => { el.toggleAttribute('hidden', !el.getAttribute('data-ct-so').split(' ').includes(tipo)); });
+      document.getElementById('ct-data-t').textContent = tipo === 'fixo' ? 'Próxima cobrança' : 'Data';
     }
     function contasPreenche(l) {
       const val = (id, v) => { document.getElementById(id).value = v; };
@@ -5330,6 +5340,7 @@ const PAINEL_SCRIPT = `
       val('ct-data', l ? l.data : hojeEmSaoPaulo());
       val('ct-valor', l ? (l.centavos / 100).toFixed(2).replace('.', ',') : '');
       val('ct-categoria', l && l.categoria ? l.categoria : 'servidor');
+      val('ct-cada', l && l.cada ? l.cada : 'mes');
       val('ct-descricao', l ? l.descricao : '');
       val('ct-original', l ? l.original : '');
       val('ct-nota', l ? l.nota : '');
@@ -5366,6 +5377,15 @@ const PAINEL_SCRIPT = `
       await gravaContas({ acao: 'ajustar', publicado: vai }, vai ? 'Página publicada. O link aparece no álbum em até 1 min.' : 'Página fora do ar em até 1 min.');
       btn.disabled = false;
     }
+    async function contasDevolvido(btn) {
+      if (!contas) return;
+      const n = contas.lancamentos.filter(l => l.devolver).length;
+      const ok = await confirmDialog({ title: 'Já me devolvi ' + reaisDe(contas.totais.aDevolver), message: 'Confirme só depois de tirar esse valor do dinheiro das doações. A marca "Eu adiantei" sai de ' + n + (n === 1 ? ' gasto' : ' gastos') + '. Nada muda na página pública.', confirmLabel: 'Já me devolvi' });
+      if (!ok) return;
+      btn.disabled = true;
+      await gravaContas({ acao: 'devolvido' }, 'Pronto: nada a devolver.');
+      btn.disabled = false;
+    }
     async function contasTextos(btn) {
       btn.disabled = true;
       await gravaContas({ acao: 'ajustar', onde: document.getElementById('ct-onde').value, nota: document.getElementById('ct-obs').value }, 'Textos salvos.');
@@ -5375,7 +5395,7 @@ const PAINEL_SCRIPT = `
       if (!contas || !contas.lancamentos.length) return toast('Nenhum lançamento para exportar.', 'err');
       downloadCSV('contas-' + csvDate() + '.csv', ${JSON.stringify(COLUNAS_CSV)}, contas.lancamentos.map(l => ({
         id: l.id, tipo: l.tipo, data: l.data, descricao: l.descricao, categoria: l.categoria, valor: (l.centavos / 100).toFixed(2).replace('.', ','),
-        original: l.original, devolver: l.devolver ? 'sim' : '', estimado: l.estimado ? 'sim' : '', nota: l.nota,
+        original: l.original, devolver: l.devolver ? 'sim' : '', estimado: l.estimado ? 'sim' : '', nota: l.nota, cada: l.cada,
       })));
     }
     document.getElementById('ct-tipo').addEventListener('change', contasCampos);
@@ -5385,7 +5405,7 @@ const PAINEL_SCRIPT = `
       const btn = document.getElementById('ct-salvar');
       const id = v('ct-id');
       btn.disabled = true;
-      const r = await gravaContas({ acao: 'salvar', lancamento: { id: id || undefined, tipo: v('ct-tipo'), data: v('ct-data'), valor: v('ct-valor'), categoria: v('ct-categoria'), descricao: v('ct-descricao'), original: v('ct-original'), nota: v('ct-nota'),
+      const r = await gravaContas({ acao: 'salvar', lancamento: { id: id || undefined, tipo: v('ct-tipo'), data: v('ct-data'), valor: v('ct-valor'), categoria: v('ct-categoria'), cada: v('ct-cada'), descricao: v('ct-descricao'), original: v('ct-original'), nota: v('ct-nota'),
         estimado: document.getElementById('ct-estimado').checked, devolver: document.getElementById('ct-devolver').checked } }, id ? 'Lançamento salvo.' : 'Lançado.');
       btn.disabled = false;
       if (r) contasLimpaForm();
@@ -5397,8 +5417,12 @@ const PAINEL_SCRIPT = `
       if (!arq || !contas) return;
       if (arq.size > 900000) return toast('Arquivo grande demais.', 'err');
       const csv = await arq.text();
-      const ok = await confirmDialog({ title: 'Importar lançamentos', message: arq.name + ': as linhas com id já existente são atualizadas, as outras entram como novas. Nada é apagado.', confirmLabel: 'Importar' });
-      if (ok) await gravaContas({ acao: 'importar', csv: csv }, r => r.novos + ' novos, ' + r.atualizados + ' atualizados.');
+      const troca = document.getElementById('ct-substituir').checked;
+      const ok = await confirmDialog({ title: troca ? 'Trocar todos os lançamentos' : 'Importar lançamentos', message: arq.name + ': as linhas com id já existente são atualizadas, as outras entram como novas. ' + (troca ? 'Os lançamentos que não estiverem no arquivo são apagados; o registro de mudanças guarda quais eram.' : 'Nada é apagado.'), confirmLabel: troca ? 'Trocar' : 'Importar', danger: troca });
+      if (!ok) return;
+      const r = await gravaContas({ acao: 'importar', csv: csv, substituir: troca }, r => r.novos + ' novos, ' + r.atualizados + ' atualizados' + (r.removidos ? ', ' + r.removidos + (r.removidos === 1 ? ' apagado' : ' apagados') : '') + '.');
+      // Desmarca depois de usar: esquecida, a opção apagaria na próxima vez.
+      if (r) document.getElementById('ct-substituir').checked = false;
     });
 
     // ---- Exports ----

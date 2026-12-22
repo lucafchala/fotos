@@ -137,14 +137,23 @@ próprio entra aqui no mesmo PR. Testes: `tests/atalhos.test.js`.
 
 **Contas (6.11.0).** O livro das doações e o controle da página pública
 `/contas`. As regras do dinheiro moram em `src/contas.js`; o painel só mostra o
-que `totais()` calcula. Quatro tipos de lançamento: doação, rendimento, gasto e
-gasto previsto. Todo gasto sai das doações. "Eu adiantei: falta devolver para
+que `totais()` calcula. Cinco tipos de lançamento: doação, rendimento, gasto, gasto
+previsto e custo que se repete (6.12.0). Todo gasto sai das doações. "Eu adiantei: falta devolver para
 mim" marca o que o dono pagou e ainda não tirou do dinheiro guardado: o resumo
-soma quanto devolver e quanto deve haver guardado até lá. Essa marca, as
+soma quanto devolver e quanto deve haver guardado até lá, e "Já me devolvi"
+(6.12.0) limpa todas as marcas de uma vez. Essa marca, as
 doações uma a uma e o registro de mudanças **não saem na página pública**. De
 uma doação o servidor guarda só data e valor, mesmo que venha mais. Importar um
-CSV atualiza por `id` e nunca apaga. A página nasce fora do ar (404); o dono
+CSV atualiza por `id` e não apaga; só com "apagar o que não estiver no arquivo"
+marcado (6.12.0) saem os lançamentos ausentes, cada um no registro. A página nasce fora do ar (404); o dono
 logado vê a prévia em `/contas`. Testes: `tests/contas.test.js`.
+
+**Até quando o saldo paga o site (6.12.0).** O "custo que se repete" tem valor,
+frequência (mês ou ano) e a data da próxima cobrança. Ele **não é gasto**: não
+sai do saldo, e cada cobrança é lançada como gasto quando vem. `duracao()` paga
+as próximas cobranças em ordem de data com o saldo **livre** até uma não caber,
+e a página diz o mês. A data anda sozinha quando passa. Sem nenhum custo desses,
+a estimativa não aparece. Ela não conta doação futura nem rendimento.
 
 **Como a página nasce.** O servidor entrega o HTML com a lista de eventos **já
 desenhada** (primeira pintura sem esperar o JS), os eventos e as categorias como

@@ -9,7 +9,7 @@ e sem etapa de build.
 
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (lançado).
-- Versão atual: **6.11.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.12.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -168,7 +168,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   celular quando chegam fotos novas (Web Push) e o cartão "minhas fotos" para
   os stories (só no álbum; a galeria comum não o oferece, 6.8.0).
 - **Prestação de contas (6.11.0).** `/contas` mostra o total das doações, cada
-  gasto e o saldo, sem nomes; o dono lança e publica em painel → Contas.
+  gasto, o saldo e até quando ele paga o site (6.12.0), sem nomes; o dono lança
+  e publica em painel → Contas.
 - **Originais no R2, só sob demanda.** O primeiro download de uma foto a grava
   no Cloudflare R2 e ela fica lá **30 dias**; o cron não pré-copia nem aquece
   (6.8.0). Quando muita gente baixa a mesma foto, a conta do Drive não trava.
@@ -443,7 +444,7 @@ npm run build:min
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.11. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.12. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PLANO-PAGO.md](./docs/PLANO-PAGO.md) | O Workers Paid: o que mudou, o que não desfazer. |

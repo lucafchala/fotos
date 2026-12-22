@@ -12,11 +12,11 @@
 //      KV, e a página pública só mostra o total. Assim não há como vazar quem
 //      doou, nem por um descuido no painel.
 
-/** @typedef {'doacao'|'rendimento'|'gasto'|'previsto'} TipoLancamento */
+/** @typedef {'doacao'|'rendimento'|'gasto'|'previsto'|'fixo'} TipoLancamento */
 /**
  * @typedef {{
  *   id: string, tipo: TipoLancamento, data: string, descricao: string, categoria: string,
- *   centavos: number, original: string, devolver: boolean, estimado: boolean, nota: string,
+ *   centavos: number, original: string, devolver: boolean, estimado: boolean, nota: string, cada: ''|'mes'|'ano',
  * }} Lancamento
  */
 /** @typedef {{ em: string, texto: string }} RegistroDeMudanca */
@@ -28,7 +28,9 @@
  */
 
 /** @type {Record<TipoLancamento, string>} */
-export const TIPOS = { doacao: 'Doação', rendimento: 'Rendimento', gasto: 'Gasto', previsto: 'Gasto previsto' };
+export const TIPOS = { doacao: 'Doação', rendimento: 'Rendimento', gasto: 'Gasto', previsto: 'Gasto previsto', fixo: 'Custo que se repete' };
+/** @type {Record<string, string>} */
+export const REPETE = { mes: 'por mês', ano: 'por ano' };
 /** @type {Record<string, string>} */
 export const CATEGORIAS = {
   dominio: 'Domínio', servidor: 'Servidor', rosto: 'Busca pelo rosto', ferramentas: 'Ferramentas', armazenamento: 'Armazenamento', taxas: 'Taxas e impostos', outros: 'Outros',
@@ -89,14 +91,15 @@ export function validaLancamento(b, hoje) {
   if (!Object.hasOwn(TIPOS, String(b.tipo))) return { erro: 'Tipo inválido.' };
   const tipo = /** @type {TipoLancamento} */ (b.tipo);
   if (!dataValida(b.data)) return { erro: 'Data inválida.' };
-  if (tipo !== 'previsto' && b.data > hoje) return { erro: 'Data no futuro: use "Gasto previsto".' };
+  if (tipo !== 'previsto' && tipo !== 'fixo' && b.data > hoje) return { erro: 'Data no futuro: use "Gasto previsto".' };
   const centavos = Number.isInteger(b.centavos) && b.centavos > 0 && b.centavos <= MAX_CENTAVOS ? b.centavos : centavosDe(b.valor);
   if (centavos === null) return { erro: 'Valor inválido. Exemplo: 66,82' };
-  const ehGasto = tipo === 'gasto' || tipo === 'previsto';
+  const ehGasto = tipo === 'gasto' || tipo === 'previsto' || tipo === 'fixo';
   // Regra 3 (no topo): de uma doação só ficam a data e o valor.
-  if (tipo === 'doacao') return { lancamento: { tipo, data: b.data, descricao: '', categoria: '', centavos, original: '', devolver: false, estimado: false, nota: '' } };
+  if (tipo === 'doacao') return { lancamento: { tipo, data: b.data, descricao: '', categoria: '', centavos, original: '', devolver: false, estimado: false, nota: '', cada: '' } };
   const descricao = linha(b.descricao, 120);
   if (!descricao) return { erro: 'Escreva o que foi.' };
+  if (tipo === 'fixo' && !Object.hasOwn(REPETE, String(b.cada))) return { erro: 'Diga se o custo se repete por mês ou por ano.' };
   return {
     lancamento: {
       tipo, data: b.data, descricao, centavos,
@@ -106,6 +109,7 @@ export function validaLancamento(b, hoje) {
       devolver: tipo === 'gasto' && b.devolver === true,
       estimado: b.estimado === true,
       nota: linha(b.nota, 300),
+      cada: tipo === 'fixo' ? b.cada : '',
     },
   };
 }
@@ -170,6 +174,61 @@ export function totais(c) {
   };
 }
 
+/**
+ * A n-ésima cobrança depois de `data`. Dia 31 num mês curto cai no último dia,
+ * e a conta sai sempre da data original: somando de mês em mês, o dia 31
+ * viraria 28 em fevereiro e ficaria 28 para sempre.
+ * @param {string} data @param {'mes'|'ano'} cada @param {number} n
+ */
+function cobranca(data, cada, n) {
+  const [a, m, d] = data.split('-').map(Number);
+  const meses = m - 1 + n * (cada === 'ano' ? 12 : 1);
+  const ano = a + Math.floor(meses / 12), mes = meses % 12;
+  const ultimo = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(ano, mes, Math.min(d, ultimo))).toISOString().slice(0, 10);
+}
+
+const MAX_ANOS = 10;
+
+/**
+ * Até quando o saldo livre paga os custos que se repetem: paga as cobranças em
+ * ordem de data até uma não caber. `null` sem nenhum custo fixo. É uma
+ * estimativa sobre o que já entrou: não conta doação futura.
+ *
+ * Custo fixo NÃO é gasto: não entra no saldo (cada cobrança é lançada como
+ * gasto quando acontece). Por isso só contam as datas depois de hoje; a data
+ * lançada pode ficar velha sem estragar a conta.
+ * @param {Contas} c @param {string} hoje AAAA-MM-DD em São Paulo
+ * @returns {{ ate: string, alem: boolean, meses: number } | null} `ate`: a
+ *   primeira cobrança que não cabe (com `alem`, o limite da simulação)
+ */
+export function duracao(c, hoje) {
+  const fixos = c.lancamentos.filter(l => l.tipo === 'fixo');
+  if (!fixos.length) return null;
+  const limite = cobranca(hoje, 'ano', MAX_ANOS);
+  /** @type {{ em: string, centavos: number }[]} */
+  const cobrancas = [];
+  for (const l of fixos) {
+    const cada = l.cada === 'ano' ? 'ano' : 'mes';
+    // Salta direto para perto de hoje: uma data digitada em 2020 não custa nada.
+    const passados = (Number(hoje.slice(0, 4)) - Number(l.data.slice(0, 4))) * (cada === 'ano' ? 1 : 12);
+    for (let n = Math.max(0, passados - 12); ; n++) {
+      const em = cobranca(l.data, cada, n);
+      if (em > limite) break;
+      if (em > hoje) cobrancas.push({ em, centavos: l.centavos });
+    }
+  }
+  cobrancas.sort((a, b) => a.em.localeCompare(b.em));
+  let sobra = totais(c).livre;
+  let ate = limite, alem = true;
+  for (const x of cobrancas) {
+    sobra -= x.centavos;
+    if (sobra < 0) { ate = x.em; alem = false; break; }
+  }
+  const [a1, m1, d1] = hoje.split('-').map(Number), [a2, m2, d2] = ate.split('-').map(Number);
+  return { ate, alem, meses: Math.max(0, (a2 - a1) * 12 + m2 - m1 - (d2 < d1 ? 1 : 0)) };
+}
+
 /** @param {{ data: string }} a @param {{ data: string }} b */
 const maisNovoPrimeiro = (a, b) => b.data.localeCompare(a.data);
 
@@ -177,11 +236,12 @@ const maisNovoPrimeiro = (a, b) => b.data.localeCompare(a.data);
  * O que a página pública pode ver. As doações entram só somadas; o registro de
  * mudanças, os ids e o que falta devolver ao dono ficam no painel.
  * @param {Contas} c
+ * @param {string} hoje AAAA-MM-DD em São Paulo
  */
-export function visaoPublica(c) {
+export function visaoPublica(c, hoje) {
   const datas = c.lancamentos.filter(l => l.tipo === 'doacao').map(l => l.data).sort();
   const semId = (/** @type {Lancamento} */ l) => ({
-    data: l.data, descricao: l.descricao, categoria: l.categoria, centavos: l.centavos, original: l.original, estimado: l.estimado, nota: l.nota,
+    data: l.data, descricao: l.descricao, categoria: l.categoria, centavos: l.centavos, original: l.original, estimado: l.estimado, nota: l.nota, cada: l.cada,
   });
   const de = (/** @type {TipoLancamento} */ t) => c.lancamentos.filter(l => l.tipo === t).sort(maisNovoPrimeiro).map(semId);
   const gastos = de('gasto');
@@ -192,14 +252,14 @@ export function visaoPublica(c) {
   return {
     atualizadoEm: c.atualizadoEm, nota: c.nota, onde: c.onde, totais: { recebido, nDoacoes, rendimentos, pago, saldo, reservado, livre },
     primeira: datas[0] || '', ultima: datas[datas.length - 1] || '',
-    gastos, rendimentos: de('rendimento'), previstos: de('previsto'),
+    gastos, rendimentos: de('rendimento'), previstos: de('previsto'), fixos: de('fixo'), duracao: duracao(c, hoje),
     porCategoria: [...porCategoria].sort((a, b) => b[1] - a[1]),
   };
 }
 
 // ---- CSV (o painel exporta, edita na planilha e importa de volta) ----
 
-export const COLUNAS_CSV = ['id', 'tipo', 'data', 'descricao', 'categoria', 'valor', 'original', 'devolver', 'estimado', 'nota'];
+export const COLUNAS_CSV = ['id', 'tipo', 'data', 'descricao', 'categoria', 'valor', 'original', 'devolver', 'estimado', 'nota', 'cada'];
 
 /**
  * As linhas da tabela pública: as doações numa linha só, somadas.
@@ -209,7 +269,7 @@ export function linhasPublicasCSV(v) {
   const valor = (/** @type {number} */ c) => (c / 100).toFixed(2).replace('.', ',');
   return [
     { tipo: 'Doações', data: v.ultima, descricao: `${v.totais.nDoacoes} doações somadas`, categoria: '', valor: valor(v.totais.recebido), original: '', estimado: '', nota: '' },
-    ...[['Rendimento', v.rendimentos], ['Gasto', v.gastos], ['Gasto previsto', v.previstos]].flatMap(([tipo, ls]) => /** @type {typeof v.gastos} */ (ls).map(l => ({
+    ...[['Rendimento', v.rendimentos], ['Gasto', v.gastos], ['Gasto previsto', v.previstos], ['Custo por mês', v.fixos.filter(l => l.cada === 'mes')], ['Custo por ano', v.fixos.filter(l => l.cada === 'ano')]].flatMap(([tipo, ls]) => /** @type {typeof v.gastos} */ (ls).map(l => ({
       tipo, data: l.data, descricao: l.descricao, categoria: CATEGORIAS[l.categoria] || '', valor: valor(l.centavos), original: l.original,
       estimado: l.estimado ? 'sim' : '', nota: l.nota,
     }))),
@@ -252,14 +312,18 @@ const sim = v => /^(sim|s|true|1)$/i.test(v || '');
 /**
  * Importa um CSV sobre os lançamentos. Tudo ou nada: com uma linha errada,
  * nada entra e o erro diz qual. Linha com `id` atualiza a que existe (importar
- * duas vezes o mesmo arquivo não duplica); sem `id`, entra como nova.
+ * duas vezes o mesmo arquivo não duplica); sem `id`, entra como nova. O que não
+ * está no arquivo fica, a menos que `substituir` peça para sair: sem isso, tirar
+ * uma linha da planilha e importar de novo parecia corrigir as contas, e o
+ * lançamento continuava lá, somando.
  * @param {Contas} c
  * @param {string} texto
  * @param {string} hoje
  * @param {() => string} novoId
- * @returns {{ novos: number, atualizados: number, lancamentos: Lancamento[] } | { erro: string }}
+ * @param {boolean} [substituir] o arquivo passa a ser a lista inteira
+ * @returns {{ novos: number, atualizados: number, removidos: Lancamento[], lancamentos: Lancamento[] } | { erro: string }}
  */
-export function importaCSV(c, texto, hoje, novoId) {
+export function importaCSV(c, texto, hoje, novoId, substituir = false) {
   const linhas = leCSV(texto);
   const cols = (linhas.shift() || []).map(s => s.trim().toLowerCase());
   const faltam = ['tipo', 'data', 'valor'].filter(k => !cols.includes(k));
@@ -275,7 +339,7 @@ export function importaCSV(c, texto, hoje, novoId) {
     cols.forEach((k, j) => { o[k] = (cels[j] || '').trim().replace(/^'(?=[-=+@])/, ''); });
     const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(o.data);
     const r = validaLancamento({
-      ...o, data: br ? `${br[3]}-${br[2]}-${br[1]}` : o.data, devolver: sim(o.devolver), estimado: sim(o.estimado),
+      ...o, data: br ? `${br[3]}-${br[2]}-${br[1]}` : o.data, devolver: sim(o.devolver), estimado: sim(o.estimado), cada: /^m[eê]s$/i.test(o.cada || '') ? 'mes' : (o.cada || '').toLowerCase(),
     }, hoje);
     if ('erro' in r) return { erro: `Linha ${i + 2}: ${r.erro}` };
     if (o.id && !idValido(o.id)) return { erro: `Linha ${i + 2}: id inválido.` };
@@ -285,6 +349,8 @@ export function importaCSV(c, texto, hoje, novoId) {
     if (porId.has(id)) atualizados++; else novos++;
     porId.set(id, { id, ...r.lancamento });
   }
+  const removidos = substituir ? c.lancamentos.filter(l => !noArquivo.has(l.id)) : [];
+  for (const l of removidos) porId.delete(l.id);
   if (porId.size > MAX_LANCAMENTOS) return { erro: `O limite é de ${MAX_LANCAMENTOS} lançamentos.` };
-  return { novos, atualizados, lancamentos: [...porId.values()] };
+  return { novos, atualizados, removidos, lancamentos: [...porId.values()] };
 }

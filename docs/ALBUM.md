@@ -256,7 +256,7 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 - **A chave aparece na página**, por isso **CPF é recusado**. As aceitas são chave aleatória (recomendada), e-mail, telefone `+55…` e CNPJ.
 - **Quando aparece:** só em álbum público e com chave, nome e cidade preenchidos.
 - **Privacidade:** o site não registra quem doou.
-- **Prestação de contas (6.11.0):** quando o dono publica a página `/contas` (painel → Contas), a seção e a ajuda ganham um link para ela. Mostra o total recebido, cada gasto e o saldo; nunca uma doação sozinha nem nome.
+- **Prestação de contas (6.11.0):** quando o dono publica a página `/contas` (painel → Contas), a seção e a ajuda ganham um link para ela. Mostra o total recebido, cada gasto, o saldo e até quando ele paga o site (6.12.0); nunca uma doação sozinha nem nome.
 
 ## Pasta do Drive do álbum
 

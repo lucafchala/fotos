@@ -5,7 +5,7 @@
 import { escape, fontFaceAlbumCSS } from '../utils.js';
 import { CORES_DO_ALBUM } from './album.js';
 import { PALETA_ALBUM as P, DOMINIOS_DE_ALBUM } from '../config.js';
-import { CATEGORIAS, dataBR, reais } from '../contas.js';
+import { CATEGORIAS, REPETE, dataBR, reais } from '../contas.js';
 
 const CSS = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -31,11 +31,13 @@ h1::after{content:"";display:block;width:3rem;height:2px;margin-top:.75rem;backg
 section{margin-top:3rem}
 h2{font-size:1.25rem;font-weight:600;line-height:1.3}
 section>p{color:var(--txt2);margin-top:.5rem;max-width:62ch}
+section>p strong{color:var(--txt);font-weight:600}
 .ct-nota{white-space:pre-line}
 .ct-lista{list-style:none;margin-top:1rem;border-top:1px solid var(--borda)}
 .ct-lista li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.125rem 1rem;padding:.75rem 0;border-bottom:1px solid var(--borda)}
 .ct-lista b{font-weight:600;overflow-wrap:anywhere}
 .ct-v{text-align:right;font-weight:600}
+.ct-v i{display:block;font-style:normal;font-weight:400;font-size:.875rem;color:var(--mudo)}
 .ct-lista small{grid-column:1/-1;font-size:.875rem;color:var(--mudo)}
 .ct-fim{margin-top:3rem;padding-top:1.25rem;border-top:1px solid var(--borda);color:var(--mudo);font-size:.9rem}
 .ct-fim a{display:inline-block;padding:.75rem 0}
@@ -46,16 +48,30 @@ section>p{color:var(--txt2);margin-top:.5rem;max-width:62ch}
 /** @param {Visao['gastos'][number]} l */
 function itemHTML(l) {
   const detalhes = [
-    dataBR(l.data), CATEGORIAS[l.categoria] || '',
+    l.cada ? '' : dataBR(l.data), CATEGORIAS[l.categoria] || '',
     l.original ? `preço original: ${l.original}` : '', l.estimado ? 'valor aproximado' : '',
   ].filter(Boolean).join(' · ');
-  return `<li><b>${escape(l.descricao)}</b><span class="ct-v">${reais(l.centavos)}</span><small>${escape(detalhes)}${l.nota ? `<br>${escape(l.nota)}` : ''}</small></li>`;
+  return `<li><b>${escape(l.descricao)}</b><span class="ct-v">${reais(l.centavos)}${l.cada ? `<i>${REPETE[l.cada]}</i>` : ''}</span><small>${escape(detalhes)}${l.nota ? `<br>${escape(l.nota)}` : ''}</small></li>`;
 }
 
 /** @param {string} id @param {string} titulo @param {string} texto @param {Visao['gastos']} itens */
 const secaoHTML = (id, titulo, texto, itens) => (itens.length ? `
     <section aria-labelledby="${id}"><h2 id="${id}">${titulo}</h2>${texto ? `<p>${texto}</p>` : ''}
       <ul class="ct-lista">${itens.map(itemHTML).join('')}</ul></section>` : '');
+
+/**
+ * "Até quando o site está pago". Diz o que entra na conta e que é estimativa:
+ * a frase não pode soar como aviso de que o site vai acabar naquele dia.
+ * @param {Visao} v
+ */
+function duracaoHTML({ duracao: d, fixos }) {
+  if (!d) return '';
+  const mes = new Date(`${d.ate}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+  const prazo = d.alem ? 'O saldo livre paga o site por mais de 10 anos.'
+    : d.meses < 1 ? 'O saldo livre paga menos de um mês de site.'
+      : `O saldo livre paga cerca de ${d.meses} ${d.meses === 1 ? 'mês' : 'meses'} de site, até ${mes}.`;
+  return secaoHTML('ct-dura', 'Por quanto tempo o site está pago', `<strong>${prazo}</strong> É uma estimativa: soma os custos abaixo, nas datas em que são cobrados, e não conta doações futuras.`, fixos);
+}
 
 /** @param {{ v: Visao, previa: boolean, noAlbum: boolean }} p */
 export function contasHTML({ v, previa, noAlbum }) {
@@ -92,6 +108,7 @@ export function contasHTML({ v, previa, noAlbum }) {
     <p class="ct-sub">Quanto o álbum recebeu em doações, em que foi gasto e quanto sobrou.${periodo}${quando ? ` Atualizado em ${quando}.` : ''}</p>
     <div class="ct-saldo"><span>Saldo das doações</span><b>${reais(t.saldo)}</b>
       <dl class="ct-conta">${conta.map(l => `<div><dt>${escape(/** @type {string[]} */ (l)[0])}</dt><dd>${/** @type {string[]} */ (l)[1]}</dd></div>`).join('')}</dl></div>
+    ${duracaoHTML(v)}
     ${v.onde ? `<section aria-labelledby="ct-onde"><h2 id="ct-onde">Onde está o saldo</h2><p>${escape(v.onde)}</p></section>` : ''}
     ${v.nota ? `<section aria-labelledby="ct-nota"><h2 id="ct-nota">Observações</h2><p class="ct-nota">${escape(v.nota)}</p></section>` : ''}
     ${v.porCategoria.length > 1 ? `<section aria-labelledby="ct-cat"><h2 id="ct-cat">Em que foi gasto</h2>
@@ -100,7 +117,7 @@ export function contasHTML({ v, previa, noAlbum }) {
     ${secaoHTML('ct-prev', 'Gastos previstos', 'Ainda não foram cobrados. O valor pode mudar.', v.previstos)}
     ${secaoHTML('ct-rend', 'Rendimentos', '', v.rendimentos)}
     <section aria-labelledby="ct-como"><h2 id="ct-como">Como ler esta página</h2>
-      <p>As doações aparecem somadas, sem nomes, e cobrem todos os gastos do site. Preços em dólar aparecem convertidos para reais, com o valor original ao lado.</p></section>
+      <p>As doações aparecem somadas, sem nomes, e cobrem todos os gastos do site. Preços em dólar aparecem convertidos para reais, com o valor original ao lado.${[...v.gastos, ...v.previstos].some(l => l.estimado) ? ' Os valores aproximados estão arredondados para cima e são trocados pelo valor exato quando a fatura chega.' : ''}</p></section>
     <p class="ct-fim"><a href="/contas.csv">Baixar a tabela (CSV)</a><br>Dúvida sobre algum valor? <a href="https://fotos.lucafchala.com/suporte">Fale com a gente</a>.</p>
   </main>
 </body>
