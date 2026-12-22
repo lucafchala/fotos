@@ -256,7 +256,7 @@ try {
     await page.locator(sel).dispatchEvent('click');
     await page.waitForTimeout(400);
     const l = await vista(page.locator('#lb-img'));
-    registra(l.ok && l.src.includes('lh3.googleusercontent.com'), `rota fora, ${nome}: o lightbox também`, l);
+    registra(l.ok && new URL(l.src).host === 'lh3.googleusercontent.com', `rota fora, ${nome}: o lightbox também`, l);
     if (n > 1) {
       await page.locator('.lb-next').dispatchEvent('click');
       await page.waitForTimeout(400);
