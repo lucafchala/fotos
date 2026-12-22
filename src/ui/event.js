@@ -223,7 +223,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       : photos.length === 1
         ? `<div class="hero hero-foto">${comWebp(`<img src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onerror="heroImgError" tabindex="0" role="button" aria-label="Ampliar foto" data-action="openLightbox" data-i="0" data-keydown="openLightbox0">`)}</div>`
         : `<div class="carousel" id="carousel">
-          ${comWebp(`<img id="c-img" src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onload="cImgLoad" data-onerror="cImgError" data-action="openLightbox">`)}
+          ${comWebp(`<img id="c-img" src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onload="cImgLoad" data-onerror="cImgError" tabindex="0" role="button" aria-label="Ampliar foto" data-action="openLightbox" data-keydown="openLightbox">`)}
           <button class="c-btn c-prev" data-action="cGoPrev" aria-label="Anterior">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
@@ -1193,8 +1193,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       }
     });
     document.addEventListener('keydown', function(e) {
-      if (e.key !== 'Enter') return;
-      if (e.target.closest('[data-keydown="openLightbox0"]')) openLightbox(0);
+      // Enter e espaço, como num botão. Sem o preventDefault o espaço rolava a página.
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var foto = e.target.closest('[data-keydown]');
+      if (!foto) return;
+      e.preventDefault();
+      openLightbox(foto.dataset.keydown === 'openLightbox0' ? 0 : cur);
     });
 
     // ---- Ad-block / privacy-extension detection ----

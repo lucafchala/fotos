@@ -111,10 +111,10 @@ const SCRIPT = `(function () {
  * @param {{
  *   event: { slug: string, title?: string },
  *   numeros: ReturnType<typeof numerosDoAlbum>,
- *   base: string, nonce: string,
- * }} p  base: '' no domínio do álbum, '/galeria/<slug>' no site
+ *   base: string, nonce: string, fechados?: number,
+ * }} p  base: '' no domínio do álbum, '/galeria/<slug>' no site; fechados: quantos eventos só para a turma o álbum mostra (ficam fora da conta)
  */
-export function numerosHTML({ event, numeros: n, base, nonce }) {
+export function numerosHTML({ event, numeros: n, base, nonce, fechados = 0 }) {
   const titulo = String(event.title || 'Álbum');
   const raiz = base || '/';
   const marca = marcaDoAlbum(event.slug);
@@ -170,7 +170,7 @@ export function numerosHTML({ event, numeros: n, base, nonce }) {
       <button type="button" class="nu-btn nu-2" id="nu-compartilhar" hidden>Compartilhar</button>
     </div>
     <p class="nu-msg" id="nu-msg" role="status"></p>
-    <p class="nu-nota">Contado das fotos que estão no álbum. Fotos novas entram nos números quando o evento é aberto.</p>
+    <p class="nu-nota">Contado das fotos que estão no álbum. Fotos novas entram nos números quando o evento é aberto.${fechados ? ` ${fechados === 1 ? 'O evento só para a turma não entra' : `Os ${fechados} eventos só para a turma não entram`} na conta.` : ''}</p>
   </main>
   <footer class="nu-fim"><div class="aj-rodape">${botaoDeAjudaHTML(base)}</div></footer>
   <script nonce="${nonce}">${SCRIPT}</script>

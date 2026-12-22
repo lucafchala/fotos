@@ -21,6 +21,19 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.15.0] — 22/12/2026
+
+Parte da lista de #459.
+
+- **Contas: "Virou gasto".** Quando a fatura chega, o gasto previsto passa a ser
+  o gasto, e o custo mensal gera um, já preenchido: falta conferir a data e o
+  valor.
+- **A foto da página do projeto amplia pelo teclado**, com Enter ou espaço.
+- **"Turma em números" diz quantos eventos ficaram fora da conta** (os que são
+  só para a turma).
+- **Campos do painel com borda visível**, e os e-mails da página `/legal` com
+  área de toque maior.
+
 ## [6.14.1] — 22/12/2026
 
 - **As capas da home vêm do próprio site.** Aparecem mais rápido e não dependem

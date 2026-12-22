@@ -43,6 +43,17 @@ import { qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video
  */
 
 /**
+ * Os eventos só para a turma (v6.3.0) que aparecem no álbum com cadeado. Uma
+ * regra só: a linha do tempo mostra estes, e "Turma em números" avisa que os
+ * mesmos ficaram fora da conta.
+ * @param {Env} env @param {Evento} event
+ */
+async function eventosFechadosDe(env, event) {
+  if (exigeAprovacao(event)) return [];
+  return filhosDoAlbum(await getEvents(env), String(event.slug)).filter(f => f.cartaoNoAlbum !== false && f.visible !== false);
+}
+
+/**
  * "Turma em números" (v3.9.1, src/ui/numeros.js): a retrospectiva do álbum,
  * do resumo que já existe (sem ler o Drive de novo além da lista de eventos,
  * que tem cache). Mesmo portão da galeria; só álbum com eventos (capítulos).
@@ -55,7 +66,7 @@ export async function handleNumeros(request, env, slug, nonce, ctx) {
   const alvo = await alvoDaGaleria(env, event, '', false, ctx);
   if (alvo.kind !== 'ok' || !alvo.caps) return notFound();
   const resumo = comDatasDoDono(await lerResumo(alvo.raiz.id, env), alvo.caps.caps, event.datasEventos);
-  const pagina = numerosHTML({ event: { slug, title: String(event.title || '') }, numeros: numerosDoAlbum(alvo.caps.caps, resumo), base: baseDaGaleria(slug, new URL(request.url).hostname), nonce });
+  const pagina = numerosHTML({ event: { slug, title: String(event.title || '') }, numeros: numerosDoAlbum(alvo.caps.caps, resumo), base: baseDaGaleria(slug, new URL(request.url).hostname), nonce, fechados: (await eventosFechadosDe(env, event)).length });
   const res = html(pagina, 200, nonce);
   res.headers.set('Cache-Control', 'private, no-cache');
   res.headers.set('X-Robots-Tag', 'noindex');
@@ -335,9 +346,7 @@ async function respondeIndiceDaGaleria(request, env, ctx, o) {
   // Os eventos só para a turma (v6.3.0) que aparecem neste álbum: o cartão com
   // cadeado, sem foto (src/ui/album.js, cartaoFechadoHTML).
   const host = new URL(request.url).hostname;
-  const fechados = exigeAprovacao(event) ? [] : filhosDoAlbum(await getEvents(env), slug)
-    .filter(f => f.cartaoNoAlbum !== false && f.visible !== false)
-    .map(f => ({ slug: String(f.slug), titulo: String(f.title || f.slug), data: String(f.date || ''), href: baseDaGaleria(String(f.slug), host) }));
+  const fechados = (await eventosFechadosDe(env, event)).map(f => ({ slug: String(f.slug), titulo: String(f.title || f.slug), data: String(f.date || ''), href: baseDaGaleria(String(f.slug), host) }));
   // Busca pelo rosto ligada: a câmera abre só nesta página (camera=(self)).
   const opcoesCam = rosto ? { camera: true } : undefined;
   const pagina = galeriaIndiceHTML({ event, caps: alvo.caps, resumo, ocultas, dono, indexavel, nonce, rosto, busca, host, assina, envioSite, acessoComo: await quemEntrou(request, env, event, dono), fechados, contas: !!event.pixChave && await contasPublicadas(env) });
