@@ -731,13 +731,16 @@ vão na publicação. Foi assim, em 12/10/2026, que "o script não funciona" vir
 ### 5.17-a. R2: a miniatura expira, o original tem 30 dias
 
 As miniaturas (`w/<id>/<largura>.webp|jpg`) se refazem com uma ida ao Google,
-então têm validade de 30 dias (`R2_PREVIA_VALIDADE_MS`, `src/foto-rota.js`). O
+então têm validade de 7 dias (`R2_PREVIA_VALIDADE_MS`, `src/foto-rota.js`). O
 R2 não guarda "último acesso", e gravar um por leitura custaria uma escrita por
 foto vista; por isso o uso renova **pela idade**: ao servir uma miniatura com
-mais de 15 dias, `respondeFoto` a regrava (o `uploaded` volta a zero), e a
+mais de 3 dias e meio, `respondeFoto` a regrava (o `uploaded` volta a zero), e a
 varredura diária do cron (`varrePreviasVelhas`, no `scheduled`) apaga o que
-passou de 30. Quem ninguém pede some; quem alguém pede de novo volta do
-Google.
+passou de 7. Quem ninguém pede some; quem alguém pede de novo volta do
+Google. **A capa escolhida pelo dono não renova** (6.13.0): ela não é conferida
+contra a lista do álbum, e renovando sozinha uma foto apagada do Drive não
+sairia do ar. Assim ela some em cerca de uma semana; para tirar na hora, o dono
+a remove de "Fotos de capa" ou a oculta.
 
 **Os originais (`o/<id>`, o "Baixar" e o vídeo) são sob demanda (sem
 pré-cópia desde 17/12/2026)**: o primeiro download grava no R2 (`copiaOriginalParaR2`,

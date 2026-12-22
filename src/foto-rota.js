@@ -259,7 +259,7 @@ function cabecalhos(tipo, origem = '', privado = undefined) {
  * @param {{ FOTOS_R2?: any }} env
  * @param {{ waitUntil(p: Promise<any>): void }} ctx
  * @param {{ id: string, w: number, jpeg: boolean, capa?: boolean }} alvo
- * @param {{ fetch?: typeof fetch, cache?: any, privado?: 'navegador' | 'nunca' }} [deps]
+ * @param {{ fetch?: typeof fetch, cache?: any, privado?: 'navegador' | 'nunca', renova?: boolean }} [deps]
  *   `fetch` e `cache`: para os testes. `privado`: quem chama já conferiu o
  *   acesso (handleFoto) e esta resposta não é do público:
  *    - 'navegador' (álbum ainda fechado, visto pela prévia, pela editora ou
@@ -267,6 +267,7 @@ function cabecalhos(tipo, origem = '', privado = undefined) {
  *    - 'nunca' (foto OCULTA, vista pelo dono ou pela editora): ninguém guarda,
  *      e nada é gravado no cache da Cloudflare nem no R2 — ocultar apagou as
  *      cópias de lá, e ver a foto no painel não pode trazê-las de volta.
+ *   `renova: false`: a cópia do R2 é servida, mas não ganha prazo novo.
  * @returns {Promise<Response>}
  */
 export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
@@ -317,7 +318,7 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
         // Miniatura que alguém ainda pede, mas já passou da metade do prazo:
         // regrava (renova o `uploaded`), para a varredura só apagar o que
         // ninguém pede. Uma regravação por miniatura a cada meio prazo.
-        if (guarda && precisaRenovar(obj.uploaded)) {
+        if (guarda && deps.renova !== false && precisaRenovar(obj.uploaded)) {
           const bytes = await obj.arrayBuffer();
           ctx.waitUntil(Promise.resolve(env.FOTOS_R2.put(chaveR2, bytes, { httpMetadata: { contentType: tipoR2 } })).catch((/** @type {unknown} */ e) => console.error('foto: renovar a cópia do R2 falhou', e)));
           obj = { body: new Response(bytes).body };
@@ -369,7 +370,10 @@ export async function respondeFoto(request, env, ctx, alvo, deps = {}) {
 // Validade das cópias no R2 (pedido do dono em 01/12/2026: o R2 guarda
 // só o que está em uso). Tudo no bucket deriva do Drive e volta numa ida ao
 // Google, na primeira vez que alguém pede:
-//  - miniaturas (`w/…`): quem é pedido renova a cópia (respondeFoto);
+//  - miniaturas (`w/…`): quem é pedido renova a cópia (respondeFoto), menos a
+//    capa escolhida pelo dono: ela não é conferida contra a lista do álbum, e
+//    renovando sozinha uma foto apagada do Drive ficaria no ar para sempre.
+//    Vencida, sai na varredura e volta do Google, se ainda existir lá;
 //  - originais (`o/…`, o "Baixar" e o vídeo): entram no R2 no primeiro
 //    download e ficam R2_ORIGINAL_VALIDADE_MS (30 dias) a partir da gravação.
 //    Não renovam: depois disso saem (lifecycle do bucket, e a varredura e a
