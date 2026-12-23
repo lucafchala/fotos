@@ -467,6 +467,16 @@ describe('aviso de novas fotos com número de horas absurdo', () => {
     expect(events[0].photosAlert.expiresAfterHours).toBe(24 * 365);
   });
 
+  it('data com texto entre parênteses não fecha o <script> da página', () => {
+    // `Date.parse` ignora o que vem entre parênteses, então isto passa por data
+    // legível na normalização e chega ao script da página.
+    const photosAlert = { active: true, addedAt: '2026-06-19 (</script><b id=x>)', expiresAfterHours: 0 };
+    const f = normalizeEventFields({ photosAlert }, DEFAULT_EVENT, []);
+    expect(f.photosAlert.addedAt).toContain('</script>');
+    const html = eventHTML({ id: 'a', slug: 'a', title: 'T', driveUrl: 'https://drive.google.com/x', ...f, photosAlert: f.photosAlert }, '2026', null, 'NONCE');
+    expect(html).not.toContain('<b id=x>');
+  });
+
   it('a página do projeto não quebra com o registro antigo, anterior à normalização', () => {
     // O registro já pode estar no KV: a guarda precisa estar também no sink.
     // Antes, `new Date(addedAt + horas).toISOString()` lançava RangeError.
