@@ -632,8 +632,8 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   // de extensão, sem limpeza. O `Content-Disposition` o leva em UTF-8 (filename*)
   // e o navegador tira sozinho o que o sistema de arquivos não aceita.
   // Com "Nomes amigáveis nos downloads" ligado no projeto, só o NOME muda
-  // (nomes.js, calculado aqui a partir da listagem, nunca do cliente); os bytes
-  // são os do Drive, sem tocar em nada.
+  // (nomes.js, calculado aqui a partir da listagem, nunca do cliente). Os pixels
+  // são sempre os do Drive; no JPEG, mais abaixo, só as datas mudam.
   // (O vídeo do Live Photo leva o nome amigável da foto, com a extensão dele.)
   const nome = event.nomesAmigaveis
     ? nomeAmigavel(listagem, { titulo: event.title, capitulo: capitulo ? capitulo.nome : '' }, foto[0], alvoFoto[3]) || alvoFoto[3]

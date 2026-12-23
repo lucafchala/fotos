@@ -44,7 +44,8 @@ describe('toque duplo favorita', () => {
   it('o visualizador troca o zoom do toque duplo pelo favoritar, e o clique simples ainda amplia', () => {
     expect(src).toContain("lightbox.on('doubleTapAction'");
     expect(src).toContain("lightbox.on('imageClickAction'");
-    expect(src).toMatch(/if \(!fav\.has\(f\.id\)\) \{ alternaFav\(f\); sincronizaFavUi\(\); \}/);
+    // Só entra quem ainda não é favorita: o toque duplo nunca tira.
+    expect(src).toMatch(/if \(!fav\.has\(f\.id\)\) \{\s+const entrou = alternaFav\(f\);\s+sincronizaFavUi\(\);/);
     expect(src).toContain('sl.toggleZoom(');
   });
 });

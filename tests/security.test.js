@@ -1174,6 +1174,12 @@ describe('markdown dos documentos legais', () => {
     expect(html).toContain('<pre><code>npm run build</code></pre>');
     expect(toc).toEqual([{ id: 'uma-secao', level: 2, title: 'Uma seção' }]);
   });
+
+  it('código entre crases é escapado uma vez só', () => {
+    const { html } = renderMarkdown('rota `/galeria/<slug>` e `a && b`');
+    expect(html).toContain('<code>/galeria/&lt;slug&gt;</code>');
+    expect(html).toContain('<code>a &amp;&amp; b</code>');
+  });
 });
 
 // ---------------------------------------------------------------------------

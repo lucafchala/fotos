@@ -2559,6 +2559,152 @@ await cenario('Chips do servidor: galeria simples', async () => {
   }
 }
 
+// Uma lista de favoritas por álbum, para todos os eventos: abrir ou favoritar
+// noutro evento (ou uma listagem sem uma das fotos) não apaga nenhuma.
+await cenario('Favoritas entre eventos', async () => {
+  const capitulo = (/** @type {string} */ slug, /** @type {any[]} */ fotos) => paginaAssinada({
+    event: EVENTO, listagem: { ...LISTAGEM, total: fotos.length, videos: 0, secoes: [{ nome: '', caminho: '', fotos }] },
+    erro: null, nonce: NONCE, capitulo: { slug, nome: slug, anterior: null, proximo: null, eventos: [] },
+  });
+  const url = 'https://fotos.test/galeria/formatura/cerimonia';
+  const um = await capitulo('um', raiz.slice(0, 6));
+  const dois = await capitulo('dois', festa.slice(0, 6));
+  const { ctx, page, estado } = await abre({ pagina: um, url });
+  let corpo = um;
+  await page.route(url, r => r.fulfill({ status: 200, headers: adminHtmlSecurityHeaders(NONCE), body: corpo }));
+  const vai = async (/** @type {string} */ p) => { corpo = p; await page.goto(url); await espera(page, 900); };
+  const salvas = () => page.evaluate(() => JSON.parse(localStorage.getItem('galeria:fav:formatura') || '[]').sort().join(','));
+  const chip = () => page.locator('.g-chip[data-acao="filtro-fav"] small').allTextContents();
+  const favorita = async (/** @type {number} */ i) => { await page.locator('.g-t').nth(i).focus(); await page.keyboard.press('f'); await espera(page, 100); };
+
+  await favorita(0);
+  await vai(dois);
+  registra((await chip()).length === 0, 'Favoritas entre eventos: o outro evento não conta as do primeiro', await chip());
+  await favorita(1);
+  registra(await salvas() === 'FESTAFOTO_000001,RAIZFOTO_000000' && (await chip()).join() === '1',
+    'Favoritas entre eventos: favoritar no segundo guarda as duas e conta só a dele', { salvas: await salvas(), chip: await chip() });
+  // A foto que faltou numa listagem.
+  await vai(await capitulo('um', raiz.slice(1, 6)));
+  await favorita(0);
+  await vai(um);
+  registra(await salvas() === 'FESTAFOTO_000001,RAIZFOTO_000000,RAIZFOTO_000001' && await page.locator('.g-t.fav').count() === 2,
+    'Favoritas entre eventos: a foto que faltou numa listagem continua favorita', await salvas());
+  // Outra aba grava enquanto esta está aberta.
+  const aba = await ctx.newPage();
+  await aba.route('**/*', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' }));
+  await aba.goto('https://fotos.test/outra');
+  await aba.evaluate(() => localStorage.setItem('galeria:fav:formatura', JSON.stringify([...JSON.parse(localStorage.getItem('galeria:fav:formatura') || '[]'), 'DAOUTRAABA_01'])));
+  await favorita(2);
+  registra((await salvas()).includes('DAOUTRAABA_01') && (await salvas()).includes('RAIZFOTO_000002'),
+    'Favoritas entre eventos: o que a outra aba gravou não é sobrescrito', await salvas());
+  // Lista cheia: recusa a nova, não descarta as antigas.
+  await aba.evaluate(() => localStorage.setItem('galeria:fav:formatura', JSON.stringify(Array.from({ length: 5000 }, (_, i) => 'ANTIGA_' + String(i).padStart(6, '0')))));
+  await favorita(3);
+  const cheia = await page.evaluate(() => JSON.parse(localStorage.getItem('galeria:fav:formatura') || '[]'));
+  registra(cheia.length === 5000 && cheia[0] === 'ANTIGA_000000' && !cheia.includes('RAIZFOTO_000003'),
+    'Favoritas entre eventos: com a lista cheia, recusa a nova e mantém as antigas', cheia.length);
+  registra(estado.erros.length === 0, 'Favoritas entre eventos: sem erro de JS', estado.erros);
+  await ctx.close();
+});
+
+// O ano lembrado não esconde as fotos de um link de seleção; sai do link, ele volta.
+await cenario('Link de seleção com ano lembrado', async () => {
+  const pagina = await paginaAssinada({
+    event: EVENTO, erro: null, nonce: NONCE,
+    listagem: { ...LISTAGEM, total: 12, videos: 0, secoes: [{ nome: '2026', caminho: '2026', fotos: raiz.slice(0, 6) }, { nome: '2025', caminho: '2025', fotos: festa.slice(0, 6) }] },
+  });
+  const { ctx, page, estado } = await abre({ pagina, storage: { 'gal-ano:formatura:': '2026' }, url: 'https://fotos.test/galeria/formatura#sel=FESTAFOTO_000000.FESTAFOTO_000001' });
+  const visiveis = () => page.locator('.g-t:visible').count();
+  registra(await visiveis() === 2, 'Link de seleção com ano lembrado: as duas fotos do link aparecem', await visiveis());
+  registra(await page.evaluate(() => localStorage.getItem('gal-ano:formatura:')) === '2026', 'Link de seleção com ano lembrado: o ano continua guardado', '');
+  await page.locator('[data-acao="sai-link"]').click();
+  await espera(page, 500);
+  const ano = await page.locator('[data-acao="filtro-sec"][aria-pressed="true"]').allTextContents();
+  registra(ano.join() === '20266', 'Link de seleção com ano lembrado: ao sair do link, o ano volta a valer', ano);
+  registra(estado.erros.length === 0, 'Link de seleção com ano lembrado: sem erro de JS', estado.erros);
+  await ctx.close();
+});
+
+// O desafio do Turnstile dá erro (VPN, extensão): a tela diz para onde ir e
+// deixa tentar de novo; quando ele se resolve, a mensagem some.
+for (const [nome, viewport, toque] of /** @type {const} */ ([['desktop', { width: 1440, height: 900 }, false], ['celular', { width: 390, height: 844 }, true]])) {
+  await cenario(`Pedir remoção com desafio com erro (${nome})`, async () => {
+    const pagina = await paginaAssinada({ event: EVENTO, listagem: LISTAGEM, erro: null, nonce: NONCE, dono: false, formToken: 't' });
+    const { ctx, page, estado } = await abre({ pagina, viewport, toque });
+    await page.route('https://challenges.cloudflare.com/**', r => r.fulfill({
+      contentType: 'text/javascript',
+      body: 'window.turnstile = { render: function (s, o) { window.__ts = o; setTimeout(function () { o["error-callback"]("300010"); }, 50); return "w1"; }, reset: function () { window.__resets = (window.__resets || 0) + 1; } };',
+    }));
+    await page.locator('.g-t').first().click();
+    await page.waitForSelector('.pswp--open');
+    await espera(page, 600);
+    await page.locator('[data-acao="pedir-remocao"]').first().click();
+    await espera(page, 600);
+    const erro = page.locator('#g-rem-ts-erro');
+    registra(await erro.isVisible() && /privacidade@lucafchala\.com/.test(await erro.innerText()) && !await page.locator('#g-rem-espera').isVisible(),
+      `Desafio com erro (${nome}): aparecem o e-mail e o "Tentar de novo", sem o "leva alguns segundos"`, await page.locator('#g-rem-f').innerText());
+    if (PRINTS) await page.screenshot({ path: join(PRINTS, `remocao-desafio-${nome}.png`) });
+    await page.locator('[data-acao="rem-tentar"]').click({ timeout: 2000 });
+    registra(await page.evaluate(() => /** @type {any} */ (window).__resets) === 1 && !await erro.isVisible(),
+      `Desafio com erro (${nome}): "Tentar de novo" refaz o desafio`, '');
+    await page.evaluate(() => { /** @type {any} */ (window).__ts['error-callback']('x'); /** @type {any} */ (window).__ts.callback('tok'); });
+    registra(!await erro.isVisible() && await page.locator('#g-rem-enviar').isEnabled(),
+      `Desafio com erro (${nome}): se o desafio se resolve depois, a mensagem some e o envio libera`, '');
+    registra(estado.erros.length === 0 && estado.csp.length === 0, `Desafio com erro (${nome}): sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    await ctx.close();
+  });
+}
+
+// Filtros que não se cruzam, link de foto que saiu e link cortado: a tela diz.
+for (const [nome, viewport, toque] of /** @type {const} */ ([['desktop', { width: 1440, height: 900 }, false], ['celular', { width: 390, height: 844 }, true]])) {
+  await cenario(`A tela avisa (${nome})`, async () => {
+    const doAutor1 = festa.slice(0, 6).map(f => /** @type {any} */ ([...f, 1]));
+    const pagina = await paginaAssinada({
+      event: EVENTO, erro: null, nonce: NONCE,
+      listagem: /** @type {any} */ ({ ...LISTAGEM, total: 12, videos: 0, aut: ['Ana', 'Beto'], secoes: [{ nome: '2026', caminho: '2026', fotos: doAutor1 }, { nome: '2025', caminho: '2025', fotos: raiz.slice(0, 6) }] }),
+    });
+    const { ctx, page, estado } = await abre({ pagina, viewport, toque });
+    await page.locator('[data-acao="filtro-sec"]', { hasText: '2025' }).click();
+    await page.locator('[data-acao="filtro-autor"]', { hasText: 'Beto' }).click();
+    await espera(page, 400);
+    const vazio = page.locator('.g-vazio:has([data-acao="limpa-filtros"])');
+    registra(await page.locator('.g-t:visible').count() === 0 && await vazio.isVisible() && /Nenhuma foto com estes filtros/.test(await vazio.innerText()),
+      `A tela avisa (${nome}): filtros que não se cruzam mostram a frase`, '');
+    if (PRINTS) await page.screenshot({ path: join(PRINTS, `filtro-vazio-${nome}.png`) });
+    if (await vazio.count()) await page.locator('[data-acao="limpa-filtros"]').click();
+    await espera(page, 400);
+    registra(await page.locator('.g-t:visible').count() > 0 && !await vazio.isVisible(), `A tela avisa (${nome}): "Limpar filtros" devolve as fotos`, '');
+
+    await page.goto('https://fotos.test/galeria/formatura?foto=ZZZZFOTO_0');
+    await espera(page, 900);
+    const aviso = await page.locator('#g-aviso-flut').textContent();
+    registra(/não está mais nesta galeria/.test(aviso || '') && !page.url().includes('foto='), `A tela avisa (${nome}): link de foto que saiu`, { aviso, url: page.url() });
+    registra(estado.erros.length === 0 && estado.csp.length === 0, `A tela avisa (${nome}): sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    await ctx.close();
+  });
+}
+await cenario('A tela avisa: link compartilhado cortado no celular', async () => {
+  const muitas = Array.from({ length: 320 }, (_, i) => /** @type {[string, number, number, string, number]} */ (['MUITAFOTO_' + String(i).padStart(6, '0'), 6000, 4000, `${i}.jpg`, 1000]));
+  muitas.forEach(f => POR_ID.set(f[0], f));
+  const { ctx, page, estado } = await abre({
+    viewport: { width: 390, height: 844 }, toque: true, compartilhar: true, ua: UA_IPHONE,
+    pagina: await paginaAssinada({
+      event: EVENTO, erro: null, nonce: NONCE,
+      listagem: /** @type {any} */ ({ ...LISTAGEM, total: 320, videos: 0, secoes: [{ nome: '', caminho: '', fotos: muitas }] }),
+    }),
+  });
+  await page.evaluate(() => localStorage.setItem('galeria:fav:formatura', JSON.stringify(Array.from({ length: 320 }, (_, i) => 'MUITAFOTO_' + String(i).padStart(6, '0')))));
+  await page.reload();
+  await espera(page, 900);
+  await page.locator('[data-acao="filtro-fav"]').tap();
+  await page.locator('[data-acao="compartilhar-fav"]').tap();
+  await espera(page, 300);
+  const aviso = await page.locator('#g-aviso-flut').textContent();
+  registra(/primeiras 300/.test(aviso || ''), 'A tela avisa: no celular o corte em 300 não é calado', aviso);
+  registra(estado.erros.length === 0, 'A tela avisa: compartilhar sem erro de JS', estado.erros);
+  await ctx.close();
+});
+
 // ---- 7. Página de erro (chave ausente) ------------------------------------
 await cenario('Página de erro', async () => {
   const { ctx, page, estado } = await abre({ pagina: PAGINA_ERRO });

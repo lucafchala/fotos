@@ -59,7 +59,7 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
     if (!existe && request && ev && (await temPrevia(request, env, ev) || await temEditora(request, env, ev))) return { servir: `/galeria/${album.slug}` };
     if (!existe) {
       const nonceEb = contagem || previa ? generateNonce() : '';
-      const res = new Response(emBreveHTML({ ...album, contagem, nonce: nonceEb, previa }), { status: 200, headers: htmlSecurityHeaders(nonceEb) });
+      const res = new Response(emBreveHTML({ ...album, contagem, nonce: nonceEb, previa, origem: `https://${dominio}` }), { status: 200, headers: htmlSecurityHeaders(nonceEb) });
       // Com contagem, sem cache: na hora do lançamento a página recarrega e
       // tem de receber o redirecionamento para a galeria, não a cópia antiga.
       res.headers.set('Cache-Control', contagem || previa ? 'no-cache' : 'public, max-age=60');

@@ -9,8 +9,8 @@
 // pelas datas de captura), "Quem fotografou" e o recado final. Fonte: Open
 // Sans, a mais parecida com a do Colégio Santa Cruz (ver scripts/build-fonts.mjs).
 //
-// Página de servidor, sem framework. O único JS é o das "N novas" e o da busca
-// pelo rosto (indice-comum.js). A troca de fotos da tela cheia é CSS puro e
+// Página de servidor, sem framework. O JS é o das "N novas" e o da busca pelo
+// rosto (indice-comum.js), mais o do Pix e o do envio de fotos quando ligados. A troca de fotos da tela cheia é CSS puro e
 // para com "reduzir movimento". Tudo que vem do painel ou do Drive é escapado.
 // As capas e as contagens vêm do RESUMO dos capítulos (drive.js), como os
 // cartões do índice simples: nenhuma listagem a mais.

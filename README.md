@@ -71,6 +71,8 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
   oferece "Baixar" e "Compartilhar"; este manda um link `#sel=…` com até 300
   fotos. As favoritas ficam só no aparelho, e o link compartilhado não é
   gravado no servidor; álbuns de família e privados continuam pedindo o passe.
+  Num álbum com vários eventos, cada um conta e mostra só as suas favoritas, e
+  abrir um não apaga as dos outros.
 - **Compartilhar uma foto.** No visualizador, "Compartilhar" manda o link da
   foto (`?foto=`), com a prévia no WhatsApp. Não manda o arquivo nem gasta o
   limite de downloads.

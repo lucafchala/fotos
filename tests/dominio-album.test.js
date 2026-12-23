@@ -87,6 +87,13 @@ describe('domínio de álbum (entrenos2026.com)', () => {
     }
   });
 
+  it('o cartão do "em breve" leva a imagem com endereço absoluto', async () => {
+    vi.resetModules();
+    const frio = (await import('../src/index.js')).default;
+    const res = await frio.fetch(new Request('https://entrenos2026.com/'), envCom([]), ctx);
+    expect(await res.text()).toContain('<meta property="og:image" content="https://entrenos2026.com/og-entrenos.jpg">');
+  });
+
   it('sem o projeto, ou com ele oculto, a raiz mostra "em breve" (200, noindex), não um 404', async () => {
     for (const eventos of [[], [{ ...ALBUM[0], visible: false }]]) {
       // Isolate frio: getEvents tem cache de módulo, e o teste anterior

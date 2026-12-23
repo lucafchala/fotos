@@ -12,7 +12,7 @@
 // O principal e este são DOIS scripts clássicos e cada um é uma função
 // fechada, então não enxergam as variáveis um do outro. A ponte é o objeto
 // `window.__galeriaX`: o principal o põe antes de pedir este arquivo (com o
-// que este usa dele: D, fotos, fav, vistas, avisa, empilha, noTopo...), e
+// que este usa dele: D, fotos, vistas, avisa, empilha, noTopo...), e
 // este devolve as entradas em `X.dl`. Crase aqui dentro fecha a string.
 import { scriptAsset } from './script-asset.js';
 import { ZIP_STORE_JS } from './zip-store.js';
@@ -23,7 +23,7 @@ const SCRIPT_EXTRA = `(function () {
   // A busca pelo rosto (indice-comum.js) manda a ponte no próprio <script>
   // (galeriaX): assim dois carregamentos ao mesmo tempo não se atropelam.
   const X = (document.currentScript && document.currentScript.galeriaX) || window.__galeriaX;
-  const { D, fotos, fav, enderecoDaFoto, semExt, fmtBytes, noTopo, empilha, avisa, extDoNome, favoritas, folha } = X;
+  const { D, fotos, enderecoDaFoto, semExt, fmtBytes, noTopo, empilha, avisa, extDoNome, favoritas, folha } = X;
   // ---- Downloads ----
   // O arquivo baixado é SEMPRE o do Drive: os mesmos bytes e o mesmo nome. O
   // site não redimensiona, não renomeia, não recodifica. "Tamanho máximo" é o
@@ -826,8 +826,9 @@ const SCRIPT_EXTRA = `(function () {
       folhaOps.appendChild(b);
       primeiro = b;
     }
-    if (fav.size) {
-      const b = opcao('Baixar as favoritas (' + fav.size + ')', 'Fica só neste aparelho · você escolhe o tamanho');
+    const nFav = favoritas().length;
+    if (nFav) {
+      const b = opcao('Baixar as favoritas (' + nFav + ')', 'Fica só neste aparelho · você escolhe o tamanho');
       b.addEventListener('click', function () { abreFolha(favoritas()); });
       folhaOps.appendChild(b);
       if (!primeiro) primeiro = b;

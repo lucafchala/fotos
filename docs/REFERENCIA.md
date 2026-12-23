@@ -2086,7 +2086,13 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   a 4.4.0, é a única marca, e a antiga "Seleção" (✓) foi juntada a elas. Com o
   filtro ligado, "Baixar" usa a mesma folha de download, uma foto por vez
   (nada de zip, que no celular não abre na galeria), e "Compartilhar" gera o
-  link `#sel=` (ver *Compartilhar as favoritas*).
+  link `#sel=` (ver *Compartilhar as favoritas*). A lista é uma por álbum,
+  com as de todos os eventos: cada página conta e mostra só as dela, e nada é
+  apagado por não estar na listagem. Teto de 5000; cheia, recusa a nova.
+  Enquanto um link `#sel=` está aberto, o ano lembrado não filtra.
+- **A tela avisa:** filtros que não se cruzam mostram "Nenhuma foto com estes
+  filtros" e "Limpar filtros"; um `?foto=` de foto que saiu mostra um aviso; no
+  celular, o corte do link em 300 favoritas também é avisado.
 
 ### Carga no celular
 
@@ -2438,7 +2444,7 @@ ver `docs/VERIFICACAO.md`).
 - **Registro de consentimento fora do caminho da resposta**: a gravação no D1 roda em `ctx.waitUntil`, então o visitante recebe o link mesmo se o insert falhar. A falha **não** é silenciosa: entra no `/api/healthz` (`noteDegraded`) e dispara o e-mail de alerta (`sendErrorAlert`). Sem o binding `CONSENT_DB`, o aceite continua barrando o acesso normalmente, porém sem registro — e o autoteste do healthz acusa.
 - **Código por e-mail tem teto diário (40) e depende do Resend**: é o último recurso do gate, e a franquia de e-mail é a mesma da remoção e do suporte. Esgotado o teto, a modal manda para o WhatsApp até a virada UTC. Endereços descartáveis (temp-mail) **não** são barrados — só apelidos `+etiqueta`; o limite por endereço e o teto do dia contêm o abuso.
 - **Rate limit é por IP, e um evento inteiro pode ser um IP só** (o Wi-Fi do local): os baldes do gate foram dimensionados para ~750 pessoas de uma vez (ver "Rate limiting"); um público bem maior num único NAT pode esbarrar na rajada — aí a página espera segundos e tenta sozinha. Calibrar com dados reais: #230.
-- **Formulários exigem JavaScript + Turnstile; o portão do Drive não**: ad-blockers que barram o script do Turnstile (ou JS desativado) impedem o envio dos formulários de remoção/suporte — o site **detecta e avisa** e oferece WhatsApp/e-mail como alternativa. O portão do Drive tem o caminho noscript (grava a concessão com `turnstile_ok = 0` e alerta varredura — ver `SECURITY.md`); em álbum de família ou privado, esse caminho pede o nome e abre no máximo 3 álbuns restritos distintos por IP em 24 h (#146).
+- **Formulários exigem JavaScript + Turnstile; o portão do Drive não**: ad-blockers que barram o script do Turnstile (ou JS desativado) impedem o envio dos formulários de remoção/suporte — o site **detecta e avisa** e oferece WhatsApp/e-mail como alternativa. O portão do Drive tem o caminho noscript (grava a concessão com `turnstile_ok = 0` e alerta varredura — ver `SECURITY.md`); em álbum de família ou privado, esse caminho pede o nome e abre no máximo 3 álbuns restritos distintos por IP em 24 h (#146). No "Pedir remoção" da galeria, se o desafio carrega mas dá erro, a tela mostra o e-mail e um "Tentar de novo".
 
 ---
 
