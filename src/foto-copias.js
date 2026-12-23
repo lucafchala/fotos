@@ -17,7 +17,7 @@ import { signingSecret } from './respostas.js';
  * fora por um instante), e é o que limpa as cópias de fotos ocultadas antes
  * da v3.8.8, quando nada as apagava. A foto oculta já não sai pelo site (a
  * rota confere a lista a cada pedido); isto é para a cópia não ficar guardada.
- * Custa uma listagem por foto oculta e, quase sempre, nenhuma exclusão.
+ * Custa três listagens e uma exclusão por foto oculta.
  * @param {Env} env
  * @returns {Promise<number>} quantos objetos foram apagados
  */
@@ -27,8 +27,7 @@ export async function faxinaDasOcultasNoR2(env) {
   const ocultas = new Set();
   for (const e of await getEvents(env)) for (const id of normalizaOcultas(e.fotosOcultas)) ocultas.add(id);
   if (!ocultas.size) return 0;
-  // `apagaCopiasDaFoto` conta também a chave do original, exista ou não: o
-  // que interessa aqui é só se sobrou miniatura (o que a rota servia).
+  // O número conta também a chave do original, exista ou não.
   return apagaCopiasDaFoto(env, ocultas);
 }
 
@@ -87,8 +86,8 @@ export async function assinaturasDasCapas(env, eventos) {
 /**
  * As cópias no R2 das fotos que ACABARAM de ser ocultadas (as que estão em
  * `depois` e não estavam em `antes`): miniaturas e original. Um lugar só para
- * os quatro caminhos que escondem foto (o olho do visualizador, o desfecho de
- * um pedido de remoção, a moderação do indexador e o formulário do painel).
+ * os três caminhos que escondem foto (o olho do visualizador, o desfecho de
+ * um pedido de remoção e o formulário do painel).
  * Nunca lança: a foto já saiu do site (a rota confere `fotosOcultas` a cada
  * pedido); o que falhou aqui fica no /api/healthz.
  * @param {Env} env

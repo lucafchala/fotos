@@ -24,7 +24,7 @@ import { apagaCopiasDasOcultadas } from './foto-copias.js';
 import { marcaIndiceParaApagar, cancelaApagarIndice, apagaIndiceDoAlbum } from './saidas.js';
 import { apagaInscricoes } from './aviso.js';
 import { credAws } from './rosto.js';
-import { apagaSnapshotsDoProjeto } from './snapshot.js';
+import { apagaSnapshotsDoProjeto, acertaPastasDoProjeto, lerSnapshot } from './snapshot.js';
 import { apagaApagadasDoProjeto } from './sumiram.js';
 import { apagaAcessoDoProjeto } from './acesso.js';
 
@@ -451,8 +451,30 @@ export async function handleUpdateEvent(request, env, path) {
   await saveEvents(env, events);
   // Foto ocultada pelo formulário do painel: as cópias dela saem do R2.
   await apagaCopiasDasOcultadas(env, existing.fotosOcultas, updated.fotosOcultas);
+  await acertaAsPastas(env, existing, updated);
   await acertaOFimDoIndice(env, existing, updated);
   return jsonOk(semHashes(updated));
+}
+
+/**
+ * Pasta do projeto trocada, ou galeria por capítulos ligada ou desligada: as
+ * listas guardadas do arranjo anterior deixam de valer em /f/.
+ * @param {Env} env
+ * @param {Record<string, any>} antes
+ * @param {Record<string, any>} depois
+ */
+async function acertaAsPastas(env, antes, depois) {
+  const raiz = pastaDoDrive(String(depois.driveUrl || ''));
+  if (!raiz) return;
+  const trocou = (pastaDoDrive(String(antes.driveUrl || '')) || {}).id !== raiz.id;
+  if (!trocou && !antes.galeriaCapitulos === !depois.galeriaCapitulos) return;
+  let vivas = [raiz.id];
+  if (depois.galeriaCapitulos) {
+    vivas = [`c:${raiz.id}`];
+    const foto = await lerSnapshot(env, vivas[0], 'v1');
+    try { if (foto) vivas.push(...JSON.parse(foto.dados).caps.map((/** @type {any} */ c) => c.id)); } catch (e) { console.error('galeria: foto dos capítulos ilegível', e); }
+  }
+  await acertaPastasDoProjeto(env, String(antes.slug || ''), vivas, { enfileira: trocou });
 }
 
 /**

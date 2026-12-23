@@ -137,8 +137,8 @@ export function normalizaCapasEventos(v) {
 
 /**
  * Oculta (ou mostra de novo) UMA foto da galeria de um projeto — o caminho
- * de um pedido de remoção (LGPD) ou de uma foto que não devia estar lá. Só o
- * dono. A foto continua no Drive: ocultar tira da galeria e do download do
+ * de um pedido de remoção (LGPD) ou de uma foto que não devia estar lá. O dono
+ * e a editora. A foto continua no Drive: ocultar tira da galeria e do download do
  * site; para tirar de vez, apaga-se no Drive. Uma escrita de KV por clique.
  * @param {Request} request
  * @param {Env} env

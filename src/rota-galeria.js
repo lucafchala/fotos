@@ -539,8 +539,10 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   if (!achado) return notFound();
   const foto = achado.foto;
   // Foto oculta é, para o público, foto que não existe (e o vídeo do Live
-  // Photo some junto com a foto). O dono ainda baixa.
-  if (!dono && normalizaOcultas(event.fotosOcultas).includes(foto[0])) return notFound();
+  // Photo some junto com a foto). O dono e a editora, que a veem na página,
+  // ainda baixam.
+  const oculta = normalizaOcultas(event.fotosOcultas).includes(foto[0]);
+  if (oculta && !dono && !await temEditora(request, env, event)) return notFound();
   // O Live Photo e o vídeo não têm versão "para redes".
   if (pastaIg && (achado.live || ehVideo(foto))) return notFound();
 
@@ -654,7 +656,8 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   // por foto, não uma por visita, e nenhuma subrequisição a mais.
   if (!dono && url.searchParams.get('c') !== '0') bumpCounter(env, ctx || null, `${variante === 'max' ? 'baixar_max' : 'baixar_redes'}:${slug}`, 1, { slug, id: foto[0] });
   // Primeiro download deste arquivo com o R2 ligado: a cópia vai para lá.
-  if (!doR2 && env.FOTOS_R2 && ctx) ctx.waitUntil(copiaOriginalParaR2(env, alvoFoto[0], alvo, headers, Number(tamanho) || 0, tipo));
+  // Oculta não ganha cópia: ocultar apagou a de lá.
+  if (!doR2 && !oculta && env.FOTOS_R2 && ctx) ctx.waitUntil(copiaOriginalParaR2(env, alvoFoto[0], alvo, headers, Number(tamanho) || 0, tipo, fetch, foto[0]));
   // A foto entra no rolo do celular no dia do download (as datas mudam; a
   // original vai num comentário do JPEG, e o tamanho acompanha).
   if (up.body && !achado.live && !ehVideo(foto) && ehJpeg(tipo, alvoFoto[3])) {
@@ -760,7 +763,8 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
     rk = (listagem.rk && listagem.rk[video[0]]) || '';
     guardaAchado(slug, capSlug, fileId, video, rk);
   }
-  if (!dono && normalizaOcultas(event.fotosOcultas).includes(video[0])) return notFound();
+  const oculto = normalizaOcultas(event.fotosOcultas).includes(video[0]);
+  if (oculto && !dono && !await temEditora(request, env, event)) return notFound();
 
   const tChecagem = Date.now();
   const q = qualidadeLeve(new URL(request.url).searchParams.get('q'));
@@ -826,7 +830,7 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
   const total = totalDoArquivo(up) || Number(video[4]) || 0;
   // O workflow das versões leves (src/video-leve.js) baixa o vídeo inteiro
   // para converter: isso não é um play, e não pode encher o R2 de originais.
-  if (doComeco && env.FOTOS_R2 && ctx && !indexadorAutorizado(request, env)) ctx.waitUntil(copiaOriginalParaR2(env, video[0], alvo, headers, total, tipo));
+  if (doComeco && !oculto && env.FOTOS_R2 && ctx && !indexadorAutorizado(request, env)) ctx.waitUntil(copiaOriginalParaR2(env, video[0], alvo, headers, total, tipo));
   return marca(new Response(up.body, { status: up.status === 206 ? 206 : 200, headers: h }), 'drive', tChecagem);
 }
 

@@ -433,7 +433,15 @@ async function varrePrefixo(env, prefixo, chaveCursor, vencido) {
   let truncada;
   do {
     /** @type {any} */
-    const pagina = await env.FOTOS_R2.list({ prefix: prefixo, limit: 1000, ...(cursor ? { cursor } : {}) });
+    let pagina;
+    try {
+      pagina = await env.FOTOS_R2.list({ prefix: prefixo, limit: 1000, ...(cursor ? { cursor } : {}) });
+    } catch (e) {
+      // Cursor guardado que o R2 recusa travaria a varredura todo dia: recomeça.
+      if (!cursor || paginas) throw e;
+      console.error('r2: cursor recusado, recomeçando a varredura', e);
+      pagina = await env.FOTOS_R2.list({ prefix: prefixo, limit: 1000 });
+    }
     const velhas = [];
     for (const o of pagina.objects || []) {
       vistas++;
@@ -468,7 +476,7 @@ export async function varreR2(env, agora = Date.now()) {
   return { apagadas: w.apagadas + o.apagadas, vistas: w.vistas + o.vistas, originais: o.apagadas };
 }
 
-/** O nome antigo (só miniaturas), mantido para quem já chamava. */
+/** O nome antigo (só miniaturas); hoje só os testes chamam. */
 export async function varrePreviasVelhas(/** @type {any} */ env, agora = Date.now()) {
   if (!env || !env.FOTOS_R2) return { apagadas: 0, vistas: 0 };
   const w = await varrePrefixo(env, 'w/', 'r2:varredura', t => agora - t > R2_PREVIA_VALIDADE_MS);
@@ -545,16 +553,18 @@ export function fatiaDoTotal(intervalo, total) {
  */
 export async function videoDoR2(env, id, intervalo, chave = `o/${id}`) {
   if (!env.FOTOS_R2) return null;
+  // A validade é a do original (`o/`); a versão leve não vence (video-leve.js).
+  const vencida = (/** @type {Date | number | undefined} */ em) => chave.startsWith('o/') && originalVencido(em);
   try {
     // Sem intervalo, um get comum. Com intervalo, o head diz o tamanho antes:
     // pedir ao R2 um trecho que não existe é erro, e aqui vira 416.
     if (!intervalo) {
       const o = await env.FOTOS_R2.get(chave);
-      if (!o || !o.body || originalVencido(o.uploaded)) return null;
+      if (!o || !o.body || vencida(o.uploaded)) return null;
       return { body: o.body, total: Number(o.size) || 0, tipo: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream', fatia: null, uploaded: o.uploaded };
     }
     const h = await env.FOTOS_R2.head(chave);
-    if (!h || originalVencido(h.uploaded)) return null;
+    if (!h || vencida(h.uploaded)) return null;
     const total = Number(h.size) || 0;
     const fatia = fatiaDoTotal(intervalo, total);
     if (!fatia) return 'fora';
@@ -599,8 +609,9 @@ export async function originalNoR2(env, id) {
  * @param {number} tamanho Content-Length do Drive
  * @param {string} tipo
  * @param {typeof fetch} [f]
+ * @param {string} [origem] a foto de que este arquivo é uma variante
  */
-export async function copiaOriginalParaR2(env, id, url, headers, tamanho, tipo, f = fetch) {
+export async function copiaOriginalParaR2(env, id, url, headers, tamanho, tipo, f = fetch, origem = id) {
   if (!env.FOTOS_R2 || !(tamanho > 0) || tamanho > R2_ORIGINAL_MAX) return false;
   // O teto do bucket (src/r2-limite.js): cheio, o original segue no Google.
   if (!(await r2TemEspaco(env, tamanho))) return false;
@@ -608,6 +619,9 @@ export async function copiaOriginalParaR2(env, id, url, headers, tamanho, tipo, 
     const r = await f(url, { headers, signal: AbortSignal.timeout(PRAZO_COPIA_ORIGINAL_MS) });
     if (!r.ok || !r.body) return false;
     await env.FOTOS_R2.put(`o/${id}`, r.body, { httpMetadata: { contentType: tipo } });
+    // Versão "para redes" ou vídeo do Live Photo: a marca diz de que foto é,
+    // para sair junto com ela (apagaCopiasDaFoto).
+    if (origem !== id) await env.FOTOS_R2.put(`l/${origem}/${id}`, '');
     return true;
   } catch (e) {
     console.error('baixar: cópia do original no R2 falhou', e);
@@ -618,7 +632,8 @@ export async function copiaOriginalParaR2(env, id, url, headers, tamanho, tipo, 
 /**
  * Apaga do R2 as cópias de fotos que saíram do site (v3.8.8): as miniaturas
  * (`w/<id>/…`, todas as larguras e os dois formatos — listadas pelo prefixo,
- * para não depender da lista de larguras de hoje) e o original (`o/<id>`).
+ * para não depender da lista de larguras de hoje), o original (`o/<id>`) e as
+ * variantes ligadas a ele (`l/<id>/…` diz quais).
  * Chamado quando a foto é ocultada, removida por um pedido ou some do Drive.
  * Sem isso a cópia ficava para sempre, mesmo com o arquivo apagado no Google.
  * LANÇA se o R2 recusar: quem chama registra (uma remoção que não apagou a
@@ -637,12 +652,15 @@ export async function apagaCopiasDaFoto(env, ids, { originais = true } = {}) {
     const chaves = originais ? [`o/${id}`] : [];
     // As versões leves de um vídeo (`v/<id>/…`, src/video-leve.js) saem junto
     // com o original.
-    for (const prefixo of originais ? [`w/${id}/`, `v/${id}/`] : [`w/${id}/`]) {
+    for (const prefixo of originais ? [`w/${id}/`, `v/${id}/`, `l/${id}/`] : [`w/${id}/`]) {
       /** @type {string | undefined} */
       let cursor;
       do {
         const pagina = await env.FOTOS_R2.list({ prefix: prefixo, ...(cursor ? { cursor } : {}) });
-        for (const o of pagina.objects || []) chaves.push(o.key);
+        for (const o of pagina.objects || []) {
+          chaves.push(o.key);
+          if (o.key.startsWith('l/')) chaves.push(`o/${o.key.slice(prefixo.length)}`);
+        }
         cursor = pagina.truncated ? pagina.cursor : undefined;
       } while (cursor);
     }

@@ -108,7 +108,7 @@ export const DRIVE_CLICK_BUCKET = { capacity: 1000, perHour: 200 };
 // rajada: quando o link sai no grupo, metade do público baixa nos primeiros
 // 10 minutos (7,5 mil downloads) — 6 mil de balde + as ~3,3 mil que voltam
 // nesses 10 min cobrem — e cabem vários "baixar tudo" ao mesmo tempo (uma
-// pessoa baixando um álbum de 244 fotos usa 244). Esvaziou, a espera é de
+// pessoa baixando um álbum de 244 fotos usa até 488: a sonda também gasta). Esvaziou, a espera é de
 // segundos (o 429 diz quantos). O dono, logado, não passa por aqui.
 //
 // É a SEGUNDA camada, como no portão: o que segura o abuso de verdade é a cota
@@ -133,8 +133,8 @@ export const GALERIA_BAIXAR_BUCKET = { capacity: 6000, perHour: 20000 };
 // AUDITORIA DOS LIMITES POR IP (item 1g). Regra: ver a página, ver um capítulo,
 // abrir uma foto e baixar NÃO podem barrar 300 pessoas atrás de um IP (NAT de
 // Wi-Fi de evento) em uma hora de pico. Limite por IP só onde há abuso:
-//  - ver a galeria / o capítulo / o índice / abrir foto (thumbnails vão direto
-//    ao lh3.googleusercontent.com, nem passam pelo Worker): NENHUM limite por
+//  - ver a galeria / o capítulo / o índice / abrir foto (as miniaturas passam
+//    pela rota /f/): NENHUM limite por
 //    IP. A contagem de abertura é por navegador (cookie gv_*), 1x/hora.
 //  - baixar (galeria-baixar): balde 6000 + 20000/h, abaixo; o portão do Drive
 //    (drive-gate 1500+1500/h, noscript 300+300/h) e o clique (drive-click
@@ -340,9 +340,9 @@ export const GALERIA_SNAPSHOT_CONFERE_S = 1800;
 //    re-pergunta só a cada GALERIA_REVERIFICA_S por isolate.
 //  - GALERIA_REVERIFICA_S: o isolate que serviu lista vencida só pergunta de
 //    novo (cache/lease) depois deste intervalo — não a cada visita.
-//  - GALERIA_VELHO_MAX_S: a lista vencida só é servida até aqui (6 h); mais
-//    velha que isso conta como "sem lista" (um colo quase parado não mostra
-//    foto apagada de ontem).
+//  - GALERIA_VELHO_MAX_S: a lista vencida só é servida até aqui (6 h, ou dois
+//    períodos de releitura, o que for maior); mais velha que isso conta como
+//    "sem lista" (um colo quase parado não mostra foto apagada de ontem).
 //  - GALERIA_ESPERA_MS x GALERIA_ESPERAS: quanto quem perdeu o lease sem
 //    lista nenhuma espera (3 x 1,5 s) antes de mostrar "Carregando…". Espera
 //    não gasta CPU, só relógio.
@@ -393,13 +393,13 @@ export const GALERIA_MAX_CHAMADAS_IG = 6;
 // projeto é uma página. O ÍNDICE custa uma página da API (só as subpastas) e
 // um match do cache; o capítulo é lido como se fosse a raiz, com teto menor
 // para a conta fechar: no pior caso (download "para redes", tudo frio) são
-// 18 (capítulo) + 6 (Instagram) + 3 (índice: API, match e put) + 2 (D1 da
+// 17 (capítulo) + 1 (D1 do acerto das pastas do projeto) + 6 (Instagram) + 3 (índice: API, match e put) + 2 (D1 da
 // lista de capítulos) + 6 (cache das listas e do casamento) + 2 (D1 da lista do
 // capítulo) + 5 (KV, ficha do IP, contador, arquivo) = 42, mais os leases (item
 // 1g: tomar e soltar, da lista de capítulos e da do capítulo) e o do Instagram.
 // Medido em tests/galeria-capitulos.test.js ("orçamento"): 49 no download "para
 // redes" e 48 na página do capítulo, com teto asserido de 49 (< 50).
-export const GALERIA_MAX_CHAMADAS_CAP = 18;
+export const GALERIA_MAX_CHAMADAS_CAP = 17;
 // Workers Paid (v3.6): com `WORKERS_PLANO = "pago"` no wrangler.toml, o teto
 // de subrequisições sobe de 50 para 10.000 por invocação, e as listas param de
 // ser cortadas em pasta grande (Festa Junina: 5 anos × 5 fotógrafos = 31

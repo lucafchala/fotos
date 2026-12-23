@@ -188,7 +188,7 @@ Tabelas `galeria_snapshot`, `galeria_apagadas` e `galeria_sumidas_pendentes` (D1
 | **Titulares** | Pessoas retratadas e autores das fotos, indiretamente (nome do arquivo e do autor; a imagem em si não é copiada). |
 | **Finalidade** | (a) manter a galeria de pé e permitir congelar a lista (moderação da pasta colaborativa); (b) perceber fotos que sumiram da pasta e avisar o controlador (e o autor, se tem e-mail nos créditos) e listar "Fotos apagadas recentemente" no painel. |
 | **Base legal** | **Art. 7º, IX** (legítimo interesse — operar e proteger o serviço e o trabalho do controlador), com o dado mínimo que a galeria já exibe. |
-| **Retenção** | `galeria_snapshot`: uma linha por pasta, **substituída** a cada mudança e apagada junto com o projeto. `galeria_apagadas`: **30 dias** (`SUMIRAM_RETENCAO_DIAS` em `src/config.js`), podada a cada gravação e a cada consulta do painel, e apagada junto com o projeto. |
+| **Retenção** | `galeria_snapshot`: uma linha por pasta, **substituída** a cada mudança e apagada junto com o projeto (a de pasta que saiu do álbum fica guardada, sem valer, até lá). `galeria_apagadas`: **30 dias** (`SUMIRAM_RETENCAO_DIAS` em `src/config.js`), podada a cada gravação e a cada consulta do painel, e apagada junto com o projeto. |
 | **Compartilhamento** | Cloudflare (D1). O aviso de fotos apagadas sai por Resend, com os nomes dos arquivos, para o controlador e para o autor com e-mail nos créditos. |
 | **Armazenamento local no aparelho** | A galeria guarda no `localStorage` do visitante o instante da última visita a cada projeto/capítulo (`gal-visita:<projeto>:<capítulo>`), para destacar "fotos novas". Fica **só no aparelho**: não é cookie, não vai ao servidor. |
 

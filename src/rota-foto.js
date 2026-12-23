@@ -50,8 +50,8 @@ export async function handleFoto(request, env, ctx, url, path) {
     if (!evento) return fotoNaoEncontrada();
     // 2b. A foto ainda está na listagem do álbum? (v5.2.6) A conferência é
     // contra a foto durável do D1 (snapshot.js), nunca contra o Drive: foto
-    // apagada ou movida no Drive sai da lista na releitura seguinte e daqui
-    // deixa de sair, mesmo com o endereço já compartilhado e a cópia no R2.
+    // apagada ou movida no Drive (ou de pasta que saiu do álbum) sai da lista
+    // na releitura seguinte e daqui deixa de sair, mesmo com o endereço já compartilhado e a cópia no R2.
     // Sem foto durável do projeto (ainda não lida, sem D1, D1 fora) NÃO bloqueia
     // (`null`). Ficam de fora as fotos de capa que o dono escolheu (podem ser de
     // qualquer lugar) e o indexador (aquece o R2 com o token dele).

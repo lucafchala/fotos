@@ -108,7 +108,7 @@ export async function handleVideoLeve(request, env, url, r) {
     const t = Number(url.searchParams.get('t'));
     if (!(t > 0) || t > VIDEO_LEVE_MAX) return r.erro('Tamanho inválido.', 400);
     // O teto do bucket (src/r2-limite.js): cheio, o vídeo segue saindo do Drive.
-    if (!(await r2TemEspaco(env, t + R2_FOLGA_LEVE))) return r.erro('R2 cheio.', 507);
+    if (!(await r2TemEspaco(env, t, R2_FOLGA_LEVE))) return r.erro('R2 cheio.', 507);
     const mpu = await env.FOTOS_R2.createMultipartUpload(chave, { httpMetadata: { contentType: 'video/mp4' } });
     return r.ok({ u: mpu.uploadId });
   }

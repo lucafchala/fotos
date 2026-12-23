@@ -206,7 +206,7 @@ async function capitulosOuNulo(env, e) {
   const pasta = pastaDoDrive(e.driveUrl);
   if (!pasta) return null;
   try {
-    return comOrdemDoDono(await listaCapitulos(env, pasta, { slug: String(e.slug || ''), ...politicaDaGaleria(e) }), e.galeriaOrdem);
+    return comOrdemDoDono(await listaCapitulos(env, pasta, { slug: String(e.slug || ''), acerta: e.galeriaCapitulos === true, ...politicaDaGaleria(e) }), e.galeriaOrdem);
   } catch (err) {
     if (!(err instanceof DriveError)) throw err;
     return null;

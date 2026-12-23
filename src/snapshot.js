@@ -9,8 +9,8 @@
 // Custo de subrequisição (conta do plano gratuito, src/config.js): cada
 // operação no D1 conta como uma. Ler = 1; gravar = 1; marcar como conferida = 1.
 
-import { FOTO_ALBUM_MEM_S, GALERIA_SNAPSHOT_CONFERE_S } from './config.js';
-import { ehPromessaDeOutroPedido } from './utils.js';
+import { AUTOR_PADRAO, FOTO_ALBUM_MEM_S, GALERIA_SNAPSHOT_CONFERE_S, SUMIRAM_FILA_MAX } from './config.js';
+import { ehPromessaDeOutroPedido, noteDegraded } from './utils.js';
 
 /** @typedef {{ CONSENT_DB?: D1Database }} EnvSnapshot */
 
@@ -117,13 +117,20 @@ export async function gravaSnapshot(env, chave, ctx, dados, { forcar = false, sl
         .bind(dados.em, slug, chave, ctx).run();
       return true;
     }
-    if (aoMudar && antes !== null && antes !== hash) {
+    /** @type {any} */
+    let gravar = dados;
+    const cortada = /** @type {any} */ (dados).truncada === true && Array.isArray(/** @type {any} */ (dados).secoes);
+    if ((aoMudar || cortada) && antes !== null) {
       const foto = await lerSnapshot(env, chave, ctx);
       if (foto) {
-        try { await aoMudar(JSON.parse(foto.dados)); } catch (e) { console.error('galeria: comparação com a foto anterior falhou', e); }
+        try {
+          const anterior = JSON.parse(foto.dados);
+          if (cortada) gravar = comAsCortadas(gravar, anterior);
+          if (aoMudar) await aoMudar(anterior);
+        } catch (e) { console.error('galeria: comparação com a foto anterior falhou', e); }
       }
     }
-    const json = JSON.stringify(dados);
+    const json = JSON.stringify(gravar);
     if (json.length > TETO_BYTES) {
       console.error('galeria: lista grande demais para a foto durável', chave, json.length);
       return false;
@@ -139,11 +146,110 @@ export async function gravaSnapshot(env, chave, ctx, dados, { forcar = false, sl
   }
 }
 
+// Pasta que saiu do álbum: a linha não é apagada, só deixa de ser do projeto
+// (`~slug`; slug de projeto nunca tem "~"). Se a pasta volta, volta junto, sem
+// reler o Drive.
+const FORA = '~';
+
+/** AAAAMMDDHHMMSS → "AAAA-MM-DD HH:MM:SS" ('' sem data). @param {number | undefined} n */
+function capturaLegivel(n) {
+  const t = String(n || '');
+  return /^\d{14}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)} ${t.slice(8, 10)}:${t.slice(10, 12)}:${t.slice(12, 14)}` : '';
+}
+
+/**
+ * Lista cortada por cima de uma completa: o que ficou de fora segue guardado em
+ * `faltam` (a página não mostra). Assim não dá 404 em /f/ e, quando a lista
+ * completa voltar, o que foi apagado nesse meio ainda entra na fila de sumidas.
+ * @param {any} nova
+ * @param {any} anterior
+ */
+function comAsCortadas(nova, anterior) {
+  const base = anterior.truncada ? anterior.faltam || []
+    : (anterior.secoes || []).map((/** @type {any} */ s) => ({ ...s, aut: anterior.aut }));
+  const presentes = new Set(fotosDaListagem(nova).map(x => x.f[0]));
+  const faltam = base.map((/** @type {any} */ s) => ({ ...s, fotos: s.fotos.filter((/** @type {any} */ f) => !presentes.has(f[0])) }))
+    .filter((/** @type {any} */ s) => s.fotos.length);
+  return faltam.length ? { ...nova, faltam, rk: { ...anterior.rk, ...nova.rk } } : nova;
+}
+
+/**
+ * Os arquivos de uma listagem guardada, com a seção e o autor de cada um.
+ * @param {any} d
+ * @returns {{ f: any, secao: string, autor: string }[]}
+ */
+export function fotosDaListagem(d) {
+  const out = [];
+  for (const s of (d && Array.isArray(d.secoes) ? [...d.secoes, ...(d.faltam || [])] : [])) {
+    for (const f of s.fotos) out.push({ f, secao: String(s.nome || ''), autor: (s.aut || d.aut || [])[f[5] || 0] || AUTOR_PADRAO });
+  }
+  return out;
+}
+
+/**
+ * A entrada de uma foto na fila de sumidas (sumiram.js confere no Drive).
+ * @param {D1Database} db
+ * @param {{ slug: string, capitulo: string, de: string, ate: string, rk?: Record<string, string> }} q
+ * @param {{ f: any, secao: string, autor: string }} x
+ */
+export function insereSumida(db, q, x) {
+  return db.prepare(
+    'INSERT OR IGNORE INTO galeria_sumidas_pendentes (slug, foto_id, nome, autor, capitulo, secao, captura, rk, de, ate, desde) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  ).bind(q.slug, x.f[0], x.f[3], x.autor, q.capitulo, x.secao, capturaLegivel(x.f[6]),
+    (q.rk && q.rk[x.f[0]]) || '', q.de, q.ate, new Date().toISOString());
+}
+
+/**
+ * Acerta quais linhas guardadas valem para o projeto: as de `vivas` (ids de
+ * pasta) ficam, as outras saem, e as fotos delas entram antes na fila de
+ * sumidas (no mesmo lote: ou as duas coisas, ou nenhuma). Só chamar com uma
+ * lista de pastas em que se possa confiar — nunca vazia nem truncada.
+ * @param {EnvSnapshot} env
+ * @param {string} slug
+ * @param {string[]} vivas
+ * @param {{ enfileira?: boolean }} [o] `enfileira: false`: nenhum arquivo saiu do lugar
+ */
+export async function acertaPastasDoProjeto(env, slug, vivas, { enfileira = true } = {}) {
+  const db = env.CONSENT_DB;
+  if (!db || !slug || !vivas.length) return;
+  try {
+    const fora = FORA + slug;
+    const viva = new Set(vivas);
+    const r = await db.prepare('SELECT chave, slug FROM galeria_snapshot WHERE slug IN (?, ?)').bind(slug, fora).all();
+    const linhas = /** @type {{ chave: string, slug: string }[]} */ (r.results || []);
+    const sair = linhas.filter(l => l.slug === slug && !viva.has(l.chave));
+    const voltar = linhas.filter(l => l.slug === fora && viva.has(l.chave));
+    if (!sair.length && !voltar.length) return;
+    const muda = (/** @type {string} */ chave, /** @type {string} */ de, /** @type {string} */ para) =>
+      db.prepare('UPDATE galeria_snapshot SET slug = ? WHERE chave = ? AND slug = ?').bind(para, chave, de);
+    const lote = [...sair.map(l => muda(l.chave, slug, fora)), ...voltar.map(l => muda(l.chave, fora, slug))];
+    if (enfileira && sair.length) {
+      const d = await db.prepare("SELECT chave, em, dados FROM galeria_snapshot WHERE slug IN (?, ?) AND chave NOT LIKE 'c:%'").bind(slug, fora).all();
+      const todas = /** @type {{ chave: string, em: string, dados: string }[]} */ (d.results || []).map(l => ({ ...l, d: JSON.parse(l.dados) }));
+      // Foto que continua em outra pasta do álbum não sumiu.
+      const presentes = new Set(todas.filter(l => viva.has(l.chave)).flatMap(l => fotosDaListagem(l.d).map(x => x.f[0])));
+      const saindo = new Set(sair.map(l => l.chave));
+      const ate = new Date().toISOString();
+      const sumidas = todas.filter(l => saindo.has(l.chave)).flatMap(l => fotosDaListagem(l.d)
+        .filter(x => !presentes.has(x.f[0]))
+        .map(x => insereSumida(db, { slug, capitulo: '', de: l.em, ate, rk: l.d.rk }, x)));
+      if (sumidas.length > SUMIRAM_FILA_MAX) {
+        noteDegraded('fotos sumidas: fila cheia', `${slug} — ${sumidas.length} saíram de uma vez; só as primeiras ${SUMIRAM_FILA_MAX} entraram na fila de conferência`);
+      }
+      lote.unshift(...sumidas.slice(0, SUMIRAM_FILA_MAX));
+    }
+    await db.batch(lote);
+    idsDoAlbumMem.delete(slug);
+  } catch (e) {
+    console.error('galeria: acerto das pastas do projeto falhou', e);
+  }
+}
+
 /** Apaga as fotos de todas as pastas de um projeto (projeto apagado). @param {EnvSnapshot} env @param {string} slug */
 export async function apagaSnapshotsDoProjeto(env, slug) {
   if (!env.CONSENT_DB || !slug) return;
   try {
-    await env.CONSENT_DB.prepare('DELETE FROM galeria_snapshot WHERE slug = ?').bind(slug).run();
+    await env.CONSENT_DB.prepare('DELETE FROM galeria_snapshot WHERE slug IN (?, ?)').bind(slug, FORA + slug).run();
   } catch (e) {
     console.error('galeria: apagar a foto da lista falhou', e);
   }
@@ -298,7 +404,13 @@ export async function fotoNoSnapshot(env, slug, id) {
     const r = await env.CONSENT_DB.prepare("SELECT instr(dados, ?) > 0 AS tem FROM galeria_snapshot WHERE slug = ? AND chave NOT LIKE 'c:%'")
       .bind(`"${id}"`, slug).all();
     const linhas = r && Array.isArray(r.results) ? r.results : [];
-    if (!linhas.length) return null;
+    if (!linhas.length) {
+      // Todas as pastas com lista saíram do álbum (pasta trocada): o que
+      // estava nelas não sai; o resto ainda não foi lido.
+      const saiu = await env.CONSENT_DB.prepare("SELECT 1 AS um FROM galeria_snapshot WHERE slug = ? AND chave NOT LIKE 'c:%' AND instr(dados, ?) > 0 LIMIT 1")
+        .bind(FORA + slug, `"${id}"`).first();
+      return saiu ? false : null;
+    }
     if (!linhas.some(l => Number(l.tem) === 1)) return false;
     if (noAlbumMem.size >= NO_ALBUM_MEM_MAX) noAlbumMem.clear();
     noAlbumMem.set(k, Date.now() + FOTO_ALBUM_MEM_S * 1000);

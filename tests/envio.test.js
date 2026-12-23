@@ -362,13 +362,21 @@ describe('nome, tipo e primeiros bytes', () => {
     expect(familiaDosBytes(new Uint8Array(4))).toBe('');
   });
 
-  it('bytesConferem: a extensão e o conteúdo têm de ser da mesma família', () => {
+  it('bytesConferem: a extensão e o conteúdo têm de ser do mesmo grupo (foto ou vídeo)', () => {
     const heic = new TextEncoder().encode('\0\0\0\x18ftypheic\0\0\0\0');
     expect(bytesConferem('jpg', jpeg(20))).toBe(true);
     expect(bytesConferem('heic', heic)).toBe(true);
     expect(bytesConferem('mp4', heic)).toBe(true);
-    expect(bytesConferem('jpg', heic)).toBe(false);
-    expect(bytesConferem('png', jpeg(20))).toBe(false);
+    // Foto salva com a extensão de outro formato continua sendo foto.
+    const b = (/** @type {string} */ t) => new Uint8Array(Buffer.from(t, 'latin1'));
+    expect(bytesConferem('jpg', heic)).toBe(true);
+    expect(bytesConferem('png', jpeg(20))).toBe(true);
+    expect(bytesConferem('jpg', b('RIFF\x01\x02\x03\x04WEBPVP8 '))).toBe(true);
+    expect(bytesConferem('mov', b('\x1a\x45\xdf\xa3\0\0\0\0\0\0\0\0'))).toBe(true);
+    // Vídeo com nome de foto, foto com nome de vídeo e o que não é mídia: não.
+    expect(bytesConferem('jpg', b('\0\0\0\x18ftypisom\0\0\0\0'))).toBe(false);
+    expect(bytesConferem('mp4', jpeg(20))).toBe(false);
+    expect(bytesConferem('jpg', b('MZ\x90\0\x03\0\0\0\x04\0\0\0'))).toBe(false);
     expect(bytesConferem('exe', jpeg(20))).toBe(false);
   });
 
@@ -753,10 +761,13 @@ describe('POST /api/envio/inicia', () => {
     });
   });
 
-  it('assinatura com nome de crédito do álbum, ou inválida: vai sem crédito (não recusa a foto)', async () => {
-    await inicia({ assinatura: 'mag' });
-    await inicia({ assinatura: 'x@y', fp: FP2 });
-    expect(G.aberturas.map(a => a.meta.description)).toEqual(['Enviado pelo site do álbum.', 'Enviado pelo site do álbum.']);
+  it('assinatura com nome de crédito do álbum, ou inválida: 400 "nome" (antes ia sem crédito, calada)', async () => {
+    for (const assinatura of ['mag', 'x@y']) {
+      const r = await inicia({ assinatura });
+      expect(r.status).toBe(400);
+      expect((await r.json()).codigo).toBe('nome');
+    }
+    expect(G.aberturas).toHaveLength(0);
   });
 
   it('a pasta tem de estar na lista do SERVIDOR (o ID veio do navegador)', async () => {
@@ -876,7 +887,9 @@ describe('POST /api/envio/inicia', () => {
     expect(r.status).toBe(503);
     const j = await r.json();
     expect(j.codigo).toBe('credencial');
-    expect(j.error).toContain('pasta do álbum no Google Drive');
+    expect(j.error).toContain('fora do ar');
+    // O link da pasta certa quem mostra é a página (o servidor não promete um).
+    expect(j.error).not.toContain('Drive');
   });
 
   it('álbum fechado, família, sem capítulos ou sem pasta de envio: 404', async () => {

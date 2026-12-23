@@ -7,15 +7,16 @@
 // de consentimento, sem token de atualização para guardar, sem depender de a
 // conta ser Workspace ou pessoal (#124). A chave fica em
 // `GOOGLE_DRIVE_API_KEY` (wrangler secret) e nunca sai do Worker: as fotos
-// chegam ao navegador pelo lh3 (sem chave) e os arquivos baixados (o original e
+// chegam ao navegador pela rota /f/ (foto-rota.js) e os arquivos baixados (o original e
 // o da pasta do Instagram) passam pelo proxy de download, que confere se o
 // arquivo pertence à pasta do projeto.
 //
 // A lista é lida sob demanda e guardada por GALERIA_LISTA_TTL_S na memória do
 // isolate e na Cache API (grátis, sem cota de escrita — o mesmo padrão da cópia
-// da lista de eventos em utils.js). Nenhuma escrita de KV.
+// da lista de eventos em utils.js). A lista não gasta escrita de KV (o resumo
+// dos capítulos, mais abaixo, gasta poucas).
 
-import { lerSnapshot, gravaSnapshot, comEmConferido } from './snapshot.js';
+import { lerSnapshot, gravaSnapshot, comEmConferido, acertaPastasDoProjeto } from './snapshot.js';
 import { tomaLease, soltaLease, ehPromessaDeOutroPedido } from './utils.js';
 import { creditoDaDescricao } from './envio.js';
 import {
@@ -417,6 +418,11 @@ const decisoes = new Map();
 /** @param {number} ms */
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 
+// Com período longo a lista já vence velha: servir por até dois períodos, ou
+// a releitura em segundo plano nunca acontece e o visitante espera o Drive.
+/** @param {number} periodo segundos */
+const velhoMaxDe = periodo => Math.max(GALERIA_VELHO_MAX_S, 2 * periodo) * 1000;
+
 /**
  * @template {{ em: string }} T
  * @param {any} env
@@ -474,8 +480,9 @@ export async function leComRenovacao(env, ctx, { kMem, leaseChave, memo, ttlMs, 
         if (!await tomaLease(env, leaseChave, GALERIA_LEASE_S * 1000)) return;
         try {
           await voo(false);
-          await soltaLease(env, leaseChave, GALERIA_LEASE_POS_S * 1000);
         } catch (e) { console.error('galeria: releitura em segundo plano falhou', e); }
+        // Falhou ou não: segurar o lease só adiaria a próxima tentativa.
+        finally { await soltaLease(env, leaseChave, GALERIA_LEASE_POS_S * 1000); }
       })();
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(tarefa); else await tarefa;
       return velho;
@@ -709,7 +716,7 @@ async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxCh
     return dados;
   };
 
-  return leComRenovacao(env, ctx, { kMem, leaseChave: `l:${kMem}`, memo: memoria, ttlMs, atualizar, fonte, refaz });
+  return leComRenovacao(env, ctx, { kMem, leaseChave: `l:${kMem}`, memo: memoria, ttlMs, atualizar, fonte, refaz, velhoMaxMs: velhoMaxDe(periodo) });
 }
 
 /**
@@ -850,7 +857,9 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
   // nenhum. Nome igual ao de um crédito do álbum não vale (ninguém assina como
   // o fotógrafo oficial, e o aviso por e-mail ao autor vai pelo NOME), e há um
   // teto de nomes por lista.
-  const reservados = new Set([...creditos.values()].map(chavePasta));
+  // O autor padrão também: assina toda foto fora de pasta de autor, mesmo sem
+  // estar escrito no campo.
+  const reservados = new Set([...creditos.values(), AUTOR_PADRAO].map(chavePasta));
   let assinaturas = 0;
   /** @param {any} f @param {{ autor: number, envio?: boolean }} onde */
   const autorDoArquivo = (f, onde) => {
@@ -977,7 +986,8 @@ export async function percorre(chave, raiz, maxChamadas, creditos, maxPastas = G
               }
               continue;
             }
-            porNome.set(k, { secao, i: secao.fotos.length });
+            // Só lembra o que vai entrar: a posição precisa existir.
+            if (total < GALERIA_MAX_FOTOS) porNome.set(k, { secao, i: secao.fotos.length });
           }
           if (total >= GALERIA_MAX_FOTOS) { truncada = true; continue; }
           total++;
@@ -1357,7 +1367,7 @@ export function semOcultas(dados, ocultas) {
 
 /**
  * O ID do Drive de uma das "Fotos de capa" do projeto (link do lh3 ou do
- * Drive), ou ''. Outro endereço não entra: a página só carrega imagem do lh3.
+ * Drive), ou ''. Outro endereço não entra: é do ID do Drive que sai o /f/.
  * @param {unknown} url
  */
 export function idDaCapa(url) {
@@ -1878,10 +1888,11 @@ const chaveCaps = id => `https://fotos.invalid/__galeria/capitulos/${id}/v1`;
  * nível), guardada pelo mesmo prazo das listagens (memória + Cache API).
  * @param {{ GOOGLE_DRIVE_API_KEY?: string, CONSENT_DB?: D1Database }} env
  * @param {{ id: string, resourceKey: string }} pasta
- * @param {{ atualizar?: boolean, auto?: boolean, periodo?: number, slug?: string, ctx?: { waitUntil?: (p: Promise<any>) => void } }} [opts] política de renovação (ver listaPasta)
+ * @param {{ atualizar?: boolean, auto?: boolean, periodo?: number, slug?: string, ctx?: { waitUntil?: (p: Promise<any>) => void }, acerta?: boolean }} [opts] política de renovação (ver listaPasta);
+ *   `acerta`: a pasta é a raiz de um projeto POR CAPÍTULOS — o que não é capítulo dele deixa de valer
  * @returns {Promise<CapitulosDrive>}
  */
-export async function listaCapitulos(env, pasta, { atualizar = false, auto = true, periodo = GALERIA_LISTA_TTL_S, slug = '', ctx } = {}) {
+export async function listaCapitulos(env, pasta, { atualizar = false, auto = true, periodo = GALERIA_LISTA_TTL_S, slug = '', ctx, acerta = false } = {}) {
   const chave = (env.GOOGLE_DRIVE_API_KEY || '').trim();
   if (!chave) throw new DriveError('chave-ausente', 'Falta a chave da Drive API (GOOGLE_DRIVE_API_KEY).');
   if (!ID_RE.test(pasta.id)) throw new DriveError('pasta-inacessivel', 'O link do Drive deste projeto não aponta para uma pasta.');
@@ -1936,6 +1947,8 @@ export async function listaCapitulos(env, pasta, { atualizar = false, auto = tru
     const dados = { v: 1, pasta: pasta.id, em: new Date().toISOString(), truncada, caps: montaCapitulos(pastas.slice(0, GALERIA_MAX_CAPITULOS)) };
     memoriaCaps.set(pasta.id, { em: Date.now(), dados });
     await gravaSnapshot(env, chaveSnap, 'v1', dados, { forcar: forcar || congelada, slug, antes: hashLido });
+    // Lista vazia ou cortada não prova que pasta nenhuma saiu.
+    if (acerta && !truncada && dados.caps.length) await acertaPastasDoProjeto(env, slug, [chaveSnap, ...dados.caps.map(c => c.id)]);
     const store = congelada ? null : cacheStore();
     if (store) {
       try {
@@ -1949,7 +1962,7 @@ export async function listaCapitulos(env, pasta, { atualizar = false, auto = tru
     return dados;
   };
 
-  return leComRenovacao(env, ctx, { kMem: pasta.id, leaseChave: `c:${pasta.id}`, memo: memoriaCaps, ttlMs, atualizar, fonte, refaz });
+  return leComRenovacao(env, ctx, { kMem: pasta.id, leaseChave: `c:${pasta.id}`, memo: memoriaCaps, ttlMs, atualizar, fonte, refaz, velhoMaxMs: velhoMaxDe(periodo) });
 }
 
 /**
@@ -1965,7 +1978,8 @@ export function achaCapitulo(dados, slug) {
 
 // O resumo de cada capítulo (quantas fotos, quais as três primeiras) para os
 // cartões do índice, SEM ler as listas de todos os capítulos: um mapa pequeno,
-// um por projeto, na Cache API (nunca KV). Cada capítulo aberto atualiza o seu
+// um por projeto, na Cache API (no plano pago também no KV, juntado por um
+// Durable Object). Cada capítulo aberto atualiza o seu
 // pedaço quando mudou; capítulo nunca aberto fica sem resumo e o cartão mostra
 // um espaço reservado.
 /**
@@ -2150,7 +2164,10 @@ export async function registraResumo(raizId, capId, listagem, env = undefined) {
   if (Object.keys(porAutor).length) novo.a = porAutor;
   const atual = await lerResumo(raizId, env);
   const velho = atual[capId];
-  if (velho && JSON.stringify(velho) === JSON.stringify(novo)) return;
+  // O `z` muda a cada leitura: só o renova na metade do prazo, senão capítulo
+  // vazio gravava a cada abertura.
+  if (velho && JSON.stringify({ ...velho, z: undefined }) === JSON.stringify({ ...novo, z: undefined })
+    && (!novo.z || novo.z - (velho.z || 0) < RESUMO_VAZIO_MS / 2)) return;
   let mapa = { ...atual, [capId]: novo };
   // O objeto 'resumos' (01/12/2026) grava só este capítulo e devolve os dos
   // outros como estão lá: o que outro isolate gravou agora não se perde.
@@ -2245,7 +2262,7 @@ export async function alvoDaGaleria(env, event, capSlug = '', atualizar = false,
   }
   let caps;
   try {
-    caps = comOrdemDoDono(await listaCapitulos(env, raiz, { atualizar, ctx, slug: String(event.slug || ''), ...politicaDaGaleria(event) }), event.galeriaOrdem);
+    caps = comOrdemDoDono(await listaCapitulos(env, raiz, { atualizar, ctx, slug: String(event.slug || ''), acerta: true, ...politicaDaGaleria(event) }), event.galeriaOrdem);
   } catch (e) {
     if (!(e instanceof DriveError)) throw e;
     return { kind: 'erro', codigo: e.codigo, mensagem: e.message };

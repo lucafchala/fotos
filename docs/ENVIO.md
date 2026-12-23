@@ -34,7 +34,9 @@ celular --(partes, PUT /api/envio/parte)--> Worker --(envio retomável da Drive 
 3. **Partes** — `PUT /api/envio/parte?pos=<n>` (cabeçalho `X-Envio-Sessao`:
    o selo; corpo: os bytes). Toda parte, menos a última, em múltiplos de
    256 KiB; até 32 MiB por pedido. Os primeiros bytes da primeira parte têm de
-   ser do tipo que a extensão diz (senão 415 e a sessão é cancelada). O Google
+   ser do mesmo grupo da extensão: foto com extensão de foto, vídeo com
+   extensão de vídeo (um `.jpg` que é HEIC ou PNG passa; o que não é mídia, não
+   — senão 415 e a sessão é cancelada). O Google
    responde até onde recebeu (308 + `Range`) — **é essa posição que vale**.
    Se a página e o Google discordam, 409 com a posição do Google.
 4. **Estado** — `POST /api/envio/estado { sessao }`: onde o Google parou. É a
@@ -150,7 +152,7 @@ abrir o Drive quando os três segredos forem apagados
 
 Respostas de erro carregam um `codigo` estável (`passe`, `tipo`, `tamanho`,
 `teto`, `cheio`, `sessao`, `pos`, `ocupado`, `desligado`, `credencial`,
-`pasta`); o texto do Google nunca vai à página, só ao log (sem nome de arquivo
+`pasta`, `nome`); o texto do Google nunca vai à página, só ao log (sem nome de arquivo
 nem de pasta).
 
 ## O que a página faz (e o que não consegue)
@@ -162,6 +164,10 @@ nem de pasta).
   repetição tem teto; a fila acorda sozinha quando a rede ou a aba voltam.
 - Recusa do **passe** (página aberta tempo demais, verificação que não passou)
   para tudo e mostra a frase do servidor; "Tentar de novo" pede outro passe.
+- Quando o envio para de vez, a página oferece a **pasta de envio do evento
+  escolhido** no Drive (nunca a raiz do álbum); destino sem link, sem convite.
+- Nome do crédito recusado depois do passe: o `inicia` responde 400 `nome` e a
+  página volta à revisão para a pessoa trocar.
 - Tela acesa durante o envio (Wake Lock). **Enviar com a página fechada não
   existe na web do iPhone**; ao voltar, é só escolher as mesmas fotos de novo
   e cada uma segue de onde parou.

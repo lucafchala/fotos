@@ -564,7 +564,7 @@ const CONTROLE_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 export function nomeDeArquivo(nome) {
   if (typeof nome !== 'string') return '';
   let n = nome.normalize('NFC').replace(CONTROLE_RE, '').replace(/[\\/]/g, '_').replace(/\s+/g, ' ').trim();
-  // Só o último pedaço de um caminho, e nada de nome que comece com ponto.
+  // Barra vira "_" (acima: o caminho inteiro fica), e nada de nome que comece com ponto.
   n = n.replace(/^\.+/, '');
   const ext = extensaoDe(n);
   if (!ext || !Object.hasOwn(ENVIO_TIPOS, ext)) return '';
@@ -601,6 +601,8 @@ const FAMILIA_DA_EXT = /** @type {Record<string, string>} */ ({
 // tamanho e 4 de tipo. Quase sempre `ftyp`; MOV antigo pode abrir com outra.
 const CAIXAS_BMFF = ['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip', 'pnot'];
 
+const MARCAS_DE_FOTO = ['heic', 'heix', 'heim', 'heis', 'mif1', 'msf1', 'avif', 'avis'];
+
 /**
  * A "família" de um arquivo pelos primeiros bytes; '' se não reconhecer.
  * @param {Uint8Array} b
@@ -619,16 +621,23 @@ export function familiaDosBytes(b) {
 }
 
 /**
- * Os primeiros bytes são do tipo que a extensão diz? É o que impede um
- * `virus.exe` renomeado para `foto.jpg` de ir parar na pasta da turma. Não
- * distingue HEIC de MP4 (mesma família) nem valida o arquivo inteiro: o
- * objetivo é só "isto é mídia", e o Drive faz a leitura fina.
+ * Os primeiros bytes são do mesmo grupo (foto ou vídeo) que a extensão diz? É
+ * o que impede um `virus.exe` renomeado para `foto.jpg` de ir parar na pasta
+ * da turma. O formato exato não precisa bater (WebP ou HEIC salvo como `.jpg`
+ * é comum), e o arquivo inteiro não é validado: o objetivo é só "isto é
+ * mídia", e o Drive faz a leitura fina.
  * @param {string} ext
  * @param {Uint8Array} bytes
  */
 export function bytesConferem(ext, bytes) {
   const esperada = FAMILIA_DA_EXT[ext];
-  return !!esperada && familiaDosBytes(bytes) === esperada;
+  if (!esperada) return false;
+  const achada = familiaDosBytes(bytes);
+  if (achada === esperada) return true;
+  const video = String(/** @type {Record<string, string>} */ (ENVIO_TIPOS)[ext] || '').startsWith('video/');
+  // BMFF serve aos dois: a marca do `ftyp` diz se é foto (HEIC, AVIF).
+  if (achada === 'bmff') return MARCAS_DE_FOTO.includes(String.fromCharCode(...bytes.subarray(8, 12))) !== video;
+  return !!achada && (achada === 'webm') === video;
 }
 
 /** @param {unknown} fp */

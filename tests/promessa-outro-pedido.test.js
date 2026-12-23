@@ -82,3 +82,17 @@ describe('leitura compartilhada que nasceu noutro pedido', () => {
     expect(refaz).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('releitura em segundo plano que falha', () => {
+  it('devolve o lease: o próximo pode tentar sem esperar os 45 s', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let n = 0;
+    const refaz = async () => { n++; throw new Error('Drive fora'); };
+    const velha = { em: new Date().toISOString(), fotos: ['F'] };
+    const pede = () => leComRenovacao(env, null, { kMem: 'bg', leaseChave: 'lease:bg', memo: new Map(), ttlMs: 60_000, atualizar: false, fonte: async () => ({ dados: velha, fresco: false }), refaz });
+    await pede();
+    await new Promise(r => setTimeout(r, 2));
+    await pede();
+    expect(n).toBe(2);
+  });
+});
