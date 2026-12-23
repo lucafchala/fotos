@@ -8,8 +8,10 @@
 //
 // Como se mede: o cron (src/index.js, usoAtualizado) soma o tamanho de todos os
 // objetos do bucket a cada R2_MEDIR_A_CADA_MS e grava em `r2:uso` no KV; entre
-// medições, quem grava soma o que gravou. Quem grava lê esse número (memória do isolate
-// por R2_USO_MEMO_MS). Sem medição ainda, NADA grava: o teto falha fechado.
+// medições, cada isolate soma na memória o que ele mesmo autorizou gravar. Folga que
+// sobra: o que OUTROS isolates gravaram desde a medição (até R2_MEDIR_A_CADA_MS)
+// não é visto, e o teto pode ser passado nesse tanto. Quem grava lê a medição (memória
+// do isolate por R2_USO_MEMO_MS). Sem medição ainda, NADA grava: o teto falha fechado.
 
 export const R2_LIMITE_GB_PADRAO = 100;
 export const R2_MEDIR_A_CADA_MS = 3600 * 1000;
@@ -20,8 +22,10 @@ const GB = 1024 * 1024 * 1024;
 
 /** @type {{ uso: UsoR2 | null, ate: number } | null} */
 let memo = null;
+/** O que este isolate autorizou gravar desde a medição `em`. */
+let somado = { em: 0, bytes: 0 };
 /** Para os testes. */
-export function limpaMemoDoR2() { memo = null; }
+export function limpaMemoDoR2() { memo = null; somado = { em: 0, bytes: 0 }; }
 
 /**
  * O teto em bytes: `R2_LIMITE_GB` (1 a 1000) ou o padrão.
@@ -55,12 +59,17 @@ export async function usoDoR2(env, agora = Date.now()) {
  * a resposta é não (o arquivo sai do Google, como sem R2).
  * @param {any} env
  * @param {number} [bytes]
+ * @param {number} [folga] tem de sobrar, mas não vai ser gravada (não entra na soma)
  */
-export async function r2TemEspaco(env, bytes = 0) {
+export async function r2TemEspaco(env, bytes = 0, folga = 0) {
   if (!env || !env.FOTOS_R2 || !env.FOTOS) return false;
   const uso = await usoDoR2(env);
   if (!uso) return false;
-  return uso.bytes + Math.max(0, Number(bytes) || 0) <= limiteDoR2(env);
+  if (somado.em !== uso.em) somado = { em: uso.em, bytes: 0 };
+  const n = Math.max(0, Number(bytes) || 0);
+  if (uso.bytes + somado.bytes + n + folga > limiteDoR2(env)) return false;
+  somado.bytes += n;
+  return true;
 }
 
 /**

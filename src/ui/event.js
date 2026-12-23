@@ -96,6 +96,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   // Texto alternativo por foto (opcional); a que não tem usa o título do projeto.
   const altsDoEvento = Array.isArray(event.photoAlts) ? event.photoAlts : [];
   const altDe = /** @param {number} i */ i => String(altsDoEvento[i] || '').trim() || String(event.title || '');
+  // Vale no lugar do alt para o leitor de tela: a descrição vai junto.
+  const rotuloAmpliar = `Ampliar foto: ${altDe(0)}`;
   const altsJSON = jsonParaScript(displayPhotos.map((_, i) => altDe(i)));
   const slugJSON    = JSON.stringify(event.slug || '');
   // Imagem do cartão de link. O PNG de "em breve" tem exatamente OG_IMAGE_W ×
@@ -129,8 +131,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   // Galeria própria em qualquer acesso (4.7.0): público e família ganham o
   // MESMO botão "Ver e baixar as fotos", que abre a janela no modo galeria.
   // Nos restritos o portão (aceite) fica dentro dela e libera o passe. Desde
-  // 01/12/2026 (pedido do dono) não há mais caminho para o Drive aqui: a
-  // galeria já serve todos os projetos.
+  // 01/12/2026 (pedido do dono) o botão não leva ao Drive; o modo `drive` do
+  // portão só sobra para quando o passe da galeria não vem.
   const temGaleria = !event.comingSoon && !!pastaDoDrive(event.driveUrl);
   const ogDescription = previewDescription([
     event.comingSoon ? 'Em breve' : '',
@@ -221,9 +223,9 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     : photos.length === 0
       ? `<div class="hero"><div class="hero-ph">${camIcon(48)}</div></div>`
       : photos.length === 1
-        ? `<div class="hero hero-foto">${comWebp(`<img src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onerror="heroImgError" tabindex="0" role="button" aria-label="Ampliar foto" data-action="openLightbox" data-i="0" data-keydown="openLightbox0">`)}</div>`
+        ? `<div class="hero hero-foto">${comWebp(`<img src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onerror="heroImgError" tabindex="0" role="button" aria-label="${escape(rotuloAmpliar)}" data-action="openLightbox" data-i="0" data-keydown="openLightbox0">`)}</div>`
         : `<div class="carousel" id="carousel">
-          ${comWebp(`<img id="c-img" src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onload="cImgLoad" data-onerror="cImgError" tabindex="0" role="button" aria-label="Ampliar foto" data-action="openLightbox" data-keydown="openLightbox">`)}
+          ${comWebp(`<img id="c-img" src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onload="cImgLoad" data-onerror="cImgError" tabindex="0" role="button" aria-label="${escape(rotuloAmpliar)}" data-action="openLightbox" data-keydown="openLightbox">`)}
           <button class="c-btn c-prev" data-action="cGoPrev" aria-label="Anterior">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
@@ -738,7 +740,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   <div class="modal-ov${galeriaPublica ? ' galeria-livre' : ''}" id="modal">
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
       <div class="modal-head">
-        <h2 id="modal-titulo">${temGaleria ? '<span class="so-galeria">Ver e baixar as fotos</span>' : ''}<span class="so-drive">${ctaLabel}</span></h2>
+        <h2 id="modal-titulo" tabindex="-1">${temGaleria ? '<span class="so-galeria">Ver e baixar as fotos</span>' : ''}<span class="so-drive">${ctaLabel}</span></h2>
         <button class="m-close" data-action="closeModal" aria-label="Fechar">
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -787,15 +789,15 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         </label>
         <p id="drive-gate-hint" style="display:none"></p>
         </div>
-        <div id="drive-verify-error" class="drive-verifying" style="display:none">
+        <div id="drive-verify-error" class="drive-verifying gate-aceite" style="display:none">
           <p class="dv-msg">Verificação de segurança demorando mais que o esperado. Desative o bloqueador de anúncios ou a VPN para este site e recarregue a página — ou <button type="button" data-action="showDriveEmail" class="dv-retry">receba um código por e-mail</button>.</p>
           <p class="dv-contact">Se continuar, <a href="/suporte">fale comigo</a> ou, se for urgente, <a href="https://wa.me/5511989211178" target="_blank" rel="noopener">me chame no WhatsApp</a>.</p>
         </div>
-        <div id="drive-link-error" class="drive-verifying" style="display:none">
+        <div id="drive-link-error" class="drive-verifying gate-aceite" style="display:none">
           <p class="dv-msg">Não foi possível liberar o acesso. <button type="button" data-action="retryDriveLink" class="dv-retry">Tentar novamente</button><span id="drive-email-offer"> ou <button type="button" data-action="showDriveEmail" class="dv-retry">receber um código por e-mail</button></span>.</p>
           <p class="dv-contact">Se persistir, <a href="/suporte">fale comigo</a> ou, se for urgente, <a href="https://wa.me/5511989211178" target="_blank" rel="noopener">me chame no WhatsApp</a>.</p>
         </div>
-        <div id="drive-wait" class="drive-verifying" style="display:none" role="status" aria-live="polite">
+        <div id="drive-wait" class="drive-verifying gate-aceite" style="display:none" role="status" aria-live="polite">
           <p class="dv-wait">Muita gente acessando agora — liberando em <span id="drive-wait-s">5</span> s…</p>
         </div>
         <!--
@@ -803,7 +805,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           (VPN, bloqueador) ou esgotou as tentativas. O objetivo é a foto
           chegar; este caminho existe para ninguém de verdade ficar sem.
         -->
-        <div id="drive-email" class="drive-email" style="display:none">
+        <div id="drive-email" class="drive-email gate-aceite" style="display:none">
           <p class="de-note">Ao tocar em <strong>Enviar código</strong>, mandamos um código de 6 dígitos para o seu e-mail. Seu e-mail não é guardado pelo site.</p>
           <p id="drive-email-motivo" class="de-motivo" role="status" style="display:none"></p>
           <div class="de-row rem-field" style="margin-top:.5rem">
@@ -879,12 +881,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           <span class="rem-lbl" id="rem-method-lbl">Identificar a foto por</span>
           <div class="radio-group" role="radiogroup" aria-labelledby="rem-method-lbl">
             <label class="radio-opt">
-              <input type="radio" name="rem-method" value="number" checked data-onchange="updateRemMethod">
-              <span>Número da foto na pasta do Drive</span>
+              <input type="radio" name="rem-method" value="url" checked data-onchange="updateRemMethod">
+              <span>Link da foto na galeria</span>
             </label>
             <label class="radio-opt">
-              <input type="radio" name="rem-method" value="url" data-onchange="updateRemMethod">
-              <span>Link direto da foto</span>
+              <input type="radio" name="rem-method" value="number" data-onchange="updateRemMethod">
+              <span>Número da foto</span>
             </label>
             <label class="radio-opt">
               <input type="radio" name="rem-method" value="upload" data-onchange="updateRemMethod">
@@ -893,13 +895,13 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           </div>
         </div>
 
-        <div id="rem-number-field" class="rem-field">
+        <div id="rem-number-field" class="rem-field" style="display:none">
           <label for="rem-number">Número da foto</label>
           <input type="number" id="rem-number" min="1" placeholder="Ex: 12">
         </div>
-        <div id="rem-url-field" class="rem-field" style="display:none">
-          <label for="rem-url">Link da foto</label>
-          <input type="url" id="rem-url" placeholder="https://drive.google.com/...">
+        <div id="rem-url-field" class="rem-field">
+          <label for="rem-url">Link da foto (abra a foto na galeria e toque em Compartilhar)</label>
+          <input type="url" id="rem-url" placeholder="https://.../galeria/...?foto=...">
         </div>
         <div id="rem-upload-field" class="rem-field" style="display:none">
           <label for="rem-file">Foto</label>
@@ -954,7 +956,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   <div class="modal-ov" id="soon-modal">
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Fotos em breve">
       <div class="modal-head">
-        <h2>Fotos em breve</h2>
+        <h2 id="soon-titulo" tabindex="-1">Fotos em breve</h2>
         <button class="m-close" data-action="closeSoonModal" aria-label="Fechar">
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -1205,7 +1207,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     // Turnstile is what these extensions block; without it the Drive gate and
     // LGPD forms can't run their security check, so we surface a warning
     // instead of letting the flow fail silently. (window.__tsBlocked is also
-    // set by the script tag's onerror at the bottom of the page.)
+    // set by tsFim(false), below.)
     window.__tsBlocked = window.__tsBlocked || false;
     function tsUnavailable() { return window.__tsBlocked || typeof turnstile === 'undefined'; }
 
@@ -1335,7 +1337,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     let remTsToken    = '';
 
     // ---- Pre-warm the Drive gate's Turnstile challenge as soon as the script
-    // loads, instead of waiting for the modal to open — by the time a visitor
+    // loads (first gesture), instead of waiting for the modal to open — by the time a visitor
     // taps "Acessar fotos" the token is usually already sitting ready, so the
     // gate reveals near-instantly instead of visibly resolving in front of them.
     function initDriveTurnstile() {
@@ -1383,11 +1385,13 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       }
       focaModo();
     }
-    // Foco no botão que abre o que a pessoa escolheu, quando ele já vale.
+    // Foco no botão que abre o que a pessoa escolheu, quando ele já vale; antes
+    // disso, no título — senão o teclado e o leitor de tela ficam atrás da janela.
     function focaModo() {
       const galeria = document.getElementById('modal').classList.contains('modo-galeria');
       const alvo = document.getElementById(galeria ? 'galeria-link' : 'drive-link');
-      if (alvo && ((galeria && GALERIA_LIVRE) || driveLinkState === 'ready')) alvo.focus();
+      if (alvo && ((galeria && GALERIA_LIVRE) || driveLinkState === 'ready')) { alvo.focus(); return; }
+      if (!document.getElementById('modal').contains(document.activeElement)) document.getElementById('modal-titulo').focus();
     }
     function onGaleriaLinkClick(e) {
       if (driveLinkState !== 'ready') { e.preventDefault(); handleBlockedDriveClick(); return; }
@@ -1404,8 +1408,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       const nameToggle = document.getElementById('drive-name-toggle');
       if (nameToggle) nameToggle.style.display = '';
       const nameInput = document.getElementById('drive-name');
-      if (nameInput) nameInput.value = '';
       document.getElementById('drive-verify-error').style.display = 'none';
+      // Fechada no meio da espera do 429: a contagem não fica para a próxima.
+      clearInterval(driveWaitTimer);
+      document.getElementById('drive-wait').style.display = 'none';
       hideAdblockWarn('drive-adblock');
 
       // Already granted earlier this page session — skip straight to ready,
@@ -1415,9 +1421,13 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         if (declaration) declaration.checked = true;
         driveLinkState = 'ready';
         setDriveLinkUI('ready', driveLinkResult);
+        // O nome (se foi) já está no registro: nada de oferecer outra vez.
+        if (nameWrap) nameWrap.style.display = '';
+        lockDriveName();
         return;
       }
 
+      if (nameInput) nameInput.value = '';
       if (consent) consent.checked = false;
       if (declaration) declaration.checked = false;
       driveLinkState = 'idle';
@@ -1563,7 +1573,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           }
           // 429: espera o tempo que o servidor mandou e tenta de novo, com
           // contagem na tela. A ficha do Turnstile não foi gasta (o limite vem
-          // antes do siteverify), mas é renovada abaixo de qualquer jeito.
+          // antes do siteverify), então a mesma serve na próxima tentativa.
           if (status === 429 && driveWaits < DRIVE_MAX_WAITS) {
             driveWaits++;
             const espera = Math.max(1, Math.min(120, Number(errData.retryAfter) || 5)) + Math.random() * 3;
@@ -1891,6 +1901,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       document.getElementById('soon-modal').classList.add('open');
       document.body.style.overflow = 'hidden';
       updateStickyCta();
+      document.getElementById('soon-titulo').focus();
     }
     function closeSoonModal() {
       document.getElementById('soon-modal').classList.remove('open');
@@ -1931,6 +1942,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     function cGoto(n) {
       if (!PHOTOS.length) return;
       cur = ((n % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
+      lbResetZoom();
       const img = document.getElementById('c-img');
       const car = document.getElementById('carousel');
       if (img) {
@@ -1938,6 +1950,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         soltaSrcset(img);
         img.src = fotoUrl(cur);
         img.setAttribute('alt', ALTS[cur] || '');
+        // O aria-label vale no lugar do alt: a descrição vai junto.
+        img.setAttribute('aria-label', ALTS[cur] ? 'Ampliar foto: ' + ALTS[cur] : 'Ampliar foto');
         // Imagem já em cache decodifica antes do próximo frame: só marcamos
         // como "carregando" se ela realmente não estiver pronta, senão o
         // indicador pisca à toa em toda navegação.
@@ -2009,13 +2023,17 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     (function() {
       const lbImg = document.getElementById('lb-img');
       if (!lbImg) return;
-      lbImg.addEventListener('dblclick', e => lbToggleZoom(e.clientX, e.clientY));
-      let lbTx = 0, lbLastTap = 0;
-      lbImg.addEventListener('touchstart', e => { lbTx = e.touches[0].clientX; }, { passive: true });
+      let lbTx = 0, lbTy = 0, lbLastTap = 0, lbFimToque = 0;
+      // O celular também gera dblclick depois do toque duplo: desfazia o zoom.
+      lbImg.addEventListener('dblclick', e => { if (Date.now() - lbFimToque > 800) lbToggleZoom(e.clientX, e.clientY); });
+      lbImg.addEventListener('touchstart', e => { lbTx = e.touches[0].clientX; lbTy = e.touches[0].clientY; }, { passive: true });
       lbImg.addEventListener('touchend', e => {
         const now = Date.now(), t = e.changedTouches[0];
-        if (now - lbLastTap < 300) { lbToggleZoom(t.clientX, t.clientY); lbLastTap = 0; return; }
-        lbLastTap = now;
+        lbFimToque = now;
+        // Só dedo parado conta como toque: dois deslizes rápidos não ampliam.
+        const parado = Math.abs(t.clientX - lbTx) < 12 && Math.abs(t.clientY - lbTy) < 12;
+        if (parado && now - lbLastTap < 300) { lbToggleZoom(t.clientX, t.clientY); lbLastTap = 0; return; }
+        lbLastTap = parado ? now : 0;
         if (lbZoomed) return;
         const dx = lbTx - t.clientX;
         if (Math.abs(dx) > 40 && PHOTOS.length > 1) cGo(dx > 0 ? 1 : -1);
@@ -2127,7 +2145,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       } else {
         const file = document.getElementById('rem-file').files[0];
         if (!file) return remError('Selecione uma foto.');
-        if (file.size > 2 * 1024 * 1024) return remError('Foto muito grande (máx. 2 MB). Tente colar o link da foto no Drive.');
+        if (file.size > 2 * 1024 * 1024) return remError('Foto muito grande (máx. 2 MB). Tente colar o link da foto na galeria.');
         fileName = file.name;
         try {
           fileBase64 = await new Promise((res, rej) => {
@@ -2138,9 +2156,9 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
             r.readAsDataURL(file);
           });
         } catch(_) {
-          return remError('Não foi possível ler o arquivo. Tente outra foto ou cole o link da foto no Drive.');
+          return remError('Não foi possível ler o arquivo. Tente outra foto ou cole o link da foto na galeria.');
         }
-        if (!fileBase64) return remError('Não foi possível ler o arquivo. Tente outra foto ou cole o link da foto no Drive.');
+        if (!fileBase64) return remError('Não foi possível ler o arquivo. Tente outra foto ou cole o link da foto na galeria.');
       }
 
       const email = (document.getElementById('rem-email').value || '').trim();
@@ -2180,6 +2198,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           }),
         }).catch(() => { throw new Error('Sem conexão. Confira a internet e tente de novo.'); });
         if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || 'Erro ao enviar.'); }
+        // Um segundo pedido na mesma visita começa do zero, com novo aceite.
+        btn.textContent = 'Enviar solicitação';
+        ['rem-number','rem-url','rem-file','rem-email','rem-phone','rem-message'].forEach(function(id){ const c = document.getElementById(id); if (c) c.value = ''; });
+        document.getElementById('rem-consent').checked = false;
         document.getElementById('rem-form').style.display = 'none';
         const ok = document.getElementById('rem-success');
         ok.style.display = 'block';
@@ -2218,8 +2240,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         var f = Array.prototype.filter.call(open.querySelectorAll(sel), function(el) { return el.offsetParent !== null; });
         if (!f.length) return;
         var first = f[0], last = f[f.length - 1];
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        // Foco fora da janela (ou, com Shift, no título) também é puxado de volta.
+        var a = document.activeElement, fora = !open.contains(a);
+        if (e.shiftKey && (fora || a === first || a.getAttribute('tabindex') === '-1')) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (fora || a === last)) { e.preventDefault(); first.focus(); }
         return;
       }
       if ((!open || open.id === 'lightbox') && PHOTOS.length > 1) {
@@ -2262,7 +2286,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     }
     function copyLink() {
       var label = document.getElementById('copy-label');
-      navigator.clipboard.writeText(window.location.href).then(function() {
+      // Sem navigator.clipboard (navegador embutido antigo), o erro lançava antes
+      // de chegar ao plano B.
+      const copia = navigator.clipboard ? navigator.clipboard.writeText(window.location.href) : Promise.reject();
+      copia.then(function() {
         if (label) { label.textContent = 'Copiado'; setTimeout(function(){ label.textContent = 'Copiar link'; }, 2000); }
       }).catch(function() {
         try {

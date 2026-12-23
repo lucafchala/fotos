@@ -59,6 +59,10 @@ registra() { # nome, estado, detalhe
   ROWS+=("$1|$2|$3")
   if [ "$2" = "OK" ]; then
     PASS=$((PASS + 1)); printf '  \033[32mOK  \033[0m %-34s %s\n' "$1" "$3"
+  elif [ "$2" = "AVISO" ]; then
+    # Conta como ok e fica fora de "Falhas:": num incidente, um aviso ali aponta
+    # para o lugar errado.
+    PASS=$((PASS + 1)); printf '  \033[33mAVISO\033[0m %-33s %s\n' "$1" "$3"
   else
     FAIL=$((FAIL + 1)); FAILURES+=("$1: $3")
     printf '  \033[31mFALHA\033[0m %-33s %s\n' "$1" "$3"
@@ -225,7 +229,6 @@ else
     registra "healthz diz a versão" OK "id ${VERSAO:0:8} · ${ETIQUETA:+etiqueta }${ETIQUETA:-sem etiqueta (wrangler dev?)}"
   else
     registra "healthz diz a versão" AVISO "sem $VERSAO_CAMPO — binding [version_metadata] fora do wrangler.toml?"
-    FAIL=$((FAIL - 1)); PASS=$((PASS + 1))   # AVISO não conta como falha
   fi
 fi
 
@@ -291,7 +294,6 @@ if [ "$EXPECT_CONFIGURED" = 1 ]; then
   else
     # Dado/config, não regressão de código: relata sem reprovar o deploy.
     registra "autoteste sem problemas" AVISO "$PROBLEMS"
-    FAIL=$((FAIL - 1)); PASS=$((PASS + 1))   # AVISO não conta como falha
   fi
   for c in turnstile resend adminEmail signing consentDb; do
     [ "$(leia_health config.$c)" = "true" ] \

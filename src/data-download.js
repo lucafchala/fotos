@@ -199,6 +199,7 @@ export function trocaDatasNoCabecalho(b, fim, agora) {
   let i = 2;
   let insere = 2;
   let soApp = true;
+  let mpf = false;
   while (i + 4 <= fim) {
     const marca = b[i + 1];
     if (marca === 0xff) { i++; continue; }
@@ -214,11 +215,13 @@ export function trocaDatasNoCabecalho(b, fim, agora) {
         if (ns) trocas += trocaXmp(b, ini + XMP_NS.length, fimSeg, q, original);
       }
     }
+    // APP2 "MPF": o índice das imagens múltiplas (Ultra HDR) aponta por posição.
+    if (marca === 0xe2 && String.fromCharCode(...b.subarray(ini, Math.min(ini + 4, fimSeg))) === 'MPF\0') mpf = true;
     i += 2 + len;
     if (soApp && marca >= 0xe0 && marca <= 0xef) insere = Math.min(i, fim);
     else soApp = false;
   }
-  return { trocas, original, insere };
+  return { trocas, original, insere, mpf };
 }
 
 /**
@@ -262,8 +265,9 @@ export async function comDataDoDownload(corpo, agora = new Date()) {
   let extra = 0;
   if (fim > 0) {
     try {
-      const { original, insere } = trocaDatasNoCabecalho(buf, fim, agora);
-      const texto = textoDaOriginal(original);
+      const { original, insere, mpf } = trocaDatasNoCabecalho(buf, fim, agora);
+      // Com MPF nada é inserido: empurraria a segunda imagem (o HDR).
+      const texto = mpf ? '' : textoDaOriginal(original);
       if (texto) {
         const com = segmentoComentario(texto);
         cabeca = [buf.subarray(0, insere), com, buf.subarray(insere)];

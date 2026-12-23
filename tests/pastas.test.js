@@ -251,7 +251,7 @@ describe('o painel', () => {
 
   it('o script da página abre a janela pela API e monta os nomes sem innerHTML', () => {
     const html = dashboardHTML([BASE], [], 'NONCE');
-    for (const trecho of ["action === 'pastas'", 'function abrePastas', '/api/pastas?slug=', 'Pasta do projeto', 'pa-alerta']) expect(html).toContain(trecho);
+    for (const trecho of ["acao === 'pastas'", 'function abrePastas', '/api/pastas?slug=', 'Pasta do projeto', 'pa-alerta']) expect(html).toContain(trecho);
     const corpo = html.slice(html.indexOf('function abreFolha'), html.indexOf('// ---- Row action helpers ----'));
     // O único innerHTML é o esqueleto fixo; o que vem do Drive entra por textContent.
     expect(corpo.match(/innerHTML/g)).toHaveLength(1);

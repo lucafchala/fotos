@@ -165,6 +165,18 @@ describe('1. o log é público: só contagens', () => {
   });
 });
 
+describe('o limite de tempo também vai ao log público', () => {
+  it('a execução que para no meio diz quantas fotos, sem nome nenhum', async () => {
+    let agora = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => (agora += 3_600_000));
+    mundo();
+    await (await indexador()).principal();
+    const texto = log.join('\n');
+    expect(texto).toContain('limite de tempo');
+    semSegredo(texto);
+  });
+});
+
 describe('2. o estado mora no site, com o token', () => {
   it('primeira execução: lê o estado, processa, e grava o que viu (inclusive a foto sem rosto)', async () => {
     const m = mundo({ semRosto: [F(4)] });

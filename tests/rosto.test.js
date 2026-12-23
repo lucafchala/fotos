@@ -4,8 +4,8 @@
 //  2. a busca: quem saiu não é achado; sem rosto e sem índice têm resposta
 //     própria; resultado sem foto oculta, sem repetição, do mais parecido ao
 //     menos;
-//  3. "Não quero aparecer": guarda o rosto na coleção de quem saiu e apaga os
-//     parecidos do índice;
+//  3. "Não quero aparecer": a marca mora no índice do álbum (testes em
+//     rosto-saida.test.js);
 //  4. as rotas: 404 com a busca desligada, sem chave da AWS ou em álbum
 //     restrito; aceite, token do formulário e Turnstile exigidos; teto por IP;
 //  5. o índice da galeria só mostra o botão quando a busca vale;
@@ -18,7 +18,7 @@ import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { galeriaHTML } from '../src/ui/galeria.js';
 import { fotosDaPagina, capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
 import { saveEvents } from '../src/utils.js';
-import { ROSTO_IMAGEM_MAX_B64, ROSTO_BUSCA_IP_BUCKET, ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../src/config.js';
+import { ROSTO_IMAGEM_MAX_B64, ROSTO_BUSCA_IP_BUCKET, ROSTO_LIMIAR_BUSCA, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { ctxColetor } from './helpers/ctx.js';
@@ -231,7 +231,8 @@ describe('/api/rosto/buscar e /api/rosto/sair', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(awsChamadas.map(c => `${c.op} ${c.corpo.FaceId || ''}`)).toEqual([`SearchFaces ${face}`]);
-    expect(awsChamadas[0].corpo.FaceMatchThreshold).toBe(ROSTO_LIMIAR);
+    // Na régua mais baixa, para a marca de quem saiu aparecer.
+    expect(awsChamadas[0].corpo.FaceMatchThreshold).toBe(ROSTO_LIMIAR_BUSCA);
     expect((await busca({ imagem: undefined, faces: [] }, '/api/rosto/atualizar')).status).toBe(400);
     awsChamadas = [];
     turnstileOk = false;
@@ -369,6 +370,25 @@ describe('índice da galeria com a busca', () => {
   });
 });
 
+describe('o índice servido só leva o token da busca quando ela vale', () => {
+  const serve = async (/** @type {boolean} */ buscaRosto) => {
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ i) => {
+      const pai = (new URL(typeof i === 'string' ? i : i.url).searchParams.get('q') || '').match(/^'([^']+)' in parents/)?.[1];
+      return Response.json({ files: pai === 'RAIZ_PASTA_0001' ? [{ id: 'CAPITULO0000001', name: 'Cap A', mimeType: 'application/vnd.google-apps.folder' }] : [] });
+    }));
+    env.GOOGLE_DRIVE_API_KEY = 'AIzaTeste';
+    await saveEvents(env, [{ ...structuredClone(EVENTO), buscaRosto }]);
+    const r = await worker.fetch(new Request(`${SITE}/galeria/album`), env, ctx);
+    expect(r.status).toBe(200);
+    return r.text();
+  };
+
+  it('com a busca desligada, nem a janela nem os dados dela', async () => {
+    expect(await serve(true)).toContain('id="rs-dados"');
+    expect(await serve(false)).not.toContain('id="rs-dados"');
+  });
+});
+
 describe('contrato página → indexador', () => {
   it('o indexador acha os capítulos no índice', () => {
     const h = galeriaIndiceHTML({ event: /** @type {any} */ (EVENTO), caps: CAPS, resumo: {}, ocultas: [], dono: false, indexavel: true, nonce: 'N' });
@@ -405,5 +425,37 @@ describe('limiares da busca pelo rosto (v3.7.3: na dúvida, mostrar)', () => {
     const idx = await readFile(new URL('../scripts/rosto-indexa.mjs', import.meta.url), 'utf8');
     expect(idx).toContain("const QUALIDADE = 'NONE';");
     expect(idx).toContain('QualityFilter: QUALIDADE');
+  });
+});
+
+describe('"não quero aparecer" enquanto o índice existir', () => {
+  const sair = () => busca({}, '/api/rosto/sair');
+  // Oculto só sai da lista: quem tem o endereço continua podendo buscar.
+  for (const [estado, evento, busca404] of /** @type {const} */ ([
+    ['busca desligada', { ...EVENTO, buscaRosto: false }, true],
+    ['projeto oculto', { ...EVENTO, hidden: true }, false],
+    ['projeto privado', { ...EVENTO, accessType: 'private' }, true],
+    ['projeto excluído', null, true],
+  ])) {
+    it(`${estado}: "não quero aparecer" continua valendo`, async () => {
+      await saveEvents(env, evento ? [structuredClone(evento)] : []);
+      expect((await busca()).status).toBe(busca404 ? 404 : 200);
+      awsChamadas.length = 0;
+      const r = await sair();
+      expect(r.status).toBe(200);
+      expect(awsChamadas.map(c => c.op)).toContain('IndexFaces');
+      // Só a busca fora do ar não cria índice.
+      expect(awsChamadas.map(c => c.op).includes('CreateCollection')).toBe(!busca404);
+    });
+  }
+
+  it('sem índice: o mesmo 404 de um endereço que nunca existiu, sem marcar nada', async () => {
+    await saveEvents(env, []);
+    const fetchAntes = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ i, /** @type {any} */ init) => (String(i.url || i).includes('rekognition')
+      ? Response.json({ __type: 'ResourceNotFoundException', message: 'x' }, { status: 400 })
+      : fetchAntes(i, init))));
+    const r = await sair();
+    expect(r.status).toBe(404);
   });
 });

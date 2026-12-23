@@ -165,6 +165,14 @@ describe('Entre Nós não muda', () => {
     expect(dom.headers.get('Cache-Control')).toBe('no-cache');
     expect((await pede([ENTRE_NOS], `${SITE}/api/lancamento/entrenos2026.ics`)).status).toBe(404);
   });
+  it('o roteador não põe a tela de espera nem o .ics num projeto com apresentação', async () => {
+    vi.useFakeTimers({ now: AGORA, toFake: ['Date'] });
+    const comAbertura = { ...PROJETO, galeriaCapitulos: true, galeriaAbertura: 'Bem-vindos' };
+    const res = await pede([comAbertura], `${SITE}/galeria/formatura`);
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain('Adicionar à agenda');
+    expect((await pede([comAbertura], `${SITE}/api/lancamento/formatura.ics`)).status).toBe(404);
+  });
   it('com texto de abertura fora do domínio próprio também segue o caminho antigo', () => {
     const comAbertura = { ...PROJETO, galeriaCapitulos: true, galeriaAbertura: 'Bem-vindos' };
     // a regra de dados deixa passar; é o roteador que exclui (temApresentacao)

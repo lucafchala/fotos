@@ -1,7 +1,8 @@
 // Galeria própria (#234/#235). Nos álbuns PÚBLICOS abre a todos, sem login e
 // sem o portão do Drive; nos de família e privados, só com o passe que o
 // portão emite depois da declaração de acesso (cookie assinado "galeria",
-// 12 h, preso a /galeria/<slug>). Álbuns "Em breve" seguem fechados (404).
+// 12 h, preso a /galeria/<slug>); no evento "Só aprovados" (acesso controlado,
+// acesso.js), só quem foi aprovado. Álbuns "Em breve" seguem fechados (404).
 // A faixa do dono e o ?atualizar só valem para o dono logado
 // (ver handleGaleriaPagina).
 //
@@ -11,8 +12,9 @@
 //  - visualizador em tela cheia (PhotoSwipe, vendorizado em vendor/) que pede
 //    ao Google a largura exata da tela em pixels FÍSICOS e, a cada zoom, a
 //    próxima — até o original (srcset + o `sizes` que o PhotoSwipe atualiza);
-//  - dois downloads por foto, os DOIS byte a byte e com o nome exato do Drive
-//    (o site não altera arquivo): "tamanho máximo" (o original) e "para redes"
+//  - dois downloads por foto, com o nome do Drive e sem reprocessar a imagem
+//    (no JPEG só mudam as datas, data-download.js): "tamanho máximo" (o
+//    original) e "para redes"
 //    (o arquivo de mesmo nome da pasta do Instagram do projeto, já pronto —
 //    só aparece nas fotos que têm par lá). Android e computador: download
 //    comum. iPhone/iPad: "Salvar no Fotos" (a folha do sistema com o arquivo,
@@ -22,7 +24,8 @@
 //    link direto para cada
 //    foto (?foto=código; o #foto= antigo também abre).
 //
-// As fotos vêm do lh3 do Google (sem chave). Os downloads passam pelo proxy
+// As fotos vêm do lh3 do Google (sem chave); na página do visitante, pelo
+// próprio site, em /f/<id>/<largura>, quando há assinatura. Os downloads passam pelo proxy
 // /galeria/<slug>/baixar/<id>, que só entrega arquivo que está na pasta do
 // projeto (ou na do Instagram dele). A chave da Drive API nunca chega a esta
 // página.
@@ -581,6 +584,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-vazio{max-width:40rem;margin:3rem auto;padding:1.5rem 1.6rem;text-align:center;color:var(--text-2);line-height:1.6}
     .g-vazio h2{font-size:1.1rem;margin-bottom:.4rem;color:var(--text)}
     .g-vazio p{font-size:.9rem}
+    .g-vazio .g-btn{margin-top:.8rem}
     .g-erro{max-width:40rem;margin:3rem auto;padding:1.5rem 1.6rem;border-radius:12px;background:var(--err-bg);border:1px solid var(--err-border);color:var(--err-text);line-height:1.6}
     .g-erro h2{font-size:1.1rem;margin-bottom:.4rem;color:var(--text)}
     .g-erro p{font-size:.88rem;margin-bottom:.8rem}
@@ -760,6 +764,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-rem [aria-invalid="true"]{border-color:var(--err-text)}
     .g-rem-ts{margin-top:.9rem;min-height:65px}
     .g-rem-erro{font-size:.82rem;color:var(--err-text);min-height:1.2em;margin-top:.6rem}
+    #g-rem-ts-erro .g-btn{margin-top:.5rem}
     .g-rem-espera{font-size:.78rem;line-height:1.5;color:var(--text-muted);margin-top:.5rem}
     .g-rem-priv{font-size:.74rem;line-height:1.5;color:var(--text-muted);margin-top:.6rem}
     .g-rem-priv a{color:var(--text-2)}
@@ -860,6 +865,7 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
         ${honeypotFieldHTML()}
         <div class="g-rem-ts" id="g-rem-ts"></div>
         <p class="g-rem-espera" id="g-rem-espera" aria-live="polite" hidden>O envio libera assim que a verificação de segurança terminar. Leva alguns segundos.</p>
+        <div id="g-rem-ts-erro" role="alert" hidden><p class="g-rem-erro">A verificação de segurança não funcionou. Tente de novo ou escreva para privacidade@lucafchala.com.</p><button type="button" class="g-btn" data-acao="rem-tentar">Tentar de novo</button></div>
         <p class="g-rem-erro" id="g-rem-erro" role="alert"></p>
         <p class="g-rem-priv">Usamos seu e-mail só para responder a este pedido. <a href="/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</p>
         <div class="g-rem-acoes">
@@ -2016,16 +2022,24 @@ const SCRIPT = `
   // segunda marca que confundia; na 4.4.0 ela se juntou às favoritas: o
   // coração é a única marca, e as favoritas se baixam e se compartilham.
   const CHAVE_SEL_ANTIGA = 'galeria:sel:' + D.slug;
+  // Uma lista por álbum, com as de TODOS os eventos: nada sai dela só por não
+  // estar nesta página (outro evento, listagem que veio pela metade, foto
+  // oculta por um tempo). Quem conta e mostra é que filtra.
   const CHAVE_FAV = 'galeria:fav:' + D.slug;
-  function leLista(chave) {
+  // Teto de folga (uns 200 KB). Cheia, recusa a nova: nunca descarta uma antiga.
+  const MAX_FAV = 5000;
+  const FAV_CHEIA = 'Limite de ' + MAX_FAV + ' favoritas neste álbum';
+  /** null: não deu para ler (diferente de lista vazia). */
+  function leSalvo(chave) {
     try {
       const salvo = JSON.parse(localStorage.getItem(chave) || '[]');
       if (Array.isArray(salvo)) return new Set(salvo.map(String));
     } catch (e) { /* armazenamento indisponível: vale só nesta visita */ }
-    return new Set();
+    return null;
   }
+  function leLista(chave) { return leSalvo(chave) || new Set(); }
   function gravaLista(chave, conjunto) {
-    try { localStorage.setItem(chave, JSON.stringify(Array.from(conjunto))); } catch (e) { /* idem */ }
+    try { localStorage.setItem(chave, JSON.stringify(Array.from(conjunto))); return true; } catch (e) { return false; }
   }
   /** @type {Set<string>} */
   const fav = leLista(CHAVE_FAV);
@@ -2070,9 +2084,11 @@ const SCRIPT = `
   // O ano escolhido fica lembrado neste aparelho (v3.8.3): voltar ao evento
   // reabre no mesmo ano. Quem chega por link de foto (?foto=) vê tudo.
   const CHAVE_ANO = 'gal-ano:' + D.slug + ':' + D.cap;
-  if (secoesSaoAnos && !FOTO_NO_LINK) {
-    try { const a = localStorage.getItem(CHAVE_ANO); const k = a ? anosLista.indexOf(a) : -1; if (k >= 0) filtroSec = k; } catch (e) { /* sem armazenamento */ }
+  function anoLembrado() {
+    if (!secoesSaoAnos || FOTO_NO_LINK) return -1;
+    try { return anosLista.indexOf(localStorage.getItem(CHAVE_ANO) || ''); } catch (e) { return -1; }
   }
+  filtroSec = anoLembrado();
   function filtroAtivo() {
     const a = filtroAutor;
     const sc = filtroSec;
@@ -2089,8 +2105,59 @@ const SCRIPT = `
   function recalculaVistas() {
     const fn = filtroAtivo();
     vistas = fn ? fotos.filter(fn) : fotos;
+    mostraSemResultado(fotos.length > 0 && !vistas.length);
   }
-  function salvaFav() { gravaLista(CHAVE_FAV, fav); }
+  // Filtros que não se cruzam ("2025" + um fotógrafo de 2026): sem isto, página em branco.
+  /** @type {HTMLElement | null} */
+  let semResultado = null;
+  function mostraSemResultado(sim) {
+    if (!semResultado) {
+      if (!sim) return;
+      semResultado = document.createElement('div');
+      semResultado.className = 'g-vazio';
+      const p = document.createElement('p');
+      p.setAttribute('role', 'status');
+      p.textContent = 'Nenhuma foto com estes filtros.';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'g-btn';
+      b.dataset.acao = 'limpa-filtros';
+      b.textContent = 'Limpar filtros';
+      semResultado.appendChild(p);
+      semResultado.appendChild(b);
+      main.parentNode.insertBefore(semResultado, main);
+    }
+    semResultado.hidden = !sim;
+  }
+  function limpaFiltros() {
+    filtroAutor = -1;
+    filtroTipo = '';
+    filtroSec = -1;
+    filtroNovas = false;
+    filtroFav = false;
+    document.body.classList.remove('g-so-fav');
+    if (!filtroLink) { try { localStorage.removeItem(CHAVE_ANO); } catch (e) { /* sem armazenamento */ } }
+    recalculaVistas();
+    montaChips();
+    diagramaTudo();
+    window.scrollTo(0, 0);
+  }
+  // Outra aba pode ter mexido: relê antes de mudar, para não gravar por cima.
+  // Se a última gravação falhou, o que vale é a memória.
+  let favSoMemoria = false;
+  function releFav() {
+    const salvo = favSoMemoria ? null : leSalvo(CHAVE_FAV);
+    if (!salvo) return;
+    fav.clear();
+    salvo.forEach(function (id) { fav.add(id); });
+  }
+  function salvaFav() { favSoMemoria = !gravaLista(CHAVE_FAV, fav); }
+  /** @returns {boolean} false se a lista está cheia */
+  function guardaFav(id) {
+    if (!fav.has(id) && fav.size >= MAX_FAV) return false;
+    fav.add(id);
+    return true;
+  }
   function pintaFav(f) {
     if (!f._el) return;
     const gosto = fav.has(f.id);
@@ -2101,18 +2168,21 @@ const SCRIPT = `
 
   /** @returns {boolean} se a foto ficou favorita */
   function alternaFav(f) {
+    // O que vale é o que a pessoa vê no coração, mesmo que outra aba já tenha mudado.
     const era = fav.has(f.id);
-    if (era) fav.delete(f.id); else fav.add(f.id);
-    salvaFav();
-    pintaFav(f);
+    releFav();
+    let cheia = false;
+    if (era) fav.delete(f.id); else cheia = !guardaFav(f.id);
+    if (!cheia) salvaFav();
+    fotos.forEach(pintaFav);
     atualizaChips();
-    avisa(era ? 'Removida das favoritas' : 'Favorita guardada, só neste aparelho');
+    avisa(cheia ? FAV_CHEIA : era ? 'Removida das favoritas' : 'Favorita guardada, só neste aparelho');
     // Com o visualizador aberto a lista não muda debaixo dele: refaz ao fechar.
     if (filtroFav && !vendo) {
-      if (!fav.size) ligaFiltroFav(false);
+      if (!favoritas().length) ligaFiltroFav(false);
       else { recalculaVistas(); agendaDiagrama(); }
     }
-    return !era;
+    return !era && !cheia;
   }
   // ---- Seleção por link (#213) ----
   // As favoritas viram um link com os ids no fragmento: quem abre vê só elas.
@@ -2129,7 +2199,8 @@ const SCRIPT = `
     const h1 = document.getElementById('g-h1');
     const titulo = (h1 ? (h1.textContent || '') : document.title) + ' — minha seleção';
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      navigator.share({ title: titulo, url: l.url }).catch(function () {});
+      // O corte é avisado depois: a folha do sistema cobriria o aviso.
+      navigator.share({ title: titulo, url: l.url }).then(function () { if (l.cortou) avisa('O link levou só as primeiras ' + MAX_LINK + ' favoritas'); }).catch(function () {});
       return;
     }
     if (navigator.clipboard) {
@@ -2146,12 +2217,15 @@ const SCRIPT = `
     const aqui = new Set(pedidas.filter(function (id) { return fotos.some(function (f) { return f.id === id; }); }));
     if (!aqui.size) return 0;
     filtroLink = aqui;
+    // O ano lembrado esconderia fotos do link (e no modo link não há como soltá-lo).
+    filtroSec = -1;
     document.body.classList.add('g-so-link');
     recalculaVistas();
     return aqui.size;
   }
   function saiDoLink() {
     filtroLink = null;
+    filtroSec = anoLembrado();
     document.body.classList.remove('g-so-link');
     history.replaceState(history.state, '', location.pathname + location.search);
     recalculaVistas();
@@ -2163,11 +2237,13 @@ const SCRIPT = `
   function guardaDoLink() {
     if (!filtroLink) return;
     let novas = 0;
-    filtroLink.forEach(function (id) { if (!fav.has(id)) { fav.add(id); novas++; } });
+    let cheia = false;
+    releFav();
+    filtroLink.forEach(function (id) { if (!fav.has(id)) { if (guardaFav(id)) novas++; else cheia = true; } });
     salvaFav();
     fotos.forEach(pintaFav);
     montaChips();
-    avisa(novas ? novas + (novas === 1 ? ' foto guardada nas favoritas' : ' fotos guardadas nas favoritas') : 'Já estavam nas suas favoritas');
+    avisa(cheia ? FAV_CHEIA : novas ? novas + (novas === 1 ? ' foto guardada nas favoritas' : ' fotos guardadas nas favoritas') : 'Já estavam nas suas favoritas');
   }
 
   function ligaFiltroAutor(k) {
@@ -2356,8 +2432,9 @@ const SCRIPT = `
       chips.appendChild(bn);
     }
     chipFav = null;
-    if (fav.size || filtroFav) {
-      const b = botaoChip('Favoritas', fav.size);
+    const nFav = favoritas().length;
+    if (nFav || filtroFav) {
+      const b = botaoChip('Favoritas', nFav);
       b.dataset.acao = 'filtro-fav';
       b.setAttribute('aria-pressed', String(filtroFav));
       b.title = 'Fica só neste aparelho';
@@ -2365,7 +2442,7 @@ const SCRIPT = `
       chipFav = b;
       // Com o filtro ligado, o que se faz com elas: baixar (o que era o
       // "Baixar" da seleção) e mandar o link.
-      if (filtroFav && fav.size) {
+      if (filtroFav && nFav) {
         const d = document.createElement('button');
         d.type = 'button';
         d.className = 'g-chip g-chip-prim';
@@ -2388,9 +2465,10 @@ const SCRIPT = `
   function atualizaChips() {
     if (!chips) return;
     if (filtroLink) return;
-    if (!!chipFav !== !!(fav.size || filtroFav)) { montaChips(); return; }
+    const total = favoritas().length;
+    if (!!chipFav !== !!(total || filtroFav)) { montaChips(); return; }
     const n = chipFav ? chipFav.querySelector('small') : null;
-    if (n) n.textContent = String(fav.size);
+    if (n) n.textContent = String(total);
   }
   const secVisiveis = new Set();
   function marcaAtiva() {
@@ -2935,7 +3013,7 @@ const SCRIPT = `
         document.body.classList.remove('g-vendo');
         // Favorita tirada com a foto aberta: a grade filtrada se refaz agora.
         if (filtroFav) {
-          if (!fav.size) ligaFiltroFav(false);
+          if (!favoritas().length) ligaFiltroFav(false);
           else { recalculaVistas(); agendaDiagrama(); }
         }
       });
@@ -3029,7 +3107,11 @@ const SCRIPT = `
     if (!p) return;
     const f = vistas[p.currIndex];
     if (!f) return;
-    if (!fav.has(f.id)) { alternaFav(f); sincronizaFavUi(); }
+    if (!fav.has(f.id)) {
+      const entrou = alternaFav(f);
+      sincronizaFavUi();
+      if (!entrou) return;
+    }
     if (reduz() || !p.element) return;
     const c = document.createElement('span');
     c.className = 'g-pop';
@@ -3234,7 +3316,7 @@ const SCRIPT = `
     if (f) garanteNaGrade(f);
     preparaLightbox().then(function (lb) {
       // Rede ruim: a vizinha seguinte só, para não disputar com a aberta.
-      // Com a rede boa, 6 à frente e 2 atrás: quem passa rápido não alcança
+      // Com a rede boa, 10 à frente e 2 atrás: quem passa rápido não alcança
       // a que ainda está chegando (cada uma tem de 20 a 400 KB).
       lb.options.preload = redeRuim ? [0, 1] : [2, 10];
       lb.loadAndOpen(Math.max(0, i));
@@ -3275,7 +3357,7 @@ const SCRIPT = `
     dlPedido = new Promise(function (ok, falha) {
       // A ponte: o que o arquivo extra usa do principal (ver galeria-extra.js).
       /** @type {any} */ (window).__galeriaX = {
-        D: D, fotos: fotos, fav: fav, enderecoDaFoto: enderecoDaFoto, semExt: semExt, fmtBytes: fmtBytes,
+        D: D, fotos: fotos, enderecoDaFoto: enderecoDaFoto, semExt: semExt, fmtBytes: fmtBytes,
         noTopo: noTopo, empilha: empilha, avisa: avisa, extDoNome: extDoNome,
         favoritas: favoritas, folha: folha, get vistas() { return vistas; }, dl: null
       };
@@ -3309,8 +3391,7 @@ const SCRIPT = `
     flutT = setTimeout(function () { flut.classList.remove('on'); }, 2600);
   }
 
-  // Compartilhar a PÁGINA DO PROJETO (não a galeria): é o link que o dono
-  // divulga, com a capa e o resumo certos nas redes.
+  // Compartilhar manda o endereço desta galeria.
   function compartilhaPagina() {
     // A própria galeria (01/12/2026): quem recebe o link cai direto nas fotos.
     const url = location.origin + location.pathname;
@@ -3350,6 +3431,18 @@ const SCRIPT = `
   /** @type {string | null} */
   let remWidget = null;
   let remEnviando = false;
+  // O desafio deu erro: a saída (e-mail e "Tentar de novo") fica até sair um token.
+  const remTsErro = document.getElementById('g-rem-ts-erro');
+  function remDesafio(token, falhou) {
+    remToken = token;
+    if (remTsErro) remTsErro.hidden = !falhou;
+    remAtualizaBotao();
+  }
+  function remTentaDeNovo() {
+    if (remWidget === null || !window.turnstile) return;
+    remDesafio('', false);
+    window.turnstile.reset(remWidget);
+  }
 
   // Turnstile sob demanda: o script só entra na página quando o formulário abre.
   const TS_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
@@ -3384,7 +3477,7 @@ const SCRIPT = `
     // Diz por que o botão está desligado enquanto a verificação não termina
     // (sem Turnstile, quem fala é a mensagem de erro).
     const espera = document.getElementById('g-rem-espera');
-    if (espera) espera.hidden = remEnviando || !!remToken || tsEstado === 'falhou';
+    if (espera) espera.hidden = remEnviando || !!remToken || tsEstado === 'falhou' || !!(remTsErro && !remTsErro.hidden);
   }
 
   function abreRemocao(f) {
@@ -3397,6 +3490,7 @@ const SCRIPT = `
     if (remOk) remOk.hidden = true;
     remF.reset();
     remMostraErro('');
+    if (remTsErro) remTsErro.hidden = true;
     const img = /** @type {HTMLImageElement | null} */ (document.getElementById('g-rem-img'));
     if (img) img.src = lh3(f.id, 160);
     const nome = document.getElementById('g-rem-nome');
@@ -3416,9 +3510,9 @@ const SCRIPT = `
       if (remWidget !== null) { window.turnstile.reset(remWidget); return; }
       remWidget = window.turnstile.render('#g-rem-ts', {
         sitekey: R.ts,
-        callback: function (t) { remToken = t; remAtualizaBotao(); },
-        'error-callback': function () { remToken = ''; remAtualizaBotao(); },
-        'expired-callback': function () { remToken = ''; remAtualizaBotao(); },
+        callback: function (t) { remDesafio(t, false); },
+        'error-callback': function () { remDesafio('', true); },
+        'expired-callback': function () { remDesafio('', false); },
       });
     });
   }
@@ -3530,6 +3624,7 @@ const SCRIPT = `
     const acao = b.dataset.acao;
     if (acao === 'fechar-folha') { if (dl) dl.fechaFolha(); }
     else if (acao === 'fechar-rem') fechaRemocao();
+    else if (acao === 'rem-tentar') remTentaDeNovo();
     else if (acao === 'pedir-remocao') abreRemocao(lightbox && lightbox.pswp ? vistas[lightbox.pswp.currIndex] : null);
     else if (acao === 'baixar-fav') {
       const lista = favoritas();
@@ -3545,6 +3640,7 @@ const SCRIPT = `
     else if (acao === 'filtro-sec') ligaFiltroSec(Number(b.dataset.sec));
     else if (acao === 'compartilhar-fav') compartilhaFavoritas();
     else if (acao === 'sai-link') saiDoLink();
+    else if (acao === 'limpa-filtros') limpaFiltros();
     else if (acao === 'guarda-link') guardaDoLink();
     else if (acao === 'topo') {
       window.scrollTo({ top: 0, behavior: reduz() ? 'auto' : 'smooth' });
@@ -3588,7 +3684,6 @@ const SCRIPT = `
   detectaWebp(function () {
     monta();
     fotos.forEach(pintaFav);
-    fav.forEach(function (id) { if (!fotos.some(function (f) { return f.id === id; })) fav.delete(id); });
     const doLink = leSelecaoDoLink();
     if (filtroSec >= 0) recalculaVistas();
     montaChips();
@@ -3615,6 +3710,9 @@ const SCRIPT = `
         // na galeria.
         history.replaceState(null, '', semFotoNaBusca());
         abre(vistas.indexOf(f));
+      } else {
+        avisa('Essa foto não está mais nesta galeria');
+        history.replaceState(null, '', semFotoNaBusca());
       }
     }
     // Aquece o visualizador no tempo ocioso: o primeiro toque abre na hora.

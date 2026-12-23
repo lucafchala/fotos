@@ -31,15 +31,18 @@ Se o site estiver fora do ar, pule para "Quando algo está quebrado".
 
 Galeria de fotos do fotógrafo e o álbum colaborativo da Turma 2026
 (`entrenos2026.com`), num **único Cloudflare Worker** (Workers Paid). Sem
-framework, sem build de front-end, sem servidor. Os dados moram em **Workers
+framework, sem bundler de front-end (só a minificação do `build:min`), sem
+servidor. Os dados moram em **Workers
 KV** (chave-valor), **D1** (consentimento, lista guardada das galerias) e
 **Durable Objects** (contadores e limites). As fotos vêm do **Google Drive**, que
 é a origem; o site guarda cópias no **R2** para aguentar o pico. A busca pelo
 rosto usa a **Amazon Rekognition**, com um indexador no GitHub Actions, e o
-índice de rostos nunca é apagado sozinho (`docs/ROSTO.md`).
+índice de rostos nunca é apagado sozinho (o índice inteiro; os rostos de uma foto
+oculta, ou fora do álbum há 30 dias, saem: `docs/ROSTO.md`).
 
-O código é ES modules puro, servido de `src/index.js`. **Não existe processo de
-build**: o que está no arquivo é o que roda.
+O código é ES modules puro, servido de `src/index.js`. O único passo de build é
+o `npm run build:min` (§5.31), que minifica os scripts da galeria e do painel; os
+outros `build:*` geram arquivos commitados.
 
 ---
 
@@ -88,7 +91,7 @@ src/
                   vai num módulo, e módulo nenhum importa o index.js de volta (ciclo).
   rota-*.js     ← os handlers, por assunto: paginas, galeria, galeria-dono, foto, drive, entrada,
                   previa, acesso, busca, envio, aviso, dominio, pedidos, login, projetos, pastas,
-                  metricas. O que duas rotas usam mora fora delas (galeria-acesso, busca-regras,
+                  metricas, contas. O que duas rotas usam mora fora delas (galeria-acesso, busca-regras,
                   foto-copias, aceite, projeto-regras).
   respostas.js  ← html/JSON/erros, corpo do pedido, sessão do painel, Turnstile, tokens assinados.
   estaticos.js, sitemap.js, saude.js, backup.js, consentimento.js ← o que o nome diz.
@@ -185,8 +188,8 @@ o efeito dela. Desde 03/09/2026 (`4552180`) viraram listeners delegados
   navegador o descarta (CSP Level 3) — não destrava nada, e o texto da política
   passa a mentir. Dê o nonce ao script. **E nunca ponha nonce no `style-src`**:
   aí cai o `'unsafe-inline'` de *estilo*, e todo `style="…"` das páginas morre.
-- Os cinco `verifica:*` servem a página com os cabeçalhos de verdade e reprovam
-  com QUALQUER mensagem de CSP no console (`scripts/vigia-csp.mjs`). Cada um abre
+- Sete dos oito `verifica:*` (todos menos o `:celular`) servem a página com os cabeçalhos de verdade e reprovam
+  com QUALQUER mensagem de CSP no console (`scripts/vigia-csp.mjs`). Cada um (menos o `:novidades`) abre
   com uma página-canário: se o vigia ficar cego (o Chromium muda o texto de uma
   mensagem) ou a política deixar de bloquear, ele mesmo reprova.
 - Em produção a política segue relatando para `/api/csp-report`: procure
@@ -215,16 +218,16 @@ lista e o selo de agenda) pedem `cacheTtl: 30`, o mínimo aceito: somado aos
 caso para 90 s e faz o aviso mentir para quem está longe de quem salvou;
 `tests/kv.test.js` prende os dois pedidos.
 
-### 5.3. Cota de KV é 1000 escritas/dia — mas os contadores saíram do KV
+### 5.3. KV é o armazenamento mais caro de escrever — e os contadores saíram dele
 
-> ✅ **Atualizado.** Os contadores e o rate limit migraram para **Durable
-> Objects** (`src/counters.js`), no plano **gratuito** — 100 mil linhas
-> escritas/dia, incremento atômico, e sem o teto de 1 escrita/s por chave.
-> Nada foi comprado: o Workers Paid continua **não** assinado, e o
-> [`docs/PLANO-PAGO.md`](./docs/PLANO-PAGO.md) segue como histórico da decisão.
+> ✅ Os contadores e o rate limit moram em **Durable Objects**
+> (`src/counters.js`): incremento atômico e sem o teto de 1 escrita/s por
+> chave. O site está no **Workers Paid** desde 07/11/2026
+> ([`docs/PLANO-PAGO.md`](./docs/PLANO-PAGO.md)): passar da franquia cobra, não
+> para.
 
-O número de 1000/dia continua valendo para tudo o que **ainda** usa KV: lista de
-eventos, sessões do painel, consentimento, `cron:last`. Antes de adicionar um
+Ainda grava em KV: lista de eventos, sessões do painel, pedidos de remoção,
+`cron:last`. (O consentimento é D1.) Antes de adicionar um
 `put()` num caminho público, calcule o pior caso — o contador de visualizações
 sozinho, contando HEAD, gastava 1440/dia quando morava lá.
 
@@ -431,8 +434,7 @@ não o número. Login e formulários continuam em janela fixa — lá o corte se
 O 429 era só metade. O portão repetia o pedido **sozinho e sem teto** a cada
 erro (erro → Turnstile renova a ficha → o callback pede de novo): no
 Chromium, 27 pedidos em 8 s por celular. Centenas de celulares barrados nesse
-laço esgotariam as 100 mil requisições/dia do plano gratuito em minutos e
-derrubariam o site para todo mundo. Hoje: num erro comum, **uma** tentativa
+laço multiplicariam a conta e a carga em minutos. Hoje: num erro comum, **uma** tentativa
 automática; num 429, espera o `Retry-After` com contagem na tela, no máximo 5
 vezes; depois, botão e código por e-mail. **Qualquer repetição automática no
 cliente precisa de teto** — no pico, ela multiplica a carga justamente quando
@@ -469,10 +471,11 @@ Duas coisas da página de projeto que falham em silêncio (#141, out/2026):
   o script ainda chegando, cai no caminho `noscript` sem bloqueador nenhum. O
   endereço do script fica por extenso em `TS_SRC`: a prévia ("sem script") o
   troca por texto.
-- **A caixa da capa é 3:2 fixa** (`.hero-foto`, `.carousel`), com a foto em
+- **A caixa da capa tem proporção reservada** (`.hero-foto`, `.carousel`), com a foto em
   `object-fit: contain`. Sem ela a página nasce com o hero de altura 0 e desce
-  quando a foto chega (CLS 0,334). Capa retrato aparece inteira, menor, com
-  faixa escura dos lados; o site não guarda a proporção de cada capa.
+  quando a foto chega (CLS 0,334). A proporção reservada é a medida no Drive
+  (`capasProporcao`, #254) ou 3:2; sem medida, capa retrato aparece inteira,
+  menor, com faixa escura dos lados.
 
 ### 5.13. Galeria própria: quem vê é decidido por UMA função
 
@@ -489,7 +492,7 @@ segue fechado — o mesmo 404 de rota inexistente (desde a v3.8.8 a pergunta é
 quando está oculto). O dono logado sempre vê. Não
 há liberação gradual por porcentagem: isso foi substituído pela abertura
 direta. A página do álbum público leva primeiro à galeria ("Ver e baixar as
-fotos"); o Drive virou opção secundária. A faixa do dono (atalhos do painel,
+fotos"); o Drive não aparece mais no projeto público com galeria (6.1.0). A faixa do dono (atalhos do painel,
 "Atualizar lista") só aparece para o dono logado; `?atualizar` só relê o Drive
 para o dono. Ligar: secret `GOOGLE_DRIVE_API_KEY` (passo a passo em docs/REFERENCIA.md,
 "Galeria própria") e pasta compartilhada como "Qualquer pessoa com o link" (**Leitor** basta para a galeria ler; a pasta **colaborativa** da v3.1 é "Editor", ver §5.20).
@@ -503,7 +506,7 @@ O que já mordeu, ou morderia:
   pertencimento (`achaFoto`), ele seria um proxy aberto para qualquer arquivo
   público do Drive com a nossa cota. Há teste que falha se ela sumir.
 - **A lista não grava em KV.** Fica na memória do isolate e na Cache API
-  (chave `https://fotos.invalid/__galeria/<id>/m<teto de páginas>` — o teto faz parte da chave: galeria 30, Instagram 8 — o mesmo truque da cópia de
+  (chave `https://fotos.invalid/__galeria/<id>/m<teto de páginas>/c<hash dos créditos>/o2` — o teto faz parte da chave — o mesmo truque da cópia de
   sobrevivência da lista de eventos), 10 min. A cota de 1000 escritas/dia (§5.3)
   não é tocada. O casamento "para redes" (`casaRedesCacheado`) também fica na
   Cache API (`__galeria/redes/…`, só posições), chaveado pelo instante das duas
@@ -513,7 +516,7 @@ O que já mordeu, ou morderia:
   arquivo servido); robôs conhecidos (`ehRobo`) não contam visita nem abertura.
 - **Teto de leituras do Drive por página.** No plano gratuito eram 50
   subrequests por invocação e a varredura parava em `GALERIA_MAX_CHAMADAS`
-  (30). No Workers Paid (`WORKERS_PLANO = "pago"`, desde 07/11/2026) valem os
+  (26). No Workers Paid (`WORKERS_PLANO = "pago"`, desde 07/11/2026) valem os
   tetos `GALERIA_*_PAGO` (`src/config.js`). Acima deles, a página continua
   avisando que a lista é parcial. "Lista parcial" com o teto longe costuma ser
   a lista guardada antiga: "Atualizar agora" no painel resolve.
@@ -530,10 +533,10 @@ O que já mordeu, ou morderia:
   página): por isso o proxy não é aberto. `Cache-Control: private,
   no-transform` impede que um intermediário converta a imagem.
 - **Orçamento de subrequests com duas pastas.** A página e `v=redes` listam a
-  pasta do projeto (até `GALERIA_MAX_CHAMADAS` = 30) e a do Instagram (até
-  `GALERIA_MAX_CHAMADAS_IG` = 8): 38 + ~4 Cache API + ~4 KV/sessão/contador ≈
-  46 < 50. Subir um dos dois exige refazer essa conta (o teste "orçamento do
-  plano gratuito" a prende). O sitemap de imagens não lê a pasta do Instagram.
+  pasta do projeto (até `GALERIA_MAX_CHAMADAS` = 26) e a do Instagram (até
+  `GALERIA_MAX_CHAMADAS_IG` = 6): 47 no pior caso, com teto de 49 no teste. É a
+  conta do plano gratuito; no pago valem os `*_PAGO`. Subir um dos dois exige
+  refazer essa conta (o teste "orçamento do plano gratuito" a prende). O sitemap de imagens não lê a pasta do Instagram.
 - **A ÚNICA checagem de plataforma da galeria é "é iOS?"** (`ehIOS()` no
   script de `src/ui/galeria.js`: UA `iPhone|iPad|iPod` ou `MacIntel` com
   `maxTouchPoints > 1` — o iPadOS finge ser Mac). É exceção deliberada à
@@ -543,7 +546,8 @@ O que já mordeu, ou morderia:
   foto no Fotos (o download comum cai no app Arquivos). No iOS (Safari e
   Chrome, ambos WebKit) a folha tem **"Salvar no Fotos"** (Web Share com
   `File` exato; lotes de 10 fotos / 80 MB, "lote N de M") e **"Baixar arquivo"**. Android e
-  desktop: download comum, sem Web Share. Se `canShare` recusar, o iOS cai
+  desktop: até 10 fotos, download comum; acima, lotes de 10 pelo Web Share no
+  Android e ZIP no computador (`escolheModo`, §5.31). Se `canShare` recusar, o iOS cai
   para o download comum. O `navigator.share()` do iOS exige toque recente:
   tenta na hora, e se vier `NotAllowedError` pede UM toque no botão (o arquivo
   já está pronto). Compartilhar a foto (botão Compartilhar do visualizador) é
@@ -735,7 +739,7 @@ então têm validade de 7 dias (`R2_PREVIA_VALIDADE_MS`, `src/foto-rota.js`). O
 R2 não guarda "último acesso", e gravar um por leitura custaria uma escrita por
 foto vista; por isso o uso renova **pela idade**: ao servir uma miniatura com
 mais de 3 dias e meio, `respondeFoto` a regrava (o `uploaded` volta a zero), e a
-varredura diária do cron (`varrePreviasVelhas`, no `scheduled`) apaga o que
+varredura diária do cron (`varreR2`, no `scheduled`) apaga o que
 passou de 7. Quem ninguém pede some; quem alguém pede de novo volta do
 Google. **A capa escolhida pelo dono não renova** (6.13.0): ela não é conferida
 contra a lista do álbum, e renovando sozinha uma foto apagada do Drive não
@@ -766,7 +770,8 @@ com ele **IP, aparelho e nome de terceiros**: o arquivo fica só no seu
 computador, protegido, e é apagado no prazo do registro. Três coisas que
 mordem:
 
-- **Teto de 1500 aceites** (`CONSENT_BACKUP_MAX_LINHAS`). O plano gratuito dá
+- **Teto de aceites:** 1500 no plano gratuito, 30 000 no pago
+  (`CONSENT_BACKUP_MAX_LINHAS`, `…_PAGO`). O gratuito dá
   10 ms de CPU, e o custo é JSON (~5 ms por 1000 linhas). Estourar não corta o
   arquivo, derruba o download. Acima do teto o toast diz "parcial", e o
   completo é o export:
@@ -818,20 +823,21 @@ Durable Objects e ~1000 escritas de KV/dia na conta). Desde 07/11/2026 o site
 está no Workers Paid, e o estouro vira cobrança, não parada: a conta por
 visitante continua sendo a que decide.
 
-**Requisições ao Worker por visitante** (as miniaturas e as fotos do
-visualizador vão direto ao `lh3.googleusercontent.com`; não passam pelo Worker):
+**Requisições ao Worker por visitante** (desde a 3.8.3 as miniaturas e as fotos
+do visualizador também passam pelo Worker, em `/f/<id>/<largura>`; o navegador
+as guarda por 4 h, `FOTO_CACHE_S`):
 
 | O que o visitante faz | Requisições ao Worker |
 |---|---|
 | Abre a galeria/capítulo | 1 (HTML) + 3 de vendor (PhotoSwipe: CSS e 2 JS, imutáveis; o navegador guarda, a 2a visita gasta 0) |
-| Percorre as fotos e abre o visualizador | 0 (tudo no lh3) |
+| Percorre as fotos e abre o visualizador | 1 por miniatura que entra na tela + 1 por foto aberta (0 na volta, por 4 h) |
 | Baixa 1 foto | 2 (sonda `?p=1` + o download) |
 | Baixa N fotos | 2 por foto |
 | Compartilhar / "Salvar no Fotos" | 1 por foto (busca do arquivo; no iPhone, sem sonda) |
 
-Uma pessoa que só olha custa ~4 requisições na 1a vez e 1 nas seguintes. Um
-evento com 1.000 pessoas que baixam 5 fotos cada: ~1.000 x 4 + 1.000 x 5 x 2 = 14.000
-requisições, 14% da cota do dia.
+Quem rola 200 fotos custa ~200 requisições na 1a vez. Mil pessoas assim,
+baixando 5 fotos cada: ~1.000 x 204 + 1.000 x 5 x 2 ≈ 214 mil. O Workers Paid
+inclui 10 milhões por mês.
 
 **Chamadas a infraestrutura por caminho** (contagem do teste, página já
 quente):
@@ -844,7 +850,7 @@ quente):
 | Lista vencida | 0 | 1 (lease, só quem relê) | 0 ou 1 (snapshot) | 1 listagem no mundo todo | 1 escrita |
 
 CPU da página de capítulo com 6.000 itens, memória quente: ~3,5 ms para montar
-o HTML e ~6,4 ms na requisição inteira (meta: <= 10 ms; o teto do plano é 10 ms).
+o HTML e ~6,4 ms na requisição inteira (meta: <= 10 ms).
 
 **Por que a lista não "estoura" quando vence:** o site serve a lista vencida
 (memória, depois Cache API, depois snapshot no D1) e **uma única** requisição
@@ -865,25 +871,16 @@ de novo uma vez e, se continuar, responde 503 "ocupado" com `Retry-After` de
 com a contagem "Tentando de novo em m:ss…" e "Cancelar", e UMA tentativa a mais.
 Se ainda estiver ocupado, a folha mostra "O Google está com muitos downloads
 agora." com o botão "Tentar de novo" (toque manual; lote e ZIP seguem a mesma
-regra). Só uma tentativa por vez por aba; fechar a janela cancela a espera. Sem fila e sem Worker: o botão "Baixar o
-evento inteiro (Google Drive)" (por capítulo) abre a pasta no Drive, que
-gera o .zip por conta própria; nenhum link por e-mail.
+regra). Só uma tentativa por vez por aba; fechar a janela cancela a espera.
 
-**O que acontece se a cota acabar:** passadas as 100 mil requisições/dia, o
-Workers responde com erro 1015/429 para todo mundo até 00:00 UTC (21:00 em
-Brasília). Os assets e as fotos do lh3 já em cache do navegador continuam. Se
-o limite de linhas escritas do DO (100 mil/dia; ~3 por download) estourar, os
-contadores e os limites param de responder: o site trata isso como "falha
-aberta" nos limites de leitura e segue servindo, mas as métricas ficam
-incompletas até o dia seguinte.
+**Se passar da franquia** (Workers Paid): nada para; o excedente é cobrado. Os
+limites continuam em "falha aberta" se o Durable Object não responder.
 
 **Como acompanhar** (painel da Cloudflare, sem custo): Workers & Pages >
 `fotos` > Metrics (requisições, erros, CPU time, subrequests); Storage &
 Databases > Durable Objects (linhas lidas/escritas); D1 > o banco do
 consentimento (linhas lidas/escritas). Antes de um evento grande, abra essas
-três abas e veja se o dia anterior ficou abaixo de 30% das cotas. Um evento
-maior que ~5.000 pessoas no mesmo dia pede o plano pago do Workers
-(US$ 5/mês, 10 milhões de requisições).
+três abas e compare com a franquia do mês (10 milhões de requisições).
 
 ### 5.20. Pasta colaborativa, mídias do Drive e o que a v3.1 mudou na galeria
 
@@ -924,7 +921,7 @@ vídeos enviados por apps) só entra se a extensão for de foto ou vídeo **e** 
 Drive tiver feito uma miniatura dele (`hasThumbnail`; #267). **Desde a 4.4.0** o vídeo toca no
 próprio visualizador, num `<video>` servido por
 `/galeria/<slug>[/<capítulo>]/video/<id>`, com `Range`. A rota tem as mesmas
-checagens do download e um limite por IP próprio (`GALERIA_VIDEO_BUCKET`), e
+checagens do download e um contador por IP próprio (`'galeria-video'`, com os valores de `GALERIA_BAIXAR_BUCKET`), e
 o primeiro play copia o vídeo para o R2. A CSP ganha `media-src 'self'` só nas
 páginas com vídeo. Se a rota falhar, o slide cai no caminho antigo, a
 **fachada** (miniatura + "Tocar"): **nada do Google carrega antes do toque**;
@@ -1021,10 +1018,14 @@ O álbum com domínio próprio é surpresa até o dono lançar, e o repositório
   de mentira que guarda rostos (`tests/helpers/rekognition.js`) e confere o que
   FICOU no índice.
 - **Não guarde em quais fotos a pessoa que saiu aparecia.** Seria manter o que
-  ela pediu para apagar. Por isso desfazer uma saída refaz o índice inteiro.
-- **Quem cria dado na AWS apaga.** Projeto excluído e busca desligada passam
-  por `src/saidas.js` (`marcaIndiceParaApagar`, `apagaIndicesVencidos` no cron
-  diário). Coleção nova, bucket novo, chave nova no KV por projeto: entra em
+  ela pediu para apagar. Por isso desfazer uma saída só tira a marca: ela volta a
+  ser achada nas fotos que entrarem daí em diante, e os rostos já apagados não
+  voltam (6.0.0).
+- **Dado novo por projeto precisa de destino na exclusão.** O índice de rostos é a
+  exceção: projeto excluído e busca desligada só deixam a marca
+  (`marcaIndiceParaApagar`), e `apagaIndicesVencidos` só a conta
+  (`ROSTO_APAGA_INDICE = false`). Coleção nova, bucket novo, chave nova no KV por
+  projeto: entra em
   `handleDeleteEvent` e em `docs/legal/politica-de-retencao.md` no mesmo PR.
 - **E-mail: uma janela fixa por dia para tudo** (`cotaDeEmail`, `EMAIL_TETO_DIA`).
   Envio novo chama `cotaDeEmail` DEPOIS das travas de repetição dele; alerta ao
@@ -1196,14 +1197,14 @@ acesso é barreira: quem não foi aprovado não vê foto nenhuma.
 - **A pasta do Drive da festa fica FORA da pasta do álbum**: a do álbum é
   aberta por link. `pastaDentroDoAlbum` recusa a que é evento (1º nível) do
   álbum; mais fundo o painel não consegue conferir, e o aviso está escrito.
-- **O pedido não chama a AWS; quem aprova chama, se quiser.** Os três quadros
-  da câmera ao vivo são apagados na decisão (`aprova`/`recusa`) ou em 7 dias
-  (`podaPedidos`). "Procurar nas fotos da festa" (`handleAcessoConferir`,
-  `src/acesso-prova.js`) manda só a foto de frente, uma busca por pedido
-  enquanto a resposta é firme, com teto diário (`ACESSO_CONFERENCIAS_DIA`):
-  pedido do dono, "não podemos gastar muita grana". Nunca `IndexFaces` com
-  esses quadros. Testes: nenhum pedido chega a `amazonaws`, e a conferência
-  só faz `SearchFacesByImage`.
+- **O pedido procura sozinho (6.6.0).** Com o aceite que inclui a busca, o quadro
+  de frente vai à Rekognition ao chegar (`SearchFacesByImage`, uma vez por
+  pedido) e quem aparece nas fotos entra na hora; sem achar, espera quem aprova,
+  que ainda pode tocar em "Procurar nas fotos da festa" (`handleAcessoConferir`).
+  Teto diário: `ACESSO_CONFERENCIAS_DIA` (1000). Os três quadros saem na decisão;
+  os de quem entrou sozinho, no "Está certo" ou em 7 dias (`podaPedidos`). Nunca
+  `IndexFaces` com esses quadros. Testes: `tests/acesso.test.js`,
+  `tests/acesso-rosto.test.js`.
 - **A câmera só nessa tela.** O site inteiro manda `camera=()`; a tela do
   pedido pede `adminHtmlSecurityHeaders(nonce, { camera: true })` e ganha
   `camera=(self)`. Sem isso o `getUserMedia` dá `NotAllowedError` mesmo com a
@@ -1258,10 +1259,10 @@ Código em `src/controle.js`, `src/ui/entrada.js` e `src/rota-entrada.js`. No pa
 - **Métodos** (qualquer combinação; entrar por um basta): senha (`controleSenha`, hash PBKDF2 igual ao da prévia), código por e-mail (`controleEmail` + lista no D1 `controle_email`, migração 0009) e aprovação (`controleAprovacao`: o fluxo do Entre Nós, mesmas tabelas `acesso_*`, `aprovacaoLigada()` em vez de `exigeAprovacao()` onde só o pedido importa). Nenhum ligado = o `accessType` legado, intacto. `accessType: 'aprovacao'` (Entre Nós) **ignora** o controle (`controleLigado` dá false).
 - **Campos novos têm de estar em `DEFAULT_EVENT`** (`withEventDefaults` só carrega as chaves dele: sem isso, um PUT parcial apaga o campo). `controleSenha`, `controleGeracao` e `controleGeracaoEmail` ficam fora de propósito: só o servidor mexe, e o `...existing` do PUT os preserva.
 - **Cookie `ctrl_<slug>`** = `<s|e>.<token>`, preso a slug + id do projeto, à geração e (senha) ao hash atual. Trocar a senha, lista que encolhe (sobe `controleGeracaoEmail`), desligar o e-mail e "Encerrar as entradas" (`controleGeracao`) derrubam. A aprovação usa o `acesso_<slug>`, com `controleDias` de validade (Entre Nós: 365 dias, como antes).
-- **O código por e-mail não revela a lista**: a resposta de `/api/entrada/codigo` é igual para quem está e para quem não está (token HMAC sem o código); a consulta ao D1 e o envio rodam em `waitUntil`; limites por IP, por endereço (hash) e o teto do dia (só olhado, `peekRateLimit`) valem para todos. O D1 fora = 503, nunca aberto. 5 tentativas por código; vencido = 410 qualquer que seja o código.
-- **Senha: só a errada gasta o limite** (10/h por IP, 200/dia por projeto), pelo mesmo motivo do §5.12: o público de um evento é um IP só.
+- **O código por e-mail não revela a lista**: a resposta de `/api/entrada/codigo` é igual para quem está e para quem não está (token HMAC sem o código; duas assinaturas separadas por `~`: a do código e a do endereço, conferida antes de gastar limite); a consulta ao D1 e o envio rodam em `waitUntil`; limites por IP, por endereço (hash) e o teto do dia (só olhado, `peekRateLimit`) valem para todos. O D1 fora = 503, nunca aberto. 5 tentativas por código; vencido = 410 qualquer que seja o código.
+- **Senha: só a errada gasta o limite** (10/h por aparelho, pelo cookie `entrada_ap`, 60/h por IP, 200/dia por projeto), pelo mesmo motivo do §5.12: o público de um evento é um IP só.
 - **Validade** (`disponivelAte`, ISO UTC; o painel grava o horário de São Paulo como -03:00): vencida = 410 "Esta galeria ficou disponível até DD/MM. Fale com o fotógrafo.", no-store, noindex; fotos/downloads/APIs 404; some do sitemap. Nada é apagado. Nos últimos 14 dias a faixa é injetada no HTML pronto (`comFaixaDeValidade`), sem mexer em `galeria.js`.
-- **A lista de e-mails não entra no backup** do painel (D1, como a lista de formandos). Restaurar um backup deixa o método ligado e a lista vazia até o dono recadastrar.
+- **A lista de e-mails não entra no backup** do painel (D1, como a lista de formandos e os pedidos de acesso; o bloco de Ajustes lista o que não entra). Restaurar um backup deixa o método ligado e a lista vazia até o dono recadastrar.
 - **O dono configura:** só a migração `0009_controle_email.sql` (o deploy aplica) e, para o código por e-mail, `RESEND_API_KEY` e `SIGNING_SECRET` (já usados pelo portão do Drive; sem eles o método responde 503 e a tela avisa).
 
 ### 5.31. Build minificado, worktrees de agente e campo novo do projeto (6.8.0)
@@ -1305,7 +1306,8 @@ Código em `src/controle.js`, `src/ui/entrada.js` e `src/rota-entrada.js`. No pa
    - `test:coverage` é catraca: os limiares são o que a suíte já cobre. Se
      falhar, escreva o teste que falta em vez de baixar o número.
 4. Mexeu em UI, CSP ou rota? **Abra num navegador.** Ver `docs/VERIFICACAO.md`.
-5. Mexeu em `docs/legal/`? `npm run build:legal`.
+5. Mexeu em `docs/legal/` ou no `SECURITY.md`? `npm run build:legal`. Em
+   `galeria*.js` ou `dashboard.js`? `npm run build:min`.
 6. **Versão.** Quem usa o site vai notar? Então suba `VERSAO`
    (`src/config.js`) e o `version` do `package.json` juntos e escreva a seção
    nova no topo do `CHANGELOG.md`, "ainda não publicada" até o merge. Um
@@ -1354,7 +1356,7 @@ celular. Serve para rotação de secret, rollback e reverificação.
 | `healthz` → "status de e-mail do pedido de remoção não gravado" | O pedido está salvo; o carimbo dos e-mails não. Se for frequente, alguém regravou a mesma chave sem esperar a janela de 1 s do KV (§5.15) |
 | O array `removal_requests` ainda no KV dias depois do deploy da v2.0 (o painel lê os dois juntos, então nada some — mas a migração parou) | O cron não está migrando: `healthz` → `cron:last` (§5.15) |
 | Galeria própria: "pasta inacessível" ou lista vazia | A pasta do projeto não está como "Qualquer pessoa com o link", ou o link cadastrado não é de pasta. A chave de API só enxerga o que é público por link |
-| Galeria própria: "O Google limitou downloads desta foto" | Cota de download do Drive para aquele arquivo (`downloadQuotaExceeded`). Passa sozinha em horas; até lá, o botão "Abrir no Drive" da folha continua funcionando. Desde a v3.0 **os dois downloads** (original e Instagram) usam a Drive API e a mesma cota |
+| Galeria própria: "O Google limitou downloads desta foto" | Cota de download do Drive para aquele arquivo (`downloadQuotaExceeded`). Passa sozinha em horas; a foto que já tem cópia no R2 (30 dias) não passa por essa cota; para as outras, o dono abre a pasta pela faixa do dono. Desde a v3.0 **os dois downloads** (original e Instagram) usam a Drive API e a mesma cota |
 | Deploy passou mas não apareceu Release na aba **Releases** | Resumo do job (Actions → Deploy → run) → linha "Release". Falha não afeta o deploy — é `::warning::` no log do passo "Criar GitHub Release"; a tag `deploy-…` já existe de qualquer forma |
 
 **Rollback:** o rápido é **Actions → Deploy → Run workflow** com `version_id` =
@@ -1372,8 +1374,7 @@ revertido.
 - esperam o dono: conferir em produção o que a sessão não alcança (#178), o
   OAuth do Google para o envio pelo site (#320), regras de WAF (#132), arquivos
   de verdade para vídeo, HEIC, RAW e Live Photo (#267);
-- código: o destino do beacon de desempenho (#134), o alerta do CodeQL no indexador (#427), casos de borda dos capítulos
-  (#266), o Service Worker do PWA (#142), o cartão de link da galeria pelo site (#137);
+- código: o destino do beacon de desempenho (#134), o alerta do CodeQL no indexador (#427), casos de borda dos capítulos (#266);
 - depois do lançamento: o [roadmap (#204)](https://github.com/lucafchala/fotos/issues/204).
 
 Lista completa nas [Issues do GitHub](https://github.com/lucafchala/fotos/issues)
@@ -1410,6 +1411,14 @@ O que vence sozinho, e onde o prazo está escrito. Mudou o número no código, m
 | Nonce do Drive e token de formulário | 2 h | `DRIVE_NONCE_TTL_SECS`, `FORM_TOKEN_TTL_SECS` |
 | Listagem da galeria própria (cache) | 10 min | `GALERIA_LISTA_TTL_S` |
 | Foto em `/f/` no navegador e no cache da Cloudflare | 4 h | `FOTO_CACHE_S` (`src/foto-rota.js`) |
+| Miniatura no R2 | 7 dias sem uso | `R2_PREVIA_VALIDADE_MS` (`src/foto-rota.js`) |
+| Original no R2 | 30 dias da gravação | `R2_ORIGINAL_VALIDADE_MS` e o lifecycle do bucket |
+| Rostos de foto que sumiu do álbum | 30 dias fora | `ROSTO_AUSENTE_DIAS` |
+| Pedido de acesso sem decisão, e os quadros da câmera | 7 dias | `ACESSO_PEDIDO_VALIDADE_DIAS` |
+| Cookie de acesso aprovado | 365 dias | `ACESSO_COOKIE_DIAS` |
+| Código de entrada de projeto | 10 min | `CONTROLE_CODIGO_TTL_SECS` |
+| Inscrição de aviso no celular | 400 dias | `AVISO_INSCRICAO_TTL_S` |
+| Série de métricas por dia | 400 dias | `METRICAS_RETENCAO_DIAS` |
 | Pedido de remoção resolvido | 180 dias, poda às 03:00 UTC | `REMOVAL_RETENTION_DAYS` (`src/rota-pedidos.js`) |
 | Registro de consentimento (D1) | 1825 dias (~5 anos), poda às 03:00 UTC | `CONSENT_RETENTION_DAYS` |
 | Aviso de "novas fotos" | 24 h por padrão | `photosAlert.expiresAfterHours` (`src/config.js`) |
@@ -1440,4 +1449,4 @@ Os documentos legais também são páginas do site, em `/legal`.
 
 ### Indexador disparado pelo Worker (17/12/2026)
 - `src/disparo.js`: `disparoDoCron` (no `scheduled`, só com pendência), `disparaIndexador` (segredo `GH_ACTIONS_TOKEN`, nunca logado), `progressoDosProjetos`. Rotas do dono: `GET /api/rosto/progresso`, `POST /api/rosto/indexar` (2 min por projeto). Teto padrão do indexador: `ROSTO_FOTOS_POR_DIA = 3000`.
-- `rosto.yml` tem o input `slug` (volta única). O indicador "Rostos: X de Y" vive em `cardProjetoPainel` (só o espaço, `data-rosto-slug`, sem depender de `h`: a função é serializada para o navegador, §5.30) e é preenchido por `pintaRostos()` no painel. Campo novo do painel: rode `npm run build:min` (§5.31).
+- `rosto.yml` tem o input `slug` (volta única). O indicador "Rostos: X de Y" vive em `cardProjetoPainel` (só o espaço, `data-rosto-slug`, sem depender de `h`: a função é serializada para o navegador, §5.14) e é preenchido por `pintaRostos()` no painel. Campo novo do painel: rode `npm run build:min` (§5.31).

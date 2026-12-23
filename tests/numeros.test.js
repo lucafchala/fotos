@@ -4,7 +4,8 @@
 //  2. a página: números formatados, barras por ano, links dos eventos no
 //     domínio do álbum, script com nonce, nada sem escape;
 //  3. o portão: antes do lançamento, 404 para o público; "numeros" é reservado.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { limpaCacheDrive } from '../src/drive.js';
 import worker from '../src/index.js';
 import { saveEvents, validateSlug } from '../src/utils.js';
 import { numerosDoAlbum, numerosHTML } from '../src/ui/numeros.js';
@@ -71,6 +72,24 @@ describe('a rota', () => {
   it('antes do lançamento, 404 para o público; sem pasta de eventos, 404', async () => {
     expect((await pede('https://entrenos2026.com/numeros', [{ id: '1', slug: 'entrenos2026', title: 'Entre Nós', accessType: 'public', comingSoon: true, visible: false }])).status).toBe(404);
     expect((await pede('https://entrenos2026.com/numeros', [{ id: '1', slug: 'entrenos2026', title: 'Entre Nós', accessType: 'public' }])).status).toBe(404);
+  });
+  // Sem pasta o 404 sai de qualquer jeito: aqui a pasta tem eventos, e só o
+  // portão separa o 404 do 200.
+  it('com eventos na pasta: 404 antes do lançamento, 200 depois', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ i) => {
+      const pai = (new URL(typeof i === 'string' ? i : i.url).searchParams.get('q') || '').match(/^'([^']+)' in parents/)?.[1];
+      return Response.json({ files: pai === 'RAIZ_DO_ALBUM_01' ? [{ id: 'CAPITULO0000001', name: 'Cap 1', mimeType: 'application/vnd.google-apps.folder' }] : [] });
+    }));
+    const ev = { id: '1', slug: 'entrenos2026', title: 'Entre Nós', accessType: 'public', galeriaCapitulos: true, driveUrl: 'https://drive.google.com/drive/folders/RAIZ_DO_ALBUM_01' };
+    const status = async (/** @type {Record<string, any>} */ extra) => {
+      const env = withDurableObjects({ FOTOS: kv([]), GOOGLE_DRIVE_API_KEY: 'AIzaTeste' });
+      await saveEvents(env, [{ ...ev, ...extra }]);
+      limpaCacheDrive();
+      return (await worker.fetch(new Request('https://entrenos2026.com/numeros'), env, { waitUntil() {} })).status;
+    };
+    expect(await status({})).toBe(200);
+    expect(await status({ comingSoon: true, visible: false })).toBe(404);
+    vi.unstubAllGlobals();
   });
   it('"numeros" é nome reservado', () => {
     expect(validateSlug('numeros')).toBe(false);

@@ -1,6 +1,7 @@
 // Índice da galeria por capítulos (v3.1): um cartão por subpasta de primeiro
-// nível da pasta do projeto. Página de servidor; o único JS do navegador é o
-// pequeno script das "N novas" (#250, SCRIPT_NOVAS, com nonce). O cartão leva a capa e a contagem do RESUMO guardado
+// nível da pasta do projeto. Página de servidor; no navegador rodam só os
+// scripts com nonce das "N novas" (#250), do rosto, da busca, do aviso e do
+// visor (indice-comum.js) e o do navegador embutido. O cartão leva a capa e a contagem do RESUMO guardado
 // no cache (drive.js, registraResumo): capítulo que ninguém abriu ainda fica com
 // um espaço reservado e o texto "Ver fotos" (ler a lista de cada capítulo só
 // para desenhar o índice custaria a cota do Google e o teto de subrequisições).

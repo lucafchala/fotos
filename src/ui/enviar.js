@@ -241,9 +241,9 @@ export const SCRIPT_ENVIAR = `
 
   var subtle = window.crypto && window.crypto.subtle;
   // Sem o que a página precisa (navegador muito antigo, página fora de HTTPS):
-  // fica o caminho do Drive, que está no rodapé.
+  // ainda não há evento escolhido, então a frase não promete link nenhum.
   if (!subtle || !window.fetch || !window.XMLHttpRequest || !elArq || typeof Blob === 'undefined' || !Blob.prototype.slice) {
-    if (elLeitura) { elLeitura.dataset.tom = 'erro'; elLeitura.textContent = 'Este navegador não consegue enviar por aqui. Use a pasta do álbum no Google Drive, no fim da página.'; }
+    if (elLeitura) { elLeitura.dataset.tom = 'erro'; elLeitura.textContent = 'Este navegador não consegue enviar por aqui. Atualize o navegador ou tente em outro.'; }
     return;
   }
 
@@ -260,6 +260,8 @@ export const SCRIPT_ENVIAR = `
   var enviando = false;
   var pausado = false;
   var fatal = '';
+  // A pasta de envio do evento escolhido, oferecida quando o envio pelo site para.
+  var saida = '';
   var ativos = 0;
   var parte = D.parte.ini;
   var passe = '';
@@ -694,7 +696,12 @@ export const SCRIPT_ENVIAR = `
   }
   // Erro que não adianta repetir (o servidor recusou ESTE arquivo).
   function recusa(it, texto) { it.estado = 'recusado'; it.erro = texto; it.sessao = ''; esquece(it); }
-  function para(texto) { fatal = texto; itens.forEach(function (x) { if (x.estado === 'enviando' && x.xhr) x.xhr.abort(); }); }
+  function para(texto, pasta) {
+    fatal = texto;
+    var i = indiceDaPasta(pasta);
+    saida = i >= 0 ? D.destinos[i].url || '' : '';
+    itens.forEach(function (x) { if (x.estado === 'enviando' && x.xhr) x.xhr.abort(); });
+  }
 
   async function manda(it) {
     while (it.estado === 'enviando') {
@@ -724,6 +731,7 @@ export const SCRIPT_ENVIAR = `
           var p = await mandaParte(it, n);
           amostras.push({ t: Date.now(), n: n });
           it.falhas = 0;
+          it.esperas = 0;
           if (p.feito) { terminou(it, 'feito'); return; }
           it.pos = p.pos;
           // Parte que passou depressa: a próxima pode ser maior.
@@ -744,12 +752,14 @@ export const SCRIPT_ENVIAR = `
     var cod = e && e.corpo && e.corpo.codigo;
     var texto = (e && e.corpo && e.corpo.error) || '';
     if (pausado || fatal) { it.estado = 'fila'; it.retomar = !!it.sessao; return false; }
-    if (e && e.tipo === 'ts') { para('A verificação de segurança não carregou (um bloqueador de anúncios ou VPN pode estar impedindo). Desative para este site e toque em "Tentar de novo", ou mande pela pasta do álbum no Google Drive.'); it.estado = 'fila'; return false; }
+    if (e && e.tipo === 'ts') { para('A verificação de segurança não carregou (um bloqueador de anúncios ou VPN pode estar impedindo). Desative para este site e toque em "Tentar de novo".', it.destino); it.estado = 'fila'; return false; }
     // O passe foi recusado (página aberta tempo demais, verificação que não
     // passou, nome do crédito recusado): o problema é de TODOS os arquivos, e
     // a frase do servidor diz o que fazer. Antes cada arquivo virava "não pôde
     // ser aceito", sem motivo nenhum (achado pelo verifica:envio).
-    if (e && e.passe && st >= 400 && st < 500 && st !== 429) { para(texto || 'A verificação de segurança não passou. Recarregue a página e tente de novo.'); it.estado = 'fila'; return false; }
+    if (e && e.passe && st >= 400 && st < 500 && st !== 429) { para(texto || 'A verificação de segurança não passou. Recarregue a página e tente de novo.', it.destino); it.estado = 'fila'; return false; }
+    // Nome do crédito recusado depois do passe: volta à revisão, onde se troca.
+    if (cod === 'nome') { para(texto); elRevisao.hidden = false; elNome.setAttribute('aria-invalid', 'true'); msg(elRevMsg, texto, 'erro'); it.estado = 'fila'; return false; }
     if (st === 401 && cod === 'passe') {
       if (!e.passeUsado || e.passeUsado === passe) passe = '';
       it.reinicios++;
@@ -765,8 +775,8 @@ export const SCRIPT_ENVIAR = `
       return true;
     }
     if (st === 507 || cod === 'cheio') { para('O álbum está sem espaço para receber fotos agora. Já avisamos quem cuida dele; tente de novo mais tarde.'); it.estado = 'fila'; it.retomar = !!it.sessao; return false; }
-    if (cod === 'desligado' || cod === 'credencial' || cod === 'pasta' || st === 404) { para(texto || 'O envio pelo site está fora do ar agora. Use a pasta do álbum no Google Drive, no fim da página.'); it.estado = 'fila'; it.retomar = !!it.sessao; return false; }
-    if (cod === 'teto') { para(texto || 'O álbum já recebeu o limite de fotos de hoje. Tente de novo amanhã: o que já foi enviado está guardado.'); it.estado = 'fila'; it.retomar = !!it.sessao; return false; }
+    if (cod === 'desligado' || cod === 'credencial' || cod === 'pasta' || st === 404) { para(texto || 'O envio pelo site está fora do ar agora.', it.destino); it.estado = 'fila'; it.retomar = !!it.sessao; return false; }
+    if (cod === 'teto') { para(texto || 'O álbum já recebeu o limite de fotos de hoje. Tente de novo amanhã: o que já foi enviado está guardado.', it.destino); it.estado = 'fila'; it.retomar = !!it.sessao; return false; }
     if (st === 429 || st === 503) {
       it.esperas++;
       if (it.esperas > MAX_ESPERAS) { it.estado = 'erro'; it.erro = texto || 'O servidor está ocupado.'; it.retomar = !!it.sessao; return false; }
@@ -888,7 +898,18 @@ export const SCRIPT_ENVIAR = `
       if ((it.estado === 'erro' || it.estado === 'recusado') && mostrados < 20) { mostrados++; linha(elProblemas, it.nome, it.erro || 'não foi', 'erro'); }
     });
     var acabou = !fila && !ativos;
-    if (fatal) msg(elEstado, fatal, 'erro');
+    if (fatal) {
+      msg(elEstado, fatal, 'erro');
+      if (saida) {
+        var a = document.createElement('a');
+        a.href = saida;
+        a.target = '_blank';
+        a.rel = 'noopener nofollow';
+        a.textContent = 'Mandar direto pela pasta do evento no Google Drive';
+        elEstado.appendChild(document.createTextNode(' '));
+        elEstado.appendChild(a);
+      }
+    }
     else if (pausado) msg(elEstado, 'Pausado. Toque em Continuar quando quiser.');
     else if (acabou && !erros && !recusados) msg(elEstado, 'Pronto! Tudo enviado. As fotos aparecem no álbum em alguns minutos.', 'ok');
     else if (acabou && erros) msg(elEstado, plural(erros, 'arquivo não foi', 'arquivos não foram') + '. Toque em "Tentar de novo": o que já subiu não se perde.', 'erro');

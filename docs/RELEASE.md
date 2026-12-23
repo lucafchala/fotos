@@ -7,11 +7,11 @@
 - [ ] CI verde no PR: `checks`, CodeQL, Invariantes de segurança, Dependências e Roteiros no navegador.
 - [ ] `npm run lint`, `npm run typecheck` e `npm test` (com `--maxWorkers=2` se a máquina estiver carregada: os testes de limite de taxa estouram os 5 s do vitest sob carga).
 - [ ] Antes de um lançamento de álbum: o ensaio de carga de [`ENSAIO-DE-CARGA.md`](./ENSAIO-DE-CARGA.md) (só o dono; contra uma prévia).
-- [ ] `npm run verifica:painel`, `verifica:evento`, `verifica:galeria`, `verifica:celular`, `verifica:previa` e `verifica:envio`, com `PLAYWRIGHT_BROWSERS_PATH` apontando para o Chromium (rode um de cada vez: com a máquina carregada, o zoom do visualizador da galeria já oscilou uma vez em dez). Última rodada de 24/10/2026: painel 240 ok, evento 55 ok, galeria 101 ok, 0 falhas.
+- [ ] `npm run verifica:painel`, `verifica:evento`, `verifica:galeria`, `verifica:celular`, `verifica:previa` e `verifica:envio`, com `PLAYWRIGHT_BROWSERS_PATH` apontando para o Chromium (rode um de cada vez: com a máquina carregada, o zoom do visualizador da galeria já oscilou uma vez em dez).
 - [ ] `VERSAO` (`src/config.js`), `version` do `package.json` e a seção do `CHANGELOG.md` batem.
 - [ ] Na prévia do PR: entrar no painel, abrir um projeto, `/robots.txt`, `/sitemap.xml` e `/og-padrao.png`.
 - [ ] Galeria no Google (29/10/2026): na prévia, `/robots.txt` fecha tudo e a galeria sai com `noindex` (prévia nunca indexa). Depois do merge, em produção: `/sitemap-galerias.xml` lista as galerias públicas, `/sitemap-galeria-<slug>.xml` traz as fotos, e o `robots.txt` tem `Disallow: /galeria/*/baixar/`. Enviar `/sitemap-galerias.xml` no Search Console (Sitemaps).
-- [ ] Migração D1 conferida na prévia (ela tem o banco `fotos-consent-previa`): `node scripts/d1-migrate.mjs` sai com 0.
+- [ ] Migração D1 conferida na prévia: `WRANGLER_VERSION=<a do node_modules> node scripts/d1-migrate.mjs fotos-consent-previa migrations` sai com 0. ⚠️ Sem argumentos o script aplica em **produção**.
 - [x] Galeria própria sem `GOOGLE_DRIVE_API_KEY`: a página mostra o passo a passo, sem erro de JS nem de CSP (automático em `verifica:galeria`, cenário "Página de erro").
 - [x] Galeria própria com centenas de fotos: carga preguiçosa, refazer a grade e poucas tarefas longas (automático em `verifica:galeria`: 244 fotos na grade por aparelho e 800 no cenário "Centenas de fotos"; o visualizador abre sob a CSP estrita, sem mensagem de CSP). Falta só olhar a galeria real com uma pasta grande do Drive.
 - [x] Texto alternativo por foto de capa (`photoAlts`): o alt troca no carrossel e no visualizador, com uma foto só vale o da capa, e o campo do painel salva e reabre (automático em `verifica:evento` e `verifica:painel`). Falta só um leitor de tela de verdade.
@@ -58,7 +58,7 @@ Para devolver um export a um banco vazio: `npx wrangler d1 execute fotos-consent
 
 ## Cron
 
-`wrangler.toml` tem `crons = ["*/5 * * * *"]`. A cada execução só o batimento do Kuma roda. O carimbo `cron:last` e as podas (pedidos de remoção resolvidos, consentimento vencido) rodam só às 03:00 UTC, para não gastar escritas do KV (288 por dia; no pago, viram fatura).
+`wrangler.toml` tem `crons = ["*/5 * * * *"]`. A cada 5 min: batimento do Kuma, medição do R2, avisos de fotos novas, disparo do indexador de rostos, fila de fotos sumidas e IndexNow. Só às 03:00 UTC: `cron:last`, podas, varredura do R2, índices vencidos e faxina das ocultas.
 
 ## Cloudflare Access (segundo fator do painel)
 

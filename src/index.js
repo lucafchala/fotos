@@ -1,6 +1,6 @@
 import { chaveVapid, SERVICE_WORKER } from './aviso.js';
 import { apagaIndicesVencidos } from './saidas.js';
-import { varreR2 } from './foto-rota.js';
+import { varreR2, varreQuadrosDoAcesso } from './foto-rota.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow } from './indexnow.js';
 import { PAINEL_JS } from './ui/dashboard.js';
 import { supportHTML } from './ui/support.js';
@@ -18,14 +18,14 @@ import { handleVideoLeve } from './video-leve.js';
 import { ehPrevia, fetchDaPrevia } from './previa.js';
 import { retomaSumidas } from './sumiram.js';
 import { handleContasPagina, handleContasAPI } from './rota-contas.js';
-import { getEvents, getAgenda, CorpoGrandeDemais, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
+import { getEvents, getAgenda, CorpoGrandeDemais, EventosIlegiveis, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
 import { disparoDoCron } from './disparo.js';
 import { credAws } from './rosto.js';
 import { ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
 import { generateNonce, dataSecurityHeaders, isCrossSiteRequest } from './security.js';
-import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, serverError } from './respostas.js';
+import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, serverError, errorPage } from './respostas.js';
 import { handleConsentExport, pruneOldConsent } from './consentimento.js';
 import {
   handleManifest, ICONES_PNG, handleIconePng, handleIcon, handleComingSoonOgImage, FONT_BY_PATH, handleFont, VENDOR_BY_PATH, handleVendor,
@@ -39,7 +39,7 @@ import { indexadorAutorizado } from './busca-regras.js';
 import { handlePrevia, handleEditoraEntrar } from './rota-previa.js';
 import {
   handleAcessoPedir, handleAcessoPainel, handleAcessoSelfie, handleAcessoDecidir, handleAcessoConferir, handleAcessoConferido, handleAcessoLiberar,
-  handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoPagina, acessoDoCron,
+  handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoReligar, handleAcessoPagina, acessoDoCron,
 } from './rota-acesso.js';
 import { handleEntradaSenha, handleEntradaCodigo, handleEntradaConfirmar, handleControleLista, handleControleEncerrar } from './rota-entrada.js';
 import { handleFoto } from './rota-foto.js';
@@ -71,7 +71,7 @@ export { familiaDaBusca, buscaRostoAtiva, buscaTextoAtiva } from './busca-regras
 export { aplicaSenhaPrevia, temPrevia, handlePrevia, aplicaSenhaEditora, temEditora, handleEditoraEntrar } from './rota-previa.js';
 export {
   handleAcessoPedir, handleAcessoPainel, handleAcessoSelfie, handleAcessoDecidir, handleAcessoConferir, handleAcessoConferido, handleAcessoLiberar,
-  handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoPagina, acessoDoCron,
+  handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoReligar, handleAcessoPagina, acessoDoCron,
 } from './rota-acesso.js';
 export {
   aplicaControle, portaoDoProjeto, handleEntradaSenha, handleEntradaCodigo, handleEntradaConfirmar, handleControleLista, handleControleEncerrar,
@@ -219,7 +219,7 @@ const worker = {
       // CSRF: um único portão antes do roteamento, não um guard por handler —
       // uma rota nova escrita daqui a um ano não pode depender de alguém
       // lembrar de chamá-lo. Ver isCrossSiteRequest() para o raciocínio.
-      if (method !== 'GET' && method !== 'HEAD' && isCrossSiteRequest(request)) {
+      if (method !== 'GET' && isCrossSiteRequest(request)) {
         return jsonErr('Origem não permitida.', 403);
       }
 
@@ -338,9 +338,9 @@ const worker = {
       if (path === '/api/settings/password' && method === 'PUT') return await handleChangePassword(request, env, ctx);
       if (path === '/api/sessions/revoke-others' && method === 'POST') return await handleRevokeOtherSessions(request, env);
       if (path === '/api/settings/agenda' && method === 'PUT') return await handleSaveAgenda(request, env);
+      if (path === '/api/contas' && (method === 'GET' || method === 'POST')) return await handleContasAPI(request, env);
       // HEAD chega aqui como GET (ver o topo do fetch): ele não baixa nada, então
       // não pode marcar um backup como feito.
-      if (path === '/api/contas' && (method === 'GET' || method === 'POST')) return await handleContasAPI(request, env);
       if (path === '/api/backup' && method === 'GET') return await handleGetBackup(request, env, ctx, interno.headOnly === true);
       if (path === '/api/backup/restore' && method === 'POST') return await handleRestoreBackup(request, env);
       if (path === '/api/consent/export' && method === 'GET') return await handleConsentExport(request, env);
@@ -423,6 +423,7 @@ const worker = {
       if (path === '/api/acesso/cancelar' && method === 'POST') return await handleAcessoCancelar(request, env);
       if (path === '/api/acesso/lista' && method === 'POST') return await handleAcessoLista(request, env);
       if (path === '/api/acesso/fechar-todos' && method === 'POST') return await handleAcessoFecharTodos(request, env);
+      if (path === '/api/acesso/religar' && method === 'POST') return await handleAcessoReligar(request, env);
       const selfieMatch = path.match(ACESSO_SELFIE_RE);
       if (selfieMatch && method === 'GET') return await handleAcessoSelfie(request, env, selfieMatch[1], selfieMatch[2]);
       const acessoMatch = path.match(ACESSO_PAGINA_RE);
@@ -437,9 +438,9 @@ const worker = {
       const capBaixarMatch = path.match(GALERIA_CAP_BAIXAR_RE);
       if (capBaixarMatch && method === 'GET') return await handleGaleriaBaixar(request, env, capBaixarMatch[1], capBaixarMatch[3], url, ctx, capBaixarMatch[2]);
       const videoMatch = path.match(GALERIA_VIDEO_RE);
-      if (videoMatch && (method === 'GET' || method === 'HEAD')) return await handleGaleriaVideo(request, env, videoMatch[1], videoMatch[2], ctx);
+      if (videoMatch && method === 'GET') return await handleGaleriaVideo(request, env, videoMatch[1], videoMatch[2], ctx);
       const capVideoMatch = path.match(GALERIA_CAP_VIDEO_RE);
-      if (capVideoMatch && (method === 'GET' || method === 'HEAD')) return await handleGaleriaVideo(request, env, capVideoMatch[1], capVideoMatch[3], ctx, capVideoMatch[2]);
+      if (capVideoMatch && method === 'GET') return await handleGaleriaVideo(request, env, capVideoMatch[1], capVideoMatch[3], ctx, capVideoMatch[2]);
       // A página de envio (v4.0.0) vem ANTES da rota de evento: "enviar" não é
       // um evento (uma pasta com esse nome ficaria sem página).
       const enviarMatch = path.match(GALERIA_ENVIAR_RE);
@@ -465,11 +466,15 @@ const worker = {
       // response the visitor actually gets (fire-and-forget, own try/catch
       // inside sendErrorAlert too; this .catch is just an extra backstop).
       ctx.waitUntil(sendErrorAlert(env, err, { path, method }).catch(() => {}));
+      if (err instanceof EventosIlegiveis) {
+        return path.startsWith('/api/') ? jsonErr(`Não deu para fazer isso: ${err.message}.`, 503) : errorPage('503', 'Indisponível no momento. Tente de novo mais tarde.', 503);
+      }
       return serverError();
     }
   },
 
-  // Cron de 5 em 5 minutos, só para o batimento do Kuma. As tarefas diárias
+  // Cron de 5 em 5 minutos: batimento do Kuma, avisos de fotos novas, disparo
+  // do indexador, fotos sumidas, medição do R2 e IndexNow. As tarefas diárias
   // (carimbo cron:last no KV, poda de pedidos e de consentimento) rodam só na
   // execução das 03:00 UTC: gravar no KV a cada 5 min seriam 288 escritas/dia.
   // Configurado em wrangler.toml ([triggers] crons).
@@ -497,6 +502,7 @@ const worker = {
     // Cópias do R2 que ninguém pede há 7 dias (miniaturas) e originais com mais
     // de 30 dias (src/foto-rota.js, varreR2). O lifecycle do bucket faz o mesmo.
     ctx.waitUntil(varreR2(env, Date.now()).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} cópia(s) sem uso apagadas (${r.originais} originais)`); }).catch(e => console.error('r2: varredura falhou', e)));
+    ctx.waitUntil(varreQuadrosDoAcesso(env).catch(e => noteDegraded('acesso: a varredura das fotos do rosto no R2 falhou', 'a próxima passada diária tenta de novo', e)));
     // Carimbo do último disparo diário: o /api/healthz (e o painel de status)
     // detectam um agendamento morto em silêncio — um job parado não emite erro.
     ctx.waitUntil(env.FOTOS.put('cron:last', new Date().toISOString()).catch(e => console.error('cron heartbeat failed', e)));
@@ -508,8 +514,8 @@ const worker = {
       console.error('consent prune failed', e);
       return sendErrorAlert(env, e, { path: 'cron:pruneOldConsent' }).catch(() => {});
     }));
-    // Índices de rostos marcados para apagar (v3.8.9): projeto excluído cuja
-    // exclusão na AWS falhou na hora, e busca desligada há mais que o prazo.
+    // Índices de rostos marcados para apagar (v3.8.9): projeto excluído ou
+    // busca desligada. Com ROSTO_APAGA_INDICE = false só são contados.
     ctx.waitUntil(apagaIndicesVencidos(env, credAws(env)).then(r => {
       if (r.retidos) console.log(`rosto: ${r.retidos} índice(s) marcados para apagar ficam guardados (ROSTO_APAGA_INDICE = false)`);
       if (r.falhas || r.semChave) noteDegraded('índice de rostos por apagar', `${r.falhas} com falha na AWS, ${r.semChave} sem as chaves da AWS no Worker; a próxima passada diária tenta de novo`);

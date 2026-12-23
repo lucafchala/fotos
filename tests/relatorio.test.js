@@ -3,6 +3,7 @@ import worker from '../src/index.js';
 import { saveEvents, readTopFotos, deleteCounters, bumpCounter, resetDegraded } from '../src/utils.js';
 import { relatorioHTML, graficoDiario, creditoDoRelatorio } from '../src/ui/relatorio.js';
 import { withDurableObjects } from './helpers/do.js';
+import { confereNonceDaPagina } from './helpers/nonce.js';
 
 // Downloads por foto (#265) e relatório do projeto (#439).
 const SITE = 'https://fotos.lucafchala.com';
@@ -115,6 +116,10 @@ describe('página do relatório', () => {
   it('projeto que não existe: 404', async () => {
     expect((await get('/dashboard/relatorio/nao-existe')).status).toBe(404);
   });
+  it('o script do relatório leva o nonce do cabeçalho', async () => {
+    await confereNonceDaPagina(await get('/dashboard/relatorio/formatura'));
+  });
+
   it('com sessão: números do período, miniaturas, crédito único e botão de imprimir', async () => {
     await bumpCounter(env, null, 'views:formatura', 7);
     await bumpCounter(env, null, 'galeria_views:formatura', 3);

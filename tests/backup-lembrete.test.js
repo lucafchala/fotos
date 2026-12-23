@@ -160,9 +160,8 @@ describe('GET /api/backup marca backup:ultimo', () => {
     const real = FOTOS.get;
     FOTOS.get = k => (k === 'events' ? Promise.reject(new Error('KV GET failed: 503')) : real(k));
     const { ctx, aguarda } = comCtx();
-    // Hoje o roteador deixa a rejeição de um handler passar (o `return handler()`
-    // dentro do try não é `return await`); se algum dia virar uma página 500,
-    // o que este teste prende — nada marcado — continua valendo.
+    // Seja resposta de erro ou rejeição, o que este teste prende é que nada é
+    // marcado.
     const res = await chama(FOTOS, '/api/backup', ctx).catch(e => e);
     await aguarda();
     expect(res instanceof Error || res.status >= 500).toBe(true);

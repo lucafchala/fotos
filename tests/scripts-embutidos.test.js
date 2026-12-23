@@ -20,6 +20,15 @@ import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { Linter } from 'eslint';
 import { variacoes, blocos } from './helpers/paginas.js';
+import { GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { SCRIPT_ENVIO_PAGINA } from '../src/ui/album.js';
+import { SCRIPT_ESPERA } from '../src/ui/aguarde.js';
+import { SCRIPT_EMBUTIDO } from '../src/ui/navegador-embutido.js';
+import { SCRIPT_ENVIAR } from '../src/ui/enviar.js';
+import { SCRIPT_DESTAQUE_CONTA, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
+import { SCRIPT_FUSO, SCRIPT_CONTAGEM, SCRIPT_PREVIA } from '../src/ui/em-breve.js';
+import { SCRIPT_NOVAS, SCRIPT_ROSTO, SCRIPT_VISOR, SCRIPT_AVISO, SCRIPT_BUSCA } from '../src/ui/indice-comum.js';
 
 // Globais de browser que os scripts USAM de fato, uma por uma. Lista fechada
 // de propósito: um nome que não esteja aqui é erro de digitação ou global
@@ -28,7 +37,7 @@ import { variacoes, blocos } from './helpers/paginas.js';
 const GLOBAIS_DO_BROWSER = [
   'window', 'document', 'console', 'navigator', 'location', 'history', 'performance',
   'localStorage', 'sessionStorage', 'fetch', 'URL', 'URLSearchParams', 'Blob', 'TextDecoder', 'FileReader', 'Image',
-  'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame',
+  'TextEncoder', 'atob', 'Notification', 'Event', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame',
   'addEventListener', 'innerWidth', 'innerHeight', 'scrollY', 'scrollTo',
   // Galeria própria (#235): diagramação (getComputedStyle, ResizeObserver), a
   // seção ativa na faixa de chips (IntersectionObserver),
@@ -65,6 +74,22 @@ const REGRAS = {
 
 const linter = new Linter();
 
+// Os scripts que nenhuma variação acima emite inteiros (a galeria grande sai
+// como arquivo; outros dependem de opção ligada) entram pela constante. Só no
+// lint e sem a regra de uso antes da declaração: os grandes leem de dentro de
+// funções o que é declarado mais abaixo. SCRIPT_ENVIO (album.js) e
+// SCRIPT_ENTRADA ficam de fora enquanto tiverem variável morta.
+const CONSTANTES = {
+  GALERIA_JS: GALERIA_JS.texto, GALERIA_EXTRA_JS: GALERIA_EXTRA_JS.texto,
+  SCRIPT_ENVIO_PAGINA, SCRIPT_ESPERA, SCRIPT_EMBUTIDO, SCRIPT_ENVIAR,
+  SCRIPT_DESTAQUE_CONTA, DESTAQUE_EMBED_JS, SCRIPT_FUSO, SCRIPT_CONTAGEM, SCRIPT_PREVIA,
+  SCRIPT_NOVAS: SCRIPT_NOVAS('album'), SCRIPT_ROSTO, SCRIPT_VISOR, SCRIPT_AVISO, SCRIPT_BUSCA,
+};
+const emitidos = () => ({
+  ...variacoes(),
+  ...Object.fromEntries(Object.entries(CONSTANTES).map(([nome, src]) => [nome, `<script>${src}</script>`])),
+});
+
 // Funções que o HTML chama PELO NOME (`data-callback="onTurnstileSuccess"`
 // do widget do Turnstile) não têm chamador visível dentro do script. Em vez
 // de desligar a regra, elas são declaradas "exportadas" a partir do próprio
@@ -75,7 +100,7 @@ function chamadasPeloNome(html) {
 }
 
 /** @param {string} html @param {string} src */
-function lint(html, src) {
+function lint(html, src, regras = REGRAS) {
   const exportadas = chamadasPeloNome(html);
   const prefixo = exportadas.length ? `/* exported ${exportadas.join(', ')} */\n` : '';
   return linter.verify(prefixo + src, [{
@@ -84,16 +109,17 @@ function lint(html, src) {
       sourceType: 'script',
       globals: Object.fromEntries(GLOBAIS_DO_BROWSER.map(g => [g, 'readonly'])),
     },
-    rules: REGRAS,
+    rules: regras,
   }]).map(m => `${m.line - (prefixo ? 1 : 0)}:${m.column} ${m.ruleId}: ${m.message}`);
 }
 
 // As variações (cada uma que muda o SCRIPT emitido, não só a marcação) moram em
 // tests/helpers/paginas.js: a mesma lista serve à estrutura do HTML e à CSP.
 describe('lint dos scripts emitidos pelas páginas (#127)', () => {
-  it.each(Object.keys(variacoes()))('%s: nenhum bloco tem global implícita, código morto ou uso antes da declaração', nome => {
-    const html = variacoes()[nome];
-    const achados = blocos(html).js.flatMap((src, i) => lint(html, src).map(a => `bloco #${i} ${a}`));
+  it.each(Object.keys(emitidos()))('%s: nenhum bloco tem global implícita, código morto ou uso antes da declaração', nome => {
+    const html = emitidos()[nome];
+    const regras = nome in CONSTANTES ? { ...REGRAS, 'no-use-before-define': 'off' } : REGRAS;
+    const achados = blocos(html).js.flatMap((src, i) => lint(html, src, regras).map(a => `bloco #${i} ${a}`));
     expect(achados).toEqual([]);
   });
 

@@ -23,12 +23,12 @@ evento, carrega 30 miniaturas e baixa 3 fotos no tamanho máximo (com a sonda
 | p95 das miniaturas (`/f/…`) | abaixo de 1 s |
 | Downloads que viram "ocupado" (503 com `Retry-After`) | menos de 2 % (é o Google recusando; a página tenta de novo) |
 | CPU do Worker por pedido (painel da Cloudflare → Workers → Métricas) | sem "Exceeded CPU" |
-| Leituras de KV no dia (painel → KV) | longe dos 100 mil (o healthz e a galeria dividem a cota) |
+| Leituras de KV no dia (painel → KV) | longe da franquia (10 milhões/mês no pago; o healthz e a galeria dividem a cota) |
 | `/api/healthz` depois do ensaio | `ok: true` e `selftest.problems` sem nada novo |
 
 ## Onde rodar
 
-**Contra uma prévia de PR ou um Worker de teste, nunca contra produção no
+**Contra a prévia permanente (a única que o workflow aceita) ou um Worker de teste, nunca contra produção no
 dia.** A prévia tem armazenamento próprio (docs/REFERENCIA.md, "Prévia de
 PR"); o álbum de teste precisa de uma pasta do Drive com umas 500 fotos e
 capítulos, como o de verdade, e da `PREVIA_GOOGLE_DRIVE_API_KEY`.
@@ -70,6 +70,7 @@ já copiado, e não têm como ser medidos na prévia sem copiar os ~80 GB.
 ```js
 import http from 'k6/http';
 import { check, sleep } from 'k6';
+import { Counter, Rate } from 'k6/metrics';
 
 const BASE = __ENV.BASE;
 const SLUG = __ENV.SLUG;
@@ -110,6 +111,10 @@ function fotosDoEvento(html) {
 }
 // --- fim da extração ---
 
+const erros5xx = new Counter('erros_5xx'); // o 503 da sonda e do download é "ocupado", contado à parte
+const ocupado = new Rate('download_ocupado');
+const semFotos = new Counter('paginas_sem_fotos');
+
 export const options = {
   scenarios: {
     // 17 chegadas por segundo durante 60 s = 1.020 pessoas.
@@ -120,6 +125,10 @@ export const options = {
     'http_req_duration{tipo:pagina}': ['p(95)<1500'],
     'http_req_duration{tipo:miniatura}': ['p(95)<1000'],
     checks: ['rate>0.98'],
+    erros_5xx: ['count==0'],
+    paginas_sem_fotos: ['count==0'],
+    download_ocupado: ['rate<0.02'],
+    'http_reqs{tipo:miniatura}': ['count>0'],
   },
 };
 
@@ -128,7 +137,8 @@ export default function () {
   const album = http.get(`${BASE}/galeria/${SLUG}`, req('pagina'));
   check(album, { 'álbum 200': r => r.status === 200 });
   const eventos = eventosDoAlbum(album.body || '');
-  if (!eventos.length) return;
+  if (album.status >= 500) erros5xx.add(1);
+  if (!eventos.length) { semFotos.add(1); return; }
   const cap = eventos[Math.floor(Math.random() * eventos.length)];
   sleep(1);
 
@@ -137,10 +147,15 @@ export default function () {
   const ev = http.get(`${BASE}/galeria/${SLUG}/${cap}`, req('pagina'));
   check(ev, { 'evento 200': r => r.status === 200 });
   const fotos = fotosDoEvento(ev.body || '');
-  if (!fotos.length) return;
+  if (ev.status >= 500) erros5xx.add(1);
+  if (!fotos.length) { semFotos.add(1); return; }
   const ini = Math.floor(Math.random() * Math.max(1, fotos.length - 30));
   const vistas = fotos.slice(ini, ini + 30);
-  http.batch(vistas.map(f => ['GET', `${BASE}/f/${f.id}/400?k=${f.k}`, null, req('miniatura')]));
+  const minis = http.batch(vistas.map(f => ['GET', `${BASE}/f/${f.id}/400?k=${f.k}`, null, req('miniatura')]));
+  for (const m of minis) {
+    check(m, { 'miniatura 200/429': r => [200, 429].includes(r.status) });
+    if (m.status >= 500) erros5xx.add(1);
+  }
   sleep(2);
 
   // 3. Três downloads de fotos diferentes, cada um com a sonda antes, como a página faz.
@@ -149,9 +164,13 @@ export default function () {
     const base = `${BASE}/galeria/${SLUG}/${cap}/baixar/${f.id}?v=max`;
     const sonda = http.get(`${base}&p=1&c=0`, req('sonda'));
     check(sonda, { 'sonda 204/429/503': r => [204, 429, 503].includes(r.status) });
+    ocupado.add(sonda.status === 503);
+    if (sonda.status >= 500 && sonda.status !== 503) erros5xx.add(1);
     if (sonda.status !== 204) continue;
     const baixa = http.get(base, req('download', { responseType: 'none' }));
     check(baixa, { 'download 200/429/503': r => [200, 429, 503].includes(r.status) });
+    ocupado.add(baixa.status === 503);
+    if (baixa.status >= 500 && baixa.status !== 503) erros5xx.add(1);
     sleep(1);
   }
 }

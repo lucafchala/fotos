@@ -26,7 +26,7 @@ export const TEMAS_DE_AJUDA = [
       { p: 'A minha selfie fica guardada?', r: 'Não. Ela vai para a Amazon Rekognition, em São Paulo, só para a comparação, e nem o site nem a Amazon a guardam. Neste aparelho fica só a lista das fotos encontradas, para você voltar a ela depois em <b>Ver minhas fotos</b>.' },
       { p: 'Como tirar uma selfie que funciona bem?', r: 'De frente, com o rosto inteiro dentro do oval, olhando para a câmera. Luz de frente (janela ou lâmpada à sua frente, não atrás). Sem óculos escuros nem boné.' },
       { p: 'O que é "Talvez seja você"?', r: 'São fotos menos parecidas com a selfie: você de lado, de longe ou com pouca luz. Confira uma por uma.' },
-      { p: 'Faltou foto minha. E agora?', r: 'A busca é aproximada: pode faltar foto e pode aparecer alguém parecido. Tente outra selfie e, para ter certeza, olhe o evento inteiro em <b>Ver todas as fotos</b>.' },
+      { p: 'Faltou foto minha. E agora?', r: 'A busca é aproximada: pode faltar foto e pode aparecer alguém parecido. Tente outra selfie e, para ter certeza, olhe o evento inteiro: na página do álbum, os eventos estão logo abaixo.' },
       { p: 'Chegaram fotos novas. Preciso buscar de novo?', r: 'Não. No aparelho em que você buscou, <b>Ver minhas fotos</b> confere sozinho as fotos que chegaram depois e marca as novas.' },
       { p: 'Posso fazer um cartão para os stories?', abertura: true, r: 'Sim. Depois da busca, toque em <b>Criar cartão para os stories</b>: o próprio celular monta uma imagem com as suas melhores fotos. Nada é enviado; ela só sai do aparelho se você compartilhar ou baixar.' },
       { p: 'Não quero aparecer na busca', r: 'Na página do álbum, toque em <b>Achar minhas fotos pelo rosto</b> e, no fim da janela, em <b>Não quero aparecer na busca</b>; depois mande uma selfie: o seu rosto sai do índice, inclusive das fotos que chegarem depois. As fotos continuam no álbum; para tirar uma foto, veja <a href="{base}/ajuda/remover">Tirar uma foto do álbum</a>.' },
@@ -42,7 +42,7 @@ export const TEMAS_DE_AJUDA = [
       { p: 'Apareceu "Você está na fila"', r: 'Muita gente está baixando ao mesmo tempo. O site tenta de novo sozinho: deixe a página aberta.' },
       { p: 'No iPhone, onde a foto vai parar?', r: 'Se ela for para o app Arquivos, abra a foto lá e toque em Compartilhar → <b>Salvar imagem</b> para mandá-la para o app Fotos.' },
       { p: 'Como mando uma foto para alguém?', r: 'Abra a foto e toque em <b>Compartilhar</b>. O link abre direto naquela foto, e no WhatsApp a prévia já mostra a própria foto.' },
-      { p: 'Posso guardar as que gostei?', r: 'Toque na estrela (<b>Favoritar</b>) nas fotos que você gostou. Depois dá para ver só as favoritas e mandar todas num link só.' },
+      { p: 'Posso guardar as que gostei?', r: 'Toque no coração (<b>Favoritar</b>) nas fotos que você gostou. Depois dá para ver só as favoritas e mandar todas num link só.' },
     ],
   },
   {
@@ -62,7 +62,7 @@ export const TEMAS_DE_AJUDA = [
     titulo: 'Tirar uma foto do álbum',
     resumo: 'Como pedir para tirar uma foto e o que acontece depois.',
     perguntas: [
-      { p: 'Como peço para tirar uma foto?', r: 'Abra a foto e toque em <b>Pedir remoção desta foto</b>. Conte o motivo: o pedido vai direto para quem cuida do álbum.' },
+      { p: 'Como peço para tirar uma foto?', r: 'Abra a foto e toque em <b>Pedir remoção</b>, embaixo dela. Conte o motivo: o pedido vai direto para quem cuida do álbum.' },
       { p: 'A foto some na hora?', r: 'Não: quem cuida do álbum lê o pedido e tira a foto se for o caso. Quando ela sai, sai também das cópias do site.' },
       { p: 'Quero só sair da busca pelo rosto', r: 'Isso é outra coisa: veja <a href="{base}/ajuda/rosto">Achar minhas fotos pelo rosto</a> → "Não quero aparecer na busca".' },
       { p: 'E os meus dados pessoais?', r: 'Para pedidos sobre seus dados (acesso, correção, exclusão), escreva para <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a>. Os detalhes estão na <a href="https://fotos.lucafchala.com/privacidade">Política de Privacidade</a>.' },
@@ -74,8 +74,8 @@ export const TEMAS_DE_AJUDA = [
     resumo: 'Eventos, busca por palavra, tela cheia e o álbum na tela inicial.',
     perguntas: [
       { p: 'Como acho um evento?', r: 'Na página do álbum, role a tela: os eventos vêm logo abaixo, em ordem de data. Dentro de um evento, as setas levam ao anterior e ao próximo.' },
-      { p: 'Dá para procurar por número de camisa ou palavra?', r: 'Sim: use <b>Procurar nas fotos</b> e digite um número, uma palavra de uma faixa ou uma coisa (palco, bolo, bola).' },
-      { p: 'Como vejo em tela cheia?', r: 'Toque na foto. Deslize para os lados para passar as fotos. Para dar zoom, faça pinça ou toque duas vezes.' },
+      { p: 'Dá para procurar por número de camisa ou palavra?', r: 'Sim: use <b>Procurar nas fotos</b> e digite uma coisa (palco, bolo, bola). Número de camisa e palavra de faixa também valem, mas só foram lidos em parte das fotos.' },
+      { p: 'Como vejo em tela cheia?', r: 'Toque na foto. Deslize para os lados para passar as fotos. Para dar zoom, faça pinça (no computador, clique na foto). Tocar duas vezes marca como favorita.' },
       { p: 'Como coloco o álbum na tela inicial?', r: 'No iPhone: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b>. No Android: no menu do navegador (⋮), <b>Adicionar à tela inicial</b>.' },
       { p: 'Como recebo aviso de foto nova?', r: 'Toque em <b>Avisar quando chegar foto nova</b> e permita as notificações. No iPhone, o aviso só funciona com o álbum na tela de início. Chega no máximo um aviso a cada 3 horas.' },
     ],
@@ -98,7 +98,7 @@ export const TEMAS_DE_AJUDA = [
     perguntas: [
       { p: 'Achei um erro no site', r: 'Conte pelo <a href="https://fotos.lucafchala.com/suporte">formulário de suporte</a>: o que você tentou fazer, o que aconteceu e em qual aparelho (iPhone, Android, computador).' },
       { p: 'Tenho uma reclamação ou sugestão', r: 'Use o mesmo <a href="https://fotos.lucafchala.com/suporte">formulário de suporte</a>. Toda mensagem é lida.' },
-      { p: 'É sobre uma foto específica', r: 'Abra a foto e toque em <b>Pedir remoção desta foto</b>, que já leva junto qual é a foto. Veja <a href="{base}/ajuda/remover">Tirar uma foto do álbum</a>.' },
+      { p: 'É sobre uma foto específica', r: 'Abra a foto e toque em <b>Pedir remoção</b>, que já leva junto qual é a foto. Veja <a href="{base}/ajuda/remover">Tirar uma foto do álbum</a>.' },
     ],
   },
 ];

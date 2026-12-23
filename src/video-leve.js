@@ -8,8 +8,9 @@
 // `v/<id>/<720|1080>.mp4`. O player pede `?q=720` ou `?q=1080`; sem a versão
 // leve, sai o original, como antes. O "Baixar" continua entregando o original.
 //
-// A varredura do R2 (#385) só olha `w/` e `o/`: `v/` fica enquanto o vídeo
-// estiver no álbum, e sai com ele (apagaCopiasDaFoto, em foto-rota.js).
+// A varredura do R2 (#385) só olha `w/` e `o/`, e `v/` não tem prazo: sai com o
+// vídeo ocultado ou apagado do Drive (apagaCopiasDaFoto, em foto-rota.js). Fica
+// no bucket se o vídeo for só movido da pasta ou se o projeto for excluído.
 //
 // A API de envio é só do workflow: o mesmo ROSTO_INDEXADOR_TOKEN do indexador
 // (nenhum segredo novo). Sem ele, 404 de rota inexistente.
@@ -108,7 +109,7 @@ export async function handleVideoLeve(request, env, url, r) {
     const t = Number(url.searchParams.get('t'));
     if (!(t > 0) || t > VIDEO_LEVE_MAX) return r.erro('Tamanho inválido.', 400);
     // O teto do bucket (src/r2-limite.js): cheio, o vídeo segue saindo do Drive.
-    if (!(await r2TemEspaco(env, t + R2_FOLGA_LEVE))) return r.erro('R2 cheio.', 507);
+    if (!(await r2TemEspaco(env, t, R2_FOLGA_LEVE))) return r.erro('R2 cheio.', 507);
     const mpu = await env.FOTOS_R2.createMultipartUpload(chave, { httpMetadata: { contentType: 'video/mp4' } });
     return r.ok({ u: mpu.uploadId });
   }

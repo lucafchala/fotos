@@ -531,10 +531,12 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
       function isFiltering(){
         return (searchEl && searchEl.value.trim() !== '') || activeCat !== 'all';
       }
+      // "aniversario" acha "Aniversário".
+      function semAcento(s){ return String(s || '').normalize('NFD').replace(/\\p{M}/gu, ''); }
       function matches(card, q){
         if (activeCat !== 'all' && card.getAttribute('data-cat') !== activeCat) return false;
         if (!q) return true;
-        return (card.getAttribute('data-title') + ' ' + card.getAttribute('data-cat')).indexOf(q) !== -1;
+        return semAcento(card.getAttribute('data-title') + ' ' + card.getAttribute('data-cat')).indexOf(semAcento(q)) !== -1;
       }
       function syncHeadings(){
         var heads = document.querySelectorAll('[data-year-head]');

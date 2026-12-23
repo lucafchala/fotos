@@ -6,19 +6,21 @@
 //  2. o pedido: isca, token, Turnstile, aceite, selfie; o limite por IP cabe a
 //     turma pedindo junta do Wi-Fi da escola;
 //  3. a selfie: só o dono e a editora a veem; decidir (ou 7 dias parada) a
-//     apaga; ela nunca vai à Amazon;
+//     apaga; só vai à Amazon se o pedido pede a busca;
 //  4. aprovado, só o aparelho que pediu entra; o limite de aparelhos por nome,
 //     cancelar, liberar, "fechar todos" e o "Em breve" valem;
 //  5. o cartão com cadeado no álbum não leva `ix-card` nem `data-cap` (o
 //     indexador da busca pelo rosto do álbum oficial não segue o link);
 //  6. o nome contra a lista: sem acento, sem o nome do meio, com partícula.
 // Nomes FICTÍCIOS: a lista real (menores de idade) nunca entra no repositório.
+import { confereNonceDaPagina } from './helpers/nonce.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import worker, { mintFormToken, podeVerGaleria, familiaDaBusca, erroDoEventoSoParaAprovados, acessoDoCron } from '../src/index.js';
-import { saveEvents, albumAbertoAoPublico, albumListado, getEvents, baseDaGaleria, enderecoDoAlbum } from '../src/utils.js';
+import worker, { mintDriveNonce, mintFormToken, podeVerGaleria, familiaDaBusca, erroDoEventoSoParaAprovados, acessoDoCron } from '../src/index.js';
+import { saveEvents, albumAbertoAoPublico, albumListado, getEvents, baseDaGaleria, enderecoDoAlbum, degradedHealth } from '../src/utils.js';
+import { varreQuadrosDoAcesso } from '../src/foto-rota.js';
 import {
   chaveDoNome, nomeConfere, achaNaLista, normalizaLista, nomeLimpo, descreveAparelho, quadroDoPedido, chaveDaSelfie,
-  esqueceCancelados, temAcesso, podaPedidos, nomeDoCookie,
+  esqueceCancelados, temAcesso, podaPedidos, nomeDoCookie, apagaAcessoDoProjeto,
 } from '../src/acesso.js';
 import { albumHTML, cartaoFechadoHTML, posicaoDoFechado } from '../src/ui/album.js';
 import { capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
@@ -173,6 +175,10 @@ describe('a regra: a festa nunca é pública', () => {
       expect(html, caminho).not.toContain('type="file"');
       expect(html, caminho).toMatch(/data-desafio="(virar-sorrir|sorrir-virar)"/);
     }
+  });
+
+  it('os scripts da tela do cadeado levam o nonce do cabeçalho', async () => {
+    await confereNonceDaPagina(await pede(`${DOMINIO}/${FESTA.slug}`));
   });
 
   it('no site principal, a galeria leva ao endereço no domínio do álbum (o cookie mora lá)', async () => {
@@ -800,5 +806,121 @@ describe('revisão: decidir, a página e os nomes', () => {
       .toEqual(['Ana Souza', 'Bruno Lima', 'Carla Dias', 'Davi Reis', 'Eva Melo', 'Felipe Rocha', 'Gabi Nunes']);
     // Duas colunas de nome (a segunda pode ser o responsável): só a primeira.
     expect(normalizaLista('Ana Souza\tMaria Souza')).toEqual(['Ana Souza']);
+  });
+});
+
+describe('as fotos do rosto no R2 nunca ficam para trás', () => {
+  const liberado = async () => {
+    await pedir();
+    const [p] = pedidos();
+    db.sqlite.prepare("UPDATE acesso_pedido SET status = 'aprovado', auto = 1, decidido_em = ? WHERE id = ?").run(new Date().toISOString(), p.id);
+    return p.id;
+  };
+
+  it('apagar o projeto apaga também os quadros de quem entrou sozinho', async () => {
+    await liberado();
+    expect(selfies()).toHaveLength(3);
+    await apagaAcessoDoProjeto(env, FESTA.slug);
+    expect(selfies()).toEqual([]);
+    expect(pedidos()).toEqual([]);
+  });
+
+  it('o R2 recusou o delete: fica registrado, e a varredura apaga depois do prazo', async () => {
+    await pedir();
+    const [p] = pedidos();
+    const apagar = r2.delete;
+    r2.delete = async () => { throw new Error('R2 fora'); };
+    expect((await decide(p.id, 'recusar')).status).toBe(200);
+    r2.delete = apagar;
+    expect(selfies()).toHaveLength(3);
+    expect(degradedHealth().map(d => d.label)).toContain('acesso: uma foto do rosto não saiu do R2');
+    // Dentro do prazo, nada sai (um pedido esperando não pode perder as fotos).
+    await varreQuadrosDoAcesso(env, Date.now() + 5 * 86400_000);
+    expect(selfies()).toHaveLength(3);
+    await varreQuadrosDoAcesso(env, Date.now() + 8 * 86400_000);
+    expect(selfies()).toEqual([]);
+  });
+});
+
+describe('o prazo das fotos do rosto, no pior caso', () => {
+  // O envio logo depois da passada diária: o caso em que a foto mais espera.
+  for (const [nome, passada] of /** @type {const} */ ([['a poda dos pedidos', podaPedidos], ['a varredura do R2', varreQuadrosDoAcesso]])) {
+    it(`${nome} apaga antes de a foto completar 7 dias`, async () => {
+      await pedir();
+      const enviado = Date.now();
+      let dia = 0;
+      // Passadas de 24 h em 24 h, a primeira um minuto antes do envio.
+      while (selfies().length && dia < 10) await passada(env, enviado - 60_000 + ++dia * 86400_000);
+      expect(dia * 86400_000 - 60_000).toBeLessThanOrEqual(7 * 86400_000);
+    });
+  }
+});
+
+describe('o limite de aparelhos vale com aprovações ao mesmo tempo', () => {
+  it('três pedidos do mesmo nome aprovados juntos: uma pessoa, dois aparelhos', async () => {
+    await pedir(); await pedir(); await pedir();
+    const respostas = await Promise.all(pedidos().map(p => decide(p.id, 'aprovar')));
+    expect(respostas.map(r => r.status).sort()).toEqual([200, 200, 409]);
+    const conta = (/** @type {string} */ t) => /** @type {any} */ (db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get()).n;
+    expect(conta('acesso_pessoa')).toBe(1);
+    expect(conta('acesso_aparelho')).toBe(2);
+    // O recusado pelo limite segue esperando, com as fotos.
+    expect(pedidos().filter(p => p.status === 'pendente')).toHaveLength(1);
+    expect(selfies()).toHaveLength(3);
+  });
+});
+
+describe('trocar o endereço leva junto o que há do acesso', () => {
+  it('um projeto que já teve aprovação: depois de trocar e apagar, não sobra nome nem foto', async () => {
+    const projeto = { id: '9', slug: 'projeto-antigo', title: 'Projeto', accessType: 'public', driveUrl: 'https://drive.google.com/drive/folders/PASTA_QUALQUER_01', visible: true };
+    await saveEvents(env, [structuredClone(ALBUM), projeto]);
+    db.sqlite.prepare("INSERT INTO acesso_pessoa (id, slug, nome, chave, criada_em) VALUES ('p1', 'projeto-antigo', 'Fulana de Tal', 'fulana de tal', '2026-12-01')").run();
+    await r2.put('acesso/projeto-antigo/0123456789abcdef.jpg', 'quadro');
+    const put = await pede(`${SITE}/api/events/9`, { metodo: 'PUT', cookie: DONO, json: { slug: 'projeto-novo' } });
+    expect(put.status).toBe(200);
+    const slugs = () => /** @type {any[]} */ (db.sqlite.prepare('SELECT slug FROM acesso_pessoa').all()).map(x => x.slug);
+    expect(slugs()).toEqual(['projeto-novo']);
+    expect(selfies()).toEqual(['acesso/projeto-novo/0123456789abcdef.jpg']);
+    expect((await pede(`${SITE}/api/events/9`, { metodo: 'DELETE', cookie: DONO })).status).toBe(200);
+    expect(slugs()).toEqual([]);
+    expect(selfies()).toEqual([]);
+  });
+});
+
+// Os casos acima limpam o cache à mão ou só olham o resultado final: aqui o
+// cache está quente (a pessoa acabou de abrir a página), como em produção.
+describe('revisão: na hora, só no D1', () => {
+  it('cancelar e liberar valem com o cache quente, sem escrever no KV', async () => {
+    const um = await entra({ nome: 'Fulana de Tal Exemplo' });
+    const dois = await entra({ nome: 'Beltrano de Tal Exemplo' });
+    expect(await vePagina(um.acesso)).toBe(true);
+    expect(await vePagina(dois.acesso)).toBe(true);
+    const put = vi.spyOn(env.FOTOS, 'put');
+    const aparelho = decodeURIComponent(um.acesso.split('=')[1]).split('.')[1];
+    expect((await pede(`${DOMINIO}/api/acesso/liberar`, { cookie: DONO, json: { slug: FESTA.slug, aparelho } })).status).toBe(200);
+    expect(await vePagina(um.acesso)).toBe(false);
+    const pessoa = decodeURIComponent(dois.acesso.split('=')[1]).split('.')[0];
+    expect((await pede(`${DOMINIO}/api/acesso/cancelar`, { cookie: DONO, json: { slug: FESTA.slug, pessoa } })).status).toBe(200);
+    expect(await vePagina(dois.acesso)).toBe(false);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('"fechar todos" também marca pessoas e aparelhos como cancelados no D1', async () => {
+    await entra();
+    expect((await pede(`${DOMINIO}/api/acesso/fechar-todos`, { cookie: DONO, json: { slug: FESTA.slug, confirma: 'FECHAR' } })).status).toBe(200);
+    for (const [tabela, campo] of [['acesso_pessoa', 'cancelada_em'], ['acesso_aparelho', 'cancelado_em']]) {
+      expect(/** @type {any} */ (db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${tabela} WHERE ${campo} = ''`).get()).n, tabela).toBe(0);
+    }
+  });
+
+  // O pedido vai completo (nonce e aceite), para que só a regra da festa o recuse.
+  it('o link do Drive da festa não sai, nem para um pedido completo', async () => {
+    const pedeLink = async (/** @type {string} */ slug) => pede(`${SITE}/api/drive-link`, {
+      json: { slug, turnstileToken: 'tok', consent: true, driveNonce: await mintDriveNonce(env, slug) },
+    });
+    expect((await pedeLink(ALBUM.slug)).status).toBe(200);
+    const r = await pedeLink(FESTA.slug);
+    expect(r.status).toBe(403);
+    expect(await r.text()).not.toContain('PASTA_DA_FESTA_1');
   });
 });

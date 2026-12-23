@@ -6,7 +6,7 @@
  * @param {Record<string, string>} [inicial] chave → conteúdo
  */
 export function r2Falso(inicial = {}) {
-  /** @type {Map<string, { corpo: string, tipo: string }>} */
+  /** @type {Map<string, { corpo: string, tipo: string, uploaded?: Date }>} */
   const objetos = new Map(Object.entries(inicial).map(([k, v]) => [k, { corpo: v, tipo: 'image/webp' }]));
   /** @type {string[]} */
   const gravadas = [];
@@ -32,7 +32,7 @@ export function r2Falso(inicial = {}) {
     },
     async put(/** @type {string} */ k, /** @type {any} */ corpo, /** @type {any} */ opcoes = {}) {
       const texto = typeof corpo === 'string' ? corpo : await new Response(corpo).text();
-      objetos.set(k, { corpo: texto, tipo: (opcoes.httpMetadata && opcoes.httpMetadata.contentType) || '' });
+      objetos.set(k, { corpo: texto, tipo: (opcoes.httpMetadata && opcoes.httpMetadata.contentType) || '', uploaded: new Date() });
       gravadas.push(k);
       return {};
     },
@@ -62,9 +62,17 @@ export function r2Falso(inicial = {}) {
         async abort() { multipartes.delete(u); },
       };
     },
-    async list(/** @type {{ prefix?: string }} */ o = {}) {
+    // Como o R2: páginas de `limit` (1000), com `cursor`, e o tamanho de cada um.
+    async list(/** @type {{ prefix?: string, limit?: number, cursor?: string }} */ o = {}) {
       const prefixo = o.prefix || '';
-      return { objects: [...objetos.keys()].filter(k => k.startsWith(prefixo)).map(key => ({ key })), truncated: false };
+      const todas = [...objetos.keys()].filter(k => k.startsWith(prefixo));
+      const ini = Number(o.cursor) || 0;
+      const fim = ini + (o.limit || 1000);
+      return {
+        objects: todas.slice(ini, fim).map(key => ({ key, size: objetos.get(key)?.corpo.length || 0, uploaded: objetos.get(key)?.uploaded })),
+        truncated: fim < todas.length,
+        ...(fim < todas.length ? { cursor: String(fim) } : {}),
+      };
     },
   };
 }

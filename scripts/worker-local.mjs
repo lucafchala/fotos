@@ -35,6 +35,7 @@ export const SENHA_DE_TESTE = 'Senha-De-Teste-2026!';
  *   url: string,
  *   kv: Map<string, string>,
  *   escritas: string[],
+ *   apagadas: string[],
  *   emails: { para: unknown, assunto: unknown }[],
  *   fecha: () => Promise<void>,
  * }} WorkerLocal
@@ -67,6 +68,8 @@ export async function sobeWorker(o = {}) {
   kv.set('admin_password', await hashPassword(SENHA_DE_TESTE));
   /** @type {string[]} */
   const escritas = [];
+  /** @type {string[]} */
+  const apagadas = [];
   /** @type {{ para: unknown, assunto: unknown }[]} */
   const emails = [];
   const FOTOS = {
@@ -89,7 +92,7 @@ export async function sobeWorker(o = {}) {
     /** @param {string} k @param {string} v */
     async put(k, v) { escritas.push(k); kv.set(k, String(v)); },
     /** @param {string} k */
-    async delete(k) { kv.delete(k); },
+    async delete(k) { apagadas.push(k); kv.delete(k); },
     /** @param {{ prefix?: string }} [opts] */
     async list({ prefix = '' } = {}) {
       return { keys: [...kv.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true, cursor: null };
@@ -188,6 +191,7 @@ export async function sobeWorker(o = {}) {
     kv,
     escritas,
     emails,
+    apagadas,
     async fecha() {
       await Promise.all(pendentes);
       await new Promise(ok => servidor.close(() => ok(undefined)));

@@ -11,7 +11,7 @@ import {
   GATE_METODOS, EMAIL_CODE_TTL_SECS, EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_DAILY_CAP, EMAIL_RE,
   NOSCRIPT_SWEEP_WINDOW_SECS, NOSCRIPT_SWEEP_MIN_SLUGS,
 } from './config.js';
-import { readJsonBody, jsonOk, signingSecret, verifyTurnstile, tooManyRequests, jsonErr } from './respostas.js';
+import { readJsonBody, jsonOk, signingSecret, verifyTurnstile, tooManyRequests, jsonErr, SITE_URL } from './respostas.js';
 import { pastaDoDrive } from './drive.js';
 import { verifyToken, signToken } from './security.js';
 import { getTermsHash } from './consentimento.js';
@@ -207,7 +207,8 @@ export async function handleDriveLink(request, env, ctx) {
       (request.headers.get('User-Agent') || '').slice(0, 400),
       (request.headers.get('Accept-Language') || '').slice(0, 120),
       (request.headers.get('Referer') || '').slice(0, 400),
-      String(body.pageUrl || '').slice(0, 400),
+      // Montada aqui: a página não a manda, e o corpo do pedido não é prova.
+      `${SITE_URL}/${slug}`,
     ];
     const stmt = env.CONSENT_DB.prepare(
       `INSERT INTO image_use_consent

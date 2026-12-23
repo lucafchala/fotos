@@ -138,3 +138,13 @@ describe('original sob demanda', () => {
     expect(kvm.has('r2:varredura')).toBe(false);
   });
 });
+
+describe('vídeo leve (`v/`)', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(AGORA); });
+  afterEach(() => { vi.useRealTimers(); });
+  it('não vence com o prazo do original: segue servido depois de 30 dias', async () => {
+    const b = r2({ 'v/ID1/720.mp4': R2_ORIGINAL_VALIDADE_MS / DIA + 40 });
+    expect(await videoDoR2({ FOTOS_R2: b }, 'ID1', null, 'v/ID1/720.mp4')).not.toBeNull();
+    expect(await videoDoR2({ FOTOS_R2: b }, 'ID1', { offset: 0 }, 'v/ID1/720.mp4')).not.toBeNull();
+  });
+});

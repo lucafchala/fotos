@@ -14,7 +14,7 @@ import {
 import { enviarHTML } from './ui/enviar.js';
 import { signToken, verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
 import {
-  FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, ENVIO_PASSE_IP_BUCKET, ENVIO_PASSE_TTL_SECS, ENVIO_DECLARACAO, ENVIO_IP_BUCKET,
+  AUTOR_PADRAO, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, ENVIO_PASSE_IP_BUCKET, ENVIO_PASSE_TTL_SECS, ENVIO_DECLARACAO, ENVIO_IP_BUCKET,
   ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA, ENVIO_MAX_BYTES, ENVIO_PARTE_IP_BUCKET, ENVIO_PARTE_MAX_BYTES, ENVIO_PARTE_MULTIPLO,
 } from './config.js';
 import { registraAceite } from './aceite.js';
@@ -97,7 +97,7 @@ async function contextoDoEnvio(request, env, slug, ctx) {
   if (!envioLigado(env) || typeof slug !== 'string' || !validateSlug(slug)) return { ok: false, status: 404 };
   if (!await podeVerGaleria(request, env, slug)) return { ok: false, status: 404 };
   const event = (await getEvents(env)).find(e => e.slug === slug);
-  // Evento só para aprovados (v6.3.0): só o dono e a editora sobem fotos.
+  // Evento só para aprovados (v6.3.0): sem envio pelo site, para ninguém.
   if (!event || isRestrictedAccess(event) || exigeAprovacao(event) || !event.galeriaCapitulos) return { ok: false, status: 404 };
   // Com `ctx`, lista de capítulos e pastas de envio vencidas são servidas na
   // hora e relidas em segundo plano (v4.2.0): sem ele, a página esperava o
@@ -180,7 +180,7 @@ function respostaDoErroDeEnvio(e) {
     if (espera) res.headers.set('Retry-After', String(espera));
     return res;
   };
-  const FORA = 'O envio pelo site está fora do ar agora. Use a pasta do álbum no Google Drive, no fim da página.';
+  const FORA = 'O envio pelo site está fora do ar agora.';
   switch (e.codigo) {
     case 'cheio': return r('O álbum está sem espaço para receber fotos agora.', 'cheio', 507);
     case 'sessao': return r('Este envio expirou. Começando de novo.', 'sessao', 410);
@@ -204,7 +204,7 @@ const erroDeEnvio = (error, codigo, status) => jsonOk({ error, codigo }, status)
  */
 function assinaturaLivre(event, assinatura) {
   const k = chavePasta(assinatura);
-  for (const nome of parseCreditos(event.galeriaCreditos).values()) if (chavePasta(nome) === k) return false;
+  for (const nome of [...parseCreditos(event.galeriaCreditos).values(), AUTOR_PADRAO]) if (chavePasta(nome) === k) return false;
   return true;
 }
 
@@ -302,8 +302,12 @@ export async function handleEnvioInicia(request, env, ctx) {
   // O destino tem de estar na lista do SERVIDOR: o ID veio do navegador.
   const destino = c.destinos.find(d => d.id === body.pasta);
   if (!destino) return jsonErr('Evento inválido. Recarregue a página.', 400);
-  const limpa = limpaAssinatura(body.assinatura);
-  const assinatura = limpa && assinaturaLivre(c.event, limpa) ? limpa : '';
+  // Com o passe já emitido, o nome pode ter mudado: recusa com aviso, em vez
+  // de mandar as fotos com o crédito da turma sem a pessoa saber.
+  const assinatura = limpaAssinatura(body.assinatura);
+  if (typeof body.assinatura === 'string' && body.assinatura.trim() && !(assinatura && assinaturaLivre(c.event, assinatura))) {
+    return erroDeEnvio('Esse nome não pode ser usado no crédito: use o seu nome (letras, números, espaço, ponto e hífen), ou deixe em branco.', 'nome', 400);
+  }
 
   try {
     if (await procuraDuplicata(env, destino.id, destino.rk, body.fp)) {
@@ -312,7 +316,7 @@ export async function handleEnvioInicia(request, env, ctx) {
     }
     if (!await cabeNoDrive(env, tamanho)) throw new EnvioError('cheio', 'sem margem de espaço no Drive do envio');
     // Tetos do dia, por álbum: arquivos começados e megabytes prometidos.
-    const TETO = 'O álbum já recebeu muitas fotos hoje. Tente de novo amanhã, ou mande pela pasta do álbum no Google Drive.';
+    const TETO = 'O álbum já recebeu muitas fotos hoje. Tente de novo amanhã.';
     if (await somaDoDia(env, `envio:arquivos:${slug}`, 1) > ENVIO_TETO_ARQUIVOS_DIA) return erroDeEnvio(TETO, 'teto', 429);
     if (await somaDoDia(env, `envio:mb:${slug}`, Math.ceil(tamanho / 1048576)) > ENVIO_TETO_MB_DIA) return erroDeEnvio(TETO, 'teto', 429);
     const uri = await criaSessao(env, {

@@ -11,10 +11,11 @@
 //  4. contadores por capítulo, sitemaps, nomes amigáveis com o capítulo;
 //  5. o orçamento de subrequisições do plano gratuito.
 
+import { confereNonceDaPagina } from './helpers/nonce.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken, urlsDoIndexNow } from '../src/index.js';
 import { limpaCacheDrive, listaCapitulos, lerResumo, nomeDeCapitulo, slugBaseDeCapitulo, ordemDeCapitulos } from '../src/drive.js';
-import { saveEvents, readCounters, deleteCounters } from '../src/utils.js';
+import { saveEvents, readCounters, deleteCounters, counterStub } from '../src/utils.js';
 import { GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_CAP } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';
@@ -157,7 +158,11 @@ describe('o índice', () => {
     expect(h).not.toContain('AIzaChaveDeTeste123');
   });
 
-  it('capítulo nunca aberto: espaço reservado e "Ver fotos"; depois de aberto, contagem e capa', async () => {
+  it('os scripts do índice levam o nonce do cabeçalho', async () => {
+    await confereNonceDaPagina(await get('/galeria/formatura'));
+  });
+
+  it('capítulo nunca aberto: espaço reservado e "Ver fotos"; sem Cache API, o resumo não sobrevive ao isolate', async () => {
     let h = await html('/galeria/formatura');
     expect(h).toContain('Ver fotos');
     expect(h).not.toContain('<img');
@@ -539,6 +544,20 @@ describe('contadores por capítulo', () => {
     expect(depois['galeria_views:formatura:abertura']).toBe(0);
     expect(depois['galeria_views:formatura-2']).toBe(0);
   });
+
+  // Pela ROTA do painel, com vizinhos que já têm número: o teste acima chama
+  // deleteCounters direto, e um vizinho em zero não distingue "sobreviveu" de
+  // "foi apagado junto".
+  it('a rota de excluir leva os contadores do projeto e deixa os dos vizinhos', async () => {
+    const meus = ['galeria_views:formatura', 'galeria_views:formatura:abertura', 'foto:formatura:FOTO_E1_000001', 'views:formatura'];
+    const vizinhos = ['galeria_views:formatura-2', 'galeria_views:formatura-2:abertura', 'galeria_views:outro:abertura', 'foto:formatura-2:FOTO_E1_000001'];
+    for (const k of [...meus, ...vizinhos]) await counterStub(env).increment(k, 3);
+    const r = await worker.fetch(new Request(`${SITE}/api/events/1`, { method: 'DELETE', headers: { Cookie: `__Host-session=${TOKEN}`, Origin: SITE } }), env, ctx);
+    expect(r.status).toBe(200);
+    const depois = await contadores([...meus, ...vizinhos]);
+    for (const k of meus) expect(depois[k], k).toBe(0);
+    for (const k of vizinhos) expect(depois[k], k).toBe(3);
+  });
 });
 
 describe('sitemaps', () => {
@@ -609,10 +628,12 @@ describe('IndexNow e endereço canônico dos capítulos (v3.11.0)', () => {
     for (const r of restritos) expect(urls.filter(u => u.includes(r.slug)), r.slug).toEqual([]);
   });
 
-  it('Drive fora no meio da conta: null (nada é anunciado como retirado)', async () => {
+  it('Drive fora no meio da conta: o que já foi avisado fica (nada é anunciado como retirado)', async () => {
+    const avisado = `${SITE}/galeria/formatura/2024-festa`;
+    await env.FOTOS.put('indexnow:avisadas', JSON.stringify([avisado]));
     vi.stubGlobal('fetch', vi.fn(async () => new Response('erro', { status: 500 })));
     limpaCacheDrive();
-    expect(await urlsDoIndexNow(env, [{ ...EVENTO, visible: true, comingSoon: false }])).toBeNull();
+    expect(await urlsDoIndexNow(env, [{ ...EVENTO, visible: true, comingSoon: false }])).toContain(avisado);
   });
 
   it('álbum com domínio próprio: o sitemap e o IndexNow usam https://<domínio>/<capítulo>, não o /galeria/ que redireciona', async () => {

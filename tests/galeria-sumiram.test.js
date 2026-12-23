@@ -18,7 +18,7 @@ import { saveEvents, getEvents, degradedHealth, resetDegraded } from '../src/uti
 import { SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_RETENCAO_DIAS, SUMIRAM_TENTATIVAS_MAX, SUMIRAM_RETENTA_MIN } from '../src/config.js';
 import { ctxColetor } from './helpers/ctx.js';
 import { r2Falso } from './helpers/r2.js';
-import { retomaSumidas } from '../src/sumiram.js';
+import { retomaSumidas, detectaSumidas, apagaApagadasDoProjeto } from '../src/sumiram.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
 import { limpaMemoDoAlbum } from '../src/snapshot.js';
 import { withDurableObjects } from './helpers/do.js';
@@ -148,7 +148,7 @@ describe('o que NÃO avisa', () => {
     expect(degradedHealth().some(d => d.label === 'fotos sumidas sem conferência')).toBe(false);
   });
 
-  it('listagem nova que estourou o teto de páginas: sem folga, não confere e registra', async () => {
+  it('listagem nova truncada pelo teto de páginas não conclui nada', async () => {
     await abre();
     arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== idFoto(1));
     truncaNaProxima = true; // nextPageToken sem fim: gasta todas as páginas
@@ -246,18 +246,31 @@ describe('foto apagada', () => {
     expect(linhas().length).toBe(1);
   });
 
-  it('sem D1: ainda avisa o dono e a página abre', async () => {
+  it('sem D1 não avisa (não há foto anterior) e a página abre', async () => {
     delete env.CONSENT_DB;
     await abre();
     arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== idFoto(1));
     const r = await relê();
     expect(r.status).toBe(200);
-    // Sem D1 não há foto durável anterior: a memória do isolate cobre só o mesmo isolate.
-    expect(doDono().length).toBeLessThanOrEqual(1);
+    expect(emails).toEqual([]);
   });
 });
 
 describe('orçamento de subrequisições', () => {
+  // `ch` = páginas que a listagem gastou: a folga é o que sobrou do teto.
+  it.each([
+    ['nenhuma folga', 0, 0],
+    ['folga menor que a reserva: entra na fila', 3, 1],
+  ])('%s: não confere e registra a degradação', async (_, sobra, naFila) => {
+    await detectaSumidas(env, { evento: EVENTO, capitulo: '', maxChamadas: 30 },
+      /** @type {any} */ ({ v: 2, em: '2026-11-05T11:00:00.000Z', secoes: [{ nome: '', fotos: [[idFoto(1), 1, 1, 'um.jpg']] }] }),
+      /** @type {any} */ ({ v: 2, em: '2026-11-05T12:00:00.000Z', ch: 30 - sobra, secoes: [] }));
+    expect(consultas).toEqual([]);
+    expect(emails).toEqual([]);
+    expect(degradedHealth().some(d => d.label === 'fotos sumidas sem conferência')).toBe(true);
+    expect(d1.sqlite.prepare('SELECT foto_id FROM galeria_sumidas_pendentes').all().length).toBe(naFila);
+  });
+
   it('releitura com 10 sumidas de 2 autores: Drive + consultas + e-mails cabem no teto da listagem, e o D1 em poucas operações', async () => {
     const c = d1Contado();
     d1 = c.db;
@@ -550,6 +563,10 @@ describe('fila de conferência (v5.2.6)', () => {
     await relê();
     expect(fila().length).toBe(2);
     expect(await retomaSumidas(env, [])).toBe(0);
+    expect(fila()).toEqual([]);
+    // Apagar o projeto limpa na hora, sem esperar o cron.
+    d1.sqlite.prepare("INSERT INTO galeria_sumidas_pendentes (slug, foto_id, nome, autor, capitulo, secao, captura, rk, de, ate, desde) VALUES ('festa', 'FOTO_X_0000001', '', '', '', '', '', '', '', '', '')").run();
+    await apagaApagadasDoProjeto(env, 'festa');
     expect(fila()).toEqual([]);
   });
 });

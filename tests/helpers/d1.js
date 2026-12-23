@@ -58,7 +58,7 @@ export function d1Sqlite() {
 
 /**
  * `d1Sqlite()` que conta as operações (cada run/first/all/raw é uma
- * subrequisição na conta do plano gratuito). Para os testes de "orçamento".
+ * subrequisição na conta do plano gratuito, e um batch inteiro é uma). Para os testes de "orçamento".
  */
 export function d1Contado() {
   const db = d1Sqlite();
@@ -72,5 +72,7 @@ export function d1Contado() {
     }
     return stmt;
   };
+  const batch = db.batch.bind(db);
+  db.batch = comandos => { n++; return batch(comandos); };
   return { db, n: () => n };
 }

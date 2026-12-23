@@ -9,11 +9,12 @@ import {
 import { ehPrevia } from './previa.js';
 import {
   GALERIA_ABERTURA_MAX, GALERIA_RECADO_MAX, DEFAULT_EVENT, LANCAMENTO_MAX_DIAS, GALERIA_ESTILOS, CONTROLE_DIAS_MAX, GALERIA_REMOCAO_MOTIVOS,
-  CORPO_BACKUP_MAX,
+  CORPO_BACKUP_MAX, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX,
 } from './config.js';
 import { chavePixValida } from './pix.js';
 import { normalizaContas, registraMudanca, MAX_LANCAMENTOS } from './contas.js';
 import { getContas, gravaContas } from './rota-contas.js';
+import { marcasParaBackup, restauraMarcas } from './saidas.js';
 import { normalizaBuscaLeituras } from './busca.js';
 import { normalizaDisponivelAte } from './controle.js';
 import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert } from './projeto-regras.js';
@@ -35,9 +36,9 @@ import { checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 // em objetos, os 24 nomes repetidos a cada linha quase dobravam o arquivo.
 // `contas` (v6.11.0) é a prestação de contas inteira; sem ela, a seção não sai.
 /**
- * @param {{ events: Evento[], categories: string[], removalRequests: Record<string, any>[], consent?: Record<string, any>, contas?: import('./contas.js').Contas | null }} data
+ * @param {{ events: Evento[], categories: string[], removalRequests: Record<string, any>[], consent?: Record<string, any>, contas?: import('./contas.js').Contas | null, saidas?: Record<string, any>[] }} data
  */
-export function buildBackup({ events, categories, removalRequests, consent, contas }) {
+export function buildBackup({ events, categories, removalRequests, consent, contas, saidas }) {
   return JSON.stringify({
     version: 3,
     backupAt: new Date().toISOString(),
@@ -47,6 +48,7 @@ export function buildBackup({ events, categories, removalRequests, consent, cont
     removalRequests,
     consent: consent || consentAusente('seção não gerada'),
     ...(contas ? { contas } : {}),
+    ...(saidas?.length ? { saidas } : {}),
   });
 }
 
@@ -403,9 +405,16 @@ export function sanitizeRestoredEvent(ev) {
   if (out.controleEmail !== undefined) out.controleEmail = out.controleEmail === true;
   if (out.controleAprovacao !== undefined) out.controleAprovacao = out.controleAprovacao === true;
   if (out.controleDias !== undefined) { const n = Math.floor(Number(out.controleDias)); out.controleDias = Number.isFinite(n) && n >= 1 ? Math.min(CONTROLE_DIAS_MAX, n) : 0; }
-  for (const g of ['controleGeracao', 'controleGeracaoEmail']) {
+  for (const g of ['controleGeracao', 'controleGeracaoEmail', 'acessoGeracao']) {
     if (out[g] !== undefined) { const n = Math.floor(Number(out[g])); out[g] = Number.isFinite(n) && n >= 0 && n < 1e9 ? n : 0; }
   }
+  // Os mesmos limites do painel (normalizeEventFields).
+  if (Array.isArray(out.photos)) out.photos = out.photos.slice(0, 6);
+  if (out.photoAlts !== undefined) out.photoAlts = Array.isArray(out.photoAlts) ? out.photoAlts.slice(0, 6).map(/** @param {unknown} t */ t => String(t ?? '').trim().slice(0, 140)) : [];
+  if (out.albumPai !== undefined && !Object.values(DOMINIOS_DE_ALBUM).some(a => a.slug === out.albumPai)) out.albumPai = '';
+  for (const b of ['visible', 'cartaoNoAlbum']) if (out[b] !== undefined) out[b] = out[b] !== false;
+  for (const b of ['comingSoon', 'pinned']) if (out[b] !== undefined) out[b] = out[b] === true;
+  if (out.aparelhosPorPessoa !== undefined) { const n = Math.floor(Number(out.aparelhosPorPessoa)); out.aparelhosPorPessoa = Number.isFinite(n) ? Math.min(ACESSO_APARELHOS_MAX, Math.max(1, n)) : 2; }
   if (out.disponivelAte !== undefined) out.disponivelAte = normalizaDisponivelAte(out.disponivelAte);
   if (out.pixChave !== undefined) out.pixChave = chavePixValida(out.pixChave);
   if (out.galeriaEstilo !== undefined && !GALERIA_ESTILOS.includes(out.galeriaEstilo)) out.galeriaEstilo = GALERIA_ESTILOS[0];
@@ -421,7 +430,7 @@ export function sanitizeRestoredEvent(ev) {
 // CSV, então um backup adulterado podia plantar tipo inesperado ou registro
 // sem `id` (colide no Map de dedupe). Só chaves conhecidas sobrevivem.
 const RESTORE_REQUEST_STRINGS = {
-  id: 64, eventSlug: 60, eventTitle: 200, method: 20, value: 500,
+  id: 64, eventId: 64, eventSlug: 60, eventTitle: 200, method: 20, value: 500,
   email: 200, phone: 50, message: 1000, fileName: 200,
   createdAt: 40, resolvedAt: 40,
   emailStatus: 220, confirmEmailStatus: 220, resolvedEmailStatus: 220,
@@ -462,6 +471,16 @@ export function sanitizeRestoredRequest(r) {
 export function mergeRestore(current, backupEvents) {
   const result = [...current];
   let added = 0, updated = 0, skipped = 0;
+  /** @type {string[]} */
+  const slugsRepetidos = [];
+  // Dois projetos no mesmo endereço: um dos dois nunca abre (criar e editar
+  // barram com 409).
+  const enderecoOcupado = /** @param {Evento} bEv */ bEv => {
+    if (!result.some(e => e.id !== bEv.id && e.slug === bEv.slug)) return false;
+    skipped++;
+    slugsRepetidos.push(bEv.slug);
+    return true;
+  };
   for (const raw of backupEvents) {
     // Skip junk entries instead of letting them reach KV (null/string/array).
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { skipped++; continue; }
@@ -471,15 +490,16 @@ export function mergeRestore(current, backupEvents) {
     const bEv = sanitizeRestoredEvent(raw);
     const idx = result.findIndex(e => e.id === bEv.id);
     if (idx === -1) {
+      if (enderecoOcupado(bEv)) continue;
       result.push(bEv);
       added++;
     } else {
       const ct = new Date(result[idx].updatedAt || result[idx].createdAt || 0).getTime();
       const bt = new Date(bEv.updatedAt || bEv.createdAt || 0).getTime();
-      if (bt > ct) { result[idx] = bEv; updated++; }
+      if (bt > ct && !enderecoOcupado(bEv)) { result[idx] = bEv; updated++; }
     }
   }
-  return { events: result, added, updated, skipped };
+  return { events: result, added, updated, skipped, slugsRepetidos };
 }
 
 // Marca o instante da entrega em `backup:ultimo` (o lembrete "último backup há N
@@ -496,13 +516,15 @@ export function mergeRestore(current, backupEvents) {
 export async function handleGetBackup(request, env, ctx, headOnly = false) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
-  const [events, categories, removalRequests, consent, contas] = await Promise.all([
+  const [events, categories, removalRequests, consent, contas, saidas] = await Promise.all([
     getEvents(env, true), getCategories(env), listaPedidos(env), consentParaBackup(env),
     // Contas fora do ar não derrubam o backup do resto, mas o healthz acusa.
-    getContas(env, true).then(c => (c.rev ? c : null), e => { noteDegraded('backup sem a prestação de contas', errMessage(e).slice(0, 120), e); return null; }),
+    // `undefined` é "não li"; `null`, "não há contas".
+    getContas(env, true).then(c => (c.rev ? c : null), e => { noteDegraded('backup sem a prestação de contas', errMessage(e).slice(0, 120), e); return undefined; }),
+    marcasParaBackup(env).catch(e => { noteDegraded('backup sem as saídas da busca pelo rosto', errMessage(e).slice(0, 120), e); return undefined; }),
   ]);
   const date = new Date().toISOString().split('T')[0];
-  const arquivo = buildBackup({ events, categories, removalRequests, consent, contas });
+  const arquivo = buildBackup({ events, categories, removalRequests, consent, contas, saidas });
   if (!headOnly) {
     const marcado = registraUltimoBackup(env);
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(marcado);
@@ -518,6 +540,8 @@ export async function handleGetBackup(request, env, ctx, headOnly = false) {
       // O painel lê isto para avisar, no toast, um backup sem o registro (D1
       // fora) ou só com parte dele (acima do teto) — sem abrir o arquivo.
       'X-Backup-Consentimento': consent.ausente ? 'ausente' : consent.completo ? 'completo' : 'parcial',
+      'X-Backup-Contas': contas === undefined ? 'ausente' : 'completo',
+      'X-Backup-Saidas': saidas === undefined ? 'ausente' : 'completo',
     },
   });
 }
@@ -539,14 +563,14 @@ export async function handleRestoreBackup(request, env) {
   // dias se o KV estivesse fora — e gravar isso como se fosse o estado atual.
   const current = await getEvents(env, true);
   const doBackup = ehPrevia(env) ? neutralizaLinksRestritosNaPrevia(body.events) : body.events;
-  const { events: merged, added, updated, skipped } = mergeRestore(current, doBackup);
+  const { events: merged, added, updated, skipped, slugsRepetidos } = mergeRestore(current, doBackup);
   await saveEvents(env, merged);
   // `categories` e `removalRequestsAdded` entram depois, só quando o backup
   // traz essas seções (v2). A forma inferida do literal não as inclui.
   // `skipped` é dito sempre: um evento do backup que não entrou (sem id ou
   // slug utilizável) precisa aparecer na confirmação, não sumir calado.
   /** @type {Record<string, any>} */
-  const result = { ok: true, added, updated, skipped, total: merged.length };
+  const result = { ok: true, added, updated, skipped, total: merged.length, ...(slugsRepetidos.length ? { slugsRepetidos } : {}) };
 
   // As seções abaixo são independentes: uma que falha NUNCA impede as outras de
   // rodar nem de aparecer na resposta (`<seção>Error`). E a ordem importa para
@@ -588,16 +612,19 @@ export async function handleRestoreBackup(request, env) {
   }
 
   // A prestação de contas (v6.11.0): só ACRESCENTA lançamentos que não existem
-  // (por id). Um backup velho não desfaz uma correção nem publica a página.
+  // (por id) nem foram apagados. Um backup velho não desfaz uma correção nem
+  // publica a página.
   if (body.contas !== undefined) {
     try {
       const doArquivo = normalizaContas(body.contas);
       const atuais = await getContas(env, true);
       const ids = new Set(atuais.lancamentos.map(l => l.id));
-      const novos = doArquivo.lancamentos.filter(l => !ids.has(l.id)).slice(0, Math.max(0, MAX_LANCAMENTOS - ids.size));
+      const apagados = new Set(atuais.apagados);
+      const novos = doArquivo.lancamentos.filter(l => !ids.has(l.id) && !apagados.has(l.id)).slice(0, Math.max(0, MAX_LANCAMENTOS - ids.size));
       if (novos.length) {
         atuais.lancamentos.push(...novos);
-        if (!atuais.rev) { atuais.nota = doArquivo.nota; atuais.onde = doArquivo.onde; }
+        // Livro vazio: os textos, o registro de mudanças e os apagados vêm do arquivo.
+        if (!atuais.rev) { atuais.nota = doArquivo.nota; atuais.onde = doArquivo.onde; atuais.historico = doArquivo.historico; atuais.apagados = doArquivo.apagados; }
         registraMudanca(atuais, `Restaurou de um backup: ${novos.length} lançamentos`, new Date().toISOString());
         await gravaContas(env, atuais);
       }
@@ -608,6 +635,15 @@ export async function handleRestoreBackup(request, env) {
     }
   }
 
+  if (Array.isArray(body.saidas)) {
+    try {
+      Object.assign(result, await restauraMarcas(env, body.saidas));
+    } catch (e) {
+      noteDegraded('restore das saídas da busca pelo rosto falhou', errMessage(e).slice(0, 120), e);
+      result.saidasError = `Não foi possível restaurar quem saiu da busca pelo rosto: ${errMessage(e).slice(0, 200)}. Restaure o mesmo arquivo de novo.`;
+    }
+  }
+
   // Na PRÉVIA de PR, os pedidos de remoção do backup ficam de fora: são dados
   // pessoais de terceiros (e-mail, telefone), e a prévia manda e-mail de
   // verdade — "resolver" um pedido lá escreveria para uma pessoa real sobre
@@ -615,7 +651,7 @@ export async function handleRestoreBackup(request, env) {
   if (Array.isArray(body.removalRequests) && ehPrevia(env)) {
     result.removalRequestsSkipped = body.removalRequests.length;
   } else if (Array.isArray(body.removalRequests)) {
-    let gravados = 0;
+    let gravados = 0, faltam = 0;
     try {
       const byId = new Map((await listaPedidos(env)).map(/** @param {Record<string, any>} r */ r => [r.id, r]));
       /** @type {Record<string, any>[]} */
@@ -630,6 +666,7 @@ export async function handleRestoreBackup(request, env) {
       // Gravados um a um: se o KV recusar no meio, os que já foram ficam, e
       // restaurar o mesmo arquivo de novo continua de onde parou (id que já
       // existe é pulado).
+      faltam = novos.length;
       trimRequests(novos, 500);
       for (const r of novos) { await gravaPedido(env, r); gravados++; }
     } catch (e) {
@@ -637,6 +674,7 @@ export async function handleRestoreBackup(request, env) {
       result.removalRequestsError = `A gravação dos pedidos de remoção parou depois de ${gravados}: ${errMessage(e).slice(0, 200)}. Restaure o mesmo arquivo de novo para continuar.`;
     }
     result.removalRequestsAdded = gravados;
+    if (faltam > gravados) result.removalRequestsLeft = faltam - gravados;
   }
 
   return jsonOk(result);

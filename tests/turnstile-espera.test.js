@@ -56,7 +56,7 @@ describe('galeria: o botão desligado diz por quê', () => {
     // O script da galeria sai num arquivo à parte, não no HTML: lê da fonte.
     const fonte = readFileSync(new URL('../src/ui/galeria.js', import.meta.url), 'utf8');
     const atualiza = trecho(fonte, 'function remAtualizaBotao()', 'function abreRemocao(');
-    expect(atualiza).toContain("espera.hidden = remEnviando || !!remToken || tsEstado === 'falhou';");
+    expect(atualiza).toContain("espera.hidden = remEnviando || !!remToken || tsEstado === 'falhou' || !!(remTsErro && !remTsErro.hidden);");
     const abre = trecho(fonte, 'function abreRemocao(', 'function fechaRemocao(');
     expect(abre).toMatch(/privacidade@lucafchala\.com\.'\);\s*remAtualizaBotao\(\);\s*return;/);
   });

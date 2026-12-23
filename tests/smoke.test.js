@@ -11,6 +11,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import worker from '../src/index.js';
 import { fonteDoPreload } from '../scripts/fonte-do-preload.mjs';
 import { withDurableObjects } from './helpers/do.js';
@@ -183,5 +184,23 @@ describe('CSP aplicada, como o smoke lê (#126)', () => {
     const { res } = await pega();
     expect(res.headers.has('Content-Security-Policy-Report-Only')).toBe(false);
     expect(SMOKE).not.toMatch(/^[^#\n]*content-security-policy-report-only/im);
+  });
+});
+
+describe('relatório do smoke', () => {
+  // A registra() do próprio smoke.sh, executada no bash.
+  const registra = SMOKE.match(/^registra\(\) \{[\s\S]*?^\}$/m)?.[0] ?? '';
+
+  it('um AVISO não sai como FALHA nem entra na lista de falhas', () => {
+    const saida = execFileSync('bash', ['-c', `set -u
+PASS=0; FAIL=0; FAILURES=(); ROWS=()
+${registra}
+registra "a" AVISO "cuidado"
+registra "b" FALHA "quebrou"
+echo "PASS=$PASS FAIL=$FAIL FAILURES=\${FAILURES[*]}"`], { encoding: 'utf8' });
+    const [deAviso] = saida.split('\n');
+    expect(deAviso).toContain('AVISO');
+    expect(deAviso).not.toContain('FALHA');
+    expect(saida).toContain('PASS=1 FAIL=1 FAILURES=b: quebrou');
   });
 });

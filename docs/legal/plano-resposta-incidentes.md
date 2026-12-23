@@ -34,7 +34,7 @@ O incidente chega por um destes caminhos:
 | Denúncia externa | `security@lucafchala.com` (RFC 9116, `/.well-known/security.txt`) |
 | Titular | `/suporte`, `privacidade@lucafchala.com` ou WhatsApp |
 | Monitoramento | `status.lucafchala.com`, `/api/healthz` |
-| Fornecedor | Aviso de incidente da Cloudflare, do Google ou do Resend |
+| Fornecedor | Aviso de incidente da Cloudflare, do Google, do Resend, da AWS ou do GitHub |
 
 **Ao detectar, anote imediatamente** (o relógio da ANPD começa aqui):
 data e hora do conhecimento, quem detectou, por qual canal, o que foi observado.
@@ -49,14 +49,16 @@ Prioridade: **parar o sangramento**, sem destruir evidência.
 
 ```bash
 # 1. Trocar a senha — a troca já revoga todas as outras sessões
-#    (varredura em handleChangePassword). Fazer pelo painel.
+#    (varredura em handleChangePassword, src/rota-login.js). Fazer pelo painel.
 
 # 2. Se não for possível entrar, trocar o secret e derrubar as sessões:
 npx wrangler secret put ADMIN_PASSWORD
-npx wrangler kv key delete --binding=FOTOS "admin_password"      # força reseed pelo secret
-npx wrangler kv key list --binding=FOTOS --prefix "admin_session:"
+# --remote é obrigatório: sem ele o wrangler mexe só no KV LOCAL e a produção
+# continua como estava.
+npx wrangler kv key delete --remote --binding=FOTOS "admin_password"      # força reseed pelo secret
+npx wrangler kv key list --remote --binding=FOTOS --prefix "admin_session:"
 # apagar cada uma:
-npx wrangler kv key delete --binding=FOTOS "admin_session:<token>"
+npx wrangler kv key delete --remote --binding=FOTOS "admin_session:<token>"
 ```
 
 ### Se houver suspeita de vazamento dos links do Drive
@@ -73,8 +75,15 @@ npx wrangler kv key delete --binding=FOTOS "admin_session:<token>"
 1. Revogar o `CLOUDFLARE_API_TOKEN` no painel da Cloudflare.
 2. Revisar os deploys recentes: `git log --oneline -20` e o histórico do Workers.
 3. Reverter para o último commit íntegro (procedimento no README).
-4. Rotacionar **todos** os secrets: `ADMIN_PASSWORD`, `SIGNING_SECRET`,
-   `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`.
+4. Rotacionar **todos** os secrets, no Worker e no GitHub:
+   - Worker: `ADMIN_PASSWORD`, `SIGNING_SECRET`, `TURNSTILE_SECRET_KEY`,
+     `RESEND_API_KEY`, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`,
+     `GOOGLE_OAUTH_CLIENT_SECRET`/`GOOGLE_OAUTH_REFRESH_TOKEN` (**escrita no
+     Drive**: revogar o acesso na conta Google), `GOOGLE_DRIVE_API_KEY`,
+     `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`, `CF_ANALYTICS_TOKEN`,
+     `KUMA_PUSH_URL`;
+   - GitHub Actions: `ROSTO_AWS_ACCESS_KEY_ID`/`ROSTO_AWS_SECRET_ACCESS_KEY`,
+     `ROSTO_INDEXADOR_TOKEN` e o token da Cloudflare.
 
 ### Sempre
 
@@ -109,6 +118,11 @@ Referência para dimensionar o risco (detalhe em [`ROPA.md`](./ROPA.md)):
 | **Fotos dos eventos** | Google Drive | **Alta** — imagem de pessoas identificáveis, inclusive menores |
 | **Log de consentimento** | D1 | **Alta** — IP, cidade, provedor, UA, nome opcional, por pessoa |
 | **Pedidos de remoção** | KV | **Alta** — e-mail e telefone de titulares que pediram remoção |
+| **Índice de rostos** (dado biométrico) | Amazon Rekognition | **Alta** — inclusive de menores |
+| **Fotos do rosto do pedido de acesso** | R2 (`acesso/`) | **Alta** — rosto de quem pede, muitos menores |
+| **Nomes, lista da turma, aparelhos; lista de e-mails de projeto** | D1 | **Alta** — nomes de menores e e-mails |
+| **Inscrições de aviso no celular** | KV | Média — endereço de entrega, sem nome |
+| **Arquivos de backup e export do D1** | computador do controlador | **Alta** — o log de consentimento e o resto |
 | Contadores de acesso | KV | Baixa — agregado, sem titular |
 | Telemetria de desempenho | Logs | Baixa — sem identificador |
 | Sessão administrativa | KV | Alta — mas afeta só o controlador |
@@ -121,6 +135,7 @@ sistema, presuma que **há** relevância se:
 - houve exposição do **log de consentimento** (IP + localização + nome, por pessoa); **ou**
 - houve exposição dos **pedidos de remoção** (e-mail + telefone + evento); **ou**
 - houve exposição de **fotos de projetos `private`/`family`**; **ou**
+- houve exposição de **rostos (índice ou fotos do pedido de acesso) ou de nomes da turma** (pendente de avaliação jurídica); **ou**
 - **há dado de menor envolvido** — neste caso, comunique **sempre**.
 
 Um vazamento apenas de contadores ou de telemetria, sem dado pessoal, é
@@ -175,7 +190,7 @@ Deve conter, no mínimo:
 
 ### 3.3 Ao operador afetado
 
-Se a origem for Cloudflare, Google ou Resend, abrir chamado formal e **guardar o
+Se a origem for Cloudflare, Google, Resend, AWS ou GitHub, abrir chamado formal e **guardar o
 número do protocolo** — ele é parte da evidência de diligência.
 
 ---
@@ -185,7 +200,8 @@ número do protocolo** — ele é parte da evidência de diligência.
 Todo incidente é registrado, **inclusive os que não exigiram comunicação**. O
 registro é o que demonstra diligência numa eventual fiscalização.
 
-Crie `docs/legal/incidentes/AAAA-MM-DD-descricao.md` com:
+Guarde o registro **fora deste repositório** (ele é público), em armazenamento
+privado, um arquivo `AAAA-MM-DD-descricao.md` por incidente, com:
 
 ```markdown
 # Incidente AAAA-MM-DD — <título curto>
@@ -220,6 +236,8 @@ Uma lição aprendida que não vira mudança de código ou de processo não é l
 | Cloudflare | painel da conta → Support |
 | Google | <https://support.google.com/drive> |
 | Resend | <https://resend.com/support> |
+| Amazon Web Services | console da AWS → Support |
+| GitHub | <https://support.github.com> |
 
 ## Ensaio
 

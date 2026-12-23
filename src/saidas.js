@@ -21,6 +21,7 @@
 // rostos recortados do álbum tira os outros da busca. O teto do dia
 // (ROSTO_SAIR_POR_DIA) limita o estrago; a lista com "desfazer" o conserta.
 import { apagaColecoes, desfazSaida } from './rosto.js';
+import { leEstadoDoIndexador } from './busca.js';
 import { ROSTO_APAGA_APOS_DESLIGAR_H, ROSTO_APAGA_INDICE } from './config.js';
 
 const FACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -103,6 +104,20 @@ export async function desfazUmaSaida(env, cred, slug, marca, opcoes = {}) {
 }
 
 /**
+ * Há índice de rostos (ou pedido de saída) preso a este endereço? Vale a busca
+ * já desligada: a marca de apagar, o que o indexador anotou ou uma saída.
+ * @param {{ FOTOS: any }} env
+ * @param {string} slug
+ */
+export async function temIndiceDeRosto(env, slug) {
+  if (await env.FOTOS.get(`rosto-apagar:${slug}`) || await env.FOTOS.get(`rosto-sair:${slug}`)) return true;
+  const estado = await leEstadoDoIndexador(env, slug);
+  // `banco` é o que a busca nas fotos sabe: não prova rosto nenhum.
+  if (estado.origem === 'guardado' && estado.vistas.length) return true;
+  return (await listaSaidas(env, slug)).length > 0;
+}
+
+/**
  * Marca o índice de um álbum para ser apagado.
  * @param {{ FOTOS: any }} env
  * @param {string} slug
@@ -128,6 +143,55 @@ export async function indiceSeraApagadoEm(env, slug) {
     const j = JSON.parse((await env.FOTOS.get(`rosto-apagar:${slug}`)) || 'null');
     return j && Number(j.quando) > 0 ? Number(j.quando) : 0;
   } catch { return 0; }
+}
+
+// As marcas de quem saiu vão no backup: sem `rosto-sair:<slug>`, quem saiu antes
+// da 3.8.9 voltaria à busca.
+const MARCA_DE_SAIDA = /^(rosto-saiu:[a-z0-9][a-z0-9-]*:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|rosto-sair:[a-z0-9][a-z0-9-]*)$/;
+// Uma escrita de KV por marca; o que passar disso fica para outra restauração.
+const MARCAS_POR_RESTAURO = 500;
+
+/**
+ * @param {{ FOTOS: any }} env
+ * @returns {Promise<{ chave: string, valor: string, dados?: { t: number, n: number } }[]>}
+ */
+export async function marcasParaBackup(env) {
+  /** @type {{ chave: string, valor: string, dados?: { t: number, n: number } }[]} */
+  const marcas = [];
+  for (const prefix of ['rosto-saiu:', 'rosto-sair:']) {
+    let cursor;
+    do {
+      /** @type {any} */
+      const r = await env.FOTOS.list({ prefix, ...(cursor ? { cursor } : {}) });
+      for (const k of r.keys) {
+        const chave = String(k.name);
+        // A anotação da saída mora nos metadados (o valor é sempre '1').
+        const valor = prefix === 'rosto-saiu:' ? '1' : await env.FOTOS.get(chave);
+        if (valor !== null) marcas.push({ chave, valor, ...(k.metadata ? { dados: k.metadata } : {}) });
+      }
+      cursor = r.list_complete ? undefined : r.cursor;
+    } while (cursor);
+  }
+  return marcas;
+}
+
+/**
+ * Só acrescenta: marca que já existe fica como está, e nenhuma é apagada.
+ * @param {{ FOTOS: any }} env
+ * @param {any[]} marcas
+ * @returns {Promise<{ saidasAdded: number, saidasLeft?: number }>}
+ */
+export async function restauraMarcas(env, marcas) {
+  let saidasAdded = 0, saidasLeft = 0;
+  for (const m of marcas) {
+    if (!m || typeof m.chave !== 'string' || m.chave.length > 200 || !MARCA_DE_SAIDA.test(m.chave)) continue;
+    if ((await env.FOTOS.get(m.chave)) !== null) continue;
+    if (saidasAdded >= MARCAS_POR_RESTAURO) { saidasLeft++; continue; }
+    const t = Number(m.dados?.t), n = Number(m.dados?.n);
+    await env.FOTOS.put(m.chave, String(m.valor ?? '1').slice(0, 100), Number.isFinite(t) ? { metadata: { t, n: n || 0 } } : undefined);
+    saidasAdded++;
+  }
+  return { saidasAdded, ...(saidasLeft ? { saidasLeft } : {}) };
 }
 
 /** Todas as chaves de um prefixo. @param {{ FOTOS: any }} env @param {string} prefix */

@@ -109,7 +109,10 @@ responsável legal pelo menor retratado.
 > O código não traz nome, não é usado para nenhuma outra finalidade e não tem
 > prazo para ser apagado; o responsável pode tirar o(a) menor da busca a
 > qualquer momento, e então o rosto dele(a) sai do índice. Sem esta marcação, o rosto
-> do(a) menor não deve estar na busca.
+> do(a) menor não deve estar na busca. **Atenção:** o sistema não separa rostos por
+> autorização (o índice pega todos os rostos das fotos do álbum); quem não marcar esta
+> finalidade deve pedir a saída por **privacidade@lucafchala.com**, com uma foto de
+> rosto do(a) menor, ou pelo link "Não quero aparecer na busca" do álbum.
 >
 > **2. NÃO autorizado por este termo**
 > Venda ou licenciamento comercial da imagem, uso publicitário de produtos ou

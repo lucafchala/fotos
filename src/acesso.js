@@ -11,11 +11,11 @@
 //
 // O que fica onde:
 //   D1 (migrations/0007_acesso.sql): pedidos, pessoas, aparelhos e a lista.
-//   R2 (acesso/<slug>/<id>.jpg, <id>-2.jpg, <id>-3.jpg): os três quadros, até o
-//     pedido ser decidido. Enviar o pedido não chama a AWS; só "Procurar nas
-//     fotos da festa", quando quem aprova pede, manda o quadro de frente à
-//     Rekognition (uma busca, nunca IndexFaces; src/acesso-prova.js). Decidir
-//     apaga; o cron apaga os dos pedidos parados.
+//   R2 (acesso/<slug>/<id>.jpg, <id>-2.jpg, <id>-3.jpg): os três quadros. Ao
+//     chegar o pedido, o quadro de frente vai à Rekognition (uma busca, nunca
+//     IndexFaces; src/acesso-prova.js) e quem aparece nas fotos é aprovado na
+//     hora, com os quadros guardados para quem aprova conferir. A decisão de
+//     quem aprova apaga; o cron e a varredura diária apagam os que vencem.
 //   Cancelados: lidos do próprio D1 (pessoas e aparelhos com a data de
 //     cancelamento), no máximo uma vez a cada 30 s por isolate — o cookie de
 //     acesso é conferido a cada miniatura. O D1 é a fonte única: não há cópia
@@ -29,11 +29,11 @@
 // Nenhum IP é guardado. Apagar o projeto apaga tudo (apagaAcessoDoProjeto).
 
 import {
-  ACESSO_COOKIE_DIAS, ACESSO_PEDIDO_COOKIE_DIAS, ACESSO_PEDIDO_VALIDADE_DIAS,
+  ACESSO_COOKIE_DIAS, ACESSO_PEDIDO_COOKIE_DIAS, ACESSO_CORTE_DIAS,
   ACESSO_SELFIE_MAX_BYTES, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_LISTA_MAX_NOMES, ACESSO_QUADROS, ACESSO_PENDENTES_MAX,
 } from './config.js';
 import { signToken, verifyToken } from './security.js';
-import { aprovacaoLigada } from './utils.js';
+import { aprovacaoLigada, noteDegraded } from './utils.js';
 import { diasDoControle } from './controle.js';
 import { leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 
@@ -442,7 +442,8 @@ export async function gravaConferencia(db, slug, id, conferencia) {
 async function apagaSelfie(env, slug, id) {
   if (!env.FOTOS_R2) return;
   for (let n = 1; n <= ACESSO_QUADROS; n++) {
-    try { await env.FOTOS_R2.delete(chaveDaSelfie(slug, id, n)); } catch (e) { console.error('acesso: um quadro não saiu do R2', e); }
+    // Não repete aqui: a varredura diária (varreQuadrosDoAcesso) apaga no prazo.
+    try { await env.FOTOS_R2.delete(chaveDaSelfie(slug, id, n)); } catch (e) { noteDegraded('acesso: uma foto do rosto não saiu do R2', `${slug}: a varredura diária apaga quando o prazo vencer`, e); }
   }
 }
 
@@ -614,26 +615,38 @@ export async function aprova(env, evento, id, { auto = false } = {}) {
   if (existente && existente.aparelhos >= aparelhosPermitidos(evento)) {
     return { ok: false, status: 409, erro: `Este nome já tem ${existente.aparelhos} ${existente.aparelhos === 1 ? 'aparelho' : 'aparelhos'} aprovados. Para aprovar, libere um aparelho antes.` };
   }
-  const pessoa = existente ? existente.id : novoId();
-  const aparelho = novoId();
-  // O pedido muda PRIMEIRO, com `status = 'pendente'` na condição: dois
-  // toques em "Aprovar" (o dono e a editora ao mesmo tempo) não criam dois
-  // aparelhos — o segundo não muda nada e para aqui.
-  const marcou = await db.prepare("UPDATE acesso_pedido SET status = 'aprovado', decidido_em = ?, pessoa = ?, aparelho_id = ?, auto = ? WHERE slug = ? AND id = ? AND status = 'pendente'").bind(agora, pessoa, aparelho, auto ? 1 : 0, slug, id).run();
-  if (!marcou.meta || !marcou.meta.changes) return { ok: false, status: 409, erro: 'Este pedido já foi decidido.' };
-  // A selfie sai já: a decisão foi tomada (se o resto falhar, o aparelho só
-  // não entra — entregaAcesso confere que o aparelho existe). Na aprovação
-  // automática (6.6.0), os quadros ficam para quem aprova conferir
-  // ("Liberados sozinhos"); saem no "Está certo" ou no prazo (podaPedidos).
-  if (!auto) await apagaSelfie(env, slug, id);
-  /** @type {D1PreparedStatement[]} */
-  const passos = [];
-  if (!existente) {
-    passos.push(db.prepare('INSERT INTO acesso_pessoa (id, slug, nome, chave, na_lista, recado, criada_em) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(pessoa, slug, naLista || pedido.nome, chave, naLista ? 1 : 0, pedido.recado, agora));
+  // Sem gente olhando, não volta quem foi cancelado (mesma chave de nome), e
+  // depois de "Fechar todos" ninguém entra sozinho até o dono religar. O nome é
+  // digitado, então a parte firme é a pausa do evento.
+  if (auto && (evento.acessoAutoPausado === true
+    || await db.prepare("SELECT 1 AS x FROM acesso_pessoa WHERE slug = ? AND chave = ? AND cancelada_em != '' LIMIT 1").bind(slug, chave).first())) {
+    return { ok: false, status: 409, erro: 'Este pedido precisa de quem aprova.' };
   }
-  passos.push(db.prepare('INSERT INTO acesso_aparelho (id, slug, pessoa, descricao, criado_em) VALUES (?, ?, ?, ?, ?)').bind(aparelho, slug, pessoa, pedido.aparelho, agora));
-  await db.batch(passos);
+  const limite = aparelhosPermitidos(evento);
+  const aparelho = novoId();
+  // Um lote só (o D1 roda em transação, um de cada vez): a contagem do limite
+  // vai DENTRO do INSERT, senão pedidos do mesmo nome aprovados juntos passam
+  // todos pela leitura de cima. A pessoa só nasce se não há ativa com o nome; o
+  // pedido só muda se o aparelho entrou, e `status = 'pendente'` segue fazendo
+  // o segundo toque em "Aprovar" não criar nada.
+  const doNome = "SELECT id FROM acesso_pessoa WHERE slug = ? AND chave = ? AND cancelada_em = '' ORDER BY criada_em LIMIT 1";
+  const pendente = "EXISTS (SELECT 1 FROM acesso_pedido WHERE slug = ? AND id = ? AND status = 'pendente')";
+  const [, , marcou] = await db.batch([
+    db.prepare(`INSERT INTO acesso_pessoa (id, slug, nome, chave, na_lista, recado, criada_em) SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (${doNome}) AND ${pendente}`)
+      .bind(novoId(), slug, naLista || pedido.nome, chave, naLista ? 1 : 0, pedido.recado, agora, slug, chave, slug, id),
+    db.prepare(`INSERT INTO acesso_aparelho (id, slug, pessoa, descricao, criado_em) SELECT ?, ?, p.id, ?, ? FROM (${doNome}) AS p WHERE ${pendente} AND (SELECT COUNT(*) FROM acesso_aparelho a WHERE a.slug = ? AND a.pessoa = p.id AND a.cancelado_em = '') < ?`)
+      .bind(aparelho, slug, pedido.aparelho, agora, slug, chave, slug, id, slug, limite),
+    db.prepare("UPDATE acesso_pedido SET status = 'aprovado', decidido_em = ?, pessoa = (SELECT pessoa FROM acesso_aparelho WHERE slug = ? AND id = ?), aparelho_id = ?, auto = ? WHERE slug = ? AND id = ? AND status = 'pendente' AND EXISTS (SELECT 1 FROM acesso_aparelho WHERE slug = ? AND id = ?)")
+      .bind(agora, slug, aparelho, aparelho, auto ? 1 : 0, slug, id, slug, aparelho),
+  ]);
+  if (!marcou.meta || !marcou.meta.changes) {
+    const agoraE = await lePedido(db, slug, id);
+    return { ok: false, status: 409, erro: agoraE && agoraE.status === 'pendente' ? 'Este nome já chegou ao limite de aparelhos aprovados. Para aprovar, libere um aparelho antes.' : 'Este pedido já foi decidido.' };
+  }
+  // A selfie sai já: a decisão foi tomada. Na aprovação automática (6.6.0), os
+  // quadros ficam para quem aprova conferir ("Liberados sozinhos"); saem no
+  // "Está certo", ao cancelar a pessoa ou no prazo (podaPedidos).
+  if (!auto) await apagaSelfie(env, slug, id);
   return { ok: true };
 }
 
@@ -698,7 +711,7 @@ export async function nomeDaPessoa(db, slug, id) {
 
 /**
  * Libera um aparelho (celular novo): ele sai do limite e o cookie dele para
- * de valer em até 1 min.
+ * de valer em até 30 s (5 min com o D1 fora).
  * @param {any} env @param {string} slug @param {string} id
  */
 export async function liberaAparelho(env, slug, id) {
@@ -707,6 +720,20 @@ export async function liberaAparelho(env, slug, id) {
   if (!r.meta || !r.meta.changes) return false;
   esqueceCanceladosDe(slug);
   return true;
+}
+
+/**
+ * Tira de "Liberados sozinhos" os pedidos de quem perdeu o acesso: não há mais
+ * o que conferir, e os quadros saem já.
+ * @param {any} env @param {string} slug @param {string} [pessoa] sem ela, o evento todo
+ * @returns {Promise<number>}
+ */
+async function encerraLiberados(env, slug, pessoa = '') {
+  /** @type {D1Database} */
+  const db = env.CONSENT_DB;
+  const linhas = /** @type {{ id: string }[]} */ ((await db.prepare("SELECT id FROM acesso_pedido WHERE slug = ? AND status = 'aprovado' AND auto = 1 AND (? = '' OR pessoa = ?)").bind(slug, pessoa, pessoa).all()).results || []);
+  for (const p of linhas) await confereLiberado(env, slug, p.id);
+  return linhas.length;
 }
 
 /**
@@ -719,28 +746,33 @@ export async function cancelaPessoa(env, slug, id) {
   /** @type {D1Database} */
   const db = env.CONSENT_DB;
   const r = await db.prepare("UPDATE acesso_pessoa SET cancelada_em = ? WHERE slug = ? AND id = ? AND cancelada_em = ''").bind(agora, slug, id).run();
-  if (!r.meta || !r.meta.changes) return false;
+  // Já cancelada, com cartão ainda em "Liberados sozinhos": resolve o cartão.
+  if (!r.meta || !r.meta.changes) return (await encerraLiberados(env, slug, id)) > 0;
   await db.prepare("UPDATE acesso_aparelho SET cancelado_em = ? WHERE slug = ? AND pessoa = ? AND cancelado_em = ''").bind(agora, slug, id).run();
   esqueceCanceladosDe(slug);
+  await encerraLiberados(env, slug, id);
   return true;
 }
 
 /**
  * "Fechar todos" no D1: todo mundo cancelado (a geração nova, no evento, é o
  * que derruba os cookies na hora). Os pedidos pendentes ficam.
- * @param {D1Database} db @param {string} slug
+ * @param {any} env @param {string} slug
  */
-export async function fechaTodosNoD1(db, slug) {
+export async function fechaTodosNoD1(env, slug) {
+  /** @type {D1Database} */
+  const db = env.CONSENT_DB;
   const agora = new Date().toISOString();
   await db.batch([
     db.prepare("UPDATE acesso_pessoa SET cancelada_em = ? WHERE slug = ? AND cancelada_em = ''").bind(agora, slug),
     db.prepare("UPDATE acesso_aparelho SET cancelado_em = ? WHERE slug = ? AND cancelado_em = ''").bind(agora, slug),
   ]);
   esqueceCanceladosDe(slug);
+  await encerraLiberados(env, slug);
 }
 
 /**
- * O cron diário: pedido parado há ACESSO_PEDIDO_VALIDADE_DIAS dias é recusado
+ * O cron diário: pedido parado há ACESSO_CORTE_DIAS dias é recusado
  * e a selfie dele sai do R2; pedido decidido há mais de 30 dias sai do D1 (o
  * que fica é a pessoa e os aparelhos aprovados).
  * @param {any} env
@@ -750,7 +782,7 @@ export async function podaPedidos(env, agora = Date.now()) {
   /** @type {D1Database | undefined} */
   const db = env.CONSENT_DB;
   if (!db) return { recusados: 0, apagados: 0 };
-  const limite = new Date(agora - ACESSO_PEDIDO_VALIDADE_DIAS * 86400_000).toISOString();
+  const limite = new Date(agora - ACESSO_CORTE_DIAS * 86400_000).toISOString();
   // Liberados sozinhos (6.6.0) que ninguém conferiu no prazo: os quadros saem.
   const liberados = /** @type {{ id: string, slug: string }[]} */ ((await db.prepare("SELECT id, slug FROM acesso_pedido WHERE status = 'aprovado' AND auto = 1 AND decidido_em < ? LIMIT 500").bind(limite).all()).results || []);
   for (const p of liberados) {
@@ -780,16 +812,55 @@ export async function resumoDoDia(db, agora = Date.now()) {
 }
 
 /**
- * Apagar o projeto apaga tudo do acesso: as selfies pendentes no R2, as
- * linhas do D1 e a lista de cancelados no KV ("quem cria dado apaga").
+ * O endereço de um projeto mudou (só dá com a "Aprovação" desligada): o que há
+ * do acesso vai junto. Preso ao endereço antigo, apagar o projeto não acharia
+ * mais os nomes. A lista de e-mails tem o próprio caminho (salvaListaDoControle).
+ * @param {any} env @param {string} antigo @param {string} novo
+ */
+export async function moveAcessoDoProjeto(env, antigo, novo) {
+  /** @type {D1Database | undefined} */
+  const db = env.CONSENT_DB;
+  if (db) {
+    await db.batch(['acesso_pedido', 'acesso_pessoa', 'acesso_aparelho', 'acesso_lista']
+      .map(t => db.prepare(`UPDATE OR REPLACE ${t} SET slug = ? WHERE slug = ?`).bind(novo, antigo)));
+  }
+  if (env.FOTOS_R2) {
+    const pagina = await env.FOTOS_R2.list({ prefix: `acesso/${antigo}/`, limit: 1000 });
+    for (const o of pagina.objects || []) {
+      const obj = await env.FOTOS_R2.get(o.key);
+      if (!obj) continue;
+      await env.FOTOS_R2.put(`acesso/${novo}/${o.key.slice(`acesso/${antigo}/`.length)}`, await new Response(obj.body).arrayBuffer(), { httpMetadata: { contentType: 'image/jpeg' } });
+      await env.FOTOS_R2.delete(o.key);
+    }
+  }
+  esqueceCanceladosDe(antigo);
+  esqueceCanceladosDe(novo);
+}
+
+/**
+ * Apagar o projeto apaga tudo do acesso: os quadros no R2 e as linhas do D1
+ * ("quem cria dado apaga"). Os quadros saem pelo prefixo do projeto, não pelas
+ * linhas: o liberado sozinho também os guarda, e linha apagada não os acha mais.
  * @param {any} env @param {string} slug
  */
 export async function apagaAcessoDoProjeto(env, slug) {
   /** @type {D1Database | undefined} */
   const db = env.CONSENT_DB;
+  if (env.FOTOS_R2) {
+    try {
+      let cursor;
+      do {
+        /** @type {any} */
+        const pagina = await env.FOTOS_R2.list({ prefix: `acesso/${slug}/`, limit: 1000, ...(cursor ? { cursor } : {}) });
+        const chaves = (pagina.objects || []).map((/** @type {{ key: string }} */ o) => o.key);
+        if (chaves.length) await env.FOTOS_R2.delete(chaves);
+        cursor = pagina.truncated ? pagina.cursor : undefined;
+      } while (cursor);
+    } catch (e) {
+      noteDegraded('acesso: as fotos do rosto do projeto excluído não saíram do R2', `${slug}: a varredura diária apaga quando o prazo vencer`, e);
+    }
+  }
   if (db) {
-    const pend = /** @type {{ id: string }[]} */ ((await db.prepare("SELECT id FROM acesso_pedido WHERE slug = ? AND status = 'pendente'").bind(slug).all()).results || []);
-    for (const p of pend) await apagaSelfie(env, slug, p.id);
     await db.batch([
       db.prepare('DELETE FROM acesso_pedido WHERE slug = ?').bind(slug),
       db.prepare('DELETE FROM acesso_aparelho WHERE slug = ?').bind(slug),

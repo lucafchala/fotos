@@ -13,7 +13,7 @@ Buscamos atender aos critérios de acessibilidade da **WCAG 2.1, nível AA**, co
 - **Movimento:** o site respeita a preferência **`prefers-reduced-motion`** do sistema.
 - **Teclado:** navegação por teclado e **foco visível** nas páginas públicas e no visualizador de fotos.
 - **Nome acessível:** os botões das páginas públicas têm nome acessível (não dependem só do ícone).
-- **Sem JavaScript:** as páginas da parte pública funcionam sem JavaScript.
+- **Sem JavaScript:** as páginas de texto (início, projeto, Privacidade, Termos, documentos) se leem sem JavaScript; a galeria, as buscas e os formulários precisam dele.
 
 ## Limitações conhecidas
 

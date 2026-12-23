@@ -8,7 +8,7 @@ import { temAcesso } from './acesso.js';
 import { signingSecret, verifyTurnstile, tooManyRequests, readJsonBody, jsonOk, jsonErr, notFound, checkAuth } from './respostas.js';
 import { temPrevia, temEditora } from './rota-previa.js';
 import { portaoDoProjeto } from './rota-entrada.js';
-import { registraSaida, geracaoDoIndice, listaSaidas, indiceSeraApagadoEm, desfazUmaSaida } from './saidas.js';
+import { registraSaida, geracaoDoIndice, listaSaidas, indiceSeraApagadoEm, desfazUmaSaida, temIndiceDeRosto } from './saidas.js';
 import { normalizaOcultas, normalizaCreditos, parseCreditos } from './drive.js';
 import {
   credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado, imagensDaBusca, uneBuscasDeRosto, precisaOutraEtapa,
@@ -123,18 +123,27 @@ export async function handleRosto(request, env, acao, ctx) {
   const evento = (await getEvents(env)).find(e => e.slug === slug);
   // Controle de acesso (#136) e validade (#441): achar as próprias fotos é ver as
   // fotos. Só "não quero aparecer" (`sair`) segue aberto: é direito do titular.
-  if (acao !== 'sair' && await portaoDoProjeto(request, env, evento) !== 'ok') return notFound();
+  // No evento só para aprovados, sem acesso, ele responde 404 (abaixo): lá a
+  // saída é pelo álbum pai, que vale para o evento.
+  const passouNoPortao = await portaoDoProjeto(request, env, evento) === 'ok';
+  if (acao !== 'sair' && !passouNoPortao) return notFound();
   // Antes do lançamento, só o dono (logado) e quem entrou pela senha da prévia
   // (v3.7.1: a prévia é para quem o dono escolhe testar o álbum inteiro).
-  if (!buscaRostoAtiva(env, evento, albumLancado(evento) ? false : await liberadoNasBuscas(request, env, evento))) return notFound();
+  const aberta = buscaRostoAtiva(env, evento, albumLancado(evento) ? false : await liberadoNasBuscas(request, env, evento));
+  // "Não quero aparecer" é direito do titular e vale enquanto o índice existir:
+  // busca desligada, projeto oculto, privado ou excluído. Sem índice, o mesmo
+  // 404 de um endereço que nunca existiu.
+  if (!aberta && (acao !== 'sair' || !credAws(env))) return notFound();
+  // Quem não veria a busca não fica sabendo em quantas fotos o rosto aparecia.
+  const comContagem = aberta && passouNoPortao;
   // A prova do aceite (o texto exato que a caixa mostrava), gravada em
   // paralelo com a busca e só depois do portão (Turnstile, álbum com a busca
   // ligada). `atualizar` não manda selfie e vale pelo aceite que o gerou.
-  if (acao !== 'atualizar') {
-    registraAceite(request, env, ctx, /** @type {Evento} */ (evento), acao === 'sair'
-      ? { alvo: 'rostosair', texto: ROSTO_ACEITE_SAIR, declaracao: null, nome: null, termos: false }
-      : { alvo: 'rosto', texto: ROSTO_ACEITE_BUSCA, declaracao: null, nome: null, termos: false });
-  }
+  // Com a busca fora do ar, só depois de saber que o índice existe (abaixo).
+  const registra = () => registraAceite(request, env, ctx, evento || /** @type {Evento} */ ({ slug, title: '' }), acao === 'sair'
+    ? { alvo: 'rostosair', texto: ROSTO_ACEITE_SAIR, declaracao: null, nome: null, termos: false }
+    : { alvo: 'rosto', texto: ROSTO_ACEITE_BUSCA, declaracao: null, nome: null, termos: false });
+  if (acao !== 'atualizar' && aberta) registra();
   const cred = /** @type {import('./aws.js').CredAws} */ (credAws(env));
   // As fichas que esta busca gastou e que voltam se ela NÃO acontecer (v3.8.8):
   // a do IP e a do teto global. Recusada por excesso — o teto global vazio, ou
@@ -149,32 +158,41 @@ export async function handleRosto(request, env, acao, ctx) {
       if (!await checkRateLimit(env, 'global', 'rosto-sair-dia', ROSTO_SAIR_POR_DIA, 86400)) {
         noteDegraded('saídas da busca pelo rosto: teto do dia atingido', `${ROSTO_SAIR_POR_DIA} por dia; confira a lista no painel do projeto`);
         if (await checkRateLimit(env, 'global', 'rosto-sair-alerta', 1, 86400)) {
-          await sendSaidasAlert(env, { titulo: String(/** @type {any} */ (evento).title || slug), teto: ROSTO_SAIR_POR_DIA }).catch(() => false);
+          await sendSaidasAlert(env, { titulo: String(evento?.title || slug), teto: ROSTO_SAIR_POR_DIA }).catch(() => false);
         }
         return jsonErr('Muitos pedidos de saída hoje. Escreva para privacidade@lucafchala.com que eu tiro você da busca.', 429);
       }
-      const r = await sairDaBusca(cred, slug, body.imagem);
+      const r = await sairDaBusca(cred, slug, body.imagem, { soSeExistir: !aberta });
       if (r.tipo === 'sem-rosto') return jsonErr('Não achei um rosto nessa foto. Tente de frente, com boa luz.', 422);
+      let achouIndice = r.tipo === 'ok';
       // A anotação que o painel lista (a data e a contagem; nunca as fotos).
       // A saída já vale sem ela: a marca está no índice.
-      try { await registraSaida(env, slug, r.marca, r.removidas); } catch (e) { noteDegraded('busca pelo rosto: saída não anotada para o painel', 'a saída vale; só não aparece na lista', e); }
+      if (r.tipo === 'ok') try { await registraSaida(env, slug, r.marca, r.removidas); } catch (e) { noteDegraded('busca pelo rosto: saída não anotada para o painel', 'a saída vale; só não aparece na lista', e); }
       // A saída em família (v6.3.0): quem sai da busca do álbum sai também da
       // do evento só para aprovados dele, e vice-versa. A marca vai para as
       // duas coleções; uma que falhe não desfaz a outra. A resposta conta SÓ
       // as fotos deste projeto: somar as do outro diria, a quem nem entra na
       // festa, em quantas fotos dela um rosto aparece (revisão de segurança,
       // 12/12). A contagem do outro fica na lista de saídas do painel.
-      for (const outro of familiaDaBusca(await getEvents(env), slug)) {
+      const eventos = await getEvents(env);
+      const comIndice = new Set();
+      for (const parente of familiaDaBusca(eventos, slug, () => true)) {
+        // Na dúvida (KV falhou), não cria coleção: fica registrado.
+        try { if (await temIndiceDeRosto(env, parente)) comIndice.add(parente); } catch (e) { noteDegraded('busca pelo rosto: índice do outro projeto da família não conferido', parente, e); }
+      }
+      for (const outro of familiaDaBusca(eventos, slug, s => comIndice.has(s))) {
         try {
-          const o = await sairDaBusca(cred, outro, body.imagem);
-          if (o.tipo === 'ok') await registraSaida(env, outro, o.marca, o.removidas).catch(() => {});
+          const o = await sairDaBusca(cred, outro, body.imagem, { soSeExistir: !aberta });
+          if (o.tipo === 'ok') { achouIndice = true; await registraSaida(env, outro, o.marca, o.removidas).catch(() => {}); }
         } catch (e) { noteDegraded('busca pelo rosto: saída não chegou ao outro índice da família', outro, e); }
       }
-      const res = jsonOk({ ok: true, removidas: r.removidas });
+      if (!achouIndice) return notFound();
+      if (!aberta) registra();
+      const res = jsonOk({ ok: true, removidas: comContagem && r.tipo === 'ok' ? r.removidas : 0 });
       res.headers.set('Cache-Control', 'no-store');
       return res;
     }
-    // Teto de custo do site inteiro (cada busca são de 1 a 6 chamadas pagas).
+    // Teto de custo do site inteiro (cada ficha é uma selfie: de 1 a 8 chamadas pagas).
     const global = await takeToken(env, 'global', 'rosto-buscar-global', ROSTO_BUSCA_GLOBAL_BUCKET);
     if (!global.ok) {
       await devolveFichas();
@@ -211,9 +229,16 @@ export async function handleRosto(request, env, acao, ctx) {
     for (let i = 0; i < imagens.length; i++) {
       if (i > 0 && !(await etapaExtra())) break;
       const im = /** @type {string} */ (imagens[i]);
-      // A saída do ÁLBUM pai vale também para o evento (só aprovados).
-      const sais = paiComBusca ? await saiuDaBusca(cred, pai, im, { temSair: paiTemSair }) : 'nao';
-      achados.push(sais === 'saiu' ? { tipo: 'saiu' } : sais === 'sem-rosto' ? { tipo: 'sem-rosto' } : await buscaPorRosto(cred, slug, im, fora, { temSair }));
+      try {
+        // A saída do ÁLBUM pai vale também para o evento (só aprovados).
+        const sais = paiComBusca ? await saiuDaBusca(cred, pai, im, { temSair: paiTemSair }) : 'nao';
+        achados.push(sais === 'saiu' ? { tipo: 'saiu' } : sais === 'sem-rosto' ? { tipo: 'sem-rosto' } : await buscaPorRosto(cred, slug, im, fora, { temSair }));
+      } catch (e) {
+        // Excesso numa selfie seguinte: o que as anteriores acharam já foi
+        // pago e vale mais que um 429.
+        if (ehAcelerado(e) && achados.some(a => a.tipo === 'ok' && a.resultados.length)) break;
+        throw e;
+      }
       if (!precisaOutraEtapa(uneBuscasDeRosto(achados), achados[0])) break;
     }
     const r = uneBuscasDeRosto(achados);
@@ -359,7 +384,7 @@ export async function handleRostoSaidas(request, env, url) {
   // Quanto falta da leitura dos rostos deste álbum: o indexador conta
   // no fim de cada execução; sem contagem (nunca rodou), `progresso` é null.
   const { progresso } = await leEstadoDoIndexador(env, slug);
-  const res = jsonOk({ saidas: await listaSaidas(env, slug), apagaEm: await indiceSeraApagadoEm(env, slug), apagaBloqueado: !ROSTO_APAGA_INDICE, tetoDoDia: ROSTO_SAIR_POR_DIA, errosIndexador, progresso });
+  const res = jsonOk({ saidas: await listaSaidas(env, slug), apagaEm: await indiceSeraApagadoEm(env, slug), apagaBloqueado: !ROSTO_APAGA_INDICE, tetoDoDia: ROSTO_SAIR_POR_DIA, errosIndexador, progresso: progresso && progresso.semRosto ? null : progresso });
   res.headers.set('Cache-Control', 'no-store');
   return res;
 }
@@ -400,7 +425,7 @@ export async function handleRostoIndexar(request, env) {
   const chave = `rosto:disparo:${slug}`;
   if (await env.FOTOS.get(chave)) return jsonErr('Indexação já pedida há pouco. Espere 2 minutos.', 429);
   const r = await disparaIndexador(env, { slug });
-  if (r.motivo === 'rodando') return jsonOk({ ok: true, rodando: true, mensagem: 'Já tem uma indexação rodando.' });
+  if (r.motivo === 'rodando') return jsonOk({ ok: true, rodando: true, mensagem: 'Já tem uma indexação rodando. Ela só lê os álbuns da variável ROSTO_SLUGS: confira se este está lá.' });
   if (!r.ok) return jsonErr('O GitHub não aceitou o pedido. Tente de novo em instantes.', 502);
   await env.FOTOS.put(chave, '1', { expirationTtl: DISPARO_PROJETO_S });
   return jsonOk({ ok: true, rodando: false, mensagem: 'Indexação pedida.' });
@@ -408,8 +433,8 @@ export async function handleRostoIndexar(request, env) {
 
 /**
  * POST /api/rosto/desfazer { slug, id } — só o dono: desfaz UMA saída (alguém
- * tirou outra pessoa da busca). A marca sai do índice e o indexador refaz o
- * índice do álbum na próxima execução (custa uma indexação por foto).
+ * tirou outra pessoa da busca). A marca sai do índice; nada é indexado de novo
+ * (v6.0.0): a pessoa só é achada nas fotos que entrarem depois.
  * @param {Request} request
  * @param {Env} env
  */
@@ -436,6 +461,8 @@ export async function handleRostoDesfazer(request, env) {
  * Grava no D1; foto com marca de moderação NOVA vai para o e-mail do dono,
  * que decide se oculta (nada é escondido sozinho, v3.8.12). Uma foto que já
  * foi marcada antes não é avisada de novo.
+ * Corpo: { slug, itens, remover, novas }; `novas` ([{ foto, cap }]) só alimenta
+ * o aviso de fotos novas.
  * @param {Request} request
  * @param {Env} env
  * @param {ExecutionContext} ctx
@@ -452,15 +479,20 @@ export async function handleBuscaIndexar(request, env, ctx) {
   if (!evento) return jsonErr('Projeto não encontrado.', 404);
   const itens = (Array.isArray(body.itens) ? body.itens : []).slice(0, BUSCA_LOTE_MAX).map(itemDaBusca).filter(x => x !== null);
   const remover = [...new Set((Array.isArray(body.remover) ? body.remover : []).filter((/** @type {unknown} */ x) => typeof x === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(x)))].slice(0, BUSCA_LOTE_MAX);
+  // `novas`: rosto novo em projeto sem leitura nenhuma. Entram na conta das
+  // fotos novas, mas não viram linha da busca.
+  const soRosto = (Array.isArray(body.novas) ? body.novas : []).map(itemDaBusca).filter(x => x !== null);
+  // O corte é o teto de parâmetros do D1; o indexador manda um lote ou o outro.
+  const anunciar = [...itens, ...soRosto].slice(0, BUSCA_LOTE_MAX);
   // Chegaram fotos novas ao índice: a marca que faz "minhas fotos" se
   // atualizar nos aparelhos de quem já buscou (v3.8.3) e o aviso no celular de
   // quem pediu (v3.8.4). "Nova" = ainda não estava na busca (uma releitura do
   // álbum inteiro não vira "3.500 fotos novas").
-  if (itens.length) {
+  if (anunciar.length) {
     try {
-      const ja = await db.prepare(`SELECT foto FROM busca_foto WHERE slug = ? AND foto IN (${itens.map(() => '?').join(',')})`).bind(slug, ...itens.map(i => i.foto)).all();
+      const ja = await db.prepare(`SELECT foto FROM busca_foto WHERE slug = ? AND foto IN (${anunciar.map(() => '?').join(',')})`).bind(slug, ...anunciar.map(i => i.foto)).all();
       const existentes = new Set((/** @type {any[]} */ (ja.results || [])).map(r => String(r.foto)));
-      const chegaram = itens.filter(i => !existentes.has(i.foto));
+      const chegaram = anunciar.filter(i => !existentes.has(i.foto));
       if (chegaram.length) {
         await env.FOTOS.put(`rosto-novas:${slug}`, String(Date.now()));
         await marcaFotosNovas(env, slug, chegaram.map(i => i.cap));

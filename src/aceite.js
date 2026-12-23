@@ -1,7 +1,7 @@
 // Grava um aceite de texto (busca pelo rosto, envio, evento da turma) no
 // registro de consentimento.
 
-import { generateId, noteDegraded, TERMS_VERSION } from './utils.js';
+import { generateId, noteDegraded, TERMS_VERSION, ACCESS_TYPES } from './utils.js';
 import { getTermsHash } from './consentimento.js';
 
 /**
@@ -23,7 +23,7 @@ import { getTermsHash } from './consentimento.js';
  * @param {ExecutionContext | undefined} ctx
  * @param {Evento} event
  * - `acesso` (6.3.0): quem pediu acesso a um evento só para a turma. A caixa
- *   inclui a busca do rosto nas fotos da festa, quando quem aprova pede.
+ *   inclui a busca do rosto nas fotos da festa, ao enviar o pedido.
  *   Gravado com `semRede`: sem IP, localização, User-Agent nem origem.
  * @param {{ alvo: 'envio' | 'rosto' | 'rostosair' | 'acesso', texto: string, declaracao: string | null, nome: string | null, termos: boolean, semRede?: boolean }} aceite
  */
@@ -46,7 +46,7 @@ export function registraAceite(request, env, ctx, event, aceite) {
         generateId(), new Date().toISOString(), event.slug, String(event.title || '').slice(0, 200),
         // 'envio': a pessoa MANDOU fotos; 'rosto'/'rostosair': a busca pelo
         // rosto (as outras linhas são de quem abriu o Drive).
-        aceite.alvo, 'public', TERMS_VERSION, aceite.termos ? await getTermsHash() : '', aceite.texto, aceite.declaracao, aceite.nome, 1,
+        aceite.alvo, ACCESS_TYPES.includes(event.accessType) ? event.accessType : 'public', TERMS_VERSION, aceite.termos ? await getTermsHash() : '', aceite.texto, aceite.declaracao, aceite.nome, 1,
         ip.slice(0, 64), String(cab('CF-IPCountry') || cf.country || '').slice(0, 8),
         String(cf.region || '').slice(0, 80), String(cf.city || '').slice(0, 120), String(cf.timezone || '').slice(0, 64),
         cf.asn ? parseInt(String(cf.asn), 10) : null, String(cf.asOrganization || '').slice(0, 160), String(cf.colo || '').slice(0, 16),

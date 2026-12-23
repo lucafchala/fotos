@@ -112,14 +112,27 @@ export function consultaConserto(ghsa, pacote) {
   }
 }
 
+/**
+ * O JSON do `npm audit --json`. Registro fora do ar também vem como JSON
+ * (`{message, error}`), e lido como relatório daria "nenhum aviso".
+ * @param {string} texto
+ */
+function leRelatorio(texto) {
+  const r = JSON.parse(texto);
+  if (r.error || !r.vulnerabilities) {
+    throw new Error(`npm audit não devolveu um relatório: ${r.message || r.error?.summary || texto.slice(0, 200)}`);
+  }
+  return r;
+}
+
 /** @param {string[]} extra */
 function audit(extra) {
   try {
-    return JSON.parse(execFileSync('npm', ['audit', '--json', ...extra], { encoding: 'utf8', maxBuffer: 64 << 20 }));
+    return leRelatorio(execFileSync('npm', ['audit', '--json', ...extra], { encoding: 'utf8', maxBuffer: 64 << 20 }));
   } catch (e) {
     // `npm audit` sai com 1 quando acha algo; o JSON vem no stdout mesmo assim.
     const out = /** @type {any} */ (e).stdout;
-    if (out) return JSON.parse(out);
+    if (out) return leRelatorio(out);
     throw e;
   }
 }

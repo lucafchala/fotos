@@ -4,7 +4,7 @@ import { signToken } from '../src/security.js';
 import { saveEvents, ACCESS_DECLARATIONS, readCounter, degradedHealth, resetDegraded, nomeDeConsentimento, NOME_CONSENTIMENTO_MIN } from '../src/utils.js';
 import { eventHTML } from '../src/ui/event.js';
 import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
-import { DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, DRIVE_CLICK_BUCKET, EMAIL_CODE_DAILY_CAP, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_TTL_SECS } from '../src/config.js';
+import { DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, EMAIL_CODE_VERIFY_BUCKET, DRIVE_CLICK_BUCKET, EMAIL_CODE_DAILY_CAP, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_TTL_SECS } from '../src/config.js';
 
 // The Drive gate is the one endpoint that hands out the real Drive URLs. Every
 // refusal below is a security control, not a UX nicety: a regression that turns
@@ -187,6 +187,19 @@ describe('handleDriveLink — refusals', () => {
     expect(DRIVE_GATE_NOSCRIPT_BUCKET.capacity).toBeLessThan(DRIVE_GATE_BUCKET.capacity);
   });
 
+  it('a confirmação do código por e-mail usa o balde dela, bem menor que o do portão', async () => {
+    congelaRelogio();
+    stubTurnstile(true);
+    const body = { slug: 'casamento-ana', turnstileToken: 'email', consent: true };
+    let ultima = 0, tentativas = 0;
+    while (ultima !== 429 && tentativas <= DRIVE_GATE_BUCKET.capacity) {
+      ultima = (await handleDriveLink(req(body), env, fakeCtx())).status;
+      tentativas++;
+    }
+    expect(tentativas).toBe(EMAIL_CODE_VERIFY_BUCKET.capacity + 1);
+    expect(EMAIL_CODE_VERIFY_BUCKET.capacity).toBeLessThan(DRIVE_GATE_BUCKET.capacity);
+  });
+
   // Um Wi-Fi de evento é UM IPv4 para o público inteiro. Com 60/h, 750
   // pessoas no mesmo local viravam 60 com fotos e 690 com 429 até virar a hora.
   it('cabe o público de um evento grande atrás de um NAT só', async () => {
@@ -313,6 +326,15 @@ describe('handleDriveLink — consent audit', () => {
     expect(vals).not.toContain('forjada');
     expect(vals).toContain('Ana');
     expect(vals).toContain(1); // turnstile_ok
+  });
+
+  it('page_url é montada no servidor, sem confiar no corpo nem levar query', async () => {
+    stubTurnstile(true);
+    const db = fakeD1();
+    const ctx = fakeCtx();
+    await handleDriveLink(req({ slug: 'casamento-ana', turnstileToken: 't', consent: true, pageUrl: 'https://outro.example/?eu=x' }), { ...env, CONSENT_DB: db }, ctx);
+    await ctx.settle();
+    expect(db.rows[0].vals.at(-1)).toBe(`${SITE}/casamento-ana`);
   });
 
   it('records the noscript grant as unverified', async () => {

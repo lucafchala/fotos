@@ -22,6 +22,10 @@ export const NOME_AUTOR_MAX = 40;
 // eslint-disable-next-line no-control-regex
 const PROIBIDOS_RE = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
 
+// Um corte no meio de um emoji deixa meio caractere, e `encodeURIComponent`
+// lança nele (o download inteiro da seção dava 500).
+const semMeio = (/** @type {string} */ s) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+
 /**
  * Uma parte do nome: sem caractere proibido, espaços simples, sem ponto ou
  * espaço nas pontas (nome que começa com ponto some nos sistemas Unix).
@@ -29,8 +33,8 @@ const PROIBIDOS_RE = /[\\/:*?"<>|\u0000-\u001f\u007f]/g;
  * @param {number} [max]
  */
 export function limpaParte(t, max = 0) {
-  const s = aparaPontas(String(t == null ? '' : t).replace(PROIBIDOS_RE, ' ').replace(/\s+/g, ' '));
-  return max ? aparaPontas(s.slice(0, max)) : s;
+  const s = aparaPontas(semMeio(String(t == null ? '' : t)).replace(PROIBIDOS_RE, ' ').replace(/\s+/g, ' '));
+  return max ? aparaPontas(semMeio(s.slice(0, max))) : s;
 }
 
 // Tira ponto e espaço das duas pontas num laço, não com `[.\s]+$`: a regex
@@ -106,7 +110,7 @@ function calculaNomes(listagem, ctx, id) {
   // O autor de cada foto é um índice em poucos nomes: limpa uma vez por nome.
   const autorLimpo = aut.map(a => limpaParte(a, NOME_AUTOR_MAX));
   const pre = listagem.secoes.map(s =>
-    [titulo, capitulo, limpaParte(s.nome)].filter(Boolean).join(' - ').slice(0, NOME_PRE_MAX).replace(/[.\s]+$/g, ''));
+    semMeio([titulo, capitulo, limpaParte(s.nome)].filter(Boolean).join(' - ').slice(0, NOME_PRE_MAX)).replace(/[.\s]+$/g, ''));
   /** @type {Record<string, string>} */
   const cauda = {};
   /** @type {Map<string, number>} */

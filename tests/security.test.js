@@ -13,14 +13,14 @@ import {
   generateNonce, contentSecurityPolicy, htmlSecurityHeaders, adminHtmlSecurityHeaders,
   dataSecurityHeaders, honeypotTripped, honeypotFieldHTML, HONEYPOT_FIELD,
 } from '../src/security.js';
-import { csvCell, stripImageMetadata, bytesFromBase64, base64FromBytes, sessionCookie, sessionTokenFromCookie, clientFingerprint, TERMS_VERSION, verifySession, readCounter, verifyPassword, hashPassword, escape, toHttps, eventTime, hojeEmSaoPaulo, consoleGreetingScript } from '../src/utils.js';
+import { csvCell, stripImageMetadata, bytesFromBase64, base64FromBytes, sessionCookie, sessionTokenFromCookie, clientFingerprint, TERMS_VERSION, verifySession, readCounter, verifyPassword, hashPassword, escape, toHttps, eventTime, hojeEmSaoPaulo } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { pedidosGravados, relogioAdiantavel } from './helpers/pedidos.js';
 import worker, { sanitizeRestoredRequest, signingSecretProblem, mintFormToken, trimRequests, handleLogout, handleChangePassword } from '../src/index.js';
 import { FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, SIGNING_SECRET_MIN_LENGTH, EMAIL_RE } from '../src/config.js';
 import { renderMarkdown, resolveDocHref } from '../src/ui/markdown.js';
 import { eventHTML } from '../src/ui/event.js';
-import { degradedHealth, resetDegraded } from '../src/utils.js';
+import { degradedHealth, resetDegraded, getEvents } from '../src/utils.js';
 import { LEGAL_DOCS } from '../src/content/legal-docs.js';
 import { readFileSync } from 'node:fs';
 import { fonteDoServidor } from './helpers/fonte.js';
@@ -122,6 +122,12 @@ describe('signed tokens', () => {
     const forged = `${Math.floor(Date.now() / 1000 + 9999).toString(36)}.AAAA`;
     const r = await verifyToken(SECRET, forged, { purpose: 'drive', scope: 's', ttlSecs: 3600 });
     expect(r.reason).toBe('invalid');
+  });
+
+  // O forjado acima tem prazo no futuro; só um VENCIDO distingue a ordem.
+  it('um token forjado e vencido é "invalid", não "expired": a assinatura vem primeiro', async () => {
+    const forged = `${Math.floor(Date.now() / 1000 - 9999).toString(36)}.AAAA`;
+    expect((await verifyToken(SECRET, forged, { purpose: 'drive', scope: 's', ttlSecs: 3600 })).reason).toBe('invalid');
   });
 
   it('rejects missing and malformed tokens', async () => {
@@ -577,6 +583,11 @@ describe('stripImageMetadata', () => {
     // 0x11 0x22 0x33 são os "pixels" do fixture: a limpeza poda contêiner, não
     // recodifica imagem.
     expect(Array.from(out)).toEqual(expect.arrayContaining([0x11, 0x22, 0x33]));
+  });
+
+  it('o JPEG limpo é exatamente o original sem o APP1', () => {
+    const out = bytesFromBase64(stripImageMetadata(base64FromBytes(jpegWithExif())).base64);
+    expect(Array.from(out)).toEqual([0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x02, 0x11, 0x22, 0x33, 0xFF, 0xD9]);
   });
 
   it('removes the eXIf chunk from a PNG', () => {
@@ -1174,6 +1185,12 @@ describe('markdown dos documentos legais', () => {
     expect(html).toContain('<pre><code>npm run build</code></pre>');
     expect(toc).toEqual([{ id: 'uma-secao', level: 2, title: 'Uma seção' }]);
   });
+
+  it('código entre crases é escapado uma vez só', () => {
+    const { html } = renderMarkdown('rota `/galeria/<slug>` e `a && b`');
+    expect(html).toContain('<code>/galeria/&lt;slug&gt;</code>');
+    expect(html).toContain('<code>a &amp;&amp; b</code>');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1237,22 +1254,6 @@ describe('páginas dos documentos legais', () => {
     const body = await (await get('/')).text();
     expect(body).toContain('https://github.com/lucafchala/fotos');
     expect(body).toContain('Código-fonte');
-  });
-
-  // A CI (`security.yml`, "Só o link de código-fonte pode apontar para o
-  // GitHub") reprova qualquer "github.com" em `src/**/*.js` fora do próprio
-  // link do rodapé — regra de ARQUIVO-FONTE, não de página renderizada, então
-  // ela pega até uma string de console.log que nunca vira um <a>. Já
-  // aconteceu: consoleGreetingScript() nasceu com a URL crua no texto do
-  // console e só a CI (não este arquivo de teste, focado em hosts de <a>)
-  // acusou. Este teste roda a mesma checagem em `npm test`, sem depender de
-  // uma volta pelo CI para descobrir.
-  it('consoleGreetingScript não repete a URL do GitHub fora do rodapé', () => {
-    const script = consoleGreetingScript('n0nce');
-    expect(script.toLowerCase()).not.toContain('github.com');
-    // E continua emitindo algo — a regressão óbvia oposta seria "corrigir"
-    // isto esvaziando a função.
-    expect(script).toContain('<script');
   });
 
   it('404s an unknown document instead of rendering an empty page', async () => {
@@ -1332,6 +1333,28 @@ describe('envio completo dos formulários públicos', () => {
     // de um titular exercendo direito sobre os próprios dados. O motivo fica no
     // `emailStatus` do pedido, que só o painel lê.
     expect(aviso.detail).not.toMatch(/pessoa@example\.com|11999999999/);
+    resetDegraded();
+  });
+
+  // A Resend devolve o corpo cru no erro, e ele pode repetir os dados do titular.
+  it('o aviso de degradação não carrega o corpo da resposta da Resend', async () => {
+    resetDegraded();
+    const e = { ...env(), RESEND_API_KEY: 'chave-de-teste', ADMIN_EMAIL: 'dono@site.test' };
+    const token = await signToken(e.SIGNING_SECRET, {
+      purpose: 'form', scope: 'remocao', ttlSecs: FORM_TOKEN_TTL_SECS - FORM_TOKEN_MIN_AGE_SECS,
+    });
+    globalThis.fetch = async url => (new URL(String(url)).host === 'api.resend.com'
+      ? new Response('destinatario pessoa@example.com 11999999999 recusado', { status: 422 })
+      : new Response(JSON.stringify({ success: true }), { status: 200 }));
+    const res = await postRemoval(e, {
+      eventSlug: 'evento', method: 'number', value: '42',
+      email: 'pessoa@example.com', phone: '11999999999',
+      consent: true, turnstileToken: 'ok', form_token: token,
+    });
+    expect(res.status).toBe(200);
+    const avisos = degradedHealth().filter(d => /pedido de remoção/.test(d.label));
+    expect(avisos.length).toBeGreaterThan(0);
+    expect(JSON.stringify(avisos)).not.toMatch(/pessoa@example\.com|11999999999/);
     resetDegraded();
   });
 
@@ -1493,6 +1516,18 @@ describe('rate limit do login não se auto-sabota', () => {
     expect(extra, 'tentativas já barradas não podem custar escrita').toBe(0);
   });
 
+  it('o limite diário é 60: a 61ª do dia é recusada mesmo com a senha certa', async () => {
+    const tenta = async jaGastas => {
+      const env = withDurableObjects({ FOTOS: kv(), ADMIN_PASSWORD: 'Senha-Longa-De-Teste!' });
+      const diario = env.RATELIMIT.get(env.RATELIMIT.idFromName('login-day:7.7.7.7'));
+      for (let i = 0; i < jaGastas; i++) await diario.check(60, 86400);
+      const res = await worker.fetch(post('Senha-Longa-De-Teste!'), env, { waitUntil: p => p });
+      return res.headers.get('Set-Cookie') || '';
+    };
+    expect(await tenta(59)).toContain('__Host-session=');
+    expect(await tenta(60)).not.toContain('__Host-session=');
+  });
+
   it('does not let blocked attempts eat the daily budget', async () => {
     // O limite diário (60) existe para conter a força bruta sustentada. Se
     // tentativas já barradas pela rajada também o consumissem, ele acabaria dez
@@ -1627,6 +1662,8 @@ describe('SIGNING_SECRET: criado não é o mesmo que configurado', () => {
     const b = await mintFormToken({ SIGNING_SECRET: `  ${bom}\n` }, 'suporte');
     expect(a).not.toBe('');
     expect(b).not.toBe('');
+    // A chave é a mesma: o token assinado com o valor sujo vale com o limpo.
+    expect((await verifyToken(bom, b, { purpose: 'form', scope: 'suporte', ttlSecs: FORM_TOKEN_TTL_SECS })).ok).toBe(true);
     // Tokens carregam expiração, então não são iguais byte a byte; o que precisa
     // bater é a chave. Um token assinado com um valor tem de validar no outro.
     const env = { SIGNING_SECRET: `  ${bom}\n` };
@@ -1981,10 +2018,7 @@ describe('teto de pedidos de remoção é teto', () => {
   }));
 
   // O teto só aparava os RESOLVIDOS, então não valia quando os não-resolvidos
-  // sozinhos já o ultrapassavam. `sanitizeRestoredRequest` marca todo registro
-  // restaurado como resolved:false, então um backup grande passava inteiro,
-  // estourava o limite de 25 MB por valor do KV, e a escrita falhava DEPOIS de
-  // eventos e categorias já gravados — restore pela metade.
+  // sozinhos já o ultrapassavam, e um backup grande passava inteiro.
   it('caps even when every record is unresolved', () => {
     const lista = fazer(700, false);
     trimRequests(lista, 500);
@@ -2199,11 +2233,26 @@ describe('auditoria: invariantes e entradas não confiáveis', () => {
   // -------------------------------------------------------------------------
   // Restore é read-modify-write: tem de ler o KV de verdade.
   // -------------------------------------------------------------------------
+  // Sem relógio: basta haver cópia no isolate e a leitura do KV falhar.
+  it('com o KV sem ler, o restore não grava a cópia velha por cima', async () => {
+    const FOTOS = kvComSessao({ events: JSON.stringify([{ id: 'velho', slug: 'velho', title: 'Velho', driveUrl: 'https://drive.google.com/a' }]) });
+    const env = withDurableObjects({ FOTOS });
+    await getEvents(env, true);
+    const ler = FOTOS.get;
+    FOTOS.get = async k => { if (k === 'events') throw new Error('KV fora'); return ler(k); };
+    const gravadas = [];
+    const gravar = FOTOS.put;
+    FOTOS.put = async (k, v) => { gravadas.push(k); return gravar(k, v); };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await worker.fetch(admin('https://fotos.lucafchala.com/api/backup/restore', 'POST', {
+      events: [{ id: 'novo', slug: 'novo', title: 'Novo', driveUrl: 'https://drive.google.com/b' }],
+    }), env, ctx);
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(gravadas).not.toContain('events');
+    vi.restoreAllMocks();
+  });
+
   it('o restore de backup lê o KV de verdade — nunca a cópia de sobrevivência', () => {
-    // Guarda estrutural, e não de comportamento, de propósito: o defeito é a
-    // AUSÊNCIA de um argumento, e um teste de comportamento sobre cache de
-    // isolate seria frágil e dependeria de relógio.
-    //
     // Por que importa: sem `fresh`, uma falha de LEITURA do KV cai para a
     // cópia de até sete dias, e o `saveEvents` seguinte grava essa cópia por
     // cima do estado atual — uma indisponibilidade temporária de leitura vira
@@ -2542,10 +2591,10 @@ describe('corpo JSON que é JSON válido mas não é objeto', () => {
   );
 
   for (const corpo of ['null', '42', '"texto"', '[]', 'true']) {
-    it(`responde 4xx (nunca 5xx) para o corpo ${corpo}`, async () => {
+    it(`responde 400 para o corpo ${corpo}`, async () => {
       for (const rota of ['/api/drive-link', '/api/removal-request']) {
         const res = await post(rota, corpo);
-        expect(res.status, `${rota} com ${corpo}`).toBeLessThan(500);
+        expect(res.status, `${rota} com ${corpo}`).toBe(400);
       }
     });
   }

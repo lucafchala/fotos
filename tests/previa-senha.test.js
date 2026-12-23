@@ -172,7 +172,7 @@ describe('a página do projeto leva à galeria', () => {
 });
 
 describe('a prévia testa a busca pelo rosto (v3.7.1)', () => {
-  it('com a senha, o álbum mostra "Procurar meu rosto"; sem ela, nada', async () => {
+  it('com a senha, o álbum mostra a busca pelo rosto; sem ela, nada', async () => {
     const ev = await comSenha('girassol26', { buscaRosto: true });
     vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ input) => {
       const url = new URL(typeof input === 'string' ? input : input.url);

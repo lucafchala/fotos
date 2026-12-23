@@ -15,7 +15,7 @@
 // Fotos" com o arquivo), seleção, link direto e teclado. O do servidor (portão, proxy, Drive API) está em
 // tests/galeria.test.js.
 
-/* global MutationObserver, document, window, navigator, getComputedStyle, history, localStorage, sessionStorage, performance, Event, HTMLAnchorElement, MediaRecorder, Blob, btoa, setInterval, clearInterval, location */
+/* global screen, PerformanceObserver, MutationObserver, document, window, navigator, getComputedStyle, history, localStorage, sessionStorage, performance, Event, HTMLAnchorElement, MediaRecorder, Blob, btoa, setInterval, clearInterval, location */
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -471,8 +471,10 @@ async function esperaLargura(page, minimo, ms = 4000) {
  */
 // SO_CENARIO=<trecho do nome>: roda só os cenários cujo nome tem o trecho.
 const SO_CENARIO = process.env.SO_CENARIO || '';
+let cenariosRodados = 0;
 async function cenario(nome, fn) {
   if (SO_CENARIO && !nome.includes(SO_CENARIO)) return;
+  cenariosRodados++;
   try {
     await fn();
   } catch (e) {
@@ -524,7 +526,7 @@ for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([
         coracaoCss: getComputedStyle(/** @type {Element} */ (document.querySelector('.g-fav')), '::before').backgroundImage.includes('svg'),
         svgPorFoto: document.querySelectorAll('.g-t svg').length,
       };
-      return { util, desvio, tiles, nan, alts, carga, total: [...document.querySelectorAll('.g-bloco')].reduce((n, b) => n + Number(/** @type {HTMLElement} */ (b).dataset.n || 0), 0), naTela: document.querySelectorAll('.g-t').length, rolagemLateral: document.scrollingElement.scrollWidth > window.innerWidth, leve: document.getElementById('g-main')?.dataset.leve || '' };
+      return { util, desvio, tiles, nan, alts, carga, total: [...document.querySelectorAll('.g-bloco')].reduce((n, b) => n + Number(/** @type {HTMLElement} */ (b).dataset.n || 0), 0), naTela: document.querySelectorAll('.g-t').length, rolagemLateral: document.scrollingElement.scrollWidth > screen.width, leve: document.getElementById('g-main')?.dataset.leve || '' };
   });
   // SEO e leitor de tela: o alt diz o evento e a posição, não o nome do arquivo.
   const altEsperado = (/** @type {number} */ i) => `Formatura 2026 — foto ${i + 1} de ${TODAS.length}`;
@@ -708,7 +710,7 @@ await cenario('Visualizador rápido (retina)', async () => {
   const ini = await larguraAtualDoVisualizador(page);
   registra(ini.w === teto, `Retina: o visor abre na maior largura aquecida (${teto}), não acima`, { pedida: ini.w, exibida: Math.round(ini.exibida) });
   const depois = estado.lh3.slice(antes);
-  const acima = depois.filter(x => x.w > teto && x.w !== 6000);
+  const acima = depois.filter(x => x.w > teto);
   registra(acima.length === 0, 'Retina: sem ampliar, nenhuma foto é pedida acima do teto', acima);
   const vizinhas = new Set(depois.filter(x => x.id !== 'RAIZFOTO_000000').map(x => x.id));
   const seguintes = [1, 2, 3, 4, 5, 6].map(n => `RAIZFOTO_00000${n}`);
@@ -1056,7 +1058,7 @@ for (const [nome, opcoes] of /** @type {const} */ ([
     const ops = await page.locator('.g-op strong').allTextContents();
     registra(ops.join('|') === 'Para redes sociais|Tamanho máximo', `${nome}: a folha oferece "para redes" e "tamanho máximo"`, ops);
     const detalheRedes = await page.locator('.g-op span').first().textContent();
-    registra(/^Da pasta do Instagram, sem alteração · 002\.jpg · 6 MB$/.test(detalheRedes || ''), `${nome}: "para redes" mostra o nome e o peso do arquivo da pasta do Instagram`, detalheRedes);
+    registra(/^Da pasta do Instagram, qualidade original · 002\.jpg · 6 MB$/.test(detalheRedes || ''), `${nome}: "para redes" mostra o nome e o peso do arquivo da pasta do Instagram`, detalheRedes);
     const [d1] = await Promise.all([page.waitForEvent('download'), clica(page.locator('.g-op').first())]);
     registra(urlDe(d1) === '/galeria/formatura/baixar/RAIZFOTO_000001?v=redes', `${nome}: "para redes" baixa o arquivo do Instagram da foto aberta, pelo servidor`, d1.url());
     await espera(page, 1200);
@@ -1250,7 +1252,7 @@ await cenario('Limite por IP no download (429)', async () => {
   page.on('download', d => baixados.push(urlDe(d)));
   await page.locator('.g-ver-a').first().locator('.g-btn').nth(1).tap();
   await espera(page, 1500);
-  registra(/Já há downloads na fila/.test((await page.locator('#g-folha-msg').textContent()) || ''), 'Limite: com a fila andando, "Baixar arquivo" não abre outra tentativa', await page.locator('#g-folha-msg').textContent());
+  registra(/Já há um download em andamento/.test((await page.locator('#g-folha-msg').textContent()) || ''), 'Limite: com a fila andando, "Baixar arquivo" não abre outra tentativa', await page.locator('#g-folha-msg').textContent());
   registra(estado.pedidos.length === 1 && baixados.length === 0, 'Limite: só saiu a 1a tentativa da fila (nenhum laço, nenhum toque extra)', { pedidos: estado.pedidos, baixados });
   registra(await page.locator('#g-folha').isVisible(), 'Limite: a folha fica aberta com o aviso', '');
   await page.locator('[data-acao="cancela-fila"]').tap();
@@ -1459,7 +1461,7 @@ await cenario('Baixar muitas fotos no celular', async () => {
   const msg = (await page.locator('#g-folha-msg').textContent()) || '';
   registra(await page.locator('progress.g-prog').count() === 1 && /lote 1 de/.test((await salvar.textContent()) || ''), 'iPhone, muitas fotos: barra de progresso e "lote 1 de N" no botão', msg);
   registra(estado.downloads.length >= 5 && estado.downloads.length <= 10, 'iPhone, muitas fotos: o primeiro lote busca no máximo 10 fotos pelo mesmo /baixar/', estado.downloads.length);
-  registra(/aria-live|polite/.test(await page.locator('#g-folha-msg').evaluate(e => e.outerHTML)), 'Progresso: a mensagem é aria-live polite', '');
+  registra((await page.locator('#g-folha-msg').getAttribute('aria-live')) === 'polite', 'Progresso: a mensagem é aria-live polite', '');
   if (PRINTS) { await espera(page, 300); await page.screenshot({ path: join(PRINTS, 'baixar-progresso-390.png') }); }
   await salvar.tap();
   await page.waitForFunction(() => /** @type {any} */ (window).__compartilhados.length >= 5, null, { timeout: 8000 });
@@ -1494,7 +1496,7 @@ await cenario('Favoritas: baixar', async () => {
   registra((await page.locator('#g-folha-t').textContent()) === 'Baixar 3 fotos', 'Favoritas: a folha baixa as três', await page.locator('#g-folha-t').textContent());
   const detalhes = await page.locator('.g-op span').allTextContents();
   registra(/^2 de 3 fotos têm esta versão \(as outras ficam de fora\)/.test(detalhes[0] || ''), 'Favoritas: "para redes" diz quantas das fotos têm a versão', detalhes[0]);
-  registra(/^Os arquivos originais, sem alteração/.test(detalhes[1] || ''), 'Favoritas: "tamanho máximo" cobre as três', detalhes[1]);
+  registra(/^Os arquivos originais, qualidade original/.test(detalhes[1] || ''), 'Favoritas: "tamanho máximo" cobre as três', detalhes[1]);
   if (PRINTS) await page.screenshot({ path: join(PRINTS, 'favoritas-desktop.png') });
   /** @type {string[]} */
   const pedidos = [];
@@ -1655,10 +1657,15 @@ await cenario('Centenas de fotos', async () => {
     return performance.now() - t0;
   });
   registra(custo < 250, `${N} fotos: refazer a grade (resize) leva menos de 250 ms`, `${Math.round(custo)} ms`);
+  // Só o observador entrega 'longtask': getEntriesByType devolve sempre vazio.
+  await page.evaluate(() => {
+    const w = /** @type {any} */ (window); w.__longasRolagem = 0;
+    new PerformanceObserver(l => { w.__longasRolagem += l.getEntries().length; }).observe({ type: 'longtask' });
+  });
   for (let y = 0; y <= 12000; y += 3000) { await page.evaluate(v => window.scrollTo(0, v), y); await page.waitForTimeout(60); }
   await page.waitForTimeout(500);
   registra(estado.lh3.length < N * 0.5, `${N} fotos: rolar 12 mil px não baixa tudo (${estado.lh3.length} pedidos)`, estado.lh3.length);
-  const tarefas = await page.evaluate(() => performance.getEntriesByType('longtask').length);
+  const tarefas = await page.evaluate(() => /** @type {any} */ (window).__longasRolagem);
   registra(tarefas <= 8, `${N} fotos: poucas tarefas longas na rolagem`, tarefas);
   registra(estado.erros.length === 0 && estado.csp.length === 0, `${N} fotos: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
   await ctx.close();
@@ -1905,7 +1912,8 @@ await cenario('Pedir remoção', async () => {
   registra(rec.estado.erros.length === 0 && rec.estado.csp.length === 0, 'Pedir remoção (recusa): sem erro de JS nem CSP', [...rec.estado.erros, ...rec.estado.csp]);
   await rec.ctx.close();
 
-  // Acima do teto de pedidos por IP o servidor segue só por e-mail e responde o mesmo: a página não muda.
+  // A resposta comum: a foto continua na galeria. (O teto por IP responde igual
+  // e se confere no servidor, em tests/; aqui não há como distinguir.)
   const teto = await abre({ pagina: PAG, remocao: () => ({ status: 200, json: { ok: true } }) });
   await teto.page.locator('.g-t').first().click();
   await teto.page.waitForSelector('.pswp--open', { timeout: 5000 });
@@ -1962,7 +1970,7 @@ await cenario('Pedir remoção', async () => {
     const d = document.getElementById('g-rem');
     const r = d ? d.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 };
     const alvos = [...document.querySelectorAll('#g-rem button, #g-rem select, #g-rem input:not(#company_website)')].filter(e => /** @type {HTMLElement} */ (e).offsetParent !== null).map(e => Math.round(e.getBoundingClientRect().height));
-    return { l: Math.round(r.left), r: Math.round(r.right), b: Math.round(r.bottom), h: window.innerHeight, rolagemX: document.documentElement.scrollWidth > window.innerWidth, alvos };
+    return { l: Math.round(r.left), r: Math.round(r.right), b: Math.round(r.bottom), h: window.innerHeight, rolagemX: document.documentElement.scrollWidth > screen.width, alvos };
   });
   registra(medidas.l >= 0 && medidas.r <= 360 && medidas.b <= medidas.h && !medidas.rolagemX && medidas.alvos.every(a => a >= 40), 'Pedir remoção no celular: o formulário cabe na tela e os campos têm alvo de toque', medidas);
   if (PRINTS) await cel.page.screenshot({ path: join(PRINTS, 'galeria-pedir-remocao-formulario-celular.png') });
@@ -1974,6 +1982,7 @@ await cenario('Pedir remoção', async () => {
   await esc.page.waitForSelector('.pswp--open', { timeout: 5000 });
   await esc.page.locator('.g-rem-link').click();
   await espera(esc.page, 500);
+  await verificaAxe(esc.page, registra, 'Pedir remoção no tema escuro');
   if (PRINTS) await esc.page.screenshot({ path: join(PRINTS, 'galeria-pedir-remocao-escuro.png') });
   await esc.ctx.close();
 
@@ -2027,7 +2036,7 @@ for (const [nome, viewport, dpr] of /** @type {const} */ ([['iPhone 390', { widt
         grupo: [...document.querySelectorAll('.g-chips-grupo [data-acao="filtro-autor"]')].map(b => (b.textContent || '').replace(/\s+/g, ' ').trim()),
         grupoRotulo: (document.querySelector('.g-chips-grupo') || document.body).getAttribute('aria-label'),
         chipsAlturas: cr,
-        lateral: document.scrollingElement.scrollWidth > window.innerWidth,
+        lateral: document.scrollingElement.scrollWidth > screen.width,
       };
     });
     registra(topo.h1 === 'Formatura 2026 · Cerimônia' && /Cerimônia/.test(topo.title), `${nome}: o título diz o evento e o capítulo`, { h1: topo.h1, title: topo.title });
@@ -2048,7 +2057,7 @@ for (const [nome, viewport, dpr] of /** @type {const} */ ([['iPhone 390', { widt
     const filtrado = await page.evaluate(() => ({
       n: document.querySelectorAll('.g-t').length,
       marcado: [...document.querySelectorAll('.g-chips-grupo [aria-pressed="true"]')].map(b => (b.textContent || '').trim().split(/\s+/).slice(0, 2).join(' ')),
-      lateral: document.scrollingElement.scrollWidth > window.innerWidth,
+      lateral: document.scrollingElement.scrollWidth > screen.width,
     }));
     registra(total === 12 && filtrado.n === 4 && filtrado.marcado.length === 1 && filtrado.marcado[0].startsWith('Ana') && !filtrado.lateral,
       `${nome}: filtrar por Ana mostra só as 4 fotos dela, com o chip marcado`, { total, ...filtrado });
@@ -2113,7 +2122,7 @@ for (const [nome, viewport, dpr, dono] of /** @type {const} */ ([['visitante 360
         const r = c.getBoundingClientRect();
         return { nome: (c.querySelector('.ix-nome') || {}).textContent, sub: (c.querySelector('.ix-sub') || {}).textContent, href: c.getAttribute('href'), alt: Math.round(r.height), esq: Math.round(r.left), dir: Math.round(r.right) };
       });
-      return { cards, lateral: document.scrollingElement.scrollWidth > window.innerWidth, h1: (document.querySelector('h1') || {}).textContent, meta: (document.querySelector('.ix-meta') || {}).textContent };
+      return { cards, lateral: document.scrollingElement.scrollWidth > screen.width, h1: (document.querySelector('h1') || {}).textContent, meta: (document.querySelector('.ix-meta') || {}).textContent };
     });
     const nomes = m.cards.map(c => c.nome);
     registra(m.h1 === 'Formatura 2026', `Índice ${nome}: o título é o do evento`, m.h1);
@@ -2172,6 +2181,7 @@ const ESCURO_FOTOS = /** @type {import('../src/drive.js').FotoDrive[]} */ ([
   ['FOTOPRETO_000001', 4032, 3024, 'noite.jpg', 3_000_000, 0, 20261105143000],
 ]);
 for (const f of ESCURO_FOTOS) POR_ID.set(f[0], /** @type {any} */ (f));
+if (!sharp) console.log("AVISO sem o sharp: o cenário 'Vídeo com 1º quadro preto' NÃO rodou");
 if (sharp) await cenario('Vídeo com 1º quadro preto', async () => {
   const pagina = await paginaAssinada({ event: EVENTO, listagem: { v: /** @type {3} */ (3), pasta: 'RAIZ_PASTA_0001', em: '2026-10-10T12:00:00.000Z', truncada: false, total: 3, videos: 2, outros: 0, rk: {}, secoes: [{ nome: '', caminho: '', fotos: ESCURO_FOTOS }] }, erro: null, nonce: NONCE });
   const { ctx, page, estado } = await abre({ pagina, viewport: { width: 1440, height: 900 }, dpr: 1 });
@@ -2199,7 +2209,7 @@ for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([['desktop', { 
       rotulos: [...document.querySelectorAll('.g-t')].map(a => a.getAttribute('aria-label')),
       iframes: document.querySelectorAll('iframe').length,
       videos: document.querySelectorAll('video').length,
-      lateral: document.scrollingElement.scrollWidth > window.innerWidth,
+      lateral: document.scrollingElement.scrollWidth > screen.width,
     }));
     registra(grade.n === 3 && grade.play.length === 1 && grade.play[0] === '1:15' && grade.live.length === 1 && grade.live[0] === 'LIVE',
       `Vídeo ${nome}: a grade mostra o selo de play com a duração (1:15) e o selo LIVE na foto`, grade);
@@ -2300,8 +2310,9 @@ for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([['desktop', { 
       return { t: v.currentTime, pausado: v.paused, aberto: !!document.querySelector('.pswp--open'), legenda: (document.querySelector('.pswp__g-legenda') || document.body).textContent };
     });
     registra(pulo.aberto && pulo.pausado && pulo.t > 0.3 && /passeio/.test(pulo.legenda || ''), `Vídeo ${nome}: tocar na barra pula o vídeo (parado) sem trocar de slide`, pulo);
-    await page.evaluate(() => (/** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'))).play());
     if (!toque) {
+      // Parado: o passo da seta (5 s) é maior que o vídeo de teste (2,5 s), e
+      // tocando em laço ele voltaria ao começo antes da leitura.
       await page.locator('.pswp .g-vid-barra').focus();
       const antes = await page.evaluate(() => (/** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'))).currentTime);
       await page.keyboard.press('Home');
@@ -2309,8 +2320,14 @@ for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([['desktop', { 
       const depoisHome = await page.evaluate(() => (/** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'))).currentTime);
       await page.keyboard.press('ArrowRight');
       await espera(page, 300);
-      const teclado = await page.evaluate(() => ({ legenda: (document.querySelector('.pswp__g-legenda') || document.body).textContent, now: (document.querySelector('.pswp .g-vid-barra') || { getAttribute: () => '' }).getAttribute('aria-valuenow') }));
-      registra(depoisHome < antes + 0.01 && /passeio/.test(teclado.legenda || ''), `Vídeo ${nome}: Home/setas na barra mexem no vídeo e não trocam de slide`, { antes, depoisHome, teclado });
+      const teclado = await page.evaluate(() => {
+        const v = /** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'));
+        const barra = /** @type {HTMLElement} */ (document.querySelector('.pswp .g-vid-barra'));
+        return { legenda: (document.querySelector('.pswp__g-legenda') || document.body).textContent, t: v.currentTime, duracao: v.duration, now: barra.getAttribute('aria-valuenow') };
+      });
+      registra(antes > 0.3 && depoisHome < 0.05 && teclado.t > teclado.duracao - 0.1 && Number(teclado.now) === Math.round(teclado.duracao) && /passeio/.test(teclado.legenda || ''),
+        `Vídeo ${nome}: Home/setas na barra mexem no vídeo e não trocam de slide`, { antes, depoisHome, teclado });
+      await page.evaluate(() => (/** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'))).play());
       // Espaço (foco fora dos controles) pausa.
       await page.locator('.pswp').evaluate(el => /** @type {HTMLElement} */ (el).focus());
       await page.keyboard.press(' ');
@@ -2410,7 +2427,7 @@ await cenario('Vídeo: sem a liberação na CSP nada de vídeo sai', async () =>
     chip: (() => { const b = document.querySelector('[data-acao="filtro-novas"]'); return b ? (b.textContent || '').trim() : null; })(),
     visiveis: [...document.querySelectorAll('.g-t')].filter(a => /** @type {HTMLElement} */ (a).offsetParent !== null && !/** @type {HTMLElement} */ (a).hidden).length,
     visita: localStorage.getItem('gal-visita:formatura:'),
-    lateral: document.scrollingElement.scrollWidth > window.innerWidth,
+    lateral: document.scrollingElement.scrollWidth > screen.width,
   }));
   for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([['desktop', { width: 1440, height: 900 }, 1, false], ['iPhone 390', { width: 390, height: 844 }, 3, true]])) {
     await cenario(`Fotos novas: ${nome}`, async () => {
@@ -2549,6 +2566,152 @@ await cenario('Chips do servidor: galeria simples', async () => {
   }
 }
 
+// Uma lista de favoritas por álbum, para todos os eventos: abrir ou favoritar
+// noutro evento (ou uma listagem sem uma das fotos) não apaga nenhuma.
+await cenario('Favoritas entre eventos', async () => {
+  const capitulo = (/** @type {string} */ slug, /** @type {any[]} */ fotos) => paginaAssinada({
+    event: EVENTO, listagem: { ...LISTAGEM, total: fotos.length, videos: 0, secoes: [{ nome: '', caminho: '', fotos }] },
+    erro: null, nonce: NONCE, capitulo: { slug, nome: slug, anterior: null, proximo: null, eventos: [] },
+  });
+  const url = 'https://fotos.test/galeria/formatura/cerimonia';
+  const um = await capitulo('um', raiz.slice(0, 6));
+  const dois = await capitulo('dois', festa.slice(0, 6));
+  const { ctx, page, estado } = await abre({ pagina: um, url });
+  let corpo = um;
+  await page.route(url, r => r.fulfill({ status: 200, headers: adminHtmlSecurityHeaders(NONCE), body: corpo }));
+  const vai = async (/** @type {string} */ p) => { corpo = p; await page.goto(url); await espera(page, 900); };
+  const salvas = () => page.evaluate(() => JSON.parse(localStorage.getItem('galeria:fav:formatura') || '[]').sort().join(','));
+  const chip = () => page.locator('.g-chip[data-acao="filtro-fav"] small').allTextContents();
+  const favorita = async (/** @type {number} */ i) => { await page.locator('.g-t').nth(i).focus(); await page.keyboard.press('f'); await espera(page, 100); };
+
+  await favorita(0);
+  await vai(dois);
+  registra((await chip()).length === 0, 'Favoritas entre eventos: o outro evento não conta as do primeiro', await chip());
+  await favorita(1);
+  registra(await salvas() === 'FESTAFOTO_000001,RAIZFOTO_000000' && (await chip()).join() === '1',
+    'Favoritas entre eventos: favoritar no segundo guarda as duas e conta só a dele', { salvas: await salvas(), chip: await chip() });
+  // A foto que faltou numa listagem.
+  await vai(await capitulo('um', raiz.slice(1, 6)));
+  await favorita(0);
+  await vai(um);
+  registra(await salvas() === 'FESTAFOTO_000001,RAIZFOTO_000000,RAIZFOTO_000001' && await page.locator('.g-t.fav').count() === 2,
+    'Favoritas entre eventos: a foto que faltou numa listagem continua favorita', await salvas());
+  // Outra aba grava enquanto esta está aberta.
+  const aba = await ctx.newPage();
+  await aba.route('**/*', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' }));
+  await aba.goto('https://fotos.test/outra');
+  await aba.evaluate(() => localStorage.setItem('galeria:fav:formatura', JSON.stringify([...JSON.parse(localStorage.getItem('galeria:fav:formatura') || '[]'), 'DAOUTRAABA_01'])));
+  await favorita(2);
+  registra((await salvas()).includes('DAOUTRAABA_01') && (await salvas()).includes('RAIZFOTO_000002'),
+    'Favoritas entre eventos: o que a outra aba gravou não é sobrescrito', await salvas());
+  // Lista cheia: recusa a nova, não descarta as antigas.
+  await aba.evaluate(() => localStorage.setItem('galeria:fav:formatura', JSON.stringify(Array.from({ length: 5000 }, (_, i) => 'ANTIGA_' + String(i).padStart(6, '0')))));
+  await favorita(3);
+  const cheia = await page.evaluate(() => JSON.parse(localStorage.getItem('galeria:fav:formatura') || '[]'));
+  registra(cheia.length === 5000 && cheia[0] === 'ANTIGA_000000' && !cheia.includes('RAIZFOTO_000003'),
+    'Favoritas entre eventos: com a lista cheia, recusa a nova e mantém as antigas', cheia.length);
+  registra(estado.erros.length === 0, 'Favoritas entre eventos: sem erro de JS', estado.erros);
+  await ctx.close();
+});
+
+// O ano lembrado não esconde as fotos de um link de seleção; sai do link, ele volta.
+await cenario('Link de seleção com ano lembrado', async () => {
+  const pagina = await paginaAssinada({
+    event: EVENTO, erro: null, nonce: NONCE,
+    listagem: { ...LISTAGEM, total: 12, videos: 0, secoes: [{ nome: '2026', caminho: '2026', fotos: raiz.slice(0, 6) }, { nome: '2025', caminho: '2025', fotos: festa.slice(0, 6) }] },
+  });
+  const { ctx, page, estado } = await abre({ pagina, storage: { 'gal-ano:formatura:': '2026' }, url: 'https://fotos.test/galeria/formatura#sel=FESTAFOTO_000000.FESTAFOTO_000001' });
+  const visiveis = () => page.locator('.g-t:visible').count();
+  registra(await visiveis() === 2, 'Link de seleção com ano lembrado: as duas fotos do link aparecem', await visiveis());
+  registra(await page.evaluate(() => localStorage.getItem('gal-ano:formatura:')) === '2026', 'Link de seleção com ano lembrado: o ano continua guardado', '');
+  await page.locator('[data-acao="sai-link"]').click();
+  await espera(page, 500);
+  const ano = await page.locator('[data-acao="filtro-sec"][aria-pressed="true"]').allTextContents();
+  registra(ano.join() === '20266', 'Link de seleção com ano lembrado: ao sair do link, o ano volta a valer', ano);
+  registra(estado.erros.length === 0, 'Link de seleção com ano lembrado: sem erro de JS', estado.erros);
+  await ctx.close();
+});
+
+// O desafio do Turnstile dá erro (VPN, extensão): a tela diz para onde ir e
+// deixa tentar de novo; quando ele se resolve, a mensagem some.
+for (const [nome, viewport, toque] of /** @type {const} */ ([['desktop', { width: 1440, height: 900 }, false], ['celular', { width: 390, height: 844 }, true]])) {
+  await cenario(`Pedir remoção com desafio com erro (${nome})`, async () => {
+    const pagina = await paginaAssinada({ event: EVENTO, listagem: LISTAGEM, erro: null, nonce: NONCE, dono: false, formToken: 't' });
+    const { ctx, page, estado } = await abre({ pagina, viewport, toque });
+    await page.route('https://challenges.cloudflare.com/**', r => r.fulfill({
+      contentType: 'text/javascript',
+      body: 'window.turnstile = { render: function (s, o) { window.__ts = o; setTimeout(function () { o["error-callback"]("300010"); }, 50); return "w1"; }, reset: function () { window.__resets = (window.__resets || 0) + 1; } };',
+    }));
+    await page.locator('.g-t').first().click();
+    await page.waitForSelector('.pswp--open');
+    await espera(page, 600);
+    await page.locator('[data-acao="pedir-remocao"]').first().click();
+    await espera(page, 600);
+    const erro = page.locator('#g-rem-ts-erro');
+    registra(await erro.isVisible() && /privacidade@lucafchala\.com/.test(await erro.innerText()) && !await page.locator('#g-rem-espera').isVisible(),
+      `Desafio com erro (${nome}): aparecem o e-mail e o "Tentar de novo", sem o "leva alguns segundos"`, await page.locator('#g-rem-f').innerText());
+    if (PRINTS) await page.screenshot({ path: join(PRINTS, `remocao-desafio-${nome}.png`) });
+    await page.locator('[data-acao="rem-tentar"]').click({ timeout: 2000 });
+    registra(await page.evaluate(() => /** @type {any} */ (window).__resets) === 1 && !await erro.isVisible(),
+      `Desafio com erro (${nome}): "Tentar de novo" refaz o desafio`, '');
+    await page.evaluate(() => { /** @type {any} */ (window).__ts['error-callback']('x'); /** @type {any} */ (window).__ts.callback('tok'); });
+    registra(!await erro.isVisible() && await page.locator('#g-rem-enviar').isEnabled(),
+      `Desafio com erro (${nome}): se o desafio se resolve depois, a mensagem some e o envio libera`, '');
+    registra(estado.erros.length === 0 && estado.csp.length === 0, `Desafio com erro (${nome}): sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    await ctx.close();
+  });
+}
+
+// Filtros que não se cruzam, link de foto que saiu e link cortado: a tela diz.
+for (const [nome, viewport, toque] of /** @type {const} */ ([['desktop', { width: 1440, height: 900 }, false], ['celular', { width: 390, height: 844 }, true]])) {
+  await cenario(`A tela avisa (${nome})`, async () => {
+    const doAutor1 = festa.slice(0, 6).map(f => /** @type {any} */ ([...f, 1]));
+    const pagina = await paginaAssinada({
+      event: EVENTO, erro: null, nonce: NONCE,
+      listagem: /** @type {any} */ ({ ...LISTAGEM, total: 12, videos: 0, aut: ['Ana', 'Beto'], secoes: [{ nome: '2026', caminho: '2026', fotos: doAutor1 }, { nome: '2025', caminho: '2025', fotos: raiz.slice(0, 6) }] }),
+    });
+    const { ctx, page, estado } = await abre({ pagina, viewport, toque });
+    await page.locator('[data-acao="filtro-sec"]', { hasText: '2025' }).click();
+    await page.locator('[data-acao="filtro-autor"]', { hasText: 'Beto' }).click();
+    await espera(page, 400);
+    const vazio = page.locator('.g-vazio:has([data-acao="limpa-filtros"])');
+    registra(await page.locator('.g-t:visible').count() === 0 && await vazio.isVisible() && /Nenhuma foto com estes filtros/.test(await vazio.innerText()),
+      `A tela avisa (${nome}): filtros que não se cruzam mostram a frase`, '');
+    if (PRINTS) await page.screenshot({ path: join(PRINTS, `filtro-vazio-${nome}.png`) });
+    if (await vazio.count()) await page.locator('[data-acao="limpa-filtros"]').click();
+    await espera(page, 400);
+    registra(await page.locator('.g-t:visible').count() > 0 && !await vazio.isVisible(), `A tela avisa (${nome}): "Limpar filtros" devolve as fotos`, '');
+
+    await page.goto('https://fotos.test/galeria/formatura?foto=ZZZZFOTO_0');
+    await espera(page, 900);
+    const aviso = await page.locator('#g-aviso-flut').textContent();
+    registra(/não está mais nesta galeria/.test(aviso || '') && !page.url().includes('foto='), `A tela avisa (${nome}): link de foto que saiu`, { aviso, url: page.url() });
+    registra(estado.erros.length === 0 && estado.csp.length === 0, `A tela avisa (${nome}): sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    await ctx.close();
+  });
+}
+await cenario('A tela avisa: link compartilhado cortado no celular', async () => {
+  const muitas = Array.from({ length: 320 }, (_, i) => /** @type {[string, number, number, string, number]} */ (['MUITAFOTO_' + String(i).padStart(6, '0'), 6000, 4000, `${i}.jpg`, 1000]));
+  muitas.forEach(f => POR_ID.set(f[0], f));
+  const { ctx, page, estado } = await abre({
+    viewport: { width: 390, height: 844 }, toque: true, compartilhar: true, ua: UA_IPHONE,
+    pagina: await paginaAssinada({
+      event: EVENTO, erro: null, nonce: NONCE,
+      listagem: /** @type {any} */ ({ ...LISTAGEM, total: 320, videos: 0, secoes: [{ nome: '', caminho: '', fotos: muitas }] }),
+    }),
+  });
+  await page.evaluate(() => localStorage.setItem('galeria:fav:formatura', JSON.stringify(Array.from({ length: 320 }, (_, i) => 'MUITAFOTO_' + String(i).padStart(6, '0')))));
+  await page.reload();
+  await espera(page, 900);
+  await page.locator('[data-acao="filtro-fav"]').tap();
+  await page.locator('[data-acao="compartilhar-fav"]').tap();
+  await espera(page, 300);
+  const aviso = await page.locator('#g-aviso-flut').textContent();
+  registra(/primeiras 300/.test(aviso || ''), 'A tela avisa: no celular o corte em 300 não é calado', aviso);
+  registra(estado.erros.length === 0, 'A tela avisa: compartilhar sem erro de JS', estado.erros);
+  await ctx.close();
+});
+
 // ---- 7. Página de erro (chave ausente) ------------------------------------
 await cenario('Página de erro', async () => {
   const { ctx, page, estado } = await abre({ pagina: PAGINA_ERRO });
@@ -2560,6 +2723,7 @@ await cenario('Página de erro', async () => {
 });
 
 await browser.close();
+if (SO_CENARIO) registra(cenariosRodados > 0, `SO_CENARIO="${SO_CENARIO}" acha algum cenário`, 'nenhum cenário tem esse trecho no nome');
 
 let falhas = 0;
 for (const r of resultados) {

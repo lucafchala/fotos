@@ -8,6 +8,9 @@
 - Páginas públicas: [`/privacidade`](https://fotos.lucafchala.com/privacidade), [`/termos`](https://fotos.lucafchala.com/termos), [`/suporte`](https://fotos.lucafchala.com/suporte), `/.well-known/security.txt`, `/.well-known/gpc.json`.
 
 ## Inventário de dados e bases legais (como está hoje no site)
+
+Resumo. A fonte completa é [`docs/legal/ROPA.md`](./docs/legal/ROPA.md).
+
 | Dado | Origem | Base legal declarada | Retenção |
 | --- | --- | --- | --- |
 | Imagem dos participantes (fotos do evento) | Captação no evento | **Legítimo interesse** (art. 7º IX) p/ entrega + **consentimento/autorização** (art. 7º I LGPD; art. 20 CC) no aceite ao acessar o Drive — abrange entrega, divulgação do trabalho e **publicação editorial/cultural** (ver ponto 3) | Enquanto publicado; removível a pedido |
@@ -16,10 +19,14 @@
 | Mensagem de suporte | Formulário | Consentimento | Não armazenada (vai por e-mail) |
 | E-mail digitado para o código de entrada de um projeto controlado (#136) | Visitante | Pedido da pessoa (art. 7º V); legítimo interesse do dono (art. 7º IX) | **Não armazenado** (só um hash, até 2 h, para limitar envios) |
 | Lista de e-mails e domínios de um projeto controlado | Dono do projeto | Legítimo interesse (art. 7º IX) | Enquanto o dono a mantiver; apagada com o projeto |
-| Contadores de view/clique (Durable Object) | Acesso | Legítimo interesse (métrica) | Indefinido (agregado, sem PII) |
+| Selfie da busca pelo rosto | Visitante | Consentimento específico e destacado (art. 11, I) | Não guardada |
+| Índice de rostos do álbum (Amazon Rekognition, São Paulo) | Fotos do álbum | Ver ROPA e RIPD | **Sem prazo**: o site não apaga (`ROSTO_APAGA_INDICE = false`); quem sai da busca tem os rostos apagados na hora |
+| Quadros da câmera do pedido de acesso (evento só para aprovados) | Visitante | Ver ROPA | Até a decisão; quem entrou sozinho, até a conferência ou 7 dias |
+| Inscrição de aviso no celular (Web Push) | Visitante | Consentimento | 400 dias sem uso; apagada com o projeto |
+| Contadores de view/clique (Durable Object) | Acesso | Legítimo interesse (métrica) | Total sem prazo; série por dia, 400 dias (agregado, sem PII) |
 
 ## Operadores / terceiros
-Google Drive (hospedagem/entrega das fotos) · Cloudflare (hospedagem, medição anônima, **Turnstile**, a verificação anti-robô: automática na maior parte dos acessos, pode pedir uma confirmação simples — ver [Adendo de Privacidade do Turnstile](https://www.cloudflare.com/turnstile-privacy-policy/)) · Resend (e-mails). As fontes tipográficas saem do próprio site — nenhum terceiro recebe o IP do visitante por causa delas.
+Google Drive (hospedagem/entrega das fotos) · Cloudflare (hospedagem, medição anônima, **Turnstile**, a verificação anti-robô: automática na maior parte dos acessos, pode pedir uma confirmação simples — ver [Adendo de Privacidade do Turnstile](https://www.cloudflare.com/turnstile-privacy-policy/)) · Resend (e-mails) · Amazon Web Services (Rekognition, São Paulo: busca pelo rosto e leitura das fotos). As fontes tipográficas saem do próprio site — nenhum terceiro recebe o IP do visitante por causa delas.
 
 ## Segurança (resumo técnico)
 PBKDF2-SHA256 100k + comparação tempo-constante; sessão HttpOnly/Secure/SameSite=Strict (24 h); CSP/HSTS/COOP/CORP; Turnstile (com código por e-mail como último recurso do gate, sem guardar o e-mail); rate-limit por IP — balde de fichas no gate, janela fixa no login e formulários; escaping de saída; validação de entrada + sniff de upload por magic bytes; cron de retenção; `security.txt` (RFC 9116) e procedimento de incidente (art. 48 LGPD).
@@ -35,7 +42,7 @@ PBKDF2-SHA256 100k + comparação tempo-constante; sessão HttpOnly/Secure/SameS
 8. **Publicação em veículo de terceiros (jornal escolar "O Búfalo") — atenção redobrada.** Quando a foto for publicada por um terceiro (o jornal do colégio), e não só pelo fotógrafo: (i) o veículo/escola tem base legal/consentimento própria para a publicação; (ii) imagens de **menores** em jornal escolar pedem **autorização específica e informada do responsável legal** para aquela publicação, além do aceite genérico do site — coberta pela pendência operacional #119; (iii) cabe **termo de autorização dedicado** nomeando a publicação. Prática adotada: para "O Búfalo", usar fotos de quem aceitou os Termos na versão ≥ 2026-06-18 (ou obter autorização específica), com cuidado redobrado quando houver menores.
 
 ## Onde editar
-Textos: `src/ui/terms.js` e `src/ui/privacy.js`. A versão dos Termos é `TERMS_VERSION` em `src/utils.js` (cada aceite grava essa versão + hash do texto). Retenções: `CONSENT_RETENTION_DAYS` e `REMOVAL_RETENTION_DAYS` em `src/index.js`.
+Textos: `src/ui/terms.js` e `src/ui/privacy.js`. A versão dos Termos é `TERMS_VERSION` em `src/utils.js` (cada aceite grava essa versão + hash do texto). Retenções: `CONSENT_RETENTION_DAYS` (`src/consentimento.js`) e `REMOVAL_RETENTION_DAYS` (`src/rota-pedidos.js`).
 
 ## Nota sobre a Central de Transparência (2026-08)
 
@@ -63,4 +70,4 @@ sendo a prova forense de qual texto exato foi aceito em cada momento, e cada
 registro antigo segue apontando corretamente para o texto vigente no seu aceite.
 
 ## Nota sobre esta revisão de linguagem (2026-08)
-Passei `terms.js`/`privacy.js` de linguagem impessoal ("contate o dono", "fale com a gente") para primeira pessoa ("fale comigo"), já que o site é assinado por uma única pessoa. **Nenhum trecho com efeito jurídico foi alterado**: a identificação formal do controlador/responsável (nome legal + canal de contato, ponto 8 acima) e as referências a "responsável legal" de menor permanecem intactas, palavra por palavra. Como o hash gravado a cada aceite (`getTermsHash()` em `src/index.js`) é calculado sobre o HTML renderizado de `termsHTML()`, essa edição muda o hash — mas não muda o escopo da autorização nem exige nova versão (`TERMS_VERSION`) ou novo aceite dos usuários já registrados: o hash é a prova forense de qual texto exato foi aceito em cada momento, e continua correto para cada registro antigo (ele referencia o texto vigente naquele aceite, não o texto atual). Nenhum dos pontos de decisão acima foi resolvido por esta revisão de linguagem — na época seguiam em aberto; o responsável decidiu todos em 29/10/2026.
+Passei `terms.js`/`privacy.js` de linguagem impessoal ("contate o dono", "fale com a gente") para primeira pessoa ("fale comigo"), já que o site é assinado por uma única pessoa. **Nenhum trecho com efeito jurídico foi alterado**: a identificação formal do controlador/responsável (nome legal + canal de contato, ver "Controlador / contato") e as referências a "responsável legal" de menor permanecem intactas, palavra por palavra. Como o hash gravado a cada aceite (`getTermsHash()` em `src/consentimento.js`) é calculado sobre o HTML renderizado de `termsHTML()`, essa edição muda o hash — mas não muda o escopo da autorização nem exige nova versão (`TERMS_VERSION`) ou novo aceite dos usuários já registrados: o hash é a prova forense de qual texto exato foi aceito em cada momento, e continua correto para cada registro antigo (ele referencia o texto vigente naquele aceite, não o texto atual). Nenhum dos pontos de decisão acima foi resolvido por esta revisão de linguagem — na época seguiam em aberto; o responsável decidiu todos em 29/10/2026.

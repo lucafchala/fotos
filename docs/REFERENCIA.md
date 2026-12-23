@@ -3,7 +3,7 @@
 > O resumo do que o site faz está no [README](../README.md). Este arquivo é o manual
 > completo: rotas, dados, deploy, segurança e o porquê de cada decisão.
 
-Galeria pública de fotos do fotógrafo Luca F. Chala — site de **entrega** de fotos, painel administrativo, Termos de Uso com **autorização de uso de imagem** registrada (LGPD), solicitação de remoção de fotos, métricas, backup e PWA. Roda em **um único Cloudflare Worker** com **Workers KV** como banco principal e um banco **Cloudflare D1** para o registro de consentimento. Não há build step, framework nem dependências runtime — só JavaScript puro renderizando HTML no servidor.
+Galeria pública de fotos do fotógrafo Luca F. Chala — site de **entrega** de fotos, painel administrativo, Termos de Uso com **autorização de uso de imagem** registrada (LGPD), solicitação de remoção de fotos, métricas, backup e PWA. Roda em **um único Cloudflare Worker** com **Workers KV** como banco principal e um banco **Cloudflare D1** para o registro de consentimento. Não há framework nem dependências runtime (o único build é a minificação da galeria e do painel, `npm run build:min`) — só JavaScript puro renderizando HTML no servidor.
 
 URL de produção: <https://fotos.lucafchala.com>
 
@@ -76,16 +76,16 @@ O design é totalmente dark (`#0a0a0a` base, `#f0ebe5` texto), fonte Inter servi
 | Banco | Cloudflare Workers KV — namespace `FOTOS` (estado principal) + Cloudflare **D1** (`CONSENT_DB`) para o log de consentimento |
 | Auth | PBKDF2-SHA256 (100k iterações) + sessão HTTP-only em KV |
 | E-mail | Resend API (`https://api.resend.com/emails`) |
-| Frontend | HTML/CSS/JS renderizado no Worker (sem build) |
+| Frontend | HTML/CSS/JS renderizado no Worker (só `build:min` para os scripts da galeria e do painel) |
 | Dev tooling | Wrangler ≥ 4 (`npm run dev` / `npm run deploy`), Vitest (`npm test`), ESLint (`npm run lint`) — **Node ≥ 22** |
 | CI/CD | GitHub Actions (`deploy.yml`: lint, tipos e testes → migrações D1 → versão sem tráfego → promoção → **smoke em produção** → reversão automática se reprovar → tag; `checks.yml`: lint, tipos, testes, cobertura, bundle dry-run) |
-| Retenção | Cron diário (`scheduled`) apaga solicitações de remoção resolvidas > 180 dias |
+| Retenção | A execução das 03:00 UTC do cron (`scheduled`) apaga solicitações de remoção resolvidas > 180 dias, entre outras podas |
 | Fontes | Inter variável (SIL OFL 1.1), servido pela própria origem em `/fonts/` — nenhuma fonte de terceiro |
 | Imagens | Hospedadas no Google Drive, servidas via `lh3.googleusercontent.com/d/<fileId>`; as da galeria e as capas da página de projeto (6.13.0) passam pela rota `/f/` do site, com cópia no R2. A galeria e a página de projeto pedem a largura da tela (`=w800`/`=w1200`/`=w1600`, srcset + script) e WebP (`-rw`) para quem decodifica; o zoom do lightbox pede `=w2400` |
 | Analytics | Cloudflare Web Analytics beacon (opcional, controlado por `CF_ANALYTICS_TOKEN`) |
 | Anti-bot | Cloudflare Turnstile (modo *managed*) protege os formulários e a liberação do link do Drive |
 | Consentimento | Aceite dos Termos antes do acesso ao Drive, registrado em D1 (`image_use_consent`), retenção ~5 anos |
-| Monitoramento | Uptime Kuma (homelab) via heartbeat push a cada requisição — `GET https://homelab.lucafchala.com/api/push/{ID}?status=up&ping={latency}` em background (`ctx.waitUntil`) |
+| Monitoramento | Uptime Kuma (homelab) via heartbeat push (`KUMA_PUSH_URL`, no máximo 1/min por isolate, mais o cron), em background (`ctx.waitUntil`) |
 
 **Sem ORM, sem JSX/React, sem bundler.** O estado principal é uma única chave KV `events` (array JSON de todos os eventos), mais chaves de sessão/contador/rate-limit/categorias. Um banco **D1** (SQLite) guarda apenas o log append-only de consentimento de uso de imagem (`image_use_consent`). As páginas HTML são strings literais geradas em runtime — fácil de ler, fácil de mudar, zero overhead de build.
 
@@ -137,13 +137,13 @@ npm run dev
 Antes de abrir PR:
 
 ```bash
-npm test     # Vitest — 98 testes, ~1 s
-npm run lint # ESLint sobre src/ e tests/
+npm test     # Vitest
+npm run lint # ESLint sobre src/, tests/ e scripts/
 ```
 
-O Wrangler escuta em `http://localhost:8787`. Por padrão ele se conecta ao KV **remoto** (id em `wrangler.toml`); para usar KV local, rode `npx wrangler dev --local`.
+O Wrangler escuta em `http://localhost:8787`. Por padrão KV, D1 e R2 são **locais** (`.wrangler/state`), vazios no começo; `--remote` usa os recursos de produção.
 
-**Importante:** mesmo em dev, o dashboard exige uma senha. No primeiro acesso a `/dashboard`, se a chave KV `admin_password` não existir, a tela de login vira tela de setup ("Criar senha de acesso"). Defina uma e o app salva o hash PBKDF2.
+**Importante:** mesmo em dev, o dashboard exige uma senha. Sem a chave KV `admin_password`, defina o secret `ADMIN_PASSWORD`: no primeiro login o app salva o hash PBKDF2. Sem hash e sem secret, o login responde 503 "Painel não configurado".
 
 Para resetar a senha em dev: `npx wrangler kv key delete admin_password --binding=FOTOS`
 (a forma antiga `kv:key` com dois-pontos saiu no wrangler 4).
@@ -173,8 +173,9 @@ database_id = "d6bed362-4ddf-459d-a088-48b42aa11fdc"
 migrations_dir = "migrations"
 
 [triggers]
-# A cada 5 min: batimento do Kuma. Só a execução das 03:00 UTC faz o resto
-# (cron:last, purga de solicitações resolvidas e de consentimentos expirados).
+# A cada 5 min: batimento do Kuma, medição do R2, avisos de fotos novas, disparo do
+# indexador de rostos, fila de fotos sumidas e IndexNow. Só às 03:00 UTC: cron:last,
+# podas, varredura do R2, índices vencidos e faxina das ocultas.
 crons = ["*/5 * * * *"]
 ```
 
@@ -258,17 +259,17 @@ Variáveis lidas como `env.<NOME>` dentro de `fetch(request, env, ctx)`.
 
 ### Banco D1 — log de consentimento (`CONSENT_DB`)
 
-O aceite dos Termos / autorização de uso de imagem é gravado num banco **Cloudflare D1** (free tier). O binding fica **comentado** em `wrangler.toml` por padrão — enquanto não existir, `env.CONSENT_DB` é `undefined` e o registro de consentimento vira **no-op seguro** (o resto do site funciona normalmente). Para ativar:
+O aceite dos Termos / autorização de uso de imagem é gravado num banco **Cloudflare D1** (free tier). O binding já está em `wrangler.toml`. Sem ele, `env.CONSENT_DB` é `undefined` e o registro de consentimento vira **no-op seguro** (o resto do site funciona normalmente). Para ativar:
 
 ```bash
 # 1. cria o banco (imprime o database_id)
 npx wrangler d1 create fotos-consent
-# 2. cole o id e descomente o bloco [[d1_databases]] (binding = "CONSENT_DB") em wrangler.toml
-# 3. aplica a migração que cria a tabela image_use_consent
-npx wrangler d1 migrations apply fotos-consent --remote
+# 2. cole o id no bloco [[d1_databases]] (binding = "CONSENT_DB") do wrangler.toml
+# 3. aplica as migrações
+node scripts/d1-migrate.mjs fotos-consent migrations
 ```
 
-A migração vive em `migrations/0001_consent.sql`. Retenção: o cron diário apaga linhas com mais de ~5 anos (`CONSENT_RETENTION_DAYS`, em `src/consentimento.js`).
+As migrações (nove) vivem em `migrations/`. Retenção: o cron diário apaga linhas com mais de ~5 anos (`CONSENT_RETENTION_DAYS`, em `src/consentimento.js`).
 
 ### Turnstile
 
@@ -280,16 +281,15 @@ O modo do widget (*Managed*, *Non-interactive* ou *Invisible*) mora no painel, n
 
 ## Monitoramento (Uptime Kuma)
 
-Fotos envia um **heartbeat** para Uptime Kuma (rodando no homelab) a cada requisição HTTP, permitindo que o status dashboard (`status.lucafchala.com`) veja que fotos está up.
+Fotos envia um **heartbeat** para Uptime Kuma (rodando no homelab), no máximo 1/min por isolate e também pelo cron, permitindo que o status dashboard (`status.lucafchala.com`) veja que fotos está up.
 
 ```
-fetch('https://homelab.lucafchala.com/api/push/{ID}?status=up&msg=OK&ping={latency}')
+fetch(KUMA_PUSH_URL + '?status=up&msg=OK')   // secret
   └─ Executa em background com ctx.waitUntil
   └─ Timeout 5s, falhas logadas (não afeta resposta do visitante)
 ```
 
 O heartbeat:
-- ✅ Envia latência (`ping`) para Kuma calcular tendência
 - ✅ Usa o mesmo endpoint que monitorar de fora teria (Kuma push)
 - ✅ Zero overhead: corre em paralelo, não bloqueia
 
@@ -316,6 +316,7 @@ smoke antes da promoção", abaixo).
 | 0 | Job `duplicado`: o mesmo commit já teve execução por `push`? | Um push publica uma vez só. Se o GitHub entregar o mesmo push duas vezes, a segunda execução pula o deploy inteiro (#186). Falha aberta: se a API não responder, o deploy segue, com aviso |
 | 1 | `npm ci` + versão do wrangler derivada de `node_modules` | A produção sobe pela versão que os testes usaram |
 | 2 | `lint` + `typecheck` + `test` | Verificação completa, não só `npm test` — os dois primeiros já pegaram defeito que a suíte não pega |
+| 2b | Conferência do `version_id` (só no rollback manual) e, adiante, "Aplicar os crons do wrangler.toml" | O que se promove é uma versão válida; os crons valem |
 | 3 | `scripts/d1-migrate.mjs` | Schema existe antes de o código novo servir qualquer requisição — e **para o deploy** se não existir |
 | 4 | `versions upload --tag <sha>` | Publica a versão **sem rotear tráfego** |
 | 5 | `versions deploy <id>@100` | Promove **a versão enviada** — não uma recompilação |
@@ -406,7 +407,7 @@ sintoma apareceria num `INSERT`, em runtime.
 
 O script **retoma** a migração em vez de repeti-la. Para cada comando
 pendente ele pergunta ao banco se aquele efeito já existe
-(`SELECT "coluna" FROM "tabela" LIMIT 0` dá erro se, e somente se, a coluna
+(`SELECT t."coluna" FROM "tabela" t LIMIT 0` dá erro se, e somente se, a coluna
 faltar), executa só o que falta — o comando original do arquivo, não um SQL
 inventado — e só então registra o arquivo. Comando cujo efeito ele não saiba
 verificar (`DROP`, `RENAME`, `UPDATE`, gatilho, view) faz o script **parar** e
@@ -583,7 +584,7 @@ Tudo isto existe **só** com `AMBIENTE = "previa"`: em produção as rotas `/__p
 
 - Abra a URL do comentário do Workers Builds no PR. Cada push atualiza a mesma prévia.
 - Migração nova de D1 num PR: aplique também no banco da prévia antes de testar — `node scripts/d1-migrate.mjs fotos-consent-previa migrations` (com `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` no ambiente).
-- **Cota:** a escrita no KV da prévia conta nas **mesmas 1000 escritas/dia da conta** que produção usa. Testar à vontade num dia de evento não é boa ideia.
+- **Cota:** a escrita no KV da prévia conta nas **mesma franquia de escritas de KV da conta** que produção usa. Testar à vontade num dia de evento não é boa ideia.
 - Prévias antigas: `npx wrangler preview delete --name <prévia>` (ou pelo painel). O plano gratuito permite 100 prévias por Worker.
 - A versão sem tráfego que o `deploy.yml` sobe no merge continua existindo e continua com os dados de produção — ela não é a prévia de PR.
 
@@ -801,14 +802,14 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 | Chave | Conteúdo | Quem escreve |
 | --- | --- | --- |
 | `events` | JSON: array com **todos** os eventos | `handleCreateEvent`, `handleUpdateEvent`, `handleDeleteEvent`, `handleRestoreBackup` |
-| `admin_password` | String no formato `pbkdf2:<iter>:<saltHex>:<hashHex>` (ou SHA-256 legado, migrado no próximo login) | `handleLogin` (primeira vez ou setup), `handleChangePassword` |
+| `admin_password` | String no formato `pbkdf2:<iter>:<saltHex>:<hashHex>` (ou SHA-256 legado, migrado no próximo login) | `handleLogin` (primeiro login com `ADMIN_PASSWORD`), `handleChangePassword` |
 | `admin_session:<token>` | JSON `{v, createdAt, lastSeen, fp}` com `expirationTtl` ≤ 24 h (o valor legado `"valid"` é recusado e apagado desde o #197) | `handleLogin` ao sucesso; `verifySession` renova `lastSeen` a cada 10 min; deletada no logout |
 | `admin_sessions_corte` | ISO do instante do "Sair dos outros aparelhos": derruba toda sessão criada antes dele, com `expirationTtl` de 25 h (passadas as 24 h do teto, não há mais o que cortar) | `handleRevokeOtherSessions` (antes da varredura) |
 | `removal_request:<id>` | JSON: **uma** solicitação de remoção por chave (desde a v2.0, #198 — schema abaixo) | `handleRemovalRequest` (o pedido e, depois dos e-mails, o carimbo do status deles), `handleResolveRequest`, `handleRestoreBackup`; a poda e a migração do cron (`src/pedidos.js`) |
 | `removal_requests` | **Legado, some sozinho.** O array único de antes da v2.0. Lido junto com as chaves próprias até o cron diário copiar cada pedido para a sua chave — só então é apagado | ninguém (desde a v2.0); apagado por `migraLegado()` |
 | `categories` | JSON: array de nomes de categorias gerenciáveis | `handleCreateCategory`, `handleDeleteCategory` |
 | `agenda` | Texto do selo de agenda (até 80 caracteres, uma linha); ausente = sem selo. Lido com cache de 30 s por isolate, mais até 30 s para o KV chegar aos outros locais da Cloudflare (`cacheTtl: 30`): até 1 min. Uma falha de leitura só omite o selo. **Fora do backup** — é uma frase, redigitada em segundos | `handleSaveAgenda` |
-| `contas` | A prestação de contas (v6.11.0), um JSON só: `{rev, publicado, nota, onde, atualizadoEm, lancamentos[], historico[]}`. Valores em centavos; até 1000 lançamentos e as 1500 últimas mudanças (cabe uma importação que troca tudo). **Não guarda nome de doador.** `rev` sobe a cada gravação e evita que uma aba apague o que a outra salvou (409). No backup, seção `contas` | `handleContasAPI`, `handleRestoreBackup` |
+| `contas` | A prestação de contas (v6.11.0), um JSON só: `{rev, publicado, nota, onde, atualizadoEm, lancamentos[], historico[], apagados[]}` (`apagados`: ids que saíram, até 2000, para um backup antigo não os trazer de volta). Valores em centavos; até 1000 lançamentos e as 1500 últimas mudanças (cabe uma importação que troca tudo). **Não guarda nome de doador.** `rev` sobe a cada gravação e evita que uma aba apague o que a outra salvou (409). No backup, seção `contas` | `handleContasAPI`, `handleRestoreBackup` |
 | `cron:last` | ISO da última execução do cron diário | `scheduled()` |
 | `backup:ultimo` | ISO do último backup baixado — alimenta o lembrete "Último backup" em Ajustes → Dados | `handleGetBackup` (via `registraUltimoBackup`, só depois do arquivo pronto e fora do caminho da resposta) |
 | `support-dup:<ip>:<hash>` | `"1"`, TTL 1 h — supressão de mensagem de suporte repetida | `handleSupportRequest` (só depois do envio dar certo) |
@@ -858,6 +859,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 {
   id: "16 bytes hex",
   eventSlug: "string",
+  eventId: "string",              // o projeto, mesmo que o endereço mude (ausente em pedidos antigos, que se acham pelo slug)
   eventTitle: "string",           // snapshot do título na hora da request
   method: "number" | "url" | "upload",
   value: "Foto nº 12" | "https://..." | null,
@@ -870,8 +872,8 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
   createdAt: ISO,
   resolvedAt: ISO | undefined,
   emailStatus: "sent" | "skipped..." | "error: ...",
-  confirmEmailStatus: "sent" | null | "error: ...",
-  resolvedEmailStatus: "sent" | null | "error: ..."
+  confirmEmailStatus: "sent" | null | "error: ..." | "skipped: ...",   // skipped: sem chave do Resend ou teto do dia
+  resolvedEmailStatus: "sent" | null | "error: ..." | "skipped: ..."
 }
 ```
 
@@ -979,14 +981,14 @@ compatibilidade sem comprar segurança.
 | GET | `/manifest.json` | `handleManifest` | Manifest PWA |
 | GET | `/vendor/<nome>.<hash>.(js\|css)` | `handleVendor` | Bibliotecas vendorizadas (hoje, o PhotoSwipe da galeria própria). Busca **exata** no mapa de `src/content/vendor.js`; cache `immutable` de um ano, seguro porque o nome leva o hash do conteúdo |
 | GET | `/icon.svg` | `handleIcon` | Ícone SVG inline (rect 256x256 com "f." centralizado) |
-| GET | `/api/recentes` | `handleRecentes` | As 5 galerias mais recentes em JSON (`{galerias:[{slug, titulo, data, url, destaque, emBreve}]}`), na ordem da galeria (fixados primeiro) e com o filtro do sitemap (sem ocultos nem `private`/`family`). **Único endpoint com CORS aberto** (`Access-Control-Allow-Origin: *`, CORP `cross-origin`, `max-age=300`): quem lê é o widget "Galerias recentes" da home lucafchala.com, que assim mostra projeto novo sem ninguém editar o HTML de lá. Só leitura, nenhum campo além do que o widget desenha (nada de Drive, capa ou tipo de acesso) — mudar o formato quebra a home, então mude os dois juntos |
+| GET | `/api/recentes` | `handleRecentes` | As 5 galerias mais recentes em JSON (`{galerias:[{slug, titulo, data, url, destaque, emBreve}]}`), na ordem da galeria (fixados primeiro) e com o filtro do sitemap (sem ocultos nem `private`/`family`). **CORS aberto** (como o do destaque, `/api/destaque`) (`Access-Control-Allow-Origin: *`, CORP `cross-origin`, `max-age=300`): quem lê é o widget "Galerias recentes" da home lucafchala.com, que assim mostra projeto novo sem ninguém editar o HTML de lá. Só leitura, nenhum campo além do que o widget desenha (nada de Drive, capa ou tipo de acesso) — mudar o formato quebra a home, então mude os dois juntos |
 | GET | `/sitemap-galerias.xml` | `handleSitemapGalerias` | Índice (sitemapindex) dos sitemaps de imagens, um por galeria indexável. Só lê a lista de eventos |
 | GET | `/sitemap-galeria-<slug>.xml` | `handleSitemapGaleria` | A URL da galeria com até 1000 `<image:image>` (lh3, sem as ocultas) e o `lastmod` do evento. Custa o mesmo que uma visita à galeria (a listagem de 10 min); Drive fora → 503 com `Retry-After`; galeria não indexável → 404 |
 | POST | `/api/removal-request` | `handleRemovalRequest` | Recebe solicitação de remoção (rate-limit: 20/h por IP — `FORM_LIMIT_PER_HOUR`), envia e-mails, persiste |
 | POST | `/api/track-drive` | `handleTrackDrive` | Incrementa `drive_clicks:<slug>` (balde por IP: 1000 de rajada, 200/h — ver "Rate limiting") |
 | POST | `/api/drive-link` | `handleDriveLink` | **O único lugar que devolve o link real do Drive.** Valida o Turnstile no servidor (fail-closed, 403 se falhar), o slug, o aceite dos Termos (+ declaração quando exigida), balde de fichas por IP (429 com `Retry-After` em segundos — dimensionado para o público de um evento atrás do mesmo Wi-Fi/NAT, ver "Rate limiting") — e grava o aceite em D1 (best-effort, no-op sem D1), com `turnstile_ok` = 1 (Turnstile), 0 (`noscript`) ou 2 (código por e-mail). Três caminhos: token do Turnstile, `noscript` (Turnstile bloqueado) e `email` (+ `emailToken`/`emailCode` de `/api/drive-code`). No caminho `noscript`, depois da gravação, conta os projetos distintos do IP em 24 h e alerta o dono a partir de 5 (#147). Em álbum `family`/`private`, só nesse caminho (#146): exige `name` (400 com `campo: "nome"`) e para no 3º álbum restrito distinto do IP em 24 h (403 com `usarEmail: true` — a página abre o código por e-mail) |
 | POST | `/api/drive-code` | `handleDriveCode` | **Último recurso do gate:** manda um código de 6 dígitos para o e-mail informado e devolve um token HMAC sobre (slug, código, 15 min) que não contém o código — nada é guardado. Exige o nonce da página. Recusa apelido `+etiqueta` (400, com a saída); pontos do Gmail e `googlemail.com` contam como um endereço só (`emailCanonico()`). Limites: balde por IP, 3/h por endereço (hash do endereço canônico), 40/dia na conta (503 + WhatsApp quando acaba). 503 sem `SIGNING_SECRET` ou `RESEND_API_KEY` |
-| POST | `/api/perf` | `handlePerfBeacon` | Beacon de performance (Web Vitals) enviado por `navigator.sendBeacon`, amostrado a 10% no cliente. Responde sempre `204` sem corpo, inclusive para payload inválido — é fire-and-forget e nunca pode 500. **Não escreve em KV** (a cota de escrita é reservada para eventos/sessões/consentimento): o destino é log estruturado e, se o binding `PERF` existir, um dataset do Analytics Engine. Sem rate-limit por KV (custaria mais que o beacon economiza); um beacon com `Origin` de outro site é descartado |
+| POST | `/api/perf` | `handlePerfBeacon` | Beacon de performance (Web Vitals) enviado por `navigator.sendBeacon`, amostrado a 10% no cliente. Responde sempre `204` sem corpo, inclusive para payload inválido — é fire-and-forget e nunca pode 500. **Não escreve em KV** (a cota de escrita é reservada para eventos/sessões/consentimento): o destino é log estruturado e o dataset `fotos_perf` do Analytics Engine (binding `PERF`; as prévias gravam em `fotos_perf_previa`, e sem o binding nada quebra). Sem rate-limit por KV (custaria mais que o beacon economiza); um beacon com `Origin` de outro site é descartado |
 | POST | `/api/csp-report` | `handleCspReport` | Coletor das violações da CSP aplicada (a estrita, #126). Serve a dois fins: ver em produção o que nenhum roteiro de navegador alcança (um script novo que escapou do nonce; a extensão de navegador de um visitante é ruído conhecido), e detectar tentativa de XSS — um relatório apontando para script que ninguém colocou ali chega antes de qualquer reclamação. **Não escreve em KV** (mesma razão do `/api/perf`): vai para log estruturado. Amostrado a 20% e limitado a 8 KB no servidor, porque quem chama este endpoint não somos nós |
 | POST | `/api/suporte` | `handleSupportRequest` | Envia e-mail do formulário de suporte (rate-limit: 20/h por IP — `FORM_LIMIT_PER_HOUR`) |
 | GET | `/api/healthz` | `handleHealthz` | `{contrato, ok, kv, events, d1, …}` (+ `kvLatencyMs`, `cron`, `config`, `versaoSite`, `versao`, …; 2 leituras de KV) — usado pelo CI e pelo dashboard de status; contrato em `docs/healthz-contrato.json` |
@@ -998,16 +1000,18 @@ Guia em [`docs/ALBUM.md`](./ALBUM.md), "Evento só para a turma"; código em `sr
 | Método | Path | Quem | O que faz |
 | --- | --- | --- | --- |
 | GET | `/<slug>` no domínio do álbum (no site principal, `/galeria/<slug>` leva até lá) | qualquer um | Sem o cookie de acesso, a tela do cadeado (`respondeCadeado`): o pedido em etapas, "aguardando", "recusado" ou "fora do ar"; `no-store`, `noindex`, e só ela com `Permissions-Policy: camera=(self)`. Com o cookie, a galeria. O aparelho aprovado que volta com o cookie do pedido recebe o de acesso (303), de novo se a primeira resposta se perdeu |
-| POST | `/api/acesso/pedir` | qualquer um | `{slug, nome, recado, quadros: [3 JPEG base64], desafio, aceite, form_token, turnstileToken, company_website}`. Isca, desafio no escopo do token do formulário (`acesso:<slug>:<desafio>`), 300/h por IP, Turnstile, aceite, nome, três quadros JPEG de até 400 KB, teto de 500 pendentes por projeto. Grava os quadros no R2 e o pedido no D1, o aceite em `image_use_consent` (`drive_target = 'acesso'`, **sem IP nem dado da conexão**) e o cookie `pedido_<slug>`. **Não chama a AWS** |
-| GET | `/acesso` (domínio do álbum) e `/acesso/<slug>` | quem aprova | A página dos pedidos (sem login, leva a `/entrar`). Os dados vêm de `/api/acesso/painel` |
+| POST | `/api/acesso/pedir` | qualquer um | `{slug, nome, recado, quadros: [3 JPEG base64], desafio, aceite, form_token, turnstileToken, company_website}`. Isca, desafio no escopo do token do formulário (`acesso:<slug>:<desafio>`), 300/h por IP, Turnstile, aceite, nome, três quadros JPEG de até 400 KB, teto de 500 pendentes por projeto. Grava os quadros no R2 e o pedido no D1, o aceite em `image_use_consent` (`drive_target = 'acesso'`, **sem IP nem dado da conexão**) e o cookie `pedido_<slug>`. Com `busca: true`, procura o rosto na coleção da festa (Rekognition) e, se achar, aprova na hora: devolve `{ok, aprovado, fotos, minhas}` e o cookie de acesso. Sem `busca`, não chama a AWS |
+| GET | `/acesso` (domínio do álbum) e `/acesso/<slug>` | quem aprova | A página dos pedidos (sem login, no domínio do álbum leva a `/entrar`; no site, ao `/dashboard`). Os dados vêm de `/api/acesso/painel` |
 | GET | `/api/acesso/painel?slug=` | quem aprova | `{limite, busca, pendentes (até 500, com conferencia, desafio e podeProcurar), pessoas, lista, naoPediram}`; `no-store` |
 | GET | `/api/acesso/selfie/<slug>/<id>[?q=2\|3]` | quem aprova | Um quadro de um pedido pendente (1 sem `q`). `no-store, private`, CORP `same-origin` |
 | POST | `/api/acesso/decidir` | quem aprova | `{slug, id, decisao: 'aprovar'\|'recusar'}`. Apaga os três quadros. 409 se o pedido já foi decidido (inclusive pelo outro, ao mesmo tempo) ou se o nome está no limite de aparelhos |
-| POST | `/api/acesso/conferir` | quem aprova | `{slug, id}` — "Procurar nas fotos da festa": o quadro de frente vai à Rekognition (uma `SearchFacesByImage` na coleção da festa e a saída no álbum pai; nunca `IndexFaces`) e o resultado fica no pedido. Resposta firme gravada não paga de novo. 409 com a busca pelo rosto desligada no projeto, 503 sem as chaves da AWS, 429 acima de 120/h por IP ou 300/dia no site |
+| POST | `/api/acesso/conferido` | quem aprova | `{slug, id}` — "Está certo" num liberado sozinho: os quadros saem do R2 |
+| POST | `/api/acesso/conferir` | quem aprova | `{slug, id}` — "Procurar nas fotos da festa": o quadro de frente vai à Rekognition (uma `SearchFacesByImage` na coleção da festa e a saída no álbum pai; nunca `IndexFaces`) e o resultado fica no pedido. Resposta firme gravada não paga de novo. 409 com a busca pelo rosto desligada no projeto, 503 sem as chaves da AWS, 429 acima de 120/h por IP ou 1000/dia no site |
 | POST | `/api/acesso/liberar` | quem aprova | `{slug, aparelho}`: o aparelho perde o acesso e sai do limite da pessoa |
 | POST | `/api/acesso/cancelar` | quem aprova | `{slug, pessoa}`: a pessoa perde o acesso em todos os aparelhos (em até 30 s) |
-| POST | `/api/acesso/lista` | quem aprova | `{slug, texto}`: a lista de formandos, colada como vier (`normalizaLista`) |
-| POST | `/api/acesso/fechar-todos` | quem aprova | `{slug}`: sobe `acessoGeracao` e cancela todo mundo no D1 |
+| POST | `/api/acesso/lista` | quem aprova | `{slug, nomes}`: a lista de formandos, colada como vier (`normalizaLista`) |
+| POST | `/api/acesso/fechar-todos` | quem aprova | `{slug, confirma: "FECHAR"}` (400 sem a confirmação): sobe `acessoGeracao`, cancela todo mundo no D1 e pausa a liberação automática (`acessoAutoPausado`) |
+| POST | `/api/acesso/religar` | dono | `{slug}`: religa a liberação automática que o "Fechar todos" pausou |
 
 ### Rotas da 6.8.0
 
@@ -1030,8 +1034,8 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 
 | Método | Path | Função |
 | --- | --- | --- |
-| GET | `/dashboard` | Painel ou tela de login/setup |
-| POST | `/dashboard/login` | Recebe form, valida ou cria senha, cria sessão |
+| GET | `/dashboard` | Painel ou tela de login |
+| POST | `/dashboard/login` | Recebe form, valida a senha (503 "Painel não configurado" sem hash e sem `ADMIN_PASSWORD`), cria sessão |
 | POST | `/dashboard/logout` | Deleta sessão no KV + cookie expirado |
 | POST | `/api/sessions/revoke-others` | "Sair dos outros aparelhos" (Ajustes → Conta): encerra a sessão do painel em todos os aparelhos menos o atual, gravando o marcador `admin_sessions_corte` |
 | POST | `/api/events` | Criar evento |
@@ -1048,10 +1052,10 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | GET | `/api/pasta-fotos?slug=<projeto>[&cap=<capítulo>][&de=<n>]` | "Escolher do Drive" do painel (#217; 401 sem sessão; 404 projeto ou capítulo desconhecido; 502 com a explicação quando o Drive falha; `no-store`): `{caps, fotos: [{id, k, nome}], total, proximo}`, em partes de `PASTA_FOTOS_POR_VEZ` (120). Usa a mesma listagem guardada da galeria, então abrir a janela não relê o Drive; sem vídeos nem ocultas. Com capítulos e sem `cap`, só `caps` vem preenchido |
 | GET | `/api/qr?slug=<projeto>[&cap=<capítulo>]` | QR code do link da galeria (painel; 401 sem sessão): `{slug, url, titulo, destino, n, linhas, capitulos}`, a matriz como linhas de "0"/"1" (gerador próprio em `src/qr.js`, ISO 18004 até 213 bytes; o pior link do painel, com slugs no teto de 60, tem ~160 — `tests/qr.test.js` prende a conta); sem `cap`, projeto com capítulos devolve o índice e a lista de capítulos; o PNG e o SVG são montados no navegador do dono |
 | POST | `/api/galeria/ocultar` | Oculta ou mostra uma foto da galeria (`{slug, foto, oculta}`): 401 sem sessão do painel, 400 para foto inválida ou `oculta` não booleano, 404 para projeto inexistente, 409 acima do teto de 500 (`GALERIA_MAX_OCULTAS`); devolve `{ocultas}` |
-| POST | `/api/galeria/remocao` | "Pedir remoção desta foto" da galeria (visitante; `{slug, foto, email, motivo, mensagem, cf-turnstile-response, token, ts, company_website}`): confere honeypot, token do formulário, Turnstile e as regras de acesso do álbum (família/privado exigem o passe; "Em breve" é 404), exige a foto na listagem (404) e registra o pedido no painel e por e-mail; **não oculta a foto** (o dono decide). Devolve `{ok}`; 429 acima de 30 pedidos/IP/dia (acima de 200 só por e-mail, página amigável) |
+| POST | `/api/galeria/remocao` | "Pedir remoção desta foto" da galeria (visitante; `{slug, foto, email, motivo, mensagem, cf-turnstile-response, token, ts, company_website}`): confere honeypot, token do formulário, Turnstile e as regras de acesso do álbum (família/privado exigem o passe; "Em breve" é 404), exige a foto na listagem (404) e registra o pedido no painel e por e-mail; **não oculta a foto** (o dono decide). Devolve `{ok}`; acima de 30 pedidos/IP/dia: no plano pago o pedido vai ao painel e por e-mail (no gratuito, só por e-mail) até mais 200; depois, 429 |
 | GET | `/galeria/<slug>/enviar` (no domínio do álbum, `/enviar`) | Página "Mandar suas fotos" (v4.0.0, [`docs/ENVIO.md`](./ENVIO.md)): só com o envio ligado, álbum público por capítulos que o visitante pode ver e pasta de envio nos créditos; senão 404 (503 com o Drive fora). `?evento=<cap>` pré-escolhe o evento. `private, no-store`, `noindex` |
 | POST | `/api/envio/passe` | `{slug, form_token, turnstileToken, aceite, nome, company_website}` → `{passe}` (HMAC, 12 h, preso ao álbum). Turnstile + declaração; o aceite vai para `image_use_consent` com `drive_target = 'envio'`. 400 com a frase do motivo; 404 com o envio desligado |
-| POST | `/api/envio/inicia` | `{slug, passe, pasta, nome, tamanho, modificado, fp, assinatura}` → `{sessao, pos: 0}` (o selo) ou `{duplicada: true}`. 401 `passe`, 415 `tipo`, 413/400 `tamanho`, 400 pasta fora da lista do servidor, 429 `teto`, 507 `cheio`, 503 `ocupado`/`credencial`/`pasta` |
+| POST | `/api/envio/inicia` | `{slug, passe, pasta, nome, tamanho, modificado, fp, assinatura}` → `{sessao, pos: 0}` (o selo) ou `{duplicada: true}`. 401 `passe`, 415 `tipo`, 413/400 `tamanho`, 400 pasta fora da lista do servidor, 400 `nome` (crédito recusado), 429 `teto`, 507 `cheio`, 503 `ocupado`/`credencial`/`pasta` |
 | PUT | `/api/envio/parte?pos=<n>` | Cabeçalho `X-Envio-Sessao` (o selo), corpo = os bytes → `{pos}` (até onde o Google recebeu) ou `{feito: true}`. 409 `pos` com a posição do Google, 410 `sessao`, 415 `tipo` (primeiros bytes), 413 `parte`, 507, 503 |
 | POST | `/api/envio/estado` | `{sessao}` → `{pos}` ou `{feito: true}`: onde o Google parou (a pergunta de quem volta). 410 `sessao` |
 | PUT | `/api/settings/password` | Trocar senha do admin |
@@ -1313,12 +1317,12 @@ Uma folha por cima da página (`#overlay`/`#sheet`) com os campos em **seis bloc
 
 - `Esc` fecha, `Ctrl/⌘+Enter` salva, foco preso na folha. Fechar com alterações não salvas (Esc, clique fora ou "Cancelar") pede confirmação ("Descartar alterações?"); fechar após salvar com sucesso não pede. Fechar a aba/navegador com o formulário aberto e sujo dispara o aviso nativo (`beforeunload`). Se a sessão expirar no meio da edição, o rascunho vai para o `sessionStorage` (`fotos:draft`) e volta depois do login.
 - **Fotos**: até 6 capas, com pré-visualização; "Escolher do Drive" abre as fotos do projeto numa grade; "Colar vários links" aceita um link do Drive por linha (respeita o limite de 6); links do Drive viram `lh3.googleusercontent.com` ao sair do campo.
-- **Duplicar** abre o "novo evento" preenchido com os dados do original — título com sufixo " (cópia)", slug em branco (precisa ser único) e sem destaque nem prazo.
+- **Duplicar** abre o "novo evento" preenchido com os dados do original — título com sufixo " (cópia)", slug em branco (precisa ser único). A cópia nasce oculta, sem destaque, prazo, senha, lançamento marcado, destaque máximo nem recursos pagos; as fotos ocultas vão junto enquanto a pasta for a mesma.
 - Acrescentar um campo mexe em quatro funções do script (`openForm`, `snapshotForm`, `submitForm`, `restoreDraft`) **e** no servidor (`DEFAULT_EVENT`, `normalizeEventFields`): o passo a passo está em `docs/PAINEL.md` §6.4.
 
 #### Seção Pedidos
 
-Pedidos de remoção (LGPD) **agrupados por evento**: cada grupo é um bloco, com os pendentes em cima e os resolvidos recolhidos ("▶ N resolvidas"). Cada pedido mostra tipo (número, link ou arquivo), identificação, e-mail, telefone, mensagem, data e o estado dos três e-mails (aviso ao dono, confirmação e resolução). **"Marcar como resolvido"** (`PUT /api/removal-requests/<id>/resolve`) envia o e-mail de resolução ao solicitante — depois de a foto ter sido removida do Drive — e o selo da navegação atualiza sozinho (a contagem é carregada na abertura da página).
+Pedidos de remoção (LGPD) **agrupados por evento**: cada grupo é um bloco, com os pendentes em cima e os resolvidos recolhidos ("▶ N resolvidas"). Cada pedido mostra tipo (número, link ou arquivo), identificação, e-mail, telefone, mensagem, data e o estado dos três e-mails (aviso ao dono, confirmação e resolução). **"Marcar como resolvido e avisar por e-mail"** (`PUT /api/removal-requests/<id>/resolve`), depois de uma confirmação, envia o e-mail de resolução ao solicitante — depois de a foto ter sido removida do Drive — e o selo da navegação atualiza sozinho (a contagem é carregada na abertura da página).
 
 #### Seção Métricas
 
@@ -1361,17 +1365,17 @@ Os blocos que mudam dados globais ou a credencial têm borda vermelha e o selo "
 Fluxo completo:
 
 1. Visitante abre página do projeto, clica "Solicitar remoção de foto" no footer.
-2. Modal abre. Visitante escolhe identificação (número da foto, link direto ou upload de até 2 MB), preenche e-mail + telefone (com DDD, 10–13 dígitos), motivo opcional. Submete.
+2. Modal abre. Visitante escolhe identificação (link da foto na galeria, número da foto ou upload de até 2 MB), preenche e-mail + telefone (com DDD, 10–13 dígitos), motivo opcional. Submete.
 3. Frontend valida tudo client-side (`/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/` para e-mail, `.replace(/\D/g,'')` para telefone) e faz POST `/api/removal-request` com `fileBase64` se upload.
 4. Worker faz rate-limit (20/h por IP), valida tudo de novo server-side, monta o registro, salva no KV **sem** o `fileBase64` (binário só vai no e-mail), e:
    - **E-mail para admin** (`sendRemovalEmail`): tabela com projeto, tipo, identificação, e-mail/telefone, mensagem, data. Se upload, anexa o arquivo.
-   - **E-mail para requerente** (`sendConfirmationEmail`): "Solicitação recebida — analisaremos em até 15 dias úteis", com link para WhatsApp e e-mail de suporte.
+   - **E-mail para requerente** (`sendConfirmationEmail`): "Solicitação recebida — analisaremos em até 15 dias úteis", com link para WhatsApp e e-mail de suporte. Não repete a mensagem de quem enviou nem a identificação (só se for um número de foto): o endereço é digitado e pode ser de outra pessoa.
 5. Admin abre aba "Solicitações", revê, clica "Marcar como resolvido".
-6. `handleResolveRequest` envia `sendResolvedEmail` ao requerente ("Sua solicitação foi atendida — a foto foi removida do arquivo público").
+6. `handleResolveRequest` envia `sendResolvedEmail` ao requerente ("Sua solicitação foi atendida — a foto foi removida do arquivo público"; no pedido da galeria, "a foto saiu da galeria do site").
 
 Limites:
 - Upload máximo: 2 MB raw (~2.73 MB em base64). Acima disso → HTTP 413.
-- Storage de solicitações: 500 itens. Quando passa, mantém todas as pendentes e descarta resolvidas mais antigas (FIFO).
+- Armazenamento de solicitações sem teto (uma chave de KV por pedido); o teto de 500 vale só na restauração de um backup, por vez (`removalRequestsLeft`).
 - Sem `RESEND_API_KEY`: tudo continua funcionando, só não envia e-mails (status `"skipped: RESEND_API_KEY não configurada"`).
 
 A política de privacidade no modal explicita que e-mail/telefone são usados **apenas** para processar a solicitação, sem compartilhar com terceiros. SLA prometido: 15 dias úteis.
@@ -1429,7 +1433,8 @@ Web Crypto puro: `importKey('PBKDF2')` + `deriveBits({ name:'PBKDF2', hash:'SHA-
   (que faz várias chamadas por tela) consumiria a cota de escrita do KV — 1000/dia,
   compartilhada com eventos, sessões e consentimento.
 - Logout deleta a chave do KV, expira **os dois** nomes de cookie e envia
-  `Clear-Site-Data: "cache", "cookies", "storage"` — sem isso, "sair" num
+  `Clear-Site-Data: "cache", "storage"` (sem `"cookies"`, que valeria para o
+  domínio inteiro e derrubaria a sessão dos sites irmãos) — sem isso, "sair" num
   computador emprestado deixa a última tela do painel recuperável pelo botão
   voltar.
 - Trocar a senha revoga todas as **outras** sessões, mantendo a de quem trocou.
@@ -1461,6 +1466,7 @@ Já listados em [Rotas HTTP](#rotas-http) — `nosniff`, `frame DENY`, `Referrer
   rodaria na planilha do admin, com a base de dados pessoais aberta na frente.
 - Nome de arquivo: `sanitizeFilename()` tira travessia de caminho, CR/LF (que
   forjaria o cabeçalho MIME do anexo) e dupla extensão (`foto.jpg.exe`).
+- No JPEG, o que vem depois do fim da imagem (Motion Photo, segunda imagem) é cortado antes do anexo.
 - Imagem enviada: além do sniff de magic bytes, `stripImageMetadata()` remove
   EXIF/GPS/XMP de JPEG, PNG, WebP e GIF **antes** de a foto virar anexo de
   e-mail; em HEIC/AVIF, onde apagar os bytes moveria a imagem e invalidaria os
@@ -1697,7 +1703,7 @@ Os três passam por `bumpCounter()` (`src/utils.js`), que chama `increment()` no
 
 O rate-limit do `/api/track-drive` roda depois das validações de graça (corpo, formato do slug, evento existir e não estar "em breve"), para que POST de lixo não custe escrita nenhuma; sem ele, um flood sustentado inflaria a métrica e gastaria a franquia de escrita do Durable Object.
 
-Endpoint `/api/metrics` (auth) retorna array `[{slug, title, views, driveClicks}]` ordenado por views desc. Lê todos os contadores numa chamada só (`readCounters` → `snapshot()`), e assenta do KV, uma única vez, as chaves que o objeto ainda não conhecia (valores da era do KV).
+Endpoint `/api/metrics` (auth) retorna array `[{slug, title, views, driveClicks, galeriaViews, baixarRedes, baixarMax}]` ordenado por views desc. Lê todos os contadores numa chamada só (`readCounters` → `snapshot()`), e assenta do KV, uma única vez, as chaves que o objeto ainda não conhecia (valores da era do KV).
 
 ### Série por dia (v2.0, #215)
 
@@ -1738,11 +1744,13 @@ Em paralelo, **Cloudflare Web Analytics** é opcional (controlado por `CF_ANALYT
 }
 ```
 
-`contas` (v6.11.0) é a prestação de contas inteira; não sai enquanto não houver nada lançado. Na restauração, só entram os lançamentos que ainda não existem (por `id`): nada é alterado e a página não é publicada (`contasAdded`, `contasError`).
+`saidas` são as marcas de quem saiu da busca pelo rosto (`rosto-saiu:` com seus metadados, e `rosto-sair:`). A restauração só acrescenta as que faltam, até 500 por vez (`saidasAdded`, `saidasLeft`); nunca apaga nem troca. **Ficam fora do backup:** a agenda, as fotos (Drive), os dados do acesso só para aprovados (pedidos, pessoas, aparelhos, lista de formandos), a lista de e-mails do controle de acesso, os ajustes do indexador, as inscrições de aviso e os contadores.
+
+`contas` (v6.11.0) é a prestação de contas inteira; não sai enquanto não houver nada lançado. Na restauração, só entram os lançamentos que ainda não existem (por `id`) e que não foram apagados depois (`contas.apagados`, até 2000 ids): nada é alterado e a página não é publicada (`contasAdded`, `contasError`).
 
 `consent` (v3) é a tabela `image_use_consent` do D1 na forma compacta: os nomes das colunas uma vez (`id` + `CONSENT_COLS`) e cada aceite como uma lista na mesma ordem, mais recente primeiro. **O arquivo passa a ter IP, User-Agent e nome de terceiros**: guarde-o protegido e apague as cópias no prazo do registro (`docs/legal/politica-de-retencao.md`).
 
-- **Teto de 1500 linhas** (`CONSENT_BACKUP_MAX_LINHAS`): o JSON custa CPU, e o plano gratuito dá 10 ms por requisição (~5 ms para 1000 linhas, medido). Acima do teto vão os 1500 aceites mais recentes, com `completo: false` e um `motivo`. O caminho completo, de qualquer tamanho, é o `wrangler d1 export` (`docs/RELEASE.md`).
+- **Teto de linhas** (`CONSENT_BACKUP_MAX_LINHAS` = 1500; no plano pago, `…_PAGO` = 30 000): o JSON custa CPU, e o plano gratuito dá 10 ms por requisição (~5 ms para 1000 linhas, medido). Acima do teto vão os aceites mais recentes, com `completo: false` e um `motivo`. O caminho completo, de qualquer tamanho, é o `wrangler d1 export` (`docs/RELEASE.md`).
 - **Sem D1, ou com ele fora**, o backup sai assim mesmo, com `consent: { "ausente": true, "motivo": "…" }` — nunca 500, nunca seção sumida calada — e o `/api/healthz` registra a falha.
 - São duas consultas ao D1 (`COUNT` e o `SELECT … LIMIT` com `raw()`), em paralelo com as leituras do KV.
 
@@ -1752,9 +1760,11 @@ Content-Type: application/json
 Content-Disposition: attachment; filename="fotos-backup-YYYY-MM-DD.json"
 Cache-Control: no-store, …
 X-Backup-Consentimento: completo | parcial | ausente
+X-Backup-Contas: completo | ausente
+X-Backup-Saidas: completo | ausente
 ```
 
-O painel lê `X-Backup-Consentimento` e avisa no toast quando o registro veio sem nada ou só em parte.
+O painel lê `X-Backup-Consentimento` e avisa no toast quando o registro veio sem nada ou só em parte; `X-Backup-Contas: ausente` avisa que a prestação de contas não pôde ser lida.
 
 ### Restore
 
@@ -1762,6 +1772,7 @@ O painel lê `X-Backup-Consentimento` e avisa no toast quando o registro veio se
 
 - Para cada evento do backup:
   - Sem `id` utilizável (`[\w-]{1,64}`) ou sem `slug` válido (formato de `validateSlug`, fora dos slugs reservados pelas rotas fixas) → **ignorado** (`skipped++`). Nem entra como novo, nem substitui um existente de mesmo id — um evento sem id não pode ser editado nem apagado pelo painel, e um slug como `/evil.example` viraria `href="//evil.example"` no card da galeria.
+  - `slug` já usado por um projeto de outro `id` → **ignorado**, e o slug vai em `slugsRepetidos`: com dois no mesmo endereço, um nunca abre.
   - Se não existe no KV → adicionar (`added++`).
   - Se existe → comparar `updatedAt || createdAt`. O mais recente vence (`updated++`).
 - Eventos atuais que **não** estão no backup são preservados (nunca deleta).
@@ -1769,14 +1780,14 @@ O painel lê `X-Backup-Consentimento` e avisa no toast quando o registro veio se
 
 Seções v2 (opcionais, mescladas sem apagar nada): `categories` (união) e `removalRequests` (por id). Backups v2 antigos podem conter uma seção `reviews` — ela é ignorada (o recurso de avaliações foi removido).
 
-Seção v3 `consent` (registro de consentimento): **reinserida, só acrescentando**. É a prova de aceite (LGPD), e um backup que não a devolve não salva nada no dia em que o D1 se perder. Regras (`restauraConsentimento`, `src/index.js`):
+Seção v3 `consent` (registro de consentimento): **reinserida, só acrescentando**. É a prova de aceite (LGPD), e um backup que não a devolve não salva nada no dia em que o D1 se perder. Regras (`restauraConsentimento`, `src/backup.js`):
 
 - `INSERT OR IGNORE` por `id`: aceite que já existe **nunca é alterado** (o registro é só de inclusão), e restaurar o mesmo arquivo duas vezes não duplica nada.
 - `colunas` só com nomes conhecidos, sem repetição e com as obrigatórias (`id`, `created_at`, `event_slug`, `terms_version`, `turnstile_ok`); senão a seção inteira fica de fora, com `consentError`. Coluna opcional ausente entra como `NULL`.
 - Cada linha é conferida coluna a coluna (tipo, tamanho, enum, formato do `id`, data ISO UTC) e **recusada sozinha** se algo não bate (`consentRejected`) — nunca aparada: num registro de prova, valor alterado é pior que ausente. Aceite "do futuro" também é recusado; mais velho que a retenção (1825 dias) não volta (`consentExpired`), senão o restore desfaria a poda.
-- Gravação em lotes de 100 por `db.batch()` (um batch conta como uma consulta no limite de 50 por invocação); o mesmo teto de 1500 linhas (`consentOverLimit` para o excedente). Um lote recusado para o restore do registro com `consentError` e `consentNotWritten` — os eventos já entraram, e restaurar de novo continua dali.
+- Gravação em lotes de 100 por `db.batch()` (um batch conta como uma consulta no limite de 50 por invocação); o mesmo teto de linhas (1500, ou 30 000 no pago; `consentOverLimit` para o excedente). Um lote recusado para o restore do registro com `consentError` e `consentNotWritten` — os eventos já entraram, e restaurar de novo continua dali.
 
-Resposta: `{ok:true, added, updated, skipped, total, categories?, removalRequestsAdded?, removalRequestsSkipped?, consentAdded?, consentDuplicates?, consentRejected?, consentExpired?, consentSkipped?, consentOverLimit?, consentNotWritten?, consentMissingInBackup?, consentIncompleteBackup?, consentError?}`. O painel diz quantos foram ignorados na confirmação, e o que entrou ou não do registro.
+Resposta: `{ok:true, added, updated, skipped, total, slugsRepetidos?, saidasAdded?, saidasLeft?, saidasError?, categories?, contasAdded?, contasError?, removalRequestsAdded?, removalRequestsLeft?, removalRequestsError?, removalRequestsSkipped?, consentAdded?, consentDuplicates?, consentRejected?, consentExpired?, consentSkipped?, consentOverLimit?, consentNotWritten?, consentMissingInBackup?, consentIncompleteBackup?, consentError?}`. O painel diz quantos foram ignorados na confirmação, e o que entrou ou não do registro.
 
 Numa [prévia de PR](#prévia-de-pr-testar-antes-do-merge), os **pedidos de remoção e o registro de consentimento do backup ficam de fora** (`removalRequestsSkipped`, `consentSkipped`): são dados pessoais de terceiros (e-mail, telefone, IP, aparelho), e a prévia manda e-mail de verdade — resolver um pedido lá escreveria para uma pessoa real sobre um teste.
 
@@ -1788,8 +1799,8 @@ O backup completo do D1, sem teto e com o esquema, é o `npx wrangler d1 export 
 
 ### PWA
 
-- `/manifest.json` (em `handleManifest`): name "fotos · Luca F. Chala", `start_url: /dashboard`, `display: standalone`, theme/background `#0a0a0a`, ícone `/icon.svg` `purpose: any maskable`.
-- Login e dashboard incluem `<link rel="manifest" href="/manifest.json">`, então instalar a partir do `/dashboard` no celular dá um "app" do painel. Páginas públicas não referenciam o manifest (não precisam instalação).
+- `/manifest.json` (em `handleManifest`): name "fotos · Luca F. Chala", `start_url: /`, `display: standalone`, theme/background `#0a0a0a`, ícones `/icon.svg` e PNG; existe também `/manifest-album.json`.
+- As páginas, inclusive as públicas, incluem `<link rel="manifest">`.
 
 ### Ícone
 
@@ -1813,13 +1824,13 @@ O JSON do token é escapado com `.replace(/</g, '\\u003c')` para evitar quebrar 
 
 1. **Sem rate-limit** (de propósito): o `checkRateLimit` faria um *write* no KV por chamada, e o monitor de status bate aqui de forma agendada — o write por chamada não compensava o teto de 10/min (o trabalho do healthz é limitado e fica atrás da borda/DDoS da Cloudflare). Resultado: o healthz **só lê** o KV, nunca grava.
    - **Memória de 10 s por isolate (#195).** Os passos 2–6 abaixo (duas leituras de KV, o D1, o PBKDF2, o autoteste) são medidos no máximo uma vez a cada 10 s por isolate; os pedidos dentro da janela reaproveitam a medição e só `colo`, `country`, `now` e `config` são do próprio pedido. O cabeçalho `X-Healthz-Cache: hit|miss` diz qual foi o caso (cabeçalho e não campo, porque o corpo é contrato). **Só resposta `ok` é guardada:** com `ok:false` cada pedido mede de novo, para o conserto aparecer no pedido seguinte. Sem isso, ~50k pedidos anônimos esgotavam as 100k leituras de KV/dia da conta, das quais a galeria depende. O monitor (a cada 10 min) e o smoke (isolate novo a cada deploy) não veem diferença.
-2. **Leitura 1/2 (KV):** `getEvents(env, true)` — uma única leitura de `events` confirma que o binding KV responde **e** que a chave principal ainda é um array válido. Reporta a contagem em `events` e o tempo em `kvLatencyMs`. (Substituiu a antiga sonda descartável `__healthz__`: a mesma leitura agora faz trabalho útil.)
+2. **Leitura 1/2 (KV):** `getEvents(env, true)` — uma única leitura de `events` confirma que o binding KV responde **e** que a chave principal ainda é um array válido. Reporta a contagem em `events` e o tempo em `kvLatencyMs`. (Substituiu a antiga sonda descartável `__healthz__`: a mesma leitura agora faz trabalho útil.) Se `events` existe mas não é uma lista JSON, a leitura fresca **lança**: o healthz responde `ok:false` (`kv:true`, `events:null`), toda gravação e o backup recusam com 503, e nada é regravado por cima. Para recuperar, corrigir a chave `events` no KV (ou apagá-la e restaurar um backup). As páginas públicas seguem de pé, sem projetos.
 3. Se o binding `CONSENT_DB` existir, um `SELECT 1` checa o D1 (log de consentimento) e cronometra em `d1LatencyMs` — não é KV. É **best-effort**: `d1` vira `"down"` mas isso *não* derruba o `ok` (um D1 ausente/sem escopo nunca pode reprovar o deploy — ver `deploy.yml`).
 4. `await hashPassword('healthcheck')` — canário do budget de CPU do Worker (não é KV). **Não cronometrado**: o Workers congela `Date.now()` durante execução síncrona, então o antigo `hashMs` era zero por construção (RETOMADA §5.9). O que prova o orçamento é o hash *completar*: se não couber, a requisição morre e o endpoint devolve 5xx.
 5. **Leitura 2/2 (KV):** `cron` `{ lastRunAt, ageHours, stale }` — heartbeat gravado pelo `scheduled` em `cron:last`, que detecta um cron *silenciosamente morto*.
 6. **Autoteste funcional (`selftest`) — ZERO leituras extras de KV** (roda sobre o array de `events` já carregado no passo 2, via `auditSite`): sinaliza coisas que "deram errado" e que um 500 não pegaria — `{ ok, problems[], drive: { ok, bad, live }, forms: { turnstile, resend, adminEmail }, sample }`. Detecta **links do Google Drive ausentes/inválidos** em eventos publicados (acesso ao Drive quebrado), **dados inconsistentes** (slug duplicado → rotas colidem, status fora do enum, evento sem título), e **dependências de formulário ausentes** (Turnstile/Resend/`ADMIN_EMAIL` — sem elas os formulários de suporte/remoção/Drive recusam ou não entregam envios). `sample` aponta um evento publicado saudável para o dashboard fazer deep-probe (gate do Drive + form de remoção). `auditSite` é puro e tem teste unitário.
-   - **Degradações de todos os isolates (v3.11.0).** As entradas de `noteDegraded()` que entram em `problems` vêm da memória deste isolate **e** da cópia guardada na instância `degradacoes` do Durable Object `COUNTER` (`degradacoesDeTodos`, uma subrequisição; com o objeto fora, só as deste isolate). A cópia é feita no fim de cada pedido e do cron (`guardaDegradacoes`, em `waitUntil`), sem KV, no máximo uma vez por rótulo a cada 5 min por isolate, e guarda até 40 rótulos dentro da janela de 30 min. Antes, o problema só aparecia se o healthz caísse no mesmo isolate que o viu.
-7. **Resto do diagnóstico — ZERO leituras extras de KV:** `config` `{ resend, turnstile, consentDb, adminEmail, signing }` (booleanos a partir dos bindings — segredos de produção presentes, sem vazar valores), `termsVersion`, `versaoSite` (a versão do site, `VERSAO` de `src/config.js` — o que mudou, para quem usa), `versao` `{ id, tag, em }` (qual versão do Worker respondeu, pelo binding `[version_metadata]`; `tag` é o SHA curto do commit que o deploy passa em `--tag`; `null` sem o binding), `colo`/`country` (de `request.cf`) e `now`.
+   - **Degradações de todos os isolates (v3.11.0).** As entradas de `noteDegraded()` que entram em `problems` vêm da memória deste isolate **e** da cópia guardada na instância `degradacoes` do Durable Object `COUNTER` (`degradacoesDeTodos`, uma subrequisição; com o objeto fora, só as deste isolate). A cópia é feita no fim de cada pedido e do cron (`guardaDegradacoes`, em `waitUntil`), sem KV, no máximo uma vez por rótulo a cada 5 min por isolate, e guarda até 40 rótulos dentro da janela de 30 min. A resposta é pública: cada linha traz o rótulo e o tipo do erro; o detalhe completo só sai com a sessão do dono (e no log). Antes, o problema só aparecia se o healthz caísse no mesmo isolate que o viu.
+7. **Resto do diagnóstico — ZERO leituras extras de KV:** `config` `{ resend, turnstile, consentDb, adminEmail, signing, envio, r2 }` (booleanos a partir dos bindings — segredos de produção presentes, sem vazar valores), `termsVersion`, `versaoSite` (a versão do site, `VERSAO` de `src/config.js` — o que mudou, para quem usa), `versao` `{ id, tag, em }` (qual versão do Worker respondeu, pelo binding `[version_metadata]`; `tag` é o SHA curto do commit que o deploy passa em `--tag`; `null` sem o binding), `colo`/`country` (de `request.cf`) e `now`.
    - **`contrato`** — número da versão do contrato. O contrato inteiro (nome e tipo de cada campo, os valores de `d1`, os campos que saíram de propósito e um exemplo) está em [`docs/healthz-contrato.json`](./healthz-contrato.json), a **única** cópia: `tests/healthz-contrato.test.js` reprova se o payload divergir dele em qualquer sentido (inclusive campo novo sem entrada lá), e o CI do `status.lucafchala.com` baixa o arquivo e reprova se o painel ler um campo que ele não tem. Acrescentou campo? Acrescente no arquivo. Mudou o sentido de um campo ou tirou um? Suba `contrato` (e `HEALTHZ_CONTRATO` em `src/config.js`).
 8. Retorna `{ ok, kv, events, d1, … }`. `ok` é `true` (HTTP 200) só quando a lista veio **do próprio KV** e `events` é um array; caso contrário `ok:false` com HTTP 503.
 
@@ -1920,7 +1931,8 @@ senha algumas vezes de manhã e volta à tarde.
 
 Independente do bloqueio, falhas de login são **contadas e alertadas**: a partir
 de 5 em 15 min, o dono recebe e-mail (`sendLoginAlert`, com cooldown próprio de
-30 min para não virar flood). A contagem mora no Durable Object `RateLimiter`
+30 min para não virar flood). O silêncio só começa
+depois de o Resend aceitar o e-mail. A contagem mora no Durable Object `RateLimiter`
 (chave `login-fail`), não no KV: uma força bruta não gasta a cota de escrita
 (#193). Antes desta revisão, uma força bruta era
 completamente silenciosa — o rate limit segurava o volume, mas ninguém ficava
@@ -1932,9 +1944,20 @@ idade mínima de 3 s (derruba automação que preenche e envia instantaneamente)
 supressão de mensagem duplicada no suporte (hash truncado da mensagem por IP,
 TTL de 1 h).
 
-Limitações: usa janela fixa (não sliding) e não é atômico (race em alta concorrência). Aceitável porque os endpoints públicos são de baixíssima taxa.
+Limitação: janela fixa (não sliding); o contador no Durable Object é atômico.
 
 IP vem de `request.headers.get('CF-Connecting-IP')` (header injetado pelo edge da Cloudflare).
+
+---
+
+## O que as tabelas acima não listam
+
+Para rota nova ou dúvida, a fonte é o roteador (`src/index.js`).
+
+- **Rotas:** `/api/aviso/{chave,inscrever,sair}`, `/api/busca` e `/api/busca/{erro,estado,indexar}`, `/api/controle/{encerrar,lista}`, `/api/editora/entrar`, `/api/galeria/{apagadas,capa,data,envio}`, `/api/previa`, `/api/rosto/{atualizar,buscar,desfazer,indexar,progresso,saidas,sair}`, `/api/video-leve`, `/destaque.js`, `/sw.js`, `/manifest-album.json`, `/og-entrenos.jpg`, `/icon-entrenos.svg`, `/apple-touch-entrenos.png`.
+- **Secrets:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`, `PREVIA_EMAIL`.
+- **Tabelas do D1:** `galeria_snapshot`, `galeria_apagadas`, `galeria_sumidas_pendentes`, `busca_foto`, `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`, `controle_email`.
+- **Chaves de KV:** `aviso:*`, `rosto-*`, `rosto:disparo:*`, `r2:uso`, as do IndexNow e as do resumo do Drive.
 
 ---
 
@@ -1944,7 +1967,7 @@ IP vem de `request.headers.get('CF-Connecting-IP')` (header injetado pelo edge d
 - **Sem dependências runtime**. As dev deps são ferramentas: `wrangler`, `vitest` (+ `@vitest/coverage-v8` e `@cloudflare/vitest-plugin`), `eslint` (+ `@eslint/js`), `typescript` e `@cloudflare/workers-types` (só para o `npm run typecheck`).
 - **`overrides` do `package.json`** (`sharp`, `undici`): fixam uma dependência *transitiva* quando a que a puxa a prende numa versão com aviso de segurança. `undici` (`^7.29.1`, 2026-10): `miniflare`, puxado pelo `wrangler` e pelo `@cloudflare/vitest-plugin`, fixa `undici@7.29.0` exato, e o `npm audit --audit-level=high` do `security.yml` reprovava os PRs. **Remova o override quando o `miniflare` publicado já trouxer `undici` ≥ 7.29.1** (confira com `npm ls undici` sem ele); override esquecido esconde aviso novo do mesmo pacote.
 - **Gate de dependências (`scripts/audita-dependencias.mjs`, job "Dependências"):** o que vai ao ar (`npm audit --omit=dev`) reprova a partir de moderado. Nas ferramentas de desenvolvimento, alto ou crítico reprova quando o advisory tem versão corrigida no GitHub (`first_patched_version`); sem conserto publicado, vira aviso no resumo do job e volta a reprovar sozinho quando o conserto sair. Não há lista de exceções. Consulta ao GitHub que falha conta como "tem conserto" (falha fechada). `tests/audita-dependencias.test.js` prende a regra e que `src/` não importa pacote do npm. Origem: GHSA-fc5q-39xc-vjpf (picomatch <= 4.0.7, puxada pelo vitest), sem versão corrigida, reprovava todo PR em nov/2026.
-- **Sem TypeScript**, sem build, sem JSX. Template strings + `escape()`.
+- **Sem TypeScript**, sem JSX. Template strings + `escape()`.
 - **`escape()`** (em `utils.js`) é o único mecanismo de escape de **HTML**. Use sempre que interpolar valor de usuário. JSON inline em `<script>` usa `.replace(/</g, '\\u003c').replace(/>/g, '\\u003e')` em vez de `escape()`.
 - **`safeUrl()`** é coisa diferente e **não substitui** o `escape()`: é allowlist de *esquema* (deixa passar só `https:`, promove `http:`, mata `javascript:`/`data:`), e não escapa aspas — `https://x/" onload="…` passa inteiro por ela. Num atributo HTML use as duas, `escape(safeUrl(v))`; numa atribuição de propriedade no cliente (`el.href = v`) o `safeUrl()` basta, porque não há HTML sendo parseado. Nenhuma das duas sozinha cobre os dois ataques — ver `SECURITY.md`, seção *Invariants for contributors*.
 - **`toCount()`** (em `utils.js`) é obrigatório ao ler contador vindo de fora do Durable Object (o KV pré-migração, um backup). Contadores são strings; um valor corrompido lido com `parseInt` cru vira `NaN`, e `String(NaN)` gravado de volta envenena o contador para sempre.
@@ -2036,7 +2059,7 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   não o arquivo. **Vídeo** (4.4.0) toca no próprio visualizador, num
   `<video>` servido por `/galeria/<slug>[/<capítulo>]/video/<id>` com `Range`.
   A rota tem as mesmas checagens do download e um limite por IP próprio
-  (`GALERIA_VIDEO_BUCKET`), e o primeiro play copia o vídeo para o R2. Se ela
+  (contador `galeria-video`, com os valores de `GALERIA_BAIXAR_BUCKET`), e o primeiro play copia o vídeo para o R2. Se ela
   falhar, o slide cai no player do Drive.
 - **Downloads em duas versões, sem alterar o arquivo** (bytes exatos do
   Drive; o site não redimensiona nem recodifica, e só renomeia se o projeto
@@ -2063,7 +2086,13 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   a 4.4.0, é a única marca, e a antiga "Seleção" (✓) foi juntada a elas. Com o
   filtro ligado, "Baixar" usa a mesma folha de download, uma foto por vez
   (nada de zip, que no celular não abre na galeria), e "Compartilhar" gera o
-  link `#sel=` (ver *Compartilhar as favoritas*).
+  link `#sel=` (ver *Compartilhar as favoritas*). A lista é uma por álbum,
+  com as de todos os eventos: cada página conta e mostra só as dela, e nada é
+  apagado por não estar na listagem. Teto de 5000; cheia, recusa a nova.
+  Enquanto um link `#sel=` está aberto, o ano lembrado não filtra.
+- **A tela avisa:** filtros que não se cruzam mostram "Nenhuma foto com estes
+  filtros" e "Limpar filtros"; um `?foto=` de foto que saiu mostra um aviso; no
+  celular, o corte do link em 300 favoritas também é avisado.
 
 ### Carga no celular
 
@@ -2204,8 +2233,9 @@ honeypot, token, teto de pedidos por IP, Turnstile, validação, acesso ao
 caminho); o pedido segue ao painel e por e-mail ao dono.
 
 **Limites** (`src/config.js`): `GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA` = 30 pedidos
-por IP e dia chegam ao painel; até `GALERIA_REMOCAO_EMAIL_POR_IP_DIA` = 200 só
-por e-mail; depois, uma página amigável. Pedido de menor ganha prioridade e
+por IP e dia; depois, até `GALERIA_REMOCAO_EMAIL_POR_IP_DIA` = 200 a mais (no
+plano pago vão ao painel e por e-mail; no gratuito, só por e-mail); depois, 429
+com uma frase clara. Pedido de menor ganha prioridade e
 assunto próprio, sem furar limite nenhum.
 
 **Dados e decisão.** O pedido **não esconde a foto**: ela continua na galeria
@@ -2215,7 +2245,10 @@ público, em até ~2 min), resolve o pedido e avisa quem pediu e o autor;
 **Manter na galeria** resolve o pedido, deixa (ou devolve) a foto visível e
 avisa quem pediu e o autor. `PUT /api/removal-requests/<id>/resolve` aceita
 `{desfecho: 'removida' | 'mantida_na_galeria'}`; os nomes antigos `mantida` e
-`devolvida` ainda valem. O campo `ocultasPendentes` não é mais gravado (um
+`devolvida` ainda valem. Se o projeto do pedido não for achado, a resposta é
+409, o pedido fica aberto e ninguém é avisado. **Manter** nunca reexpõe uma foto
+que outro pedido já mandou remover (409; o cartão diz que ela já foi removida).
+O campo `ocultasPendentes` não é mais gravado (um
 backup antigo com ele ainda restaura). Custo: ver `TODO.md`. Testes:
 `tests/galeria-remocao.test.js`; `verifica:galeria` e `verifica:painel`
 ("Pedidos da galeria").
@@ -2243,8 +2276,8 @@ visita; sem `no-store`, o voltar do navegador usa o bfcache. A economia de cota
 `lastmod`, sem chamar o Drive. As fotos (`image:image`, até 1000 por URL) ficam
 num sitemap por galeria, `/sitemap-galeria-<slug>.xml`, anunciado pelo índice
 `/sitemap-galerias.xml` (linha `Sitemap:` no `robots.txt`). Um por galeria por
-causa do plano gratuito (o da época): uma listagem fria custa até 30 subrequests
-(`GALERIA_MAX_CHAMADAS`) e o teto é 50 — duas no mesmo pedido estourariam.
+causa do plano gratuito (o da época): uma listagem fria custava até 30 subrequests
+(hoje `GALERIA_MAX_CHAMADAS` = 26; no pago, os `*_PAGO`) e o teto é 50 — duas no mesmo pedido estourariam.
 Ficam na raiz porque um sitemap só vale para URLs do próprio diretório para
 baixo.
 
@@ -2339,14 +2372,15 @@ miniaturas.
 A listagem fica 10 min (`GALERIA_LISTA_TTL_S`) na memória do isolate e na Cache
 API do data center — **nenhuma escrita em KV**. Uma pasta enorme sai parcial,
 com aviso na página, em vez de estourar o teto de 50 subrequests do plano
-gratuito (`GALERIA_MAX_FOTOS`, `GALERIA_MAX_PASTAS`, `GALERIA_MAX_CHAMADAS`).
+gratuito (`GALERIA_MAX_FOTOS`, `GALERIA_MAX_PASTAS`, `GALERIA_MAX_CHAMADAS`; no
+plano pago valem os `*_PAGO`).
 *Atualizar lista* relê na hora.
 
 **Duas listagens frias na mesma requisição.** A página (e o download "para
 redes") lê a pasta do projeto *e* a do Instagram. Pior caso de subrequests:
-30 (`GALERIA_MAX_CHAMADAS`) + 8 (`GALERIA_MAX_CHAMADAS_IG`, a pasta do Instagram
+26 (`GALERIA_MAX_CHAMADAS`) + 6 (`GALERIA_MAX_CHAMADAS_IG`, a pasta do Instagram
 tem só um arquivo por foto, mas com teto próprio) + ~4 de Cache API + ~4 de KV,
-sessão e contador ≈ 46, abaixo das 50 do plano gratuito (o teto do Instagram foi
+sessão e contador ≈ 47 no pior caso, abaixo das 50 do plano gratuito (o teto do Instagram foi
 a parte que encolheu). Pasta do Instagram grande demais para o teto: as fotos
 além dele ficam sem "para redes", nunca com a versão errada. Se a pasta do
 Instagram não puder ser lida, a página abre normalmente, sem "para redes", e só
@@ -2406,11 +2440,11 @@ ver `docs/VERIFICACAO.md`).
 - **Sem multi-tenant**: o app inteiro assume um único admin (chave `admin_password`).
 - **CPU budget do Worker**: o hashing PBKDF2 (100k iterações) roda no `/api/healthz` como canário — se não couber no orçamento de CPU, a requisição morre e o CI reprova (healthz sem `ok:true`, login sem 302). Não dá para medir o tempo de dentro do isolate (RETOMADA §5.9); ao mexer no `iterations`, o número real está nas métricas do Worker no painel da Cloudflare.
 - **Upload de remoção limitado a 2 MB**: maior que isso e o request vira 413. Solicitantes com fotos grandes podem usar a opção "link direto" em vez de upload.
-- **Storage de solicitações capado em 500**: solicitações resolvidas mais antigas são apagadas quando passa. Backup manual recomendado antes de atingir esse volume. (Desde a v2.0 cada pedido mora na própria chave do KV, #198.)
+- **Restauração de backup grava até 500 solicitações por vez** (cota de escrita do KV); a resposta diz quantas ficaram (`removalRequestsLeft`), e restaurar o mesmo arquivo de novo continua. O armazenamento em si não tem teto (cada pedido mora na própria chave, #198).
 - **Registro de consentimento fora do caminho da resposta**: a gravação no D1 roda em `ctx.waitUntil`, então o visitante recebe o link mesmo se o insert falhar. A falha **não** é silenciosa: entra no `/api/healthz` (`noteDegraded`) e dispara o e-mail de alerta (`sendErrorAlert`). Sem o binding `CONSENT_DB`, o aceite continua barrando o acesso normalmente, porém sem registro — e o autoteste do healthz acusa.
 - **Código por e-mail tem teto diário (40) e depende do Resend**: é o último recurso do gate, e a franquia de e-mail é a mesma da remoção e do suporte. Esgotado o teto, a modal manda para o WhatsApp até a virada UTC. Endereços descartáveis (temp-mail) **não** são barrados — só apelidos `+etiqueta`; o limite por endereço e o teto do dia contêm o abuso.
 - **Rate limit é por IP, e um evento inteiro pode ser um IP só** (o Wi-Fi do local): os baldes do gate foram dimensionados para ~750 pessoas de uma vez (ver "Rate limiting"); um público bem maior num único NAT pode esbarrar na rajada — aí a página espera segundos e tenta sozinha. Calibrar com dados reais: #230.
-- **Formulários exigem JavaScript + Turnstile; o portão do Drive não**: ad-blockers que barram o script do Turnstile (ou JS desativado) impedem o envio dos formulários de remoção/suporte — o site **detecta e avisa** e oferece WhatsApp/e-mail como alternativa. O portão do Drive tem o caminho noscript (grava a concessão com `turnstile_ok = 0` e alerta varredura — ver `SECURITY.md`); em álbum de família ou privado, esse caminho pede o nome e abre no máximo 3 álbuns restritos distintos por IP em 24 h (#146).
+- **Formulários exigem JavaScript + Turnstile; o portão do Drive não**: ad-blockers que barram o script do Turnstile (ou JS desativado) impedem o envio dos formulários de remoção/suporte — o site **detecta e avisa** e oferece WhatsApp/e-mail como alternativa. O portão do Drive tem o caminho noscript (grava a concessão com `turnstile_ok = 0` e alerta varredura — ver `SECURITY.md`); em álbum de família ou privado, esse caminho pede o nome e abre no máximo 3 álbuns restritos distintos por IP em 24 h (#146). No "Pedir remoção" da galeria, se o desafio carrega mas dá erro, a tela mostra o e-mail e um "Tentar de novo".
 
 ---
 

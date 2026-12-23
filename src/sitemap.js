@@ -11,7 +11,7 @@ import { controleLigado, validadeDaGaleria } from './controle.js';
 import { SITE_URL, notFound } from './respostas.js';
 import { galeriasVaziasNoSnapshot } from './snapshot.js';
 import { dataSecurityHeaders } from './security.js';
-import { avisaIndexNow } from './indexnow.js';
+import { INDEXNOW_KV, avisaIndexNow } from './indexnow.js';
 import { SITEMAP_PROJETOS_COM_CAPITULOS_PAGO } from './config.js';
 import { opcoesDaLista } from './sumiram.js';
 
@@ -23,9 +23,6 @@ import { opcoesDaLista } from './sumiram.js';
 // ---------------------------------------------------------------------------
 // SEO: sitemap.xml + robots.txt
 // ---------------------------------------------------------------------------
-/**
- * @param {Env} env
- */
 /**
  * Álbum com apresentação: a página do projeto (/<slug>) redireciona para a
  * galeria. Mesma condição de handleEventPage — uma regra só.
@@ -116,22 +113,36 @@ export async function handleSitemap(env) {
  * Tudo o que o IndexNow avisa: as páginas do /sitemap.xml, a galeria dos
  * álbuns de domínio próprio (entrenos2026.com/) e o endereço de cada evento
  * das galerias por capítulos — os mesmos endereços canônicos dos sitemaps.
- * Null quando a lista de eventos de algum álbum não pôde ser lida (Drive
- * fora): melhor não avisar nada do que avisar como retirado o que só não foi
- * lido. Sem teto de projetos abertos como o do sitemap: roda no cron, a cada
+ * Álbum com a lista de eventos ilegível (Drive fora, pasta sem link): os
+ * endereços já avisados dele ficam como estão, para não anunciar como retirado
+ * o que só não foi lido, e o resto do site segue. Sem teto de projetos abertos como o do sitemap: roda no cron, a cada
  * 15 min, com a listagem de capítulos em cache.
  * @param {Env} env
  * @param {Evento[]} events
- * @returns {Promise<string[] | null>}
+ * @returns {Promise<string[]>}
  */
 export async function urlsDoIndexNow(env, events) {
   const urls = paginasDoSitemap(events, await galeriasVaziasDoSnapshot(env, events)).map(p => p.loc);
+  /** @type {string[]} */
+  const ilegiveis = [];
   for (const e of events.filter(galeriaIndexavel)) {
     if (origemDoAlbum(e.slug) !== SITE_URL) urls.push(enderecoDoAlbum(e.slug));
     if (!e.galeriaCapitulos) continue;
     const caps = await capitulosOuNulo(env, e);
-    if (!caps) return null;
+    if (!caps) { ilegiveis.push(String(e.slug)); continue; }
     for (const c of caps.caps) urls.push(enderecoDoEvento(e.slug, c.slug));
+  }
+  if (ilegiveis.length) {
+    noteDegraded('IndexNow: eventos de um álbum ilegíveis; os endereços já avisados dele ficam', ilegiveis.join(', '));
+    // Falha de leitura do KV propaga: sem a lista de antes, nada é avisado.
+    /** @type {unknown} */
+    let antes;
+    const guardado = await env.FOTOS.get(INDEXNOW_KV);
+    try { antes = JSON.parse(guardado || 'null'); } catch { antes = null; }
+    const bases = ilegiveis.map(s => enderecoDoAlbum(s).replace(/\/$/, ''));
+    for (const u of Array.isArray(antes) ? antes : []) {
+      if (typeof u === 'string' && bases.some(b => u.startsWith(`${b}/`))) urls.push(u);
+    }
   }
   return urls;
 }
@@ -206,7 +217,7 @@ async function capitulosOuNulo(env, e) {
   const pasta = pastaDoDrive(e.driveUrl);
   if (!pasta) return null;
   try {
-    return comOrdemDoDono(await listaCapitulos(env, pasta, { slug: String(e.slug || ''), ...politicaDaGaleria(e) }), e.galeriaOrdem);
+    return comOrdemDoDono(await listaCapitulos(env, pasta, { slug: String(e.slug || ''), acerta: e.galeriaCapitulos === true, ...politicaDaGaleria(e) }), e.galeriaOrdem);
   } catch (err) {
     if (!(err instanceof DriveError)) throw err;
     return null;
@@ -217,7 +228,7 @@ async function capitulosOuNulo(env, e) {
  * Sitemap de imagens de UMA galeria pública: a URL da galeria com as fotos
  * (até 1000) em <image:image>. Um por galeria, e não todas no /sitemap.xml, por
  * causa do plano gratuito: cada listagem fria da pasta custa até
- * GALERIA_MAX_CHAMADAS (28) subrequisições, e o teto é 50 por invocação — dois
+ * GALERIA_MAX_CHAMADAS (26) subrequisições, e o teto é 50 por invocação — dois
  * álbuns frios no mesmo pedido já estourariam. Assim cada pedido custa o mesmo
  * que UMA visita à galeria (a listagem de 10 min do listaPasta, compartilhada
  * com a página). Foto oculta nunca entra (semOcultas), e o lastmod é o do
@@ -307,11 +318,12 @@ export function handleRobots(host = 'fotos.lucafchala.com', sitemaps = [`${SITE_
   // uma cópia pelo lh3 passando PELO Worker — cota do Drive e do plano
   // gratuito gastas por robô. As fotos que o Google indexa são as do lh3
   // (sitemap de imagens e a própria página), que não passam pelo Worker.
+  // O vídeo (/video/<id>) pela mesma conta: é o arquivo inteiro do Drive.
   // O Content-Signal faz o Lighthouse acusar "Unknown directive" (robots-txt);
   // fica assim de propósito — o Google ignora a linha, e declarar o uso é
   // decisão do dono.
   const sinal = 'Content-Signal: search=yes, ai-train=yes, ai-input=yes\n';
-  const fechado = 'Disallow: /galeria/*/baixar/\nDisallow: /galeria/*/*/baixar/\nDisallow: /dashboard\n';
+  const fechado = 'Disallow: /galeria/*/baixar/\nDisallow: /galeria/*/*/baixar/\nDisallow: /galeria/*/video/\nDisallow: /galeria/*/*/video/\nDisallow: /dashboard\n';
   const robosDeIA = [
     'OAI-SearchBot', 'ChatGPT-User', 'Claude-Web', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Amazonbot',
     'GPTBot', 'Google-Extended', 'ClaudeBot', 'anthropic-ai', 'CCBot', 'Bytespider', 'Applebot-Extended', 'Meta-ExternalAgent', 'cohere-ai',

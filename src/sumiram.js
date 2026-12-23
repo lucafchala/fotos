@@ -21,12 +21,13 @@
 // só registra no healthz. Nunca lança.
 
 import {
-  AUTOR_AVISO_DIA, AUTOR_PADRAO, SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_COPIAS_MAX, SUMIRAM_FILA_MAX,
+  AUTOR_AVISO_DIA, SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_COPIAS_MAX, SUMIRAM_FILA_MAX,
   SUMIRAM_RETENCAO_DIAS, SUMIRAM_RETENTA_MIN, SUMIRAM_TENTATIVAS_MAX,
 } from './config.js';
 import { consultaArquivo, emailDoAutor, opcoesBasicasDaLista } from './drive.js';
 import { checkRateLimit, dataHoraBR, errMessage, noteDegraded, sendSumiramEmail } from './utils.js';
 import { apagaCopiasDaFoto, apagaMiniaturasDaFoto } from './foto-rota.js';
+import { fotosDaListagem, insereSumida } from './snapshot.js';
 
 /**
  * As opções de `listaPasta` para a galeria de um projeto, já com a detecção de
@@ -41,12 +42,6 @@ export function opcoesDaLista(event, maxChamadas, capitulo = null) {
     aoMudar: (/** @type {any} */ env, /** @type {any} */ anterior, /** @type {any} */ nova) =>
       detectaSumidas(env, { evento: event, capitulo: capitulo ? String(capitulo.nome || '') : '', maxChamadas }, anterior, nova),
   };
-}
-
-/** AAAAMMDDHHMMSS → "AAAA-MM-DD HH:MM:SS" ('' sem data). @param {number | undefined} n */
-function capturaLegivel(n) {
-  const t = String(n || '');
-  return /^\d{14}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)} ${t.slice(8, 10)}:${t.slice(10, 12)}:${t.slice(12, 14)}` : '';
 }
 
 /** Subrequisições que a passada reserva: entrar na fila e ler o lote, gravar o resultado, ficha do teto, envio ao dono. */
@@ -156,6 +151,10 @@ async function processaLote(env, info, lote) {
 async function avisa(env, info, novas, naoConferidas, de, ate, folgaInicial) {
   const slug = String(info.evento.slug || '');
   let folga = folgaInicial;
+  // Linha antiga da fila já vinha por extenso: segue como está.
+  const porExtenso = (/** @type {string} */ t) => (/^\d{4}-/.test(t) ? dataHoraBR(t) : t);
+  de = porExtenso(de);
+  ate = porExtenso(ate);
   const projeto = String(info.evento.title || slug);
 
   // Ao dono: um resumo.
@@ -208,9 +207,7 @@ export async function detectaSumidas(env, info, anterior, nova) {
         if (Array.isArray(f[7])) presentes.add(f[7][0]);
       }
     }
-    /** @type {{ f: import('./drive.js').FotoDrive, secao: string }[]} */
-    const sumidas = [];
-    for (const s of anterior.secoes) for (const f of s.fotos) if (!presentes.has(f[0])) sumidas.push({ f, secao: String(s.nome || '') });
+    const sumidas = fotosDaListagem(anterior).filter(x => !presentes.has(x.f[0]));
     if (!sumidas.length) return;
 
     // Folga de subrequisições: o que a listagem não gastou do teto dela, menos
@@ -222,9 +219,9 @@ export async function detectaSumidas(env, info, anterior, nova) {
       noteDegraded('fotos sumidas sem conferência', `${slug} — ${sumidas.length} foto(s), sem folga de subrequisições nesta leitura`);
       return;
     }
-    const aut = anterior.aut || [];
-    const de = dataHoraBR(anterior.em);
-    const ate = dataHoraBR(nova.em);
+    // ISO na fila: é por texto que o D1 acha o começo e o fim do período.
+    const de = String(anterior.em);
+    const ate = String(nova.em);
     const agoraIso = new Date().toISOString();
     const db = env.CONSENT_DB;
 
@@ -234,10 +231,7 @@ export async function detectaSumidas(env, info, anterior, nova) {
     if (sumidas.length > SUMIRAM_FILA_MAX) {
       noteDegraded('fotos sumidas: fila cheia', `${slug} — ${sumidas.length} sumiram de uma vez; só as primeiras ${SUMIRAM_FILA_MAX} entraram na fila de conferência`);
     }
-    const insere = sumidas.slice(0, SUMIRAM_FILA_MAX).map(x => db.prepare(
-      'INSERT OR IGNORE INTO galeria_sumidas_pendentes (slug, foto_id, nome, autor, capitulo, secao, captura, rk, de, ate, desde) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).bind(slug, x.f[0], x.f[3], aut[x.f[5] || 0] || AUTOR_PADRAO, info.capitulo, x.secao, capturaLegivel(x.f[6]),
-      (anterior.rk && anterior.rk[x.f[0]]) || '', de, ate, agoraIso));
+    const insere = sumidas.slice(0, SUMIRAM_FILA_MAX).map(x => insereSumida(db, { slug, capitulo: info.capitulo, de, ate, rk: anterior.rk }, x));
     if (folga < RESERVA) {
       await db.batch(insere);
       noteDegraded('fotos sumidas sem conferência', `${slug} — ${sumidas.length} foto(s) na fila, sem folga de subrequisições para conferir agora`);
@@ -280,7 +274,7 @@ export async function retomaSumidas(env, eventos) {
   const db = env.CONSENT_DB;
   const agoraIso = new Date().toISOString();
   const grupo = await db.prepare(
-    'SELECT slug, capitulo, MIN(de) AS de, MIN(ate) AS ate FROM galeria_sumidas_pendentes WHERE proxima <= ? GROUP BY slug, capitulo ORDER BY MIN(desde) LIMIT 1',
+    'SELECT slug, capitulo, MIN(de) AS de, MAX(ate) AS ate FROM galeria_sumidas_pendentes WHERE proxima <= ? GROUP BY slug, capitulo ORDER BY MIN(desde) LIMIT 1',
   ).bind(agoraIso).first();
   if (!grupo) return 0;
   const slug = String(grupo.slug);

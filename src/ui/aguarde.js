@@ -262,14 +262,17 @@ export const SCRIPT_ESPERA = `(function () {
       if (mi || !p.length) p.push(plural(mi, 'minuto', 'minutos'));
       return 'Faltam ' + (p.length > 1 ? p.slice(0, -1).join(', ') + ' e ' + p[p.length - 1] : p[0]) + '.';
     };
+    var proximo = 0;
     var tique = function () {
+      // Uma cadeia só: cada volta à aba chamava outra, que ficava rodando.
+      clearTimeout(proximo);
       var falta = Math.max(0, ate - (Date.now() + desvio));
       var s = Math.floor(falta / 1000);
       var v = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
       campos.forEach(function (el, i) { if (el) el.textContent = i === 0 ? String(v[0]) : dois(v[i]); });
       var minutos = Math.floor(s / 60);
       if (anuncio && minutos !== ultimoMinuto) { ultimoMinuto = minutos; anuncio.textContent = falta > 0 ? frase(minutos) : 'É agora. Abrindo as fotos.'; }
-      if (falta > 0) { setTimeout(tique, 1000 - ((Date.now() + desvio) % 1000)); return; }
+      if (falta > 0) { proximo = setTimeout(tique, 1000 - ((Date.now() + desvio) % 1000)); return; }
       if (!recarrega) { recarrega = true; setTimeout(function () { location.reload(); }, 1500); }
     };
     tique();

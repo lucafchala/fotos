@@ -2,7 +2,7 @@
 
 > Redigido com auxílio de IA, sem revisão jurídica — decisão do responsável (29/10/2026). Ver [`README.md`](./README.md).
 >
-> **Última revisão:** 2026-11-06
+> **Última revisão:** 2026-12-23
 
 Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fora do site
 
@@ -20,7 +20,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | VI | Transparência | ✅ | Operadores nomeados; transferência internacional declarada |
 | VII | Segurança | ✅ | [Política de segurança](./politica-seguranca-informacao.md) |
 | VIII | Prevenção | ✅ | RIPD feito por iniciativa própria, antes de exigência |
-| IX | Não discriminação | ✅ | Sem perfilamento, sem decisão automatizada |
+| IX | Não discriminação | 🟡 | Sem perfilamento. Há uma decisão automatizada: a entrada pelo rosto ([ROPA](./ROPA.md)); art. 20 pendente de avaliação jurídica |
 | X | Responsabilização | ✅ | Este pacote é a demonstração |
 
 ## Bases legais (art. 7º e 11)
@@ -30,7 +30,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | Entrega das fotos | Art. 7º, IX (legítimo interesse) | ✅ [LIA](./LIA.md) |
 | Portfólio | Art. 7º, IX | ✅ LIA sustenta |
 | Publicação editorial | Art. 7º, I (consentimento) | 🟡 Só quem aceitou Termos ≥ 2026-06-18 |
-| **Imagem de menor** | **Art. 14, §1º** | ❌👤 **Termo assinado ausente — crítico; pendência operacional #119** |
+| **Imagem de menor** | **Art. 14, §1º** | 🟡👤 O controlador informou em 14/11/2026 que a autorização foi coletada (#119; arquivada fora do repositório). Conferir o texto assinado, inclusive a finalidade da busca pelo rosto |
 | Log de consentimento | Art. 7º, II + VI | ✅ |
 | Pedidos de remoção | Art. 7º, II + I | ✅ O pedido pela galeria não esconde a foto: o controlador decide no painel; menor tem prioridade; o autor é avisado sem os dados de contato |
 | Cópia da lista de fotos e fotos apagadas (D1) | Art. 7º, IX | ✅ [ROPA §11](./ROPA.md) — sem e-mail, GPS ou dado de visitante; apagadas por 30 dias |
@@ -45,11 +45,11 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | Item | Estado |
 | --- | --- |
 | Canal gratuito e sem cadastro | ✅ |
-| Prazo declarado publicamente | 🟡 Site diz "15 dias úteis", lei diz "15 dias" — alinhar |
+| Prazo declarado publicamente | ✅ O site diz "15 dias" (formato simplificado do art. 19, I: pendente de avaliação jurídica) |
 | Procedimento escrito | ✅ [direitos-do-titular.md](./direitos-do-titular.md) |
 | Confirmação de identidade proporcional | ✅ Documento só em caso de dúvida real |
 | Registro dos pedidos | 🟡 Formulário registra sozinho; e-mail/WhatsApp exigem registro manual |
-| Aviso do direito de reclamar à ANPD | 🟡 No procedimento e nos modelos; falta na página `/privacidade` — ver tarefa abaixo |
+| Aviso do direito de reclamar à ANPD | ✅ No procedimento, nos modelos e na `/privacidade` (6.1) |
 | Prioridade para pedidos envolvendo menores | ✅ |
 
 ## Documentação (art. 37, 38, 50)
@@ -87,7 +87,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | Registro de operações de segurança | ✅ TTL curto |
 | Plano de resposta | ✅ |
 | Canal de divulgação responsável | ✅ RFC 9116 |
-| Testes automatizados de segurança | ✅ 187 testes; suíte dedicada |
+| Testes automatizados de segurança | ✅ Suíte dedicada |
 | Análise estática | ✅ CodeQL `security-extended` |
 | Vigilância de dependências | ✅ Dependabot + `npm audit` + dependency-review |
 
@@ -96,9 +96,9 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | Item | Estado |
 | --- | --- |
 | Mapeamento completo | ✅ |
-| Fundamento identificado por operador | ✅ Art. 33, II, “a” e “b” (era citado como III, que é cooperação entre órgãos públicos; corrigido em 08/11/2026) |
+| Fundamento identificado por operador | 🟡 Falta para Drive (conta pessoal), AWS, GitHub e notificação. Nos demais: Art. 33, II, “a” e “b” (era citado como III, que é cooperação entre órgãos públicos; corrigido em 08/11/2026) |
 | Transparência ao titular | ✅ `/privacidade` |
-| **DPA do Google confirmado** | ❌👤 **Verificar se é Workspace ou conta pessoal — pendência operacional** |
+| **DPA do Google** | ❌ Conta pessoal, sem DPA (confirmado em 14/11/2026) — pendente de avaliação jurídica |
 | Cópias arquivadas dos DPAs | ❌ Recomendado |
 | Google Fonts eliminado | ✅ Fontes servidas pela própria origem desde 23/09/2026 |
 
@@ -109,24 +109,24 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 ### 🔴 Crítico
 
 1. **Autorização de imagem de menores assinada pelo responsável.**
-   Risco R3 do RIPD, e o único ponto de alto risco residual do sistema.
+   Risco R3 do RIPD, o de maior risco residual (o índice de rostos, R9, vem
+   logo depois). Coletada segundo o controlador (#119); manter para cada evento.
    Nenhuma medida no código resolve. Modelos prontos em
    [`termo-autorizacao-uso-imagem.md`](./termo-autorizacao-uso-imagem.md);
    caminho de menor atrito é o Modelo 3, anexado ao contrato com a escola.
    👤 Fora do site.
 
-2. **Confirmar o tipo de conta Google usada para o Drive.**
+2. **Conta Google pessoal no Drive.**
    Conta pessoal gratuita **não tem DPA**, o que enfraquece o fundamento do
    art. 33, II, “a” e “b”, para a transferência de maior impacto do sistema (as próprias
-   fotografias). Se for o caso, migrar para Workspace. 👤
+   fotografias). Migrar para Workspace ou obter avaliação jurídica. 👤
 
 ### 🟡 Importante
 
-3. **Alinhar o prazo publicado** — trocar "15 dias úteis" por "15 dias" em
-   `/privacidade`. Mais restritivo, portanto sempre conforme.
+3. **Alinhar o prazo publicado** em `/privacidade`. *(Feito.)*
 
 4. **Acrescentar o direito de reclamar à ANPD** na página `/privacidade`.
-   *(Feito nesta revisão — verificar no deploy.)*
+   *(Feito.)*
 
 5. **Arquivar cópias dos DPAs** de Cloudflare, Google e Resend, com data de
    consulta.

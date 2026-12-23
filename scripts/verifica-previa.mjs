@@ -225,6 +225,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('nav.nav [data-tab="requests"]')).click());
       await espera(page, 600);
       await aciona(page.locator('[data-action="resolveRequest"]').first(), toque);
+      await aciona(page.locator('.confirm-ok'), toque);
       await espera(page, 1200);
       const desviado = w.emails.find(e => e.para === 'admin@example.com' && /^\[PRÉVIA → pessoa@example\.com\] /.test(String(e.assunto)));
       registra(!!desviado, `${rotulo}: "tudo para o dono" — o aviso de resolvido vai para o dono, com o destinatário no assunto`, w.emails);

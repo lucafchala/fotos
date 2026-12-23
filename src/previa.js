@@ -211,15 +211,6 @@ export function simulacoes(request) {
 }
 
 /**
- * Compatibilidade: o modo do Turnstile sozinho.
- * @param {Request} request
- * @returns {ModoTurnstile}
- */
-export function modoTurnstile(request) {
-  return /** @type {ModoTurnstile} */ (simulacoes(request).turnstile);
-}
-
-/**
  * A camada da prévia em volta do roteador.
  * @template E
  * @param {Request} request

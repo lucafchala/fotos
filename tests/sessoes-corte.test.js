@@ -128,7 +128,7 @@ describe('verifySession e o marcador de corte', () => {
   });
 
   it('a sessão cortada não é reescrita: o corte vem ANTES da renovação do lastSeen', async () => {
-    // Renovação vencida (lastSeen de 9 min atrás, o limite é 10) — o `put`
+    // Renovação vencida (lastSeen de 11 min atrás, o limite é 10) — o `put`
     // dela é justamente o que ressuscitaria um registro revogado.
     const FOTOS = kv({
       [chave(LADRAO)]: sessao({ createdAt: AGORA - 2 * 3600_000, lastSeen: AGORA - 11 * MIN }),

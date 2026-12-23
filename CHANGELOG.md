@@ -21,6 +21,77 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.16.0] — 23/12/2026
+
+Revisão do repositório inteiro, arquivo por arquivo: cada defeito abaixo foi
+reproduzido antes da correção e ganhou um teste.
+
+**Quem vê as fotos**
+
+- **As favoritas valem para o álbum todo.** Favoritar num evento apagava as dos
+  outros, e duas abas abertas se sobrescreviam.
+- **Vídeo antigo volta a tocar.** A versão leve deixava de tocar depois de 30 dias.
+- **Foto apagada do Drive não para o download em lote.** Ela é pulada, e a tela
+  diz quantas faltaram. Fotos de um capítulo removido vão para "Fotos apagadas".
+- **Telas que dizem o que houve:** filtros sem resultado têm "Limpar filtros", o
+  link de uma foto que saiu avisa, e o pedido de remoção tem "Tentar de novo" e
+  um e-mail quando a verificação falha.
+- **A busca da home ignora acento.** "aniversario" acha "Aniversário".
+- **Avisos de foto nova são por álbum.** Quem já tinha ligado vê o botão
+  desligado até tocar de novo; os avisos antigos continuam chegando.
+- **Janelas mais fáceis de usar pelo teclado e pelo leitor de tela**, com foco no
+  título, e a folha de download rola com o celular deitado.
+
+**Busca pelo rosto**
+
+- **"Não quero aparecer" funciona sempre**, mesmo com a busca desligada, vale na
+  mesma medida em toda busca e apaga também o que ficou guardado no aparelho.
+- **Menos gasto na Amazon:** com "Procurar nas fotos" desligado, nada é lido; o
+  progresso é gravado a cada 100 fotos; uma foto recusada é tentada até 3 vezes.
+- O endereço do projeto não muda depois que ele tem índice de rostos: o índice
+  ficaria preso ao endereço velho.
+
+**Evento só para aprovados**
+
+- **"Fechar todos" fecha mesmo.** A entrada automática fica pausada até ser
+  religada no painel, e quem foi cancelado não volta sozinho.
+- **As fotos do rosto somem no prazo.** Cancelar o acesso apaga as três; um pedido
+  parado é recusado em 6 dias.
+- Senha errada bloqueia o aparelho, não o Wi-Fi inteiro. "Fora do ar" aparece
+  quando o limite de e-mails do dia acabou, em vez de "código enviado".
+
+**Painel**
+
+- **Duplicar um projeto cria uma cópia oculta**, sem senha e sem os recursos pagos.
+- **Formulário aberto há tempo não sobrescreve o que mudou depois:** o painel
+  recusa e pede para recarregar.
+- "Marcar como resolvido e avisar por e-mail" pede confirmação. Pasta do Drive não
+  reconhecida, chave Pix e data recusadas aparecem como erro.
+- **Backup:** diz o que leva, inclui quem saiu da busca pelo rosto e avisa o que
+  ficou de fora ao restaurar.
+- **Remoção:** "Manter" num pedido não desfaz a remoção concedida em outro, e o
+  pedido de um projeto apagado pode ser fechado.
+- Anexo de até 2 MB no suporte volta a passar.
+
+**Segurança e privacidade**
+
+- **Lista de projetos ilegível dá erro, não um site vazio**, e nunca é gravada por
+  cima.
+- `/api/healthz` mostra em público só o tipo do problema; o detalhe, só no painel.
+- `/api/recentes`, o sitemap e o aviso de fotos novas pulam galerias controladas ou
+  vencidas.
+- A Política de Privacidade e os outros textos legais dizem o que o site faz hoje.
+
+**Por dentro**
+
+- **Desempenho para os visitantes medido no Analytics Engine (#134):** tempos de
+  carga e erros de 10% das visitas, sem IP nem identificador, por três meses.
+- Mais de 60 testes que passavam mesmo com a regra quebrada agora reprovam.
+- O script dos vídeos leves separa erro de "sem galeria" e aceita vídeo de lado
+  ímpar; a migração do D1 confere a coluna de verdade; a auditoria de dependências
+  reprova quando o npm não responde.
+- As contas de custo da busca usam o preço de São Paulo (US$ 0,0013 por chamada).
+
 ## [6.15.0] — 22/12/2026
 
 Parte da lista de #459.

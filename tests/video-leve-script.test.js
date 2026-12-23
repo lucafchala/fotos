@@ -77,3 +77,19 @@ describe('os logs públicos', () => {
     for (const l of logs) expect(l).not.toMatch(/\$\{(id|slug|cap|base|site|url)\b/);
   });
 });
+
+describe('lado ímpar do original', () => {
+  // Avalia as expressões que vão para o filtro `scale`, sem precisar do ffmpeg.
+  const filtro = argsDoFfmpeg('e', [{ lado: 720, max: '1M', buf: '1M', arquivo: 'a.mp4' }]).join(' ');
+  const [, w, h] = filtro.match(/scale=w='([^']*)':h='([^']*)'/) || [];
+  const conta = (/** @type {string} */ expr, /** @type {number} */ iw, /** @type {number} */ ih) =>
+    new Function('iw', 'ih', 'min', 'trunc', 'gte', 'se', `return ${expr.replace(/\bif\(/g, 'se(')}`)(
+      iw, ih, Math.min, Math.trunc, (/** @type {number} */ a, /** @type {number} */ b) => a >= b,
+      (/** @type {boolean} */ c, /** @type {number} */ a, /** @type {number} */ b) => (c ? a : b));
+
+  it.each([[638, 359], [359, 638], [405, 720], [3840, 2160]])('%ix%i sai com os lados pares', (iw, ih) => {
+    for (const lado of [conta(w, iw, ih), conta(h, iw, ih)]) {
+      expect(lado === -2 || lado % 2 === 0).toBe(true);
+    }
+  });
+});

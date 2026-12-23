@@ -378,9 +378,9 @@ describe('getEvents / saveEvents', () => {
     await saveEvents(env, events);
     expect(await getEvents(env, true)).toEqual(events);
   });
-  it('returns an empty array when the key is missing or corrupt', async () => {
+  it('chave ausente é lista vazia; corrompida lança na leitura fresca', async () => {
     expect(await getEvents({ FOTOS: fakeKV() }, true)).toEqual([]);
-    expect(await getEvents({ FOTOS: fakeKV({ events: 'not json' }) }, true)).toEqual([]);
+    await expect(getEvents({ FOTOS: fakeKV({ events: 'not json' }) }, true)).rejects.toThrow(/ilegível/);
   });
   // O toast do painel promete "o site mostra em até 1 min": 30 s do cache do
   // isolate + 30 s do cache do KV em cada local da Cloudflare. Sem o cacheTtl o
@@ -451,16 +451,13 @@ describe('resilience to corrupted KV values', () => {
     expect(() => events.find(e => e.slug === 'ok')).not.toThrow();
   });
 
-  it('getEvents returns [] when the stored value is not an array', async () => {
-    const env = { FOTOS: fakeKV({ events: JSON.stringify({ oops: true }) }) };
-    expect(await getEvents(env, true)).toEqual([]);
+  // Só o caminho de visitante devolve []: a leitura fresca lança (ver
+  // eventos-ilegiveis.test.js).
+  it.each([JSON.stringify({ oops: true }), '{not json'])('o visitante recebe [] com %j', async events => {
+    vi.resetModules();
+    const { getEvents: ler } = await import('../src/utils.js');
+    expect(await ler({ FOTOS: fakeKV({ events }) })).toEqual([]);
   });
-
-  it('getEvents returns [] on malformed JSON', async () => {
-    const env = { FOTOS: fakeKV({ events: '{not json' }) };
-    expect(await getEvents(env, true)).toEqual([]);
-  });
-
 
 });
 

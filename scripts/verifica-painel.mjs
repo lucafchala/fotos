@@ -25,8 +25,8 @@
 // estrita é a aplicada, #126: scripts/vigia-csp.mjs), e quais chaves do KV o
 // fluxo gravou (a cota é de 1000 escritas/dia — TODO.md).
 //
-// Uma falha não esconde as outras: cada cenário roda dentro de `cenario()`,
-// que registra a exceção e segue (a mesma lição do smoke.sh).
+// Cada cenário roda dentro de `cenario()`, que registra a exceção e segue com
+// os outros. Dentro de um cenário, a exceção encerra os passos restantes dele.
 //
 // Precisa do gancho de `cloudflare:workers` (o script do package.json já
 // passa): node --import ./scripts/node-com-workers.mjs scripts/verifica-painel.mjs
@@ -127,12 +127,18 @@ function contadoresSinteticos() {
 const CONTADORES = contadoresSinteticos();
 
 // A pasta do Drive do projeto criado no roteiro, para "Escolher do Drive"
-// (#217): oito fotos e um vídeo, que não pode aparecer como opção de capa.
+// (#217): oito fotos e um vídeo, que não pode aparecer como opção de capa. A
+// pasta do projeto com capítulos tem três subpastas: sem elas a lista do QR vem
+// vazia e o seletor de capítulo nunca é conferido.
+const CAPITULOS = ['Abertura', 'Cerimonia', 'Festa'];
 /** @param {URL} url */
 function driveFalso(url) {
   if (url.host === 'lh3.googleusercontent.com') return new Response(PIXEL, { headers: { 'Content-Type': 'image/png' } });
   if (url.host !== 'www.googleapis.com' || url.pathname !== '/drive/v3/files') return null;
-  const files = (url.searchParams.get('q') || '').includes("mimeType = 'application/vnd.google-apps.folder'") ? [] : [
+  const q = url.searchParams.get('q') || '';
+  const subpastas = q.startsWith("'PASTA_0000000001' in parents")
+    ? CAPITULOS.map(name => ({ id: `CAPITULO_${name.toUpperCase()}`, name, mimeType: 'application/vnd.google-apps.folder' })) : [];
+  const files = q.includes("mimeType = 'application/vnd.google-apps.folder'") ? subpastas : [
     ...Array.from({ length: 8 }, (_, i) => ({ id: `FOTO_DO_DRIVE_${i + 1}`, name: `${i + 1}.jpg`, mimeType: 'image/jpeg', size: '1000', imageMediaMetadata: { width: 3000, height: 2000 } })),
     { id: 'VIDEO_DO_DRIVE_1', name: '9.mp4', mimeType: 'video/mp4', size: '9000', videoMediaMetadata: { width: 1920, height: 1080, durationMillis: '5000' } },
   ];
@@ -151,8 +157,8 @@ await provaOVigia(browser, registra);
  * senha de um não pode atrapalhar o outro).
  * @param {{ width: number, height: number }} viewport @param {number} dpr @param {boolean} toque
  */
-async function abre(viewport, dpr, toque, semente = SEMENTE) {
-  const w = await sobeWorker({ kv: semente, contadores: CONTADORES, env: { GOOGLE_DRIVE_API_KEY: 'AIzaChaveDoRoteiro' }, externo: driveFalso });
+async function abre(viewport, dpr, toque, semente = SEMENTE, env = {}) {
+  const w = await sobeWorker({ kv: semente, contadores: CONTADORES, env: { GOOGLE_DRIVE_API_KEY: 'AIzaChaveDoRoteiro', ...env }, externo: driveFalso });
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: dpr, hasTouch: toque, isMobile: toque });
   const page = await ctx.newPage();
   const estado = { erros: /** @type {string[]} */ ([]), csp: /** @type {string[]} */ ([]) };
@@ -675,7 +681,12 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         const emPedidos = await alvosPequenos(page, '#tab-requests');
         registra(emPedidos.length === 0, `${rotulo}: todo alvo de toque de Pedidos tem pelo menos 44 px`, emPedidos.slice(0, 6));
       }
+      // Sem desfecho, o e-mail afirma que a foto saiu: o painel pergunta antes.
       await aciona(page.locator('[data-action="resolveRequest"]').first(), toque);
+      await page.waitForSelector('.confirm-ok', { timeout: 3000 });
+      registra(/avisar por e-mail/i.test(await page.locator('#confirm-title').innerText()) && !/resolvida/i.test((await page.locator('#toast.show').allTextContents()).join('')),
+        `${rotulo}: resolver um pedido pergunta antes de mandar o e-mail`, await page.locator('#confirm-title').innerText());
+      await aciona(page.locator('.confirm-ok'), toque);
       const msgResolveu = await aviso(page);
       await espera(page, 600);
       registra(/resolvida/i.test(msgResolveu) && (await page.locator('#requests-badge').textContent()) === '1',
@@ -1138,11 +1149,20 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       const chaves = [...new Set(w.escritas.map(k => k.replace(/^admin_session:.*/, 'admin_session:*').replace(/^removal_request:.*/, 'removal_request:*')))].sort();
       // Só o computador baixa o backup, então só nele `backup:ultimo` é esperado.
       // A conta é exata de propósito: uma escrita a mais numa chave permitida
-      // também gasta a cota (16 por aparelho; 17 no computador — docs/PAINEL.md §15.2).
+      // também gasta a cota (17 por aparelho; 18 no computador — docs/PAINEL.md §15.2).
       const permitidas = ['admin_password', 'admin_session:*', 'admin_sessions_corte', 'events', 'removal_request:*', ...(toque ? [] : ['backup:ultimo'])];
       const esperadas = toque ? 17 : 18;
       registra(chaves.every(k => permitidas.includes(k)) && w.escritas.length === esperadas,
         `${rotulo}: o fluxo só grava o que deve no KV (${w.escritas.length} escritas)`, { chaves, esperadas });
+      // Apagar também é escrita (cota própria do KV): a sessão encerrada e o que
+      // o projeto excluído deixava para trás, e mais nada.
+      // Chaves distintas: ao cair, o outro aparelho pode ter dois pedidos no ar, e
+      // cada um apaga a mesma sessão recusada. São duas sessões (a que saiu e a
+      // do outro aparelho) e as quatro chaves do projeto.
+      const apagadas = [...new Set(w.apagadas)].map(k => k.replace(/^admin_session:.*/, 'admin_session:*'));
+      const podeApagar = ['admin_session:*', ...['rosto-estado', 'aviso:pendente', 'aviso:envio', 'aviso:ultimo'].map(p => `${p}:teste-do-roteiro`)];
+      registra(apagadas.every(k => podeApagar.includes(k)) && apagadas.length === 6,
+        `${rotulo}: o fluxo só apaga o que deve no KV (${apagadas.length} chaves apagadas)`, apagadas);
     } finally {
       await ctx.close();
       await w.fecha();
@@ -1177,12 +1197,14 @@ const SEMENTE_GALERIA = {
   ...Object.fromEntries(PEDIDOS_GALERIA.map(p => [`removal_request:${p.id}`, JSON.stringify(p)])),
 };
 
-for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
-  ['iPhone 390@3', { width: 390, height: 844 }, 3, true],
-  ['Computador 1440@1', { width: 1440, height: 900 }, 1, false],
+// O iPhone roda sem chave do Resend e o computador com uma aceita: o aviso tem
+// de dizer a verdade nos dois casos.
+for (const [rotulo, viewport, dpr, toque, comEmail] of /** @type {const} */ ([
+  ['iPhone 390@3', { width: 390, height: 844 }, 3, true, false],
+  ['Computador 1440@1', { width: 1440, height: 900 }, 1, false, true],
 ])) {
   await cenario(`Pedidos da galeria, ${rotulo}`, async () => {
-    const { w, ctx, page, estado } = await abre(viewport, dpr, toque, SEMENTE_GALERIA);
+    const { w, ctx, page, estado } = await abre(viewport, dpr, toque, SEMENTE_GALERIA, comEmail ? { RESEND_API_KEY: 're_roteiro' } : {});
     try {
       const id = rotulo.startsWith('iPhone') ? 'iphone' : 'desktop';
       const evento = () => JSON.parse(/** @type {string} */ (w.kv.get('events'))).find((/** @type {any} */ e) => e.slug === 'formatura-medicina-2026');
@@ -1217,7 +1239,14 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       registra(e1.fotosOcultas.includes(FA) && e1.fotosOcultas.includes(FC) && e1.fotosOcultas.includes(FD) && !e1.fotosOcultas.includes(FB)
         && pedidoNoKv(PEDIDOS_GALERIA[0].id).resolved === true && pedidoNoKv(PEDIDOS_GALERIA[0].id).desfecho === 'removida',
         `${rotulo}: "Remover da galeria" esconde a foto e resolve o pedido, sem mexer nas outras`, { aviso: m1, ocultas: e1.fotosOcultas });
-      registra(/removida da galeria/i.test(m1 || ''), `${rotulo}: o aviso confirma a remoção e que a pessoa foi avisada`, m1);
+      const paraAPessoa = w.emails.filter(e => String(e.para).includes('visitante@example.com')).length;
+      if (comEmail) {
+        registra(/removida da galeria/i.test(m1) && /A pessoa foi avisada por e-mail/.test(m1) && paraAPessoa === 1,
+          `${rotulo}: o aviso confirma a remoção e que a pessoa foi avisada`, { aviso: m1, paraAPessoa });
+      } else {
+        registra(/removida da galeria/i.test(m1) && /e-mail de aviso não saiu/.test(m1) && !/foi avisada/.test(m1) && paraAPessoa === 0,
+          `${rotulo}: sem chave do Resend, o aviso diz que o e-mail não saiu`, { aviso: m1, paraAPessoa });
+      }
       await someAviso(page);
 
       // "Manter na galeria": a foto segue visível, nada é escondido.
@@ -1306,16 +1335,14 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       page.off('framenavigated', anotaNav);
       registra(navegou.length === 0 && /\/dashboard/.test(page.url()), `${rotulo}: baixar o PNG e o SVG não tira a aba do painel`, { navegou, url: page.url().slice(0, 80) });
 
-      // Seletor de capítulo: só aparece se a lista de capítulos veio (o Drive
-      // deste worker local pode não responder); se vier, trocar leva ao capítulo.
-      if (await page.locator('#qr-seletor').isVisible()) {
-        const opcoes = await page.locator('#qr-alvo option').count();
-        if (opcoes > 1) {
-          await page.selectOption('#qr-alvo', { index: 1 });
-          await page.waitForFunction(() => /\/galeria\/[^/]+\/[^/]+$/.test((document.getElementById('qr-url') || {}).textContent || ''), null, { timeout: 15000 });
-          registra(true, `${rotulo}: escolher um capítulo troca o QR para o link dele`, await page.locator('#qr-url').innerText());
-        }
-      }
+      // Seletor de capítulo: o projeto tem três, mais o índice.
+      const opcoes = await page.locator('#qr-alvo option').allTextContents();
+      registra(await page.locator('#qr-seletor').isVisible() && opcoes.length === CAPITULOS.length + 1,
+        `${rotulo}: o seletor do QR lista o índice e os três capítulos`, opcoes);
+      await page.selectOption('#qr-alvo', { index: 1 });
+      await page.waitForFunction(() => /\/galeria\/[^/]+\/abertura$/.test(((document.getElementById('qr-url') || {}).textContent || '').trim()), null, { timeout: 15000 }).catch(() => {});
+      const urlCap = (await page.locator('#qr-url').innerText()).trim();
+      registra(/\/galeria\/formatura-medicina-2026\/abertura$/.test(urlCap), `${rotulo}: escolher um capítulo troca o QR para o link dele`, urlCap);
 
       await page.keyboard.press('Escape');
       await page.waitForSelector('.qr-sheet', { state: 'detached', timeout: 3000 });

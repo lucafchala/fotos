@@ -65,7 +65,10 @@ export function videosDaPagina(html) {
  * @param {string} entrada @param {{ lado: number, max: string, buf: string, arquivo: string }[]} saidas
  */
 export function argsDoFfmpeg(entrada, saidas) {
-  const escala = (/** @type {number} */ n) => `scale=w='if(gte(iw,ih),-2,min(${n},iw))':h='if(gte(iw,ih),min(${n},ih),-2)'`;
+  // O libx264 em yuv420p exige lado par: o `min` sozinho devolve o lado ímpar
+  // de um original ímpar (gravação de tela), e a conversão falhava sempre.
+  const par = (/** @type {number} */ n, /** @type {string} */ lado) => `trunc(min(${n},${lado})/2)*2`;
+  const escala = (/** @type {number} */ n) => `scale=w='if(gte(iw,ih),-2,${par(n, 'iw')})':h='if(gte(iw,ih),${par(n, 'ih')},-2)'`;
   const ramos = saidas.map((_, i) => `[r${i}]`).join('');
   const filtro = [`[0:v]split=${saidas.length}${ramos}`, ...saidas.map((s, i) => `[r${i}]${escala(s.lado)},format=yuv420p[v${i}]`)].join(';');
   const args = ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', entrada, '-filter_complex', filtro];
@@ -195,7 +198,7 @@ async function principal() {
   const h = { 'User-Agent': UA, 'X-Rosto-Indexador': token };
   const pagina = async (/** @type {string} */ url) => {
     const r = await fetch(url, { headers: h });
-    if (!r.ok) throw new Error(`página HTTP ${r.status}`);
+    if (!r.ok) throw Object.assign(new Error(`página HTTP ${r.status}`), { status: r.status });
     return r.text();
   };
   const api = async (/** @type {string} */ qs, /** @type {RequestInit} */ init = {}) => {
@@ -209,6 +212,10 @@ async function principal() {
   };
   const n = { videos: 0, prontos: 0, feitos: 0, capas: 0, falhas: 0, mb: 0 };
   const dir = await mkdtemp(join(tmpdir(), 'leve-'));
+  const registraFalha = (/** @type {unknown} */ e) => {
+    n.falhas++;
+    console.log(`falha: ${e instanceof Error ? e.message.replace(/[^a-zA-Z0-9 À-ú]/g, '').slice(0, 40) : 'erro'}`);
+  };
   // Na ordem da lista: quem vem primeiro tem o espaço do R2 primeiro.
   let semGaleria = 0;
   let cheio = false;
@@ -223,25 +230,33 @@ async function principal() {
       if (unica) for (const id of unica) lista.push({ cap: '', id });
       else {
         for (const cap of capitulosDoIndice(inicio, slug)) {
-          const ids = videosDaPagina(await pagina(`${base}/${cap}`)) || [];
-          for (const id of ids) lista.push({ cap, id });
+          // Um capítulo com erro não leva os outros junto.
+          try {
+            const ids = videosDaPagina(await pagina(`${base}/${cap}`)) || [];
+            for (const id of ids) lista.push({ cap, id });
+          } catch (e) {
+            registraFalha(e);
+          }
         }
       }
-    } catch {
-      // Projeto sem galeria (só Drive) ou fora do ar: segue para o próximo.
-      semGaleria++;
+    } catch (e) {
+      // 404 = projeto sem galeria (só Drive). O resto é defeito e reprova.
+      if (/** @type {any} */ (e)?.status === 404) semGaleria++;
+      else registraFalha(e);
       continue;
     }
     for (const { cap, id } of lista) {
       n.videos++;
-      const faltam = [];
-      for (const s of SAIDAS) if (!(await api(`id=${id}&q=${s.q}`)).existe) faltam.push(s);
-      const temCapa = !!(await api(`id=${id}&q=capa`)).existe;
-      if (!faltam.length && temCapa) { n.prontos++; continue; }
-      if (Date.now() > ateMs) continue;
       const entrada = join(dir, 'original');
-      const saidas = faltam.map(s => ({ ...s, arquivo: join(dir, `${s.q}.mp4`) }));
+      /** @type {(typeof SAIDAS[number] & { arquivo: string })[]} */
+      let saidas = [];
       try {
+        const faltam = [];
+        for (const s of SAIDAS) if (!(await api(`id=${id}&q=${s.q}`)).existe) faltam.push(s);
+        const temCapa = !!(await api(`id=${id}&q=capa`)).existe;
+        if (!faltam.length && temCapa) { n.prontos++; continue; }
+        if (Date.now() > ateMs) continue;
+        saidas = faltam.map(s => ({ ...s, arquivo: join(dir, `${s.q}.mp4`) }));
         // Só falta a capa: a versão leve de 1080p basta (bem menor que o original).
         const r = await fetch(`${base}${cap ? `/${cap}` : ''}/video/${id}${faltam.length ? '' : '?q=1080'}`, { headers: h });
         if (!r.ok || !r.body) throw new Error(`vídeo HTTP ${r.status}`);
@@ -280,8 +295,7 @@ async function principal() {
         }
       } catch (e) {
         if (e instanceof Error && e.message === 'R2 cheio') { console.log('R2 no teto: parei.'); cheio = true; break; }
-        n.falhas++;
-        console.log(`falha: ${e instanceof Error ? e.message.replace(/[^a-zA-Z0-9 À-ú]/g, '').slice(0, 40) : 'erro'}`);
+        registraFalha(e);
       } finally {
         for (const f of [entrada, ...saidas.map(s => s.arquivo)]) await rm(f, { force: true });
       }
@@ -290,7 +304,8 @@ async function principal() {
   console.log(`projetos: ${slugs.length}; sem galeria: ${semGaleria}`);
   console.log(`vídeos: ${n.videos}; já prontos: ${n.prontos}; convertidos agora: ${n.feitos}; capas novas: ${n.capas}; falhas: ${n.falhas}; enviados: ${Math.round(n.mb)} MB`);
   if (Date.now() > ateMs) console.log('Tempo esgotado: rode de novo para continuar.');
-  if (n.falhas) process.exitCode = 1;
+  // R2 no teto deixa vídeo por fazer: verde faria parecer que acabou.
+  if (n.falhas || cheio) process.exitCode = 1;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

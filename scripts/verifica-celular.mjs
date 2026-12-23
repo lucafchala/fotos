@@ -15,7 +15,7 @@
 //   node scripts/verifica-celular.mjs --slug=outro-album
 //   VERIFICA_SLUG=outro-album node scripts/verifica-celular.mjs
 // Sem nenhum dos dois, o padrão é entrenos2026, como sempre foi.
-/* global document, window, getComputedStyle, NodeFilter, location */
+/* global screen, document, window, getComputedStyle, NodeFilter, location */
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
@@ -110,12 +110,14 @@ function registra(ok, o_que, detalhe = '') {
 
 // Medições feitas dentro da página.
 function mede() {
-  const W = window.innerWidth;
+  // A largura do APARELHO: na emulação de celular o innerWidth cresce junto com
+  // o que vaza, e a comparação nunca reprovaria.
+  const W = screen.width;
   const vis = (/** @type {Element} */ el) => {
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
     // A armadilha anti-robô (honeypot) fica fora da tela de propósito.
-    if (el.closest('[aria-hidden="true"]') || /** @type {HTMLElement} */ (el).tabIndex < 0 || r.right < 0 || r.bottom < -2000) return false;
+    if (el.closest('[aria-hidden="true"]') || (el.matches('a, button, input, select, textarea') && /** @type {HTMLElement} */ (el).tabIndex < 0) || r.right < 0 || r.bottom < -2000) return false;
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0;
   };
   const nome = (/** @type {Element} */ el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 30)}"`;
@@ -202,13 +204,15 @@ for (const tela of TELAS) {
     if (p.janelas) {
       for (const [seletor, nomeJanela, dialogo] of [['[data-acao="mandar-fotos"]', 'Mandar suas fotos', '#al-env'], ['#rs-abrir', 'Achar minhas fotos pelo rosto', 'dialog[open]']]) {
         const botao = page.locator(seletor).first();
-        if (!(await botao.count()) || !(await botao.isVisible())) continue;
+        // Botão ou janela que falta é falha: pular calado deixaria o roteiro
+        // verde justamente quando o botão quebra.
+        if (!(await botao.count()) || !(await botao.isVisible())) { registra(false, `${rotulo}: botão "${nomeJanela}" à vista`, seletor); continue; }
         await botao.click();
         await page.waitForTimeout(400);
         const d = page.locator(dialogo).first();
-        if (!(await d.count())) continue;
+        if (!(await d.count())) { registra(false, `${rotulo}: "${nomeJanela}" abre a janela`, dialogo); continue; }
         const caixa = await d.boundingBox();
-        registra(!!caixa && caixa.x >= -1 && caixa.x + caixa.width <= tela.width + 1 && caixa.height <= tela.height + 1, `${rotulo}: a janela "${nomeJanela}" cabe na tela`, caixa);
+        registra(!!caixa && caixa.x >= -1 && caixa.x + caixa.width <= tela.width + 1 && caixa.y >= -1 && caixa.y + caixa.height <= tela.height + 1, `${rotulo}: a janela "${nomeJanela}" cabe na tela`, caixa);
         const dentro = await page.evaluate(mede);
         registra(!dentro.zoom.length, `${rotulo}: "${nomeJanela}" sem campo que dá zoom`, dentro.zoom);
         await page.screenshot({ path: `${SAIDA}/${tela.width}-${p.nome.replace(/[^a-z0-9]+/gi, '-')}-${nomeJanela.replace(/[^a-z0-9]+/gi, '-')}.png` });
@@ -595,6 +599,10 @@ for (const tela of TELAS) {
     await page.route('**/*', route => {
       const u = route.request().url();
       if (u === 'https://fotos.test/') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: evento });
+      // Sem os dois scripts a folha de baixar não abre, e a faixa por cima
+      // dela passou despercebida até a revisão de 23/12/2026.
+      if (u === `https://fotos.test${GALERIA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
+      if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
       if (/\.(png|jpe?g|webp|svg)(\?|$)|\/f\//.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
       return route.fulfill({ status: 204, body: '' });
     });
@@ -615,6 +623,14 @@ for (const tela of TELAS) {
       registra(!!caixa && caixa.x >= -1 && caixa.x + caixa.width <= 361 && caixa.y + caixa.height <= 741, `${rotulo}: a faixa cabe na tela`, caixa);
       const m = await page.evaluate(mede);
       registra(!m.pequenos.length && !m.rolaDeLado, `${rotulo}: botões da faixa com 44 px, nada vaza`, { pequenos: m.pequenos, vaza: m.vaza });
+      // O mesmo toque abre a folha e a faixa: nenhum botão de uma pode ficar
+      // debaixo da outra.
+      const folha = await page.evaluate(() => {
+        const f = document.getElementById('g-folha');
+        const botoes = [...document.querySelectorAll('#g-folha a, #g-folha button, #nav-emb a, #nav-emb button')].filter(b => /** @type {HTMLElement} */ (b).offsetParent !== null);
+        return { aberta: !!f && !f.hidden, cobertos: botoes.filter(b => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !e || !b.contains(e); }).map(b => (b.textContent || '').trim().slice(0, 30)) };
+      });
+      registra(folha.aberta && !folha.cobertos.length, `${rotulo}: a folha de baixar abre e nenhum botão fica coberto`, folha);
       const abrir = page.locator('#nav-emb-abrir');
       if (nomeUa.includes('Android')) {
         registra(await abrir.isVisible() && /^intent:\/\/fotos\.test\/#Intent;scheme=https;package=com\.android\.chrome;S\.browser_fallback_url=https%3A%2F%2Ffotos\.test%2F;end$/.test((await abrir.getAttribute('href')) || ''), `${rotulo}: "Abrir no Chrome" com o endereço da página (e a volta, sem Chrome)`, await abrir.getAttribute('href'));

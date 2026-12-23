@@ -14,7 +14,7 @@ import { saveEvents, getEvents } from '../src/utils.js';
 import { DEFAULT_EVENT, FAIXA_MAX_FOTOS } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { eventHTML } from '../src/ui/event.js';
-import { galeriaHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS, galeriaHTML } from '../src/ui/galeria.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const TOKEN = 'e'.repeat(64);
@@ -52,11 +52,11 @@ describe('POST /api/galeria/faixa', () => {
     await post({ slug: 'festa', foto: id(2), on: true });
     await post({ slug: 'festa', foto: id(1), on: true });
     const r = await post({ slug: 'festa', foto: id(2), on: true });
-    expect(await r.json()).toEqual({ faixa: [id(2), id(1)] });
+    expect(await r.json()).toEqual({ faixa: [id(2), id(1)], revs: expect.any(Object) });
     await post({ slug: 'festa', foto: id(3), on: true });
-    expect(await (await post({ slug: 'festa', foto: id(2), on: false })).json()).toEqual({ faixa: [id(1), id(3)] });
+    expect(await (await post({ slug: 'festa', foto: id(2), on: false })).json()).toEqual({ faixa: [id(1), id(3)], revs: expect.any(Object) });
     expect(await faixaSalva()).toEqual([id(1), id(3)]);
-    expect(await (await post({ slug: 'festa', limpar: true })).json()).toEqual({ faixa: [] });
+    expect(await (await post({ slug: 'festa', limpar: true })).json()).toEqual({ faixa: [], revs: expect.any(Object) });
     expect(await faixaSalva()).toEqual([]);
   });
 
@@ -117,6 +117,8 @@ describe('galeria', () => {
 
   it('o dono recebe a faixa e o botão; o visitante, nada', () => {
     expect(dados(gal(true)).faixa).toEqual([id(1)]);
+    // O botão nasce no script da galeria, só quando ela é a do dono.
+    expect(GALERIA_JS.texto).toMatch(/if \(D\.dono\) \{[\s\S]{0,300}name: 'g-faixa'/);
     expect(dados(gal(false)).faixa).toEqual([]);
     expect(gal(false)).not.toContain(id(1) + '"]');
   });

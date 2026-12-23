@@ -104,3 +104,12 @@ describe('a página em si', () => {
     }
   });
 });
+
+describe('a ajuda diz o que a tela faz', () => {
+  const tudo = JSON.stringify(TEMAS_DE_AJUDA);
+  it('o coração favorita, o toque duplo não dá zoom e o botão é "Pedir remoção"', () => {
+    expect(tudo).toContain('Toque no coração (<b>Favoritar</b>)');
+    expect(tudo).toContain('Tocar duas vezes marca como favorita.');
+    expect(tudo).not.toMatch(/estrela|pinça ou toque duas vezes|Pedir remoção desta foto|Ver todas as fotos/);
+  });
+});

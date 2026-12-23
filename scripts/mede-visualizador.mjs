@@ -5,12 +5,11 @@
 // e decodificada. Conta as passadas em que o slide apareceu vazio (ainda não
 // pronto quando ficou atual) e as que saíram antes de ficar pronto.
 //
-// Três cenários: sem atraso de rede; com 150-300 ms por imagem; e o mesmo
-// atraso com a rede anunciada como 2g (o modo de economia, redeRuim).
+// Cenários padrão: sem atraso de rede; com 150-300 ms por imagem; com a CPU 4x
+// mais lenta; e o atraso com a rede anunciada como 2g (modo de economia).
 //
 // Uso: CHROMIUM_PATH=/usr/bin/google-chrome node scripts/mede-visualizador.mjs
 // Variáveis: MEDE_REPETICOES (padrão 3), MEDE_CENARIOS (sem,com,cpu4,com2g,maisatraso), MEDE_INTERVALO (80 ms).
-// cache vazio, e 15 passadas), MEDE_CENARIOS (ex.: "sem,com").
 
 import { existsSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';

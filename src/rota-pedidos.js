@@ -4,11 +4,11 @@
 import { supportHTML } from './ui/support.js';
 import {
   lerFormulario, checkRateLimit, noteKvFailure, noteDegraded, sendSupportEmail, sendErrorAlert, getEvents, validateSlug, generateId, isLikelyImage,
-  stripImageMetadata, errMessage, sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, saveEvents,
+  stripImageMetadata, errMessage, CorpoGrandeDemais, sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, saveEvents,
 } from './utils.js';
 import { verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
 import {
-  FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, FORM_LIMIT_PER_HOUR, EMAIL_RE, CORPO_FORMULARIO_MAX, GALERIA_MAX_OCULTAS,
+  FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, FORM_LIMIT_PER_HOUR, EMAIL_RE, CORPO_FORMULARIO_MAX, CORPO_REMOCAO_MAX, GALERIA_MAX_OCULTAS,
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
 } from './config.js';
 import { signingSecret, mintFormToken, verifyTurnstile, readJsonBody, html, jsonErr, jsonOk, checkAuth, notFound } from './respostas.js';
@@ -179,6 +179,8 @@ export async function handleSupportRequest(request, env, nonce, ctx) {
   return page(true);
 }
 
+const MSG_ARQUIVO_GRANDE = 'Arquivo muito grande (máx. 2 MB). Envie uma foto menor, ou identifique a foto pelo número ou link, sem anexo.';
+
 // ---------------------------------------------------------------------------
 // API: Removal request (public)
 // ---------------------------------------------------------------------------
@@ -191,7 +193,14 @@ export async function handleRemovalRequest(request, env) {
   const allowed = await checkRateLimit(env, ip, 'removal', FORM_LIMIT_PER_HOUR, 3600);
   if (!allowed) return jsonErr('Recebemos muitas solicitações deste endereço agora. Tente de novo mais tarde ou escreva para privacidade@lucafchala.com.', 429);
 
-  const body = await readJsonBody(request);
+  /** @type {Record<string, any>|null} */
+  let body;
+  try {
+    body = await readJsonBody(request, CORPO_REMOCAO_MAX);
+  } catch (e) {
+    if (!(e instanceof CorpoGrandeDemais)) throw e;
+    return jsonErr(MSG_ARQUIVO_GRANDE, 413);
+  }
   if (!body) return jsonErr('JSON inválido.', 400);
 
   // Honeypot antes de qualquer trabalho caro: se o campo isca veio preenchido,
@@ -226,8 +235,7 @@ export async function handleRemovalRequest(request, env) {
   const { eventSlug, method, value, email, phone, message, fileName, fileBase64 } = body;
   if (!eventSlug || !method) return jsonErr('Dados incompletos.', 400);
   // `validateSlug`, não `.slice()`: sem teto, um eventSlug de megabytes ia cru
-  // para o registro gravado em `removal_requests` e podia inflar o valor de
-  // KV (teto 25MB) até a escrita falhar e derrubar a lista inteira.
+  // para o registro do pedido no KV.
   if (!validateSlug(eventSlug)) return jsonErr('Projeto inválido.', 400);
   if (!['number', 'url', 'upload'].includes(method)) return jsonErr('Método inválido.', 400);
   if (method !== 'upload' && (!value || !String(value).trim())) return jsonErr('Identificação obrigatória.', 400);
@@ -235,7 +243,7 @@ export async function handleRemovalRequest(request, env) {
   if (method === 'upload' && fileBase64) {
     // base64 overhead ≈ 4/3; 2 MB raw → ≈ 2.73 MB base64 string
     if (typeof fileBase64 !== 'string' || fileBase64.length > 2_900_000) {
-      return jsonErr('Arquivo muito grande (máx. 2 MB).', 413);
+      return jsonErr(MSG_ARQUIVO_GRANDE, 413);
     }
     // Confirm it's actually an image (magic bytes), not an arbitrary blob.
     if (!isLikelyImage(fileBase64)) {
@@ -304,6 +312,7 @@ export async function handleRemovalRequest(request, env) {
   const req = {
     id:         generateId(),
     eventSlug,
+    ...(event?.id ? { eventId: event.id } : {}),
     eventTitle: event?.title || eventSlug,
     method,
     value:      method !== 'upload' ? String(value || '').slice(0, 500) : null,
@@ -316,10 +325,6 @@ export async function handleRemovalRequest(request, env) {
     createdAt:  new Date().toISOString(),
   };
 
-  // Hold a reference to the new record: the MAX_REQUESTS trim below reorders the
-  // array, so we can't rely on it staying last. The trim always keeps it (it's
-  // unresolved), and writing email statuses onto this reference persists because
-  // the same object is still inside `requests` when re-serialized.
   // O binário nunca é gravado em KV — só viaja no e-mail. `photoMeta` guarda o
   // resultado da limpeza para que, ao revisar o pedido, dê para saber se a foto
   // chegou sem metadado ou se o formato não permitiu tratar.
@@ -350,6 +355,11 @@ const MSG_PEDIDO_NAO_REGISTRADO =
   'Não consegui registrar seu pedido agora — é uma falha temporária do sistema, não do que você preencheu. ' +
   'Tente de novo em alguns minutos ou escreva direto para privacidade@lucafchala.com; ' +
   'o prazo de resposta conta a partir do seu e-mail.';
+
+// Os envios devolvem false sem chave OU com o teto do dia gasto: o registro
+// precisa dizer qual dos dois foi.
+/** @param {Env} env */
+const motivoDoNaoEnvio = env => (env.RESEND_API_KEY ? 'skipped: teto de e-mails do dia atingido' : 'skipped: RESEND_API_KEY não configurada');
 
 /**
  * O miolo comum dos dois caminhos públicos de pedido de remoção (o formulário
@@ -420,13 +430,13 @@ async function registraPedidoPublico(env, req, newReq, { semPainel = false } = {
 
   if (adminMail.status === 'fulfilled') {
     const sent = adminMail.value;
-    newReq.emailStatus = sent ? 'sent' : 'skipped: RESEND_API_KEY não configurada';
+    newReq.emailStatus = sent ? 'sent' : motivoDoNaoEnvio(env);
     if (!sent) {
       noteDegraded(
         'pedido de remoção sem aviso por e-mail',
         gravado
-          ? 'RESEND_API_KEY não configurada. O pedido está salvo no painel, mas ninguém foi avisado'
-          : 'RESEND_API_KEY não configurada E o KV recusou a gravação. O pedido NÃO tem registro nenhum'
+          ? `${motivoDoNaoEnvio(env)}. O pedido está salvo no painel, mas ninguém foi avisado`
+          : `${motivoDoNaoEnvio(env)} E o KV recusou a gravação. O pedido NÃO tem registro nenhum`
       );
     }
   } else {
@@ -443,7 +453,8 @@ async function registraPedidoPublico(env, req, newReq, { semPainel = false } = {
   }
 
   newReq.confirmEmailStatus = confirmMail.status === 'fulfilled'
-    ? (confirmMail.value ? 'sent' : null)
+    // Sem chave, o motivo já está em `emailStatus`.
+    ? (confirmMail.value ? 'sent' : env.RESEND_API_KEY ? motivoDoNaoEnvio(env) : null)
     : 'error: ' + errMessage(confirmMail.reason).slice(0, 200);
 
   // Segunda gravação: só para carimbar o status dos dois envios no registro.
@@ -504,7 +515,11 @@ export async function handleGetRemovalRequests(request, env) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
   const requests = await listaPedidos(env);
-  return jsonOk(requests.sort(porCriacaoDesc));
+  // Calculado na hora, nunca gravado: o cartão do segundo pedido da mesma foto
+  // precisa saber que ela já saiu por outro.
+  const removidas = new Set(requests.filter(mandouRemover).map(r => r.fotoId));
+  return jsonOk(requests.sort(porCriacaoDesc)
+    .map(r => (!r.resolved && r.fotoId && removidas.has(r.fotoId) ? { ...r, removidaPorOutro: true } : r)));
 }
 
 /**
@@ -536,12 +551,12 @@ export async function handleResolveRequest(request, env, id, ctx) {
   const desfecho = req.origem === 'galeria' && corpo && DESFECHOS_DA_FOTO.includes(corpo.desfecho)
     ? /** @type {Desfecho} */ (corpo.desfecho)
     : null;
+  /** @type {Record<string, [string, string]>} ver carimba() em rota-projetos.js */
+  const revs = {};
   if (desfecho) {
     try {
-      const aplicado = await aplicaDesfechoDaFoto(env, req, desfecho);
-      if (!aplicado) {
-        return jsonErr(`A foto não pôde ser ocultada: o projeto já tem ${GALERIA_MAX_OCULTAS} fotos ocultas (o teto). Devolva alguma à galeria e tente de novo.`, 409);
-      }
+      const motivo = await aplicaDesfechoDaFoto(env, req, desfecho, revs);
+      if (motivo) return jsonErr(motivo, 409);
     } catch (e) {
       noteKvFailure('escrita', e, 'decisão sobre a foto de um pedido da galeria');
       return jsonErr('A foto não foi atualizada: o banco de dados do site não respondeu. O pedido continua aberto — tente de novo em alguns minutos.', 503);
@@ -551,7 +566,8 @@ export async function handleResolveRequest(request, env, id, ctx) {
   // O autor da foto, se tem e-mail nos créditos, sabe o desfecho (depois que
   // a foto foi de fato atualizada; o envio é de fundo e não pode falhar a ação).
   if (desfecho && req.fotoId) {
-    const ev = (await getEvents(env)).find(e => e.slug === req.eventSlug);
+    const events = await getEvents(env);
+    const ev = events[indiceDoProjeto(events, req)];
     if (ev) ctx?.waitUntil(avisaAutor(env, ev, { fotoId: req.fotoId, tipo: desfecho, capitulo: typeof req.capSlug === 'string' ? req.capSlug : '', capituloNome: typeof req.capitulo === 'string' ? req.capitulo : '' }));
   }
 
@@ -565,7 +581,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
   } else {
     try {
       const sent = desfecho === 'mantida_na_galeria' ? await sendMantidaEmail(env, req) : await sendResolvedEmail(env, req);
-      resolvedEmailStatus = sent ? 'sent' : null;
+      resolvedEmailStatus = sent ? 'sent' : req.email && env.RESEND_API_KEY ? motivoDoNaoEnvio(env) : null;
     } catch (err) {
       resolvedEmailStatus = 'error: ' + errMessage(err).slice(0, 200);
     }
@@ -592,7 +608,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
       : 'Nenhum e-mail de confirmação foi enviado.';
     return jsonErr(`O pedido não foi marcado como resolvido: o banco de dados do site não respondeu. ${email} Tente de novo em alguns minutos.`, 503);
   }
-  return jsonOk(resolvido);
+  return jsonOk({ ...resolvido, revs });
 }
 
 /**
@@ -606,35 +622,62 @@ export async function handleResolveRequest(request, env, id, ctx) {
  *    de `fotosOcultas`.
  * Nos dois casos a foto deixa `ocultasPendentes` (campo só de pedidos abertos
  * antes de 3.1.0; o fluxo novo não o preenche). Uma escrita do evento, e só se
- * algo mudou. Devolve false só quando a foto TERIA de ser ocultada e o projeto
- * já está no teto de fotos ocultas — nesse caso nada é gravado.
+ * algo mudou. Devolve '' ou, sem gravar nada, por que não dá para cumprir: o
+ * pedido fica aberto e ninguém recebe e-mail dizendo o que não aconteceu.
  * @param {Env} env
  * @param {Pedido} req
  * @param {Desfecho} desfecho
- * @returns {Promise<boolean>}
+ * @param {Record<string, [string, string]>} revs recebe o `updatedAt` de antes e de depois
+ * @returns {Promise<string>}
  */
-async function aplicaDesfechoDaFoto(env, req, desfecho) {
+async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
   const foto = typeof req.fotoId === 'string' ? req.fotoId : '';
-  if (!foto || !idDriveValido(foto)) return true;
   const events = await getEvents(env, true);
-  const idx = events.findIndex(e => e.slug === req.eventSlug);
-  if (idx === -1) return true;
+  const idx = indiceDoProjeto(events, req);
+  // Projeto excluído: a foto já não está no site, e "Remover" fecha o pedido.
+  // Pedido sem id pode ser só troca de endereço; endereço em uso, um projeto
+  // recriado com a mesma pasta: nos dois a foto pode continuar no ar.
+  if (idx === -1 && req.eventId && !events.some(e => e.slug === req.eventSlug) && (desfecho === 'removida' || desfecho === 'mantida')) return '';
+  if (!foto || !idDriveValido(foto) || idx === -1) {
+    return 'Nada mudou na galeria: não encontrei o projeto ou a foto deste pedido (o projeto foi excluído?). O pedido continua aberto.';
+  }
   const ocultasAntes = normalizaOcultas(events[idx].fotosOcultas);
   let ocultas = ocultasAntes;
-  if (desfecho === 'devolvida' || desfecho === 'mantida_na_galeria') ocultas = ocultasAntes.filter(id => id !== foto);
-  else if (!ocultasAntes.includes(foto)) {
-    if (ocultasAntes.length >= GALERIA_MAX_OCULTAS) return false;
+  if (desfecho === 'devolvida' || desfecho === 'mantida_na_galeria') {
+    // Manter nunca reexpõe o que outro pedido já mandou remover.
+    if (ocultasAntes.includes(foto) && (await listaPedidos(env)).some(r => r.id !== req.id && r.fotoId === foto && mandouRemover(r))) {
+      return 'Esta foto já foi removida por outro pedido e continua fora da galeria. Para fechar este, use "Remover da galeria".';
+    }
+    ocultas = ocultasAntes.filter(id => id !== foto);
+  } else if (!ocultasAntes.includes(foto)) {
+    if (ocultasAntes.length >= GALERIA_MAX_OCULTAS) return `A foto não pôde ser ocultada: o projeto já tem ${GALERIA_MAX_OCULTAS} fotos ocultas (o teto). Devolva alguma à galeria e tente de novo.`;
     ocultas = [...ocultasAntes, foto];
   }
   const pendentesAntes = normalizaPendentes(events[idx].ocultasPendentes);
   const pendentes = normalizaPendentes(pendentesAntes.filter(p => p.id !== foto), ocultas);
-  if (ocultas.length === ocultasAntes.length && pendentes.length === pendentesAntes.length) return true;
-  events[idx] = { ...events[idx], fotosOcultas: ocultas, ocultasPendentes: pendentes, updatedAt: new Date().toISOString() };
+  if (ocultas.length === ocultasAntes.length && pendentes.length === pendentesAntes.length) return '';
+  const antes = String(events[idx].updatedAt || '');
+  const updatedAt = new Date().toISOString();
+  events[idx] = { ...events[idx], fotosOcultas: ocultas, ocultasPendentes: pendentes, updatedAt };
   await saveEvents(env, events);
+  revs[String(events[idx].id)] = [antes, updatedAt];
   // "Remover da galeria": além de sair das páginas, as cópias da foto saem do R2.
   await apagaCopiasDasOcultadas(env, ocultasAntes, ocultas);
-  return true;
+  return '';
 }
+
+/**
+ * Onde está o projeto do pedido. Pelo id, que sobrevive à troca de endereço; o
+ * slug só vale para pedidos gravados antes de o id existir.
+ * @param {import('./utils.js').Evento[]} events
+ * @param {Pedido} req
+ */
+function indiceDoProjeto(events, req) {
+  return events.findIndex(e => (req.eventId ? e.id === req.eventId : e.slug === req.eventSlug));
+}
+
+/** @param {Record<string, any>} r */
+const mandouRemover = r => r.resolved === true && (r.desfecho === 'removida' || r.desfecho === 'mantida');
 
 
 /**
@@ -748,6 +791,7 @@ export async function handleGaleriaRemocao(request, env, ctx) {
   const req = {
     id:         pedidoId,
     eventSlug:  slug,
+    eventId:    evento.id,
     eventTitle: evento.title || slug,
     method:     'galeria',
     origem:     'galeria',

@@ -151,6 +151,11 @@ describe('pares do painel: rótulos, atrasado e o formulário têm de concordar'
       expect(faltam, 'campos que o submitForm envia e o snapshotForm não serializa').toEqual([]);
     });
 
+    it('submitForm: todo campo do instantâneo vai no salvar (senão o dono muda, salva e nada acontece)', () => {
+      const faltam = [...campos.snapshotForm].filter(id => !campos.submitForm.has(id));
+      expect(faltam, 'campos do snapshotForm que o submitForm não envia').toEqual([]);
+    });
+
     it('snapshotForm: todo campo do instantâneo volta do rascunho em restoreDraft', () => {
       // f-slug conta como restaurado mesmo com `if (!d.editingId)` na frente: o próprio
       // código diz "na edição o slug é só leitura", e openForm já o preencheu.

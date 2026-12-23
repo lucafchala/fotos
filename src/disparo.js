@@ -16,6 +16,11 @@ const API = `https://api.github.com/repos/${REPO}/actions/workflows/${FLUXO}`;
 /** Um disparo por projeto a cada 2 min (o botão); um do cron a cada 10 min. */
 export const DISPARO_PROJETO_S = 120;
 export const DISPARO_CRON_S = 600;
+/**
+ * Projeto que o indexador nunca contou (fora de ROSTO_SLUGS, álbum vazio ou
+ * ilegível): o cron tenta de novo só depois deste prazo, e não a cada 10 min.
+ */
+export const DISPARO_SEM_CONTA_S = 6 * 3600;
 
 /** O segredo existe e tem cara de token? @param {Partial<import('./utils.js').Env>} env */
 export function tokenDeDisparo(env) {
@@ -84,12 +89,13 @@ export async function disparaIndexador(env, opcoes = {}) {
  * @param {(e: any) => boolean} [filtro]
  */
 export async function progressoDosProjetos(env, eventos, filtro = e => e.buscaRosto === true) {
-  /** @type {Record<string, { total: number, pendentes: number, em: string, noDia: number, dia: string } | null>} */
+  /** @type {Record<string, { total: number, pendentes: number, em: string, noDia: number, dia: string, maxDia?: number } | null>} */
   const out = {};
   for (const e of eventos) {
     if (!e || !e.slug || !filtro(e)) continue;
     const s = await leEstadoDoIndexador(env, e.slug);
-    out[e.slug] = s.progresso ? { ...s.progresso, noDia: s.noDia, dia: s.dia } : null;
+    // Conta só das leituras não diz nada sobre os rostos de quem ligou a busca depois.
+    out[e.slug] = s.progresso && !(s.progresso.semRosto && e.buscaRosto === true) ? { ...s.progresso, noDia: s.noDia, dia: s.dia } : null;
   }
   return out;
 }
@@ -106,8 +112,11 @@ export async function disparoDoCron(env, eventos, agora = Date.now()) {
   if (!ligados.length) return { disparou: false, motivo: 'nada-ligado' };
   const hoje = new Date(agora).toISOString().slice(0, 10);
   const mapa = await progressoDosProjetos(env, ligados, () => true);
-  const pendente = Object.values(mapa).some(p => !p || (p.pendentes > 0 && !(p.dia === hoje && p.noDia >= ROSTO_FOTOS_POR_DIA)));
-  if (!pendente) return { disparou: false, motivo: 'sem-pendencia' };
+  const comFoto = Object.values(mapa).some(p => !!p && p.pendentes > 0 && !(p.dia === hoje && p.noDia >= (p.maxDia || ROSTO_FOTOS_POR_DIA)));
+  /** @type {string[]} */
+  const semConta = [];
+  for (const [slug, p] of Object.entries(mapa)) if (!p && !await env.FOTOS.get(`rosto:disparo:sem-conta:${slug}`)) semConta.push(slug);
+  if (!comFoto && !semConta.length) return { disparou: false, motivo: 'sem-pendencia' };
   if (!tokenDeDisparo(env)) {
     console.warn('rosto: há fotos por indexar, mas o token do indexador (GH_ACTIONS_TOKEN) não está configurado');
     return { disparou: false, motivo: 'sem-token' };
@@ -115,5 +124,7 @@ export async function disparoDoCron(env, eventos, agora = Date.now()) {
   if (await env.FOTOS.get('rosto:disparo:cron')) return { disparou: false, motivo: 'recente' };
   const r = await disparaIndexador(env);
   if (r.motivo === 'pedido' || r.motivo === 'rodando') await env.FOTOS.put('rosto:disparo:cron', '1', { expirationTtl: DISPARO_CRON_S });
+  // Só o que este pedido cobre: com um já rodando, o projeto novo pode ter ficado de fora.
+  if (r.motivo === 'pedido') for (const slug of semConta) await env.FOTOS.put(`rosto:disparo:sem-conta:${slug}`, '1', { expirationTtl: DISPARO_SEM_CONTA_S });
   return { disparou: r.ok, motivo: r.motivo };
 }

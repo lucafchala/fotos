@@ -25,7 +25,7 @@ const C = colecoes(SLUG);
 // Uma "selfie" por pessoa: base64 com cara de JPEG, do tamanho que a rota aceita.
 const selfie = (/** @type {string} */ letra) => '/9j/' + letra.repeat(196);
 const F = (/** @type {number} */ n) => `FOTO_DO_ALBUM_${String(n).padStart(4, '0')}`;
-// Uma semelhança entre a régua da saída (65) e a do "certeza" (80): a mesma
+// Uma semelhança entre a régua da saída (45) e a do "certeza" (75): a mesma
 // pessoa de lado, ou com pouca luz. É a faixa que a 3.8.8 deixava passar.
 const DE_LADO = 72;
 
@@ -105,7 +105,7 @@ describe('1. a regra, direto na Rekognition de mentira', () => {
     // Uma foto nova da Ana entra no índice (o indexador acabou de indexar).
     aws.semeia(C.principal, `cap:${F(9)}`, ['ana']);
     expect(await buscaPorRosto(CRED, SLUG, selfie('A'), [], { ...o(), temSair: false })).toEqual({ tipo: 'saiu' });
-    // A selfie de lado parece 72% com a marca: abaixo de 80, acima da régua da busca.
+    // A selfie de lado parece 72% com a marca: abaixo de 75, acima da régua da busca.
     expect(await buscaPorRosto(CRED, SLUG, selfie('L'), [], { ...o(), temSair: false })).toEqual({ tipo: 'saiu' });
     // A marca nunca é resultado, nem semente, para os outros.
     const bia = await buscaPorRosto(CRED, SLUG, selfie('B'), [], { ...o(), temSair: false });
@@ -242,6 +242,21 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
     expect(noIndice('ana')).toEqual([MARCA_SAIU]);
   });
 
+  // Sem uma segunda execução: ela limparia de qualquer jeito, e esconderia
+  // marcas lidas só no começo.
+  it('quem sai DURANTE a execução já está limpo quando ela termina', async () => {
+    fotos = [F(1), F(2), F(3)]; // a Ana volta a aparecer na última
+    // A marca aparece no meio da execução, como a saída a deixa no índice.
+    let saiu = false;
+    aws.falha('IndexFaces', corpo => {
+      if (!saiu && corpo.ExternalImageId !== MARCA_SAIU) { saiu = true; aws.semeia(C.principal, MARCA_SAIU, ['ana']); }
+      return null;
+    });
+    await indexa();
+    expect(saiu).toBe(true);
+    expect(noIndice('ana')).toEqual([MARCA_SAIU]);
+  });
+
   it('execução que caiu depois de indexar e antes de limpar: a seguinte limpa, mesmo sem foto nova', async () => {
     await indexa();
     await sai('A');
@@ -318,9 +333,9 @@ describe('1. o indexador: a saída vale para as fotos que chegam depois', () => 
 
   it('o teto do dia padrão limita o pior custo diário de um álbum a poucos dólares', async () => {
     const { ROSTO_FOTOS_POR_DIA } = await import('../src/config.js');
-    // Até 4 chamadas de US$ 0,001 por foto (rosto, texto, coisas, moderação).
-    // 3.000 por dia desde 17/12/2026 (pedido do dono: toda foto indexada): pior dia US$ 12.
-    expect(ROSTO_FOTOS_POR_DIA * 0.004).toBeLessThanOrEqual(12);
+    // Até 4 chamadas de US$ 0,0013 por foto (rosto, texto, coisas, moderação).
+    // 3.000 por dia desde 17/12/2026 (pedido do dono: toda foto indexada): pior dia US$ 15,60.
+    expect(ROSTO_FOTOS_POR_DIA * 0.0052).toBeLessThanOrEqual(15.601);
     expect(ROSTO_FOTOS_POR_DIA).toBeGreaterThanOrEqual(500);
   });
 

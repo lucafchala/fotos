@@ -171,6 +171,19 @@ describe('a página "em breve" e o painel', () => {
     expect(emBreveHTML({ ...p, contagem: '2020-01-01T00:00:00Z', nonce: 'N' })).not.toContain('<script');
   });
 
+  it('as recargas na hora param em 12, mesmo com o relógio do aparelho adiantado', () => {
+    const guardado = new Map();
+    const sessao = { getItem: (/** @type {string} */ k) => guardado.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => { guardado.set(k, v); } };
+    const documento = { getElementById: (/** @type {string} */ id) => id === 'c' ? { getAttribute: () => '2020-01-01T00:00:00Z' } : { textContent: '' } };
+    let recargas = 0;
+    // Cada volta é uma carga nova da página, como depois de location.reload().
+    for (let carga = 0; carga < 30; carga++) {
+      new Function('document', 'sessionStorage', 'location', 'setTimeout', SCRIPT_CONTAGEM)(
+        documento, sessao, { reload: () => { recargas++; } }, (/** @type {() => void} */ fn) => fn());
+    }
+    expect(recargas).toBe(12);
+  });
+
   it('o painel: campos, selo com a data, "Lançar agora…" só para o que não foi lançado', () => {
     const marcado = { ...ALBUM, lancarEm: '2099-11-20T23:00:00.000Z' };
     const lancado = { ...OUTRO, id: '3', slug: 'no-ar', comingSoon: false, visible: true };

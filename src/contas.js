@@ -9,8 +9,8 @@
 //      voltar para ele. A marca é interna: serve para o painel dizer quanto
 //      transferir, e não vai para a página pública.
 //   3. Doação não tem nome nem descrição: o campo é descartado aqui, antes do
-//      KV, e a página pública só mostra o total. Assim não há como vazar quem
-//      doou, nem por um descuido no painel.
+//      KV, e a página pública só mostra o total. Os textos livres e públicos
+//      (`nota`, `onde`) são do dono: nome escrito neles aparece na página.
 
 /** @typedef {'doacao'|'rendimento'|'gasto'|'previsto'|'fixo'} TipoLancamento */
 /**
@@ -23,7 +23,7 @@
 /**
  * @typedef {{
  *   rev: number, publicado: boolean, nota: string, onde: string, atualizadoEm: string,
- *   lancamentos: Lancamento[], historico: RegistroDeMudanca[],
+ *   lancamentos: Lancamento[], historico: RegistroDeMudanca[], apagados: string[],
  * }} Contas
  */
 
@@ -40,11 +40,12 @@ export const MAX_LANCAMENTOS = 1000;
 // Maior que MAX_LANCAMENTOS: uma importação que troca tudo registra cada
 // lançamento que saiu, e não pode empurrar o próprio registro para fora.
 const MAX_HISTORICO = 1500;
+const MAX_APAGADOS = 2000;
 const MAX_CENTAVOS = 100_000_000; // R$ 1 milhão: acima disso é dedo a mais
 
 /** @returns {Contas} */
 export function contasVazias() {
-  return { rev: 0, publicado: false, nota: '', onde: '', atualizadoEm: '', lancamentos: [], historico: [] };
+  return { rev: 0, publicado: false, nota: '', onde: '', atualizadoEm: '', lancamentos: [], historico: [], apagados: [] };
 }
 
 /** @param {unknown} v @param {number} max */
@@ -146,11 +147,21 @@ export function normalizaContas(v) {
   c.historico = (Array.isArray(v.historico) ? v.historico : [])
     .filter((/** @type {any} */ h) => h && typeof h.em === 'string' && typeof h.texto === 'string')
     .map((/** @type {any} */ h) => ({ em: h.em.slice(0, 40), texto: h.texto.slice(0, 300) })).slice(-MAX_HISTORICO);
+  c.apagados = (Array.isArray(v.apagados) ? v.apagados : []).filter(idValido).slice(-MAX_APAGADOS);
   return c;
 }
 
 /** @param {unknown} id */
 export const idValido = id => typeof id === 'string' && /^[a-z0-9-]{1,40}$/.test(id);
+
+/**
+ * Guarda os ids que saíram, para um backup antigo não os trazer de volta.
+ * @param {Contas} c @param {string[]} idsDeAntes
+ */
+export function anotaApagados(c, idsDeAntes) {
+  const vivos = new Set(c.lancamentos.map(l => l.id));
+  c.apagados = [...new Set([...c.apagados, ...idsDeAntes])].filter(id => !vivos.has(id)).slice(-MAX_APAGADOS);
+}
 
 /** @param {Contas} c @param {string} texto @param {string} agora ISO */
 export function registraMudanca(c, texto, agora) {

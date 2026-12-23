@@ -15,7 +15,7 @@ Este documento é o caminho para fazer isso em poucos minutos.
 ## 0. As duas suítes — e por que a segunda existe
 
 ```bash
-npm run test:unit      # node, com dublês, ~1 s
+npm run test:unit      # node, com dublês
 npm run test:workers   # dentro do workerd, com DO/KV/D1 de verdade
 npm test               # as duas
 ```
@@ -161,10 +161,10 @@ page.on('console', m => {
 ```
 
 Uma mensagem de CSP no console é um `<script>` sem nonce ou um handler inline
-que **não executou**: a interface quebrando, com a suíte inteira verde. Os
-cinco roteiros versionados já fazem isto (`scripts/vigia-csp.mjs`, a definição
+que **não executou**: a interface quebrando, com a suíte inteira verde. Sete dos oito
+roteiros versionados já fazem isto, todos menos o `verifica:celular` (`scripts/vigia-csp.mjs`, a definição
 única do filtro), servem cada página com os cabeçalhos de verdade e, antes de
-tudo, abrem uma página-canário com um script e um handler sem nonce: se o vigia
+tudo, abrem (menos o `:novidades`) uma página-canário com um script e um handler sem nonce: se o vigia
 não os vir, ou a política não os bloquear, o roteiro reprova — "nenhuma
 violação" é uma checagem de ausência e passaria sozinha com o vigia cego.
 
@@ -279,11 +279,11 @@ iPhone 390@3, Android 360@2 e computador 1440@1 —, como o dono faria:
    decidir" e só dois botões por pedido: "Remover da galeria" (a foto entra em
    `fotosOcultas` e o pedido é resolvido) e "Manter na galeria" (a foto fica ou
    volta; os IDs das outras não mudam); botões de 44 px no celular;
-6b. **QR code**: abre o "⋯" do projeto, "QR code da galeria…", espera o QR,
+6b. **QR code**: abre a edição do projeto, "QR code…" (`#fa-qr`), espera o QR,
    baixa o PNG e o SVG de verdade, desenha cada um num canvas da página e
    decodifica com o jsqr (devDependency) para conferir que levam ao link do
    projeto; título no SVG, botões de 44 px no celular, Esc fecha, devolve o foco
-   ao "⋯" e destrava o painel; sem erro de JS nem de CSP;
+   a esse botão, com a edição ainda aberta, e fechá-la destrava o painel; sem erro de JS nem de CSP;
 6. as Métricas com a série sintética: os números do período comparados com o
    anterior, o gráfico (7 e 30 dias; a cruz no mouse, no toque e no teclado; a
    dica que não cobre o ponto; o anel de foco), "Ver como tabela", dia da
@@ -314,7 +314,7 @@ computador), nada vazando para o lado **em nenhuma seção**, alvos de toque de
 contorno de foco nos campos, a aba tocada com o branco da ativa, nenhum erro
 de JS, nenhuma mensagem de CSP no console, e que o fluxo só gravou no KV as
 chaves esperadas (`events`, `removal_request:<id>` do pedido resolvido,
-`admin_password`, sessão) — 17 escritas por aparelho (18 no computador), 248 checagens no total (8 delas do axe, §Acessibilidade)
+`admin_password`, sessão) — 17 escritas por aparelho (18 no computador) e 6 chaves apagadas (sessões e o que o projeto excluído deixava), 370 checagens no total (8 delas do axe, §Acessibilidade)
 (duas são a página-canário da CSP),
 em ~45 s. Os alvos de toque são medidos em Eventos, na folha do formulário, em
 Pedidos e em Ajustes. Os pedidos semeados vêm nos dois formatos que produção tem logo
@@ -358,12 +358,12 @@ Cobre:
   do modo;
 - **visualizador** — abre na menor largura da escada que cobre a foto exibida
   em pixels físicos; o zoom sobe a resolução por degraus até o original
-  (desktop: roda; iPhone: duplo toque), e no zoom pede a resolução máxima
+  (desktop: roda; iPhone: pinça; o duplo toque favorita), e no zoom pede a resolução máxima
   que a tela ampliada pede; setas, Esc, link direto `#foto=`; o **voltar**
   fecha a camada de cima (folha, depois foto) e fica na galeria;
   "Compartilhar" manda o link da foto (`?foto=`), não o arquivo, e sem menu
   do sistema copia o link;
-- **downloads** (arquivo exato, sem alteração) — a folha oferece "para redes"
+- **downloads** (arquivo em qualidade original) — a folha oferece "para redes"
   só nas fotos que têm arquivo na pasta do Instagram (a sem par oferece só
   "tamanho máximo") e mostra o **nome e o peso do arquivo** que sairá; no
   computador e no Android, `<a download>` pela rota (URL de foto e versão
@@ -427,9 +427,10 @@ Cobre:
 - **alt das fotos** — na grade e no visualizador, "<evento> — foto i de n"
   (SEO e leitor de tela), em todos os aparelhos;
 - **sem a chave** — a página mostra o passo a passo, sem erro de JS nem CSP;
-- **CSP** — todo cenário (grade, visualizador, link direto, downloads, "Salvar
-  na galeria", seleção, a página de erro) confere que nenhuma mensagem de CSP
-  foi ao console.
+- **CSP** — os cenários principais (grade, visualizador, link direto, downloads,
+  "Salvar na galeria", seleção, a página de erro) conferem que nenhuma mensagem
+  de CSP foi ao console. Alguns curtos ("Ícone de dúvida", "Compartilhar sem
+  menu") não conferem.
 
 152 checagens em 30/10/2026 (6 delas do axe, §Acessibilidade); 403 em
 17/11/2026, na 4.4.0. O axe espera a folha de download terminar de entrar:
@@ -457,7 +458,7 @@ isso o roteiro confere a URL do download (foto e variante), e o nome do arquivo
 navegador, sirva o `src/index.js` num servidor HTTP local (§2) — com o
 `fetch` do Node interceptando `www.googleapis.com` e o `lh3`.
 
-### Acessibilidade automática — axe-core nos três roteiros
+### Acessibilidade automática — axe-core nos quatro roteiros
 
 `scripts/axe.mjs` exporta `verificaAxe(page, registra, nome)`: roda o
 [axe-core](https://github.com/dequelabs/axe-core) na página **como ela está
@@ -733,6 +734,6 @@ contagem (`fotos-olha-producao` em `ROBO_UA_RE`).
 - [ ] Mexeu em `deploy.yml` → passo extraído e rodado local
 - [ ] Mexeu em `docs/legal/` → `npm run build:legal` e os dois commitados
 - [ ] Adicionou `put()` em caminho público → calculou o pior caso contra as
-      1000 escritas/dia
+      franquia de escritas do KV (1000/dia no gratuito; no pago, 1 milhão/mês e depois cobra)
 - [ ] O check do CodeQL acusou alerta que você não consegue abrir → rode o
       CodeQL localmente (`llms.md`, "CodeQL local") antes de mexer às cegas

@@ -144,7 +144,7 @@ describe('as rotas do painel', () => {
   });
   it('já tem uma rodando; sem token; projeto inválido ou com a busca desligada', async () => {
     rodando = true;
-    expect(await (await indexar()).json()).toMatchObject({ ok: true, rodando: true, mensagem: 'Já tem uma indexação rodando.' });
+    expect(await (await indexar()).json()).toMatchObject({ ok: true, rodando: true, mensagem: expect.stringContaining('ROSTO_SLUGS') });
     rodando = false;
     delete env.GH_ACTIONS_TOKEN;
     const r = await indexar();

@@ -25,7 +25,8 @@ describe('ids do álbum na memória', () => {
   it('sem linhas: segue pela consulta exata (null = não bloqueia)', async () => {
     const db = d1({ dados: [] });
     expect(await fotoNoSnapshot(/** @type {any} */ ({ CONSENT_DB: db }), 'festa', 'FOTO_000000001')).toBe(null);
-    expect(db.sqls.length).toBe(2);
+    // Leitura do álbum, consulta exata e a das pastas que saíram dele.
+    expect(db.sqls.length).toBe(3);
   });
 
   it('leitura do álbum falhou: a consulta exata decide', async () => {
@@ -52,6 +53,9 @@ describe('ids do álbum na memória', () => {
     const env = /** @type {any} */ ({ CONSENT_DB: db });
     for (let i = 0; i < 25; i++) expect(await fotoNoSnapshot(env, `album-${i}`, 'FOTO_000000001')).toBe(true);
     expect(db.sqls.length).toBe(25);
+    // O primeiro saiu da memória quando ela recomeçou: perguntar de novo relê.
+    expect(await fotoNoSnapshot(env, 'album-0', 'FOTO_000000001')).toBe(true);
+    expect(db.sqls.length).toBe(26);
   });
 });
 

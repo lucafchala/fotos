@@ -13,3 +13,6 @@ vezes é corrigida uma vez só" — a mesma lição vale para documentação).
 Antes de `llms.md`, leia [`RETOMADA.md`](./RETOMADA.md) — descreve o projeto,
 onde está cada coisa, e as armadilhas de código já conhecidas. `llms.md`
 pressupõe que você já leu aquele.
+
+As regras que nunca mudam (não mergear, não mexer em workflow sem ok, não
+imprimir segredo) estão em [`AGENTS.md`](./AGENTS.md).

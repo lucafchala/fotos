@@ -101,6 +101,24 @@ describe('2. IndexFaces não é pago de novo quando a descrição falha', () => 
 
   const indexa = async () => { vi.resetModules(); await (await import('../scripts/rosto-indexa.mjs')).principal(); };
 
+  // O dublê responde na hora; a AWS não. A leitura falha antes de o
+  // IndexFaces voltar, e a marca de "vista" não pode se perder por isso.
+  it('IndexFaces mais lento que a leitura que falhou: a foto não é paga de novo', async () => {
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', async (/** @type {any} */ i, /** @type {any} */ init = {}) => {
+      const lenta = JSON.stringify(init.headers || {}).includes('.IndexFaces');
+      const r = await base(i, init);
+      if (lenta) await new Promise(ok => setTimeout(ok, 100));
+      return r;
+    });
+    aws.falha('DetectText', () => aws.erro('InvalidImageFormatException'));
+    await indexa();
+    expect(estado.vistas).toEqual([`evento-a:${FOTO}`]);
+    aws.semFalhas();
+    await indexa();
+    expect(aws.ops('IndexFaces')).toHaveLength(1);
+  });
+
   for (const op of ['DetectText', 'DetectLabels', 'DetectModerationLabels']) {
     it(`${op} falhou: na execução seguinte a foto sem rosto só refaz a descrição`, async () => {
       aws.falha(op, () => aws.erro('InvalidImageFormatException'));

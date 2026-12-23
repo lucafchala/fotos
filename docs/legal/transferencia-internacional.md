@@ -4,10 +4,11 @@
 
 ## O ponto central
 
-**Todo o tratamento deste site ocorre em infraestrutura estrangeira.** Não há
-servidor no Brasil em nenhuma camada: hospedagem, banco, e-mail e armazenamento
-das fotos são todos de fornecedores sediados nos Estados Unidos. Isso não é
-irregular, mas **exige fundamento** (art. 33) e **transparência** (art. 9º, §1º).
+**Os fornecedores deste site são todos sediados nos Estados Unidos**, e
+hospedagem, banco, e-mail e armazenamento das fotos ficam em infraestrutura
+estrangeira. A exceção de localização é a Amazon Rekognition, que roda em São
+Paulo (§7). Isso não é irregular, mas **exige fundamento** (art. 33) e
+**transparência** (art. 9º, §1º).
 
 Este documento é o mapeamento e o fundamento de cada uma dessas transferências.
 
@@ -19,7 +20,9 @@ Este documento é o mapeamento e o fundamento de cada uma dessas transferências
 - Até a publicação deste documento, **a ANPD não reconheceu nenhum país como
   adequado** (art. 33, I). O fundamento aplicável, portanto, é contratual: as
   cláusulas-padrão contratuais previstas na Resolução CD/ANPD nº 19/2024,
-  incorporadas pelos DPAs de cada fornecedor listados abaixo.
+  incorporadas pelos DPAs dos fornecedores que os têm (a conta pessoal do
+  Google não tem; ver §2). Se os DPAs adotam as cláusulas da Resolução nº 19 é
+  **pendente de avaliação jurídica**.
 
 ---
 
@@ -51,9 +54,9 @@ perfil de anúncios — a Cloudflare declara isso no adendo acima.
 | **Papel** | Operador |
 | **Dados** | **As fotografias dos eventos** — imagem de pessoas identificáveis, inclusive menores. É a transferência de maior impacto do sistema. |
 | **Localização** | Datacenters globais |
-| **Fundamento (art. 33)** | **II, “a” e “b”** — cláusulas contratuais nos Termos do Google Workspace / Google Drive e no Data Processing Addendum |
-| **Salvaguardas** | ISO 27001/27017/27018, SOC 2/3; DPA com cláusulas-padrão |
-| **Referência** | <https://cloud.google.com/terms/data-processing-addendum> |
+| **Conta** | **Pessoal, não Workspace** (resposta do controlador, 14/11/2026): **sem Data Processing Addendum** |
+| **Fundamento (art. 33)** | Só os Termos de Serviço e a Política de Privacidade do Google. **Pendente de avaliação jurídica** |
+| **Salvaguardas** | As do serviço do Google ao consumidor; acesso à conta do controlador |
 
 ### 3. Resend — e-mails transacionais
 
@@ -105,12 +108,31 @@ renderização.
 | **Fundamento (art. 33)** | **II, “a” e “b”** — Termos de Serviço e política de privacidade do Google |
 | **Minimização aplicada** | O player é só a alternativa de quando o site falha; nada antes do toque; a CSP libera esse host só nas páginas de galeria com vídeo |
 
-### 6. GitHub — código-fonte
+### 6. GitHub — código-fonte e rotinas (GitHub Actions)
 
-Hospeda **apenas código-fonte**, sem dados pessoais de titulares. Não é operador
-para fins da LGPD neste contexto. Os secrets ficam no Cloudflare e nos GitHub
+Além de hospedar o código (o repositório é público e não guarda dado de
+titular), o GitHub **roda** duas rotinas que leem as fotos: o indexador da busca
+pelo rosto e da busca nas fotos (baixa cada foto, reduzida a até 2400 px, e
+manda à Amazon) e o das versões leves de vídeo (baixa os vídeos originais). Os
+arquivos ficam só na máquina temporária de cada execução. Sede nos EUA; papel
+(operador ou não) e fundamento: **pendente de avaliação jurídica**. Os secrets ficam no Cloudflare e nos GitHub
 Actions Secrets, nunca no repositório — verificado por um gate de CI
 (`.github/workflows/security.yml`).
+
+### 7. Amazon Web Services — Amazon Rekognition
+
+| | |
+| --- | --- |
+| **Sede** | Estados Unidos (Amazon Web Services, Inc.) |
+| **Papel** | Operador |
+| **Dados** | **Biometria**: o índice com o vetor do rosto de quem aparece nas fotos (inclusive menores) e de quem saiu da busca; a selfie da busca e a foto de frente do pedido de acesso, só para comparar; as fotos reduzidas para ler texto e coisas |
+| **Localização** | Região **sa-east-1 (São Paulo)**; opt-out de treino de IA ativado |
+| **Fundamento (art. 33)** | Empresa estrangeira com processamento no Brasil: se há transferência e sob qual fundamento é **pendente de avaliação jurídica** |
+
+### 8. Serviços de notificação do navegador (Google, Apple, Mozilla, Microsoft)
+
+Só para quem liga o aviso de fotos novas: recebem o aviso **cifrado** e o
+endereço de entrega (ROPA §16). Fundamento: **pendente de avaliação jurídica**.
 
 ---
 
@@ -119,7 +141,10 @@ Actions Secrets, nunca no repositório — verificado por um gate de CI
 | Operador | Dados | Impacto se vazar | Fundamento | Eliminável? |
 | --- | --- | --- | --- | --- |
 | Cloudflare | Tráfego, KV, D1, Turnstile e, desde a v3.8.3, **cópias das fotos** no R2 (miniaturas e arquivos baixados) | Alto | Art. 33, II, “a” e “b” | Não — é a plataforma |
-| Google Drive | **As fotografias** | **Alto** | Art. 33, II, “a” e “b” ⚠️ (confirmar DPA) | Não a curto prazo (ver TODO: R2) |
+| Google Drive | **As fotografias** | **Alto** | Conta pessoal, sem DPA: pendente de avaliação jurídica | Não a curto prazo |
+| Amazon Rekognition | **Biometria** e fotos reduzidas | **Alto** | Pendente de avaliação jurídica | Sim — desligar as buscas (o índice já criado fica) |
+| GitHub Actions | Fotos reduzidas e vídeos, durante a execução | Alto | Pendente de avaliação jurídica | Sim — desligar as rotinas |
+| Notificação do navegador | Endereço de entrega e aviso cifrado | Baixo | Pendente de avaliação jurídica | Sim — é opcional |
 | Resend | E-mail, telefone, foto anexa | Alto | Art. 33, II, “a” e “b” | Não — é o canal de e-mail |
 | YouTube | IP/navegador de quem abre um projeto com vídeo; dados de reprodução após o play | Baixo | Art. 33, II, “a” e “b” | Sim — basta não colocar vídeo no projeto |
 | Google (player do Drive) | IP/navegador e dados de reprodução, só se a reprodução pelo site falhar e depois do toque num vídeo da galeria | Baixo | Art. 33, II, “a” e “b” | Sim — basta a pasta não ter vídeo |
@@ -128,18 +153,16 @@ Actions Secrets, nunca no repositório — verificado por um gate de CI
 ## Transparência ao titular
 
 O art. 9º exige informar o titular sobre a transferência internacional. Cumprido
-em `/privacidade`, que nomeia cada operador, o que ele recebe e a localização.
-A [atualização da política](../../src/ui/privacy.js) feita nesta revisão
-acrescentou a menção expressa à transferência internacional e ao seu fundamento,
-que antes estavam implícitos na lista de terceiros.
+em `/privacidade` (seções 4 e 4.1), que nomeia cada fornecedor, o que ele
+recebe e a localização.
 
 ## Ações recomendadas
 
-1. 🔴 **Confirmar o tipo de conta Google** usada para o Drive. Conta pessoal
-   gratuita não tem DPA. Se for o caso, migrar para Workspace.
+1. 🔴 **Conta Google pessoal, sem DPA** (confirmado em 14/11/2026): decidir com
+   um advogado se migra para Workspace.
 2. ✅ **Hospedar as fontes localmente** — feito em 23/09/2026 (ver §4): a
    transferência ao Google Fonts deixou de existir.
-3. 🟡 **Arquivar cópia dos DPAs** de Cloudflare, Google e Resend, com a data de
+3. 🟡 **Arquivar cópia dos DPAs** de Cloudflare, Resend e AWS, com a data de
    consulta. Numa fiscalização, "o DPA está no site deles" é resposta mais fraca
    que "eis o documento vigente na data em que contratei".
 4. 🟢 Reavaliar anualmente, ou quando a ANPD publicar decisão de adequação ou

@@ -11,8 +11,9 @@
 //   - A prova de vida é de quem aprova: a página dos pedidos mostra os três
 //     quadros com o desafio de cada um. Isso não custa nada, e ninguém melhor
 //     que a Mag para reconhecer um colega.
-//   - A AWS só entra quando quem aprova toca em "Procurar nas fotos da festa"
-//     (POST /api/acesso/conferir): uma busca (SearchFacesByImage) na coleção da
+//   - A AWS entra quando o pedido chega (a aprovação automática) e quando quem
+//     aprova toca em "Procurar nas fotos da festa" (POST /api/acesso/conferir):
+//     uma busca (SearchFacesByImage) na coleção da
 //     festa com o quadro de frente, mais a saída da busca no álbum pai quando
 //     ele tem a busca. ~US$ 0,001 a 0,002 por toque; o resultado fica gravado
 //     e não se paga duas vezes; teto diário no site inteiro.
@@ -96,7 +97,7 @@ export async function contaFotosDoRosto(cred, slug, imagem, opcoes = {}) {
 }
 
 /**
- * A conferência de um pedido, quando quem aprova pede: as fotos da festa com o
+ * A conferência de um pedido (ao chegar, ou quando quem aprova pede): as fotos da festa com o
  * rosto e, se o álbum pai tem a busca, a saída da busca lá (quem saiu de um
  * saiu dos dois). Em paralelo; nada é guardado na AWS.
  * @param {import('./aws.js').CredAws} cred

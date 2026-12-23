@@ -69,9 +69,12 @@ export async function handleFaixaDoProjeto(request, env) {
       faixa.push(foto);
     }
   }
-  events[idx] = { ...events[idx], faixaFotos: faixa, updatedAt: new Date().toISOString() };
+  const antes = String(events[idx].updatedAt || '');
+  const updatedAt = new Date().toISOString();
+  events[idx] = { ...events[idx], faixaFotos: faixa, updatedAt };
   await saveEvents(env, events);
-  return jsonOk({ faixa });
+  // `revs`: ver carimba() em rota-projetos.js.
+  return jsonOk({ faixa, revs: { [String(events[idx].id)]: [antes, updatedAt] } });
 }
 
 /**
@@ -134,8 +137,8 @@ export function normalizaCapasEventos(v) {
 
 /**
  * Oculta (ou mostra de novo) UMA foto da galeria de um projeto — o caminho
- * de um pedido de remoção (LGPD) ou de uma foto que não devia estar lá. Só o
- * dono. A foto continua no Drive: ocultar tira da galeria e do download do
+ * de um pedido de remoção (LGPD) ou de uma foto que não devia estar lá. O dono
+ * e a editora. A foto continua no Drive: ocultar tira da galeria e do download do
  * site; para tirar de vez, apaga-se no Drive. Uma escrita de KV por clique.
  * @param {Request} request
  * @param {Env} env

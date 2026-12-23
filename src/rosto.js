@@ -298,8 +298,12 @@ export async function atualizaPorFaces(cred, slug, faces, ocultas, opcoes = {}) 
   const fora = new Set(ocultas);
   /** @type {Map<string, AchadoRosto>} */
   const porFoto = new Map();
-  const respostas = await Promise.all(ids.map(FaceId => rekognition(cred, 'SearchFaces', { CollectionId: c.principal, FaceId, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR }, opcoes)
-    .catch(e => { if (ehAcelerado(e)) throw e; return null; })));
+  // Pede na régua mais baixa para a marca de quem saiu aparecer (confereSaida);
+  // foto, abaixo, só a partir de ROSTO_LIMIAR.
+  const respostas = await Promise.all(ids.map(FaceId => rekognition(cred, 'SearchFaces', { CollectionId: c.principal, FaceId, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR_BUSCA }, opcoes)
+    // Só o rosto guardado que já não existe (ou o álbum sem índice) vale como
+    // "nada": outro erro viraria "nenhuma foto nova", e a página não tentaria de novo.
+    .catch(e => { if (semRosto(e) || semColecao(e)) return null; throw e; })));
   for (const r of respostas) {
     // O rosto guardado parece com o de alguém que saiu: ele não acha nada.
     if (r && confereSaida(r.FaceMatches)) continue;
@@ -307,7 +311,7 @@ export async function atualizaPorFaces(cred, slug, faces, ocultas, opcoes = {}) 
       const alvo = lerIdExterno(m && m.Face && m.Face.ExternalImageId);
       if (!alvo || fora.has(alvo.id)) continue;
       const sim = Math.round(Number(m.Similarity) * 10) / 10;
-      if (!(sim >= 0)) continue;
+      if (!(sim >= ROSTO_LIMIAR)) continue;
       const antes = porFoto.get(alvo.id);
       if (!antes || antes.sim < sim) porFoto.set(alvo.id, { cap: alvo.cap, id: alvo.id, sim });
     }
@@ -356,8 +360,9 @@ export async function limpaRostosDeQuemSaiu(chama, colecao, marcas) {
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
  * @param {string} imagem base64
- * @param {{ fetch?: typeof fetch }} [opcoes]
- * @returns {Promise<{ tipo: 'ok', removidas: number, marca: string, repetida: boolean } | { tipo: 'sem-rosto' }>}
+ * @param {{ fetch?: typeof fetch, soSeExistir?: boolean }} [opcoes] `soSeExistir`:
+ *   não cria o índice (busca fora do ar, ou projeto que talvez nem exista).
+ * @returns {Promise<{ tipo: 'ok', removidas: number, marca: string, repetida: boolean } | { tipo: 'sem-rosto' } | { tipo: 'sem-indice' }>}
  */
 export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
   const c = colecoes(slug);
@@ -365,7 +370,7 @@ export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
   /** @param {string} op @param {Record<string, unknown>} corpo */
   const chama = (op, corpo) => rekognition(cred, op, corpo, opcoes);
   try {
-    await chama('CreateCollection', { CollectionId: c.principal });
+    if (!opcoes.soSeExistir) await chama('CreateCollection', { CollectionId: c.principal });
   } catch (e) {
     if (!(e instanceof ErroAws && e.tipo === 'ResourceAlreadyExistsException')) throw e;
   }
@@ -377,6 +382,7 @@ export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
     antes = await chama('SearchFacesByImage', { CollectionId: c.principal, Image, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR, QualityFilter: 'NONE' });
   } catch (e) {
     if (semRosto(e)) return { tipo: 'sem-rosto' };
+    if (opcoes.soSeExistir && semColecao(e)) return { tipo: 'sem-indice' };
     throw e;
   }
   const jaTem = (Array.isArray(antes.FaceMatches) ? antes.FaceMatches : []).find((/** @type {any} */ m) => m && ehMarcaDeSaida(m.Face) && typeof m.Face.FaceId === 'string');
@@ -400,8 +406,8 @@ export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
 
 /**
  * O dono desfaz uma saída (alguém tirou outra pessoa da busca): apaga a marca.
- * Os rostos que a saída apagou voltam quando o indexador refizer o índice
- * (quem chama pede isso: ver `pedeReindexacao`).
+ * Os rostos que a saída apagou NÃO voltam: nada refaz o índice (v6.0.0); a
+ * pessoa só é achada nas fotos que entrarem daqui em diante.
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
  * @param {string} marca FaceId

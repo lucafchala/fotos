@@ -13,16 +13,17 @@
 //     Drive e as buscas; o dono sempre passa;
 //  7. a validade: aviso nos últimos 14 dias, depois da data só o dono vê, nada
 //     é apagado e mudar a data reabre.
+import { confereNonceDaPagina } from './helpers/nonce.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import worker, { mintFormToken, podeVerGaleria, portaoDoProjeto, aplicaControle, sanitizeRestoredEvent } from '../src/index.js';
+import worker, { mintDriveNonce, mintFormToken, podeVerGaleria, portaoDoProjeto, aplicaControle, sanitizeRestoredEvent } from '../src/index.js';
 import { saveEvents, getEvents } from '../src/utils.js';
 import { esqueceCancelados, nomeDoCookie } from '../src/acesso.js';
 import {
   normalizaListaDeEmails, emailNaLista, chaveDoEmail, validadeDaGaleria, dataCurta, normalizaDisponivelAte, controleLigado, metodosDoControle,
 } from '../src/controle.js';
 import { assinadorDeFotos, urlFoto } from '../src/foto-rota.js';
-import { EMAIL_CODE_DAILY_CAP } from '../src/config.js';
-import { checkRateLimit } from '../src/utils.js';
+import { EMAIL_CODE_DAILY_CAP, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from '../src/config.js';
+import { checkRateLimit, cotaDeEmail } from '../src/utils.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
@@ -131,8 +132,8 @@ const linhaDoCookie = (/** @type {Response} */ r, /** @type {string} */ nome) =>
 async function corpoDaEntrada(extra = {}, slug = PROJ.slug) {
   return { slug, form_token: await mintFormToken(env, `entrada:${slug}`, { preAged: true }), turnstileToken: 'tok', company_website: '', ...extra };
 }
-const entraPorSenha = async (/** @type {string} */ senha, /** @type {{ ip?: string, slug?: string }} */ o = {}) =>
-  pede(`${SITE}/api/entrada/senha`, { ip: o.ip, json: await corpoDaEntrada({ senha }, o.slug) });
+const entraPorSenha = async (/** @type {string} */ senha, /** @type {{ ip?: string, slug?: string, cookie?: string }} */ o = {}) =>
+  pede(`${SITE}/api/entrada/senha`, { ip: o.ip, cookie: o.cookie, json: await corpoDaEntrada({ senha }, o.slug) });
 const pedeCodigo = async (/** @type {string} */ email, /** @type {{ ip?: string, extra?: Record<string, any> }} */ o = {}) =>
   pede(`${SITE}/api/entrada/codigo`, { ip: o.ip, json: await corpoDaEntrada({ email, ...(o.extra || {}) }) });
 const confirma = (/** @type {Record<string, any>} */ j, /** @type {string} */ ipDe = ip()) => pede(`${SITE}/api/entrada/confirmar`, { ip: ipDe, json: { slug: PROJ.slug, ...j } });
@@ -145,6 +146,13 @@ async function abre(caminho, cookie = '') {
   const corpo = await r.text();
   return { status: r.status, entrada: corpo.includes('id="en"'), encerrada: corpo.includes('Esta galeria ficou disponível'), corpo };
 }
+
+describe('a tela de entrada', () => {
+  it('os scripts dela levam o nonce do cabeçalho', async () => {
+    await grava([{ ...PROJ, controleEmail: true }, OUTRO]);
+    await confereNonceDaPagina(await pede(`${SITE}/${PROJ.slug}`));
+  });
+});
 
 describe('sem método ligado: o projeto é o de sempre', () => {
   it('a página abre, o portão deixa passar e nada de entrada', async () => {
@@ -231,15 +239,28 @@ describe('a senha', () => {
     expect((await r.json()).error).toBe('Senha incorreta.');
   });
 
-  it('só a ERRADA gasta o limite: 10 erradas do mesmo IP travam, mas muita gente acertando do mesmo Wi-Fi não', async () => {
+  it('só a ERRADA gasta o limite: 10 erradas travam o aparelho, não o resto do Wi-Fi', async () => {
     await grava([await projeto({ controleSenha: undefined, senha: SENHA })]);
     const wifi = '203.0.113.50';
     for (let i = 0; i < 30; i++) expect((await entraPorSenha(SENHA, { ip: wifi })).status).toBe(200);
-    for (let i = 0; i < 10; i++) expect((await entraPorSenha('errada-' + i, { ip: wifi })).status).toBe(403);
-    expect((await entraPorSenha('errada-11', { ip: wifi })).status).toBe(429);
-    // Travado por erros, nem a certa passa (como a senha da prévia).
-    expect((await entraPorSenha(SENHA, { ip: wifi })).status).toBe(429);
-    expect((await entraPorSenha(SENHA, { ip: '203.0.113.51' })).status).toBe(200);
+    let cookie = '';
+    for (let i = 0; i < 10; i++) {
+      const r = await entraPorSenha('errada-' + i, { ip: wifi, cookie });
+      expect(r.status).toBe(403);
+      cookie = cookieDe(r, 'entrada_ap');
+    }
+    // Travado por erros, nem a certa passa NESTE aparelho (como a senha da prévia).
+    expect((await entraPorSenha(SENHA, { ip: wifi, cookie })).status).toBe(429);
+    // O colega do mesmo Wi-Fi, com a senha certa, entra.
+    expect((await entraPorSenha(SENHA, { ip: wifi })).status).toBe(200);
+  });
+
+  it('sem guardar o cookie, o limite por IP (60/h) é o que segura', async () => {
+    await grava([await projeto({ controleSenha: undefined, senha: SENHA })]);
+    const ip60 = '203.0.113.60';
+    for (let i = 0; i < 60; i++) expect((await entraPorSenha('errada-' + i, { ip: ip60 })).status).toBe(403);
+    expect((await entraPorSenha('errada-61', { ip: ip60 })).status).toBe(429);
+    expect((await entraPorSenha(SENHA, { ip: ip60 })).status).toBe(429);
   });
 
   it('isca, token do formulário e Turnstile são conferidos', async () => {
@@ -360,6 +381,14 @@ describe('o código por e-mail', () => {
     expect(emails).toHaveLength(0);
   });
 
+  it('com o teto de e-mails do site gasto, o código da entrada não sai', async () => {
+    await comLista();
+    for (let i = 0; i < EMAIL_TETO_DIA; i++) await cotaDeEmail(env, 'alerta');
+    await pedeCodigo('ana@escola.com.br');
+    await assenta();
+    expect(emails).toHaveLength(0);
+  });
+
   it('código errado: 403; e só 5 tentativas por código', async () => {
     await comLista();
     const { token } = await (await pedeCodigo('ana@escola.com.br')).json();
@@ -397,6 +426,27 @@ describe('o código por e-mail', () => {
     const code = codigoDoEmail();
     expect((await confirma({ email: 'carlos@empresa.com.br', code, token })).status).toBe(403);
     expect((await pede(`${SITE}/api/entrada/confirmar`, { json: { slug: OUTRO.slug, email: 'ana@escola.com.br', code, token } })).status).toBe(403);
+  });
+
+  it('quem sai da lista entre pedir e digitar o código não entra', async () => {
+    await comLista('ana@escola.com.br\ncarlos@empresa.com.br');
+    const { token } = await (await pedeCodigo('ana@escola.com.br')).json();
+    await assenta();
+    await db.prepare('UPDATE controle_email SET entradas = ? WHERE slug = ?').bind(JSON.stringify([{ k: 'e:carlos@empresa.com.br', t: '' }]), PROJ.slug).run();
+    const r = await confirma({ email: 'ana@escola.com.br', code: codigoDoEmail(), token });
+    expect(r.status).toBe(403);
+    expect(cookieDe(r, `ctrl_${PROJ.slug}`)).toBe('');
+  });
+
+  // Por e-mail o escopo não leva hash de senha: só o slug e o id separam os projetos.
+  it('o cookie de um projeto, renomeado para outro, não abre o outro', async () => {
+    await comLista('ana@escola.com.br', {});
+    await grava([{ ...PROJ, controleEmail: true }, { ...OUTRO, controleEmail: true }]);
+    const { token } = await (await pedeCodigo('ana@escola.com.br')).json();
+    await assenta();
+    const cookie = cookieDe(await confirma({ email: 'ana@escola.com.br', code: codigoDoEmail(), token }), `ctrl_${PROJ.slug}`);
+    expect((await abre(`/${PROJ.slug}`, cookie)).entrada).toBe(false);
+    expect((await abre(`/${OUTRO.slug}`, cookie.replace(`ctrl_${PROJ.slug}`, `ctrl_${OUTRO.slug}`))).entrada).toBe(true);
   });
 
   it('sair da lista derruba a entrada; entrar numa lista nova não ressuscita o cookie antigo', async () => {
@@ -598,6 +648,78 @@ describe('o portão vale em toda rota, e o dono sempre passa', () => {
   });
 });
 
+// Os testes acima pedem sem o nonce e com as buscas desligadas: a recusa viria
+// de qualquer jeito. Aqui o pedido é completo, e só o portão separa o não do sim.
+describe('o portão é o que recusa: o mesmo pedido, com a entrada, passa', () => {
+  const comBuscas = async (/** @type {Record<string, any>} */ extra = {}) => {
+    env.AWS_ACCESS_KEY_ID = 'AKIDTESTE';
+    env.AWS_SECRET_ACCESS_KEY = 'segredo';
+    await grava([await projeto({ controleSenha: undefined, senha: SENHA, buscaTexto: true, buscaRosto: true, ...extra })]);
+    return cookieDe(await entraPorSenha(SENHA), `ctrl_${PROJ.slug}`);
+  };
+  const corpoDoRosto = async () => ({
+    slug: PROJ.slug, imagem: SELFIE, aceite: true, turnstileToken: 'tok', company_website: '',
+    form_token: await mintFormToken(env, 'busca-rosto', { preAged: true }),
+  });
+
+  it('o link do Drive: sem o cookie 403; com ele, o link', async () => {
+    const cookie = await comBuscas();
+    const pedeLink = async (/** @type {string} */ c) => pede(`${SITE}/api/drive-link`, {
+      cookie: c, json: { slug: PROJ.slug, turnstileToken: 'tok', consent: true, driveNonce: await mintDriveNonce(env, PROJ.slug) },
+    });
+    const sem = await pedeLink('');
+    expect(sem.status).toBe(403);
+    expect(await sem.text()).not.toContain('PASTA_DO_CASAMENTO_1');
+    const com = await pedeLink(cookie);
+    expect(com.status).toBe(200);
+    expect(await com.text()).toContain('PASTA_DO_CASAMENTO_1');
+  });
+
+  it('o código por e-mail do Drive: sem o cookie 403 e nada enviado; com ele, sai', async () => {
+    const cookie = await comBuscas();
+    const pedeCod = async (/** @type {string} */ c) => pede(`${SITE}/api/drive-code`, {
+      cookie: c, json: { slug: PROJ.slug, email: 'alguem@exemplo.test', driveNonce: await mintDriveNonce(env, PROJ.slug) },
+    });
+    expect((await pedeCod('')).status).toBe(403);
+    await assenta();
+    expect(emails).toHaveLength(0);
+    expect((await pedeCod(cookie)).status).toBe(200);
+    await assenta();
+    expect(emails).toHaveLength(1);
+  });
+
+  it('a busca por palavra: sem o cookie 404; com ele, 200', async () => {
+    const cookie = await comBuscas();
+    const url = `${SITE}/api/busca?slug=${PROJ.slug}&q=bolo`;
+    expect((await pede(url)).status).toBe(404);
+    expect((await pede(url, { cookie })).status).toBe(200);
+  });
+
+  it('a busca pelo rosto: sem o cookie 404; com ele, passa do portão', async () => {
+    const cookie = await comBuscas();
+    expect((await pede(`${SITE}/api/rosto/buscar`, { json: await corpoDoRosto() })).status).toBe(404);
+    expect((await pede(`${SITE}/api/rosto/buscar`, { cookie, json: await corpoDoRosto() })).status).not.toBe(404);
+  });
+
+  // Projeto oculto: quem tem a senha da prévia usa as buscas, mas o controle de
+  // acesso continua valendo — inclusive no "sair", que não passa pela porta de cima.
+  it('projeto oculto: a prévia sozinha não usa a busca de quem não entrou', async () => {
+    const { aplicaSenhaPrevia, handlePrevia } = await import('../src/index.js');
+    const previa = /** @type {any} */ ({});
+    await aplicaSenhaPrevia({ previaSenhaNova: 'previa-2027-ok' }, previa);
+    const cookie = await comBuscas({ visible: false, previaSenha: previa.previaSenha });
+    const rp = await handlePrevia(new Request(`${SITE}/api/previa`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip() }, body: JSON.stringify({ slug: PROJ.slug, senha: 'previa-2027-ok' }),
+    }), env);
+    const daPrevia = cookieDe(rp, `previa_${PROJ.slug}`);
+    expect(daPrevia).not.toBe('');
+    // Só a busca: sair dela ("não quero aparecer") não depende de entrar.
+    const busca = async (/** @type {string} */ c) => (await pede(`${SITE}/api/rosto/buscar`, { cookie: c, json: await corpoDoRosto() })).status;
+    expect(await busca(daPrevia)).toBe(404);
+    expect(await busca(`${daPrevia}; ${cookie}`)).not.toBe(404);
+  });
+});
+
 describe('a validade da galeria', () => {
   const AGORA = Date.parse('2026-12-10T15:00:00Z');
   const ate = (/** @type {number} */ dias, /** @type {number} */ extra = 0) => new Date(AGORA + dias * 864e5 + extra).toISOString();
@@ -711,5 +833,48 @@ describe('o painel', () => {
     expect(html.indexOf('let ctlListaPronta')).toBeLessThan(html.indexOf('try { restoreDraft()'));
     // O horário da validade é o de São Paulo, não o do aparelho.
     expect(html).toContain("v + ':00-03:00'");
+  });
+});
+
+describe('o token do código não deixa trancar nem multiplicar tentativas', () => {
+  const comAna = async () => {
+    await grava([{ ...PROJ, controleEmail: true }, OUTRO]);
+    const l = /** @type {any} */ (normalizaListaDeEmails('ana@escola.com.br'));
+    await db.prepare('INSERT INTO controle_email (slug, entradas, atualizado_em) VALUES (?, ?, ?)').bind(PROJ.slug, JSON.stringify(l.entradas), 'x').run();
+    const { token } = await (await pedeCodigo('ana@escola.com.br')).json();
+    await assenta();
+    return { token, code: codigoDoEmail() };
+  };
+
+  it('token inventado com o e-mail de outra pessoa não gasta o limite dela', async () => {
+    const { token, code } = await comAna();
+    for (let i = 0; i < 20; i++) expect((await confirma({ email: 'ana@escola.com.br', code: '000000', token: `zzzz.lixo${i}` })).status).not.toBe(429);
+    expect((await confirma({ email: 'ana@escola.com.br', code, token })).status).toBe(200);
+  });
+
+  it('uma variante do mesmo token não vale como outro token', async () => {
+    const { token, code } = await comAna();
+    expect((await confirma({ email: 'ana@escola.com.br', code, token: `0${token}` })).status).not.toBe(200);
+    expect((await confirma({ email: 'ana@escola.com.br', code, token: token.toUpperCase() })).status).not.toBe(200);
+    expect((await confirma({ email: 'ana@escola.com.br', code, token })).status).toBe(200);
+  });
+});
+
+describe('o teto de e-mails do dia gasto', () => {
+  it('a tela avisa em vez de dizer "código enviado", igual para quem está e quem não está na lista', async () => {
+    await grava([{ ...PROJ, controleEmail: true }, OUTRO]);
+    const l = /** @type {any} */ (normalizaListaDeEmails('ana@escola.com.br'));
+    await db.prepare('INSERT INTO controle_email (slug, entradas, atualizado_em) VALUES (?, ?, ?)').bind(PROJ.slug, JSON.stringify(l.entradas), 'x').run();
+    for (let i = 0; i < EMAIL_TETO_DIA - EMAIL_RESERVA_ALERTAS; i++) await cotaDeEmail(env);
+    const corpos = [];
+    for (const e of ['ana@escola.com.br', 'intruso@outro.com']) {
+      const r = await pedeCodigo(e);
+      expect(r.status, e).toBe(503);
+      corpos.push(await r.text());
+    }
+    expect(corpos[0]).toBe(corpos[1]);
+    expect(corpos[0]).toContain('/suporte');
+    await assenta();
+    expect(emails).toHaveLength(0);
   });
 });

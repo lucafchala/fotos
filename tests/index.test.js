@@ -543,7 +543,7 @@ describe('pasta só de vídeos', () => {
 });
 
 describe('slugs reservados pelas rotas fixas', () => {
-  it('toda rota fixa de um segmento do servidor está em RESERVED_SLUGS', () => {
+  it('toda rota comparada por igualdade (`path === \'/x\'`) está em RESERVED_SLUGS', () => {
     // A lista mora em utils.js e as rotas em index.js — duas cópias da mesma
     // regra. Este teste é o que as mantém concordando: uma rota nova de um
     // segmento que não entre na lista reprova aqui, antes de um projeto com

@@ -46,6 +46,12 @@ export const DEFAULT_EVENT = {
 // com a velha recusaria todo envio.
 export const TURNSTILE_SITE_KEY = '0x4AAAAAADg-tbuoPRO9s2I5';
 
+// Apresentação do álbum (v3.3, src/ui/album.js): o estilo da primeira tela e o
+// recado do rodapé. O estilo é escolhido no painel e muda sem deploy.
+// O primeiro é o padrão (o escolhido para o álbum da turma).
+export const GALERIA_ESTILOS = Object.freeze(['mosaico', 'tela-cheia', 'recordacao', 'linha']);
+export const GALERIA_RECADO_MAX = 600;
+
 // Domínio próprio de um álbum (entrenos2026.com → álbum da Turma 2026). É o
 // mesmo Worker, ligado ao domínio como Custom Domain no painel da Cloudflare
 // (igual ao fotos.lucafchala.com — nada disso vai no wrangler.toml, que
@@ -59,19 +65,13 @@ export const TURNSTILE_SITE_KEY = '0x4AAAAAADg-tbuoPRO9s2I5';
 // Chave = domínio sem www.; `slug` = o do projeto no painel.
 // ⚠️ O Turnstile só vale nos domínios cadastrados no widget: adicione o
 // domínio lá também, ou todo formulário desta origem é recusado.
-// Texto de abertura do índice da galeria por capítulos (campo do projeto
-// `galeriaAbertura`): parágrafos separados por linha em branco, sem marcação.
-export const GALERIA_ABERTURA_MAX = 2000;
-// Apresentação do álbum (v3.3, src/ui/album.js): o estilo da primeira tela e o
-// recado do rodapé. O estilo é escolhido no painel e muda sem deploy.
-// O primeiro é o padrão (o escolhido para o álbum da turma).
-export const GALERIA_ESTILOS = Object.freeze(['mosaico', 'tela-cheia', 'recordacao', 'linha']);
-export const GALERIA_RECADO_MAX = 600;
-
 /** @type {Readonly<Record<string, { slug: string, titulo: string, linha: string, assinatura?: string }>>} */
 export const DOMINIOS_DE_ALBUM = Object.freeze({
   'entrenos2026.com': Object.freeze({ slug: 'entrenos2026', titulo: 'Entre Nós', linha: 'Turma 2026 · Colégio Santa Cruz', assinatura: 'Fotos de Luca F. Chala e Mag' }),
 });
+// Texto de abertura do índice da galeria por capítulos (campo do projeto
+// `galeriaAbertura`): parágrafos separados por linha em branco, sem marcação.
+export const GALERIA_ABERTURA_MAX = 2000;
 
 // Rate limit por IP do portão do Drive — balde de fichas (RateLimiter.take).
 // Dimensionado para o caso real de pico: o público de um evento abrindo o
@@ -108,7 +108,7 @@ export const DRIVE_CLICK_BUCKET = { capacity: 1000, perHour: 200 };
 // rajada: quando o link sai no grupo, metade do público baixa nos primeiros
 // 10 minutos (7,5 mil downloads) — 6 mil de balde + as ~3,3 mil que voltam
 // nesses 10 min cobrem — e cabem vários "baixar tudo" ao mesmo tempo (uma
-// pessoa baixando um álbum de 244 fotos usa 244). Esvaziou, a espera é de
+// pessoa baixando um álbum de 244 fotos usa até 488: a sonda também gasta). Esvaziou, a espera é de
 // segundos (o 429 diz quantos). O dono, logado, não passa por aqui.
 //
 // É a SEGUNDA camada, como no portão: o que segura o abuso de verdade é a cota
@@ -133,8 +133,8 @@ export const GALERIA_BAIXAR_BUCKET = { capacity: 6000, perHour: 20000 };
 // AUDITORIA DOS LIMITES POR IP (item 1g). Regra: ver a página, ver um capítulo,
 // abrir uma foto e baixar NÃO podem barrar 300 pessoas atrás de um IP (NAT de
 // Wi-Fi de evento) em uma hora de pico. Limite por IP só onde há abuso:
-//  - ver a galeria / o capítulo / o índice / abrir foto (thumbnails vão direto
-//    ao lh3.googleusercontent.com, nem passam pelo Worker): NENHUM limite por
+//  - ver a galeria / o capítulo / o índice / abrir foto (as miniaturas passam
+//    pela rota /f/): NENHUM limite por
 //    IP. A contagem de abertura é por navegador (cookie gv_*), 1x/hora.
 //  - baixar (galeria-baixar): balde 6000 + 20000/h, abaixo; o portão do Drive
 //    (drive-gate 1500+1500/h, noscript 300+300/h) e o clique (drive-click
@@ -340,9 +340,9 @@ export const GALERIA_SNAPSHOT_CONFERE_S = 1800;
 //    re-pergunta só a cada GALERIA_REVERIFICA_S por isolate.
 //  - GALERIA_REVERIFICA_S: o isolate que serviu lista vencida só pergunta de
 //    novo (cache/lease) depois deste intervalo — não a cada visita.
-//  - GALERIA_VELHO_MAX_S: a lista vencida só é servida até aqui (6 h); mais
-//    velha que isso conta como "sem lista" (um colo quase parado não mostra
-//    foto apagada de ontem).
+//  - GALERIA_VELHO_MAX_S: a lista vencida só é servida até aqui (6 h, ou dois
+//    períodos de releitura, o que for maior); mais velha que isso conta como
+//    "sem lista" (um colo quase parado não mostra foto apagada de ontem).
 //  - GALERIA_ESPERA_MS x GALERIA_ESPERAS: quanto quem perdeu o lease sem
 //    lista nenhuma espera (3 x 1,5 s) antes de mostrar "Carregando…". Espera
 //    não gasta CPU, só relógio.
@@ -393,13 +393,13 @@ export const GALERIA_MAX_CHAMADAS_IG = 6;
 // projeto é uma página. O ÍNDICE custa uma página da API (só as subpastas) e
 // um match do cache; o capítulo é lido como se fosse a raiz, com teto menor
 // para a conta fechar: no pior caso (download "para redes", tudo frio) são
-// 18 (capítulo) + 6 (Instagram) + 3 (índice: API, match e put) + 2 (D1 da
+// 17 (capítulo) + 1 (D1 do acerto das pastas do projeto) + 6 (Instagram) + 3 (índice: API, match e put) + 2 (D1 da
 // lista de capítulos) + 6 (cache das listas e do casamento) + 2 (D1 da lista do
 // capítulo) + 5 (KV, ficha do IP, contador, arquivo) = 42, mais os leases (item
 // 1g: tomar e soltar, da lista de capítulos e da do capítulo) e o do Instagram.
 // Medido em tests/galeria-capitulos.test.js ("orçamento"): 49 no download "para
 // redes" e 48 na página do capítulo, com teto asserido de 49 (< 50).
-export const GALERIA_MAX_CHAMADAS_CAP = 18;
+export const GALERIA_MAX_CHAMADAS_CAP = 17;
 // Workers Paid (v3.6): com `WORKERS_PLANO = "pago"` no wrangler.toml, o teto
 // de subrequisições sobe de 50 para 10.000 por invocação, e as listas param de
 // ser cortadas em pasta grande (Festa Junina: 5 anos × 5 fotógrafos = 31
@@ -631,7 +631,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.15.0';
+export const VERSAO = '6.16.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -640,10 +640,10 @@ export const VERSAO = '6.15.0';
 // (cota padrão de 5 buscas por segundo por conta — ver ROSTO_BUSCA_GLOBAL).
 export const ROSTO_REGIAO_PADRAO = 'sa-east-1';
 // Semelhança mínima (0–100) para uma foto entrar no resultado. v3.7.3, pedido
-// do dono: na dúvida, mostrar ("evitar perder alguma foto própria"). 80 acha a
+// do dono: na dúvida, mostrar ("evitar perder alguma foto própria"). 75 acha a
 // pessoa de lado, de longe e com pouca luz; o preço é aparecer, no fim da
 // lista, um parecido de vez em quando. Os achados vêm do mais certo para o
-// menos certo. Era 90.
+// menos certo. Era 90, depois 80.
 export const ROSTO_LIMIAR = 75;
 // A busca no álbum vai mais longe (v3.8.2, pedido do dono: "que apareçam todas
 // as fotos em que a pessoa possa estar"). De ROSTO_LIMIAR_BUSCA até
@@ -694,11 +694,12 @@ export const ROSTO_BUSCA_IP_BUCKET = { capacity: 300, perHour: 300 };
 // excesso gastava uma ficha: o teto acabava em recusas. Agora a ficha de uma
 // busca recusada com "devagar" é devolvida (handleRosto), e o balde conta
 // buscas que a AWS aceitou.
-// Custo: uma busca são de 1 a 6 chamadas de US$ 0,0013 (o preço em sa-east-1,
+// Custo: uma busca são de 1 a 8 chamadas de US$ 0,0013 (o preço em sa-east-1,
 // conferido na conta em 18/11/2026: quem saiu, o álbum e até ROSTO_SEMENTES
-// sementes; em geral 2 ou 3). O dia do lançamento, cheio: 4.500 buscas, de
-// US$ 12 a US$ 35. O pior dia possível (balde cheio mais 24 h de reposição,
-// todas com 6 chamadas): 6.900 buscas, US$ 54.
+// sementes; em geral 2 ou 3; no evento só para aprovados, mais até 2 no álbum
+// pai). O dia do lançamento, cheio: 4.500 buscas, de US$ 12 a US$ 35. O pior
+// dia possível (balde cheio mais 24 h de reposição, todas com 8 chamadas):
+// 6.900 buscas, US$ 72.
 export const ROSTO_PUBLICO_DO_DIA = 1500;
 export const ROSTO_BUSCAS_POR_PESSOA = 3;
 export const ROSTO_BUSCA_GLOBAL_BUCKET = { capacity: ROSTO_PUBLICO_DO_DIA * ROSTO_BUSCAS_POR_PESSOA, perHour: 100 };
@@ -847,11 +848,14 @@ export const PREVIA_TENTATIVAS_POR_DIA = 200;
 // ---------------------------------------------------------------------------
 // A pessoa pede acesso com o nome e uma selfie; o dono ou a editora olham e
 // aprovam. O cookie de acesso vale ACESSO_COOKIE_DIAS dias, só no aparelho que
-// pediu. O pedido que ninguém decide em ACESSO_PEDIDO_VALIDADE_DIAS dias é
+// pediu. O pedido que ninguém decide em ACESSO_CORTE_DIAS dias é
 // recusado pelo cron, e a selfie vai junto.
 export const ACESSO_COOKIE_DIAS = 365;
 export const ACESSO_PEDIDO_COOKIE_DIAS = 30;
 export const ACESSO_PEDIDO_VALIDADE_DIAS = 7;
+// A poda e a varredura rodam uma vez por dia: cortando um dia antes, nenhuma
+// foto de rosto passa de ACESSO_PEDIDO_VALIDADE_DIAS dias.
+export const ACESSO_CORTE_DIAS = ACESSO_PEDIDO_VALIDADE_DIAS - 1;
 // Pedidos parados por projeto: acima disto, o formulário pede para esperar.
 export const ACESSO_PENDENTES_MAX = 500;
 // Por IP e por hora, de propósito generoso: a turma pode pedir toda junta do
@@ -865,11 +869,12 @@ export const ACESSO_SELFIE_MAX_BYTES = 400_000;
 export const ACESSO_QUADROS = 3;
 // O corpo do pedido: os quadros em base64 (4/3 do tamanho) e o resto.
 export const ACESSO_CORPO_MAX = Math.ceil(ACESSO_SELFIE_MAX_BYTES / 3) * 4 * ACESSO_QUADROS + 8_000;
-// "Procurar nas fotos da festa" (src/acesso-prova.js): só quando quem aprova
-// toca, uma ou duas buscas na Rekognition (~US$ 0,001 a 0,002). Teto por dia
-// no site inteiro, contra toque repetido ou script: no pior caso, ~US$ 0,60.
-// 1000 desde a 6.6.0: o pedido procura sozinho ao chegar (um por pedido), e a
-// turma inteira pede no mesmo dia. ~US$ 0,001 a 0,002 cada.
+// "Procurar nas fotos da festa" (src/acesso-prova.js): uma ou duas buscas na
+// Rekognition (~US$ 0,001 a 0,002). Teto por dia no site inteiro, contra toque
+// repetido ou script: 1000 desde a 6.6.0, porque o pedido procura sozinho ao
+// chegar e a turma inteira pede no mesmo dia. No pior caso, US$ 1 a 2 por dia,
+// fora a busca de "minhas fotos" de cada liberado, que não passa pelo balde
+// global da busca.
 export const ACESSO_CONFERENCIAS_DIA = 1000;
 export const ACESSO_NOME_MAX = 80;
 export const ACESSO_RECADO_MAX = 200;
@@ -891,8 +896,12 @@ export const CONTROLE_SENHA_MIN = 6;
 // não na lista de projetos do KV, que é lida a cada pedido.
 export const CONTROLE_LISTA_MAX = 500;
 // Senha: só a ERRADA gasta (o público de um evento é um IP só, RETOMADA §5.12).
-// Por IP e por hora; por projeto e por dia, contra quem chuta de muitos IPs.
-export const CONTROLE_SENHA_ERROS_IP_HORA = 10;
+// Por aparelho (um cookie nosso) e por hora: quem erra trava a si mesmo, não o
+// Wi-Fi. Cookie se joga fora, então o que segura a força bruta é o por IP: 60/h,
+// cada tentativa com um Turnstile novo, são 1.440/dia contra senhas de 6+
+// caracteres. Por projeto e por dia, contra quem chuta de muitos IPs.
+export const CONTROLE_SENHA_ERROS_APARELHO_HORA = 10;
+export const CONTROLE_SENHA_ERROS_IP_HORA = 60;
 export const CONTROLE_SENHA_ERROS_DIA = 200;
 // Código por e-mail: 5 tentativas por código (e por endereço, em 1 h, 15 ao
 // todo); o pedido segue EMAIL_CODE_* (balde por IP, 3/h por endereço, teto do dia).
@@ -921,9 +930,14 @@ export const ENVIO_PARTE_TETO_BYTES = 16 * 1024 * 1024;
 // um POST anônimo de 90 MB em /api/drive-link era lido e interpretado inteiro.
 // `lerCorpo` (src/utils.js) para de ler ao passar do teto, com ou sem
 // Content-Length, e o roteador responde 413.
-// - JSON: o maior corpo legítimo de visitante é a selfie da busca pelo rosto
-//   (ROSTO_IMAGEM_MAX_B64, 400 mil caracteres); o maior do painel, um projeto.
+// - JSON: de visitante, as selfies da busca pelo rosto (~60 KB cada na
+//   prática; três no teto de ROSTO_IMAGEM_MAX_B64 passariam daqui e levariam
+//   413); do painel, um projeto. O pedido de acesso tem teto próprio
+//   (ACESSO_CORPO_MAX).
 export const CORPO_JSON_MAX = 1024 * 1024;
+// - Pedido de remoção com foto anexada: 2 MB viram ~2,8 milhões de caracteres
+//   em base64, mais os campos.
+export const CORPO_REMOCAO_MAX = 3 * 1024 * 1024;
 // - Formulário (login, editora, suporte): campos curtos, sem arquivo.
 export const CORPO_FORMULARIO_MAX = 64 * 1024;
 // - Restaurar backup (só o dono): projetos e consentimentos de anos.

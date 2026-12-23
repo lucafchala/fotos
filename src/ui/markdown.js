@@ -89,7 +89,7 @@ export function resolveDocHref(raw) {
   // `startsWith('//')` de novo aqui, e não é redundância com a checagem lá em
   // cima: `new URL('https://fotos.lucafchala.com//evil.example/x').pathname` é
   // "//evil.example/x", então o caminho de "mesmo host" reintroduzia justamente
-  // o href protocol-relative que a linha 52 existe para barrar — e o browser
+  // o href protocol-relative que a checagem lá em cima existe para barrar — e o browser
   // resolve isso como https://evil.example/x, fora do site, sem rel="noopener".
   if (url.host === SITE_HOST) {
     const relativa = (url.pathname + url.search + url.hash) || '/';
@@ -153,7 +153,7 @@ function inline(escaped) {
   s = s.replace(INLINE_BOLD_RE, '<strong>$1</strong>');
   s = s.replace(INLINE_ITALIC_RE, '$1<em>$2</em>');
 
-  s = s.replace(INLINE_CODE_RESTORE_RE, /** @param {string} _ @param {string} i */ (_, i) => `<code>${escape(codes[Number(i)])}</code>`);
+  s = s.replace(INLINE_CODE_RESTORE_RE, /** @param {string} _ @param {string} i */ (_, i) => `<code>${codes[Number(i)]}</code>`);
   return s;
 }
 

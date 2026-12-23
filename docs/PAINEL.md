@@ -11,14 +11,15 @@ O README tem o resumo (seção "Painel administrativo `/dashboard`"). A armadilh
 mais cara, em umas trinta linhas, está em `RETOMADA.md` §5.14 — leia antes de
 mexer no card. O resto está aqui.
 
-Tudo mora em **um arquivo**, `src/ui/dashboard.js` (~3 200 linhas): o CSS, o
-HTML e o script da página são uma template string, sem build. `loginHTML()`
+Tudo mora em **um arquivo**, `src/ui/dashboard.js` (~6 000 linhas): o CSS, o
+HTML e o script da página são uma template string; o script sai minificado em `/painel.<hash>.js`
+(`npm run build:min`). `loginHTML()`
 desenha a tela de entrada, `dashboardHTML()` desenha o painel, e
 `cardProjetoPainel()` e `ICONES` são exportados à parte (§5).
 
 > **Vocabulário.** O código chama de *projeto* o que o painel chama de
 > *evento* — é o mesmo registro (a chave `events` do KV). Os dois nomes
-> aparecem: "Eventos" na navegação, "Abrir a página do projeto" no menu,
+> aparecem: "Projetos" na navegação, "Abrir a página do projeto" no menu,
 > `cardProjetoPainel` e `#h-projetos` no código. Não procure diferença.
 
 ## Sumário
@@ -26,7 +27,7 @@ desenha a tela de entrada, `dashboardHTML()` desenha o painel, e
 - [1. Para quem e por quê](#1-para-quem-e-por-quê)
 - [2. O mapa](#2-o-mapa)
 - [3. Navegação: computador e celular](#3-navegação-computador-e-celular)
-- [4. Eventos](#4-eventos)
+- [4. Projetos](#4-projetos)
 - [5. O card: uma função, dois lados](#5-o-card-uma-função-dois-lados)
 - [6. O formulário de evento](#6-o-formulário-de-evento)
 - [7. Pedidos de remoção](#7-pedidos-de-remoção)
@@ -62,7 +63,7 @@ segurança"; o portão de CSRF, em "Rotas HTTP".
 O que o painel **não** faz: não hospeda fotos (ficam no Drive; o site só guarda
 o link), não edita imagem e não tem mais de um usuário.
 
-> **Redesenho da 6.8.0 (foco no celular).** As abas passam a ser **Projetos, Pedidos, Métricas, Entre Nós e Ajustes** (a aba Entre Nós só aparece com um álbum de domínio próprio); o menu "⋯" do projeto tem 5 itens; a edição do projeto é em abas (Geral, Página, Galeria, Acesso, Busca e **Recursos com custo**, que explica o que gasta na AWS e que nada é cobrado do cliente) e abre em tela cheia no celular; o link do relatório fica na edição. Nenhuma função some, só muda de lugar, e os endpoints são os mesmos. O JS do painel é o arquivo `/painel.<hash>.js` (imutável, gerado por `npm run build:min`). As seções abaixo descrevem os blocos; quando um nome de aba divergir, vale este parágrafo. Novos campos do projeto: Acesso (senha, código por e-mail, aprovação, "Disponível até", lançamento com contagem), Galeria ("Ajuste de horário por pasta") e Busca (leituras do projeto). Relatório: `/dashboard/relatorio/<slug>`.
+> **Redesenho da 6.8.0 (foco no celular).** As abas passam a ser **Projetos, Pedidos, Métricas, Contas, Entre Nós e Ajustes** (a aba Entre Nós só aparece com um álbum de domínio próprio); o menu "⋯" do projeto tem 5 itens; a edição do projeto é em abas (Básico, Fotos, Galeria, Vídeo, Acesso, Página, Entre Nós e **Recursos com custo**, que explica o que gasta na AWS e que nada é cobrado do cliente) e abre em tela cheia no celular; o link do relatório fica na edição. Nenhuma função some, só muda de lugar, e os endpoints são os mesmos. O JS do painel é o arquivo `/painel.<hash>.js` (imutável, gerado por `npm run build:min`). As seções abaixo descrevem os blocos; quando um nome de aba divergir, vale este parágrafo. Novos campos do projeto: Acesso (senha, código por e-mail, aprovação, "Disponível até", lançamento com contagem), Galeria ("Ajuste de horário por pasta") e Busca (leituras do projeto). Relatório: `/dashboard/relatorio/<slug>`.
 
 ### O que o redesenho decidiu
 
@@ -83,15 +84,15 @@ o link), não edita imagem e não tem mais de um usuário.
 
 | Navegação | `data-tab` | Seção | O que tem | O que carrega |
 | --- | --- | --- | --- | --- |
-| **Eventos** | `events` | `#tab-events` | filtros, lista de cards, "Selecionar vários"; o formulário (§6) abre por cima | nada: a lista já vem no HTML e em `events` no script |
+| **Projetos** | `events` | `#tab-events` | filtros, lista de cards, "Selecionar vários"; o formulário (§6) abre por cima | nada: a lista já vem no HTML e em `events` no script |
 | **Pedidos** | `requests` | `#tab-requests` | pedidos de remoção, um bloco por evento | `GET /api/removal-requests`, **já na abertura da página** (o selo da navegação precisa da contagem) |
 | **Métricas** | `metrics` | `#tab-metrics` | filtros, números do período, gráficos (acessos por dia, dia da semana, portão), projetos do período, total desde o início | `GET /api/metrics` e `GET /api/metrics/diario?dias=180` **a cada vez** que a seção abre (e no "Atualizar") |
-| **Atalhos** | `atalhos` | `#tab-atalhos` | todas as funções do site e dos álbuns, cada uma com link (6.4.0; ver abaixo) | nada: desenhada no servidor (`atalhosHTML`); os botões abrem as janelas "Pastas e links…" e "QR code" |
+| **Entre Nós** | `entrenos` | `#tab-entrenos` | só com álbum de domínio próprio: fotos apagadas, quem saiu da busca, os links e o QR de cada álbum | desenhada no servidor (`atalhosAlbunsHTML`) |
 | **Contas** | `contas` | `#tab-contas` | a prestação de contas das doações (6.11.0; ver abaixo): lançar, resumo, lista por dia com filtro, planilha CSV, textos, publicar | `GET /api/contas` **a cada vez** que a seção abre |
-| **Ajustes** | `settings` | `#tab-settings` | Site, Dados, Conta e Sobre | nada: o selo de agenda vem no HTML e as categorias, em JSON no script |
+| **Ajustes** | `settings` | `#tab-settings` | Site, Dados, Conta, Links (`atalhosSiteHTML`) e Sobre | nada: o selo de agenda vem no HTML e as categorias, em JSON no script |
 
 ```
-Eventos
+Projetos
   cabeçalho ........ título · contagem · [Selecionar vários] · [+ Novo evento]
   bloco de filtros . busca · categoria · chips de status
   barra de seleção . (só no modo "Selecionar vários")
@@ -107,18 +108,17 @@ Métricas
   Projetos ......... Projetos no período (ordem: Visitas · Abriram o Drive · Taxa)
   Baixadas ......... Fotos baixadas na galeria: para redes × tamanho máximo, por dia
   Total ............ Total desde o início: nota ("visitante único por hora") · tabela Projeto · Visitas · Drive · Taxa · Galeria · Galeria ↓
-Atalhos
-  um bloco por álbum com domínio (Entre Nós) ... para a turma · para quem cuida · [Pastas e links…] [QR code…]
-  um bloco por evento só para aprovados ......... a página da festa · as duas páginas de aprovar · [Pastas e links…]
-  O site ........... galeria · suporte · sobre · equipamentos · transparência · privacidade · termos
-  Operação ......... status · healthz · prévias permanentes (sem GitHub: a regra do site só o admite no rodapé)
+Entre Nós
+  um bloco por álbum com domínio ... para a turma · para quem cuida · [Pastas e links…] [QR code…]
+  um bloco por evento só para aprovados ... a página da festa · as duas páginas de aprovar
 Ajustes
   Site ............. Selo de agenda · Categorias
   Dados ............ Backup dos dados · Exportar planilhas · Restaurar backup (sensível)
   Conta ............ Trocar a senha do painel (sensível)
+  Links ............ o site (galeria, suporte, legais) · operação (status, healthz, prévias)
   Sobre ............ Versão do site e o que ela trouxe (só leitura)
 Formulário de evento (folha por cima de tudo)
-  Básico · Fotos e Drive · Vídeo · Acesso e LGPD · Prazo e status · Página do projeto
+  Básico · Fotos · Galeria · Vídeo · Acesso · Página · Recursos com custo · Entre Nós (abas)
 ```
 
 **Atalhos (6.4.0).** Pedido do dono: "integre todas as funções do site e do
@@ -218,7 +218,7 @@ então não há dois "Sair" nem duas listas de seções para manter sincronizada
 
 | Largura / condição | O que muda |
 | --- | --- |
-| celular (sem media query) | barra de cima `sticky` (marca, "Ver site", "Sair") e nav `fixed` embaixo, em quatro colunas; o conteúdo reserva 88 px embaixo para a nav não cobrir o último bloco; o toast sobe para ficar acima dela |
+| celular (sem media query) | barra de cima `sticky` (marca, "Ver site", "Sair") e nav `fixed` embaixo, em uma coluna por aba visível; o conteúdo reserva 88 px embaixo para a nav não cobrir o último bloco; o toast sobe para ficar acima dela |
 | `min-width: 600px` | o formulário vira diálogo centralizado (`88vh`, cantos arredondados nos quatro lados) em vez de folha colada embaixo (`92vh`) |
 | `min-width: 700px` | filtros em duas colunas; card em três colunas (miniatura, texto, ações à direita); menu "⋯" como lista suspensa |
 | `max-width: 699px` | menu "⋯" como folha de baixo, com fundo escuro (`#menu-fundo`) e itens de 48 px (§13) |
@@ -234,9 +234,9 @@ barra de baixo do celular é `fixed` de verdade.
 **A seção aberta é lembrada.** `switchTab()` grava o nome da seção no
 `sessionStorage` (`painel:secao`) e, na carga, `voltaParaSecao()` volta para
 ela. Recarregar a página — ou o reload automático de 1,8 s depois de restaurar
-um backup — não manda mais o dono de volta para Eventos. É `sessionStorage` e
+um backup — não manda mais o dono de volta para Projetos. É `sessionStorage` e
 não `localStorage` de propósito: morre com a aba, e "Sair" o apaga junto (a
-resposta do logout leva `Clear-Site-Data: "cache", "cookies", "storage"`;
+resposta do logout leva `Clear-Site-Data: "cache", "storage"`;
 conferido no Chromium: depois do "Sair", o `sessionStorage` está vazio — a
 seção, o período das Métricas e o rascunho já não existem).
 
@@ -249,7 +249,7 @@ regra `[hidden]{display:none!important}` resolveu (§16).
 
 ---
 
-## 4. Eventos
+## 4. Projetos
 
 ### 4.1 Cabeçalho e filtros
 
@@ -261,6 +261,7 @@ filtros que se combinam (E lógico) e rodam inteiros no navegador, sobre o array
 - **Busca** (`#evt-search`): título, URL (slug) ou categoria; ignora
   maiúsculas, mas acento conta.
 - **Categoria** (`#category-filter`): "Todas as categorias" ou uma da lista.
+- **Ordem** (`#evt-ordem`): data, título, status ou prazo.
 - **Chips de status** (`#status-filter`): Todos, Ativos (tudo menos arquivados),
   Em edição, Em revisão, Entregues, Arquivados. São botões com `aria-pressed`,
   só um pressionado; no celular rolam de lado. Antes era um `<select>`: abrir a
@@ -306,6 +307,8 @@ Cada evento é um card (`.evt-item`, `id="evt-<id>"`), desenhado por
 | Destaque | `pinned` | `st-destaque` |
 | Oculto | `visible === false` (o card também fica esmaecido) | `st-oculto` |
 | Em breve | `comingSoon` | `st-embreve` |
+| Lança… | há lançamento marcado | — |
+| Só aprovados | `accessType` é `aprovacao` | `st-acesso` |
 | Privado / Familiar | `accessType` é `private` / `family` (o público não ganha selo) | `st-acesso` |
 
 "Hoje" é o de São Paulo, não o do navegador nem o UTC (#192): o servidor usa
@@ -320,13 +323,12 @@ prometido.
 | Item | `data-action` | O que faz | Chamada |
 | --- | --- | --- | --- |
 | Destacar na galeria / Remover destaque | `pin` | alterna `pinned` | `PUT /api/events/<id>` com `{ pinned }` |
-| Ocultar da galeria / Mostrar na galeria | `vis` | alterna `visible` | `PUT /api/events/<id>` com o evento inteiro e `visible` invertido |
-| Abrir a página do projeto | — (link `/<slug>`, nova aba) | abre a página pública | nenhuma |
-| QR code da galeria… | `qr` | abre uma janela com o QR do link da galeria (projeto com capítulos: o do índice, com um seletor para o de cada capítulo), o link por extenso e os botões **Baixar PNG** e **Baixar SVG** (alta resolução, com o título embaixo). O servidor só devolve a matriz; o PNG e o SVG são montados no seu navegador. Esc fecha e devolve o foco ao "⋯" | `GET /api/qr?slug=…[&cap=…]` |
-| Pastas e links… | `pastas` | abre uma janela com os links do projeto: **No site** (a galeria; no evento só para aprovados, a página da festa e as duas páginas de aprovar, a sua e a da editora) e **No Drive** (a pasta do projeto, cada subpasta de primeiro nível com as de dentro dela, como `Pista → chala · mag`, e as pastas "para redes" e de vídeos). As pastas são lidas no Drive na hora (sem cache): uma pasta criada agora já aparece. Até 40 subpastas são abertas (100 no plano pago); passou disso, a janela avisa que a lista foi cortada. No evento só para aprovados, um aviso vermelho lembra que os links do Drive não vão para a turma. Na galeria por capítulos, avisa quantas fotos e vídeos estão soltos na raiz, fora das subpastas: eles não aparecem no site (#266). Aparece no projeto com pasta do Drive ou só para aprovados | `GET /api/pastas?slug=…` |
-| Pedidos de acesso | — (link `/acesso/<slug>`, nova aba) | só no evento só para aprovados: a página de aprovar | nenhuma |
+| Ocultar da galeria / Mostrar na galeria | `vis` | alterna `visible` | `PUT /api/events/<id>` com `{ visible }` |
+| Lançar agora… | `lancar` | só em projeto oculto ou "Em breve" | — |
 | Duplicar | `dup` | abre o formulário de "novo evento" preenchido | nenhuma até salvar (`POST /api/events`) |
 | Excluir… | `del` | pede digitar o título; depois exclui | `DELETE /api/events/<id>` |
+
+Abrir a página, galeria, QR code, pastas e links, pedidos e relatório são botões no topo da edição (`#form-acoes`).
 
 O que cada ação significa de verdade:
 
@@ -338,9 +340,12 @@ O que cada ação significa de verdade:
   (há teste: "criar um projeto destacado não desfaz o destaque anterior"). A
   galeria só dá o layout de largura cheia quando existe **exatamente um**; com
   mais de um, todos vão para o começo da grade com a etiqueta "Em destaque".
-- **Duplicar** copia tudo menos: título (ganha " (cópia)"), slug (fica em
-  branco: precisa ser único), `pinned` (um clone não deve herdar o destaque em
-  silêncio) e `promisedDate`. Nada é criado até o dono salvar.
+- **Duplicar** copia os dados do original, com o título terminando em
+  " (cópia)" e o slug em branco (precisa ser único). A cópia **nasce oculta** e
+  sem o que um clone não deve herdar calado: destaque, data prometida, senhas,
+  busca pelo rosto, leituras pagas, lançamento marcado e destaque máximo. As
+  `fotosOcultas` vão junto enquanto a pasta do Drive for a mesma. Nada é criado
+  até o dono salvar.
 - **Excluir** apaga o evento **e os contadores dele** (`views:<slug>`,
   `drive_clicks:<slug>`), para um projeto novo que reaproveite o slug não herdar
   números. Não há desfazer; o backup é a rede de segurança.
@@ -506,23 +511,20 @@ roda em produção é o bundle, não o fonte".
 Uma folha (`#overlay` → `#sheet`, `role="dialog"` `aria-modal="true"`) por cima
 da página: cabeçalho com o título ("Adicionar evento" / "Editar: <título>") e o
 fechar, corpo rolável e rodapé **fixo** com **Cancelar** e **Salvar**
-(`#submit-btn`). O corpo tem os atalhos e os seis blocos.
+(`#submit-btn`). O corpo é dividido em oito abas (`ftab-*` / `bf-*`,
+`irParaBloco`); só a aba escolhida aparece.
 
-Os campos estão em seis `<details class="bloco-form">`. Dois abertos (o
-essencial) e quatro recolhidos; **todo formulário abre igual**, e o corpo rola
-para o topo (a folha guardava a rolagem anterior).
+| Aba (`id`) | Título | Campos principais |
+| --- | --- | --- |
+| `bf-basico` | Básico | `f-slug`, `f-title`, `f-date`, `f-category`, `f-long`; seção `bf-producao` (`f-status`, `f-promised`, `f-notes`) |
+| `bf-fotos` | Fotos | `f-drive`, lista de capas, `f-photo-alts`, `f-drive-ig` |
+| `bf-galeria` | Galeria | capítulos, atualização e período, `f-destaque-maximo`, fotos apagadas, `f-ordem`, `f-creditos`, `f-ajuste`, nomes amigáveis |
+| `bf-video` | Vídeo | `f-youtube`, `f-youtube-mais`, `f-drive-videos` |
+| `bf-acesso` | Acesso | `f-access` (inclui `aprovacao`), `f-album-pai`, `f-aparelhos`, `f-cartao-album`, `f-ctl-*`, `f-visible`, `f-comingsoon`, `f-lancar-em`, `f-lancar-contagem`, `f-disp-ate` |
+| `bf-pagina` | Página | `f-credits`, faixa, `f-alert-*`, `f-tags-topo`, `f-purl` |
+| `bf-pagos` | Recursos com custo | `f-busca-rosto`, leituras "Palavras e números" e "Objetos e cenas", indexar agora, quem saiu |
+| `bf-album` | Entre Nós | `f-abertura`, `f-estilo`, `f-recado`, `f-pix-*`, `f-previa-*`, `f-editora-*` |
 
-| Bloco (`id`) | Título | Aberto | Campos |
-| --- | --- | --- | --- |
-| `bf-basico` | Básico | sim | `f-slug`, `f-title`, `f-date`, `f-category`, `f-long` |
-| `bf-fotos` | Fotos e Drive | sim | `f-drive`, lista de capas, `f-drive-ig` |
-| `bf-video` | Vídeo | não | `f-youtube`, `f-youtube-mais`, `f-drive-videos` |
-| `bf-acesso` | Acesso e LGPD | não | `f-access`, `f-visible`, `f-comingsoon` |
-| `bf-producao` | Prazo e status | não | `f-status`, `f-promised`, `f-notes` |
-| `bf-pagina` | Página do projeto | não | `f-credits`, `f-purl`, `f-alert-active`, `f-alert-kind`, `f-alert-expires` |
-
-- **Atalhos** (chips no topo, `irParaBloco`): abrem o bloco e rolam até ele. No
-  celular, rolar até "Acesso" ou "Prazo e status" era o que mais cansava.
 - **Resumo ao vivo** (`atualizaResumos`): o bloco recolhido mostra o essencial
   na própria linha — `/slug`; "pasta ligada · 2 capas"; "2 vídeos"; "Público ·
   oculto · em breve"; "Em edição · prazo 20/11"; "aviso de novidade ligado". Some
@@ -555,7 +557,7 @@ para o topo (a folha guardava a rolagem anterior).
 | `f-creditos` | `galeriaCreditos` | uma linha por autor, `pasta = Nome` (opcional `<email@example.com>` no fim; o e-mail só existe no painel e no backup, nunca na página, no JSON-LD, no sitemap ou nas APIs públicas); até 20 linhas, nome ≤ 80, e-mail ≤ 120 (`normalizaCreditos`). Subpasta de primeiro nível com esse nome vira "Foto: Nome". **Linha `* = Nome`** (item h; ex.: `* = Turma 2026`): define o autor das fotos que **não** estão em pasta de autor, no lugar do autor padrão de sempre; aceita e-mail opcional (o aviso ao autor também vale para ele) e só vale se o nome não for vazio. Uma pasta do Drive chamada `*` nunca vira pasta de autor. A linha entra na chave do cache da lista: mudar o autor padrão não serve a lista antiga. **Aviso ao autor:** com e-mail na linha, o autor recebe um e-mail curto quando (a) chega um pedido de remoção de foto dele, (b) você decide ("Remover da galeria" / "Manter na galeria") ou (c) você oculta/devolve a foto pelo botão da galeria. O e-mail leva projeto, seção, miniatura, link da foto, a categoria do motivo e a data; nunca o e-mail nem a mensagem de quem pediu. No máximo um aviso por foto e tipo a cada 24 h; teto de 20 avisos/dia (`AUTOR_AVISO_DIA`) — passado o teto o aviso é pulado e aparece no `/healthz`; falha do Resend nunca atrapalha a ação. Foto de autor sem e-mail (inclusive o padrão, sem a linha `*` com e-mail) não gera aviso |
 | `f-nomes-amigaveis` | `nomesAmigaveis` | `=== true` (padrão desligado). Muda **só o nome do arquivo** no download (`Content-Disposition`): `<Título> - <Seção> - <Autor> - <AAAA-MM-DD HHhMMmSS>.<ext>`; sem data de captura, entra o número da foto na seção (3 dígitos); nome repetido ganha `-2`, `-3`. Os bytes e o EXIF são os do Drive; o nome é calculado no servidor (`src/nomes.js`) |
 | `f-galeria-capitulos` | `galeriaCapitulos` | `=== true` (padrão desligado). Com a opção ligada, `/galeria/<projeto>` é um **índice** com um cartão por subpasta de primeiro nível da pasta do Drive (nome sem o número de ordem; anos do mais novo ao mais antigo, depois ordem natural) e cada subpasta abre em `/galeria/<projeto>/<capítulo>`, a galeria completa dela. O índice custa 1 chamada ao Drive; a capa e a contagem do cartão vêm de um resumo no cache, preenchido quando o capítulo é aberto (antes disso o cartão mostra "Ver fotos"). Fotos soltas na raiz não aparecem; "Pastas e links…" avisa se houver alguma (#266). Capítulo cujo resumo guardado diz 0 fotos **não aparece para o visitante** (o dono o vê com a marca "vazio"); capítulo sem resumo ainda aparece normalmente; com todos vazios o visitante lê "As fotos estão chegando". Ocultas, pedidos de remoção e favoritas continuam por ID de foto, no projeto. Contadores: `galeria_views:<projeto>` e `galeria_views:<projeto>:<capítulo>`. Os links de download antigos (sem capítulo) levam à foto dentro do capítulo dela (6.10.0). **Fotos novas (3.1, item j):** o cartão do capítulo mostra "N novas" (as fotos que chegaram desde a última visita *daquele visitante*, guardada só no `localStorage` dele; até 100, sem contar as ocultas) e, dentro do capítulo, o chip "Só as novas" filtra a grade; o servidor não guarda nada do visitante |
-| `f-galeria-auto` + `f-galeria-periodo` | `galeriaAtualizacaoAuto` + `galeriaPeriodo` | Atualização da lista do Drive. **Automática** (padrão, ligada): a galeria relê a pasta quando passa o **período** (10 min padrão; 1 h, 6 h ou 24 h; qualquer outro valor vira 10 min), só quando alguém abre a página. **Desligada**: a lista fica congelada na última foto durável (tabela `galeria_snapshot` do D1, migração `0003`) até o dono tocar em **Atualizar agora** (`?atualizar=1`, só logado) na faixa do dono da galeria ou no link do painel. Serve de **moderação**: a pasta do Drive é colaborativa (qualquer um com o link envia e apaga) e congelar a lista impede que uma foto indevida apareça sozinha. A foto durável só é regravada quando o conteúdo muda (hash); o "Atualizar agora" sempre marca a data, mas com a lista igual só a data anda e o JSON não é regravado (#268); sem foto ainda, lê uma vez e guarda. Vale também para a lista de capítulos e para cada capítulo (uma linha por pasta). A pasta do Instagram não tem foto durável: desligada, é relida só a cada 24 h. A faixa do dono mostra "Atualizada em <data/hora>". Sem o banco D1, tudo funciona (a lista só não fica congelada). Apagar o projeto apaga as linhas dele |
+| `f-galeria-auto` + `f-galeria-periodo` | `galeriaAtualizacaoAuto` + `galeriaPeriodo` | Atualização da lista do Drive. **Automática** (padrão, ligada): a galeria relê a pasta quando passa o **período** (10 min padrão; 1 h, 6 h ou 24 h; qualquer outro valor vira 10 min), só quando alguém abre a página. **Desligada**: a lista fica congelada na última foto durável (tabela `galeria_snapshot` do D1, migração `0003`) até o dono tocar em **Atualizar agora** (`?atualizar=1`, só logado) na faixa do dono da galeria ou no link do painel. Serve de **moderação**: a pasta do Drive é colaborativa (qualquer um com o link envia e apaga) e congelar a lista impede que uma foto indevida apareça sozinha. A foto durável só é regravada quando o conteúdo muda (hash); o "Atualizar agora" sempre marca a data, mas com a lista igual só a data anda e o JSON não é regravado (#268); sem foto ainda, lê uma vez e guarda. Vale também para a lista de capítulos e para cada capítulo (uma linha por pasta). A pasta do Instagram não tem foto durável: desligada, é relida só a cada 24 h. A faixa do dono mostra "Atualizada em <data/hora>". Sem o banco D1, tudo funciona (a lista só não fica congelada). Capítulo que sai da pasta do álbum (lista completa e não vazia), pasta do projeto trocada ou capítulos ligados/desligados: as linhas do arranjo anterior deixam de valer em `/f/` e, quando os arquivos saíram do lugar, eles passam pela fila de sumidas; a linha não é apagada, e volta a valer se a pasta voltar. Apagar o projeto apaga as linhas dele |
 | `f-youtube` | `youtubeId` | só o ID de 11 caracteres (`youtubeIdFrom`); link que não é do YouTube vira vazio |
 | `f-creditos` (ordem) | `galeriaCreditos` | a ordem das linhas também é a ordem dos botões de fotógrafo do filtro da galeria (`ordemDosAutores`); autor que não está nas linhas (crédito assinado) vem depois |
 | `f-tags-topo` | `tagsTopo` | uma tag por linha (até 8, 40 caracteres), na ordem acima do título da página; `data` e `vídeos` são as tags do site, o resto é texto livre; linha omitida some; vazio = data e vídeos (`tagsTopoFrom`) |
@@ -563,7 +565,7 @@ para o topo (a folha guardava a rolagem anterior).
 | `f-youtube-mais` | `youtubeMais` | uma linha por vídeo **ou playlist**; até 5, sem repetir; `vertical` no fim da linha ou link de Shorts marca vertical (`youtubeMaisFrom`). Playlist = link `/playlist?list=` ou `/embed/videoseries?list=` (gravada como `{ id, vertical:false, lista:true }`; `watch?v=X&list=Y` continua sendo o vídeo X). A página mostra só o link "Ver playlist no YouTube" (sem player nem miniatura) |
 | `f-drive-videos` | `driveUrlVideos` | `toHttps`; o selo "Vídeos" da galeria aparece com esta pasta ou com `f-youtube` preenchidos, e nunca em projeto "Em breve" |
 | `f-access` = **Só aprovados** + `f-album-pai`, `f-aparelhos`, `f-cartao-album` | `accessType: 'aprovacao'`, `albumPai`, `aparelhosPorPessoa`, `cartaoNoAlbum` | Evento só para a turma (6.3.0, `docs/ALBUM.md`). Os três campos só aparecem com "Só aprovados" escolhido (`mostraAprovacao`). `albumPai` tem de ser o slug de um álbum de `DOMINIOS_DE_ALBUM`, diferente do próprio; a pasta do Drive não pode ser a do álbum nem um evento dele (`erroDoEventoSoParaAprovados`, `pastaDentroDoAlbum`: 400). `aparelhosPorPessoa` 1 a 5 (padrão 2). O slug não muda depois de criado (400), e "Só aprovados" não entra no "Aplicar acesso em massa" (400). `acessoGeracao` não vem do formulário: só o "Fechar todos" a sobe. O card ganha o selo "Só aprovados" |
-| `f-access` | `accessType` | `public`, `private` ou `family` |
+| `f-access` | `accessType` | `public`, `private`, `family` ou `aprovacao` |
 | `f-visible` | `visible` | `!== false` |
 | `f-comingsoon` | `comingSoon` | `=== true` |
 | `f-status` | `status` | um dos quatro; senão o anterior |
@@ -575,7 +577,7 @@ para o topo (a folha guardava a rolagem anterior).
 
 **Vídeos e Live Photos nas métricas (3.1, item 1f).** O download de um vídeo (ou do vídeo de um Live Photo) conta em "Fotos baixadas" como versão *tamanho máximo*; "para redes" não existe para vídeo. Abrir um vídeo no visualizador não conta como download.
 
-**Fotos apagadas recentemente** (botão no mesmo bloco da galeria, ao editar o evento): a cada releitura da lista, as fotos que estavam na foto durável anterior e sumiram são conferidas no Drive (`files.get`, em lotes de no máximo 10 por passada: o que não couber fica numa fila e o cron de 5 em 5 minutos continua; resposta inconclusiva do Drive é tentada de novo até 8 vezes; listagem truncada não conclui nada). Inexistente ou na lixeira = **apagada**; ainda existe em outra pasta pública = **movida** (só log). Uma foto movida para uma pasta **sem acesso público** também dá 404 e entra como apagada: o e-mail e o painel avisam que pode ser só uma mudança de lugar (#269). Mais de 10 de uma vez: o primeiro e-mail traz a contagem e os nomes conferidos, e cada lote seguinte confirmado manda o seu (tabela `galeria_sumidas_pendentes`, migração `0006`). Cada releitura com apagadas manda **um** e-mail-resumo ao dono (`ADMIN_EMAIL`; teto de 10/dia, depois só o painel e o healthz) e, para cada autor com e-mail nos créditos, uma cópia só com as fotos dele (teto `AUTOR_AVISO_DIA`). A mesma foto não é avisada duas vezes. A lista (tabela `galeria_apagadas`, migração `0004`) guarda id, nome do arquivo, autor, capítulo, seção e data de captura por **30 dias** e depois é apagada; não guarda e-mail, GPS nem dado de visitante. Apagar o projeto apaga as linhas dele. Arquivos apagados vão para a lixeira de quem é dono do arquivo: quem enviou pode reenviar.
+**Fotos apagadas recentemente** (botão no mesmo bloco da galeria, ao editar o evento): a cada releitura da lista, as fotos que estavam na foto durável anterior e sumiram são conferidas no Drive (`files.get`, em lotes de no máximo 10 por passada: o que não couber fica numa fila e o cron de 5 em 5 minutos continua; resposta inconclusiva do Drive é tentada de novo até 8 vezes; listagem truncada não conclui nada: o que ela deixou de fora fica guardado até uma leitura completa). Inexistente ou na lixeira = **apagada**; ainda existe em outra pasta pública = **movida** (só log). Uma foto movida para uma pasta **sem acesso público** também dá 404 e entra como apagada: o e-mail e o painel avisam que pode ser só uma mudança de lugar (#269). Mais de 10 de uma vez: o primeiro e-mail traz a contagem e os nomes conferidos, e cada lote seguinte confirmado manda o seu (tabela `galeria_sumidas_pendentes`, migração `0006`). Cada releitura com apagadas manda **um** e-mail-resumo ao dono (`ADMIN_EMAIL`; teto de 10/dia, depois só o painel e o healthz) e, para cada autor com e-mail nos créditos, uma cópia só com as fotos dele (teto `AUTOR_AVISO_DIA`). A mesma foto não é avisada duas vezes. A lista (tabela `galeria_apagadas`, migração `0004`) guarda id, nome do arquivo, autor, capítulo, seção e data de captura por **30 dias** e depois é apagada; não guarda e-mail, GPS nem dado de visitante. Apagar o projeto apaga as linhas dele. Arquivos apagados vão para a lixeira de quem é dono do arquivo: quem enviou pode reenviar.
 
 O `pinned` **não** está no formulário: é o item "Destacar" do menu.
 
@@ -634,7 +636,10 @@ reconhecido, o servidor o guardou vazio — um segundo toast avisa, no lugar do
 ### 6.3 Sujo, rascunho e `beforeunload`
 
 `snapshotForm()` serializa os campos; `formSnapshot` guarda o valor de quando a
-folha abriu. É a diferença entre os dois que define "sujo" (`isFormDirty()`):
+folha abriu. É a diferença entre os dois que define "sujo" (`isFormDirty()`),
+mais senha digitada ou "Tirar a senha" marcada — que ficam fora do instantâneo
+para não ir ao rascunho. A lista de e-mails, que chega depois, entra no
+instantâneo quando chega (e não passa por cima da recuperada do rascunho):
 
 - **Fechar sujo** (Esc, clique fora, "Cancelar" ou o ×) pede "Descartar
   alterações?". Fechar depois de salvar não pede.
@@ -740,11 +745,12 @@ arquivo em si só vai por e-mail; nunca fica no KV), **E-mail**, **Telefone**
 estado dos três e-mails: "aviso enviado ao seu e-mail" (ao dono), "confirmação
 enviada" (ao solicitante) e "aviso de resolução enviado", em verde. Um status
 que existe e não é `sent` aparece como o texto do erro, em vermelho (`error: …`
-nos três; "skipped: RESEND_API_KEY não configurada" só no aviso ao dono). Nos
+nos três; "skipped: teto de e-mails do dia atingido" também nos três;
+"skipped: RESEND_API_KEY não configurada" só no aviso ao dono). Nos
 e-mails ao solicitante, status vazio (sem a chave do Resend, ou pedido sem
 e-mail) não mostra nada.
 
-**"Marcar como resolvido".** `PUT /api/removal-requests/<id>/resolve` marca o
+**"Marcar como resolvido e avisar por e-mail".** Pede confirmação antes (o e-mail afirma que a foto saiu). `PUT /api/removal-requests/<id>/resolve` marca o
 pedido, grava `resolvedAt` e **envia o e-mail de resolução ao solicitante**
 (assunto "Solicitação atendida — <título do projeto>"; só sai com
 `RESEND_API_KEY` configurada e se o pedido tem e-mail). A ordem certa é: remover
@@ -950,7 +956,7 @@ site (`VERSAO`, `src/config.js`) e a lista do que ela trouxe.
 | | **Restaurar backup** *(sensível)* | arquivo `#restore-file` (`.json`) e **↩ Restaurar backup** | `POST /api/backup/restore` | digitar `RESTAURAR` |
 | **Conta** | **Trocar a senha do painel** *(sensível)* | `#cur-pass` (senha atual, desde a 5.2.3), `#new-pass`, `#new-pass2` e **Salvar nova senha** | `PUT /api/settings/password` `{ atual, password }` | digitar `TROCAR` |
 | | Sair dos outros aparelhos | botão `data-onclick="revokeOtherSessions"` | `POST /api/sessions/revoke-others` | simples: "Encerrar sessões", sem digitar |
-| **Sobre** | Versão (`#bloco-versao`) | só leitura: "Versão X.Y.Z" e "O que mudou nas últimas versões" (até três, em uma linha cada; troque ao publicar uma versão que o dono note) | — | — |
+| **Sobre** | Versão (`#bloco-versao`) | só leitura: "Versão X.Y.Z" e "O que mudou nas últimas versões" (até cinco, em uma linha cada; troque ao publicar uma versão que o dono note) | — | — |
 
 Os dois blocos **sensíveis** têm borda vermelha e o selo "Pede confirmação
 digitada": mudam dados globais ou a credencial. É o que sobrou da antiga "zona de
@@ -967,12 +973,15 @@ perigo", agora no lugar de cada ação em vez de num cartão à parte.
   e Outro; o máximo é 30, de até 40 caracteres, sem repetir (maiúsculas não
   contam). Excluir uma categoria a tira de todos os eventos que a usavam.
 - **Backup.** `fotos-backup-AAAA-MM-DD.json`, versão 3: eventos, categorias,
-  pedidos de remoção (com e-mail e telefone de quem pediu) e o registro de
-  consentimento (com IP e aparelho de cada aceite; até 1500, os mais recentes —
+  pedidos de remoção (com e-mail e telefone de quem pediu), a prestação de
+  contas, quem saiu da busca pelo rosto e o registro de
+  consentimento (com IP e aparelho de cada aceite; até 1500 no plano gratuito e
+  30 000 no pago, os mais recentes —
   o completo é o `wrangler d1 export`, `docs/RELEASE.md`), então o arquivo pede
   cuidado: guardar protegido e apagar no prazo do registro. O toast lê o
   cabeçalho `X-Backup-Consentimento` (`avisoDoBackup()`) e avisa em vermelho
-  quando o registro veio só em parte ou não veio (D1 fora). Não há backup automático. O download é um `fetch`
+  quando o registro veio só em parte ou não veio (D1 fora), e também
+  `X-Backup-Contas` e `X-Backup-Saidas`. O bloco do painel diz o que não entra. Não há backup automático. O download é um `fetch`
   (`downloadBackup()`) e depois um `<a download>` com o blob, como o CSV. Com a
   sessão expirada, o 401 leva ao login pelo mesmo `vaiParaOLogin()` do `api()`:
   antes, o navegador mostrava o JSON do erro.
@@ -1051,26 +1060,30 @@ Nenhum endpoint mudou no redesenho; a v2.0 acrescentou o da série por dia
 | Ação (função) | Método e caminho | Corpo | Resposta e observações |
 | --- | --- | --- | --- |
 | Salvar evento novo (`submitForm`) | `POST /api/events` | o payload do formulário (§6.2) | 201 com o evento; 400 (slug, título ou Drive), 409 (slug repetido) |
-| Salvar edição (`submitForm`) | `PUT /api/events/<id>` | idem | o evento salvo; 404; 409 se a URL estiver em uso |
+| Salvar edição (`submitForm`) | `PUT /api/events/<id>` | idem | o evento salvo; 400 se o link do Drive não for reconhecido (sem `https://`, o de `drive.google.com` é completado); 404; 409 se a URL estiver em uso, ou se o `updatedAt` enviado (o do projeto quando o formulário abriu) já não for o salvo: nada é gravado e o digitado fica no formulário |
 | Destacar (`togglePin`) | `PUT /api/events/<id>` | `{ pinned }` | só o que veio muda |
 | Ocultar/Mostrar (`toggleVisible`) | `PUT /api/events/<id>` | `{ visible }` — só o que muda, como o Destacar (mandar o evento inteiro desfazia o que outro aparelho tivesse editado) | o evento salvo, inteiro |
 | Excluir (`deleteEvent`) | `DELETE /api/events/<id>` | — | `{ deleted: true }`; apaga também os contadores do slug |
 | Aplicar categoria em massa | `POST /api/events/bulk-category` | `{ ids, category }` | `{ updated, category }` |
-| Aplicar acesso em massa | `POST /api/events/bulk-access` | `{ ids, accessType }` | `{ updated, accessType }`; "Só aprovados" é recusado (400): ele precisa do álbum pai |
+| Aplicar acesso em massa | `POST /api/events/bulk-access` | `{ ids, accessType }` | `{ updated, accessType, revs }` (`revs`: `updatedAt` de antes e depois de cada projeto, para o painel não levar 409 da própria mudança); "Só aprovados" é recusado (400): ele precisa do álbum pai. Quem já é "Só aprovados" não sai dele em lote: é pulado e contado em `pulados` |
 | Criar categoria | `POST /api/categories` | `{ name }` | 201 `{ categories }`; 409 (repetida, ou 30 no máximo) |
 | Excluir categoria | `POST /api/categories/delete` | `{ name }` | `{ categories, cleared }` |
 | Salvar selo de agenda | `PUT /api/settings/agenda` | `{ texto }` | `{ texto }` já limpo |
 | Trocar a senha | `PUT /api/settings/password` | `{ atual, password }` | `{ ok: true }`; 400 sem a senha atual ou com o motivo da política; 403 com a senha atual errada (conta para o alerta de força bruta); 429 no limite de tentativas do login |
 | Sair dos outros aparelhos (`revokeOtherSessions`) | `POST /api/sessions/revoke-others` | — | `{ ok: true, encerradas }`; preserva a sessão atual e encerra as outras (noutro local, até 30 s); grava o marcador `admin_sessions_corte` no KV |
 | Baixar backup | `GET /api/backup` | — | arquivo `.json`, por `fetch` e blob; grava `backup:ultimo` (o lembrete de Ajustes → Dados; o `HEAD` não conta); 401 leva ao login (`vaiParaOLogin()`) |
-| Restaurar backup | `POST /api/backup/restore` | o JSON do backup | `{ ok, added, updated, skipped, total }`; no backup v2, também `categories` (a contagem gravada, não a lista), `categoriesDropped` (se passou de 30) e `removalRequestsAdded` — na prévia de PR, `removalRequestsSkipped` no lugar dos pedidos |
+| Restaurar backup | `POST /api/backup/restore` | o JSON do backup | `{ ok, added, updated, skipped, total, slugsRepetidos?, contasAdded?, saidasAdded?, removalRequestsLeft? }`; no backup v2, também `categories` (a contagem gravada, não a lista), `categoriesDropped` (se passou de 30) e `removalRequestsAdded` — na prévia de PR, `removalRequestsSkipped` no lugar dos pedidos |
 | Planilha de consentimentos | `GET /api/consent/export` | — | CSV (`fetch` e blob); 503 sem D1 |
 | Planilha de pedidos | `GET /api/removal-requests` | — | CSV montado no navegador |
 | Planilha de métricas (`exportMetricsCSV`) | `GET /api/metrics` (se ainda não carregou) | — | CSV montado no navegador: `metricas-AAAA-MM-DD.csv` |
 | Planilha da série por dia (`exportSerieCSV`) | `GET /api/metrics/diario?dias=180` (se ainda não carregou) | — | CSV montado no navegador: `metricas-por-dia-AAAA-MM-DD.csv` |
 | Carregar pedidos (`loadRequests`) | `GET /api/removal-requests` | — | lista, mais recente primeiro |
-| Resolver pedido (`resolveRequest`) | `PUT /api/removal-requests/<id>/resolve` | — | o pedido atualizado e o e-mail ao solicitante |
-| Carregar métricas (`loadMetrics`) | `GET /api/metrics` e `GET /api/metrics/diario?dias=180`, em paralelo | — | os totais: `[{ slug, title, views, driveClicks, baixarRedes, baixarMax }]`; a série: `{ hoje, dias, primeiroDia, projetos, gate, gateTotal }` (§8). Cada uma com o seu erro |
+| Resolver pedido (`resolveRequest`) | `PUT /api/removal-requests/<id>/resolve` | `{ desfecho }` (pedido da galeria) | o pedido atualizado e o e-mail ao solicitante |
+| Rosto | `GET /api/rosto/progresso` e `/saidas`; `POST /api/rosto/indexar` e `/desfazer` | — | progresso do indexador e quem saiu da busca |
+| Faixa e fotos | `POST /api/galeria/faixa`, `GET /api/galeria/apagadas`, `GET /api/pasta-fotos` | — | faixa de fotos escolhidas, apagadas e a grade do "Escolher do Drive" |
+| Controle de acesso | `GET /api/controle/lista`, `POST /api/controle/encerrar` | — | quem entrou; encerrar acessos |
+| Contas | `GET /api/contas`, `POST /api/contas` | — | prestação de contas |
+| Carregar métricas (`loadMetrics`) | `GET /api/metrics` e `GET /api/metrics/diario?dias=180`, em paralelo | — | os totais: `[{ slug, title, views, driveClicks, galeriaViews, baixarRedes, baixarMax }]`; a série: `{ hoje, dias, primeiroDia, projetos, gate, gateTotal }` (§8). Cada uma com o seu erro |
 | Entrar | `POST /dashboard/login` (formulário) | senha e token do Turnstile | 302 para `/dashboard` |
 | Sair | `POST /dashboard/logout` (formulário) | — | 302 e `Clear-Site-Data` |
 
@@ -1393,8 +1406,8 @@ painel tem três camadas, e nenhuma substitui a outra:
 | **`npm run verifica:painel`** (local e na CI, Chromium) | o fluxo do dono por aparelho, no Worker de verdade; layout; CSP; chaves do KV | o Safari do iPhone em si; o que só a plataforma garante (workerd, cota real) |
 | **Olhar as capturas** (`VERIFICA_PRINTS`) | a aparência: o roteiro prova comportamento, não beleza | — |
 
-**`verifica:painel`, `verifica:galeria`, `verifica:evento` e `verifica:previa`
-rodam na CI**, em todo push e PR, no job *Roteiros no navegador (Chromium)* do
+**`verifica:painel`, `verifica:galeria`, `verifica:evento`, `verifica:previa`,
+`verifica:celular` e `verifica:envio` rodam na CI**, em todo push e PR, no job *Roteiros no navegador (Chromium)* do
 `checks.yml` (#232). O `verifica:navegador` não: ele precisa de um Worker de pé
 com projetos semeados. Rodar o `verifica:painel` e olhar as capturas continua
 sendo item do checklist do PR (`.github/pull_request_template.md`).
@@ -1519,7 +1532,7 @@ acrescenta uma — não é contrato):
 | "⋯" abre o menu | `aria-expanded="true"` e o menu visível |
 | (celular) o menu é uma folha embaixo, ao alcance do polegar, com itens de 48 px | a caixa do menu termina abaixo de 60% da altura da tela e todo item mede pelo menos 48 px (§13: a ordem das regras de toque no CSS) |
 | (computador) menu no teclado | o foco entra no 1º item ("Destacar"), a seta desce ("Ocultar"), `Esc` fecha e devolve o foco ao "⋯" |
-| "Ocultar da galeria" pelo menu, e o card ganha o selo "Oculto" | `PUT` com `visible` invertido, toast e selo |
+| "Ocultar da galeria" pelo menu, e o card ganha o selo "Oculto" | `PUT` com `{ visible }`, toast e selo |
 | "Ocultar" não desfaz o que outro aparelho editou | antes do clique, o roteiro grava um `eventCredits` novo direto no KV (como outro aparelho faria); depois do Ocultar, o KV tem `visible: false` **e** o `eventCredits` de lá — o `PUT` manda só `{ visible }` (§10) |
 | a navegação avisa 2 pedidos pendentes | `#requests-badge` com a contagem da semente |
 | resolver um pedido (e o aviso da navegação cai para 1) | `PUT …/resolve` e `loadRequests()` atualizando o selo |
@@ -1542,7 +1555,7 @@ acrescenta uma — não é contrato):
 | CSV da série por dia | o download `metricas-por-dia-AAAA-MM-DD.csv`, que começa com `dia,slug,titulo,visitas,abriram_drive` |
 | aba Galeria das métricas (3.1) | `role=tablist` com `aria-selected`/`tabindex`, abas de 44 px no toque, cartões "Abriram a galeria", "Fotos baixadas" e "Baixadas por abertura" com a variação, as duas curvas, o ranking de capítulos ("Abertura", "Cerimonia", "Festa") só no projeto com capítulos, o CSV `galeria-por-dia-AAAA-MM-DD.csv` com `,festa,`, setas/Home/End no teclado e a volta para Geral |
 | as métricas desenhadas não vazam para o lado | a mesma medida do vazamento, com os gráficos desenhados |
-| ajustes em quatro grupos (o último diz a versão) | `.grupo-titulo`: Site, Dados, Conta, Sobre |
+| ajustes em cinco grupos (o último diz a versão) | `.grupo-titulo`: Site, Dados, Conta, Links, Sobre |
 | trocar a senha | a confirmação digitada (`TROCAR`) e o toast |
 | com o segundo aparelho dentro, há duas sessões abertas | um segundo contexto do navegador entra com a senha nova; o KV passa de uma para duas `admin_session:*` |
 | "Sair dos outros aparelhos" pede uma confirmação simples (sem digitar) e o aviso diz "1 sessão encerrada." | abre o `confirmDialog` **sem** campo de digitação, confirma, e o toast conta as sessões; o botão volta a habilitar |
@@ -1569,7 +1582,7 @@ acrescenta uma — não é contrato):
 | (celular) os botões da confirmação têm 44 px | as alturas de `.confirm-foot button` na confirmação de excluir (eram 40) |
 | nenhum erro de JS | nenhum `pageerror` na sessão toda |
 | nenhuma mensagem de CSP no console | nenhuma mensagem de CSP no console, aplicada ou report-only (o filtro é o de `scripts/vigia-csp.mjs`); o roteiro abre com a página-canário que prova que o vigia enxerga um script e um handler sem nonce e que a política os bloqueia |
-| o fluxo só grava o que deve no KV (16 escritas; 17 no computador) | as chaves gravadas ⊆ `admin_password`, `admin_session:*`, `admin_sessions_corte`, `events`, `removal_request:*` (+ `backup:ultimo`, só no computador). É o guarda da cota (§14): uma chave nova aqui tem de ser decisão, não surpresa |
+| o fluxo só grava o que deve no KV (17 escritas; 18 no computador) | as chaves gravadas ⊆ `admin_password`, `admin_session:*`, `admin_sessions_corte`, `events`, `removal_request:*` (+ `backup:ultimo`, só no computador). É o guarda da cota (§14): uma chave nova aqui tem de ser decisão, não surpresa |
 
 As dezesseis escritas por aparelho são: a sessão do login; seis em `events`
 (criar, editar e marcar entregue, os três salvamentos do aviso "Novas fotos",
@@ -1579,7 +1592,7 @@ senha; o marcador do "Sair dos outros aparelhos"; a sessão do segundo aparelho
 (entra e logo cai); duas sessões novas do aparelho do roteiro (depois da troca de
 senha e depois da queda simulada); e duas em `events` (salvar o rascunho
 recuperado e excluir). O computador grava ainda uma em `backup:ultimo` ao baixar
-o backup — 17 no total, porque só ele baixa. A senha antiga recusada não grava
+o backup — 18 no total, porque só ele baixa. A senha antiga recusada não grava
 nada.
 
 **O que o roteiro não prova.** Chromium emulando um celular não é o Safari do
@@ -1594,7 +1607,7 @@ o dono usar no celular dele e, gostando, fechar o #220 (`RETOMADA.md` §8).
 - Use `registra(ok, nome, detalhe)` dentro de `cenario()`; o `detalhe` só
   aparece na falha — ponha nele o valor medido.
 - Depois de uma ação que mostra toast, chame `someAviso(page)` antes da próxima
-  que também espera um toast: o aviso dura 3 s, e `aviso()` leria o antigo.
+  que também espera um toast: o aviso fica na tela por 3 s ou mais, e `aviso()` leria o antigo.
   `someAviso()` o tira na hora, como o temporizador dele faria.
 - Para esperar a folha fechar: `waitForSelector('#overlay.open', { state:
   'hidden' })` (§16).
@@ -1857,8 +1870,8 @@ pedido de remoção e trocar a senha.
   nos outros aparelhos pelo marcador `admin_sessions_corte` no KV — a mesma
   `encerraOutrasSessoes` da troca de senha —, e o **lembrete do último backup**
   (Ajustes → Dados) diz quando foi o último download, pela chave `backup:ultimo`;
-  o roteiro do painel passou a 235 checagens (16 escritas por aparelho; 17 no
-  computador).
+  o roteiro do painel passou a 235 checagens (hoje, 17 escritas por aparelho e 18
+  no computador).
 
 ---
 

@@ -51,7 +51,7 @@ describe('o script', () => {
   function roda(/** @type {string} */ ua, { fechado = false } = {}) {
     /** @param {string} id */
     const el = id => ({
-      id, hidden: true, href: '#', textContent: '', filhos: /** @type {any[]} */ ([]), ouvintes: /** @type {Record<string, Function[]>} */ ({}),
+      id, hidden: true, href: '#', offsetHeight: 120, textContent: '', filhos: /** @type {any[]} */ ([]), ouvintes: /** @type {Record<string, Function[]>} */ ({}),
       appendChild(/** @type {any} */ c) { this.filhos.push(c); return c; },
       addEventListener(/** @type {string} */ t, /** @type {Function} */ f) { (this.ouvintes[t] ||= []).push(f); },
       contains(/** @type {any} */ x) { return x === this; },
@@ -59,8 +59,11 @@ describe('o script', () => {
     const ids = Object.fromEntries(['nav-emb', 'nav-emb-txt', 'nav-emb-abrir', 'nav-emb-copiar', 'nav-emb-fechar'].map(i => [i, el(i)]));
     /** @type {Function[]} */
     const capturas = [];
+    /** @type {Map<string, string>} */
+    const estilo = new Map();
     const guardado = new Map(fechado ? [['nav-emb-fechado', '1']] : []);
     const document = {
+      documentElement: { style: { setProperty: (/** @type {string} */ k, /** @type {string} */ v) => estilo.set(k, v) } },
       getElementById: (/** @type {string} */ i) => ids[i] || null,
       createElement: () => ({ textContent: '' }),
       createTextNode: (/** @type {string} */ t) => ({ textContent: t }),
@@ -68,20 +71,30 @@ describe('o script', () => {
     };
     const sessionStorage = { getItem: (/** @type {string} */ k) => guardado.get(k) || null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => guardado.set(k, v) };
     const location = { host: 'entrenos2026.com', pathname: '/formatura', search: '?foto=ABC', hash: '#x', origin: 'https://entrenos2026.com', href: 'https://entrenos2026.com/formatura?foto=ABC#x' };
-    new Function('document', 'navigator', 'sessionStorage', 'location', 'window', SCRIPT_EMBUTIDO)(document, { userAgent: ua }, sessionStorage, location, {});
+    new Function('document', 'navigator', 'sessionStorage', 'location', 'window', SCRIPT_EMBUTIDO)(document, { userAgent: ua }, sessionStorage, location, { addEventListener() {} });
     /** Um toque num elemento que casa (ou não) com o seletor dos gatilhos. */
     const toca = (/** @type {boolean} */ gatilho) => {
       let impedido = false;
       for (const f of capturas) f({ target: { closest: () => (gatilho ? {} : null) }, preventDefault() { impedido = true; }, stopPropagation() { impedido = true; } });
       return impedido;
     };
-    return { ids, capturas, toca, guardado };
+    /** Um toque num elemento que só casa com `seletor` (um item da lista). */
+    const tocaEm = (/** @type {string} */ seletor) => {
+      for (const f of capturas) f({ target: { closest: (/** @type {string} */ lista) => (lista.split(',').map(s => s.trim()).includes(seletor) ? {} : null) }, preventDefault() {}, stopPropagation() {} });
+    };
+    return { ids, capturas, toca, tocaEm, guardado, estilo };
   }
 
   it('fora de navegador embutido, não faz nada', () => {
     const r = roda(UA.safari);
     expect(r.capturas).toHaveLength(0);
     expect(r.ids['nav-emb'].hidden).toBe(true);
+  });
+
+  it.each(['[data-acao^="baixar"]', '#g-folha-ops a', '#g-folha-ops button', '[data-vz="baixar"]', '#rs-cartao-baixar', '#av-btn', 'a[download]'])('%s é um gatilho da faixa', seletor => {
+    const r = roda(UA.instagramIos);
+    r.tocaEm(seletor);
+    expect(r.ids['nav-emb'].hidden).toBe(false);
   });
 
   it('no Instagram do iPhone: nada na entrada; ao tocar em baixar, a faixa aparece com o caminho, sem impedir o download', () => {
@@ -117,8 +130,11 @@ describe('o script', () => {
   it('fechada, não volta nesta aba', () => {
     const r = roda(UA.facebook);
     r.toca(true);
+    // Aberta, a folha de baixar termina acima da faixa; fechada, volta à borda.
+    expect(r.estilo.get('--nav-emb-h')).toBe('120px');
     for (const f of r.ids['nav-emb-fechar'].ouvintes.click) f();
     expect(r.ids['nav-emb'].hidden).toBe(true);
+    expect(r.estilo.get('--nav-emb-h')).toBe('0px');
     expect(r.guardado.get('nav-emb-fechado')).toBe('1');
     const outra = roda(UA.facebook, { fechado: true });
     expect(outra.capturas).toHaveLength(0);
