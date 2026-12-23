@@ -188,8 +188,8 @@ describe('a página "em breve" e o painel', () => {
     const marcado = { ...ALBUM, lancarEm: '2099-11-20T23:00:00.000Z' };
     const lancado = { ...OUTRO, id: '3', slug: 'no-ar', comingSoon: false, visible: true };
     const h = dashboardHTML(/** @type {any} */ ([marcado, lancado]), [], 'N');
-    expect(h).toContain('<input type="datetime-local" id="f-lancar-em" aria-describedby="dica-lancar">');
-    expect(h).toContain('<input type="checkbox" id="f-lancar-contagem" aria-describedby="dica-lancar-contagem">');
+    expect(h).toContain('<input type="datetime-local" id="f-lancar-em" aria-describedby="dica-lancar-curta dica-lancar-mais">');
+    expect(h).toContain('<input type="checkbox" id="f-lancar-contagem" aria-describedby="dica-lancar-contagem-curta dica-lancar-contagem-mais">');
     expect(h).toContain('Lança 20/11, 20:00');
     expect(h.match(/data-action="lancar"/g)).toHaveLength(1);
     expect(h).toContain("typeToConfirm: 'LANÇAR'");

@@ -17,10 +17,10 @@ HTML e o script da página são uma template string; o script sai minificado em 
 desenha a tela de entrada, `dashboardHTML()` desenha o painel, e
 `cardProjetoPainel()` e `ICONES` são exportados à parte (§5).
 
-> **Vocabulário.** O código chama de *projeto* o que o painel chama de
-> *evento* — é o mesmo registro (a chave `events` do KV). Os dois nomes
-> aparecem: "Projetos" na navegação, "Abrir a página do projeto" no menu,
-> `cardProjetoPainel` e `#h-projetos` no código. Não procure diferença.
+> **Vocabulário.** O painel chama de *projeto* cada item da lista (a chave
+> `events` do KV, o mesmo nome do código antigo e da API). *Evento* fica para o
+> acontecimento em si e para um evento dentro do álbum Entre Nós (capítulo, ou o
+> só para aprovados).
 
 ## Sumário
 
@@ -93,7 +93,7 @@ o link), não edita imagem e não tem mais de um usuário.
 
 ```
 Projetos
-  cabeçalho ........ título · contagem · [Selecionar vários] · [+ Novo evento]
+  cabeçalho ........ título · contagem · [Selecionar vários] · [+ Novo projeto]
   bloco de filtros . busca · categoria · chips de status
   barra de seleção . (só no modo "Selecionar vários")
   lista ............ um card por evento
@@ -254,7 +254,7 @@ regra `[hidden]{display:none!important}` resolveu (§16).
 ### 4.1 Cabeçalho e filtros
 
 O cabeçalho tem o título, a contagem (`#evt-count`), **Selecionar vários**
-(`#mass-toggle`) e **+ Novo evento**. Logo abaixo, **um bloco só** com três
+(`#mass-toggle`) e **+ Novo projeto**. Logo abaixo, **um bloco só** com três
 filtros que se combinam (E lógico) e rodam inteiros no navegador, sobre o array
 `events` já carregado — nenhuma chamada:
 
@@ -274,11 +274,11 @@ assume.
 
 | Situação | Texto sob o título | Lista vazia diz |
 | --- | --- | --- |
-| com busca | "N evento(s) encontrado(s)" | `Nenhum evento encontrado para "<busca>".` — a busca aparece aparada e em minúsculas, como foi comparada |
-| chip Todos | "N evento(s)" | `Nenhum evento ainda. Toque em "Novo evento" para criar o primeiro.` |
-| chip Ativos | "N evento(s) ativo(s)": "1 evento ativo", "3 eventos ativos" | `Nenhum evento ativo — todos foram arquivados.` |
-| chip de um status | "N evento(s) (Em edição)" | `Nenhum evento com status "Em edição".` |
-| categoria escolhida, sem busca | o mesmo do chip, contando só a categoria | a combinação: `Nenhum evento na categoria "X".`, `Nenhum evento ativo na categoria "X".` ou `Nenhum evento com status "Em edição" na categoria "X".` |
+| com busca | "N projeto(s) encontrado(s)" | `Nenhum projeto encontrado para "<busca>".` — a busca aparece aparada e em minúsculas, como foi comparada |
+| chip Todos | "N projeto(s)" | `Nenhum projeto ainda. Toque em "Novo projeto" para criar o primeiro.` |
+| chip Ativos | "N projeto(s) ativo(s)": "1 projeto ativo", "3 projetos ativos" | `Nenhum projeto ativo — todos foram arquivados.` |
+| chip de um status | "N projeto(s) (Em edição)" | `Nenhum projeto com status "Em edição".` |
+| categoria escolhida, sem busca | o mesmo do chip, contando só a categoria | a combinação: `Nenhum projeto na categoria "X".`, `Nenhum projeto ativo na categoria "X".` ou `Nenhum projeto com status "Em edição" na categoria "X".` |
 
 A contagem é sempre a da lista que aparece, com a categoria já aplicada. Na
 lista vazia, a busca manda: com busca, a frase é a da busca; sem busca e com
@@ -509,7 +509,7 @@ roda em produção é o bundle, não o fonte".
 ### 6.1 Anatomia
 
 Uma folha (`#overlay` → `#sheet`, `role="dialog"` `aria-modal="true"`) por cima
-da página: cabeçalho com o título ("Adicionar evento" / "Editar: <título>") e o
+da página: cabeçalho com o título ("Adicionar projeto" / "Editar: <título>") e o
 fechar, corpo rolável e rodapé **fixo** com **Cancelar** e **Salvar**
 (`#submit-btn`). O corpo é dividido em oito abas (`ftab-*` / `bf-*`,
 `irParaBloco`); só a aba escolhida aparece.
@@ -537,7 +537,7 @@ fechar, corpo rolável e rodapé **fixo** com **Cancelar** e **Salvar**
 - **Teclado**: `Esc` fecha, `Ctrl/⌘+Enter` salva, e o foco fica preso na folha
   (Tab e Shift+Tab dão a volta, inclusive pelos `summary`). Ao fechar, o foco
   volta a quem abriu.
-- **Evento novo**: o foco vai para o slug 100 ms depois de abrir — se ninguém
+- **Projeto novo**: o foco vai para o slug 100 ms depois de abrir — se ninguém
   já estiver num campo da folha (§16).
   **Edição**: o slug é somente leitura — o servidor aceitaria a troca, mas o
   painel não oferece.
@@ -620,9 +620,20 @@ não conhece os slugs reservados): quem decide é o servidor, e o toast mostra a
 mensagem dele ("URL inválida.", "A URL /sobre já é uma página do site. Escolha
 outra."). O formulário continua aberto em qualquer erro.
 
+**Ajuda longa.** Texto de ajuda de mais de umas duas linhas no celular (no
+formulário e em Ajustes) sai de `ajuda(id, curta, mais)`: o essencial fica à
+vista e o resto num `<details class="saiba">` ("Saiba mais", 44 px de toque no
+celular; fecham ao reabrir o formulário). Aviso de risco (o que fica exposto,
+apagado, cobrado ou é dado pessoal) vai na parte à vista. O campo descreve os
+dois pedaços, `aria-describedby="<id>-curta <id>-mais"`, nunca a caixa: texto
+recolhido some da descrição dela (`tests/ajuda-recolhida.test.js`).
+
+**Tab.** Depois de cada Tab, o campo focado rola para ficar inteiro à vista
+(o navegador não rola o que já aparece pela metade).
+
 **Depois de salvar.** A lista local é atualizada com o evento que o servidor
 devolveu e redesenhada, a folha fecha sem pedir confirmação e o toast diz
-"Evento adicionado! O site mostra em até 1 min." / "Evento atualizado! O site
+"Projeto adicionado! O site mostra em até 1 min." / "Projeto atualizado! O site
 mostra em até 1 min.". Esse prazo é o da página pública: até 30 s do cache de
 cada isolate, mais até 30 s para o KV chegar aos outros locais da Cloudflare
 (`cacheTtl: 30` nas leituras públicas) — por isso o aviso diz o prazo, e não só
@@ -1035,9 +1046,9 @@ maiúsculas e ignorando espaços nas pontas. O que se digita:
 
 | Ação | Digita |
 | --- | --- |
-| Excluir evento | o título do evento |
+| Excluir projeto | o título do projeto |
 | Excluir categoria | o nome da categoria |
-| Aplicar categoria/acesso em massa | a quantidade de eventos selecionados |
+| Aplicar categoria/acesso em massa | a quantidade de projetos selecionados |
 | Restaurar backup | `RESTAURAR` |
 | Trocar a senha | `TROCAR` |
 | Descartar alterações do formulário | nada: confirmação simples |

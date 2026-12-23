@@ -332,7 +332,7 @@ export async function handleCreateEvent(request, env) {
   if (erroDrive) return jsonErr(erroDrive, 400);
 
   const events = await getEvents(env, true);
-  if (events.find(e => e.slug === slug)) return jsonErr('Já existe um evento com essa URL.', 409);
+  if (events.find(e => e.slug === slug)) return jsonErr('Já existe um projeto com essa URL.', 409);
   const cats = await getCategories(env);
 
   const photos = Array.isArray(body.photos)
@@ -398,7 +398,7 @@ export async function handleUpdateEvent(request, env, path) {
 
   const events = await getEvents(env, true);
   const idx = events.findIndex(e => e.id === id);
-  if (idx === -1) return jsonErr('Evento não encontrado.', 404);
+  if (idx === -1) return jsonErr('Projeto não encontrado.', 404);
 
   const existing = events[idx];
   // O formulário manda o `updatedAt` do que abriu: sem a conferência, salvar um
@@ -547,7 +547,7 @@ export async function handleDeleteEvent(request, env, path) {
   const id = path.replace('/api/events/', '');
   const events = await getEvents(env, true);
   const idx = events.findIndex(e => e.id === id);
-  if (idx === -1) return jsonErr('Evento não encontrado.', 404);
+  if (idx === -1) return jsonErr('Projeto não encontrado.', 404);
 
   const [removed] = events.splice(idx, 1);
   await saveEvents(env, events);
@@ -686,7 +686,7 @@ export async function handleBulkCategory(request, env) {
   if (!body) return jsonErr('JSON inválido.', 400);
 
   const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
-  if (ids.length === 0) return jsonErr('Nenhum evento selecionado.', 400);
+  if (ids.length === 0) return jsonErr('Nenhum projeto selecionado.', 400);
 
   const category = String(body.category || '');
   const cats = await getCategories(env);
@@ -720,7 +720,7 @@ export async function handleBulkAccessType(request, env) {
   if (!body) return jsonErr('JSON inválido.', 400);
 
   const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
-  if (ids.length === 0) return jsonErr('Nenhum evento selecionado.', 400);
+  if (ids.length === 0) return jsonErr('Nenhum projeto selecionado.', 400);
 
   const accessType = body.accessType;
   if (!ACCESS_TYPES.includes(accessType)) return jsonErr('Tipo de acesso inválido.', 400);

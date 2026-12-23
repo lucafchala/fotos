@@ -3,7 +3,7 @@
 // vermelha de ERRO, com texto de técnico ("O Drive respondeu, mas não há
 // imagens nesta pasta (nem nas subpastas lidas)"). Para quem chega pelo link,
 // "ainda não chegou foto" é um estado normal, não uma falha. Na home, a busca
-// sem resultado dizia "0 projetos encontrados" e, logo abaixo, "Nenhum evento
+// sem resultado dizia "0 projetos encontrados" e, logo abaixo, "Nenhum projeto
 // encontrado" — dois nomes para a mesma coisa e nenhuma saída.
 
 import { describe, it, expect } from 'vitest';
@@ -37,7 +37,7 @@ describe('home: busca sem resultado', () => {
     const html = paginas().gallery;
     const vazio = html.match(/<p class="empty" id="no-results"[^>]*>([^<]*)<\/p>/);
     expect(vazio && vazio[1]).toBe('Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar filtros”.');
-    expect(html).not.toContain('Nenhum evento encontrado');
+    expect(html).not.toContain('Nenhum projeto encontrado');
     expect(html).toMatch(/' projeto' \+ \(matchCount !== 1/);
   });
 });
