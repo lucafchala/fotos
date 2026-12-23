@@ -42,6 +42,7 @@ jobs:
   dependencies:
     name: Dependências
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -68,6 +69,7 @@ jobs:
     name: Revisão de dependências (PR)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write
@@ -83,6 +85,7 @@ jobs:
   invariants:
     name: Invariantes de segurança
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -149,6 +152,7 @@ jobs:
             const gate  = src.indexOf("isCrossSiteRequest(request)");
             const first = src.indexOf("if (path ===");
             if (gate === -1) { console.error("FALHA: portão de CSRF sumiu de src/index.js"); process.exit(1); }
+            if (first === -1) { console.error("FALHA: não achei o roteamento (if (path ===) em src/index.js: ajuste esta checagem"); process.exit(1); }
             if (gate > first) { console.error("FALHA: o portão de CSRF ficou DEPOIS do roteamento"); process.exit(1); }
             console.log("OK: portão antes do roteamento.");
           '
@@ -156,9 +160,9 @@ jobs:
       - name: Todo <script> inline carrega nonce
         run: |
           set -e
-          # Um <script> sem nonce fica invisível hoje (o enforced ainda tem
-          # 'unsafe-inline') e quebra silenciosamente no dia da virada para a
-          # política estrita. Melhor descobrir agora.
+          # A política de script é estrita (o 'unsafe-inline' que resta é só do
+          # style-src): um <script> sem nonce é bloqueado no navegador, sem erro
+          # no servidor. Melhor descobrir aqui.
           #
           # Em node, e não num grep: a versão com grep casava com a palavra
           # "<script>" dentro de COMENTÁRIOS — inclusive o comentário de
@@ -173,10 +177,11 @@ jobs:
           # cego — um gate com buraco do tamanho de um arquivo.
           node -e '
             const fs = require("fs"), path = require("path");
-            const dirs = ["src", "src/ui"];
+            const dirs = ["src", "src/ui", "src/content"];
             let bad = [];
             for (const dir of dirs)
-            for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".js"))) {
+            // legal-docs.js é gerado dos documentos: cita <script> em texto.
+            for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".js") && f !== "legal-docs.js")) {
               const full = path.join(dir, f);
               fs.readFileSync(full, "utf8").split("\n").forEach((line, i) => {
                 const t = line.trim();

@@ -155,6 +155,8 @@ export async function handleEnvioPagina(request, env, slug, url, nonce, ctx) {
     destinos: c.destinos.map(d => ({ p: d.id, cap: d.cap, evento: d.evento, rotulo: d.rotulo, url: urlDaPasta(d) })),
     dias,
     volta: baseDaGaleria(slug, url.hostname) || '/',
+    // A raiz do álbum, sem portão: decisão do dono (23/12/2026). Sem JavaScript, é
+    // o único jeito de mandar fotos.
     urlPasta: urlDaPasta(c.raiz),
     evento: CAP_SLUG_RE.test(evento) ? evento : '',
     token: await mintFormToken(env, 'envio'),

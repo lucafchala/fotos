@@ -36,7 +36,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # Checagem de tipos sobre JS puro (checkJs + JSDoc, sem passo de build).
+      # Checagem de tipos sobre JS puro (checkJs + JSDoc, sem compilar).
       # Pega a classe de erro que o lint não vê e a suíte só veria por acaso:
       # propriedade digitada errada, argumento a menos, `undefined` escapando.
       - name: Typecheck
@@ -74,10 +74,12 @@ jobs:
           # Um binding que suma do wrangler.toml não quebra o build — só some,
           # e o Worker passa a receber `undefined` em produção. A lista é curta
           # e a ausência é silenciosa, então cada um é conferido pelo nome.
-          for b in COUNTER RATELIMIT FOTOS CONSENT_DB; do
-            grep -q "env\.$b" /tmp/dry.log || { echo "FALHA: binding $b sumiu do wrangler.toml"; exit 1; }
+          # Com espaço ou fim de linha depois do nome: sem isso `env.FOTOS` casa
+          # com `env.FOTOS_R2`, e o KV podia sumir sem ninguém ver.
+          for b in COUNTER RATELIMIT FOTOS CONSENT_DB FOTOS_R2 PERF CF_VERSION_METADATA; do
+            grep -qE "env\.$b( |$)" /tmp/dry.log || { echo "FALHA: binding $b sumiu do wrangler.toml"; exit 1; }
           done
-          echo "OK: bundle compila e os 4 bindings resolvem."
+          echo "OK: bundle compila e os 7 bindings resolvem."
 
       # O smoke virou script de verdade (scripts/smoke.sh), então passa a ter as
       # mesmas exigências de qualquer código do repositório: precisa ao menos

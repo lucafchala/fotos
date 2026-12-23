@@ -70,10 +70,11 @@ on:
         type: boolean
         default: false
 
-# `contents: write` só por causa da tag de release criada no fim. O deploy em si
-# fala com a Cloudflare por API token próprio, não pelo token do GitHub.
+# Só o job `marcar` (tag e Release) escreve no repositório: o `deploy` roda
+# `npm ci` e os testes, e um pacote comprometido herdaria a escrita. O deploy em
+# si fala com a Cloudflare por API token próprio, não pelo token do GitHub.
 permissions:
-  contents: write
+  contents: read
 
 # Dois pushes em sequência não podem promover versões fora de ordem. Sem
 # cancel-in-progress: cancelar um deploy no meio da promoção deixaria tráfego
@@ -118,6 +119,9 @@ jobs:
     if: ${{ !cancelled() && needs.duplicado.outputs.pular != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      verificado: ${{ steps.verificado.outputs.sim }}
+      version_id: ${{ steps.resolve.outputs.version_id }}
     env:
       WORKER_NAME: fotos
       # --env="": o topo do wrangler.toml, nunca um `[env.*]`. Hoje não há
@@ -153,9 +157,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Histórico completo: a tag de release no fim precisa enxergar as
-          # tags que já existem para não recriar uma.
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -184,8 +186,8 @@ jobs:
 
       # Portão pré-deploy COMPLETO, não só `npm test`: o lint e o typecheck já
       # pegaram defeito que a suíte não pega (crase solta fechando um template
-      # literal, propriedade digitada errada). Rodavam só no checks.yml, que não
-      # roda em push na main — ou seja, um merge direto passava sem eles.
+      # literal, propriedade digitada errada). O checks.yml também roda no push
+      # da main, mas em paralelo: não segura este deploy.
       - name: Lint
         run: npm run lint
       - name: Typecheck
@@ -233,6 +235,45 @@ jobs:
               echo "::error::O esquema do D1 não está no estado que o código espera. Deploy interrompido antes de qualquer promoção."
               exit 1 ;;
           esac
+
+      # ---------------------------------------------------------------------
+      # Rede de segurança: para onde voltar se a promoção der errado
+      # ---------------------------------------------------------------------
+      # Lido ANTES de promover, porque depois já é tarde: é a versão que está
+      # servindo clientes neste instante. `wrangler rollback` sem argumento
+      # volta para a anterior sozinho, mas passar o ID explícito é preferível —
+      # reverter é mexer no que o cliente vê, e "a anterior" é implícito demais
+      # para essa decisão.
+      #
+      # Não falha o deploy se não conseguir: sem ID a reversão cai no modo
+      # implícito, que ainda funciona. Um passo de segurança que derruba o
+      # deploy quando não consegue se preparar seria pior que o risco que cobre.
+      - name: Anotar a versão que está em produção
+        id: anterior
+        if: ${{ inputs.unversioned || github.event_name == 'push' || inputs.promote }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          BRUTO=$(npx --yes wrangler@"$WRANGLER_VERSION" deployments status \
+                    "$WRANGLER_ENV_FLAG" --json 2>/dev/null || true)
+          ID=$(printf '%s' "$BRUTO" | node -e '
+            let b = "";
+            process.stdin.on("data", d => b += d).on("end", () => {
+              try {
+                const i = b.search(/[[{]/);
+                const r = JSON.parse(b.slice(i < 0 ? 0 : i));
+                const v = (r.versions || r.result?.versions || [])[0];
+                console.log(v?.version_id || v?.id || r.version_id || "");
+              } catch { console.log(""); }
+            });' || true)
+          if [[ "$ID" =~ ${UUID_RE:?} ]]; then
+            echo "version_id=$ID" >> "$GITHUB_OUTPUT"
+            echo "Em produção agora: $ID (alvo de reversão)"
+          else
+            echo "::warning::Não consegui ler a versão atual; uma reversão usaria o modo implícito de 'wrangler rollback'."
+          fi
 
       # ---------------------------------------------------------------------
       # Caminho de escape: deploy não-versionado (só migração de DO)
@@ -368,46 +409,7 @@ jobs:
           echo "Versão $ID etiquetada como $TAG"
 
       # ---------------------------------------------------------------------
-      # Rede de segurança: para onde voltar se a promoção der errado
-      # ---------------------------------------------------------------------
-      # Lido ANTES de promover, porque depois já é tarde: é a versão que está
-      # servindo clientes neste instante. `wrangler rollback` sem argumento
-      # volta para a anterior sozinho, mas passar o ID explícito é preferível —
-      # reverter é mexer no que o cliente vê, e "a anterior" é implícito demais
-      # para essa decisão.
-      #
-      # Não falha o deploy se não conseguir: sem ID a reversão cai no modo
-      # implícito, que ainda funciona. Um passo de segurança que derruba o
-      # deploy quando não consegue se preparar seria pior que o risco que cobre.
-      - name: Anotar a versão que está em produção
-        id: anterior
-        if: ${{ inputs.unversioned || github.event_name == 'push' || inputs.promote }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -uo pipefail
-          BRUTO=$(npx --yes wrangler@"$WRANGLER_VERSION" deployments status \
-                    "$WRANGLER_ENV_FLAG" --json 2>/dev/null || true)
-          ID=$(printf '%s' "$BRUTO" | node -e '
-            let b = "";
-            process.stdin.on("data", d => b += d).on("end", () => {
-              try {
-                const i = b.search(/[[{]/);
-                const r = JSON.parse(b.slice(i < 0 ? 0 : i));
-                const v = (r.versions || r.result?.versions || [])[0];
-                console.log(v?.version_id || v?.id || r.version_id || "");
-              } catch { console.log(""); }
-            });' || true)
-          if [[ "$ID" =~ ${UUID_RE:?} ]]; then
-            echo "version_id=$ID" >> "$GITHUB_OUTPUT"
-            echo "Em produção agora: $ID (alvo de reversão)"
-          else
-            echo "::warning::Não consegui ler a versão atual; uma reversão usaria o modo implícito de 'wrangler rollback'."
-          fi
-
-      # ---------------------------------------------------------------------
-      # Promoção: 100% do tráfego para a MESMA versão que passou no smoke
+      # Promoção: 100% do tráfego para a MESMA versão que foi enviada
       # ---------------------------------------------------------------------
       - name: Promover para produção
         id: promote
@@ -423,35 +425,36 @@ jobs:
             --message "CI $GITHUB_RUN_ID — $(git log -1 --pretty=%s | head -c 80)"
           echo "promoted=true" >> "$GITHUB_OUTPUT"
 
-      # `versions upload`/`versions deploy` NÃO aplicam `[triggers] crons` (é
-      # configuração não-versionada, como `preview_urls`): o `*/5` ficou no
-      # wrangler.toml de 18/10 a 19/11/2026 sem nunca chegar à Cloudflare. Este
-      # passo confere os agendamentos pela API e aplica os do wrangler.toml se
-      # divergirem — só eles, sem rotas nem workers_dev. Ver o script.
-      - name: Aplicar os crons do wrangler.toml
-        if: ${{ steps.promote.outputs.promoted == 'true' || inputs.unversioned }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/aplica-crons.mjs
-
       # `sleep 20` era um chute: curto demais numa propagação lenta (falso
       # vermelho) e desperdício quando já estava pronto. Isto espera pelo SINAL,
       # e o número de tentativas fica registrado.
       - name: Esperar a propagação (por sinal, não por relógio)
         id: readiness
         if: ${{ steps.promote.outputs.promoted == 'true' || inputs.unversioned }}
+        env:
+          # Vazia no caminho não versionado: ali não há ID para comparar.
+          ESPERADA: ${{ steps.resolve.outputs.version_id }}
         run: |
           BASE="https://${WORKER_NAME}.lucafchala.workers.dev"
+          CODE=""
           for i in $(seq 1 30); do
-            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE/api/healthz" || true)
-            if [ "$CODE" = "200" ]; then
+            CODE=$(curl -s -o healthz.json -w '%{http_code}' --max-time 10 "$BASE/api/healthz" || true)
+            ID=$(node -p 'try{require("./healthz.json").versao.id}catch{""}' 2>/dev/null || true)
+            # Logo após a promoção, um ponto da Cloudflare ainda responde com a
+            # versão anterior: o 200 sozinho deixaria o smoke testar a antiga.
+            if [ "$CODE" = "200" ] && { [ -z "$ESPERADA" ] || [ "$ID" = "$ESPERADA" ]; }; then
               echo "pronto após ${i} tentativa(s)"
               echo "tentativas=$i" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             sleep 2
           done
+          if [ "$CODE" = "200" ]; then
+            # De pé, mas sem confirmar o ID: não é motivo para reverter.
+            echo "::warning::O healthz responde 200, mas não com a versão promovida. O smoke roda; a tag não é criada."
+            echo "versao=nao-confirmada" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "::error::healthz não respondeu 200 em ~60s após a promoção"
           exit 1
 
@@ -485,14 +488,17 @@ jobs:
       # reverter "por via das dúvidas" mexeria no que o cliente vê sem motivo.
       - name: Reverter automaticamente se produção reprovou
         id: reversao
-        if: ${{ steps.smoke_prod.outcome == 'failure' && (steps.promote.outputs.promoted == 'true' || inputs.unversioned) }}
+        # `!cancelled()`: sem ele o `if` ganha um `success()` implícito, e um
+        # healthz que não volta (passo anterior vermelho, smoke pulado) deixava
+        # a versão ruim no ar.
+        if: ${{ !cancelled() && (steps.promote.outputs.promoted == 'true' || steps.unversioned.outcome == 'success') && steps.smoke_prod.outcome != 'success' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -uo pipefail
           ALVO="${{ steps.anterior.outputs.version_id }}"
-          echo "::error::O smoke de produção reprovou. Revertendo."
+          echo "::error::Produção não passou na verificação (healthz ou smoke). Revertendo."
 
           # `|| REV=$?` e não `REV=$?` depois do `fi`: o runner executa este bloco
           # com `bash -e`, então um rollback que falhasse mataria o step ANTES
@@ -537,21 +543,81 @@ jobs:
           echo "revertido=sem-confirmacao" >> "$GITHUB_OUTPUT"
           exit 1
 
+      # O que libera a tag (job `marcar`, o único com escrita no repositório).
+      - name: Deploy verificado
+        id: verificado
+        if: ${{ steps.promote.outputs.promoted == 'true' && github.event_name == 'push' && steps.smoke_prod.outcome == 'success' && steps.readiness.outputs.versao != 'nao-confirmada' }}
+        run: echo "sim=true" >> "$GITHUB_OUTPUT"
+
+      # `versions upload`/`versions deploy` NÃO aplicam `[triggers] crons` (é
+      # configuração não-versionada, como `preview_urls`): o `*/5` ficou no
+      # wrangler.toml de 18/10 a 19/11/2026 sem nunca chegar à Cloudflare. Este
+      # passo confere os agendamentos pela API e aplica os do wrangler.toml se
+      # divergirem — só eles, sem rotas nem workers_dev. Ver o script.
+      - name: Aplicar os crons do wrangler.toml
+        # Depois do smoke: um erro da API aqui deixa o job vermelho sem
+        # reverter um site que passou.
+        if: ${{ steps.smoke_prod.outcome == 'success' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/aplica-crons.mjs
+
+      # ---------------------------------------------------------------------
+      # Observabilidade: o resumo responde "o que foi para produção, e passou?"
+      # sem abrir log de step nenhum.
+      # ---------------------------------------------------------------------
+      - name: Resumo do deploy
+        if: always()
+        env:
+          UNVERSIONED: ${{ inputs.unversioned }}
+        run: |
+          {
+            echo "## Deploy"
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Commit | \`${GITHUB_SHA::7}\` — $(git log -1 --pretty=%s | head -c 70) |"
+            echo "| Disparo | \`${{ github.event_name }}\` |"
+            echo "| Wrangler | \`${WRANGLER_VERSION:-?}\` |"
+            echo "| Versão | \`${{ steps.resolve.outputs.version_id || '—' }}\` |"
+            echo "| Promovido | ${{ steps.promote.outputs.promoted == 'true' && '✅ 100% do tráfego' || (steps.unversioned.outcome == 'success' && '✅ publicada direto (não versionado)') || (steps.resolve.outputs.version_id && '⏸️ não (só enviada, sem tráfego)') || '—' }} |"
+            echo "| Propagação | ${{ steps.readiness.outputs.tentativas && format('{0} tentativa(s)', steps.readiness.outputs.tentativas) || '—' }} |"
+            echo "| Migrações D1 | ${{ steps.migrations.outputs.estado == 'ok' && '✅ esquema no lugar' || (steps.migrations.outputs.estado == 'indeterminado' && '⚠️ indeterminado (deploy seguiu)') || (steps.migrations.outputs.estado == 'quebrado' && '❌ esquema quebrado') || '—' }} |"
+            echo "| Smoke de produção | ${{ steps.smoke_prod.outcome == 'success' && '✅ passou' || (steps.smoke_prod.outcome == 'failure' && '❌ reprovou' || '—') }} |"
+            echo "| Reversão | ${{ steps.reversao.outputs.revertido == 'sim' && '🔙 revertido — o commit NÃO está em produção' || (steps.reversao.outputs.revertido && '🚨 reversão com problema — confira o site' || '—') }} |"
+            echo
+            if [ -n "${{ steps.resolve.outputs.version_id }}" ] && [ "${{ steps.promote.outputs.promoted }}" != "true" ] && [ "$UNVERSIONED" != "true" ]; then
+              echo "> A versão foi enviada à Cloudflare, mas **não** recebeu tráfego nem smoke."
+              echo "> Para promovê-la: rode este workflow com \`version_id\` = \`${{ steps.resolve.outputs.version_id }}\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  marcar:
+    name: Tag e Release
+    needs: deploy
+    # `!cancelled()`: um erro nos crons deixa o `deploy` vermelho, mas a versão
+    # passou no smoke e continua no ar; a tag vale.
+    if: ${{ !cancelled() && needs.deploy.outputs.verificado == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Histórico completo: a tag precisa enxergar as que já existem.
+          fetch-depth: 0
+
       # ---------------------------------------------------------------------
       # Rastreabilidade: a tag deixa de ser ação manual
       # ---------------------------------------------------------------------
       # O TODO.md pedia "marcar releases com tag para que rollback seja um SHA
       # conhecido em vez de arqueologia no log", e o repositório não tinha
       # nenhuma — porque dependia de alguém lembrar. Agora é consequência
-      # automática de um deploy que passou nos dois smokes.
-      # `smoke_prod.outcome == 'success'` é novo e importante: antes, o passo de
-      # smoke falhando matava o job e a tag simplesmente não acontecia. Agora
-      # que o smoke é `continue-on-error`, a condição precisa ser explícita —
-      # senão o repositório ganharia uma tag `deploy-…` apontando para um commit
-      # que reprovou e foi revertido.
+      # automática de um deploy que passou no smoke de produção.
       - name: Marcar o release
         id: tag
-        if: ${{ steps.promote.outputs.promoted == 'true' && github.event_name == 'push' && steps.smoke_prod.outcome == 'success' }}
         run: |
           set -e
           # Lido ANTES de criar a tag nova: depois disso `git tag -l` já
@@ -560,9 +626,9 @@ jobs:
           TAG="deploy-$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "Deploy verificado — versão ${{ steps.resolve.outputs.version_id }}"
+          git tag -a "$TAG" -m "Deploy verificado — versão ${{ needs.deploy.outputs.version_id }}"
           git push origin "$TAG"
-          echo "TAG_CRIADA=$TAG" >> "$GITHUB_ENV"
+          echo "Tag: \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "prev_tag=$PREV_TAG" >> "$GITHUB_OUTPUT"
 
@@ -574,7 +640,7 @@ jobs:
       # `continue-on-error: true` aqui É tolerância de verdade, ao contrário
       # do uso no smoke de produção acima: esta chamada não tem efeito
       # colateral em produção nenhum, então uma falha dela não pode marcar
-      # vermelho um deploy que já publicou e passou nos dois smokes — mas
+      # vermelho um deploy que já publicou e passou no smoke — mas
       # "best-effort" só vale quando o passo AVISA que falhou
       # (`::warning::` + a resposta da API no log), nunca quando engole a
       # diferença em silêncio (ver TODO.md, "Regras vivas" → "Passo
@@ -591,7 +657,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.tag.outputs.tag }}
           PREV_TAG: ${{ steps.tag.outputs.prev_tag }}
-          VERSION_ID: ${{ steps.resolve.outputs.version_id }}
+          VERSION_ID: ${{ needs.deploy.outputs.version_id }}
         run: |
           set -uo pipefail
           if [ -n "$PREV_TAG" ]; then
@@ -616,35 +682,4 @@ jobs:
             exit 1
           fi
           echo "Release criada: $TAG"
-
-      # ---------------------------------------------------------------------
-      # Observabilidade: o resumo responde "o que foi para produção, e passou?"
-      # sem abrir log de step nenhum.
-      # ---------------------------------------------------------------------
-      - name: Resumo do deploy
-        if: always()
-        env:
-          UNVERSIONED: ${{ inputs.unversioned }}
-        run: |
-          {
-            echo "## Deploy"
-            echo
-            echo "| | |"
-            echo "| --- | --- |"
-            echo "| Commit | \`${GITHUB_SHA::7}\` — $(git log -1 --pretty=%s | head -c 70) |"
-            echo "| Disparo | \`${{ github.event_name }}\` |"
-            echo "| Wrangler | \`${WRANGLER_VERSION:-?}\` |"
-            echo "| Versão | \`${{ steps.resolve.outputs.version_id || '—' }}\` |"
-            echo "| Promovido | ${{ steps.promote.outputs.promoted == 'true' && '✅ 100% do tráfego' || '⏸️ não (só enviada, sem tráfego)' }} |"
-            echo "| Propagação | ${{ steps.readiness.outputs.tentativas && format('{0} tentativa(s)', steps.readiness.outputs.tentativas) || '—' }} |"
-            echo "| Migrações D1 | ${{ steps.migrations.outputs.estado == 'ok' && '✅ esquema no lugar' || (steps.migrations.outputs.estado == 'indeterminado' && '⚠️ indeterminado (deploy seguiu)' || '❌ esquema quebrado') }} |"
-            echo "| Smoke de produção | ${{ steps.smoke_prod.outcome == 'success' && '✅ passou' || (steps.smoke_prod.outcome == 'failure' && '❌ reprovou' || '—') }} |"
-            echo "| Reversão | ${{ steps.reversao.outputs.revertido == 'sim' && '🔙 revertido — o commit NÃO está em produção' || (steps.reversao.outputs.revertido && '🚨 reversão com problema — confira o site' || '—') }} |"
-            echo "| Tag | \`${TAG_CRIADA:-—}\` |"
-            echo "| Release | ${{ steps.release.outcome == 'success' && format('✅ https://github.com/{0}/releases/tag/{1}', github.repository, steps.tag.outputs.tag) || (steps.release.outcome == 'failure' && '⚠️ tag criada, Release falhou — ver log do passo' || '—') }} |"
-            echo
-            if [ "${{ steps.promote.outputs.promoted }}" != "true" ] && [ "$UNVERSIONED" != "true" ]; then
-              echo "> A versão foi enviada à Cloudflare, mas **não** recebeu tráfego nem smoke."
-              echo "> Para promovê-la: rode este workflow com \`version_id\` = \`${{ steps.resolve.outputs.version_id }}\`."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Release: https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
