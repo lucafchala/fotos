@@ -841,11 +841,21 @@ describe('POST /api/envio/inicia', () => {
     expect(G.aberturas).toHaveLength(0);
   });
 
-  it('teto do dia em megabytes: o tamanho prometido conta, arredondado para cima', async () => {
-    await counterStub(env).increment('envio:mb:entrenos2026', ENVIO_TETO_MB_DIA);
+  it('teto do dia em bytes: conta o que chega; prometer não gasta o dia de ninguém', async () => {
+    for (let i = 0; i < 45; i++) expect((await inicia({ tamanho: 5 * 1024 ** 3 })).status).toBe(200);
+    const { sessao } = await (await inicia()).json();
+    G.partes = [];
+    await parte(sessao, 0, jpeg(300_000));
+    const dia = `d:${hojeEmSaoPaulo()}:envio:bytes:entrenos2026`;
+    expect(await counterStub(env).value(dia)).toBe(300_000);
+
+    await counterStub(env).increment('envio:bytes:entrenos2026', ENVIO_TETO_MB_DIA * 1048576);
     let r = await inicia({ tamanho: 1 });
     expect(r.status).toBe(429);
     expect((await r.json()).codigo).toBe('teto');
+    // O que já tinha começado ainda termina, mas não sem fim: até o dobro.
+    await counterStub(env).increment('envio:bytes:entrenos2026', ENVIO_TETO_MB_DIA * 1048576);
+    expect((await parte(sessao, 0, jpeg(300_000))).status).toBe(429);
     // Outro álbum não divide o teto.
     await saveEvents(env, [structuredClone(EVENTO), { ...EVENTO, id: '2', slug: 'outro-album' }]);
     r = await post('/api/envio/inicia', {

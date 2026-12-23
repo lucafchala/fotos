@@ -3392,18 +3392,21 @@ export async function sendConfirmationEmail(env, req) {
     : 'Analisaremos o pedido em breve.';
   // O endereço é digitado por quem envia e pode ser de outra pessoa: nada de
   // texto livre volta nele. Da identificação, só o que é um número de foto.
-  const numeroDaFoto = !galeria && /^(?:[A-Za-z]{0,5}[ _#-]?)?\d{1,8}(?:\.(?:jpe?g|png|heic))?$/i.test(req.value || '') ? String(req.value) : '';
+  // Nem o nome do arquivo (na foto da turma, quem escolhe é quem enviou), nem o
+  // slug de um projeto que não existe, que virava assunto do e-mail.
+  const identificacao = String((galeria ? req.fotoNome : req.value) || '');
+  const numeroDaFoto = /^(?:[A-Za-z]{0,5}[ _#-]?)?\d{1,8}(?:\.(?:jpe?g|png|heic|mp4|mov))?$/i.test(identificacao) ? identificacao : '';
+  const titulo = req.eventId ? String(req.eventTitle || '') : '';
 
   const html = `
 <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1a1a1a">
   <h2 style="font-size:18px;margin-bottom:4px">Solicitação recebida</h2>
   <p style="color:#888;font-size:13px;margin-bottom:20px">fotos.lucafchala.com</p>
-  <p style="font-size:14px;line-height:1.6;margin-bottom:16px">Olá! Confirmamos o recebimento do seu pedido de remoção de foto do projeto <strong>${esc(req.eventTitle)}</strong>.</p>
+  <p style="font-size:14px;line-height:1.6;margin-bottom:16px">Olá! Confirmamos o recebimento do seu pedido de remoção de foto${titulo ? ` do projeto <strong>${esc(titulo)}</strong>` : ''}.</p>
   <table style="width:100%;border-collapse:collapse;font-size:14px">
-    <tr><td style="padding:8px 0;color:#666;width:120px">Projeto</td><td style="padding:8px 0"><strong>${esc(req.eventTitle)}</strong></td></tr>
-    <tr><td style="padding:8px 0;color:#666">Tipo</td><td style="padding:8px 0">${esc(methodLabel)}</td></tr>
+    ${titulo ? `<tr><td style="padding:8px 0;color:#666;width:120px">Projeto</td><td style="padding:8px 0"><strong>${esc(titulo)}</strong></td></tr>` : ''}
+    <tr><td style="padding:8px 0;color:#666;width:120px">Tipo</td><td style="padding:8px 0">${esc(methodLabel)}</td></tr>
     ${numeroDaFoto ? `<tr><td style="padding:8px 0;color:#666">Identificação</td><td style="padding:8px 0">${esc(numeroDaFoto)}</td></tr>` : ''}
-    ${galeria && req.fotoNome ? `<tr><td style="padding:8px 0;color:#666">Foto</td><td style="padding:8px 0">${esc(req.fotoNome)}</td></tr>` : ''}
   </table>
   <p style="margin-top:24px;font-size:14px;line-height:1.6;color:#444">${esc(fecho)}</p>
   <p style="margin-top:12px;font-size:13px;line-height:1.6;color:#666">Em caso de dúvidas, fale comigo pelo <a href="https://wa.me/5511989211178" style="color:#888">WhatsApp</a> ou por <a href="mailto:suporte@lucafchala.com" style="color:#888">suporte@lucafchala.com</a>.</p>
@@ -3417,7 +3420,7 @@ export async function sendConfirmationEmail(env, req) {
     body: corpoResend(env, {
       from: 'Fotos <noreply@lucafchala.com>',
       to: [req.email],
-      subject: `Solicitação recebida — ${req.eventTitle}`,
+      subject: titulo ? `Solicitação recebida — ${titulo}` : 'Solicitação recebida',
       html,
     }),
   });

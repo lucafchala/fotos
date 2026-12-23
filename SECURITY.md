@@ -144,8 +144,10 @@ issue before any public disclosure.
   never the address — and of its *canonical* form: `+tag` aliases are
   refused outright, and Gmail dots / `googlemail.com` collapse into one key,
   so `ana+1@`, `a.n.a@` and `ana@googlemail.com` can't each get their own
-  quota against the same inbox; `emailCanonico()` in `src/utils.js`) and per day for the whole account (40 —
-  `EMAIL_CODE_DAILY_CAP`), which protects the Resend quota shared with the
+  quota against the same inbox; `emailCanonico()` in `src/utils.js`), per IP per
+  day (15 — `EMAIL_CODE_PER_IP_PER_DAY`) and per day for the whole account (40 —
+  `EMAIL_CODE_DAILY_CAP`; the entry code of access-controlled projects has its
+  own 40, spent only by addresses on the owner's list), which protects the Resend quota shared with the
   removal and support forms. When the daily cap is hit, the path answers 503
   with the WhatsApp fallback and `/api/healthz` reports it in `problems`.
   Guessing a code: 1 in a million per try, 120 tries/hour/IP.

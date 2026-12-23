@@ -1834,7 +1834,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                   </label>
                 </div>
               </div>
-              ${ajuda('dica-aprovados', `Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, dá para tocar em "Procurar nas fotos da festa" e ver se o rosto aparece nas fotos (uma busca na AWS por toque, só quando você pede). A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a>`,
+              ${ajuda('dica-aprovados', `Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, o rosto é procurado nas fotos da festa no próprio envio: quem aparece nelas entra na hora, com o nome que digitou, e só os outros esperam por você (o botão "Procurar nas fotos da festa" repete a busca). <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a>`,
                 `A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista".`)}
             </div>
           </section>

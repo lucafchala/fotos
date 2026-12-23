@@ -253,7 +253,7 @@ export async function handleEnvioPasse(request, env, ctx) {
 }
 
 /**
- * Soma `by` ao contador do dia e devolve o total DE HOJE (o objeto Counter
+ * Soma `by` ao contador do dia (0: só lê) e devolve o total DE HOJE (o objeto Counter
  * guarda a série por dia sozinho). Falha aberta: sem o contador o teto do dia
  * não é conferido — o espaço livre do Drive segue conferido.
  * @param {Env} env @param {string} chave @param {number} by
@@ -261,13 +261,23 @@ export async function handleEnvioPasse(request, env, ctx) {
 async function somaDoDia(env, chave, by) {
   try {
     const c = counterStub(env);
-    await c.increment(chave, by);
+    if (by) await c.increment(chave, by);
     return await c.value(`d:${hojeEmSaoPaulo()}:${chave}`);
   } catch (e) {
     noteDegraded('contador não gravado', `${chave} (teto do dia do envio não conferido) — ${errMessage(e).slice(0, 120)}`, e);
     return 0;
   }
 }
+
+/**
+ * Quanto o álbum já recebeu hoje, em bytes. Conta o que CHEGA (cada parte), não
+ * o tamanho declarado em `inicia`: contando a promessa, 40 pedidos de 5 GB sem
+ * mandar um byte fechavam o envio de todos até a virada do dia.
+ * @param {string} slug
+ */
+const chaveDosBytes = slug => `envio:bytes:${slug}`;
+const ENVIO_TETO_BYTES_DIA = ENVIO_TETO_MB_DIA * 1048576;
+const TETO_DO_DIA = 'O álbum já recebeu muitas fotos hoje. Tente de novo amanhã.';
 
 /**
  * POST /api/envio/inicia { slug, passe, pasta, nome, tamanho, modificado, fp, assinatura }
@@ -317,10 +327,9 @@ export async function handleEnvioInicia(request, env, ctx) {
       return jsonOk({ ok: true, duplicada: true });
     }
     if (!await cabeNoDrive(env, tamanho)) throw new EnvioError('cheio', 'sem margem de espaço no Drive do envio');
-    // Tetos do dia, por álbum: arquivos começados e megabytes prometidos.
-    const TETO = 'O álbum já recebeu muitas fotos hoje. Tente de novo amanhã.';
-    if (await somaDoDia(env, `envio:arquivos:${slug}`, 1) > ENVIO_TETO_ARQUIVOS_DIA) return erroDeEnvio(TETO, 'teto', 429);
-    if (await somaDoDia(env, `envio:mb:${slug}`, Math.ceil(tamanho / 1048576)) > ENVIO_TETO_MB_DIA) return erroDeEnvio(TETO, 'teto', 429);
+    // Tetos do dia, por álbum: arquivos começados e bytes recebidos.
+    if (await somaDoDia(env, `envio:arquivos:${slug}`, 1) > ENVIO_TETO_ARQUIVOS_DIA) return erroDeEnvio(TETO_DO_DIA, 'teto', 429);
+    if (await somaDoDia(env, chaveDosBytes(slug), 0) >= ENVIO_TETO_BYTES_DIA) return erroDeEnvio(TETO_DO_DIA, 'teto', 429);
     const uri = await criaSessao(env, {
       pasta: destino.id, rk: destino.rk, nome, mime: tipo.mime, tamanho, fp: body.fp,
       descricao: descricaoDoEnvio(assinatura), modificado: dataModificada(body.modificado),
@@ -374,6 +383,9 @@ export async function handleEnvioParte(request, env, ctx, url) {
     ctx.waitUntil(cancelaSessao(s.u));
     return erroDeEnvio('O conteúdo deste arquivo não é o de uma foto ou de um vídeo.', 'tipo', 415);
   }
+  // O que já começou pode terminar depois do teto; até o dobro dele, para quem
+  // abriu muitas sessões antes não passar sem limite.
+  if (await somaDoDia(env, chaveDosBytes(s.s), n) > 2 * ENVIO_TETO_BYTES_DIA) return erroDeEnvio(TETO_DO_DIA, 'teto', 429);
   try {
     /** @type {Awaited<ReturnType<typeof enviaParte>>} */
     let r;

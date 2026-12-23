@@ -253,6 +253,14 @@ describe('sendRemovalEmail / sendResolvedEmail / sendSupportEmail / sendConfirma
 
       expect(await sendConfirmationEmail(env, { ...REQ, email: 'requester@x.com' })).toBe(true);
       expect(calls[3].body.to).toEqual(['requester@x.com']);
+
+      // O endereço pode ser de outra pessoa: nada que o visitante escolhe volta nele.
+      await sendConfirmationEmail(env, { ...REQ, email: 'v@x.com', eventId: undefined, eventTitle: 'ligue-ja-0800', origem: 'galeria', method: 'galeria', fotoNome: 'veja golpe.example.com.jpg' });
+      expect(calls[4].body.subject).toBe('Solicitação recebida');
+      expect(calls[4].body.html).not.toMatch(/ligue-ja|golpe/);
+      await sendConfirmationEmail(env, { ...REQ, email: 'v@x.com', eventId: 'e1', eventTitle: 'Formatura', origem: 'galeria', method: 'galeria', fotoNome: 'DSC_0123.JPG' });
+      expect(calls[5].body.subject).toBe('Solicitação recebida — Formatura');
+      expect(calls[5].body.html).toContain('DSC_0123.JPG');
     } finally {
       globalThis.fetch = originalFetch;
     }
