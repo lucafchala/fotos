@@ -105,8 +105,8 @@ Formulário em `/suporte`; handler `handleSupportRequest()` (`src/rota-pedidos.j
 | --- | --- |
 | **Dados** | Tempos de carregamento e de resposta (FCP, LCP, TTFB, INP, tempo das imagens e do filtro), estabilidade da página (CLS), contagem de imagens, largura da viewport, até 3 mensagens de erro de JavaScript por visita (sem URL, e-mail nem token, cortadas em 200 caracteres), `colo` (datacenter Cloudflare) e `country`. |
 | **Dado pessoal?** | **Não.** Sem identificador, sem cookie, sem IP, sem sessão. `country` é granularidade de país. |
-| **Destino** | Log estruturado do Cloudflare e Workers Analytics Engine (dataset `fotos_perf`), da mesma Cloudflare. **Nunca gravado em KV.** |
-| **Retenção** | Log: a do Cloudflare Logs. Analytics Engine: três meses, apagado pela própria Cloudflare. |
+| **Destino** | Log estruturado do Cloudflare e Workers Analytics Engine (dataset `fotos_perf`), da mesma Cloudflare; e a contagem por dia (quantas amostras deram cada tempo, e cada mensagem de erro) num Durable Object do site, que o painel lê. **Nunca gravado em KV.** |
+| **Retenção** | Log: a do Cloudflare Logs. Analytics Engine: três meses, apagado pela própria Cloudflare. Contagem por dia: 90 dias, podada na primeira amostra de cada dia. |
 | **Base legal** | **Art. 7º, IX**. |
 
 ---

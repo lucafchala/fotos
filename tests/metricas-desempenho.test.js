@@ -1,75 +1,85 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
-import { withDurableObjects } from './helpers/do.js';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
 
-// O bloco "Desempenho para os visitantes" do painel (#134). O que falha em
-// silêncio aqui: contar o "-1" (sem dado) como medição, e trocar o token de
-// leitura pelo CF_ANALYTICS_TOKEN, que é público e vai no HTML.
+// O bloco "Desempenho para os visitantes" do painel (#134), de ponta a ponta:
+// o beacon soma no Durable Object 'desempenho' e o painel lê de lá.
 const SITE = 'https://fotos.lucafchala.com';
 const TOKEN = 'ab'.repeat(32);
-const CONTA = '0123456789abcdef'.repeat(2);
+let worker, env;
 
-async function pede(extra = {}, { logado = true } = {}) {
-  // Módulo novo a cada pedido: a memória de 5 min é do isolate.
+beforeEach(async () => {
+  // Módulo novo a cada teste: o teto por minuto é memória do isolate.
   vi.resetModules();
-  const worker = (await import('../src/index.js')).default;
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  worker = (await import('../src/index.js')).default;
   const kv = new Map([[`admin_session:${TOKEN}`, JSON.stringify({ createdAt: Date.now() })]]);
-  const env = withDurableObjects({
+  env = withDurableObjects({
     FOTOS: { get: async k => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async k => { kv.delete(k); }, list: async () => ({ keys: [], list_complete: true }) },
-    ...extra,
   });
-  const chama = () => worker.fetch(new Request(`${SITE}/api/metrics/desempenho`, {
-    headers: logado ? { Cookie: `__Host-session=${TOKEN}` } : {},
-  }), env, { waitUntil() {} });
-  return { chama, res: await chama() };
-}
-const LIGADO = { PERF_LEITURA_TOKEN: 'segredo-de-leitura', PERF_CONTA_ID: CONTA };
+});
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+const visita = corpo => worker.fetch(new Request(`${SITE}/api/perf`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }), env, { waitUntil() {} });
+const le = (logado = true) => worker.fetch(new Request(`${SITE}/api/metrics/desempenho`, { headers: logado ? { Cookie: `__Host-session=${TOKEN}` } : {} }), env, { waitUntil() {} });
+const guardado = () => env.COUNTER.get('desempenho').ctx.storage._map;
 
-describe('GET /api/metrics/desempenho', () => {
-  it('sem sessão: 401, sem falar com a Cloudflare', async () => {
-    const f = vi.fn(); vi.stubGlobal('fetch', f);
-    expect((await pede(LIGADO, { logado: false })).res.status).toBe(401);
-    expect(f).not.toHaveBeenCalled();
+describe('desempenho para os visitantes', () => {
+  it('sem sessão: 401', async () => { expect((await le(false)).status).toBe(401); });
+
+  it('sem nenhuma visita medida: vazio, não zero', async () => {
+    expect(await (await le()).json()).toEqual({ dias: 7, paginas: {}, erros: [] });
   });
 
-  it('sem os secrets, ou só com o CF_ANALYTICS_TOKEN: não configurado, sem pedido', async () => {
-    const f = vi.fn(); vi.stubGlobal('fetch', f);
-    for (const e of [{}, { CF_ANALYTICS_TOKEN: 'x', PERF_CONTA_ID: CONTA }, { ...LIGADO, PERF_CONTA_ID: '../../zones' }]) {
-      expect(await (await pede(e)).res.json()).toEqual({ configurado: false });
-    }
-    expect(f).not.toHaveBeenCalled();
-  });
-
-  it('lê o p75 sem o "-1", aceita número em texto e guarda por 5 min', async () => {
-    const sqls = [];
-    const f = vi.fn(async (url, init) => {
-      expect(String(url)).toBe(`https://api.cloudflare.com/client/v4/accounts/${CONTA}/analytics_engine/sql`);
-      expect(init.headers.Authorization).toBe('Bearer segredo-de-leitura');
-      sqls.push(init.body);
-      const data = init.body.includes('blob5') ? [{ tipo: 'error', msg: 'x is undefined', n: '3' }]
-        : init.body.includes('double2') ? [{ pagina: 'event', p75: '2100', n: '40' }, { pagina: 'outra', p75: 1, n: 1 }] : [];
-      return Response.json({ data });
+  it('p75 por página, arredondado para cima; medida que faltou não conta como zero', async () => {
+    for (const lcp of [900, 1210, 2010, 9000]) await visita({ page: 'event', lcp });
+    await visita({ page: 'event', inp: 41, cls: 0.07 });
+    await visita({ page: 'gallery', cls: 0 });
+    const d = await (await le()).json();
+    expect(d.paginas).toEqual({
+      event: { lcp: { p75: 2100, n: 4 }, inp: { p75: 50, n: 1 }, cls: { p75: 0.07, n: 1 } },
+      gallery: { cls: { p75: 0, n: 1 } },
     });
-    vi.stubGlobal('fetch', f);
-    const { res, chama } = await pede(LIGADO);
-    expect(await res.json()).toEqual({
-      configurado: true, dias: 7,
-      paginas: { event: { lcp: { p75: 2100, n: 40 } } },
-      erros: [{ tipo: 'error', msg: 'x is undefined', n: 3 }],
-    });
-    for (const [col] of [['double2'], ['double7'], ['double8']]) {
-      expect(sqls.some(q => q.includes(`(${col}, _sample_interval)`) && q.includes(`${col} >= 0`) && q.includes("index1 != 'error'"))).toBe(true);
-    }
-    await chama();
-    expect(f).toHaveBeenCalledTimes(4);
   });
 
-  it('Cloudflare fora: 502, sem devolver o texto dela nem o token', async () => {
+  it('conta os erros repetidos e devolve os 5 mais comuns', async () => {
+    for (let i = 0; i < 7; i++) for (let j = 0; j <= i; j++) await visita({ errs: [{ k: 'error', m: `falha: ${'x'.repeat(i + 1)}` }] });
+    const { erros } = await (await le()).json();
+    expect(erros).toHaveLength(5);
+    expect(erros[0]).toEqual({ tipo: 'error', msg: `falha: ${'x'.repeat(7)}`, n: 7 });
+  });
+
+  it('valor forjado tem teto, e mensagem "__proto__" ou "constructor" é só texto', async () => {
+    await visita({ page: 'event', lcp: 119000, cls: 99, errs: [{ m: '__proto__' }, { m: 'constructor' }] });
+    const d = await (await le()).json();
+    expect(d.paginas.event).toEqual({ lcp: { p75: 30000, n: 1 }, cls: { p75: 2, n: 1 } });
+    expect(d.erros.map(e => [e.msg, e.n])).toEqual([['__proto__', 1], ['constructor', 1]]);
+  });
+
+  it('endereço público: no máximo 120 somas por minuto e 50 mensagens diferentes por dia', async () => {
+    for (let i = 0; i < 130; i++) await visita({ page: 'event', lcp: 1000, errs: i < 60 ? [{ m: `m${i}` }] : [] });
+    expect((await (await le()).json()).paginas.event.lcp.n).toBe(120);
+    const [dia] = [...guardado()].filter(([k]) => k.startsWith('p:')).map(([, v]) => v);
+    expect(Object.keys(dia.e)).toHaveLength(50);
+  });
+
+  it('o painel olha 7 dias e o objeto guarda 90', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = Date.parse('2027-01-10T15:00:00Z');
+    vi.setSystemTime(t0);
+    const obj = env.COUNTER.get('desempenho');
+    await obj.somaDesempenho('event', { lcp: 1000 }, []);
+    vi.setSystemTime(t0 + 7 * 86400e3);
+    await obj.somaDesempenho('event', { lcp: 2000 }, []);
+    expect(await obj.desempenho('2027-01-11')).toEqual([{ m: { 'event:lcp': { 2000: 1 } }, e: {} }]);
+    vi.setSystemTime(t0 + 90 * 86400e3);
+    await obj.somaDesempenho('event', { lcp: 3000 }, []);
+    expect([...guardado().keys()].filter(k => k.startsWith('p:'))).toEqual(['p:2027-01-17', 'p:2027-04-10']);
+  });
+
+  it('Durable Object fora: a visita segue em 204 e o painel recebe 502', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.stubGlobal('fetch', async () => new Response('token segredo-de-leitura inválido', { status: 403 }));
-    const { res } = await pede(LIGADO);
-    expect(res.status).toBe(502);
-    expect(await res.text()).not.toContain('segredo');
+    env.COUNTER = brokenDONamespace();
+    expect((await visita({ page: 'event', lcp: 1000 })).status).toBe(204);
+    expect((await le()).status).toBe(502);
   });
 });

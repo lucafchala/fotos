@@ -26,8 +26,6 @@ import { FONTS } from './content/fonts.js';
  *   ADMIN_EMAIL?: string,
  *   SIGNING_SECRET?: string,
  *   CF_ANALYTICS_TOKEN?: string,
- *   PERF_LEITURA_TOKEN?: string,
- *   PERF_CONTA_ID?: string,
  *   KUMA_PUSH_URL?: string,
  *   GOOGLE_DRIVE_API_KEY?: string,
  *   GOOGLE_OAUTH_CLIENT_ID?: string,

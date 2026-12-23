@@ -52,7 +52,7 @@ exceções nomeadas na própria tabela (cópias de backup, prévia, fotografias)
 | **Última visita à galeria** (`localStorage` do visitante, v3.1) | Até o visitante limpar os dados do site | Visita | Só no aparelho; não vai ao servidor | Não é tratado pelo site |
 | **Ambiente de prévia** (KV e D1 de teste, v2.0) | **Sem prazo automático** — limpeza manual | — | `npx wrangler preview delete` (a prévia); KV e D1 de prévia pelo painel da Cloudflare | Dados de teste do próprio controlador; pedidos de remoção nunca entram (ROPA §10). Exceção registrada: o cron não alcança prévias |
 | **Cookie de contagem de visualização** (`fv_*`) | 1 hora | Visita | `Max-Age` no browser | Não identifica |
-| **Telemetria de desempenho** | Log: retenção do Cloudflare Logs. Analytics Engine: três meses | Envio | A Cloudflare apaga sozinha | Não é dado pessoal |
+| **Telemetria de desempenho** | Log: retenção do Cloudflare Logs. Analytics Engine: três meses. Contagem por dia: 90 dias | Envio | A Cloudflare apaga sozinha; a contagem é podada na primeira amostra de cada dia | Não é dado pessoal |
 | **Fotografias dos eventos** (Drive) | **Sem prazo automático** | — | Remoção manual, a pedido ou por decisão do controlador | Ver observação abaixo |
 
 ---

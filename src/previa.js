@@ -251,8 +251,6 @@ export function envSimulado(env, estado) {
     TURNSTILE_SECRET_KEY: MODOS_TURNSTILE[/** @type {ModoTurnstile} */ (estado.turnstile)].segredo,
     KUMA_PUSH_URL: undefined,
     CF_ANALYTICS_TOKEN: undefined,
-    // O bloco de desempenho lê o dataset de produção: aqui mostraria visita real.
-    PERF_LEITURA_TOKEN: undefined,
   };
   if (estado.email === 'dono') {
     // Sem ADMIN_EMAIL não há "o dono" para quem desviar: nada sai, em vez de
