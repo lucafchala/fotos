@@ -101,7 +101,11 @@ export async function leControle(request, secret, evento) {
 const DOMINIOS_ABERTOS = new Set([
   'gmail.com', 'googlemail.com', 'hotmail.com', 'outlook.com', 'live.com', 'msn.com', 'yahoo.com', 'yahoo.com.br', 'icloud.com', 'me.com',
   'uol.com.br', 'bol.com.br', 'terra.com.br', 'ig.com.br', 'globo.com', 'aol.com', 'proton.me', 'protonmail.com', 'zoho.com', 'gmx.com',
+  'gmx.net', 'gmx.de', 'pm.me', 'ymail.com', 'rocketmail.com', 'mac.com', 'mail.com', 'yandex.com', 'yandex.ru', 'tutanota.com',
+  'tutamail.com', 'tuta.io', 'fastmail.com', 'zipmail.com.br', 'r7.com', 'oi.com.br',
 ]);
+// Os mesmos provedores com o final de cada país (outlook.com.br, hotmail.fr…).
+const DOMINIO_ABERTO_POR_PAIS_RE = /^(?:hotmail|outlook|live|msn|yahoo)\.(?:com(?:\.[a-z]{2})?|co\.[a-z]{2}|[a-z]{2})$/;
 const DOMINIO_RE = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 
 /**
@@ -148,7 +152,7 @@ export function normalizaListaDeEmails(texto) {
     if (x.startsWith('@') || !x.includes('@')) {
       const dom = x.startsWith('@') ? x.slice(1) : x;
       if (!DOMINIO_RE.test(dom)) return { ok: false, erro: `"${mostra}" não parece um e-mail nem um domínio.` };
-      if (DOMINIOS_ABERTOS.has(dom)) return { ok: false, erro: `"${dom}" é um provedor aberto: liberaria qualquer pessoa. Liste os endereços um a um.` };
+      if (DOMINIOS_ABERTOS.has(dom) || DOMINIO_ABERTO_POR_PAIS_RE.test(dom)) return { ok: false, erro: `"${dom}" é um provedor aberto: liberaria qualquer pessoa. Liste os endereços um a um.` };
       mapa.set(`d:${dom}`, `@${dom}`);
     } else {
       if (x.length > 254 || !EMAIL_RE.test(x)) return { ok: false, erro: `"${mostra}" não é um e-mail válido.` };

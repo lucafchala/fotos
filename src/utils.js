@@ -2715,6 +2715,15 @@ export async function cotaDeEmail(env, classe = 'comum') {
 }
 
 /**
+ * Ainda há vaga para um e-mail comum hoje? Só olha, não gasta: para a tela
+ * avisar ANTES de dizer "código enviado".
+ * @param {Env} env
+ */
+export async function haCotaDeEmail(env) {
+  return !env.RATELIMIT || peekRateLimit(env, 'global', 'email-dia-comum', EMAIL_TETO_DIA - EMAIL_RESERVA_ALERTAS, 86400);
+}
+
+/**
  * @param {Env} env
  * @param {Pedido} req
  */

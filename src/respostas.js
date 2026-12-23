@@ -18,10 +18,12 @@ export const SITE_URL = 'https://fotos.lucafchala.com';
 // ---------------------------------------------------------------------------
 // Segredo de assinatura dos tokens sem estado
 // ---------------------------------------------------------------------------
-// Um único segredo cobre o nonce de página do /api/drive-link e o token dos
-// formulários públicos; `purpose` no payload separa os usos.
+// Um único segredo cobre o nonce de página do /api/drive-link, o token dos
+// formulários públicos, os cookies de acesso, controle e prévia e o código por
+// e-mail; `purpose` no payload separa os usos.
 //
-// Sem o segredo, os dois controles ficam DESLIGADOS em vez de recusar tudo —
+// Sem o segredo, cookies e códigos falham fechados (ninguém entra por eles); já
+// o nonce e o token dos formulários ficam DESLIGADOS em vez de recusar tudo —
 // foge do "fail closed" do resto do arquivo de propósito: um segredo ausente é
 // erro de deploy, e fail-closed aqui derrubaria o site inteiro por causa de um
 // controle extra, por cima de defesas que continuam de pé (Turnstile, rate

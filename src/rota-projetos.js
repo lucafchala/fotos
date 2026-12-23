@@ -26,7 +26,7 @@ import { apagaInscricoes } from './aviso.js';
 import { credAws } from './rosto.js';
 import { apagaSnapshotsDoProjeto, acertaPastasDoProjeto, lerSnapshot } from './snapshot.js';
 import { apagaApagadasDoProjeto } from './sumiram.js';
-import { apagaAcessoDoProjeto } from './acesso.js';
+import { apagaAcessoDoProjeto, moveAcessoDoProjeto } from './acesso.js';
 
 /**
  * @typedef {import('./utils.js').Env} Env
@@ -453,6 +453,9 @@ export async function handleUpdateEvent(request, env, path) {
   await apagaCopiasDasOcultadas(env, existing.fotosOcultas, updated.fotosOcultas);
   await acertaAsPastas(env, existing, updated);
   await acertaOFimDoIndice(env, existing, updated);
+  if (updated.slug !== existing.slug) {
+    try { await moveAcessoDoProjeto(env, existing.slug, updated.slug); } catch (e) { noteDegraded('acesso: os dados não acompanharam a troca de endereço', `${existing.slug} → ${updated.slug}`, e); }
+  }
   return jsonOk(semHashes(updated));
 }
 
@@ -550,8 +553,8 @@ export async function handleDeleteEvent(request, env, path) {
   await apagaBuscaDoProjeto(env, removed.slug);
   await apagaEstadoDoIndexador(env, removed.slug);
   await apagaRostosEAvisosDoProjeto(env, removed);
-  // Evento só para aprovados (v6.3.0): pedidos, pessoas, aparelhos, a lista
-  // de nomes (D1), as selfies pendentes (R2) e a lista de cancelados (KV).
+  // Evento só para aprovados (v6.3.0): pedidos, pessoas, aparelhos (com os
+  // cancelamentos) e a lista de nomes (D1), e os quadros do rosto (R2).
   // Roda para qualquer projeto: um que já foi "Só aprovados" e mudou de tipo
   // também deixou linhas lá.
   try { await apagaAcessoDoProjeto(env, removed.slug); } catch (e) { noteDegraded('acesso: dados do projeto excluído não saíram', removed.slug, e); }

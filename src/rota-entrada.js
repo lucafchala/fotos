@@ -3,21 +3,21 @@
 // ficam em controle.js.
 
 import {
-  CONTROLE_SENHA_MIN, TURNSTILE_SITE_KEY, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, CONTROLE_SENHA_ERROS_IP_HORA, CONTROLE_SENHA_ERROS_DIA,
+  CONTROLE_SENHA_MIN, TURNSTILE_SITE_KEY, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, CONTROLE_SENHA_ERROS_IP_HORA, CONTROLE_SENHA_ERROS_DIA, CONTROLE_SENHA_ERROS_APARELHO_HORA,
   EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_DAILY_CAP, EMAIL_RE, CONTROLE_CODIGO_TTL_SECS, EMAIL_CODE_VERIFY_BUCKET,
   CONTROLE_CODIGO_TENTATIVAS, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA,
 } from './config.js';
 import { hashSenhaPrevia, senhaPreviaConfere } from './senha-previa.js';
 import {
   noteDegraded, verifySession, validateSlug, getEvents, checkRateLimit, peekRateLimit, sha256Hex, takeToken, sendDriveCodeEmail, sendErrorAlert,
-  cotaDeEmail, saveEvents,
+  cotaDeEmail, haCotaDeEmail, saveEvents,
 } from './utils.js';
 import {
   normalizaListaDeEmails, leListaDeEmails, gravaListaDeEmails, metodosDoControle, leControle, controleLigado, validadeDaGaleria, cookieDeControle,
   emailNaLista, chaveDoEmail,
 } from './controle.js';
 import { jsonErr, signingSecret, mintFormToken, html, readJsonBody, verifyTurnstile, jsonOk, tooManyRequests, jsonSemCache, checkAuth } from './respostas.js';
-import { temAcesso, pedidoDoAparelho } from './acesso.js';
+import { temAcesso, pedidoDoAparelho, novoId } from './acesso.js';
 import { temEditora } from './rota-previa.js';
 import { adminHtmlSecurityHeaders, verifyToken, HONEYPOT_FIELD, honeypotTripped, signToken } from './security.js';
 import { paginaDeEntradaHTML, paginaVencidaHTML, comAvisoDeValidade } from './ui/entrada.js';
@@ -200,8 +200,8 @@ export async function comFaixaDeValidade(res, evento) {
 }
 
 /**
- * O que as três rotas públicas da entrada têm em comum: o corpo, o slug, o
- * segredo e o token do formulário (a página aberta, com idade mínima).
+ * O que as três rotas públicas da entrada têm em comum: o corpo, o slug e o
+ * segredo. O token do formulário é conferido por quem o pede (senha e código).
  * @param {Request} request @param {Env} env
  * @returns {Promise<{ body: Record<string, any>, slug: string, secret: string } | Response>}
  */
@@ -222,11 +222,22 @@ async function formularioDaEntradaOk(secret, slug, formToken) {
   return jsonErr(t.reason === 'too-fast' ? 'Envio rápido demais. Espere um instante e tente de novo.' : 'A página ficou aberta muito tempo. Recarregue e tente de novo.', 400);
 }
 
+// O aparelho que errou a senha: um id nosso, assinado, por 1 h. Não identifica
+// ninguém; só separa quem erra de quem está no mesmo Wi-Fi.
+const COOKIE_DO_APARELHO = 'entrada_ap';
+
+/** O id do cookie do aparelho, ou ''. @param {Request} request @param {string} secret */
+async function aparelhoDaEntrada(request, secret) {
+  const m = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)entrada_ap=([a-f0-9]{16})\.([0-9a-z]+\.[A-Za-z0-9_-]+)/);
+  if (!m) return '';
+  return (await verifyToken(secret, m[2], { purpose: 'entrada-aparelho', scope: m[1] })).ok ? m[1] : '';
+}
+
 /**
  * POST /api/entrada/senha { slug, senha, form_token, turnstileToken } — entra
- * pela senha do projeto. Só a senha ERRADA gasta o limite (por IP e por dia
- * do projeto): o público de um evento é um IP só (RETOMADA §5.12), e quem
- * acerta não pode esbarrar no limite de quem erra.
+ * pela senha do projeto. Só a senha ERRADA gasta o limite (por aparelho, por IP
+ * e por dia do projeto; os números em config.js): o público de um evento é um
+ * IP só (RETOMADA §5.12), e quem acerta não pode esbarrar no erro dos outros.
  * @param {Request} request @param {Env} env
  */
 export async function handleEntradaSenha(request, env) {
@@ -238,6 +249,8 @@ export async function handleEntradaSenha(request, env) {
   if (honeypotTripped(body[HONEYPOT_FIELD])) return jsonErr('Senha incorreta.', 403);
   const erroForm = await formularioDaEntradaOk(secret, slug, body.form_token);
   if (erroForm) return erroForm;
+  const conhecido = await aparelhoDaEntrada(request, secret);
+  if (conhecido && !await peekRateLimit(env, conhecido, 'entrada-senha-aparelho', CONTROLE_SENHA_ERROS_APARELHO_HORA, 3600)) return jsonErr('Muitas tentativas. Tente de novo mais tarde.', 429);
   if (!await peekRateLimit(env, ip, 'entrada-senha-ip', CONTROLE_SENHA_ERROS_IP_HORA, 3600)) return jsonErr('Muitas tentativas. Tente de novo mais tarde.', 429);
   if (!await peekRateLimit(env, `global:${slug}`, 'entrada-senha-dia', CONTROLE_SENHA_ERROS_DIA, 86400)) return jsonErr('Muitas tentativas hoje. Tente amanhã.', 429);
   if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança falhou. Recarregue e tente de novo.', 403);
@@ -247,7 +260,12 @@ export async function handleEntradaSenha(request, env) {
   if (!certa || !evento) {
     await checkRateLimit(env, ip, 'entrada-senha-ip', CONTROLE_SENHA_ERROS_IP_HORA, 3600);
     await checkRateLimit(env, `global:${slug}`, 'entrada-senha-dia', CONTROLE_SENHA_ERROS_DIA, 86400);
-    return jsonErr('Senha incorreta.', 403);
+    const aparelho = conhecido || novoId();
+    await checkRateLimit(env, aparelho, 'entrada-senha-aparelho', CONTROLE_SENHA_ERROS_APARELHO_HORA, 3600);
+    const erro = jsonErr('Senha incorreta.', 403);
+    const assinado = await signToken(secret, { purpose: 'entrada-aparelho', scope: aparelho, ttlSecs: 3600 });
+    erro.headers.append('Set-Cookie', `${COOKIE_DO_APARELHO}=${aparelho}.${assinado}; Path=/api/entrada; Max-Age=3600; HttpOnly; Secure; SameSite=Lax`);
+    return erro;
   }
   const res = jsonOk({ ok: true });
   res.headers.set('Cache-Control', 'no-store');
@@ -280,7 +298,11 @@ export async function handleEntradaCodigo(request, env, ctx) {
   const hash = (await sha256Hex(canonico.chave)).slice(0, 32);
   // A isca responde como se tivesse mandado (e não manda nada).
   const resposta = async (/** @type {string} */ code) => {
-    const token = await signToken(secret, { purpose: 'entrada-email', scope: `${slug}|${hash}|${code}`, ttlSecs: CONTROLE_CODIGO_TTL_SECS });
+    // Duas assinaturas: a do código e, à parte, a de "este token foi emitido
+    // para este endereço" — conferível sem saber o código, antes de gastar limite.
+    const doCodigo = await signToken(secret, { purpose: 'entrada-email', scope: `${slug}|${hash}|${code}`, ttlSecs: CONTROLE_CODIGO_TTL_SECS });
+    const doEndereco = await signToken(secret, { purpose: 'entrada-endereco', scope: `${slug}|${hash}`, ttlSecs: CONTROLE_CODIGO_TTL_SECS });
+    const token = `${doCodigo}~${doEndereco}`;
     const res = jsonOk({ ok: true, token, ttl: CONTROLE_CODIGO_TTL_SECS });
     res.headers.set('Cache-Control', 'no-store');
     return res;
@@ -294,9 +316,12 @@ export async function handleEntradaCodigo(request, env, ctx) {
   if (!await checkRateLimit(env, hash, 'entrada-code-to', EMAIL_CODE_PER_ADDRESS_PER_HOUR, 3600)) {
     return jsonErr('Já enviamos códigos para este e-mail há pouco. Confira a caixa de entrada e o spam.', 429);
   }
-  if (!await peekRateLimit(env, 'conta', 'drive-code-dia', EMAIL_CODE_DAILY_CAP, 86400)) {
-    noteDegraded('código por e-mail esgotado hoje', `teto de ${EMAIL_CODE_DAILY_CAP}/dia atingido — volta na virada UTC`);
-    return jsonErr('A verificação por e-mail atingiu o limite de hoje. Tente amanhã ou use outra forma de entrar.', 503);
+  // As duas cotas do dia são olhadas ANTES de saber se o e-mail está na lista:
+  // a recusa é a mesma para todo mundo, e ninguém fica esperando um código que
+  // não vai sair.
+  if (!await peekRateLimit(env, 'conta', 'drive-code-dia', EMAIL_CODE_DAILY_CAP, 86400) || !await haCotaDeEmail(env)) {
+    noteDegraded('código por e-mail esgotado hoje', 'teto de e-mails do dia atingido — volta na virada UTC');
+    return jsonErr('O envio de códigos está fora do ar por hoje. Use outra forma de entrar ou fale com o fotógrafo pela página /suporte.', 503);
   }
   const code = codigoAleatorio();
   const resposta200 = await resposta(code);
@@ -333,17 +358,22 @@ export async function handleEntradaConfirmar(request, env) {
   if (code.length !== 6) return jsonErr('O código tem 6 números.', 400);
   const email = String(body.email || '').trim().toLowerCase().slice(0, 254);
   const canonico = EMAIL_RE.test(email) ? chaveDoEmail(email) : { ok: false };
-  const token = String(body.token || '');
+  const [token, doEndereco = ''] = String(body.token || '').split('~');
   if (!canonico.ok || !('chave' in canonico)) return jsonErr('Código incorreto. Confira o e-mail e tente de novo.', 403);
   const porIp = await takeToken(env, ip, 'entrada-confirma', EMAIL_CODE_VERIFY_BUCKET);
   if (!porIp.ok) return tooManyRequests(porIp.retryAfter);
   const hash = (await sha256Hex(canonico.chave)).slice(0, 32);
+  // Antes de gastar os limites do endereço e do código: sem um token que nós
+  // emitimos para ele, qualquer um trancava a entrada de outra pessoa.
+  const emitido = await verifyToken(secret, doEndereco, { purpose: 'entrada-endereco', scope: `${slug}|${hash}` });
+  if (!emitido.ok) {
+    return emitido.reason === 'invalid'
+      ? jsonErr('Código incorreto. Confira o e-mail e tente de novo.', 403)
+      : jsonErr('O código expirou. Peça um novo.', 410);
+  }
   const demais = () => jsonErr('Muitas tentativas com este código. Peça um novo.', 429);
   if (!await checkRateLimit(env, (await sha256Hex(token)).slice(0, 32), 'entrada-codigo-tok', CONTROLE_CODIGO_TENTATIVAS, CONTROLE_CODIGO_TTL_SECS)) return demais();
   if (!await checkRateLimit(env, hash, 'entrada-codigo-email', CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, 3600)) return demais();
-  // Vencido é vencido, seja qual for o código digitado.
-  const exp = parseInt(token.slice(0, Math.max(0, token.indexOf('.'))), 36);
-  if (Number.isFinite(exp) && Math.floor(Date.now() / 1000) > exp) return jsonErr('O código expirou. Peça um novo.', 410);
   const chk = await verifyToken(secret, token, { purpose: 'entrada-email', scope: `${slug}|${hash}|${code}` });
   if (!chk.ok) return jsonErr('Código incorreto. Confira o e-mail e tente de novo.', 403);
   const evento = (await getEvents(env)).find(e => e.slug === slug);

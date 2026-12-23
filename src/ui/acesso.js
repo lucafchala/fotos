@@ -12,13 +12,12 @@
 
 import { escape, fontFaceAlbumCSS } from '../utils.js';
 import { honeypotFieldHTML, HONEYPOT_FIELD } from '../security.js';
-import { PALETA_ALBUM as P, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_PEDIDO_VALIDADE_DIAS } from '../config.js';
+import { PALETA_ALBUM as P, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, ACESSO_CORTE_DIAS } from '../config.js';
 
 /** A marca do álbum com domínio próprio (`marcaDoAlbum`); null: a do site. @typedef {{ icone: string, apple: string } | null} Marca */
 
-// O texto do aceite das fotos do rosto: guardado com o pedido? Não — o pedido
-// guarda só que houve aceite (o servidor recusa sem ele); o texto canônico é
-// este, e a Privacidade (3.4) descreve o mesmo.
+// O texto do aceite das fotos do rosto. O servidor recusa o pedido sem ele e
+// grava no registro de consentimento (D1) o texto exato marcado (aceite.js).
 // 6.6.0 (13/12/2026, pedido do dono): o rosto é procurado nas fotos da festa
 // ASSIM QUE o pedido chega, e quem aparece nelas entra na hora. A página
 // aberta antes disso mostrou o texto antigo (ACESSO_ACEITE_V1): o pedido dela
@@ -236,9 +235,9 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
       titulo: `${titulo} · pedido enviado`, rotulo: titulo, nonce, marca, estilo: CSS_CADEADO,
       corpo: estadoHTML(`<span class="ac-icone espera">${ICONE_RELOGIO}</span>`,
         `<h2 role="status">Pedido enviado${nome ? `, ${escape(nome)}` : ''}.</h2>
-<p>Agora é com quem organiza o álbum. Assim que aprovarem, abra esta página de novo.</p>
+<p>Agora é com quem organiza o ${generico ? 'projeto' : 'álbum'}. Assim que aprovarem, abra esta página de novo.</p>
 <a class="btn b1 grande" href="">Já fui aprovado?</a>
-<p class="ac-nota">O pedido vale por ${ACESSO_PEDIDO_VALIDADE_DIAS} dias e só funciona neste aparelho e neste navegador.</p>`),
+<p class="ac-nota">O pedido vale por ${ACESSO_CORTE_DIAS} dias e só funciona neste aparelho e neste navegador.</p>`),
     });
   }
   if (estado === 'aprovado-em-breve') {
@@ -313,8 +312,8 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
 <section class="passo" data-p="5" hidden>
   <svg class="ac-check" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33.5l8 8 16-17"/></svg>
   <h2 id="ac-t5" tabindex="-1">Pedido enviado<span id="ac-t5-nome"></span>.</h2>
-  <p>Agora é com quem organiza o álbum. Assim que aprovarem, abra esta página de novo, <b>neste celular</b>.</p>
-  <p class="ac-nota">O pedido vale por ${ACESSO_PEDIDO_VALIDADE_DIAS} dias.</p>
+  <p>Agora é com quem organiza o ${generico ? 'projeto' : 'álbum'}. Assim que aprovarem, abra esta página de novo, <b>neste celular</b>.</p>
+  <p class="ac-nota">O pedido vale por ${ACESSO_CORTE_DIAS} dias.</p>
 </section>
 <section class="passo" data-p="6" hidden>
   <svg class="ac-check" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33.5l8 8 16-17"/></svg>
@@ -327,9 +326,14 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
 ${rodape}`;
   return pagina({
     titulo, rotulo: titulo, nonce, marca, corpo, estilo: CSS_CADEADO,
-    scripts: `<script nonce="${escape(nonce)}">${generico ? SCRIPT_PEDIDO.replaceAll('fotos da festa', 'fotos do projeto') : SCRIPT_PEDIDO}</script>`,
+    ...(generico ? { descricao: 'Peça acesso com o seu nome e a confirmação do rosto.' } : {}),
+    scripts: `<script nonce="${escape(nonce)}">${generico ? semFesta(SCRIPT_PEDIDO).replace("'Da turma'", "'Na lista'") : SCRIPT_PEDIDO}</script>`,
   });
 }
+
+// No método "Aprovação" de um projeto comum (#136) não há festa. Só em texto
+// nosso: nunca no título do projeto, que pode dizer "festa".
+const semFesta = (/** @type {string} */ s) => s.replaceAll(' da festa', ' do projeto');
 
 // O pedido, uma etapa por vez: cada "Continuar" confere a etapa antes de
 // seguir, e o voltar (o do topo e o do celular) volta uma etapa, pelo
@@ -718,38 +722,45 @@ const SCRIPT_PEDIDO = `(function () {
         mostra(5, false);
         return;
       }
-      token = '';
-      if (widget !== null && window.turnstile) { window.turnstile.reset(widget); tsEstado('espera'); }
+      gastaToken();
       volta(x.j && x.j.error ? x.j.error : 'Não deu para enviar agora. Tente de novo.');
-    }, function () { clearTimeout(procurando); volta('Sem conexão. Tente de novo.'); });
+    }, function () { clearTimeout(procurando); gastaToken(); volta('Sem conexão. Tente de novo.'); });
+  }
+  // O Turnstile aceita cada token uma vez, e sem resposta não dá para saber se
+  // o servidor chegou a conferir: o próximo envio pede outro.
+  function gastaToken() {
+    token = '';
+    if (widget !== null && window.turnstile) { window.turnstile.reset(widget); tsEstado('espera'); }
   }
 })();`;
 
 /**
  * A página de quem aprova. Os dados chegam por /api/acesso/painel.
- * @param {{ slug: string, titulo: string, linha: string, voltar: string, nonce: string, marca?: Marca }} p
+ * @param {{ slug: string, titulo: string, linha: string, voltar: string, nonce: string, marca?: Marca, generico?: boolean }} p
  */
-export function paginaDosPedidosHTML({ slug, titulo, linha, voltar, nonce, marca = null }) {
+export function paginaDosPedidosHTML({ slug, titulo, linha, voltar, nonce, marca = null, generico = false }) {
+  const nomeDaLista = generico ? 'Lista de quem pode entrar' : 'Lista de formandos';
   const corpo = `${linha ? `<span class="k">${escape(linha)}</span>` : ''}<h1>${escape(titulo)}</h1>
 <span class="selo">${ICONE_CADEADO}Pedidos de acesso</span>
 <p id="pd-resumo" role="status">Carregando…</p>
 <p class="erro" id="pd-erro" role="alert"></p>
 <section aria-labelledby="pd-t1"><h2 id="pd-t1">Esperando</h2><div id="pd-pendentes" class="pd-lista" aria-busy="true"><div class="pd-esq" aria-hidden="true"></div><div class="pd-esq" aria-hidden="true"></div></div></section>
 <section aria-labelledby="pd-tl" id="pd-liberados-box" hidden><h2 id="pd-tl">Liberados sozinhos</h2>
-  <p style="font-size:.9rem">Apareceram nas fotos da festa e entraram na hora. Confira as fotos do pedido: "Está certo" apaga as fotos; "Cancelar acesso" tira a pessoa. O que ninguém conferir é apagado em ${ACESSO_PEDIDO_VALIDADE_DIAS} dias.</p>
+  <p style="font-size:.9rem">Apareceram nas fotos ${generico ? 'do projeto' : 'da festa'} e entraram na hora. Confira as fotos do pedido: "Está certo" apaga as fotos; "Cancelar acesso" tira a pessoa. O que ninguém conferir é apagado em até ${ACESSO_PEDIDO_VALIDADE_DIAS} dias.</p>
   <div id="pd-liberados" class="pd-lista"></div></section>
 <section aria-labelledby="pd-t2"><h2 id="pd-t2">Quem já entrou</h2><div id="pd-pessoas" class="pd-lista" aria-busy="true"><div class="pd-esq pd-esq-baixo" aria-hidden="true"></div></div></section>
-<section aria-labelledby="pd-t3"><h2 id="pd-t3">Lista de formandos</h2>
+<section aria-labelledby="pd-t3"><h2 id="pd-t3">${nomeDaLista}</h2>
   <p style="font-size:.9rem">Um nome por linha. Ela só marca o pedido como "na lista" ou "fora da lista": quem decide é você, olhando as fotos. Fica guardada no site, nunca no código.</p>
-  <div class="caixa"><textarea id="pd-lista" aria-label="Lista de formandos" spellcheck="false"></textarea>
+  <div class="caixa"><textarea id="pd-lista" aria-label="${nomeDaLista}" spellcheck="false"></textarea>
   <div class="linha"><button type="button" class="btn" id="pd-salvar">Salvar a lista</button></div>
   <details id="pd-faltam-box"><summary id="pd-faltam-t">Ainda não pediram</summary><p id="pd-faltam" style="margin-top:.6rem"></p></details></div>
 </section>
 <section aria-labelledby="pd-t4"><h2 id="pd-t4">Emergência</h2>
-  <p style="font-size:.9rem">"Fechar todos" tira o acesso de todo mundo na hora (em todos os aparelhos). Quem quiser voltar pede de novo.</p>
+  <p style="font-size:.9rem">"Fechar todos" tira o acesso de todo mundo na hora (em todos os aparelhos). Quem quiser voltar pede de novo e espera a sua aprovação: a liberação automática fica pausada até o dono religar.</p>
+  <div id="pd-pausa" class="caixa" hidden><p class="pd-alerta">A liberação automática está pausada: quem pedir espera a sua aprovação.</p><div class="linha"><button type="button" class="btn" id="pd-religar">Religar a liberação automática</button></div></div>
   <div class="caixa"><div class="linha"><button type="button" class="btn perigo" id="pd-fechar">Fechar todos</button></div></div>
 </section>
-<a class="volta" href="${escape(voltar)}">← Voltar ao álbum</a>`;
+<a class="volta" href="${escape(voltar)}">${generico ? '← Voltar' : '← Voltar ao álbum'}</a>`;
   const css = `<style>
 .pd-lista{display:flex;flex-direction:column;gap:.8rem}
 .pd-card{display:flex;flex-direction:column;gap:.8rem;padding:.9rem;border:1px solid ${P.borda};border-radius:16px;background:${P.card}}
@@ -786,7 +797,7 @@ export function paginaDosPedidosHTML({ slug, titulo, linha, voltar, nonce, marca
 </style>`;
   return pagina({
     titulo: `Pedidos · ${titulo}`, rotulo: titulo, nonce, marca, corpo: css + corpo,
-    scripts: `<script type="application/json" id="pd-dados" nonce="${escape(nonce)}">${JSON.stringify({ slug, rotulos: ROTULO_DO_DESAFIO }).replace(/</g, '\\u003c')}</script><script nonce="${escape(nonce)}">${SCRIPT_PEDIDOS}</script>`,
+    scripts: `<script type="application/json" id="pd-dados" nonce="${escape(nonce)}">${JSON.stringify({ slug, rotulos: ROTULO_DO_DESAFIO }).replace(/</g, '\\u003c')}</script><script nonce="${escape(nonce)}">${generico ? semFesta(SCRIPT_PEDIDOS) : SCRIPT_PEDIDOS}</script>`,
   });
 }
 
@@ -819,7 +830,8 @@ const SCRIPT_PEDIDOS = `(function () {
       b.classList.add('carregando');
       b.replaceChildren(g, document.createTextNode(txt));
       if (card) card.classList.add('saindo');
-      fn().then(carrega, function (e) {
+      // Depois de um toque, redesenha mesmo sem mudança: é o que solta o botão.
+      fn().then(function () { return carrega(true); }, function (e) {
         b.disabled = false;
         b.classList.remove('carregando');
         b.textContent = txt;
@@ -832,7 +844,7 @@ const SCRIPT_PEDIDOS = `(function () {
   var ROTULOS = D.rotulos || {};
   var BUSCA = false;
   // Os três quadros da confirmação do rosto, cada um com o que foi pedido: a
-  // prova de vida é de quem aprova (o pedido não passa pela AWS).
+  // prova de vida é de quem aprova (a AWS só compara o quadro de frente).
   function quadros(p) {
     var box = el('div', 'pd-quadros');
     var pedidos = ['frente'].concat(String(p.desafio || '').split('-'));
@@ -849,8 +861,9 @@ const SCRIPT_PEDIDOS = `(function () {
     });
     return box;
   }
-  // "Procurar nas fotos da festa": só quando quem aprova toca (custa uma
-  // busca na AWS). A resposta fica gravada no pedido.
+  // "Procurar nas fotos da festa": para o pedido que chegou sem a busca feita
+  // ao enviar, ou sem resposta firme (cada toque é uma busca na AWS). A
+  // resposta fica gravada no pedido.
   function presenca(p, info) {
     var c = p.conferencia;
     // Quando procurar (de novo): o servidor decide (podeProcurar), uma regra só.
@@ -902,7 +915,7 @@ const SCRIPT_PEDIDOS = `(function () {
     acoes.appendChild(botao('Está certo', 'b1', function () { return api('/api/acesso/conferido', { id: p.id }); }, true));
     acoes.appendChild(botao('Cancelar acesso', 'perigo', function () {
       if (!confirm('Tirar o acesso de ' + p.nome + '?')) return Promise.reject(new Error(''));
-      return api('/api/acesso/cancelar', { pessoa: p.pessoa }).then(function () { return api('/api/acesso/conferido', { id: p.id }); });
+      return api('/api/acesso/cancelar', { pessoa: p.pessoa });
     }, true));
     info.appendChild(acoes);
     card.appendChild(info);
@@ -931,10 +944,16 @@ const SCRIPT_PEDIDOS = `(function () {
     return box;
   }
   var listaCarregada = false;
-  function carrega() {
+  var desenhado = '';
+  // Refazer os cartões sem nada novo tirava o foco de quem usa teclado ou leitor
+  // de tela e baixava de novo as fotos (no-store), a cada 30 s.
+  function carrega(deNovo) {
     return fetch('/api/acesso/painel?slug=' + encodeURIComponent(slug), { credentials: 'same-origin' })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Não deu para carregar.'); return j; }); })
       .then(function (j) {
+        var igual = JSON.stringify(j);
+        if (deNovo !== true && igual === desenhado) return;
+        desenhado = igual;
         var pend = document.getElementById('pd-pendentes');
         var pess = document.getElementById('pd-pessoas');
         pend.replaceChildren();
@@ -942,6 +961,8 @@ const SCRIPT_PEDIDOS = `(function () {
         pend.removeAttribute('aria-busy');
         pess.removeAttribute('aria-busy');
         BUSCA = j.busca === true;
+        document.getElementById('pd-pausa').hidden = !j.autoPausada;
+        document.getElementById('pd-religar').hidden = !j.dono;
         j.pendentes.forEach(function (p) { pend.appendChild(pendente(p, j.limite)); });
         if (!j.pendentes.length) pend.appendChild(el('p', 'pd-vazio', 'Nenhum pedido esperando.'));
         var lib = document.getElementById('pd-liberados');
@@ -984,6 +1005,11 @@ const SCRIPT_PEDIDOS = `(function () {
     if (prompt('Isto tira o acesso de TODO MUNDO agora. Para confirmar, escreva FECHAR') !== 'FECHAR') return;
     b.disabled = true;
     api('/api/acesso/fechar-todos', { confirma: 'FECHAR' }).then(function () { b.disabled = false; return carrega(); }, function (e) { b.disabled = false; falhou(e); });
+  });
+  document.getElementById('pd-religar').addEventListener('click', function () {
+    var b = this;
+    b.disabled = true;
+    api('/api/acesso/religar', {}).then(function () { b.disabled = false; return carrega(); }, function (e) { b.disabled = false; falhou(e); });
   });
   carrega();
   // Pedido novo chega sem recarregar: a cada 30 s, com a aba à vista.

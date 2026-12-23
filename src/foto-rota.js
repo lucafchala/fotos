@@ -28,7 +28,7 @@
 // assinatura, só larguras de uma lista fechada (cache finito por foto) e só
 // imagem como resposta.
 import { r2TemEspaco } from './r2-limite.js';
-import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS } from './config.js';
+import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS, ACESSO_CORTE_DIAS } from './config.js';
 import { idDriveValido, idDaCapa } from './drive.js';
 import { sizedDriveThumb, driveSrcset, ogImageFor, OG_IMAGE_W, OG_IMAGE_H } from './utils.js';
 import { assinaCurta, confereCurta } from './security.js';
@@ -474,6 +474,19 @@ export async function varreR2(env, agora = Date.now()) {
   const w = await varrePrefixo(env, 'w/', 'r2:varredura', t => agora - t > R2_PREVIA_VALIDADE_MS);
   const o = await varrePrefixo(env, 'o/', 'r2:varredura:o', t => agora - t > R2_ORIGINAL_VALIDADE_MS);
   return { apagadas: w.apagadas + o.apagadas, vistas: w.vistas + o.vistas, originais: o.apagadas };
+}
+
+/**
+ * Rede de segurança dos quadros do rosto (`acesso/`): o que passou do prazo do
+ * pedido sai, tenha ou não linha no D1. Sem ela, um delete que o R2 recusou (ou
+ * um projeto excluído na hora errada) deixava a foto lá para sempre. Pela idade
+ * do objeto: quem ainda está no prazo foi gravado há menos que isso.
+ * @param {{ FOTOS_R2?: any, FOTOS?: any }} env
+ * @param {number} [agora]
+ */
+export async function varreQuadrosDoAcesso(env, agora = Date.now()) {
+  if (!env || !env.FOTOS_R2) return { apagadas: 0, vistas: 0 };
+  return varrePrefixo(env, 'acesso/', 'r2:varredura:acesso', t => agora - t > ACESSO_CORTE_DIAS * 86400_000);
 }
 
 /** O nome antigo (só miniaturas); hoje só os testes chamam. */

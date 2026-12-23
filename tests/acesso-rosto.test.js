@@ -79,10 +79,16 @@ async function rosto(slug, letra, acao, cookie = '') {
 const marcas = (/** @type {string} */ colecao) => /** @type {any[]} */ (aws.rostos(colecao) || []).filter(f => f.ext === MARCA_SAIU);
 
 describe('a busca pelo rosto na festa', () => {
-  it('sem o cookie de acesso: 404, e a AWS nem é chamada', async () => {
+  it('sem o cookie de acesso: não busca (404, e a AWS nem é chamada)', async () => {
     expect((await rosto(FESTA.slug, 'A', 'buscar')).status).toBe(404);
-    expect((await rosto(FESTA.slug, 'A', 'sair')).status).toBe(404);
     expect(aws.chamadas).toEqual([]);
+  });
+
+  it('sem o cookie, "não quero aparecer" vale (direito do titular), sem contar as fotos', async () => {
+    const r = await rosto(FESTA.slug, 'A', 'sair');
+    expect(r.status).toBe(200);
+    expect((await r.json()).removidas).toBe(0);
+    expect(marcas(DA_FESTA.principal)).toHaveLength(1);
   });
 
   it('com o cookie: acha as fotos DA FESTA, e nenhuma do álbum', async () => {
@@ -384,5 +390,67 @@ describe('a aprovação automática de quem aparece nas fotos da festa', () => {
     await podaPedidos(env);
     expect(quadrosNoR2(p.id)).toBe(0);
     expect(/** @type {any} */ (db.sqlite.prepare('SELECT auto FROM acesso_pedido WHERE id = ?').get(p.id))?.auto ?? 2).toBe(2);
+  });
+
+  /** POST de quem aprova. @param {string} rota @param {Record<string, any>} [corpo] @param {string} [cookie] */
+  const aprovador = (rota, corpo = {}, cookie = DONO) => worker.fetch(new Request(`${SITE}/api/acesso/${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ slug: FESTA.slug, ...corpo }) }), env, ctx);
+  const painel = async () => (await worker.fetch(new Request(`${SITE}/api/acesso/painel?slug=${FESTA.slug}`, { headers: { Cookie: DONO } }), env, ctx)).json();
+
+  it('quem foi cancelado não volta sozinho: o pedido seguinte espera quem aprova', async () => {
+    await pedir('A');
+    expect((await aprovador('cancelar', { pessoa: pedido().pessoa })).status).toBe(200);
+    expect((await (await pedir('A')).json()).aprovado).toBe(false);
+    expect(pedido().status).toBe('pendente');
+    // Outro nome segue entrando na hora (a pausa é só a do "Fechar todos").
+    expect((await (await pedir('B', { nome: 'Ciclana Outra Pessoa' })).json()).aprovado).toBe(true);
+    // Na mão, quem aprova ainda pode deixar entrar.
+    db.sqlite.prepare("DELETE FROM acesso_pedido WHERE status != 'pendente'").run();
+    expect((await aprovador('decidir', { id: pedido().id, decisao: 'aprovar' })).status).toBe(200);
+  });
+
+  it('"Fechar todos" pausa a aprovação automática até o dono religar', async () => {
+    expect((await aprovador('fechar-todos', { confirma: 'FECHAR' })).status).toBe(200);
+    expect((await (await pedir('A')).json()).aprovado).toBe(false);
+    expect(await painel()).toMatchObject({ autoPausada: true, dono: true });
+    expect((await aprovador('religar', {}, '')).status).toBe(401);
+    expect((await aprovador('religar')).status).toBe(200);
+    expect(await painel()).toMatchObject({ autoPausada: false });
+    expect((await (await pedir('B', { nome: 'Ciclana Outra Pessoa' })).json()).aprovado).toBe(true);
+  });
+
+  it('cancelar em "Quem já entrou" apaga os quadros e tira o cartão de "Liberados sozinhos"', async () => {
+    await pedir('A');
+    const p = pedido();
+    expect((await aprovador('cancelar', { pessoa: p.pessoa })).status).toBe(200);
+    expect(quadrosNoR2(p.id)).toBe(0);
+    expect((await painel()).liberados).toEqual([]);
+  });
+
+  it('o cartão que ficou de uma pessoa já cancelada também se resolve em "Cancelar acesso"', async () => {
+    await pedir('A');
+    const p = pedido();
+    db.sqlite.prepare("UPDATE acesso_pessoa SET cancelada_em = '2026-12-01T00:00:00.000Z'").run();
+    expect((await aprovador('cancelar', { pessoa: p.pessoa })).status).toBe(200);
+    expect(quadrosNoR2(p.id)).toBe(0);
+    expect((await aprovador('cancelar', { pessoa: p.pessoa })).status).toBe(404);
+  });
+
+  it('"Fechar todos" também apaga os quadros de quem tinha entrado sozinho', async () => {
+    await pedir('A');
+    const p = pedido();
+    await aprovador('fechar-todos', { confirma: 'FECHAR' });
+    expect(quadrosNoR2(p.id)).toBe(0);
+    expect((await painel()).liberados).toEqual([]);
+  });
+
+  it.each([
+    ['em "Em breve"', { comingSoon: true }],
+    ['com a validade vencida', { disponivelAte: '2026-01-01T00:00:00.000Z' }],
+  ])('%s: a aprovação vale, mas nenhum id nem chave de foto vai na resposta', async (_nome, extra) => {
+    await saveEvents(env, [structuredClone(ALBUM), { ...structuredClone(FESTA), ...extra }]);
+    const corpo = await (await pedir('A')).json();
+    expect(corpo).toMatchObject({ aprovado: true, fotos: 1 });
+    expect(corpo.minhas).toBeUndefined();
+    expect(JSON.stringify(corpo)).not.toContain('FOTO_DA_FESTA');
   });
 });

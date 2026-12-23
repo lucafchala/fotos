@@ -14,6 +14,8 @@
 //  7. a validade: aviso nos últimos 14 dias, depois da data só o dono vê, nada
 //     é apagado e mudar a data reabre.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { cotaDeEmail } from '../src/utils.js';
+import { EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from '../src/config.js';
 import worker, { mintFormToken, podeVerGaleria, portaoDoProjeto, aplicaControle, sanitizeRestoredEvent } from '../src/index.js';
 import { saveEvents, getEvents } from '../src/utils.js';
 import { esqueceCancelados, nomeDoCookie } from '../src/acesso.js';
@@ -131,8 +133,8 @@ const linhaDoCookie = (/** @type {Response} */ r, /** @type {string} */ nome) =>
 async function corpoDaEntrada(extra = {}, slug = PROJ.slug) {
   return { slug, form_token: await mintFormToken(env, `entrada:${slug}`, { preAged: true }), turnstileToken: 'tok', company_website: '', ...extra };
 }
-const entraPorSenha = async (/** @type {string} */ senha, /** @type {{ ip?: string, slug?: string }} */ o = {}) =>
-  pede(`${SITE}/api/entrada/senha`, { ip: o.ip, json: await corpoDaEntrada({ senha }, o.slug) });
+const entraPorSenha = async (/** @type {string} */ senha, /** @type {{ ip?: string, slug?: string, cookie?: string }} */ o = {}) =>
+  pede(`${SITE}/api/entrada/senha`, { ip: o.ip, cookie: o.cookie, json: await corpoDaEntrada({ senha }, o.slug) });
 const pedeCodigo = async (/** @type {string} */ email, /** @type {{ ip?: string, extra?: Record<string, any> }} */ o = {}) =>
   pede(`${SITE}/api/entrada/codigo`, { ip: o.ip, json: await corpoDaEntrada({ email, ...(o.extra || {}) }) });
 const confirma = (/** @type {Record<string, any>} */ j, /** @type {string} */ ipDe = ip()) => pede(`${SITE}/api/entrada/confirmar`, { ip: ipDe, json: { slug: PROJ.slug, ...j } });
@@ -231,15 +233,28 @@ describe('a senha', () => {
     expect((await r.json()).error).toBe('Senha incorreta.');
   });
 
-  it('só a ERRADA gasta o limite: 10 erradas do mesmo IP travam, mas muita gente acertando do mesmo Wi-Fi não', async () => {
+  it('só a ERRADA gasta o limite: 10 erradas travam o aparelho, não o resto do Wi-Fi', async () => {
     await grava([await projeto({ controleSenha: undefined, senha: SENHA })]);
     const wifi = '203.0.113.50';
     for (let i = 0; i < 30; i++) expect((await entraPorSenha(SENHA, { ip: wifi })).status).toBe(200);
-    for (let i = 0; i < 10; i++) expect((await entraPorSenha('errada-' + i, { ip: wifi })).status).toBe(403);
-    expect((await entraPorSenha('errada-11', { ip: wifi })).status).toBe(429);
-    // Travado por erros, nem a certa passa (como a senha da prévia).
-    expect((await entraPorSenha(SENHA, { ip: wifi })).status).toBe(429);
-    expect((await entraPorSenha(SENHA, { ip: '203.0.113.51' })).status).toBe(200);
+    let cookie = '';
+    for (let i = 0; i < 10; i++) {
+      const r = await entraPorSenha('errada-' + i, { ip: wifi, cookie });
+      expect(r.status).toBe(403);
+      cookie = cookieDe(r, 'entrada_ap');
+    }
+    // Travado por erros, nem a certa passa NESTE aparelho (como a senha da prévia).
+    expect((await entraPorSenha(SENHA, { ip: wifi, cookie })).status).toBe(429);
+    // O colega do mesmo Wi-Fi, com a senha certa, entra.
+    expect((await entraPorSenha(SENHA, { ip: wifi })).status).toBe(200);
+  });
+
+  it('sem guardar o cookie, o limite por IP (60/h) é o que segura', async () => {
+    await grava([await projeto({ controleSenha: undefined, senha: SENHA })]);
+    const ip60 = '203.0.113.60';
+    for (let i = 0; i < 60; i++) expect((await entraPorSenha('errada-' + i, { ip: ip60 })).status).toBe(403);
+    expect((await entraPorSenha('errada-61', { ip: ip60 })).status).toBe(429);
+    expect((await entraPorSenha(SENHA, { ip: ip60 })).status).toBe(429);
   });
 
   it('isca, token do formulário e Turnstile são conferidos', async () => {
@@ -711,5 +726,48 @@ describe('o painel', () => {
     expect(html.indexOf('let ctlListaPronta')).toBeLessThan(html.indexOf('try { restoreDraft()'));
     // O horário da validade é o de São Paulo, não o do aparelho.
     expect(html).toContain("v + ':00-03:00'");
+  });
+});
+
+describe('o token do código não deixa trancar nem multiplicar tentativas', () => {
+  const comAna = async () => {
+    await grava([{ ...PROJ, controleEmail: true }, OUTRO]);
+    const l = /** @type {any} */ (normalizaListaDeEmails('ana@escola.com.br'));
+    await db.prepare('INSERT INTO controle_email (slug, entradas, atualizado_em) VALUES (?, ?, ?)').bind(PROJ.slug, JSON.stringify(l.entradas), 'x').run();
+    const { token } = await (await pedeCodigo('ana@escola.com.br')).json();
+    await assenta();
+    return { token, code: codigoDoEmail() };
+  };
+
+  it('token inventado com o e-mail de outra pessoa não gasta o limite dela', async () => {
+    const { token, code } = await comAna();
+    for (let i = 0; i < 20; i++) expect((await confirma({ email: 'ana@escola.com.br', code: '000000', token: `zzzz.lixo${i}` })).status).not.toBe(429);
+    expect((await confirma({ email: 'ana@escola.com.br', code, token })).status).toBe(200);
+  });
+
+  it('uma variante do mesmo token não vale como outro token', async () => {
+    const { token, code } = await comAna();
+    expect((await confirma({ email: 'ana@escola.com.br', code, token: `0${token}` })).status).not.toBe(200);
+    expect((await confirma({ email: 'ana@escola.com.br', code, token: token.toUpperCase() })).status).not.toBe(200);
+    expect((await confirma({ email: 'ana@escola.com.br', code, token })).status).toBe(200);
+  });
+});
+
+describe('o teto de e-mails do dia gasto', () => {
+  it('a tela avisa em vez de dizer "código enviado", igual para quem está e quem não está na lista', async () => {
+    await grava([{ ...PROJ, controleEmail: true }, OUTRO]);
+    const l = /** @type {any} */ (normalizaListaDeEmails('ana@escola.com.br'));
+    await db.prepare('INSERT INTO controle_email (slug, entradas, atualizado_em) VALUES (?, ?, ?)').bind(PROJ.slug, JSON.stringify(l.entradas), 'x').run();
+    for (let i = 0; i < EMAIL_TETO_DIA - EMAIL_RESERVA_ALERTAS; i++) await cotaDeEmail(env);
+    const corpos = [];
+    for (const e of ['ana@escola.com.br', 'intruso@outro.com']) {
+      const r = await pedeCodigo(e);
+      expect(r.status, e).toBe(503);
+      corpos.push(await r.text());
+    }
+    expect(corpos[0]).toBe(corpos[1]);
+    expect(corpos[0]).toContain('/suporte');
+    await assenta();
+    expect(emails).toHaveLength(0);
   });
 });

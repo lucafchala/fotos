@@ -7,9 +7,9 @@ import {
 } from './utils.js';
 import {
   DOMINIOS_DE_ALBUM, TURNSTILE_SITE_KEY, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX,
-  ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, ACESSO_PEDIDO_VALIDADE_DIAS,
+  ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, ACESSO_CORTE_DIAS,
 } from './config.js';
-import { jsonErr, signingSecret, mintFormToken, redirect, verifyTurnstile, jsonSemCache, readJsonBody, jsonOk, SITE_URL, notFound } from './respostas.js';
+import { jsonErr, signingSecret, mintFormToken, redirect, verifyTurnstile, jsonSemCache, readJsonBody, jsonOk, SITE_URL, notFound, checkAuth } from './respostas.js';
 import { autorizaNoAlbum } from './rota-previa.js';
 import {
   leAcesso, cookieDeAcesso, pedidoDoAparelho, apagaCookieDoPedido, lePedido as lePedidoDeAcesso, entregaAcesso, cookieDoPedido, nomeLimpo,
@@ -22,6 +22,7 @@ import { adminHtmlSecurityHeaders, dataSecurityHeaders, verifyToken, HONEYPOT_FI
 import { paginaDoCadeadoHTML, ACESSO_ACEITE, ACESSO_ACEITE_V1, ACESSO_ACEITE_PROJETO, paginaDosPedidosHTML } from './ui/acesso.js';
 import { registraAceite } from './aceite.js';
 import { credAws, buscaPorRosto } from './rosto.js';
+import { validadeDaGaleria } from './controle.js';
 import { normalizaOcultas } from './drive.js';
 import { ajusteDoAlbum, comOAlbumDeHoje } from './busca.js';
 import { comChaveDaFoto } from './foto-copias.js';
@@ -210,7 +211,7 @@ export async function handleAcessoPedir(request, env, ctx) {
  * que tem fotos no evento"): o quadro de frente vai à Rekognition (a mesma
  * conferência de "Procurar nas fotos da festa") e, se a pessoa aparece em ao
  * menos uma foto da festa, o pedido é aprovado na hora (a mesma aprovação do
- * dono: apaga os quadros, respeita o limite de aparelhos) e o acesso já sai
+ * dono, respeitando o limite de aparelhos; os quadros ficam para conferência) e o acesso já sai
  * nesta resposta. Qualquer outra coisa (não aparece, saiu da busca, sem
  * índice, AWS fora, teto do dia) deixa o pedido para quem aprova. O dono
  * aceitou o risco de alguém segurar a foto de um formando na frente da
@@ -235,7 +236,10 @@ async function aprovaSeAparece(env, event, id, frente, secret) {
     if (!r.ok) return null;
     const a = await entregaAcesso(db, slug, id);
     if (!a) return null;
-    return { fotos: conferencia.fotos, cookie: await cookieDeAcesso(secret, event, a), ...(await minhasFotos(env, event, frente, cred)) };
+    // Antes do lançamento ou depois de vencida, a aprovação vale, mas nenhum id
+    // nem chave de foto sai daqui: a galeria também não os mostraria.
+    const fechada = event.comingSoon === true || validadeDaGaleria(event).estado === 'vencida';
+    return { fotos: conferencia.fotos, cookie: await cookieDeAcesso(secret, event, a), ...(fechada ? {} : await minhasFotos(env, event, frente, cred)) };
   } catch (e) {
     console.error('acesso: a aprovação automática falhou; o pedido fica para quem aprova', e);
     return null;
@@ -305,12 +309,16 @@ async function avisaPedidoEsperando(env, event) {
 export async function handleAcessoPainel(request, env, url) {
   const a = await autorizaNoAcesso(request, env, url.searchParams.get('slug'));
   if (a instanceof Response) return a;
-  return jsonSemCache(await painelDoAcesso(/** @type {D1Database} */ (env.CONSENT_DB), a.event));
+  // `dono`: só a sessão do painel religa a aprovação automática (a editora não).
+  return jsonSemCache({
+    ...await painelDoAcesso(/** @type {D1Database} */ (env.CONSENT_DB), a.event),
+    autoPausada: a.event.acessoAutoPausado === true, dono: !await checkAuth(request, env),
+  });
 }
 
 /**
- * GET /api/acesso/selfie/<slug>/<id>[?q=2|3] — um quadro de um pedido PENDENTE, só para
- * o dono e a editora. Sem cache em lugar nenhum.
+ * GET /api/acesso/selfie/<slug>/<id>[?q=2|3] — um quadro de um pedido (pendente ou
+ * liberado sozinho, ainda por conferir), só para o dono e a editora. Sem cache em lugar nenhum.
  * @param {Request} request
  * @param {Env} env
  * @param {string} slug
@@ -442,7 +450,8 @@ export async function handleAcessoLista(request, env) {
 /**
  * POST /api/acesso/fechar-todos { slug, confirma: 'FECHAR' } — o botão de
  * emergência: a geração do evento sobe (todo cookie emitido para de valer na
- * hora) e todo mundo fica cancelado no D1. Quem quiser voltar pede de novo.
+ * hora), todo mundo fica cancelado no D1 e a aprovação automática do evento
+ * fica pausada: quem pedir de novo espera quem aprova, até o dono religar.
  * @param {Request} request
  * @param {Env} env
  */
@@ -456,9 +465,30 @@ export async function handleAcessoFecharTodos(request, env) {
   const ev = events.find(e => e.slug === a.event.slug);
   if (!ev) return jsonErr('Não encontrado.', 404);
   ev.acessoGeracao = (Math.floor(Number(ev.acessoGeracao)) || 0) + 1;
+  ev.acessoAutoPausado = true;
   await saveEvents(env, events);
-  await fechaTodosNoD1(/** @type {D1Database} */ (env.CONSENT_DB), ev.slug);
+  await fechaTodosNoD1(env, ev.slug);
   return jsonSemCache({ ok: true, geracao: ev.acessoGeracao });
+}
+
+/**
+ * POST /api/acesso/religar { slug } — o dono volta a deixar entrar sozinho quem
+ * aparece nas fotos (pausado por "Fechar todos"). Só o dono: quem fechou pode
+ * ter sido ele, por um motivo que a editora não conhece.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleAcessoReligar(request, env) {
+  const erro = await checkAuth(request, env);
+  if (erro) return erro;
+  const body = await readJsonBody(request);
+  if (!body) return jsonErr('JSON inválido.', 400);
+  const events = await getEvents(env, true);
+  const ev = events.find(e => e.slug === body.slug);
+  if (!ev || !aprovacaoLigada(ev)) return jsonErr('Não encontrado.', 404);
+  delete ev.acessoAutoPausado;
+  await saveEvents(env, events);
+  return jsonSemCache({ ok: true });
 }
 
 /**
@@ -477,7 +507,7 @@ export async function handleAcessoPagina(request, env, slug, url, nonce) {
   const host = url.hostname.toLowerCase().replace(/^www\./, '');
   if (await autorizaNoAlbum(request, env, slug)) return redirect(album && host === album.dominio ? '/entrar' : '/dashboard');
   const voltar = album && host === album.dominio ? `/${slug}` : `/galeria/${slug}`;
-  return new Response(paginaDosPedidosHTML({ slug, titulo: String(event.title || slug), linha: album ? album.linha : '', voltar, nonce, marca: album ? marcaDoAlbum(album.slug) : null }), { status: 200, headers: adminHtmlSecurityHeaders(nonce) });
+  return new Response(paginaDosPedidosHTML({ slug, titulo: String(event.title || slug), linha: album ? album.linha : '', voltar, nonce, marca: album ? marcaDoAlbum(album.slug) : null, generico: !exigeAprovacao(event) }), { status: 200, headers: adminHtmlSecurityHeaders(nonce) });
 }
 
 /**
@@ -504,7 +534,7 @@ export async function quemEntrou(request, env, event, dono) {
 export async function acessoDoCron(env) {
   if (!env.CONSENT_DB) return;
   const poda = await podaPedidos(env);
-  if (poda.recusados) console.log(`acesso: ${poda.recusados} pedido(s) parados há ${ACESSO_PEDIDO_VALIDADE_DIAS} dias recusados, selfies apagadas`);
+  if (poda.recusados) console.log(`acesso: ${poda.recusados} pedido(s) parados há ${ACESSO_CORTE_DIAS} dias recusados, selfies apagadas`);
   const resumo = await resumoDoDia(env.CONSENT_DB);
   if (!resumo.length) return;
   const eventos = await getEvents(env);

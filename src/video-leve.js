@@ -8,8 +8,9 @@
 // `v/<id>/<720|1080>.mp4`. O player pede `?q=720` ou `?q=1080`; sem a versão
 // leve, sai o original, como antes. O "Baixar" continua entregando o original.
 //
-// A varredura do R2 (#385) só olha `w/` e `o/`: `v/` fica enquanto o vídeo
-// estiver no álbum, e sai com ele (apagaCopiasDaFoto, em foto-rota.js).
+// A varredura do R2 (#385) só olha `w/` e `o/`, e `v/` não tem prazo: sai com o
+// vídeo ocultado ou apagado do Drive (apagaCopiasDaFoto, em foto-rota.js). Fica
+// no bucket se o vídeo for só movido da pasta ou se o projeto for excluído.
 //
 // A API de envio é só do workflow: o mesmo ROSTO_INDEXADOR_TOKEN do indexador
 // (nenhum segredo novo). Sem ele, 404 de rota inexistente.

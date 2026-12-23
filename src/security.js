@@ -330,7 +330,9 @@ export async function verifyToken(secret, token, { purpose, scope = '', ttlSecs 
   if (dot <= 0) return { ok: false, reason: 'malformed' };
 
   const exp = parseInt(token.slice(0, dot), 36);
-  if (!Number.isFinite(exp)) return { ok: false, reason: 'malformed' };
+  // Só a grafia que nós emitimos: `parseInt` aceita maiúscula, zero à esquerda
+  // e lixo no fim, e cada variante seria outra chave nos limites por token.
+  if (!Number.isFinite(exp) || exp.toString(36) !== token.slice(0, dot)) return { ok: false, reason: 'malformed' };
 
   const payload = `${purpose}|${scope}|${exp}`;
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), encoder.encode(payload));

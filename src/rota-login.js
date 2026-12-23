@@ -292,8 +292,10 @@ export async function handleLogout(request, env, ctx) {
   headers.append('Set-Cookie', 'session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
   // Limpa também o que ficou no browser: cache de páginas do painel,
   // localStorage e o resto. Sem isto, "sair" num computador emprestado deixa
-  // a última tela do painel recuperável pelo botão voltar.
-  headers.set('Clear-Site-Data', '"cache", "cookies", "storage"');
+  // a última tela do painel recuperável pelo botão voltar. Sem "cookies": ele
+  // vale para o domínio inteiro (lucafchala.com) e derrubaria a sessão dos
+  // sites irmãos; os do painel já saem nos Set-Cookie acima.
+  headers.set('Clear-Site-Data', '"cache", "storage"');
 
   return new Response(null, { status: 302, headers });
 }

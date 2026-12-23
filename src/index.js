@@ -1,6 +1,6 @@
 import { chaveVapid, SERVICE_WORKER } from './aviso.js';
 import { apagaIndicesVencidos } from './saidas.js';
-import { varreR2 } from './foto-rota.js';
+import { varreR2, varreQuadrosDoAcesso } from './foto-rota.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow } from './indexnow.js';
 import { PAINEL_JS } from './ui/dashboard.js';
 import { supportHTML } from './ui/support.js';
@@ -39,7 +39,7 @@ import { indexadorAutorizado } from './busca-regras.js';
 import { handlePrevia, handleEditoraEntrar } from './rota-previa.js';
 import {
   handleAcessoPedir, handleAcessoPainel, handleAcessoSelfie, handleAcessoDecidir, handleAcessoConferir, handleAcessoConferido, handleAcessoLiberar,
-  handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoPagina, acessoDoCron,
+  handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoReligar, handleAcessoPagina, acessoDoCron,
 } from './rota-acesso.js';
 import { handleEntradaSenha, handleEntradaCodigo, handleEntradaConfirmar, handleControleLista, handleControleEncerrar } from './rota-entrada.js';
 import { handleFoto } from './rota-foto.js';
@@ -71,7 +71,7 @@ export { familiaDaBusca, buscaRostoAtiva, buscaTextoAtiva } from './busca-regras
 export { aplicaSenhaPrevia, temPrevia, handlePrevia, aplicaSenhaEditora, temEditora, handleEditoraEntrar } from './rota-previa.js';
 export {
   handleAcessoPedir, handleAcessoPainel, handleAcessoSelfie, handleAcessoDecidir, handleAcessoConferir, handleAcessoConferido, handleAcessoLiberar,
-  handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoPagina, acessoDoCron,
+  handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoReligar, handleAcessoPagina, acessoDoCron,
 } from './rota-acesso.js';
 export {
   aplicaControle, portaoDoProjeto, handleEntradaSenha, handleEntradaCodigo, handleEntradaConfirmar, handleControleLista, handleControleEncerrar,
@@ -423,6 +423,7 @@ const worker = {
       if (path === '/api/acesso/cancelar' && method === 'POST') return await handleAcessoCancelar(request, env);
       if (path === '/api/acesso/lista' && method === 'POST') return await handleAcessoLista(request, env);
       if (path === '/api/acesso/fechar-todos' && method === 'POST') return await handleAcessoFecharTodos(request, env);
+      if (path === '/api/acesso/religar' && method === 'POST') return await handleAcessoReligar(request, env);
       const selfieMatch = path.match(ACESSO_SELFIE_RE);
       if (selfieMatch && method === 'GET') return await handleAcessoSelfie(request, env, selfieMatch[1], selfieMatch[2]);
       const acessoMatch = path.match(ACESSO_PAGINA_RE);
@@ -500,6 +501,7 @@ const worker = {
     // Cópias do R2 que ninguém pede há 7 dias (miniaturas) e originais com mais
     // de 30 dias (src/foto-rota.js, varreR2). O lifecycle do bucket faz o mesmo.
     ctx.waitUntil(varreR2(env, Date.now()).then(r => { if (r.apagadas) console.log(`r2: ${r.apagadas} cópia(s) sem uso apagadas (${r.originais} originais)`); }).catch(e => console.error('r2: varredura falhou', e)));
+    ctx.waitUntil(varreQuadrosDoAcesso(env).catch(e => noteDegraded('acesso: a varredura das fotos do rosto no R2 falhou', 'a próxima passada diária tenta de novo', e)));
     // Carimbo do último disparo diário: o /api/healthz (e o painel de status)
     // detectam um agendamento morto em silêncio — um job parado não emite erro.
     ctx.waitUntil(env.FOTOS.put('cron:last', new Date().toISOString()).catch(e => console.error('cron heartbeat failed', e)));

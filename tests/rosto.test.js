@@ -407,3 +407,35 @@ describe('limiares da busca pelo rosto (v3.7.3: na dúvida, mostrar)', () => {
     expect(idx).toContain('QualityFilter: QUALIDADE');
   });
 });
+
+describe('"não quero aparecer" enquanto o índice existir', () => {
+  const sair = () => busca({}, '/api/rosto/sair');
+  // Oculto só sai da lista: quem tem o endereço continua podendo buscar.
+  for (const [estado, evento, busca404] of /** @type {const} */ ([
+    ['busca desligada', { ...EVENTO, buscaRosto: false }, true],
+    ['projeto oculto', { ...EVENTO, hidden: true }, false],
+    ['projeto privado', { ...EVENTO, accessType: 'private' }, true],
+    ['projeto excluído', null, true],
+  ])) {
+    it(`${estado}: "não quero aparecer" continua valendo`, async () => {
+      await saveEvents(env, evento ? [structuredClone(evento)] : []);
+      expect((await busca()).status).toBe(busca404 ? 404 : 200);
+      awsChamadas.length = 0;
+      const r = await sair();
+      expect(r.status).toBe(200);
+      expect(awsChamadas.map(c => c.op)).toContain('IndexFaces');
+      // Só a busca fora do ar não cria índice.
+      expect(awsChamadas.map(c => c.op).includes('CreateCollection')).toBe(!busca404);
+    });
+  }
+
+  it('sem índice: o mesmo 404 de um endereço que nunca existiu, sem marcar nada', async () => {
+    await saveEvents(env, []);
+    const fetchAntes = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ i, /** @type {any} */ init) => (String(i.url || i).includes('rekognition')
+      ? Response.json({ __type: 'ResourceNotFoundException', message: 'x' }, { status: 400 })
+      : fetchAntes(i, init))));
+    const r = await sair();
+    expect(r.status).toBe(404);
+  });
+});

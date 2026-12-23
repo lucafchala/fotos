@@ -356,8 +356,9 @@ export async function limpaRostosDeQuemSaiu(chama, colecao, marcas) {
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
  * @param {string} imagem base64
- * @param {{ fetch?: typeof fetch }} [opcoes]
- * @returns {Promise<{ tipo: 'ok', removidas: number, marca: string, repetida: boolean } | { tipo: 'sem-rosto' }>}
+ * @param {{ fetch?: typeof fetch, soSeExistir?: boolean }} [opcoes] `soSeExistir`:
+ *   não cria o índice (busca fora do ar, ou projeto que talvez nem exista).
+ * @returns {Promise<{ tipo: 'ok', removidas: number, marca: string, repetida: boolean } | { tipo: 'sem-rosto' } | { tipo: 'sem-indice' }>}
  */
 export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
   const c = colecoes(slug);
@@ -365,7 +366,7 @@ export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
   /** @param {string} op @param {Record<string, unknown>} corpo */
   const chama = (op, corpo) => rekognition(cred, op, corpo, opcoes);
   try {
-    await chama('CreateCollection', { CollectionId: c.principal });
+    if (!opcoes.soSeExistir) await chama('CreateCollection', { CollectionId: c.principal });
   } catch (e) {
     if (!(e instanceof ErroAws && e.tipo === 'ResourceAlreadyExistsException')) throw e;
   }
@@ -377,6 +378,7 @@ export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
     antes = await chama('SearchFacesByImage', { CollectionId: c.principal, Image, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR, QualityFilter: 'NONE' });
   } catch (e) {
     if (semRosto(e)) return { tipo: 'sem-rosto' };
+    if (opcoes.soSeExistir && semColecao(e)) return { tipo: 'sem-indice' };
     throw e;
   }
   const jaTem = (Array.isArray(antes.FaceMatches) ? antes.FaceMatches : []).find((/** @type {any} */ m) => m && ehMarcaDeSaida(m.Face) && typeof m.Face.FaceId === 'string');

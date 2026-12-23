@@ -157,7 +157,7 @@ const SCRIPT_ENTRADA = `(function () {
   var siteKey = raiz.getAttribute('data-ts');
   var tsBox = document.getElementById('en-ts');
   var hp = document.getElementById('${HONEYPOT_FIELD}');
-  var token = '', widget = null, tsPronto = false, esperando = null, emailAtual = '', codigoToken = '';
+  var token = '', widget = null, tsPronto = false, tsFalhou = false, esperando = null, emailAtual = '', codigoToken = '';
   function msg(id, t, ok) {
     var el = document.getElementById(id);
     if (!el) return;
@@ -175,7 +175,7 @@ const SCRIPT_ENTRADA = `(function () {
     sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     sc.async = true;
     sc.onload = function () {
-      if (!window.turnstile) return;
+      if (!window.turnstile) { naoCarregou(); return; }
       tsPronto = true;
       widget = window.turnstile.render('#en-ts', {
         sitekey: siteKey,
@@ -184,8 +184,14 @@ const SCRIPT_ENTRADA = `(function () {
         'error-callback': function () { token = ''; if (esperando) { var f = esperando; esperando = null; f(null); } }
       });
     };
-    sc.onerror = function () { if (esperando) { var f = esperando; esperando = null; f(null); } };
+    sc.onerror = naoCarregou;
     document.head.appendChild(sc);
+  }
+  // Com bloqueador, o script falha ANTES do toque: a falha fica guardada, senão
+  // o botão girava para sempre esperando o que não vem.
+  function naoCarregou() {
+    tsFalhou = true;
+    if (esperando) { var f = esperando; esperando = null; f(null); }
   }
   function usa(f) {
     var t = token;
@@ -195,6 +201,7 @@ const SCRIPT_ENTRADA = `(function () {
   }
   function comToken(f) {
     if (token) { usa(f); return; }
+    if (tsFalhou) { f(null); return; }
     esperando = f;
   }
   function post(url, corpo) {
@@ -204,6 +211,8 @@ const SCRIPT_ENTRADA = `(function () {
   }
   function erroDe(r) {
     if (r.status === 0) return 'Sem conexão. Confira a internet e tente de novo.';
+    // O 429 de muita gente diz "tentando de novo"; aqui quem tenta é a pessoa.
+    if (r.d && r.d.retryAfter) return 'Muita gente acessando agora. Tente de novo em ' + r.d.retryAfter + ' s.';
     return (r.d && r.d.error) || 'Não deu certo. Tente de novo.';
   }
   function entrou() { window.location.replace(window.location.pathname); }
