@@ -7,7 +7,7 @@ import { politicaDaGaleria } from '../src/drive.js';
 describe('padrão da atualização automática', () => {
   it('o interruptor do formulário nasce desmarcado', () => {
     const h = dashboardHTML(/** @type {any} */ ([]), [], 'N');
-    expect(h).toContain('id="f-galeria-auto" aria-describedby="dica-galeria-auto">');
+    expect(h).toContain('id="f-galeria-auto" aria-describedby="dica-galeria-auto-curta dica-galeria-auto-mais">');
     // Ao abrir: só projeto que já existe vem marcado.
     expect(h).toContain("checked = !!e && e.galeriaAtualizacaoAuto !== false");
   });

@@ -383,8 +383,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await page.selectOption('#category-filter', '');
       await aciona(page.locator('#status-filter [data-valor="todos"]'), toque);
       const deVolta = await conta();
-      registra(ativos === `${EVENTOS.length} eventos ativos` && umAtivo === '1 evento ativo' && daCategoria.conta === '1 evento' && daCategoria.cards === 1
-        && vazia === 'Nenhum evento com status "Em edição" na categoria "Casamento".' && deVolta === `${EVENTOS.length} eventos`,
+      registra(ativos === `${EVENTOS.length} projetos ativos` && umAtivo === '1 projeto ativo' && daCategoria.conta === '1 projeto' && daCategoria.cards === 1
+        && vazia === 'Nenhum projeto com status "Em edição" na categoria "Casamento".' && deVolta === `${EVENTOS.length} projetos`,
       `${rotulo}: filtros: a conta é a da lista, no singular quando é um, e a lista vazia diz a combinação`, { ativos, umAtivo, daCategoria, vazia, deVolta });
       if (!toque) {
         // Campo em foco ganha o contorno de 2 px, como botões e links — antes só

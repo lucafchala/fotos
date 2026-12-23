@@ -179,7 +179,7 @@ describe('o que o servidor recusa não some com aviso de sucesso', () => {
     const p = painel(w.ler(), w.api, ['openForm', 'submitForm']);
     p.g.openForm('e1');
     await p.g.submitForm();
-    expect(p.aviso()).toContain('Evento atualizado!');
+    expect(p.aviso()).toContain('Projeto atualizado!');
   });
 });
 
