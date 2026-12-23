@@ -77,8 +77,8 @@ Fixes #
 - [ ] Banner de "novas fotos" aparece e expira conforme configurado
 - [ ] Formulário de solicitação de remoção envia
 
-**Galeria própria** (`/galeria/<slug>` — prévia, só o dono)
-- [ ] Sem sessão, página e download são o 404 de rota inexistente
+**Galeria própria** (`/galeria/<slug>`)
+- [ ] Álbum oculto ou controlado: quem não pode ver não recebe página nem download
 - [ ] Mexeu na galeria, em `src/drive.js` ou em `vendor/`: `npm run verifica:galeria` (grade por aparelho, zoom, downloads, "Salvar na galeria") e as capturas olhadas
 - [ ] A chave da Drive API não aparece na página nem em mensagem de erro
 
@@ -103,7 +103,7 @@ Fixes #
 
 **PWA**
 - [ ] Manifest/ícones carregam sem erro 404
-- [ ] Instala e abre offline (se a mudança tocou em service worker/cache)
+- [ ] Instala, e os avisos (`/sw.js`) continuam funcionando (não há modo offline, por decisão do dono)
 
 ## Impacto em dados / migração
 

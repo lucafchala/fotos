@@ -1,8 +1,11 @@
 // O gate de dependências do CI (scripts/audita-dependencias.mjs): o que vai ao
 // ar reprova sempre; ferramenta de dev só reprova quando há conserto publicado.
+import process from 'node:process';
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync, statSync, mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, delimiter } from 'node:path';
 import { advisoriesDoRelatorio, decide, ADIADOS } from '../scripts/audita-dependencias.mjs';
 
 /** Relatório no formato do `npm audit --json` (v7+). */
@@ -103,5 +106,33 @@ describe('adiamento com prazo', () => {
       expect(a.ate <= limite).toBe(true);
       expect(a.porque.length).toBeGreaterThan(5);
     }
+  });
+});
+
+describe('npm fora do ar', () => {
+  // O script de verdade, com um `npm` falso no PATH.
+  const roda = (/** @type {object} */ saida, /** @type {number} */ codigo) => {
+    const dir = mkdtempSync(join(tmpdir(), 'npm-falso-'));
+    try {
+      writeFileSync(join(dir, 'npm'), `#!/bin/sh\ncat <<'FIM'\n${JSON.stringify(saida)}\nFIM\nexit ${codigo}\n`);
+      chmodSync(join(dir, 'npm'), 0o755);
+      return spawnSync(process.execPath, ['scripts/audita-dependencias.mjs'], {
+        encoding: 'utf8', env: { PATH: `${dir}${delimiter}${process.env.PATH}` },
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('reprova, em vez de ler o erro do npm como "nenhum aviso"', () => {
+    const r = roda({ message: 'request failed', error: { summary: '', detail: '' } }, 1);
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).not.toContain('Nenhum aviso');
+  });
+
+  it('um relatório limpo continua passando', () => {
+    const r = roda(vazio, 0);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('Nenhum aviso');
   });
 });

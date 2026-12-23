@@ -20,7 +20,7 @@
 import { existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { sobeWorker, entraNoPainel } from './worker-local.mjs';
-import { vigiaCsp } from './vigia-csp.mjs';
+import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { hashPassword } from '../src/utils.js';
 import { normalizaListaDeEmails, gravaListaDeEmails } from '../src/controle.js';
 import { d1Sqlite } from '../tests/helpers/d1.js';
@@ -142,6 +142,8 @@ const browser = await chromium.launch({
   executablePath: chromiumLocal(),
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 });
+// Antes de tudo: "sem violação de CSP" só vale com o vigia provado.
+await provaOVigia(browser, registra);
 /** @param {{ celular?: boolean, permissoes?: string[] }} [o] */
 async function aparelho(o = {}) {
   const celular = o.celular !== false;
@@ -195,7 +197,7 @@ await cenario('4', 'lançamento', async () => {
   const s1 = await txt(a.page, '#r-s');
   registra(s1 !== s0, '4. O relógio anda', { s0, s1 });
   const ics = await a.page.evaluate(async () => { const r = await fetch('/api/lancamento/lanca.ics'); return { status: r.status, tipo: r.headers.get('content-type'), disp: r.headers.get('content-disposition'), corpo: (await r.text()).slice(0, 400) }; });
-  registra(ics.status === 200 && /BEGIN:VCALENDAR/.test(ics.corpo) && /attachment/.test(ics.disp || ''), '4. O .ics baixa (text/calendar, attachment, VEVENT)', ics);
+  registra(ics.status === 200 && /^text\/calendar\b/.test(ics.tipo || '') && /BEGIN:VCALENDAR/.test(ics.corpo) && /BEGIN:VEVENT/.test(ics.corpo) && /attachment/.test(ics.disp || ''), '4. O .ics baixa (text/calendar, attachment, VEVENT)', ics);
   // O botão de agenda de verdade baixa um arquivo?
   const botaoIcs = a.page.locator('a[href*=".ics"]').first();
   if (await botaoIcs.count()) {
@@ -239,7 +241,7 @@ await cenario('2', 'controle de acesso', async () => {
   registra(entrou, '2. Senha certa: entra na galeria', { url: page.url(), corpo: (await txt(page, 'body')).slice(0, 80) });
   await foto1(page, '2-entrou-senha-390');
   const ck = (await a.ctx.cookies()).find(c => c.name === 'ctrl_controlada');
-  registra(!!ck && ck.httpOnly && ck.secure === true || (!!ck && ck.httpOnly), '2. Cookie ctrl_controlada HttpOnly', ck && { httpOnly: ck.httpOnly, secure: ck.secure, sameSite: ck.sameSite, exp: ck.expires });
+  registra(!!ck && ck.httpOnly && ck.secure === true, '2. Cookie ctrl_controlada HttpOnly e Secure', ck && { httpOnly: ck.httpOnly, secure: ck.secure, sameSite: ck.sameSite, exp: ck.expires });
   await page.reload();
   registra(await page.locator('#en-senha-form').count() === 0, '2. O cookie mantém a entrada depois de recarregar');
   limpo(a, '2. Senha');
@@ -251,14 +253,17 @@ await cenario('2', 'controle de acesso', async () => {
   await b.page.fill('#en-email-campo', 'intrusa@exemplo.com');
   await b.page.click('#en-email-btn');
   await b.page.waitForSelector('#en-codigo-form:not([hidden])', { timeout: 8000 }).catch(() => {});
-  const antes = correios.length;
-  registra(correios.length === 0 || !correios.some(c => String(c.para).includes('intrusa')), '2. E-mail fora da lista: nenhum código é enviado', correios.map(c => c.para));
   await b.page.click('#en-outro-email').catch(() => {});
   await b.page.fill('#en-email-campo', 'aluna@exemplo.com');
   await b.page.click('#en-email-btn');
-  await b.page.waitForFunction(n => true, antes);
-  await b.page.waitForTimeout(1500);
-  const msg = correios.filter(c => String(c.para).includes('aluna')).pop();
+  // O envio roda em waitUntil, depois da resposta: espera o e-mail chegar.
+  const daAluna = () => correios.filter(c => String(c.para).includes('aluna')).pop();
+  for (let i = 0; i < 80 && !daAluna(); i++) await b.page.waitForTimeout(100);
+  const msg = daAluna();
+  // Só depois do e-mail da lista (e de uma folga): o da intrusa, pedido antes,
+  // já teria chegado.
+  await b.page.waitForTimeout(700);
+  registra(!!msg && !correios.some(c => String(c.para).includes('intrusa')), '2. E-mail fora da lista: nenhum código é enviado', correios.map(c => c.para));
   const codigo = msg && (msg.corpo.match(/\b(\d{6})\b/) || [])[1];
   registra(!!codigo, '2. Código por e-mail chega à pessoa da lista (interceptado no Resend)', msg && { assunto: msg.assunto, codigo });
   await foto1(b.page, '2-codigo-390');
@@ -533,7 +538,7 @@ await cenario('6', 'painel no celular', async () => {
     const r = n && n.getBoundingClientRect();
     return { abas: [...document.querySelectorAll('nav.nav .tab')].filter(t => !(/** @type {HTMLElement} */ (t)).hidden).map(t => (t.textContent || '').trim()), fixo: n ? getComputedStyle(n).position : '', embaixo: r ? Math.round(r.bottom) : 0, alt: innerHeight };
   });
-  registra(nav.fixo === 'fixed' && nav.embaixo === nav.alt && nav.abas.length === 5, '6. Barra de abas no rodapé (fixa): Projetos, Pedidos, Métricas, Entre Nós, Ajustes', nav);
+  registra(nav.fixo === 'fixed' && nav.embaixo === nav.alt && nav.abas.join() === 'Projetos,Pedidos,Métricas,Contas,Entre Nós,Ajustes', '6. Barra de abas no rodapé (fixa): Projetos, Pedidos, Métricas, Contas, Entre Nós, Ajustes', nav);
   for (const t of ['requests', 'metrics', 'entrenos', 'settings', 'events']) {
     await page.click(`.tab[data-tab="${t}"]`);
     await page.waitForTimeout(250);

@@ -1,10 +1,10 @@
 {
   "//": [
     "Checagem de tipos sem TypeScript: o código continua sendo JavaScript puro",
-    "e não há passo de build. `checkJs` faz o tsc analisar os .js como se",
-    "fossem tipados, usando inferência e o que estiver anotado em JSDoc.",
+    "(o único build, no deploy, é minificar). `checkJs` faz o tsc analisar os .js",
+    "como se fossem tipados, usando inferência e o que estiver anotado em JSDoc.",
     "",
-    "Por que isto vale num projeto sem build: o tsc pega a classe de erro que",
+    "Por que isto vale num projeto em JavaScript: o tsc pega a classe de erro que",
     "nem o lint nem a suíte pegam — propriedade digitada errada, chamada com",
     "argumento a menos, `undefined` que escapa de um caminho. É o mesmo tipo de",
     "defeito silencioso que este projeto já registrou duas vezes nos contadores."

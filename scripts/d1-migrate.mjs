@@ -88,8 +88,10 @@ export function classificar(comando) {
 
   // `ADD COLUMN` é o caso que trouxe este script à existência: é o único
   // comando das migrações daqui que NÃO tem forma idempotente em SQLite.
+  // `t."c"` e não `"c"`: o D1 lê um nome inexistente entre aspas duplas como
+  // texto, e o SELECT passaria sem a coluna. Qualificado, só pode ser coluna.
   let m = c.match(/^ALTER\s+TABLE\s+"?([A-Za-z_]\w*)"?\s+ADD\s+(?:COLUMN\s+)?"?([A-Za-z_]\w*)"?/i);
-  if (m) return { tipo: 'add-column', verificacao: `SELECT "${m[2]}" FROM "${m[1]}" LIMIT 0` };
+  if (m) return { tipo: 'add-column', verificacao: `SELECT t."${m[2]}" FROM "${m[1]}" t LIMIT 0` };
 
   m = c.match(/^CREATE\s+TABLE\s+"?([A-Za-z_]\w*)"?/i);
   if (m) return { tipo: 'create-table', verificacao: `SELECT 1 FROM "${m[1]}" LIMIT 0` };

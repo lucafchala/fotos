@@ -407,7 +407,7 @@ sintoma apareceria num `INSERT`, em runtime.
 
 O script **retoma** a migração em vez de repeti-la. Para cada comando
 pendente ele pergunta ao banco se aquele efeito já existe
-(`SELECT "coluna" FROM "tabela" LIMIT 0` dá erro se, e somente se, a coluna
+(`SELECT t."coluna" FROM "tabela" t LIMIT 0` dá erro se, e somente se, a coluna
 faltar), executa só o que falta — o comando original do arquivo, não um SQL
 inventado — e só então registra o arquivo. Comando cujo efeito ele não saiba
 verificar (`DROP`, `RENAME`, `UPDATE`, gatilho, view) faz o script **parar** e

@@ -256,7 +256,7 @@ Além dos rostos, o indexador pede à Rekognition, **uma vez por foto**, três l
 
 ## Disparo pelo Worker e "Indexar agora" (#349)
 
-O cron do GitHub não cumpre os 10 min. O Worker (cron de 5 min do `wrangler.toml`) chama o workflow `rosto.yml` por `workflow_dispatch` (`src/disparo.js`) quando algum projeto com busca pelo rosto ou nas fotos tem foto pendente (ou nunca foi contado) e o teto do dia não esgotou; no máximo um disparo a cada 10 min, e nenhum se já há execução rodando ou na fila. O workflow aceita o input opcional `slug` (uma volta só, só daquele projeto; a execução seguinte volta ao laço de todos).
+O cron do GitHub não cumpre os 10 min. O Worker (cron de 5 min do `wrangler.toml`) chama o workflow `rosto.yml` por `workflow_dispatch` (`src/disparo.js`) quando algum projeto com busca pelo rosto ou nas fotos tem foto pendente (ou nunca foi contado) e o teto do dia não esgotou; no máximo um disparo a cada 10 min, e nenhum se já há execução rodando ou na fila. Com o laço quase sempre rodando, o botão "Indexar agora" costuma responder isso: um álbum fora de `ROSTO_SLUGS` não entra, e a mensagem diz para conferir a variável. O workflow aceita o input opcional `slug` (uma volta só, só daquele projeto; a execução seguinte volta ao laço de todos).
 
 **Configurar (uma vez):** token fino do GitHub (Settings → Developer settings → Fine-grained tokens), só o repositório `lucafchala/fotos`, permissão **Actions: Read and write**, validade de 1 ano; guardar como segredo `GH_ACTIONS_TOKEN` do Worker (`npx wrangler secret put GH_ACTIONS_TOKEN`). Sem ele nada quebra: o cron só não dispara e o painel mostra "token do indexador não configurado" (não vai para o /api/healthz, para não reprovar o smoke do deploy). O token nunca vai para log nem resposta.
 

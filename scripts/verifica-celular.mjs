@@ -15,7 +15,7 @@
 //   node scripts/verifica-celular.mjs --slug=outro-album
 //   VERIFICA_SLUG=outro-album node scripts/verifica-celular.mjs
 // Sem nenhum dos dois, o padrão é entrenos2026, como sempre foi.
-/* global document, window, getComputedStyle, NodeFilter, location */
+/* global screen, document, window, getComputedStyle, NodeFilter, location */
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';

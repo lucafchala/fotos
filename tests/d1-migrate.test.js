@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import {
   dividirComandos, classificar, planoDaMigracao, nomeDeArquivoSeguro, primeiroJSON,
 } from '../scripts/d1-migrate.mjs';
@@ -43,11 +44,11 @@ describe('classificar', () => {
 
   it('gera uma verificação que só passa se a COLUNA existir', () => {
     expect(classificar('ALTER TABLE image_use_consent ADD COLUMN access_type TEXT'))
-      .toEqual({ tipo: 'add-column', verificacao: 'SELECT "access_type" FROM "image_use_consent" LIMIT 0' });
+      .toEqual({ tipo: 'add-column', verificacao: 'SELECT t."access_type" FROM "image_use_consent" t LIMIT 0' });
   });
 
   it('aceita ADD sem a palavra COLUMN, que é SQL válido', () => {
-    expect(classificar('ALTER TABLE t ADD c TEXT').verificacao).toBe('SELECT "c" FROM "t" LIMIT 0');
+    expect(classificar('ALTER TABLE t ADD c TEXT').verificacao).toBe('SELECT t."c" FROM "t" t LIMIT 0');
   });
 
   it('verifica CREATE TABLE sem IF NOT EXISTS, em vez de rodá-lo às cegas', () => {
@@ -71,6 +72,28 @@ describe('classificar', () => {
     'PRAGMA foreign_keys = ON',
   ])('recusa %s', (comando) => {
     expect(classificar(comando)).toBeNull();
+  });
+});
+
+// Comparar o TEXTO do SELECT não basta: o D1 lê um nome inexistente entre aspas
+// duplas como texto, e o SELECT passa sem a coluna. Aqui ele é executado, com o
+// mesmo comportamento ligado no SQLite do Node (que o desliga por padrão).
+describe('verificação de ADD COLUMN, executada', () => {
+  const db = new DatabaseSync(':memory:', { enableDoubleQuotedStringLiterals: true });
+  db.exec('CREATE TABLE t (access_type TEXT)');
+  const verifica = (tabela, coluna) =>
+    () => db.prepare(classificar(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} TEXT`).verificacao).all();
+
+  it('passa quando a coluna existe', () => {
+    expect(verifica('t', 'access_type')).not.toThrow();
+  });
+
+  it('dá erro quando a coluna falta', () => {
+    expect(verifica('t', 'declaration_text')).toThrow(/no such column/);
+  });
+
+  it('dá erro quando a tabela falta', () => {
+    expect(verifica('nao_ha', 'c')).toThrow(/no such table/);
   });
 });
 
@@ -100,8 +123,8 @@ describe('planoDaMigracao', () => {
   it('exige as duas colunas da 0002 — a que falhou e a que ninguém conferiu', () => {
     const plano = planoDaMigracao(readFileSync('migrations/0002_access_type.sql', 'utf8'));
     const checks = plano.passos.map(p => p.verificacao);
-    expect(checks).toContain('SELECT "access_type" FROM "image_use_consent" LIMIT 0');
-    expect(checks).toContain('SELECT "declaration_text" FROM "image_use_consent" LIMIT 0');
+    expect(checks).toContain('SELECT t."access_type" FROM "image_use_consent" t LIMIT 0');
+    expect(checks).toContain('SELECT t."declaration_text" FROM "image_use_consent" t LIMIT 0');
   });
 
   it('cobre toda coluna que o INSERT de consentimento escreve', () => {

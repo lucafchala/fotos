@@ -425,7 +425,7 @@ export async function handleRostoIndexar(request, env) {
   const chave = `rosto:disparo:${slug}`;
   if (await env.FOTOS.get(chave)) return jsonErr('Indexação já pedida há pouco. Espere 2 minutos.', 429);
   const r = await disparaIndexador(env, { slug });
-  if (r.motivo === 'rodando') return jsonOk({ ok: true, rodando: true, mensagem: 'Já tem uma indexação rodando.' });
+  if (r.motivo === 'rodando') return jsonOk({ ok: true, rodando: true, mensagem: 'Já tem uma indexação rodando. Ela só lê os álbuns da variável ROSTO_SLUGS: confira se este está lá.' });
   if (!r.ok) return jsonErr('O GitHub não aceitou o pedido. Tente de novo em instantes.', 502);
   await env.FOTOS.put(chave, '1', { expirationTtl: DISPARO_PROJETO_S });
   return jsonOk({ ok: true, rodando: false, mensagem: 'Indexação pedida.' });
