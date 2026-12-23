@@ -554,6 +554,12 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
 - **Apagar algo sozinho por validade.** A "Disponível até" só encerra a galeria
   (410); nada é apagado automaticamente.
 
+- **Service Worker para abrir a galeria sem internet** (#142). O ganho é
+  pequeno, e uma foto removida a pedido continuaria guardada no aparelho.
+- **Por enquanto, não:** depoimentos de clientes (#214), até haver três
+  autorizados por escrito; site em inglês (#216), até haver um evento com
+  público de fora, porque os Termos do portão pedem revisão jurídica.
+
 - **Pagar por qualquer serviço da Cloudflare ALÉM do Workers Paid** — Cloudflare
   Images, Stream, plano Pro. Registrado aqui para não ser redescutido a cada
   aperto.

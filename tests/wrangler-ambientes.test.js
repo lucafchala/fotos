@@ -92,5 +92,16 @@ describe('bloco [previews] do wrangler.toml', () => {
     const dos = na('previews.durable_objects.bindings').filter(l => l.startsWith('name ='));
     expect(dos.sort()).toEqual(['name = "COUNTER"', 'name = "RATELIMIT"']);
     expect(na('previews.version_metadata')).toContain('binding = "CF_VERSION_METADATA"');
+    expect(na('previews.analytics_engine_datasets')).toContain('binding = "PERF"');
+  });
+
+  // Os números de desempenho saem de uma consulta só: visita de teste no mesmo
+  // dataset vira visita real, e não há como separar depois (#134).
+  it('cada ambiente grava desempenho no seu dataset', () => {
+    const permanente = readFileSync(new URL('../wrangler.previa-permanente.toml', import.meta.url), 'utf8');
+    const daPermanente = porSecao(permanente).filter(l => l.secao === 'analytics_engine_datasets').map(l => l.linha);
+    expect(na('analytics_engine_datasets')).toEqual(['binding = "PERF"', 'dataset = "fotos_perf"']);
+    expect(na('previews.analytics_engine_datasets')).toContain('dataset = "fotos_perf_previa"');
+    expect(daPermanente).toEqual(['binding = "PERF"', 'dataset = "fotos_perf_previa"']);
   });
 });

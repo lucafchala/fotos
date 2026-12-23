@@ -13,7 +13,9 @@
 //    ouvinte de clique em captura, no documento). Olhar as fotos funciona no
 //    navegador embutido, e uma faixa logo na entrada atrapalharia a maioria;
 //  - NÃO bloqueia a ação: às vezes o download funciona, e a faixa só explica
-//    o que fazer se não funcionar;
+//    o que fazer se não funcionar. O mesmo toque abre a folha de baixar, presa
+//    embaixo como a faixa: enquanto a faixa está aberta, a folha sobe a altura
+//    dela (--nav-emb-h), senão os botões de baixar ficariam cobertos;
 //  - oferece "Copiar o link" e, no Android, "Abrir no Chrome" (um link
 //    `intent://`, que o Android entrega ao Chrome). Só para os apps
 //    conhecidos: uma WebView genérica pode não tratar `intent://` e trocaria
@@ -59,6 +61,7 @@ export function navegadorEmbutido(ua) {
 
 export const EMBUTIDO_CSS = `.nav-emb{position:fixed;left:0;right:0;bottom:0;z-index:100020;background:#141414;color:#f0ebe5;border-top:2px solid #f9de4b;padding:.9rem 1rem calc(.9rem + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.45);font:15px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif}
 .nav-emb[hidden],.nav-emb [hidden]{display:none}
+.g-folha{bottom:var(--nav-emb-h,0px)}
 .nav-emb p{margin:0 0 .7rem;max-width:40rem}
 .nav-emb b{color:#f9de4b}
 .nav-emb-acoes{display:flex;flex-wrap:wrap;gap:.5rem}
@@ -110,6 +113,11 @@ export const SCRIPT_EMBUTIDO = `(function () {
       abrir.hidden = false;
     }
     faixa.hidden = false;
+    mede();
+    window.addEventListener('resize', mede);
+  }
+  function mede() {
+    document.documentElement.style.setProperty('--nav-emb-h', faixa.hidden ? '0px' : faixa.offsetHeight + 'px');
   }
   // Em captura: vê o toque antes do script da página, sem impedir a ação.
   document.addEventListener('click', function (e) {
@@ -124,6 +132,7 @@ export const SCRIPT_EMBUTIDO = `(function () {
   });
   fechar.addEventListener('click', function () {
     faixa.hidden = true;
+    mede();
     try { sessionStorage.setItem(CHAVE, '1'); } catch (e) { /* modo privado */ }
   });
 })();`;

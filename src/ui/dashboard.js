@@ -4278,9 +4278,14 @@ const PAINEL_SCRIPT = `
       try {
         // Com desfecho (só nos pedidos da galeria), o servidor também decide a
         // foto: 'removida' = fica oculta, 'mantida_na_galeria' = fica (ou volta) visível.
-        await api('PUT', '/api/removal-requests/' + id + '/resolve', desfecho ? { desfecho: desfecho } : undefined);
+        const pedido = await api('PUT', '/api/removal-requests/' + id + '/resolve', desfecho ? { desfecho: desfecho } : undefined);
         await loadRequests();
-        toast(desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria. A pessoa foi avisada por e-mail.' : desfecho === 'removida' ? 'Foto removida da galeria. A pessoa foi avisada por e-mail.' : 'Solicitação marcada como resolvida.', 'ok');
+        // A decisão vale mesmo sem o e-mail (Resend fora, teto do dia), e
+        // resolver de novo não reenvia: se a pessoa ficou sem resposta, só o
+        // dono pode avisar, então o aviso diz isso em vez de "foi avisada".
+        const avisada = !!pedido && pedido.resolvedEmailStatus === 'sent';
+        toast((desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria.' : desfecho === 'removida' ? 'Foto removida da galeria.' : 'Solicitação marcada como resolvida.')
+          + (avisada ? ' A pessoa foi avisada por e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.'), avisada ? 'ok' : 'err');
       } catch(err) {
         toast(err.message || 'Erro.', 'err');
         if (btn) btn.disabled = false;

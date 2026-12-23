@@ -181,6 +181,17 @@ new_sqlite_classes = ["Counter", "RateLimiter"]
 [version_metadata]
 binding = "CF_VERSION_METADATA"
 
+# ---------------------------------------------------------------------------
+# Desempenho para os visitantes (/api/perf → Analytics Engine, #134)
+# ---------------------------------------------------------------------------
+# Tempos de carga e erros de JavaScript de 10% das visitas, sem IP nem
+# identificador. O dataset nasce na primeira gravação e a Cloudflare guarda
+# três meses. Cada ambiente tem o SEU dataset: visita de teste no meio da
+# medida real estragaria os números sem ninguém notar.
+[[analytics_engine_datasets]]
+binding = "PERF"
+dataset = "fotos_perf"
+
 [triggers]
 # A cada 5 min: batimento do Kuma. Só a execução das 03:00 UTC faz o resto
 # (cron:last, poda de pedidos resolvidos e de consentimento vencido).
@@ -287,3 +298,7 @@ class_name = "RateLimiter"
 
 [previews.version_metadata]
 binding = "CF_VERSION_METADATA"
+
+[[previews.analytics_engine_datasets]]
+binding = "PERF"
+dataset = "fotos_perf_previa"

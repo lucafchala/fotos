@@ -244,9 +244,9 @@ Nesta ordem, porque uma referencia a outra:
 
 Com o teto fora do caminho, dois itens do `TODO.md` mudam de custo:
 
-- **Beacon de performance** (`/api/perf`): confirmar se o Analytics Engine está
-  disponível e criar o binding `PERF` no `wrangler.toml`. O handler já trata os
-  dois casos, então é só configuração.
+- **Beacon de performance** (`/api/perf`): feito. O Workers Paid inclui o
+  Analytics Engine, e o binding `PERF` está no `wrangler.toml` (#134). Falta o
+  bloco no painel, que depende do segredo `CF_ANALYTICS_TOKEN`.
 - **Rate limit em Durable Object**: continua sendo a solução mais limpa, mas
   perde a urgência — era para economizar escrita, e escrita deixou de ser
   escassa. Rebaixar a prioridade em vez de apagar.

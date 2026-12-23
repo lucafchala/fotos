@@ -103,9 +103,10 @@ Formulário em `/suporte`; handler `handleSupportRequest()`.
 
 | Campo | Conteúdo |
 | --- | --- |
-| **Dados** | Tempos de carregamento (FCP, LCP, TTFB), contagem de imagens, largura da viewport, `colo` (datacenter Cloudflare) e `country`. |
+| **Dados** | Tempos de carregamento e de resposta (FCP, LCP, TTFB, INP, tempo das imagens e do filtro), estabilidade da página (CLS), contagem de imagens, largura da viewport, até 3 mensagens de erro de JavaScript por visita (sem URL, e-mail nem token, cortadas em 200 caracteres), `colo` (datacenter Cloudflare) e `country`. |
 | **Dado pessoal?** | **Não.** Sem identificador, sem cookie, sem IP, sem sessão. `country` é granularidade de país. |
-| **Destino** | Log estruturado do Cloudflare (e, se o binding `PERF` existir, Analytics Engine). **Nunca gravado em KV.** |
+| **Destino** | Log estruturado do Cloudflare e Workers Analytics Engine (dataset `fotos_perf`), da mesma Cloudflare. **Nunca gravado em KV.** |
+| **Retenção** | Log: a do Cloudflare Logs. Analytics Engine: três meses, apagado pela própria Cloudflare. |
 | **Base legal** | **Art. 7º, IX**. |
 
 ---
