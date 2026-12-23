@@ -440,7 +440,7 @@ faixa do dono da galeria). Uma página para o celular, que se atualiza sozinha:
   "na lista: <nome>" ou "fora da lista", o recado e os sinais: "este nome já tem 1 aparelho aprovado" (pode
   ser um pai com o celular dele) e, no limite, a aprovação bloqueada até
   alguém liberar um aparelho. **Aprovar** e **Recusar** com um toque. Decidir
-  apaga os três quadros; um pedido parado há 7 dias é recusado pelo cron.
+  apaga os três quadros; um pedido parado há 6 dias é recusado pelo cron (nenhuma foto passa de 7).
 - **Procurar nas fotos da festa** (com a busca pelo rosto ligada no projeto):
   a busca já roda sozinha no envio (6.6.0); para o pedido que ficou esperando,
   quando quem aprova toca, a foto de frente vai à Rekognition, uma busca

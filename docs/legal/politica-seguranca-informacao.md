@@ -41,7 +41,7 @@ foco é a conformidade.
 | Expiração por 2 h de inatividade | `verifySession()` |
 | Vínculo ao cliente (hash do User-Agent); divergência encerra a sessão | `clientFingerprint()` |
 | Renovação com trava de 10 min, para não consumir a cota de escrita do KV | `verifySession()` |
-| `Clear-Site-Data` no logout — apaga cache, cookies e storage do browser | `handleLogout()` |
+| `Clear-Site-Data` no logout — apaga cache e storage do browser; os cookies do painel saem pelo próprio logout | `handleLogout()` |
 
 ## 3. Proteção da aplicação
 

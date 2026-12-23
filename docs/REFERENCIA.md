@@ -1010,7 +1010,8 @@ Guia em [`docs/ALBUM.md`](./ALBUM.md), "Evento só para a turma"; código em `sr
 | POST | `/api/acesso/liberar` | quem aprova | `{slug, aparelho}`: o aparelho perde o acesso e sai do limite da pessoa |
 | POST | `/api/acesso/cancelar` | quem aprova | `{slug, pessoa}`: a pessoa perde o acesso em todos os aparelhos (em até 30 s) |
 | POST | `/api/acesso/lista` | quem aprova | `{slug, nomes}`: a lista de formandos, colada como vier (`normalizaLista`) |
-| POST | `/api/acesso/fechar-todos` | quem aprova | `{slug, confirma: "FECHAR"}` (400 sem a confirmação): sobe `acessoGeracao` e cancela todo mundo no D1 |
+| POST | `/api/acesso/fechar-todos` | quem aprova | `{slug, confirma: "FECHAR"}` (400 sem a confirmação): sobe `acessoGeracao`, cancela todo mundo no D1 e pausa a liberação automática (`acessoAutoPausado`) |
+| POST | `/api/acesso/religar` | dono | `{slug}`: religa a liberação automática que o "Fechar todos" pausou |
 
 ### Rotas da 6.8.0
 
@@ -1432,7 +1433,8 @@ Web Crypto puro: `importKey('PBKDF2')` + `deriveBits({ name:'PBKDF2', hash:'SHA-
   (que faz várias chamadas por tela) consumiria a cota de escrita do KV — 1000/dia,
   compartilhada com eventos, sessões e consentimento.
 - Logout deleta a chave do KV, expira **os dois** nomes de cookie e envia
-  `Clear-Site-Data: "cache", "cookies", "storage"` — sem isso, "sair" num
+  `Clear-Site-Data: "cache", "storage"` (sem `"cookies"`, que valeria para o
+  domínio inteiro e derrubaria a sessão dos sites irmãos) — sem isso, "sair" num
   computador emprestado deixa a última tela do painel recuperável pelo botão
   voltar.
 - Trocar a senha revoga todas as **outras** sessões, mantendo a de quem trocou.
@@ -1827,7 +1829,7 @@ O JSON do token é escapado com `.replace(/</g, '\\u003c')` para evitar quebrar 
 4. `await hashPassword('healthcheck')` — canário do budget de CPU do Worker (não é KV). **Não cronometrado**: o Workers congela `Date.now()` durante execução síncrona, então o antigo `hashMs` era zero por construção (RETOMADA §5.9). O que prova o orçamento é o hash *completar*: se não couber, a requisição morre e o endpoint devolve 5xx.
 5. **Leitura 2/2 (KV):** `cron` `{ lastRunAt, ageHours, stale }` — heartbeat gravado pelo `scheduled` em `cron:last`, que detecta um cron *silenciosamente morto*.
 6. **Autoteste funcional (`selftest`) — ZERO leituras extras de KV** (roda sobre o array de `events` já carregado no passo 2, via `auditSite`): sinaliza coisas que "deram errado" e que um 500 não pegaria — `{ ok, problems[], drive: { ok, bad, live }, forms: { turnstile, resend, adminEmail }, sample }`. Detecta **links do Google Drive ausentes/inválidos** em eventos publicados (acesso ao Drive quebrado), **dados inconsistentes** (slug duplicado → rotas colidem, status fora do enum, evento sem título), e **dependências de formulário ausentes** (Turnstile/Resend/`ADMIN_EMAIL` — sem elas os formulários de suporte/remoção/Drive recusam ou não entregam envios). `sample` aponta um evento publicado saudável para o dashboard fazer deep-probe (gate do Drive + form de remoção). `auditSite` é puro e tem teste unitário.
-   - **Degradações de todos os isolates (v3.11.0).** As entradas de `noteDegraded()` que entram em `problems` vêm da memória deste isolate **e** da cópia guardada na instância `degradacoes` do Durable Object `COUNTER` (`degradacoesDeTodos`, uma subrequisição; com o objeto fora, só as deste isolate). A cópia é feita no fim de cada pedido e do cron (`guardaDegradacoes`, em `waitUntil`), sem KV, no máximo uma vez por rótulo a cada 5 min por isolate, e guarda até 40 rótulos dentro da janela de 30 min. Antes, o problema só aparecia se o healthz caísse no mesmo isolate que o viu.
+   - **Degradações de todos os isolates (v3.11.0).** As entradas de `noteDegraded()` que entram em `problems` vêm da memória deste isolate **e** da cópia guardada na instância `degradacoes` do Durable Object `COUNTER` (`degradacoesDeTodos`, uma subrequisição; com o objeto fora, só as deste isolate). A cópia é feita no fim de cada pedido e do cron (`guardaDegradacoes`, em `waitUntil`), sem KV, no máximo uma vez por rótulo a cada 5 min por isolate, e guarda até 40 rótulos dentro da janela de 30 min. A resposta é pública: cada linha traz o rótulo e o tipo do erro; o detalhe completo só sai com a sessão do dono (e no log). Antes, o problema só aparecia se o healthz caísse no mesmo isolate que o viu.
 7. **Resto do diagnóstico — ZERO leituras extras de KV:** `config` `{ resend, turnstile, consentDb, adminEmail, signing, envio, r2 }` (booleanos a partir dos bindings — segredos de produção presentes, sem vazar valores), `termsVersion`, `versaoSite` (a versão do site, `VERSAO` de `src/config.js` — o que mudou, para quem usa), `versao` `{ id, tag, em }` (qual versão do Worker respondeu, pelo binding `[version_metadata]`; `tag` é o SHA curto do commit que o deploy passa em `--tag`; `null` sem o binding), `colo`/`country` (de `request.cf`) e `now`.
    - **`contrato`** — número da versão do contrato. O contrato inteiro (nome e tipo de cada campo, os valores de `d1`, os campos que saíram de propósito e um exemplo) está em [`docs/healthz-contrato.json`](./healthz-contrato.json), a **única** cópia: `tests/healthz-contrato.test.js` reprova se o payload divergir dele em qualquer sentido (inclusive campo novo sem entrada lá), e o CI do `status.lucafchala.com` baixa o arquivo e reprova se o painel ler um campo que ele não tem. Acrescentou campo? Acrescente no arquivo. Mudou o sentido de um campo ou tirou um? Suba `contrato` (e `HEALTHZ_CONTRATO` em `src/config.js`).
 8. Retorna `{ ok, kv, events, d1, … }`. `ok` é `true` (HTTP 200) só quando a lista veio **do próprio KV** e `events` é um array; caso contrário `ok:false` com HTTP 503.

@@ -1948,7 +1948,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="field-hint" style="margin-top:.5rem">Custo na AWS: indexar cada foto, uma vez (cerca de US$ 3 num álbum de 3.000 fotos; US$ 0,001 por foto). Cada busca: US$ 0,001 a 0,004, de 1 a 4 chamadas. A selfie em vídeo faz <strong>3 consultas</strong> por busca. Guardar o índice: cerca de US$ 0,10 por mês.</div>
           </div>
           <div class="field">
-            <div class="field-hint" style="margin-bottom:.625rem"><strong>Busca nas fotos</strong>: escolha o que o indexador lê em cada foto. Nada marcado, o campo <em>Procurar nas fotos</em> não aparece no álbum. Só em <strong>álbum público</strong>, e antes do lançamento só você vê. A <strong>moderação</strong> roda sempre que o indexador passa: foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.</div>
+            <div class="field-hint" style="margin-bottom:.625rem"><strong>Busca nas fotos</strong>: escolha o que o indexador lê em cada foto. Nada marcado, o campo <em>Procurar nas fotos</em> não aparece no álbum. Só em <strong>álbum público</strong>, e antes do lançamento só você vê. A <strong>moderação</strong> só roda se <code>moderacao</code> estiver na variável <code>ROSTO_LEITURAS</code> do GitHub (desligada desde 18/11/2026): confira as fotos novas no álbum. Ligada, a foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.</div>
             <div class="toggle-row">
               <label class="toggle-label" for="f-busca-leitura-texto">Palavras e números</label>
               <label class="toggle">

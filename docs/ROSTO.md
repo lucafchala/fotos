@@ -21,14 +21,14 @@ Worker e a opção estar marcada no projeto.
 |---|---|---|
 | Indexar (uma vez por foto) | US$ 0,001/foto | ~US$ 3 |
 | Guardar o índice | US$ 0,00001/rosto/mês | ~10 mil rostos: US$ 0,10/mês |
-| Uma busca (1 a 4 chamadas; a 2ª e a 3ª selfie só entram se a 1ª achar menos de 50 fotos; cada busca são 1 a 6 chamadas de US$ 0,0013) | US$ 0,0013 a 0,008 | 1.000 buscas: US$ 1 a 8 (em geral 3 a 4) |
+| Uma busca (a 2ª e a 3ª selfie só entram se a 1ª achar menos de 50 fotos; cada selfie são de 1 a 8 chamadas de US$ 0,0013, em geral 2 ou 3) | US$ 0,0013 a 0,010 por selfie | 1.000 selfies: US$ 1 a 10 (em geral 3 a 4) |
 
 - **Conta nova:** o nível grátis cobre 1.000 imagens por mês em cada grupo de APIs durante 12 meses, e a AWS dá até US$ 200 em créditos.
 - **De onde vêm as chamadas de uma busca:**
   - quem saiu da busca (só depois que alguém sai);
   - o álbum;
   - até 4 "sementes": as fotos com 95% ou mais procuram os rostos parecidos com elas, para achar a pessoa de lado ou de longe.
-- **Teto de custo:** `ROSTO_BUSCA_GLOBAL_BUCKET` limita o pior dia a cerca de 6.900 buscas (balde cheio mais 24 h de reposição), US$ 54 se todas fizerem 6 chamadas (`src/config.js`).
+- **Teto de custo:** `ROSTO_BUSCA_GLOBAL_BUCKET` limita o pior dia a cerca de 6.900 buscas (balde cheio mais 24 h de reposição), US$ 72 se todas fizerem 8 chamadas (`src/config.js`).
 - **Alerta de cobrança:** configure um alerta no painel da AWS (Billing → Budgets) de US$ 10/mês.
 
 ## Como ligar

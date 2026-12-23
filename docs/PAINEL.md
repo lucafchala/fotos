@@ -236,7 +236,7 @@ barra de baixo do celular é `fixed` de verdade.
 ela. Recarregar a página — ou o reload automático de 1,8 s depois de restaurar
 um backup — não manda mais o dono de volta para Projetos. É `sessionStorage` e
 não `localStorage` de propósito: morre com a aba, e "Sair" o apaga junto (a
-resposta do logout leva `Clear-Site-Data: "cache", "cookies", "storage"`;
+resposta do logout leva `Clear-Site-Data: "cache", "storage"`;
 conferido no Chromium: depois do "Sair", o `sessionStorage` está vazio — a
 seção, o período das Métricas e o rascunho já não existem).
 

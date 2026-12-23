@@ -74,7 +74,7 @@ export const TEMAS_DE_AJUDA = [
     resumo: 'Eventos, busca por palavra, tela cheia e o álbum na tela inicial.',
     perguntas: [
       { p: 'Como acho um evento?', r: 'Na página do álbum, role a tela: os eventos vêm logo abaixo, em ordem de data. Dentro de um evento, as setas levam ao anterior e ao próximo.' },
-      { p: 'Dá para procurar por número de camisa ou palavra?', r: 'Sim: use <b>Procurar nas fotos</b> e digite um número, uma palavra de uma faixa ou uma coisa (palco, bolo, bola).' },
+      { p: 'Dá para procurar por número de camisa ou palavra?', r: 'Sim: use <b>Procurar nas fotos</b> e digite uma coisa (palco, bolo, bola). Número de camisa e palavra de faixa também valem, mas só foram lidos em parte das fotos.' },
       { p: 'Como vejo em tela cheia?', r: 'Toque na foto. Deslize para os lados para passar as fotos. Para dar zoom, faça pinça ou toque duas vezes.' },
       { p: 'Como coloco o álbum na tela inicial?', r: 'No iPhone: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b>. No Android: no menu do navegador (⋮), <b>Adicionar à tela inicial</b>.' },
       { p: 'Como recebo aviso de foto nova?', r: 'Toque em <b>Avisar quando chegar foto nova</b> e permita as notificações. No iPhone, o aviso só funciona com o álbum na tela de início. Chega no máximo um aviso a cada 3 horas.' },
