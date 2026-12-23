@@ -279,11 +279,11 @@ iPhone 390@3, Android 360@2 e computador 1440@1 —, como o dono faria:
    decidir" e só dois botões por pedido: "Remover da galeria" (a foto entra em
    `fotosOcultas` e o pedido é resolvido) e "Manter na galeria" (a foto fica ou
    volta; os IDs das outras não mudam); botões de 44 px no celular;
-6b. **QR code**: abre o "⋯" do projeto, "QR code da galeria…", espera o QR,
+6b. **QR code**: abre a edição do projeto, "QR code…" (`#fa-qr`), espera o QR,
    baixa o PNG e o SVG de verdade, desenha cada um num canvas da página e
    decodifica com o jsqr (devDependency) para conferir que levam ao link do
    projeto; título no SVG, botões de 44 px no celular, Esc fecha, devolve o foco
-   ao "⋯" e destrava o painel; sem erro de JS nem de CSP;
+   a esse botão, com a edição ainda aberta, e fechá-la destrava o painel; sem erro de JS nem de CSP;
 6. as Métricas com a série sintética: os números do período comparados com o
    anterior, o gráfico (7 e 30 dias; a cruz no mouse, no toque e no teclado; a
    dica que não cobre o ponto; o anel de foco), "Ver como tabela", dia da
@@ -314,7 +314,7 @@ computador), nada vazando para o lado **em nenhuma seção**, alvos de toque de
 contorno de foco nos campos, a aba tocada com o branco da ativa, nenhum erro
 de JS, nenhuma mensagem de CSP no console, e que o fluxo só gravou no KV as
 chaves esperadas (`events`, `removal_request:<id>` do pedido resolvido,
-`admin_password`, sessão) — 17 escritas por aparelho (18 no computador) e 8 chaves apagadas (sessões e o que o projeto excluído deixava), 367 checagens no total (8 delas do axe, §Acessibilidade)
+`admin_password`, sessão) — 17 escritas por aparelho (18 no computador) e 6 chaves apagadas (sessões e o que o projeto excluído deixava), 370 checagens no total (8 delas do axe, §Acessibilidade)
 (duas são a página-canário da CSP),
 em ~45 s. Os alvos de toque são medidos em Eventos, na folha do formulário, em
 Pedidos e em Ajustes. Os pedidos semeados vêm nos dois formatos que produção tem logo
@@ -358,7 +358,7 @@ Cobre:
   do modo;
 - **visualizador** — abre na menor largura da escada que cobre a foto exibida
   em pixels físicos; o zoom sobe a resolução por degraus até o original
-  (desktop: roda; iPhone: duplo toque), e no zoom pede a resolução máxima
+  (desktop: roda; iPhone: pinça; o duplo toque favorita), e no zoom pede a resolução máxima
   que a tela ampliada pede; setas, Esc, link direto `#foto=`; o **voltar**
   fecha a camada de cima (folha, depois foto) e fica na galeria;
   "Compartilhar" manda o link da foto (`?foto=`), não o arquivo, e sem menu
@@ -427,9 +427,10 @@ Cobre:
 - **alt das fotos** — na grade e no visualizador, "<evento> — foto i de n"
   (SEO e leitor de tela), em todos os aparelhos;
 - **sem a chave** — a página mostra o passo a passo, sem erro de JS nem CSP;
-- **CSP** — todo cenário (grade, visualizador, link direto, downloads, "Salvar
-  na galeria", seleção, a página de erro) confere que nenhuma mensagem de CSP
-  foi ao console.
+- **CSP** — os cenários principais (grade, visualizador, link direto, downloads,
+  "Salvar na galeria", seleção, a página de erro) conferem que nenhuma mensagem
+  de CSP foi ao console. Alguns curtos ("Ícone de dúvida", "Compartilhar sem
+  menu") não conferem.
 
 152 checagens em 30/10/2026 (6 delas do axe, §Acessibilidade); 403 em
 17/11/2026, na 4.4.0. O axe espera a folha de download terminar de entrar:

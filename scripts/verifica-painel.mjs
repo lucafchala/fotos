@@ -1156,10 +1156,13 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         `${rotulo}: o fluxo só grava o que deve no KV (${w.escritas.length} escritas)`, { chaves, esperadas });
       // Apagar também é escrita (cota própria do KV): a sessão encerrada e o que
       // o projeto excluído deixava para trás, e mais nada.
-      const apagadas = w.apagadas.map(k => k.replace(/^admin_session:.*/, 'admin_session:*'));
+      // Chaves distintas: ao cair, o outro aparelho pode ter dois pedidos no ar, e
+      // cada um apaga a mesma sessão recusada. São duas sessões (a que saiu e a
+      // do outro aparelho) e as quatro chaves do projeto.
+      const apagadas = [...new Set(w.apagadas)].map(k => k.replace(/^admin_session:.*/, 'admin_session:*'));
       const podeApagar = ['admin_session:*', ...['rosto-estado', 'aviso:pendente', 'aviso:envio', 'aviso:ultimo'].map(p => `${p}:teste-do-roteiro`)];
-      registra(apagadas.every(k => podeApagar.includes(k)) && apagadas.length === 8,
-        `${rotulo}: o fluxo só apaga o que deve no KV (${apagadas.length} apagadas)`, apagadas);
+      registra(apagadas.every(k => podeApagar.includes(k)) && apagadas.length === 6,
+        `${rotulo}: o fluxo só apaga o que deve no KV (${apagadas.length} chaves apagadas)`, apagadas);
     } finally {
       await ctx.close();
       await w.fecha();
