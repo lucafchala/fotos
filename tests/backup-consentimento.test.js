@@ -421,7 +421,7 @@ function tira(re, nome) {
   return m[0].replace(/\\\\/g, '\\');
 }
 const painel = new Function(`
-  ${tira(/function avisoDoBackup\(consentimento\) \{[\s\S]*?\n {4}\}/, 'avisoDoBackup')}
+  ${tira(/function avisoDoBackup\(consentimento, contas, saidas\) \{[\s\S]*?\n {4}\}/, 'avisoDoBackup')}
   ${tira(/function textoConsentRestaurado\(res\) \{[\s\S]*?\n {4}\}/, 'textoConsentRestaurado')}
   return { avisoDoBackup, textoConsentRestaurado };
 `)();

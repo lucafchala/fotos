@@ -73,7 +73,8 @@ const CACHE_TTL = 30_000;
 // escrita feita em outro local só aparece aqui quando ele vence. 30 s é o
 // mínimo aceito (desde jan/2026). Somado aos 30 s do cache do isolate, uma
 // mudança do painel chega a qualquer visitante em até 1 min, que é o que o
-// toast do painel promete. Só a lista e o selo: são o que o site público lê.
+// toast do painel promete. Vale para o que o site público lê e também para a
+// sessão do painel e o corte de sessões.
 const KV_CACHE_TTL_S = 30;
 // Abort outbound transactional-email calls if Resend hangs, so a slow upstream
 // never holds the request past this budget.
@@ -228,19 +229,34 @@ function noteEventsFallback(source) {
   );
 }
 
+/** `events` existe no KV mas não é uma lista JSON. O roteador responde 503. */
+export class EventosIlegiveis extends Error {
+  constructor() {
+    super('a lista de projetos gravada no banco está ilegível; nada foi gravado. Corrija a chave "events" no KV (ou apague-a e restaure um backup)');
+    this.name = 'EventosIlegiveis';
+  }
+}
+
 // Mesma validação de forma para o valor do KV e o da cópia — duas versões
 // disso divergiriam, e a cópia é o caminho que ninguém exercita no dia a dia.
+// `estrito` (leitura que pode virar gravação): valor ilegível LANÇA, porque a
+// lista vazia seria gravada por cima de todos os projetos. O visitante segue
+// recebendo [].
 /**
  * @param {string|null|undefined} data
+ * @param {boolean} [estrito]
  * @returns {Evento[]}
  */
-function parseEvents(data) {
-  if (!data) return [];
-  try {
-    const parsed = JSON.parse(data);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(e => e && typeof e === 'object' && !Array.isArray(e));
-  } catch { return []; }
+function parseEvents(data, estrito = false) {
+  if (data === null || data === undefined) return [];
+  let parsed = null;
+  try { parsed = JSON.parse(data); } catch { /* cai no teste abaixo */ }
+  if (Array.isArray(parsed)) return parsed.filter(e => e && typeof e === 'object' && !Array.isArray(e));
+  if (estrito) {
+    noteDegraded('lista de projetos ilegível', 'a chave "events" do KV não é uma lista JSON; gravações recusadas');
+    throw new EventosIlegiveis();
+  }
+  return [];
 }
 
 // fresh=true bypasses the isolate-local cache — required on admin reads and
@@ -292,7 +308,7 @@ export async function getEvents(env, fresh = false) {
   // Single choke point for shape validation: every caller reads through here,
   // so a corrupted `events` value (bad restore, truncated write) can't throw
   // on `e.visible`/`e.slug` and 500 the whole public site.
-  _cache = parseEvents(data);
+  _cache = parseEvents(data, fresh);
   _cacheAt = now;
   lembraFilhos(_cache);
   // Espelha o texto cru, não o objeto filtrado: a validação de forma precisa
@@ -575,8 +591,7 @@ export function generateToken() {
 // CNAME de terceiro) consegue definir ou sobrescrever este cookie. Cobre a
 // fixação de sessão por vizinho de domínio que SameSite=Strict sozinho não pega.
 //
-// Nome antigo (`session`) continua sendo LIDO para não derrubar quem já
-// estava logado antes do deploy. Só gravamos o novo.
+// O nome antigo (`session`) não é mais lido nem gravado.
 export const SESSION_COOKIE = '__Host-session';
 export const SESSION_TTL_SECS = 86400;     // teto absoluto: 24 h, como antes
 export const SESSION_IDLE_SECS = 7200;     // 2 h sem uso encerram a sessão
@@ -609,23 +624,10 @@ export function sessionCookie(token, { clear = false } = {}) {
   return clear ? `${base}; Max-Age=0` : `${base}; Max-Age=${SESSION_TTL_SECS}`;
 }
 
-// ÚNICO lugar que decide QUAL token o pedido está apresentando. Existe como
-// função — e não como um regex repetido em cada chamador — porque a precedência
-// entre os dois nomes de cookie É o controle, e ela já foi perdida uma vez:
-// `verifySession` foi corrigida para preferir `__Host-session`, mas o logout e
-// a troca de senha continuaram com o padrão único `(?:__Host-)?session=`, que o
-// `match()` resolve para a PRIMEIRA ocorrência. Em
-// `session=antigo; __Host-session=novo` os três liam tokens diferentes:
-//
-//   • o logout apagava do KV o registro ERRADO — o cookie saía do browser mas a
-//     sessão de verdade seguia aceita até o TTL de 24 h, justamente a revogação
-//     que o logout existe para fazer (ver SECURITY.md);
-//   • a troca de senha preservava o token apontado pelo cookie legado e apagava
-//     o do próprio admin.
-//
-// E o cookie legado é FORJÁVEL: um vizinho de lucafchala.com grava `session=`,
-// mas não `__Host-session` — essa assimetria é a razão de o prefixo existir.
-// Com um leitor só, uma correção vale para todos os chamadores de uma vez.
+// ÚNICO lugar que decide qual token o pedido está apresentando. É uma função,
+// e não um regex repetido em cada chamador, porque já divergiu: com os dois
+// nomes de cookie, logout e troca de senha liam o `session=` legado (que um
+// vizinho de domínio consegue gravar) e revogavam a sessão errada.
 /**
  * @param {string} cookies conteúdo cru do cabeçalho `Cookie`
  * @returns {string|null} o token de 64 hexadecimais, ou null se não houver
@@ -1519,8 +1521,8 @@ export function fontFaceCSS() {
 
 // As fontes da apresentação de um álbum (v3.3): Open Sans (títulos e textos,
 // a mais parecida com a do Colégio Santa Cruz) e Caveat no estilo "álbum de
-// recordação". Só src/ui/album.js chama — o browser só
-// baixa a face que a página de fato usa.
+// recordação". Usadas pelo álbum e pelas outras páginas com a cara dele; o
+// browser só baixa a face que a página de fato usa.
 export function fontFaceAlbumCSS() {
   return facesCSS(FONTS.filter(f => f.family !== 'Inter'));
 }
@@ -1545,10 +1547,6 @@ export function fontPreloadHTML() {
   return normal ? `<link rel="preload" href="${normal.path}" as="font" type="font/woff2" crossorigin>` : '';
 }
 
-// Host de onde sai TODA foto do site. A galeria abre dezenas de <img> daqui
-// de uma vez (contra uma só na página de projeto), então é aqui que o
-// preconnect importa mais. Sem `crossorigin`, ao contrário da fonte: <img>
-// busca em modo não-CORS.
 /**
  * Navegação fluida nas páginas do álbum (v3.8.3): a troca de página com uma
  * transição curta (View Transitions, sem JS) e o prefetch da página que a
@@ -2149,20 +2147,33 @@ const JPEG_STRIP_MARKERS = new Set([
  * @param {Uint8Array} bytes
  */
 function stripJpeg(bytes) {
-  // SOI, depois uma cadeia de segmentos `FF xx <len16> <payload>` até o SOS
-  // (0xDA), a partir do qual vêm os dados comprimidos — que copiamos inteiros.
+  // SOI, depois segmentos `FF xx <len16> <payload>`; após cada SOS vêm os dados
+  // comprimidos, até o próximo marcador de verdade. O progressivo tem vários
+  // SOS. A cópia PARA no EOI: Motion Photo (MP4) e segunda imagem vêm colados
+  // depois dele, com GPS próprio.
   if (bytes[0] !== 0xFF || bytes[1] !== 0xD8) return null;
   const out = [bytes.subarray(0, 2)];
   let i = 2;
-  while (i + 3 < bytes.length) {
+  while (i + 1 < bytes.length) {
     if (bytes[i] !== 0xFF) return null; // fora de sincronia: não arrisque, devolva o original
     const marker = bytes[i + 1];
+    if (marker === 0xFF) { i++; continue; } // byte de preenchimento
+    if (marker === 0xD9) { out.push(bytes.subarray(i, i + 2)); break; }
     if (marker === 0xD8 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) { i += 2; continue; }
-    if (marker === 0xDA) { out.push(bytes.subarray(i)); break; } // SOS + dados comprimidos até o fim
+    if (i + 3 >= bytes.length) return null;
     const len = (bytes[i + 2] << 8) | bytes[i + 3];
     if (len < 2 || i + 2 + len > bytes.length) return null; // comprimento corrompido
-    if (!JPEG_STRIP_MARKERS.has(marker)) out.push(bytes.subarray(i, i + 2 + len));
-    i += 2 + len;
+    let fim = i + 2 + len;
+    if (marker === 0xDA) {
+      // Dentro dos dados, `FF 00` é um 0xFF literal e `FF D0..D7` é reinício.
+      for (; fim < bytes.length; fim++) {
+        if (bytes[fim] !== 0xFF || fim + 1 >= bytes.length) continue;
+        const prox = bytes[fim + 1];
+        if (prox !== 0x00 && prox !== 0xFF && !(prox >= 0xD0 && prox <= 0xD7)) break;
+      }
+    }
+    if (!JPEG_STRIP_MARKERS.has(marker)) out.push(bytes.subarray(i, fim));
+    i = fim;
   }
   return concatBytes(out);
 }
@@ -2549,9 +2560,8 @@ export function base64FromBytes(bytes) {
   return btoa(bin);
 }
 
-// Devolve { base64, stripped, format }. Qualquer imprevisto devolve o
-// original com stripped=false: perder o anexo do titular seria pior do que
-// manter o metadado, e o resultado fica registrado para quem revisa o pedido.
+// Devolve { base64, stripped, format }. Qualquer imprevisto devolve o original
+// com stripped=false, e o chamador recusa o anexo: foto não segue sem limpeza.
 /**
  * @param {string} b64
  */
@@ -2789,7 +2799,7 @@ export async function sendResolvedEmail(env, req) {
   <p style="color:#888;font-size:13px;margin-bottom:20px">fotos.lucafchala.com</p>
   <p style="font-size:14px;line-height:1.6;margin-bottom:16px">Olá! Sua solicitação de remoção de foto referente ao projeto <strong>${esc(req.eventTitle)}</strong> foi <strong>atendida</strong>.</p>
   ${req.value ? `<p style="font-size:14px;line-height:1.6;color:#444">Identificação: ${esc(req.value)}</p>` : ''}
-  <p style="margin-top:24px;font-size:14px;line-height:1.6;color:#444">A foto foi removida do arquivo público. Obrigado por avisar!</p>
+  <p style="margin-top:24px;font-size:14px;line-height:1.6;color:#444">${req.origem === 'galeria' ? 'A foto saiu da galeria do site.' : 'A foto foi removida do arquivo público.'} Obrigado por avisar!</p>
   <p style="margin-top:12px;font-size:13px;line-height:1.6;color:#666">Qualquer outra dúvida, fale comigo pelo <a href="https://wa.me/5511989211178" style="color:#888">WhatsApp</a> ou envie um e-mail para <a href="mailto:suporte@lucafchala.com" style="color:#888">suporte@lucafchala.com</a>.</p>
   <p style="margin-top:16px;font-size:12px;color:#bbb">Luca F. Chala · fotos.lucafchala.com</p>
 </div>`;
@@ -2852,7 +2862,7 @@ export async function sendMantidaEmail(env, req) {
 }
 
 /**
- * Aviso ao dono (v3.7): a moderação automática marcou fotos de um álbum. As da
+ * Aviso ao dono (v3.7): a moderação automática marcou fotos de um álbum.
  * O site não esconde nada sozinho: o dono confere e oculta o que precisar.
  * Cada linha leva o link da foto (o dono, logado, vê também as ocultas e as
  * mostra de novo no visualizador). Nada de imagem no e-mail.
@@ -3220,9 +3230,10 @@ export async function sendPedidosDeAcessoAlert(env, itens, { imediato = false } 
 // fica sabendo que houve tentativa.
 //
 // Mesmo contrato do sendErrorAlert: nunca lança, cooldown próprio, sem corpo
-// de requisição. IP entra truncado — dado de segurança legítimo (LGPD art. 7º,
-// IX + art. 16, I) mas sem precisão total num e-mail.
+// de requisição. O IP vai inteiro: é dado de segurança (LGPD art. 7º, IX +
+// art. 16, I) e o que permite agir.
 const LOGIN_ALERT_COOLDOWN_SECS = 1800;
+let alertaDeLoginEmEnvio = false;
 
 /**
  * @param {Env} env
@@ -3231,10 +3242,12 @@ const LOGIN_ALERT_COOLDOWN_SECS = 1800;
 export async function sendLoginAlert(env, { ip, attempts, windowMins, userAgent }) {
   const apiKey = env.RESEND_API_KEY;
   if (!apiKey || !env.ADMIN_EMAIL) return false;
+  // A trava do KV só é gravada depois de o e-mail sair: recusado, o próximo
+  // tenta de novo. A do isolate segura os pedidos simultâneos enquanto isso.
+  if (alertaDeLoginEmEnvio) return false;
+  const cooldownKey = 'login-alert:cooldown';
   try {
-    const cooldownKey = 'login-alert:cooldown';
     if (await env.FOTOS.get(cooldownKey)) return false;
-    await env.FOTOS.put(cooldownKey, '1', { expirationTtl: LOGIN_ALERT_COOLDOWN_SECS });
   } catch { /* falha de KV não pode engolir o alerta nem quebrar o login */ }
   if (!(await cotaDeEmail(env, 'alerta'))) return false;
 
@@ -3253,6 +3266,8 @@ export async function sendLoginAlert(env, { ip, attempts, windowMins, userAgent 
   <p style="margin-top:20px;font-size:12px;color:#bbb">Próximos alertas ficam em silêncio por ${Math.round(LOGIN_ALERT_COOLDOWN_SECS / 60)} min.</p>
 </div>`;
 
+  alertaDeLoginEmEnvio = true;
+  let saiu = false;
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -3265,10 +3280,13 @@ export async function sendLoginAlert(env, { ip, attempts, windowMins, userAgent 
         html,
       }),
     });
-    return res.ok;
-  } catch {
-    return false;
+    saiu = res.ok;
+    if (saiu) await env.FOTOS.put(cooldownKey, '1', { expirationTtl: LOGIN_ALERT_COOLDOWN_SECS }).catch(() => {});
+  } catch { /* conta como não enviado */ } finally {
+    alertaDeLoginEmEnvio = false;
   }
+  if (!saiu) noteDegraded('alerta de login não enviado', 'o envio falhou; a próxima tentativa de login manda de novo');
+  return saiu;
 }
 
 // Alerta de varredura pelo caminho noscript do portão do Drive (#147). Mesmo
@@ -3353,6 +3371,9 @@ export async function sendConfirmationEmail(env, req) {
   const fecho = galeria
     ? 'Recebemos o pedido. O fotógrafo vai analisar e você recebe a resposta por e-mail.'
     : 'Analisaremos o pedido em breve.';
+  // O endereço é digitado por quem envia e pode ser de outra pessoa: nada de
+  // texto livre volta nele. Da identificação, só o que é um número de foto.
+  const numeroDaFoto = !galeria && /^(?:[A-Za-z]{0,5}[ _#-]?)?\d{1,8}(?:\.(?:jpe?g|png|heic))?$/i.test(req.value || '') ? String(req.value) : '';
 
   const html = `
 <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1a1a1a">
@@ -3362,9 +3383,8 @@ export async function sendConfirmationEmail(env, req) {
   <table style="width:100%;border-collapse:collapse;font-size:14px">
     <tr><td style="padding:8px 0;color:#666;width:120px">Projeto</td><td style="padding:8px 0"><strong>${esc(req.eventTitle)}</strong></td></tr>
     <tr><td style="padding:8px 0;color:#666">Tipo</td><td style="padding:8px 0">${esc(methodLabel)}</td></tr>
-    ${req.value && !galeria ? `<tr><td style="padding:8px 0;color:#666">Identificação</td><td style="padding:8px 0">${esc(req.value)}</td></tr>` : ''}
+    ${numeroDaFoto ? `<tr><td style="padding:8px 0;color:#666">Identificação</td><td style="padding:8px 0">${esc(numeroDaFoto)}</td></tr>` : ''}
     ${galeria && req.fotoNome ? `<tr><td style="padding:8px 0;color:#666">Foto</td><td style="padding:8px 0">${esc(req.fotoNome)}</td></tr>` : ''}
-    ${req.message ? `<tr><td style="padding:8px 0;color:#666;vertical-align:top">Mensagem</td><td style="padding:8px 0">${esc(req.message)}</td></tr>` : ''}
   </table>
   <p style="margin-top:24px;font-size:14px;line-height:1.6;color:#444">${esc(fecho)}</p>
   <p style="margin-top:12px;font-size:13px;line-height:1.6;color:#666">Em caso de dúvidas, fale comigo pelo <a href="https://wa.me/5511989211178" style="color:#888">WhatsApp</a> ou por <a href="mailto:suporte@lucafchala.com" style="color:#888">suporte@lucafchala.com</a>.</p>

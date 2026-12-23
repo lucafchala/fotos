@@ -1381,6 +1381,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <h2>Textos da página</h2>
       <label class="field"><span>Onde está o saldo</span><input type="text" id="ct-onde" maxlength="300"></label>
       <label class="field"><span>Observações</span><textarea id="ct-obs" rows="4" maxlength="1000"></textarea></label>
+      <p class="bloco-desc">Os dois textos aparecem na página pública: não escreva o nome de quem doou.</p>
       <button class="btn-sm" data-onclick="contasTextos">Salvar textos</button>
       <p class="ct-aviso" id="ct-textos-estado" role="status"></p>
     </div>
@@ -1446,7 +1447,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="grade-blocos">
         <div class="bloco">
           <h3>Backup dos dados</h3>
-          <p class="bloco-desc">Uma cópia completa: eventos, categorias, pedidos de remoção (com e-mail e telefone de quem pediu) e o registro de consentimento (com o IP e o aparelho de cada aceite). É dado pessoal de terceiros: guarde o arquivo protegido, de preferência criptografado, e apague as cópias antigas no mesmo prazo do registro. Não há backup automático: baixe depois de mudanças importantes.</p>
+          <p class="bloco-desc">Entram: eventos, categorias, pedidos de remoção (com e-mail e telefone de quem pediu), o registro de consentimento (com o IP e o aparelho de cada aceite), a prestação de contas e quem saiu da busca pelo rosto. Não entram: a agenda, as fotos, os pedidos, pessoas e aparelhos do acesso só para aprovados, a lista de formandos, a lista de e-mails do controle de acesso, os ajustes do indexador, as inscrições de aviso e os contadores. É dado pessoal de terceiros: guarde o arquivo protegido, de preferência criptografado, e apague as cópias antigas no mesmo prazo do registro. Não há backup automático: baixe depois de mudanças importantes.</p>
           <p class="backup-ultimo" id="backup-ultimo"></p>
           <button class="btn-sm" style="margin-top:1rem" data-onclick="downloadBackup">⬇ Baixar backup JSON</button>
         </div>
@@ -4263,6 +4264,7 @@ const PAINEL_SCRIPT = `
           </div>\`;
         const statusGaleriaHTML = r => r.origem !== 'galeria' ? '' : \`
           \${r.prioridade ? '<span class="req-prio">Prioridade: menor de idade</span>' : ''}
+          \${r.removidaPorOutro ? '<span class="req-mail ok">já foi removida por outro pedido</span>' : ''}
           <span class="req-mail \${r.desfecho || r.ocultada ? 'ok' : ''}">\${r.desfecho ? esc(desfechoLabel[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>\`;
         const botoesGaleriaHTML = r => \`
             <div class="req-acoes">
@@ -5356,7 +5358,9 @@ const PAINEL_SCRIPT = `
     // aceites mais recentes (docs/RELEASE.md, "Backup do registro de
     // consentimento"). Os dois casos avisam em vermelho: o dono não pode
     // guardar o arquivo achando que a prova de aceite está dentro.
-    function avisoDoBackup(consentimento) {
+    function avisoDoBackup(consentimento, contas, saidas) {
+      if (saidas === 'ausente') return { texto: 'Backup baixado, mas SEM quem saiu da busca pelo rosto (o banco não respondeu). Baixe de novo mais tarde.', tipo: 'err' };
+      if (contas === 'ausente') return { texto: 'Backup baixado, mas SEM a prestação de contas (o banco não respondeu). Tente de novo mais tarde.' + (consentimento === 'ausente' || consentimento === 'parcial' ? ' O registro de consentimento também não veio inteiro.' : ''), tipo: 'err' };
       if (consentimento === 'ausente') return { texto: 'Backup baixado, mas SEM o registro de consentimento (o banco não respondeu). Tente de novo mais tarde.', tipo: 'err' };
       if (consentimento === 'parcial') return { texto: 'Backup baixado com só os aceites mais recentes. O registro inteiro sai pelo wrangler d1 export.', tipo: 'err' };
       return { texto: 'Backup baixado.', tipo: 'ok' };
@@ -5391,7 +5395,7 @@ const PAINEL_SCRIPT = `
       const a = document.createElement('a');
       a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 1000);
-      const aviso = avisoDoBackup(res.headers.get('X-Backup-Consentimento'));
+      const aviso = avisoDoBackup(res.headers.get('X-Backup-Consentimento'), res.headers.get('X-Backup-Contas'), res.headers.get('X-Backup-Saidas'));
       toast(aviso.texto, aviso.tipo);
       // O servidor já marcou a entrega; aqui a linha de Ajustes muda no lugar,
       // sem recarregar a página.
@@ -5422,13 +5426,18 @@ const PAINEL_SCRIPT = `
         const res = await api('POST', '/api/backup/restore', backup);
         // Ignorados = sem id ou sem URL válida no backup. Dizer quantos é o que
         // separa "restaurei tudo" de "restaurei tudo o que dava".
-        const ignorados = res.skipped ? ', ' + res.skipped + ' ignorado' + (res.skipped !== 1 ? 's' : '') + ' (sem id ou URL válida)' : '';
+        const rep = res.slugsRepetidos || [];
+        const porQue = [res.skipped > rep.length ? 'sem id ou URL válida' : '', rep.length ? 'endereço já usado por outro projeto: ' + rep.join(', ') : ''].filter(Boolean).join('; ');
+        const ignorados = res.skipped ? ', ' + res.skipped + ' ignorado' + (res.skipped !== 1 ? 's' : '') + ' (' + porQue + ')' : '';
+        const contas = res.contasAdded ? ' Contas: ' + res.contasAdded + ' lançamento' + (res.contasAdded !== 1 ? 's' : '') + ' de volta.' : '';
+        const restam = res.removalRequestsLeft ? ' Ficaram de fora ' + res.removalRequestsLeft + ' pedidos de remoção: restaure o mesmo arquivo de novo.' : '';
+        const faltaSair = res.saidasLeft ? ' Faltam ' + res.saidasLeft + ' marcas de saída da busca: restaure o mesmo arquivo de novo.' : '';
         // Na prévia de PR os pedidos de remoção do backup ficam de fora (dados
         // pessoais de terceiros) — e o aviso diz isso, em vez de sumirem calados.
         const semPedidos = res.removalRequestsSkipped ? ' Pedidos de remoção não entram na prévia (dados pessoais).' : '';
         // Uma seção que falhou não esconde as outras: cada erro vem na frase.
-        const falhas = (res.categoriesError ? ' ' + res.categoriesError : '') + (res.removalRequestsError ? ' ' + res.removalRequestsError : '') + (res.contasError ? ' ' + res.contasError : '');
-        toast('Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + semPedidos + textoConsentRestaurado(res) + falhas, res.consentError || falhas ? 'err' : 'ok');
+        const falhas = (res.categoriesError ? ' ' + res.categoriesError : '') + (res.removalRequestsError ? ' ' + res.removalRequestsError : '') + (res.contasError ? ' ' + res.contasError : '') + (res.saidasError ? ' ' + res.saidasError : '');
+        toast('Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + contas + restam + faltaSair + semPedidos + textoConsentRestaurado(res) + falhas, res.consentError || falhas || restam || faltaSair ? 'err' : 'ok');
         // Arquivo já usado sai do campo: com ele escolhido, o recarregamento abaixo
         // perguntaria "Sair do site?" (ajustesSujos()).
         fileInput.value = '';

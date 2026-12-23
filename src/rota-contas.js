@@ -2,7 +2,7 @@
 // /contas.csv e a API do painel. As regras do dinheiro estão em src/contas.js.
 
 import {
-  normalizaContas, validaLancamento, registraMudanca, resumoDoLancamento, visaoPublica, totais, duracao, meta, importaCSV, linhasPublicasCSV, idValido, reais, MAX_LANCAMENTOS,
+  normalizaContas, validaLancamento, registraMudanca, resumoDoLancamento, visaoPublica, totais, duracao, meta, importaCSV, linhasPublicasCSV, idValido, reais, anotaApagados, MAX_LANCAMENTOS,
 } from './contas.js';
 import { contasHTML } from './ui/contas.js';
 import { CORPO_JSON_MAX, DOMINIOS_DE_ALBUM } from './config.js';
@@ -105,6 +105,7 @@ export async function handleContasAPI(request, env) {
   const hoje = hojeEmSaoPaulo();
   /** @type {Record<string, number>} */
   let extra = {};
+  const idsDeAntes = c.lancamentos.map(l => l.id);
 
   if (b.acao === 'salvar') {
     const r = validaLancamento(b.lancamento, hoje);
@@ -150,6 +151,7 @@ export async function handleContasAPI(request, env) {
     registraMudanca(c, publicou ? (c.publicado ? 'Publicou a página' : 'Tirou a página do ar') : 'Mudou os textos da página', agora);
   } else return jsonErr('Ação desconhecida.', 400);
 
+  anotaApagados(c, idsDeAntes);
   try { await gravaContas(env, c); } catch (e) {
     noteKvFailure('escrita', e, 'prestação de contas');
     return jsonErr('Não foi possível salvar agora (banco de dados). Tente de novo mais tarde.', 503);

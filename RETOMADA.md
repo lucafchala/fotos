@@ -770,7 +770,8 @@ com ele **IP, aparelho e nome de terceiros**: o arquivo fica só no seu
 computador, protegido, e é apagado no prazo do registro. Três coisas que
 mordem:
 
-- **Teto de 1500 aceites** (`CONSENT_BACKUP_MAX_LINHAS`). O plano gratuito dá
+- **Teto de aceites:** 1500 no plano gratuito, 30 000 no pago
+  (`CONSENT_BACKUP_MAX_LINHAS`, `…_PAGO`). O gratuito dá
   10 ms de CPU, e o custo é JSON (~5 ms por 1000 linhas). Estourar não corta o
   arquivo, derruba o download. Acima do teto o toast diz "parcial", e o
   completo é o export:
@@ -1261,7 +1262,7 @@ Código em `src/controle.js`, `src/ui/entrada.js` e `src/rota-entrada.js`. No pa
 - **O código por e-mail não revela a lista**: a resposta de `/api/entrada/codigo` é igual para quem está e para quem não está (token HMAC sem o código); a consulta ao D1 e o envio rodam em `waitUntil`; limites por IP, por endereço (hash) e o teto do dia (só olhado, `peekRateLimit`) valem para todos. O D1 fora = 503, nunca aberto. 5 tentativas por código; vencido = 410 qualquer que seja o código.
 - **Senha: só a errada gasta o limite** (10/h por IP, 200/dia por projeto), pelo mesmo motivo do §5.12: o público de um evento é um IP só.
 - **Validade** (`disponivelAte`, ISO UTC; o painel grava o horário de São Paulo como -03:00): vencida = 410 "Esta galeria ficou disponível até DD/MM. Fale com o fotógrafo.", no-store, noindex; fotos/downloads/APIs 404; some do sitemap. Nada é apagado. Nos últimos 14 dias a faixa é injetada no HTML pronto (`comFaixaDeValidade`), sem mexer em `galeria.js`.
-- **A lista de e-mails não entra no backup** do painel (D1, como a lista de formandos). Restaurar um backup deixa o método ligado e a lista vazia até o dono recadastrar.
+- **A lista de e-mails não entra no backup** do painel (D1, como a lista de formandos e os pedidos de acesso; o bloco de Ajustes lista o que não entra). Restaurar um backup deixa o método ligado e a lista vazia até o dono recadastrar.
 - **O dono configura:** só a migração `0009_controle_email.sql` (o deploy aplica) e, para o código por e-mail, `RESEND_API_KEY` e `SIGNING_SECRET` (já usados pelo portão do Drive; sem eles o método responde 503 e a tela avisa).
 
 ### 5.31. Build minificado, worktrees de agente e campo novo do projeto (6.8.0)

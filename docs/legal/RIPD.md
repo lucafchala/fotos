@@ -236,7 +236,8 @@ de uma foto entregava de brinde onde ela foi tirada.
 **Mitigação implementada:** `stripImageMetadata()` remove segmentos APP1–APP15 e
 comentários (JPEG), chunks `eXIf`/`tEXt`/`iTXt`/`zTXt`/`tIME` (PNG), chunks
 `EXIF`/`XMP ` (WebP) e as extensões de comentário/aplicação/texto (GIF)
-**antes** de a foto virar anexo. Em HEIC e AVIF — o formato padrão do iPhone —
+**antes** de a foto virar anexo. No JPEG, o que vem depois do fim da imagem
+(vídeo de Motion Photo, segunda imagem com EXIF próprio) também é cortado. Em HEIC e AVIF — o formato padrão do iPhone —
 os bytes do EXIF e do XMP são **zerados no lugar**: o arquivo mantém o mesmo
 tamanho, porque removê-los invalidaria os deslocamentos que apontam também para
 a imagem, e no lugar do EXIF fica um bloco válido e vazio.

@@ -809,7 +809,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 | `removal_requests` | **Legado, some sozinho.** O array único de antes da v2.0. Lido junto com as chaves próprias até o cron diário copiar cada pedido para a sua chave — só então é apagado | ninguém (desde a v2.0); apagado por `migraLegado()` |
 | `categories` | JSON: array de nomes de categorias gerenciáveis | `handleCreateCategory`, `handleDeleteCategory` |
 | `agenda` | Texto do selo de agenda (até 80 caracteres, uma linha); ausente = sem selo. Lido com cache de 30 s por isolate, mais até 30 s para o KV chegar aos outros locais da Cloudflare (`cacheTtl: 30`): até 1 min. Uma falha de leitura só omite o selo. **Fora do backup** — é uma frase, redigitada em segundos | `handleSaveAgenda` |
-| `contas` | A prestação de contas (v6.11.0), um JSON só: `{rev, publicado, nota, onde, atualizadoEm, lancamentos[], historico[]}`. Valores em centavos; até 1000 lançamentos e as 1500 últimas mudanças (cabe uma importação que troca tudo). **Não guarda nome de doador.** `rev` sobe a cada gravação e evita que uma aba apague o que a outra salvou (409). No backup, seção `contas` | `handleContasAPI`, `handleRestoreBackup` |
+| `contas` | A prestação de contas (v6.11.0), um JSON só: `{rev, publicado, nota, onde, atualizadoEm, lancamentos[], historico[], apagados[]}` (`apagados`: ids que saíram, até 2000, para um backup antigo não os trazer de volta). Valores em centavos; até 1000 lançamentos e as 1500 últimas mudanças (cabe uma importação que troca tudo). **Não guarda nome de doador.** `rev` sobe a cada gravação e evita que uma aba apague o que a outra salvou (409). No backup, seção `contas` | `handleContasAPI`, `handleRestoreBackup` |
 | `cron:last` | ISO da última execução do cron diário | `scheduled()` |
 | `backup:ultimo` | ISO do último backup baixado — alimenta o lembrete "Último backup" em Ajustes → Dados | `handleGetBackup` (via `registraUltimoBackup`, só depois do arquivo pronto e fora do caminho da resposta) |
 | `support-dup:<ip>:<hash>` | `"1"`, TTL 1 h — supressão de mensagem de suporte repetida | `handleSupportRequest` (só depois do envio dar certo) |
@@ -859,6 +859,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 {
   id: "16 bytes hex",
   eventSlug: "string",
+  eventId: "string",              // o projeto, mesmo que o endereço mude (ausente em pedidos antigos, que se acham pelo slug)
   eventTitle: "string",           // snapshot do título na hora da request
   method: "number" | "url" | "upload",
   value: "Foto nº 12" | "https://..." | null,
@@ -871,8 +872,8 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
   createdAt: ISO,
   resolvedAt: ISO | undefined,
   emailStatus: "sent" | "skipped..." | "error: ...",
-  confirmEmailStatus: "sent" | null | "error: ...",
-  resolvedEmailStatus: "sent" | null | "error: ..."
+  confirmEmailStatus: "sent" | null | "error: ..." | "skipped: ...",   // skipped: sem chave do Resend ou teto do dia
+  resolvedEmailStatus: "sent" | null | "error: ..." | "skipped: ..."
 }
 ```
 
@@ -1367,13 +1368,13 @@ Fluxo completo:
 3. Frontend valida tudo client-side (`/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/` para e-mail, `.replace(/\D/g,'')` para telefone) e faz POST `/api/removal-request` com `fileBase64` se upload.
 4. Worker faz rate-limit (20/h por IP), valida tudo de novo server-side, monta o registro, salva no KV **sem** o `fileBase64` (binário só vai no e-mail), e:
    - **E-mail para admin** (`sendRemovalEmail`): tabela com projeto, tipo, identificação, e-mail/telefone, mensagem, data. Se upload, anexa o arquivo.
-   - **E-mail para requerente** (`sendConfirmationEmail`): "Solicitação recebida — analisaremos em até 15 dias úteis", com link para WhatsApp e e-mail de suporte.
+   - **E-mail para requerente** (`sendConfirmationEmail`): "Solicitação recebida — analisaremos em até 15 dias úteis", com link para WhatsApp e e-mail de suporte. Não repete a mensagem de quem enviou nem a identificação (só se for um número de foto): o endereço é digitado e pode ser de outra pessoa.
 5. Admin abre aba "Solicitações", revê, clica "Marcar como resolvido".
-6. `handleResolveRequest` envia `sendResolvedEmail` ao requerente ("Sua solicitação foi atendida — a foto foi removida do arquivo público").
+6. `handleResolveRequest` envia `sendResolvedEmail` ao requerente ("Sua solicitação foi atendida — a foto foi removida do arquivo público"; no pedido da galeria, "a foto saiu da galeria do site").
 
 Limites:
 - Upload máximo: 2 MB raw (~2.73 MB em base64). Acima disso → HTTP 413.
-- Storage de solicitações: 500 itens. Quando passa, mantém todas as pendentes e descarta resolvidas mais antigas (FIFO).
+- Armazenamento de solicitações sem teto (uma chave de KV por pedido); o teto de 500 vale só na restauração de um backup, por vez (`removalRequestsLeft`).
 - Sem `RESEND_API_KEY`: tudo continua funcionando, só não envia e-mails (status `"skipped: RESEND_API_KEY não configurada"`).
 
 A política de privacidade no modal explicita que e-mail/telefone são usados **apenas** para processar a solicitação, sem compartilhar com terceiros. SLA prometido: 15 dias úteis.
@@ -1463,6 +1464,7 @@ Já listados em [Rotas HTTP](#rotas-http) — `nosniff`, `frame DENY`, `Referrer
   rodaria na planilha do admin, com a base de dados pessoais aberta na frente.
 - Nome de arquivo: `sanitizeFilename()` tira travessia de caminho, CR/LF (que
   forjaria o cabeçalho MIME do anexo) e dupla extensão (`foto.jpg.exe`).
+- No JPEG, o que vem depois do fim da imagem (Motion Photo, segunda imagem) é cortado antes do anexo.
 - Imagem enviada: além do sniff de magic bytes, `stripImageMetadata()` remove
   EXIF/GPS/XMP de JPEG, PNG, WebP e GIF **antes** de a foto virar anexo de
   e-mail; em HEIC/AVIF, onde apagar os bytes moveria a imagem e invalidaria os
@@ -1740,11 +1742,13 @@ Em paralelo, **Cloudflare Web Analytics** é opcional (controlado por `CF_ANALYT
 }
 ```
 
-`contas` (v6.11.0) é a prestação de contas inteira; não sai enquanto não houver nada lançado. Na restauração, só entram os lançamentos que ainda não existem (por `id`): nada é alterado e a página não é publicada (`contasAdded`, `contasError`).
+`saidas` são as marcas de quem saiu da busca pelo rosto (`rosto-saiu:` com seus metadados, e `rosto-sair:`). A restauração só acrescenta as que faltam, até 500 por vez (`saidasAdded`, `saidasLeft`); nunca apaga nem troca. **Ficam fora do backup:** a agenda, as fotos (Drive), os dados do acesso só para aprovados (pedidos, pessoas, aparelhos, lista de formandos), a lista de e-mails do controle de acesso, os ajustes do indexador, as inscrições de aviso e os contadores.
+
+`contas` (v6.11.0) é a prestação de contas inteira; não sai enquanto não houver nada lançado. Na restauração, só entram os lançamentos que ainda não existem (por `id`) e que não foram apagados depois (`contas.apagados`, até 2000 ids): nada é alterado e a página não é publicada (`contasAdded`, `contasError`).
 
 `consent` (v3) é a tabela `image_use_consent` do D1 na forma compacta: os nomes das colunas uma vez (`id` + `CONSENT_COLS`) e cada aceite como uma lista na mesma ordem, mais recente primeiro. **O arquivo passa a ter IP, User-Agent e nome de terceiros**: guarde-o protegido e apague as cópias no prazo do registro (`docs/legal/politica-de-retencao.md`).
 
-- **Teto de 1500 linhas** (`CONSENT_BACKUP_MAX_LINHAS`): o JSON custa CPU, e o plano gratuito dá 10 ms por requisição (~5 ms para 1000 linhas, medido). Acima do teto vão os 1500 aceites mais recentes, com `completo: false` e um `motivo`. O caminho completo, de qualquer tamanho, é o `wrangler d1 export` (`docs/RELEASE.md`).
+- **Teto de linhas** (`CONSENT_BACKUP_MAX_LINHAS` = 1500; no plano pago, `…_PAGO` = 30 000): o JSON custa CPU, e o plano gratuito dá 10 ms por requisição (~5 ms para 1000 linhas, medido). Acima do teto vão os aceites mais recentes, com `completo: false` e um `motivo`. O caminho completo, de qualquer tamanho, é o `wrangler d1 export` (`docs/RELEASE.md`).
 - **Sem D1, ou com ele fora**, o backup sai assim mesmo, com `consent: { "ausente": true, "motivo": "…" }` — nunca 500, nunca seção sumida calada — e o `/api/healthz` registra a falha.
 - São duas consultas ao D1 (`COUNT` e o `SELECT … LIMIT` com `raw()`), em paralelo com as leituras do KV.
 
@@ -1754,9 +1758,11 @@ Content-Type: application/json
 Content-Disposition: attachment; filename="fotos-backup-YYYY-MM-DD.json"
 Cache-Control: no-store, …
 X-Backup-Consentimento: completo | parcial | ausente
+X-Backup-Contas: completo | ausente
+X-Backup-Saidas: completo | ausente
 ```
 
-O painel lê `X-Backup-Consentimento` e avisa no toast quando o registro veio sem nada ou só em parte.
+O painel lê `X-Backup-Consentimento` e avisa no toast quando o registro veio sem nada ou só em parte; `X-Backup-Contas: ausente` avisa que a prestação de contas não pôde ser lida.
 
 ### Restore
 
@@ -1764,6 +1770,7 @@ O painel lê `X-Backup-Consentimento` e avisa no toast quando o registro veio se
 
 - Para cada evento do backup:
   - Sem `id` utilizável (`[\w-]{1,64}`) ou sem `slug` válido (formato de `validateSlug`, fora dos slugs reservados pelas rotas fixas) → **ignorado** (`skipped++`). Nem entra como novo, nem substitui um existente de mesmo id — um evento sem id não pode ser editado nem apagado pelo painel, e um slug como `/evil.example` viraria `href="//evil.example"` no card da galeria.
+  - `slug` já usado por um projeto de outro `id` → **ignorado**, e o slug vai em `slugsRepetidos`: com dois no mesmo endereço, um nunca abre.
   - Se não existe no KV → adicionar (`added++`).
   - Se existe → comparar `updatedAt || createdAt`. O mais recente vence (`updated++`).
 - Eventos atuais que **não** estão no backup são preservados (nunca deleta).
@@ -1776,9 +1783,9 @@ Seção v3 `consent` (registro de consentimento): **reinserida, só acrescentand
 - `INSERT OR IGNORE` por `id`: aceite que já existe **nunca é alterado** (o registro é só de inclusão), e restaurar o mesmo arquivo duas vezes não duplica nada.
 - `colunas` só com nomes conhecidos, sem repetição e com as obrigatórias (`id`, `created_at`, `event_slug`, `terms_version`, `turnstile_ok`); senão a seção inteira fica de fora, com `consentError`. Coluna opcional ausente entra como `NULL`.
 - Cada linha é conferida coluna a coluna (tipo, tamanho, enum, formato do `id`, data ISO UTC) e **recusada sozinha** se algo não bate (`consentRejected`) — nunca aparada: num registro de prova, valor alterado é pior que ausente. Aceite "do futuro" também é recusado; mais velho que a retenção (1825 dias) não volta (`consentExpired`), senão o restore desfaria a poda.
-- Gravação em lotes de 100 por `db.batch()` (um batch conta como uma consulta no limite de 50 por invocação); o mesmo teto de 1500 linhas (`consentOverLimit` para o excedente). Um lote recusado para o restore do registro com `consentError` e `consentNotWritten` — os eventos já entraram, e restaurar de novo continua dali.
+- Gravação em lotes de 100 por `db.batch()` (um batch conta como uma consulta no limite de 50 por invocação); o mesmo teto de linhas (1500, ou 30 000 no pago; `consentOverLimit` para o excedente). Um lote recusado para o restore do registro com `consentError` e `consentNotWritten` — os eventos já entraram, e restaurar de novo continua dali.
 
-Resposta: `{ok:true, added, updated, skipped, total, categories?, removalRequestsAdded?, removalRequestsSkipped?, consentAdded?, consentDuplicates?, consentRejected?, consentExpired?, consentSkipped?, consentOverLimit?, consentNotWritten?, consentMissingInBackup?, consentIncompleteBackup?, consentError?}`. O painel diz quantos foram ignorados na confirmação, e o que entrou ou não do registro.
+Resposta: `{ok:true, added, updated, skipped, total, slugsRepetidos?, saidasAdded?, saidasLeft?, saidasError?, categories?, contasAdded?, contasError?, removalRequestsAdded?, removalRequestsLeft?, removalRequestsError?, removalRequestsSkipped?, consentAdded?, consentDuplicates?, consentRejected?, consentExpired?, consentSkipped?, consentOverLimit?, consentNotWritten?, consentMissingInBackup?, consentIncompleteBackup?, consentError?}`. O painel diz quantos foram ignorados na confirmação, e o que entrou ou não do registro.
 
 Numa [prévia de PR](#prévia-de-pr-testar-antes-do-merge), os **pedidos de remoção e o registro de consentimento do backup ficam de fora** (`removalRequestsSkipped`, `consentSkipped`): são dados pessoais de terceiros (e-mail, telefone, IP, aparelho), e a prévia manda e-mail de verdade — resolver um pedido lá escreveria para uma pessoa real sobre um teste.
 
@@ -1815,7 +1822,7 @@ O JSON do token é escapado com `.replace(/</g, '\\u003c')` para evitar quebrar 
 
 1. **Sem rate-limit** (de propósito): o `checkRateLimit` faria um *write* no KV por chamada, e o monitor de status bate aqui de forma agendada — o write por chamada não compensava o teto de 10/min (o trabalho do healthz é limitado e fica atrás da borda/DDoS da Cloudflare). Resultado: o healthz **só lê** o KV, nunca grava.
    - **Memória de 10 s por isolate (#195).** Os passos 2–6 abaixo (duas leituras de KV, o D1, o PBKDF2, o autoteste) são medidos no máximo uma vez a cada 10 s por isolate; os pedidos dentro da janela reaproveitam a medição e só `colo`, `country`, `now` e `config` são do próprio pedido. O cabeçalho `X-Healthz-Cache: hit|miss` diz qual foi o caso (cabeçalho e não campo, porque o corpo é contrato). **Só resposta `ok` é guardada:** com `ok:false` cada pedido mede de novo, para o conserto aparecer no pedido seguinte. Sem isso, ~50k pedidos anônimos esgotavam as 100k leituras de KV/dia da conta, das quais a galeria depende. O monitor (a cada 10 min) e o smoke (isolate novo a cada deploy) não veem diferença.
-2. **Leitura 1/2 (KV):** `getEvents(env, true)` — uma única leitura de `events` confirma que o binding KV responde **e** que a chave principal ainda é um array válido. Reporta a contagem em `events` e o tempo em `kvLatencyMs`. (Substituiu a antiga sonda descartável `__healthz__`: a mesma leitura agora faz trabalho útil.)
+2. **Leitura 1/2 (KV):** `getEvents(env, true)` — uma única leitura de `events` confirma que o binding KV responde **e** que a chave principal ainda é um array válido. Reporta a contagem em `events` e o tempo em `kvLatencyMs`. (Substituiu a antiga sonda descartável `__healthz__`: a mesma leitura agora faz trabalho útil.) Se `events` existe mas não é uma lista JSON, a leitura fresca **lança**: o healthz responde `ok:false` (`kv:true`, `events:null`), toda gravação e o backup recusam com 503, e nada é regravado por cima. Para recuperar, corrigir a chave `events` no KV (ou apagá-la e restaurar um backup). As páginas públicas seguem de pé, sem projetos.
 3. Se o binding `CONSENT_DB` existir, um `SELECT 1` checa o D1 (log de consentimento) e cronometra em `d1LatencyMs` — não é KV. É **best-effort**: `d1` vira `"down"` mas isso *não* derruba o `ok` (um D1 ausente/sem escopo nunca pode reprovar o deploy — ver `deploy.yml`).
 4. `await hashPassword('healthcheck')` — canário do budget de CPU do Worker (não é KV). **Não cronometrado**: o Workers congela `Date.now()` durante execução síncrona, então o antigo `hashMs` era zero por construção (RETOMADA §5.9). O que prova o orçamento é o hash *completar*: se não couber, a requisição morre e o endpoint devolve 5xx.
 5. **Leitura 2/2 (KV):** `cron` `{ lastRunAt, ageHours, stale }` — heartbeat gravado pelo `scheduled` em `cron:last`, que detecta um cron *silenciosamente morto*.
@@ -1922,7 +1929,8 @@ senha algumas vezes de manhã e volta à tarde.
 
 Independente do bloqueio, falhas de login são **contadas e alertadas**: a partir
 de 5 em 15 min, o dono recebe e-mail (`sendLoginAlert`, com cooldown próprio de
-30 min para não virar flood). A contagem mora no Durable Object `RateLimiter`
+30 min para não virar flood). O silêncio só começa
+depois de o Resend aceitar o e-mail. A contagem mora no Durable Object `RateLimiter`
 (chave `login-fail`), não no KV: uma força bruta não gasta a cota de escrita
 (#193). Antes desta revisão, uma força bruta era
 completamente silenciosa — o rate limit segurava o volume, mas ninguém ficava
@@ -2229,7 +2237,10 @@ público, em até ~2 min), resolve o pedido e avisa quem pediu e o autor;
 **Manter na galeria** resolve o pedido, deixa (ou devolve) a foto visível e
 avisa quem pediu e o autor. `PUT /api/removal-requests/<id>/resolve` aceita
 `{desfecho: 'removida' | 'mantida_na_galeria'}`; os nomes antigos `mantida` e
-`devolvida` ainda valem. O campo `ocultasPendentes` não é mais gravado (um
+`devolvida` ainda valem. Se o projeto do pedido não for achado, a resposta é
+409, o pedido fica aberto e ninguém é avisado. **Manter** nunca reexpõe uma foto
+que outro pedido já mandou remover (409; o cartão diz que ela já foi removida).
+O campo `ocultasPendentes` não é mais gravado (um
 backup antigo com ele ainda restaura). Custo: ver `TODO.md`. Testes:
 `tests/galeria-remocao.test.js`; `verifica:galeria` e `verifica:painel`
 ("Pedidos da galeria").
@@ -2421,7 +2432,7 @@ ver `docs/VERIFICACAO.md`).
 - **Sem multi-tenant**: o app inteiro assume um único admin (chave `admin_password`).
 - **CPU budget do Worker**: o hashing PBKDF2 (100k iterações) roda no `/api/healthz` como canário — se não couber no orçamento de CPU, a requisição morre e o CI reprova (healthz sem `ok:true`, login sem 302). Não dá para medir o tempo de dentro do isolate (RETOMADA §5.9); ao mexer no `iterations`, o número real está nas métricas do Worker no painel da Cloudflare.
 - **Upload de remoção limitado a 2 MB**: maior que isso e o request vira 413. Solicitantes com fotos grandes podem usar a opção "link direto" em vez de upload.
-- **Storage de solicitações capado em 500**: solicitações resolvidas mais antigas são apagadas quando passa. Backup manual recomendado antes de atingir esse volume. (Desde a v2.0 cada pedido mora na própria chave do KV, #198.)
+- **Restauração de backup grava até 500 solicitações por vez** (cota de escrita do KV); a resposta diz quantas ficaram (`removalRequestsLeft`), e restaurar o mesmo arquivo de novo continua. O armazenamento em si não tem teto (cada pedido mora na própria chave, #198).
 - **Registro de consentimento fora do caminho da resposta**: a gravação no D1 roda em `ctx.waitUntil`, então o visitante recebe o link mesmo se o insert falhar. A falha **não** é silenciosa: entra no `/api/healthz` (`noteDegraded`) e dispara o e-mail de alerta (`sendErrorAlert`). Sem o binding `CONSENT_DB`, o aceite continua barrando o acesso normalmente, porém sem registro — e o autoteste do healthz acusa.
 - **Código por e-mail tem teto diário (40) e depende do Resend**: é o último recurso do gate, e a franquia de e-mail é a mesma da remoção e do suporte. Esgotado o teto, a modal manda para o WhatsApp até a virada UTC. Endereços descartáveis (temp-mail) **não** são barrados — só apelidos `+etiqueta`; o limite por endereço e o teto do dia contêm o abuso.
 - **Rate limit é por IP, e um evento inteiro pode ser um IP só** (o Wi-Fi do local): os baldes do gate foram dimensionados para ~750 pessoas de uma vez (ver "Rate limiting"); um público bem maior num único NAT pode esbarrar na rajada — aí a página espera segundos e tenta sozinha. Calibrar com dados reais: #230.

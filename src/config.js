@@ -921,9 +921,12 @@ export const ENVIO_PARTE_TETO_BYTES = 16 * 1024 * 1024;
 // um POST anônimo de 90 MB em /api/drive-link era lido e interpretado inteiro.
 // `lerCorpo` (src/utils.js) para de ler ao passar do teto, com ou sem
 // Content-Length, e o roteador responde 413.
-// - JSON: o maior corpo legítimo de visitante é a selfie da busca pelo rosto
+// - JSON: visitante manda no máximo a selfie da busca pelo rosto
 //   (ROSTO_IMAGEM_MAX_B64, 400 mil caracteres); o maior do painel, um projeto.
 export const CORPO_JSON_MAX = 1024 * 1024;
+// - Pedido de remoção com foto anexada: 2 MB viram ~2,8 milhões de caracteres
+//   em base64, mais os campos.
+export const CORPO_REMOCAO_MAX = 3 * 1024 * 1024;
 // - Formulário (login, editora, suporte): campos curtos, sem arquivo.
 export const CORPO_FORMULARIO_MAX = 64 * 1024;
 // - Restaurar backup (só o dono): projetos e consentimentos de anos.

@@ -1,4 +1,4 @@
-import { generateId } from './utils.js';
+import { generateId, noteDegraded } from './utils.js';
 
 // ---------------------------------------------------------------------------
 // Pedidos de remoção (LGPD) — um registro por chave (#198)
@@ -221,6 +221,13 @@ export async function regravaPedido(env, pedido, gravadoEm) {
 export async function migraLegado(env) {
   const bruto = await env.FOTOS.get(CHAVE_LEGADA);
   if (bruto === null || bruto === undefined) return { migrados: 0, apagouLegado: false };
+  // Valor ilegível fica onde está: apagar sumiria com pedidos que ninguém leu.
+  let legivel = false;
+  try { legivel = Array.isArray(JSON.parse(bruto)); } catch { /* segue ilegível */ }
+  if (!legivel) {
+    noteDegraded('pedidos antigos ilegíveis', `a chave "${CHAVE_LEGADA}" não é uma lista JSON; não foi migrada nem apagada`);
+    return { migrados: 0, apagouLegado: false };
+  }
   const legado = await lerLegado(env);
   const existentes = new Set(await nomesDePedidos(env));
   let migrados = 0;
@@ -250,7 +257,10 @@ export async function podaResolvidos(env, limiteMs) {
   for (let i = 0; i < nomes.length; i++) {
     const r = registros[i];
     if (!r || r.resolved !== true) continue;
-    const quando = new Date(r.resolvedAt || r.createdAt || 0).getTime();
+    // Data de resolução ilegível (restore de backup) não pode guardar e-mail e
+    // telefone para sempre: vale a de criação.
+    let quando = new Date(r.resolvedAt || r.createdAt || 0).getTime();
+    if (Number.isNaN(quando)) quando = new Date(r.createdAt || 0).getTime();
     if (quando < limiteMs) {
       await env.FOTOS.delete(nomes[i]);
       apagados++;
@@ -259,10 +269,9 @@ export async function podaResolvidos(env, limiteMs) {
   return apagados;
 }
 
-// Cap stored removal requests: keep every unresolved request, plus the most
-// recent resolved ones up to `max`. Mutates `requests` in place (and returns
-// it). Unresolved records are always retained — the email-status write in
-// handleRemovalRequest relies on the freshly-pushed request surviving this.
+// Teto para a restauração de um backup (cada pedido é uma escrita de KV): os
+// não resolvidos primeiro, os mais novos primeiro. `max` vale para todos, até os
+// pendentes. Altera `requests` no lugar. O armazenamento em si não tem teto.
 /**
  * @param {Record<string, any>[]} requests
  * @param {number} max
@@ -270,12 +279,6 @@ export async function podaResolvidos(env, limiteMs) {
 export function trimRequests(requests, max) {
   if (requests.length <= max) return requests;
 
-  // `max` é teto de verdade, não só para os resolvidos: um restore de backup
-  // grande (sanitizeRestoredRequest marca tudo como `resolved: false`) podia
-  // estourar o limite de 25MB do valor de KV mesmo com só não-resolvidos.
-  // Prioridade continua sendo dos não-resolvidos; se nem eles couberem, os
-  // mais antigos caem também.
-  //
   // Comparador compartilhado com a listagem do painel: duas ordenações do
   // mesmo dado divergiam no registro sem `createdAt` — aqui virava a string
   // "undefined" (que ordena entre 'u' e 'v'), lá lançava.

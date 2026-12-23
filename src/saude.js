@@ -3,7 +3,7 @@
 //
 // O estado daqui (`healthzMemo`, `_kumaLastPush`) existe uma vez só, por isolate.
 
-import { errMessage, validateSlug, getEvents, hashPassword, degradacoesDeTodos, TERMS_VERSION, lerTexto } from './utils.js';
+import { errMessage, validateSlug, getEvents, hashPassword, degradacoesDeTodos, TERMS_VERSION, lerTexto, EventosIlegiveis } from './utils.js';
 import { signingSecretProblem, jsonOk } from './respostas.js';
 import { EVENT_STATUSES } from './projeto-regras.js';
 import { resumoDoR2 } from './r2-limite.js';
@@ -245,8 +245,10 @@ async function medirSaude(env) {
     eventsList = await getEvents(env, true);
     kv = true;
     events = Array.isArray(eventsList) ? eventsList.length : null;
-  } catch {
-    // KV unavailable — kv/events keep their pre-failure values, so ok flips false
+  } catch (e) {
+    // KV unavailable — kv/events keep their pre-failure values, so ok flips false.
+    // Lista ilegível: o banco respondeu (kv), mas `events` fica null e ok cai.
+    if (e instanceof EventosIlegiveis) kv = true;
   }
   const kvLatencyMs = Date.now() - kvT0;
 

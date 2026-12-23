@@ -18,14 +18,14 @@ import { handleVideoLeve } from './video-leve.js';
 import { ehPrevia, fetchDaPrevia } from './previa.js';
 import { retomaSumidas } from './sumiram.js';
 import { handleContasPagina, handleContasAPI } from './rota-contas.js';
-import { getEvents, getAgenda, CorpoGrandeDemais, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
+import { getEvents, getAgenda, CorpoGrandeDemais, EventosIlegiveis, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
 import { disparoDoCron } from './disparo.js';
 import { credAws } from './rosto.js';
 import { ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
 import { generateNonce, dataSecurityHeaders, isCrossSiteRequest } from './security.js';
-import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, serverError } from './respostas.js';
+import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, serverError, errorPage } from './respostas.js';
 import { handleConsentExport, pruneOldConsent } from './consentimento.js';
 import {
   handleManifest, ICONES_PNG, handleIconePng, handleIcon, handleComingSoonOgImage, FONT_BY_PATH, handleFont, VENDOR_BY_PATH, handleVendor,
@@ -465,6 +465,9 @@ const worker = {
       // response the visitor actually gets (fire-and-forget, own try/catch
       // inside sendErrorAlert too; this .catch is just an extra backstop).
       ctx.waitUntil(sendErrorAlert(env, err, { path, method }).catch(() => {}));
+      if (err instanceof EventosIlegiveis) {
+        return path.startsWith('/api/') ? jsonErr(`Não deu para fazer isso: ${err.message}.`, 503) : errorPage('503', 'Indisponível no momento. Tente de novo mais tarde.', 503);
+      }
       return serverError();
     }
   },

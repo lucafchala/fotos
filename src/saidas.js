@@ -130,6 +130,55 @@ export async function indiceSeraApagadoEm(env, slug) {
   } catch { return 0; }
 }
 
+// As marcas de quem saiu vão no backup: sem `rosto-sair:<slug>`, quem saiu antes
+// da 3.8.9 voltaria à busca.
+const MARCA_DE_SAIDA = /^(rosto-saiu:[a-z0-9][a-z0-9-]*:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|rosto-sair:[a-z0-9][a-z0-9-]*)$/;
+// Uma escrita de KV por marca; o que passar disso fica para outra restauração.
+const MARCAS_POR_RESTAURO = 500;
+
+/**
+ * @param {{ FOTOS: any }} env
+ * @returns {Promise<{ chave: string, valor: string, dados?: { t: number, n: number } }[]>}
+ */
+export async function marcasParaBackup(env) {
+  /** @type {{ chave: string, valor: string, dados?: { t: number, n: number } }[]} */
+  const marcas = [];
+  for (const prefix of ['rosto-saiu:', 'rosto-sair:']) {
+    let cursor;
+    do {
+      /** @type {any} */
+      const r = await env.FOTOS.list({ prefix, ...(cursor ? { cursor } : {}) });
+      for (const k of r.keys) {
+        const chave = String(k.name);
+        // A anotação da saída mora nos metadados (o valor é sempre '1').
+        const valor = prefix === 'rosto-saiu:' ? '1' : await env.FOTOS.get(chave);
+        if (valor !== null) marcas.push({ chave, valor, ...(k.metadata ? { dados: k.metadata } : {}) });
+      }
+      cursor = r.list_complete ? undefined : r.cursor;
+    } while (cursor);
+  }
+  return marcas;
+}
+
+/**
+ * Só acrescenta: marca que já existe fica como está, e nenhuma é apagada.
+ * @param {{ FOTOS: any }} env
+ * @param {any[]} marcas
+ * @returns {Promise<{ saidasAdded: number, saidasLeft?: number }>}
+ */
+export async function restauraMarcas(env, marcas) {
+  let saidasAdded = 0, saidasLeft = 0;
+  for (const m of marcas) {
+    if (!m || typeof m.chave !== 'string' || m.chave.length > 200 || !MARCA_DE_SAIDA.test(m.chave)) continue;
+    if ((await env.FOTOS.get(m.chave)) !== null) continue;
+    if (saidasAdded >= MARCAS_POR_RESTAURO) { saidasLeft++; continue; }
+    const t = Number(m.dados?.t), n = Number(m.dados?.n);
+    await env.FOTOS.put(m.chave, String(m.valor ?? '1').slice(0, 100), Number.isFinite(t) ? { metadata: { t, n: n || 0 } } : undefined);
+    saidasAdded++;
+  }
+  return { saidasAdded, ...(saidasLeft ? { saidasLeft } : {}) };
+}
+
 /** Todas as chaves de um prefixo. @param {{ FOTOS: any }} env @param {string} prefix */
 async function apagaPrefixo(env, prefix) {
   let cursor, n = 0;

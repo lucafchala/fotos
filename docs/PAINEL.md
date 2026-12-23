@@ -745,7 +745,8 @@ arquivo em si só vai por e-mail; nunca fica no KV), **E-mail**, **Telefone**
 estado dos três e-mails: "aviso enviado ao seu e-mail" (ao dono), "confirmação
 enviada" (ao solicitante) e "aviso de resolução enviado", em verde. Um status
 que existe e não é `sent` aparece como o texto do erro, em vermelho (`error: …`
-nos três; "skipped: RESEND_API_KEY não configurada" só no aviso ao dono). Nos
+nos três; "skipped: teto de e-mails do dia atingido" também nos três;
+"skipped: RESEND_API_KEY não configurada" só no aviso ao dono). Nos
 e-mails ao solicitante, status vazio (sem a chave do Resend, ou pedido sem
 e-mail) não mostra nada.
 
@@ -972,12 +973,15 @@ perigo", agora no lugar de cada ação em vez de num cartão à parte.
   e Outro; o máximo é 30, de até 40 caracteres, sem repetir (maiúsculas não
   contam). Excluir uma categoria a tira de todos os eventos que a usavam.
 - **Backup.** `fotos-backup-AAAA-MM-DD.json`, versão 3: eventos, categorias,
-  pedidos de remoção (com e-mail e telefone de quem pediu) e o registro de
-  consentimento (com IP e aparelho de cada aceite; até 1500, os mais recentes —
+  pedidos de remoção (com e-mail e telefone de quem pediu), a prestação de
+  contas, quem saiu da busca pelo rosto e o registro de
+  consentimento (com IP e aparelho de cada aceite; até 1500 no plano gratuito e
+  30 000 no pago, os mais recentes —
   o completo é o `wrangler d1 export`, `docs/RELEASE.md`), então o arquivo pede
   cuidado: guardar protegido e apagar no prazo do registro. O toast lê o
   cabeçalho `X-Backup-Consentimento` (`avisoDoBackup()`) e avisa em vermelho
-  quando o registro veio só em parte ou não veio (D1 fora). Não há backup automático. O download é um `fetch`
+  quando o registro veio só em parte ou não veio (D1 fora), e também
+  `X-Backup-Contas` e `X-Backup-Saidas`. O bloco do painel diz o que não entra. Não há backup automático. O download é um `fetch`
   (`downloadBackup()`) e depois um `<a download>` com o blob, como o CSV. Com a
   sessão expirada, o 401 leva ao login pelo mesmo `vaiParaOLogin()` do `api()`:
   antes, o navegador mostrava o JSON do erro.
@@ -1068,7 +1072,7 @@ Nenhum endpoint mudou no redesenho; a v2.0 acrescentou o da série por dia
 | Trocar a senha | `PUT /api/settings/password` | `{ atual, password }` | `{ ok: true }`; 400 sem a senha atual ou com o motivo da política; 403 com a senha atual errada (conta para o alerta de força bruta); 429 no limite de tentativas do login |
 | Sair dos outros aparelhos (`revokeOtherSessions`) | `POST /api/sessions/revoke-others` | — | `{ ok: true, encerradas }`; preserva a sessão atual e encerra as outras (noutro local, até 30 s); grava o marcador `admin_sessions_corte` no KV |
 | Baixar backup | `GET /api/backup` | — | arquivo `.json`, por `fetch` e blob; grava `backup:ultimo` (o lembrete de Ajustes → Dados; o `HEAD` não conta); 401 leva ao login (`vaiParaOLogin()`) |
-| Restaurar backup | `POST /api/backup/restore` | o JSON do backup | `{ ok, added, updated, skipped, total }`; no backup v2, também `categories` (a contagem gravada, não a lista), `categoriesDropped` (se passou de 30) e `removalRequestsAdded` — na prévia de PR, `removalRequestsSkipped` no lugar dos pedidos |
+| Restaurar backup | `POST /api/backup/restore` | o JSON do backup | `{ ok, added, updated, skipped, total, slugsRepetidos?, contasAdded?, saidasAdded?, removalRequestsLeft? }`; no backup v2, também `categories` (a contagem gravada, não a lista), `categoriesDropped` (se passou de 30) e `removalRequestsAdded` — na prévia de PR, `removalRequestsSkipped` no lugar dos pedidos |
 | Planilha de consentimentos | `GET /api/consent/export` | — | CSV (`fetch` e blob); 503 sem D1 |
 | Planilha de pedidos | `GET /api/removal-requests` | — | CSV montado no navegador |
 | Planilha de métricas (`exportMetricsCSV`) | `GET /api/metrics` (se ainda não carregou) | — | CSV montado no navegador: `metricas-AAAA-MM-DD.csv` |

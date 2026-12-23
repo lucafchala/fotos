@@ -490,6 +490,69 @@ describe('painel: decidir sobre a foto do pedido', () => {
       expect(html, t).not.toContain(t);
     }
   });
+
+  describe('o pedido segue o projeto, e "Manter" não desfaz remoção', () => {
+    // O fakeKV daqui não lista chaves nem lê várias de uma vez.
+    beforeEach(() => {
+      const um = env.FOTOS.get;
+      env.FOTOS.get = async k => (Array.isArray(k) ? new Map(await Promise.all(k.map(async x => [x, await um(x)]))) : um(k));
+      env.FOTOS.list = async ({ prefix = '' } = {}) => ({ keys: [...env.FOTOS._store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true });
+    });
+    const projeto = () => JSON.parse(env.FOTOS._store.get('events'))[0];
+    const lista = async () => (await (await dono('/api/removal-requests')).json());
+
+    it('endereço trocado depois do pedido: "Remover" oculta no projeto certo', async () => {
+      const p = await criaPedido();
+      expect(p.eventId).toBe('1');
+      await comEvento(e => { e.slug = 'formatura-2'; });
+      expect((await resolve(p.id, { desfecho: 'removida' })).status).toBe(200);
+      expect(projeto().fotosOcultas).toEqual([FOTO_A]);
+    });
+
+    it('pedido antigo, sem id, ainda acha pelo slug', async () => {
+      const p = await criaPedido();
+      const antigo = { ...p, eventId: undefined };
+      env.FOTOS._store.set(`removal_request:${p.id}`, JSON.stringify(antigo));
+      expect((await resolve(p.id, { desfecho: 'removida' })).status).toBe(200);
+      expect(projeto().fotosOcultas).toEqual([FOTO_A]);
+    });
+
+    it('projeto recriado no mesmo endereço: não diz que removeu, e o pedido segue aberto', async () => {
+      const p = await criaPedido();
+      await comEvento(e => { e.id = 'outro'; });
+      emails.length = 0;
+      const res = await resolve(p.id, { desfecho: 'removida' });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toMatch(/continua aberto/);
+      expect(pedidoGravado(p.id).resolved).toBe(false);
+      expect(paraPessoa()).toHaveLength(0);
+    });
+
+    it('projeto excluído: "Remover" fecha o pedido; "Manter" não', async () => {
+      const p = await criaPedido();
+      env.FOTOS._store.set('events', '[]');
+      expect((await resolve(p.id, { desfecho: 'mantida_na_galeria' })).status).toBe(409);
+      expect((await resolve(p.id, { desfecho: 'removida' })).status).toBe(200);
+      expect(pedidoGravado(p.id).resolved).toBe(true);
+    });
+
+    it.each(['mantida_na_galeria', 'devolvida'])('"%s" num pedido não devolve a foto removida por outro', async desfecho => {
+      const a = await criaPedido();
+      await pede({}, { ip: 'outra-pessoa' });
+      const b = pedidosGravados(env.FOTOS._store).find(p => p.id !== a.id);
+      await resolve(a.id, { desfecho: 'removida' });
+      expect((await lista()).find(r => r.id === b.id).removidaPorOutro).toBe(true);
+      const res = await resolve(b.id, { desfecho });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toMatch(/já foi removida por outro pedido/);
+      expect(ocultas()).toEqual([FOTO_A]);
+      expect(pedidoGravado(b.id).resolved).toBe(false);
+    });
+
+    it('o cartão do painel diz que outro pedido já removeu', async () => {
+      expect(dashboardHTML([], [], 'n', '')).toContain('já foi removida por outro pedido');
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
