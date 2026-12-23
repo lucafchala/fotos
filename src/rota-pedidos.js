@@ -536,9 +536,11 @@ export async function handleResolveRequest(request, env, id, ctx) {
   const desfecho = req.origem === 'galeria' && corpo && DESFECHOS_DA_FOTO.includes(corpo.desfecho)
     ? /** @type {Desfecho} */ (corpo.desfecho)
     : null;
+  /** @type {Record<string, [string, string]>} ver carimba() em rota-projetos.js */
+  const revs = {};
   if (desfecho) {
     try {
-      const aplicado = await aplicaDesfechoDaFoto(env, req, desfecho);
+      const aplicado = await aplicaDesfechoDaFoto(env, req, desfecho, revs);
       if (!aplicado) {
         return jsonErr(`A foto não pôde ser ocultada: o projeto já tem ${GALERIA_MAX_OCULTAS} fotos ocultas (o teto). Devolva alguma à galeria e tente de novo.`, 409);
       }
@@ -592,7 +594,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
       : 'Nenhum e-mail de confirmação foi enviado.';
     return jsonErr(`O pedido não foi marcado como resolvido: o banco de dados do site não respondeu. ${email} Tente de novo em alguns minutos.`, 503);
   }
-  return jsonOk(resolvido);
+  return jsonOk({ ...resolvido, revs });
 }
 
 /**
@@ -611,9 +613,10 @@ export async function handleResolveRequest(request, env, id, ctx) {
  * @param {Env} env
  * @param {Pedido} req
  * @param {Desfecho} desfecho
+ * @param {Record<string, [string, string]>} revs recebe o `updatedAt` de antes e de depois
  * @returns {Promise<boolean>}
  */
-async function aplicaDesfechoDaFoto(env, req, desfecho) {
+async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
   const foto = typeof req.fotoId === 'string' ? req.fotoId : '';
   if (!foto || !idDriveValido(foto)) return true;
   const events = await getEvents(env, true);
@@ -629,8 +632,11 @@ async function aplicaDesfechoDaFoto(env, req, desfecho) {
   const pendentesAntes = normalizaPendentes(events[idx].ocultasPendentes);
   const pendentes = normalizaPendentes(pendentesAntes.filter(p => p.id !== foto), ocultas);
   if (ocultas.length === ocultasAntes.length && pendentes.length === pendentesAntes.length) return true;
-  events[idx] = { ...events[idx], fotosOcultas: ocultas, ocultasPendentes: pendentes, updatedAt: new Date().toISOString() };
+  const antes = String(events[idx].updatedAt || '');
+  const updatedAt = new Date().toISOString();
+  events[idx] = { ...events[idx], fotosOcultas: ocultas, ocultasPendentes: pendentes, updatedAt };
   await saveEvents(env, events);
+  revs[String(events[idx].id)] = [antes, updatedAt];
   // "Remover da galeria": além de sair das páginas, as cópias da foto saem do R2.
   await apagaCopiasDasOcultadas(env, ocultasAntes, ocultas);
   return true;

@@ -408,8 +408,8 @@ export async function handleRostoIndexar(request, env) {
 
 /**
  * POST /api/rosto/desfazer { slug, id } — só o dono: desfaz UMA saída (alguém
- * tirou outra pessoa da busca). A marca sai do índice e o indexador refaz o
- * índice do álbum na próxima execução (custa uma indexação por foto).
+ * tirou outra pessoa da busca). A marca sai do índice, e a pessoa volta
+ * a ser achada nas fotos que entrarem depois: o índice não é refeito.
  * @param {Request} request
  * @param {Env} env
  */

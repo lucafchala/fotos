@@ -69,9 +69,12 @@ export async function handleFaixaDoProjeto(request, env) {
       faixa.push(foto);
     }
   }
-  events[idx] = { ...events[idx], faixaFotos: faixa, updatedAt: new Date().toISOString() };
+  const antes = String(events[idx].updatedAt || '');
+  const updatedAt = new Date().toISOString();
+  events[idx] = { ...events[idx], faixaFotos: faixa, updatedAt };
   await saveEvents(env, events);
-  return jsonOk({ faixa });
+  // `revs`: ver carimba() em rota-projetos.js.
+  return jsonOk({ faixa, revs: { [String(events[idx].id)]: [antes, updatedAt] } });
 }
 
 /**

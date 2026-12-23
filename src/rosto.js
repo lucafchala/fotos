@@ -400,8 +400,7 @@ export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
 
 /**
  * O dono desfaz uma saída (alguém tirou outra pessoa da busca): apaga a marca.
- * Os rostos que a saída apagou voltam quando o indexador refizer o índice
- * (quem chama pede isso: ver `pedeReindexacao`).
+ * Os rostos que a saída apagou não voltam: o índice não é refeito.
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
  * @param {string} marca FaceId

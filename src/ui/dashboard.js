@@ -3,6 +3,7 @@ import { scriptAsset } from './script-asset.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
 import { TIPOS as TIPOS_CONTAS, REPETE as REPETE_CONTAS, CATEGORIAS as CATEGORIAS_CONTAS, COLUNAS_CSV } from '../contas.js';
 import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX } from '../config.js';
+import { semHashes } from '../projeto-regras.js';
 
 const BASE = `
 ${fontFaceCSS()}
@@ -275,8 +276,7 @@ export function cardProjetoPainel(e, h, marcado) {
 // ---------------------------------------------------------------------------
 // Pedido do dono: "integre todas as funções do site e do entrenos no
 // dashboard". Cada função que tem endereço vira um link (noutra aba); o que é
-// de um projeto (as pastas do Drive, o QR) abre as janelas que o menu "⋯" já
-// tem. Desenhada só no servidor, a partir da lista de projetos: nenhum link do
+// de um projeto (as pastas do Drive, o QR) abre em janela própria. Desenhada só no servidor, a partir da lista de projetos: nenhum link do
 // Drive vai escrito aqui (a janela "Pastas e links…" busca na hora, só para o
 // dono). Os endereços do site são relativos (valem no fotos e na prévia
 // permanente); os do álbum, os do domínio dele.
@@ -401,7 +401,7 @@ export function atalhosHTML(events) {
  * @param {string|null} [backupUltimo] ISO do último backup baixado (o lembrete de Ajustes → Dados); null = nunca
  */
 export function dashboardHTML(events, categories = [], nonce = '', agenda = '', backupUltimo = null) {
-  const eventsJSON = jsonParaScript(events);
+  const eventsJSON = jsonParaScript(events.map(semHashes));
   const categoriesJSON = jsonParaScript(categories);
   const backupUltimoJSON = jsonParaScript(typeof backupUltimo === 'string' ? backupUltimo : null);
 
@@ -1313,9 +1313,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     </div>
   </section>
 
-  <!-- ENTRE NÓS: tudo que é só do álbum especial (o projeto com texto de
-       abertura). A aba some se não houver nenhum. Os cartões são desenhados
-       no navegador (renderEntreNos) a partir da lista de projetos. -->
   <!-- CONTAS (v6.11.0): o livro das doações. Regras em src/contas.js. -->
   <section id="tab-contas" class="panel" aria-labelledby="h-contas">
     <div class="secao-cabeca">
@@ -1390,6 +1387,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     <details class="bloco ct-hist"><summary>Registro de mudanças (só você vê)</summary><ol id="ct-historico"></ol></details>
   </section>
 
+  <!-- ENTRE NÓS: tudo que é só do álbum especial (o projeto com texto de
+       abertura). A aba some se não houver nenhum. Os cartões são desenhados
+       no navegador (renderEntreNos) a partir da lista de projetos. -->
   <section id="tab-entrenos" class="panel" aria-labelledby="h-entrenos">
     <div class="secao-cabeca">
       <div>
@@ -1566,7 +1566,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           </div>
           <div class="field">
             <label for="f-title">Título <span class="req-star">*</span></label>
-            <input type="text" id="f-title" placeholder="Ex: Formatura Turma 2025">
+            <input type="text" id="f-title" maxlength="200" placeholder="Ex: Formatura Turma 2025">
           </div>
           <div class="field-row">
             <div class="field">
@@ -1580,7 +1580,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           </div>
           <div class="field">
             <label for="f-long">Descrição completa <span class="dica-rotulo">(aparece na página do projeto)</span></label>
-            <textarea id="f-long" placeholder="Detalhes sobre o evento, contexto, etc."></textarea>
+            <textarea id="f-long" maxlength="5000" placeholder="Detalhes sobre o evento, contexto, etc."></textarea>
           </div>
           <div class="bf-sec" id="bf-producao">
             <h3 class="bf-sec-tit">Prazo e status <span class="bf-resumo-inline" data-resumo="bf-producao"></span></h3>
@@ -1601,7 +1601,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             </div>
             <div class="field">
               <label for="f-notes">Notas privadas <span class="dica-rotulo">(só você vê)</span></label>
-              <textarea id="f-notes" placeholder="Cliente, valor cobrado, observações, links de contrato…" rows="3"></textarea>
+              <textarea id="f-notes" maxlength="5000" placeholder="Cliente, valor cobrado, observações, links de contrato…" rows="3"></textarea>
             </div>
           </div>
         </div>
@@ -1939,7 +1939,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador na hora e apaga o índice (os rostos de todo mundo e a lista de quem saiu) depois de 72 horas; religar antes disso cancela.</div>
+            <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador na hora e a busca deixa de responder; o índice fica guardado (os rostos e a lista de quem saiu): nada é apagado sozinho.</div>
             <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
             <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="rosto-indexar-btn" data-onclick="indexarAgora">Indexar agora</button> <span id="rosto-indexar-msg" role="status" aria-live="polite"></span></div>
             <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
@@ -2126,6 +2126,14 @@ const PAINEL_SCRIPT = `
     let requestsLoaded = false;
     let lastFocused = null;
     let formSnapshot = '';
+    // Cópia em andamento: a pasta e as fotos ocultas da origem (ver duplicateEvent).
+    let copiaDe = null;
+    // O updatedAt do projeto como o formulário o abriu (o 409 de "mudou em outro lugar").
+    let revAberta = '';
+    // Quantas vezes o formulário abriu: diz se a resposta de um envio ainda é dele.
+    let aberturas = 0;
+    // A lista de e-mails como o rascunho a recuperou (a resposta não passa por cima).
+    let ctlRecuperada = null;
     // A caminho do login com o rascunho guardado (vaiParaOLogin(), no 401 de
     // api() ou do backup): o "Sair do site? As alterações podem não ser salvas"
     // seria falso — elas estão no rascunho e voltam ao entrar de novo. Não cala
@@ -2157,20 +2165,14 @@ const PAINEL_SCRIPT = `
     // ---- Init ----
     // Event delegation for evt-list buttons (works for both SSR and JS-rendered items)
     document.getElementById('evt-list').addEventListener('click', function(ev) {
-      // "Abrir a página do projeto" é um link (abre noutra aba): só fecha o menu.
-      if (ev.target.closest('.menu a')) { fechaMenus(); return; }
       const btn = ev.target.closest('[data-action]');
       if (!btn) return;
       const { action, id } = btn.dataset;
       if (action === 'menu') { alternaMenu(btn); return; }
-      // O foco volta ao "⋯" que abriu o menu (o item clicado some com ele).
-      const abridor = menuAberto ? menuAberto.botao : null;
       fechaMenus();
       if (action === 'edit') openForm(id);
       else if (action === 'dup') duplicateEvent(id);
       else if (action === 'del') deleteEvent(id);
-      else if (action === 'qr') abreQr(id, abridor);
-      else if (action === 'pastas') abrePastas(id, abridor);
       else if (action === 'pin') togglePin(id);
       else if (action === 'vis') toggleVisible(id);
       else if (action === 'lancar') lancarAgora(id);
@@ -2268,16 +2270,23 @@ const PAINEL_SCRIPT = `
       // ResizeObserver dispara o erro de "loop" no console.
       if (typeof ResizeObserver === 'function') {
         const larguras = new Map();
+        // Cada caixa redesenha o seu: a escondida mede 0 e não é desenhada
+        // estreita. renderGaleria desenha os dois gráficos da aba.
+        const desenhos = new Map([
+          [box, () => renderGraficoAcessos()],
+          [document.getElementById('grafico-semana'), () => renderSemana()],
+          [document.getElementById('grafico-baixadas'), () => renderBaixadas()],
+          [document.getElementById('grafico-galeria-aberturas'), () => renderGaleria()],
+        ]);
         const ro = new ResizeObserver(entradas => {
-          let mudou = false;
+          const mudaram = [];
           for (const en of entradas) {
             const w = Math.round(en.contentRect.width);
-            if (w > 0 && Math.abs((larguras.get(en.target) || 0) - w) > 2) { larguras.set(en.target, w); mudou = true; }
+            if (w > 0 && Math.abs((larguras.get(en.target) || 0) - w) > 2) { larguras.set(en.target, w); mudaram.push(desenhos.get(/** @type {HTMLElement} */ (en.target))); }
           }
-          if (mudou && serieDiaria) requestAnimationFrame(() => { renderGraficoAcessos(); renderSemana(); });
+          if (mudaram.length && serieDiaria) requestAnimationFrame(() => mudaram.forEach(desenha => desenha()));
         });
-        ro.observe(box);
-        ro.observe(document.getElementById('grafico-semana'));
+        for (const caixa of desenhos.keys()) ro.observe(caixa);
       }
     })();
     // 'load'/'error' don't bubble, but a capture-phase listener on document
@@ -2743,7 +2752,7 @@ const PAINEL_SCRIPT = `
           ul.appendChild(li);
         });
         const aviso = document.createElement('div');
-        aviso.textContent = 'Desfazer é para quando alguém tirou OUTRA pessoa da busca. A pessoa volta a ser achada depois que o indexador refizer o índice do álbum inteiro (uma indexação paga por foto; ver docs/ROSTO.md). Limite de ' + r.tetoDoDia + ' saídas por dia no site.';
+        aviso.textContent = 'Desfazer é para quando alguém tirou OUTRA pessoa da busca. A pessoa volta a ser achada só nas fotos que entrarem daqui em diante: o índice não é refeito. Limite de ' + r.tetoDoDia + ' saídas por dia no site.';
         caixa.appendChild(ul);
         caixa.appendChild(aviso);
       } catch (err) {
@@ -2769,7 +2778,8 @@ const PAINEL_SCRIPT = `
       const ok = await confirmDialog({ title: 'Limpar a faixa', message: 'As fotos saem da faixa da página do projeto. Elas continuam na galeria.', confirmLabel: 'Limpar' });
       if (!ok) return;
       try {
-        await api('POST', '/api/galeria/faixa', { slug: ev.slug, limpar: true });
+        const r = await api('POST', '/api/galeria/faixa', { slug: ev.slug, limpar: true });
+        acompanhaRevs(r.revs);
         ev.faixaFotos = [];
         mostraFaixa(ev);
         toast('Faixa limpa.');
@@ -2833,7 +2843,11 @@ const PAINEL_SCRIPT = `
     // event instead of PUTing the source one.
     function openForm(id, prefill) {
       editingId = id || null;
+      aberturas++;
+      ctlRecuperada = null;
+      copiaDe = !id && prefill ? { drive: String(prefill.driveUrl || ''), fotosOcultas: [...(prefill.fotosOcultas || [])] } : null;
       const e = id ? events.find(ev => ev.id === id) : (prefill || null);
+      revAberta = String((id && e && e.updatedAt) || '');
       formAlbum = !!(id && e && String(e.galeriaAbertura || '').trim());
       document.getElementById('form-title').textContent = id ? 'Editar: ' + ((e && e.title) || 'evento') : 'Adicionar evento';
       const slugEl = document.getElementById('f-slug');
@@ -2976,8 +2990,14 @@ const PAINEL_SCRIPT = `
         photoAlts: document.getElementById('f-photo-alts')?.value ?? '',
       });
     }
+    // Senha digitada ou "Tirar a senha" não entram no retrato (ele vai para o
+    // rascunho), mas fechar também as perde.
+    function senhaMexida() {
+      return ['previa', 'editora', 'ctl'].some(n => document.getElementById('f-' + n + '-senha').value !== ''
+        || document.getElementById('f-' + n + (n === 'ctl' ? '-senha-remover' : '-remover')).checked);
+    }
     function isFormDirty() {
-      return document.getElementById('overlay').classList.contains('open') && snapshotForm() !== formSnapshot;
+      return document.getElementById('overlay').classList.contains('open') && (snapshotForm() !== formSnapshot || senhaMexida());
     }
 
     // ---- Rascunho de emergência (sessão expirada) ----
@@ -2987,10 +3007,10 @@ const PAINEL_SCRIPT = `
     // morrer com a aba.
     function stashDraft() {
       if (!document.getElementById('overlay').classList.contains('open')) return false;
-      if (!isFormDirty()) return false; // nada alterado, nada a recuperar
+      if (snapshotForm() === formSnapshot) return false; // nada que o rascunho guarde
       try {
         sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
-          editingId, at: Date.now(), form: snapshotForm(),
+          editingId, at: Date.now(), form: snapshotForm(), copiaDe, revAberta, ctlListaPronta,
         }));
         return true;
       } catch (_) { return false; }
@@ -3014,6 +3034,11 @@ const PAINEL_SCRIPT = `
       try { f = JSON.parse(d.form); } catch (_) { return; }
 
       openForm(d.editingId || undefined);
+      copiaDe = d.copiaDe || null;
+      // A versão que o rascunho editava, não a de agora: senão ele desfaria calado o que mudou no meio.
+      if (typeof d.revAberta === 'string') revAberta = d.revAberta;
+      // Sem a lista lida antes da queda, o campo do rascunho está vazio e não vale.
+      if (d.ctlListaPronta) ctlRecuperada = String(f.ctlEmails ?? '');
       const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
       const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
       if (!d.editingId) set('f-slug', f.slug); // na edição o slug é só leitura
@@ -3258,12 +3283,18 @@ const PAINEL_SCRIPT = `
       const id = editingId;
       api('GET', '/api/controle/lista?slug=' + encodeURIComponent(e.slug)).then(r => {
         if (editingId !== id) return;
-        caixa.value = r.texto || '';
+        caixa.value = ctlRecuperada ?? (r.texto || '');
+        // A lista chega depois do retrato do formulário: entra nele como a salva,
+        // senão abrir e fechar já contava como alteração.
+        const retrato = JSON.parse(formSnapshot);
+        retrato.ctlEmails = r.texto || '';
+        formSnapshot = JSON.stringify(retrato);
         caixa.disabled = false;
         ctlListaPronta = true;
         estado.textContent = r.total ? r.total + (r.total === 1 ? ' item na lista.' : ' itens na lista.') : '';
       }).catch(() => {
         if (editingId !== id) return;
+        if (ctlRecuperada !== null) { caixa.disabled = false; ctlListaPronta = true; estado.textContent = ''; return; }
         estado.textContent = 'Não consegui ler a lista agora: ela fica como está se você salvar.';
       });
       mostraControle();
@@ -3340,6 +3371,11 @@ const PAINEL_SCRIPT = `
 
     function removePhotoInput(i) {
       photoList.splice(i, 1);
+      // A descrição casa com a foto pela posição: sai junto.
+      const alts = document.getElementById('f-photo-alts');
+      const linhas = alts.value.split('\\n');
+      linhas.splice(i, 1);
+      alts.value = linhas.join('\\n');
       renderPhotoList();
     }
 
@@ -3404,8 +3440,27 @@ const PAINEL_SCRIPT = `
       return url;
     }
 
+    // A pasta pelo ID: o mesmo link com "?usp=sharing" continua a mesma pasta.
+    function pastaDoLink(u) {
+      const m = String(u).match(/(?:folders\\/|[?&]id=)([\\w-]{10,})/);
+      return m ? m[1] : String(u).trim();
+    }
+
+    // Uma ação deste painel (em lote, faixa, pedido) também carimba o projeto:
+    // adianta só quem tinha a versão de antes (ver carimba, rota-projetos.js).
+    function acompanhaRevs(revs) {
+      for (const [id, par] of Object.entries(revs || {})) {
+        const ev = events.find(x => x.id === id);
+        if (ev && String(ev.updatedAt || '') === par[0]) ev.updatedAt = par[1];
+        if (editingId === id && revAberta === par[0]) revAberta = par[1];
+      }
+    }
+
     // ---- Submit form ----
+    // Um envio por vez: o Ctrl+Enter não olha o botão desabilitado.
+    let enviando = false;
     async function submitForm() {
+      if (enviando) return;
       const slug = document.getElementById('f-slug').value.trim().toLowerCase();
       const title = document.getElementById('f-title').value.trim();
       const drive = document.getElementById('f-drive').value.trim();
@@ -3530,15 +3585,24 @@ const PAINEL_SCRIPT = `
       // não é apagado: omitido, o servidor mantém o valor salvo.
       if (!formAlbum) for (const k of ALBUM_CAMPOS) delete (/** @type {Record<string, unknown>} */ (/** @type {unknown} */ (body)))[k];
 
+      // A cópia leva as fotos ocultas enquanto a pasta for a da origem: sem
+      // isso, a foto escondida voltava ao público no endereço novo.
+      if (!editingId && copiaDe && pastaDoLink(drive) === pastaDoLink(copiaDe.drive)) body.fotosOcultas = copiaDe.fotosOcultas;
+
+      if (editingId) body.updatedAt = revAberta;
+
       const btn = document.getElementById('submit-btn');
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Salvando…';
 
       let saved = null;
+      // Lidos ANTES do envio: o formulário pode já ser de outro projeto na volta.
+      const id = editingId, abertura = aberturas;
+      enviando = true;
       try {
-        if (editingId) {
-          saved = await api('PUT', '/api/events/' + editingId, body);
-          events = events.map(e => e.id === editingId ? saved : e);
+        if (id) {
+          saved = await api('PUT', '/api/events/' + id, body);
+          events = events.map(e => e.id === id ? saved : e);
           toast('Evento atualizado! O site mostra em até 1 min.', 'ok');
         } else {
           saved = await api('POST', '/api/events', body);
@@ -3546,18 +3610,21 @@ const PAINEL_SCRIPT = `
           toast('Evento adicionado! O site mostra em até 1 min.', 'ok');
         }
         renderEventList();
-        closeForm(true);
-        // O servidor guarda só o ID do vídeo; link que não é do YouTube vira
-        // vazio. Salvar em silêncio sem o vídeo deixaria o dono achando que ele
-        // está na página.
-        if (body.youtubeId && saved && !saved.youtubeId) {
-          toast('Salvo, mas o link do YouTube não foi reconhecido — o vídeo não vai aparecer. Confira o link.', 'err');
-        } else if (saved && Array.isArray(body.youtubeMais) && (saved.youtubeMais || []).length < Math.min(body.youtubeMais.length, 5)) {
-          toast('Salvo, mas algum link em "Mais vídeos" não foi reconhecido (ou repetiu). Confira a lista.', 'err');
-        }
+        // Só fecha o formulário que foi enviado: quem abriu outro durante o envio não o perde.
+        if (abertura === aberturas) closeForm(true);
+        // O que o servidor recusa vira vazio. Salvar em silêncio deixaria o dono
+        // achando que o vídeo, a chave ou o lançamento estão valendo.
+        const recusas = [];
+        if (body.youtubeId && !saved.youtubeId) recusas.push('o link do YouTube não foi reconhecido, o vídeo não vai aparecer');
+        else if (Array.isArray(body.youtubeMais) && (saved.youtubeMais || []).length < Math.min(body.youtubeMais.length, 5)) recusas.push('algum link em "Mais vídeos" não foi reconhecido (ou repetiu)');
+        if (String(body.pixChave || '').trim() && !saved.pixChave) recusas.push('a chave Pix não foi aceita (CPF não vale), o apoio não vai aparecer');
+        // Data que já passou o servidor zera de propósito (projeto já lançado).
+        if (body.lancarEm && Date.parse(body.lancarEm) > Date.now() && !saved.lancarEm) recusas.push('a data de lançamento está longe demais, o projeto não vai lançar sozinho');
+        if (recusas.length) toast('Salvo, mas ' + recusas.join('; ') + '. Confira no formulário.', 'err');
       } catch(err) {
         toast(err.message || 'Erro ao salvar.', 'err');
       } finally {
+        enviando = false;
         btn.disabled = false;
         btn.textContent = 'Salvar';
       }
@@ -3772,11 +3839,15 @@ const PAINEL_SCRIPT = `
         if (!atual) return;
         baixaArquivoQr(new Blob([svgDoQr(atual, atual.titulo)], { type: 'image/svg+xml' }), 'qr-' + ev.slug + (capAtual ? '-' + capAtual : '') + '.svg');
       });
+      // Trocar de capítulo depressa: só a resposta do último pedido vale.
+      let ultimo = 0;
       async function carrega(cap) {
+        const meu = ++ultimo;
         q('#qr-png').disabled = true;
         q('#qr-svg').disabled = true;
         try {
           const r = await api('GET', '/api/qr?slug=' + encodeURIComponent(ev.slug) + (cap ? '&cap=' + encodeURIComponent(cap) : ''));
+          if (meu !== ultimo) return null;
           atual = r;
           capAtual = cap;
           const tela = q('#qr-tela');
@@ -3791,6 +3862,7 @@ const PAINEL_SCRIPT = `
           q('#qr-svg').disabled = false;
           return r;
         } catch (err) {
+          if (meu !== ultimo) return null;
           q('#qr-aviso').textContent = 'Não foi possível gerar o QR code: ' + err.message;
           return null;
         }
@@ -4068,12 +4140,17 @@ const PAINEL_SCRIPT = `
     }
 
     // ---- Duplicate ----
-    // Pre-fills the "add event" form from an existing event; slug is cleared
-    // (must be unique) and pinned resets — a clone shouldn't inherit that silently.
+    // Abre o "novo evento" preenchido. A cópia nasce oculta, sem senha e sem o
+    // que custa ou publica sozinho: nada disso se herda calado. A URL fica vazia.
     function duplicateEvent(id) {
       const e = events.find(ev => ev.id === id);
       if (!e) return;
-      openForm(null, { ...e, title: e.title + ' (cópia)', slug: '', pinned: false, promisedDate: '' });
+      openForm(null, {
+        ...e, title: e.title + ' (cópia)', slug: '', visible: false, pinned: false, promisedDate: '',
+        previaSenha: '', editoraSenha: '', controleSenha: '',
+        buscaRosto: false, buscaTexto: false, buscaLeituras: [], destaqueMaximo: false, lancarEm: '', lancarContagem: false,
+      });
+      toast('A cópia nasce oculta e sem senha, com busca pelo rosto, leituras, lançamento marcado e destaque máximo desligados. As fotos ocultas continuam ocultas se a pasta for a mesma.', 'ok');
     }
 
     // ---- Delete ----
@@ -4219,7 +4296,7 @@ const PAINEL_SCRIPT = `
               \${r.confirmEmailStatus === 'sent' ? '<span class="req-mail ok">✉️ confirmação enviada</span>' : r.confirmEmailStatus ? \`<span class="req-mail falhou">✉️ \${esc(r.confirmEmailStatus)}</span>\` : ''}
               \${r.resolvedEmailStatus === 'sent' ? '<span class="req-mail ok">✅ aviso de resolução enviado</span>' : r.resolvedEmailStatus ? \`<span class="req-mail falhou">✅ \${esc(r.resolvedEmailStatus)}</span>\` : ''}
             </div>
-            \${!r.resolved ? (r.origem === 'galeria' && r.fotoId ? botoesGaleriaHTML(r) : \`<button class="btn-resolve" data-action="resolveRequest" data-id="\${esc(r.id)}">✓ Marcar como resolvido</button>\`) : ''}
+            \${!r.resolved ? (r.origem === 'galeria' && r.fotoId ? botoesGaleriaHTML(r) : \`<button class="btn-resolve" data-action="resolveRequest" data-id="\${esc(r.id)}">✓ Marcar como resolvido e avisar por e-mail</button>\`) : ''}
           </div>\`;
 
         // Group by project, sorted by most recent first within each group.
@@ -4275,10 +4352,18 @@ const PAINEL_SCRIPT = `
       // recebia dois e-mails de "Solicitação atendida". A guarda do servidor
       // pega a repetição em sequência; a simultânea só se evita aqui.
       if (btn) btn.disabled = true;
+      // Sem desfecho, o e-mail afirma que a foto saiu: não serve para encerrar
+      // um pedido repetido, recusado ou ainda não feito.
+      if (!desfecho && !await confirmDialog({
+        title: 'Resolver e avisar por e-mail?',
+        message: 'A pessoa recebe um e-mail dizendo que o pedido foi atendido e que a foto foi removida do arquivo público. Só confirme se a foto já saiu: não serve para encerrar pedido repetido, recusado ou ainda não feito.',
+        confirmLabel: 'Enviar e resolver',
+      })) { if (btn) btn.disabled = false; return; }
       try {
         // Com desfecho (só nos pedidos da galeria), o servidor também decide a
         // foto: 'removida' = fica oculta, 'mantida_na_galeria' = fica (ou volta) visível.
         const pedido = await api('PUT', '/api/removal-requests/' + id + '/resolve', desfecho ? { desfecho: desfecho } : undefined);
+        acompanhaRevs(pedido && pedido.revs);
         await loadRequests();
         // A decisão vale mesmo sem o e-mail (Resend fora, teto do dia), e
         // resolver de novo não reenvia: se a pessoa ficou sem resposta, só o
@@ -4624,7 +4709,7 @@ const PAINEL_SCRIPT = `
       dica.style.transform = 'translate(' + Math.round(esq) + 'px,' + Math.round(topo) + 'px)';
       if (anunciar) {
         const an = document.getElementById('acessos-anuncio');
-        if (an) an.textContent = diaLongo(r.dias[i]) + ': ' + (r.views[i] === null ? 'sem contagem' : fmtN(r.views[i]) + ' visitas, ' + fmtN(r.drive[i]) + ' abriram o Drive');
+        if (an) an.textContent = diaLongo(r.dias[i]) + ': ' + (r.views[i] === null ? 'sem contagem' : fmtN(r.views[i]) + ' visitas, ' + fmtN(r.drive[i]) + ' abriram o Drive' + (r.galeria[i] === null ? '' : ', ' + fmtN(r.galeria[i]) + ' abriram a galeria'));
       }
     }
 
@@ -5327,7 +5412,7 @@ const PAINEL_SCRIPT = `
       const comAceites = aceites ? ' e ' + aceites + ' aceite' + (aceites !== 1 ? 's' : '') + ' do registro de consentimento' : '';
       const ok = await confirmDialog({
         title: 'Restaurar backup',
-        message: 'Restaurar backup de ' + date + ' com ' + n + ' evento' + (n !== 1 ? 's' : '') + comAceites + '? Eventos novos serão adicionados sem excluir nenhum dado atual.',
+        message: 'Restaurar backup de ' + date + ' com ' + n + ' evento' + (n !== 1 ? 's' : '') + comAceites + '? Os eventos novos entram; um que já existe é substituído se o do arquivo for mais recente. Nada é apagado.',
         confirmLabel: 'Restaurar',
         danger: true,
         typeToConfirm: 'RESTAURAR',
@@ -5347,7 +5432,16 @@ const PAINEL_SCRIPT = `
         // Arquivo já usado sai do campo: com ele escolhido, o recarregamento abaixo
         // perguntaria "Sair do site?" (ajustesSujos()).
         fileInput.value = '';
-        setTimeout(() => window.location.reload(), 1800);
+        // O relatório do que ficou de fora só existe aqui: com ressalva, a página
+        // não recarrega sozinha.
+        if (res.skipped || res.removalRequestsSkipped || res.consentSkipped || res.consentRejected || res.consentError || falhas) {
+          const recarregar = await confirmDialog({
+            title: 'Restauração com ressalvas',
+            message: 'Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + semPedidos + textoConsentRestaurado(res) + falhas,
+            confirmLabel: 'Recarregar a página', cancelLabel: 'Ficar aqui',
+          });
+          if (recarregar) window.location.reload();
+        } else setTimeout(() => window.location.reload(), 1800);
       } catch(err) {
         toast(err.message || 'Erro ao restaurar.', 'err');
       }
@@ -5789,6 +5883,7 @@ const PAINEL_SCRIPT = `
     async function exportConsentCSV() {
       try {
         const res = await fetch('/api/consent/export', { credentials: 'same-origin' });
+        if (res.status === 401) { vaiParaOLogin(); return; }
         if (res.ok) {
           const blob = await res.blob();
           const u = URL.createObjectURL(blob);
@@ -5812,8 +5907,8 @@ const PAINEL_SCRIPT = `
       const newPinned = !ev.pinned;
       setRowBusy(id, true);
       try {
-        await api('PUT', \`/api/events/\${id}\`, { pinned: newPinned });
-        ev.pinned = newPinned;
+        const salvo = await api('PUT', \`/api/events/\${id}\`, { pinned: newPinned });
+        events = events.map(e => e.id === id ? salvo : e);
         renderEventList();
         toast(newPinned ? 'Evento destacado na galeria.' : 'Destaque removido.', 'ok');
       } catch(err) {
@@ -5896,6 +5991,7 @@ const PAINEL_SCRIPT = `
         const res = await api('POST', '/api/categories/delete', { name });
         categories = res.categories;
         events.forEach(e => { if (e.category === name) e.category = ''; });
+        acompanhaRevs(res.revs);
         renderCategoryManager();
         refreshCategorySelects();
         renderEventList();
@@ -5942,6 +6038,7 @@ const PAINEL_SCRIPT = `
       try {
         const res = await api('POST', '/api/events/bulk-category', { ids, category });
         events.forEach(e => { if (selectedIds.has(e.id)) e.category = category; });
+        acompanhaRevs(res.revs);
         toggleMassMode(false);
         toast(res.updated + ' evento' + (res.updated !== 1 ? 's' : '') + ' atualizado' + (res.updated !== 1 ? 's' : '') + '.', 'ok');
       } catch(err) {
@@ -5963,9 +6060,13 @@ const PAINEL_SCRIPT = `
       if (!ok) return;
       try {
         const res = await api('POST', '/api/events/bulk-access', { ids, accessType });
-        events.forEach(e => { if (selectedIds.has(e.id)) e.accessType = accessType; });
+        events.forEach(e => { if (selectedIds.has(e.id) && e.accessType !== 'aprovacao') e.accessType = accessType; });
+        acompanhaRevs(res.revs);
         toggleMassMode(false);
-        toast(res.updated + ' evento' + (res.updated !== 1 ? 's' : '') + ' atualizado' + (res.updated !== 1 ? 's' : '') + '.', 'ok');
+        const pulou = res.pulados
+          ? ' ' + res.pulados + (res.pulados === 1 ? ' é "Só aprovados" e ficou como estava' : ' são "Só aprovados" e ficaram como estavam') + ': isso só muda no formulário do projeto.'
+          : '';
+        toast(res.updated + ' evento' + (res.updated !== 1 ? 's' : '') + ' atualizado' + (res.updated !== 1 ? 's' : '') + '.' + pulou, 'ok');
       } catch(err) {
         toast(err.message || 'Erro ao aplicar tipo de acesso.', 'err');
       }

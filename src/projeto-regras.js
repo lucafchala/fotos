@@ -37,3 +37,16 @@ export function normalizePhotosAlert(pa, fallback) {
     kind: PHOTOS_ALERT_KINDS.includes(pa.kind) ? pa.kind : 'fotos',
   };
 }
+
+/**
+ * O projeto como vai ao navegador do painel: das senhas, só se existem. O hash
+ * não tem o que fazer lá.
+ * @template {Record<string, any>} T
+ * @param {T} evento
+ * @returns {T}
+ */
+export function semHashes(evento) {
+  const out = /** @type {Record<string, any>} */ ({ ...evento });
+  for (const k of ['previaSenha', 'editoraSenha', 'controleSenha']) if (out[k]) out[k] = true;
+  return /** @type {T} */ (out);
+}

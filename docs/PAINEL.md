@@ -338,9 +338,12 @@ O que cada ação significa de verdade:
   (há teste: "criar um projeto destacado não desfaz o destaque anterior"). A
   galeria só dá o layout de largura cheia quando existe **exatamente um**; com
   mais de um, todos vão para o começo da grade com a etiqueta "Em destaque".
-- **Duplicar** copia tudo menos: título (ganha " (cópia)"), slug (fica em
-  branco: precisa ser único), `pinned` (um clone não deve herdar o destaque em
-  silêncio) e `promisedDate`. Nada é criado até o dono salvar.
+- **Duplicar** copia os dados do original, com o título terminando em
+  " (cópia)" e o slug em branco (precisa ser único). A cópia **nasce oculta** e
+  sem o que um clone não deve herdar calado: destaque, data prometida, senhas,
+  busca pelo rosto, leituras pagas, lançamento marcado e destaque máximo. As
+  `fotosOcultas` vão junto enquanto a pasta do Drive for a mesma. Nada é criado
+  até o dono salvar.
 - **Excluir** apaga o evento **e os contadores dele** (`views:<slug>`,
   `drive_clicks:<slug>`), para um projeto novo que reaproveite o slug não herdar
   números. Não há desfazer; o backup é a rede de segurança.
@@ -634,7 +637,10 @@ reconhecido, o servidor o guardou vazio — um segundo toast avisa, no lugar do
 ### 6.3 Sujo, rascunho e `beforeunload`
 
 `snapshotForm()` serializa os campos; `formSnapshot` guarda o valor de quando a
-folha abriu. É a diferença entre os dois que define "sujo" (`isFormDirty()`):
+folha abriu. É a diferença entre os dois que define "sujo" (`isFormDirty()`),
+mais senha digitada ou "Tirar a senha" marcada — que ficam fora do instantâneo
+para não ir ao rascunho. A lista de e-mails, que chega depois, entra no
+instantâneo quando chega (e não passa por cima da recuperada do rascunho):
 
 - **Fechar sujo** (Esc, clique fora, "Cancelar" ou o ×) pede "Descartar
   alterações?". Fechar depois de salvar não pede.
@@ -744,7 +750,7 @@ nos três; "skipped: RESEND_API_KEY não configurada" só no aviso ao dono). Nos
 e-mails ao solicitante, status vazio (sem a chave do Resend, ou pedido sem
 e-mail) não mostra nada.
 
-**"Marcar como resolvido".** `PUT /api/removal-requests/<id>/resolve` marca o
+**"Marcar como resolvido e avisar por e-mail".** Pede confirmação antes (o e-mail afirma que a foto saiu). `PUT /api/removal-requests/<id>/resolve` marca o
 pedido, grava `resolvedAt` e **envia o e-mail de resolução ao solicitante**
 (assunto "Solicitação atendida — <título do projeto>"; só sai com
 `RESEND_API_KEY` configurada e se o pedido tem e-mail). A ordem certa é: remover
@@ -1051,12 +1057,12 @@ Nenhum endpoint mudou no redesenho; a v2.0 acrescentou o da série por dia
 | Ação (função) | Método e caminho | Corpo | Resposta e observações |
 | --- | --- | --- | --- |
 | Salvar evento novo (`submitForm`) | `POST /api/events` | o payload do formulário (§6.2) | 201 com o evento; 400 (slug, título ou Drive), 409 (slug repetido) |
-| Salvar edição (`submitForm`) | `PUT /api/events/<id>` | idem | o evento salvo; 404; 409 se a URL estiver em uso |
+| Salvar edição (`submitForm`) | `PUT /api/events/<id>` | idem | o evento salvo; 400 se o link do Drive não for reconhecido (sem `https://`, o de `drive.google.com` é completado); 404; 409 se a URL estiver em uso, ou se o `updatedAt` enviado (o do projeto quando o formulário abriu) já não for o salvo: nada é gravado e o digitado fica no formulário |
 | Destacar (`togglePin`) | `PUT /api/events/<id>` | `{ pinned }` | só o que veio muda |
 | Ocultar/Mostrar (`toggleVisible`) | `PUT /api/events/<id>` | `{ visible }` — só o que muda, como o Destacar (mandar o evento inteiro desfazia o que outro aparelho tivesse editado) | o evento salvo, inteiro |
 | Excluir (`deleteEvent`) | `DELETE /api/events/<id>` | — | `{ deleted: true }`; apaga também os contadores do slug |
 | Aplicar categoria em massa | `POST /api/events/bulk-category` | `{ ids, category }` | `{ updated, category }` |
-| Aplicar acesso em massa | `POST /api/events/bulk-access` | `{ ids, accessType }` | `{ updated, accessType }`; "Só aprovados" é recusado (400): ele precisa do álbum pai |
+| Aplicar acesso em massa | `POST /api/events/bulk-access` | `{ ids, accessType }` | `{ updated, accessType, revs }` (`revs`: `updatedAt` de antes e depois de cada projeto, para o painel não levar 409 da própria mudança); "Só aprovados" é recusado (400): ele precisa do álbum pai. Quem já é "Só aprovados" não sai dele em lote: é pulado e contado em `pulados` |
 | Criar categoria | `POST /api/categories` | `{ name }` | 201 `{ categories }`; 409 (repetida, ou 30 no máximo) |
 | Excluir categoria | `POST /api/categories/delete` | `{ name }` | `{ categories, cleared }` |
 | Salvar selo de agenda | `PUT /api/settings/agenda` | `{ texto }` | `{ texto }` já limpo |

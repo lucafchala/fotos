@@ -52,11 +52,11 @@ describe('POST /api/galeria/faixa', () => {
     await post({ slug: 'festa', foto: id(2), on: true });
     await post({ slug: 'festa', foto: id(1), on: true });
     const r = await post({ slug: 'festa', foto: id(2), on: true });
-    expect(await r.json()).toEqual({ faixa: [id(2), id(1)] });
+    expect(await r.json()).toEqual({ faixa: [id(2), id(1)], revs: expect.any(Object) });
     await post({ slug: 'festa', foto: id(3), on: true });
-    expect(await (await post({ slug: 'festa', foto: id(2), on: false })).json()).toEqual({ faixa: [id(1), id(3)] });
+    expect(await (await post({ slug: 'festa', foto: id(2), on: false })).json()).toEqual({ faixa: [id(1), id(3)], revs: expect.any(Object) });
     expect(await faixaSalva()).toEqual([id(1), id(3)]);
-    expect(await (await post({ slug: 'festa', limpar: true })).json()).toEqual({ faixa: [] });
+    expect(await (await post({ slug: 'festa', limpar: true })).json()).toEqual({ faixa: [], revs: expect.any(Object) });
     expect(await faixaSalva()).toEqual([]);
   });
 

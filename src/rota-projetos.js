@@ -16,7 +16,7 @@ import {
 import { chavePixValida } from './pix.js';
 import { normalizaBuscaLeituras, apagaBuscaDoProjeto, apagaEstadoDoIndexador } from './busca.js';
 import { normalizaDisponivelAte } from './controle.js';
-import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert } from './projeto-regras.js';
+import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert, semHashes } from './projeto-regras.js';
 import { checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 import { aplicaSenhaPrevia, aplicaSenhaEditora } from './rota-previa.js';
 import { aplicaControle, salvaListaDoControle } from './rota-entrada.js';
@@ -36,6 +36,27 @@ import { apagaAcessoDoProjeto } from './acesso.js';
 // ---------------------------------------------------------------------------
 // Event field normalization (shared by create + update)
 // ---------------------------------------------------------------------------
+/**
+ * O link da pasta colado sem "https://" (como o navegador o mostra) é
+ * completado, só no domínio do Drive.
+ * @param {unknown} v
+ */
+function linkDoDrive(v) {
+  const s = String(v ?? '').trim();
+  return toHttps((/^drive\.google\.com\//i.test(s) ? 'https://' + s : s).slice(0, MAX_URL_LENGTH));
+}
+
+/**
+ * Link que viraria vazio é recusado: gravado assim, apagava o do projeto, com
+ * aviso de sucesso, e ele ficava sem galeria.
+ * @param {Record<string, any>} body
+ */
+function erroDoLinkDoDrive(body) {
+  return String(body.driveUrl ?? '').trim() && !linkDoDrive(body.driveUrl)
+    ? 'O link do Google Drive não foi reconhecido, e nada foi salvo. Cole o endereço inteiro, começando por https://.'
+    : '';
+}
+
 // Fill any field absent (undefined/null) on an existing event with the default,
 // so the normalizer's fallbacks are always well-defined for legacy records.
 /**
@@ -88,7 +109,7 @@ function camposDoEvento(body, b, cats) {
   return {
     title: pick('title', v => String(v).slice(0, 200)),
     longDescription: pick('longDescription', v => String(v).slice(0, 5000)),
-    driveUrl: pick('driveUrl', v => toHttps(String(v).slice(0, MAX_URL_LENGTH))),
+    driveUrl: pick('driveUrl', linkDoDrive),
     driveUrlInstagram: pick('driveUrlInstagram', v => (v ? toHttps(String(v).slice(0, MAX_URL_LENGTH)) : '')),
     // Pasta só com os vídeos do evento (opcional): um atalho para quem já
     // baixou as fotos. Os vídeos continuam também dentro da pasta principal.
@@ -307,6 +328,8 @@ export async function handleCreateEvent(request, env) {
   if (!slug || !validateSlug(slug)) return jsonErr(slugRecusado(slug), 400);
   if (!title || typeof title !== 'string') return jsonErr('Título obrigatório.', 400);
   if (!driveUrl || typeof driveUrl !== 'string') return jsonErr('Link do Drive obrigatório.', 400);
+  const erroDrive = erroDoLinkDoDrive(body);
+  if (erroDrive) return jsonErr(erroDrive, 400);
 
   const events = await getEvents(env, true);
   if (events.find(e => e.slug === slug)) return jsonErr('Já existe um evento com essa URL.', 409);
@@ -335,7 +358,7 @@ export async function handleCreateEvent(request, env) {
   if (erroLista) return erroLista;
   events.push(event);
   await saveEvents(env, events);
-  return jsonOk(event, 201);
+  return jsonOk(semHashes(event), 201);
 }
 
 /**
@@ -373,6 +396,14 @@ export async function handleUpdateEvent(request, env, path) {
   if (idx === -1) return jsonErr('Evento não encontrado.', 404);
 
   const existing = events[idx];
+  // O formulário manda o `updatedAt` do que abriu: sem a conferência, salvar um
+  // painel aberto há tempo desfazia o que outro aparelho fez. Quem manda só os
+  // campos que mudam (Ocultar, Destacar, Lançar) não manda o campo.
+  if (typeof body.updatedAt === 'string' && body.updatedAt !== String(existing.updatedAt || '')) {
+    return jsonErr('Nada foi salvo: este projeto mudou depois que você o abriu (outro aparelho ou outra aba). O que você digitou continua aqui: copie, recarregue a página e edite de novo.', 409);
+  }
+  const erroDrive = erroDoLinkDoDrive(body);
+  if (erroDrive) return jsonErr(erroDrive, 400);
   const cats = await getCategories(env);
 
   // Veio a lista de fotos (o formulário manda a lista inteira): a capa segue a
@@ -421,7 +452,7 @@ export async function handleUpdateEvent(request, env, path) {
   // Foto ocultada pelo formulário do painel: as cópias dela saem do R2.
   await apagaCopiasDasOcultadas(env, existing.fotosOcultas, updated.fotosOcultas);
   await acertaOFimDoIndice(env, existing, updated);
-  return jsonOk(updated);
+  return jsonOk(semHashes(updated));
 }
 
 /**
@@ -446,10 +477,9 @@ async function acertaOFimDoIndice(env, antes, depois) {
 }
 
 /**
- * Projeto excluído: o índice de rostos (as duas coleções na Rekognition) e as
- * inscrições de aviso vão junto, NA HORA (v3.8.9). Até a 3.8.8 nada disso era
- * apagado: os rostos de um álbum excluído ficavam na AWS sem prazo. A marca é
- * gravada antes: se a AWS falhar agora, o cron diário repete.
+ * Projeto excluído: as inscrições de aviso saem na hora. O índice de rostos (as
+ * duas coleções na Rekognition) só é MARCADO: com `ROSTO_APAGA_INDICE = false`
+ * ele fica guardado (regra do dono).
  * @param {Env} env
  * @param {Record<string, any>} removido
  */
@@ -529,6 +559,19 @@ export async function handleSaveAgenda(request, env) {
   return jsonOk({ texto });
 }
 
+/** @typedef {Record<string, [string, string]>} Revs id do projeto → `updatedAt` de antes e de depois */
+
+/**
+ * Carimba a mudança em lote e a anota: o painel só adianta o `updatedAt` que tem
+ * se era o de antes, para a conferência do formulário não acusar o próprio dono.
+ * @param {Evento} e @param {Revs} revs
+ */
+function carimba(e, revs) {
+  const antes = String(e.updatedAt || '');
+  e.updatedAt = new Date().toISOString();
+  revs[String(e.id)] = [antes, e.updatedAt];
+}
+
 // ---------------------------------------------------------------------------
 // API: Categories (list / create / delete) + bulk category assignment
 // ---------------------------------------------------------------------------
@@ -587,13 +630,15 @@ export async function handleDeleteCategory(request, env) {
 
   // Clear the deleted category from any event that referenced it.
   const events = await getEvents(env, true);
+  /** @type {Revs} */
+  const revs = {};
   let cleared = 0;
   for (const e of events) {
-    if (e.category === name) { e.category = ''; e.updatedAt = new Date().toISOString(); cleared++; }
+    if (e.category === name) { e.category = ''; carimba(e, revs); cleared++; }
   }
   if (cleared > 0) await saveEvents(env, events);
 
-  return jsonOk({ categories: remaining, cleared });
+  return jsonOk({ categories: remaining, cleared, revs });
 }
 
 /**
@@ -616,16 +661,18 @@ export async function handleBulkCategory(request, env) {
 
   const idSet = new Set(ids);
   const events = await getEvents(env, true);
+  /** @type {Revs} */
+  const revs = {};
   let updated = 0;
   for (const e of events) {
     if (idSet.has(e.id) && e.category !== category) {
       e.category = category;
-      e.updatedAt = new Date().toISOString();
+      carimba(e, revs);
       updated++;
     }
   }
   if (updated > 0) await saveEvents(env, events);
-  return jsonOk({ updated, category });
+  return jsonOk({ updated, category, revs });
 }
 
 /**
@@ -650,14 +697,18 @@ export async function handleBulkAccessType(request, env) {
 
   const idSet = new Set(ids);
   const events = await getEvents(env, true);
-  let updated = 0;
+  /** @type {Revs} */
+  const revs = {};
+  let updated = 0, pulados = 0;
   for (const e of events) {
+    // "Só aprovados" também não SAI em lote: um clique na seleção abria o evento fechado.
+    if (idSet.has(e.id) && exigeAprovacao(e)) { pulados++; continue; }
     if (idSet.has(e.id) && (e.accessType || 'public') !== accessType) {
       e.accessType = accessType;
-      e.updatedAt = new Date().toISOString();
+      carimba(e, revs);
       updated++;
     }
   }
   if (updated > 0) await saveEvents(env, events);
-  return jsonOk({ updated, accessType });
+  return jsonOk({ updated, accessType, revs, pulados });
 }
