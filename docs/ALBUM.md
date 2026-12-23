@@ -447,7 +447,7 @@ faixa do dono da galeria). Uma página para o celular, que se atualiza sozinha:
   na coleção da festa (mais a saída no álbum pai), e o cartão mostra "Aparece
   em N fotos da festa", "Nenhuma foto da festa com este rosto", "Saiu da
   busca pelo rosto" (sem contar nada) ou "As fotos da festa ainda não
-  entraram na busca". ~US$ 0,001 a 0,002 por toque; o resultado fica gravado
+  entraram na busca". ~US$ 0,001 a 0,003 por toque; o resultado fica gravado
   e não se paga de novo (só "nenhuma" e "ainda não entraram" deixam procurar
   de novo, porque chegam fotos); 120 por hora por IP e 1000 por dia no site
   inteiro (`ACESSO_CONFERENCIAS_DIA`). Nada é indexado (nunca `IndexFaces`).

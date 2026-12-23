@@ -8,7 +8,7 @@ Worker e a opção estar marcada no projeto.
 
 | Opção | Por que sim ou não |
 |---|---|
-| **Amazon Rekognition** (escolhida) | Tem região em **São Paulo** (`sa-east-1`) com as APIs de coleção. Cobra por uso (US$ 0,001 por foto indexada ou busca). API simples, chamada do Worker com uma assinatura SigV4 de 100 linhas, sem SDK. |
+| **Amazon Rekognition** (escolhida) | Tem região em **São Paulo** (`sa-east-1`) com as APIs de coleção. Cobra por uso (US$ 0,0013 por foto indexada ou busca). API simples, chamada do Worker com uma assinatura SigV4 de 100 linhas, sem SDK. |
 | Azure Face | A identificação de rostos exige pedido de acesso limitado à Microsoft, sem garantia de aprovação para este uso. |
 | Google Cloud | Não oferece reconhecimento facial (só detecção). |
 | Face++ e similares | Dados fora do Brasil, em país sem garantia equivalente à LGPD. |
@@ -19,7 +19,7 @@ Worker e a opção estar marcada no projeto.
 
 | Item | Preço | Estimativa |
 |---|---|---|
-| Indexar (uma vez por foto) | US$ 0,001/foto | ~US$ 3 |
+| Indexar (uma vez por foto) | US$ 0,0013/foto | ~US$ 4 |
 | Guardar o índice | US$ 0,00001/rosto/mês | ~10 mil rostos: US$ 0,10/mês |
 | Uma busca (a 2ª e a 3ª selfie só entram se a 1ª achar menos de 50 fotos; cada selfie são de 1 a 8 chamadas de US$ 0,0013, em geral 2 ou 3) | US$ 0,0013 a 0,010 por selfie | 1.000 selfies: US$ 1 a 10 (em geral 3 a 4) |
 
@@ -158,13 +158,13 @@ Depois de indexar, o indexador pede ao site as miniaturas de cada foto ainda nã
 
 ## Teto de custo do indexador (v3.8.10)
 
-O indexador processa no máximo `ROSTO_FOTOS_POR_DIA` fotos por dia (UTC) em cada álbum: 3.000 (era 2.000), cerca de US$ 12 no pior dia (até 4 chamadas de US$ 0,001 por foto). O que passar fica para o dia seguinte, e o log diz "teto do dia". Para indexar um álbum grande de uma vez, crie a variável do repositório `ROSTO_MAX_DIA` (Settings → Secrets and variables → Actions → Variables; por exemplo `8000`) e apague depois.
+O indexador processa no máximo `ROSTO_FOTOS_POR_DIA` fotos por dia (UTC) em cada álbum: 3.000 (era 2.000), cerca de US$ 16 no pior dia (até 4 chamadas de US$ 0,0013 por foto). O que passar fica para o dia seguinte, e o log diz "teto do dia". Para indexar um álbum grande de uma vez, crie a variável do repositório `ROSTO_MAX_DIA` (Settings → Secrets and variables → Actions → Variables; por exemplo `8000`) e apague depois.
 
 ## Quem saiu da busca (v3.8.9)
 
 - O rosto de quem saiu fica como uma **marca** dentro do índice do álbum (`ExternalImageId` = `saiu`). Não é foto nenhuma e nunca aparece num resultado.
 - **Na busca:** se a marca está entre os parecidos com a selfie (na régua mais baixa, `ROSTO_LIMIAR_BUSCA`), a resposta é "você saiu" e nada aparece.
-- **No indexador:** depois de indexar fotos novas, ele procura os parecidos com cada marca (`ROSTO_LIMIAR_SAIR`, abaixo da régua da busca) e os apaga. Custa uma chamada (US$ 0,001) por pessoa que saiu, em cada execução que indexou rosto. Se a execução cair antes, a dívida fica anotada no estado (`limpar`) e a seguinte limpa.
+- **No indexador:** depois de indexar fotos novas, ele procura os parecidos com cada marca (`ROSTO_LIMIAR_SAIR`, abaixo da régua da busca) e os apaga. Custa uma chamada (US$ 0,0013) por pessoa que saiu, em cada execução que indexou rosto. Se a execução cair antes, a dívida fica anotada no estado (`limpar`) e a seguinte limpa.
 - Por que a marca fica no mesmo índice: a Rekognition só compara um rosto já indexado com outros da mesma coleção, e a busca por imagem numa foto de grupo só olha o maior rosto. Com a marca numa coleção à parte (até a 3.8.8), a foto nova de quem saiu entrava no índice.
 - **No painel** (editar o projeto → *Quem saiu da busca*): a data e quantos rostos cada saída apagou. Sem foto e sem nome; o site não guarda em quais fotos a pessoa aparecia. **Desfazer** tira a marca: a pessoa volta a ser achada nas fotos que entrarem daqui em diante. As fotos de antes da saída **não** voltam (v6.0.0): o índice não é refeito sozinho. Até a 5.x, desfazer mandava o indexador apagar e indexar de novo o álbum inteiro. Trazer as fotos antigas de volta exige refazer o índice, e isso agora só por decisão explícita do dono, fora do site. É para quando alguém tirou outra pessoa da busca.
 - **Teto:** `ROSTO_SAIR_POR_DIA` saídas por dia no site. Passou, o pedido é recusado com o e-mail de privacidade e o dono recebe um alerta por dia.
@@ -184,7 +184,7 @@ foto da festa, e a da festa nunca mostra foto do álbum.
 - **Quem saiu da busca do álbum fica fora da festa:** antes de buscar na
   festa, a selfie é conferida na coleção do álbum (`saiuDaBusca`); com a
   marca lá, a resposta é "você saiu". Uma chamada a mais por busca
-  (US$ 0,001).
+  (US$ 0,0013).
 - **Sair em um sai dos dois:** a saída grava a marca na coleção de cada
   projeto da família com a busca ligada (`familiaDaBusca`): o álbum e os
   eventos só para a turma dele. A resposta ("tiramos o seu rosto de N
@@ -247,7 +247,7 @@ Além dos rostos, o indexador pede à Rekognition, **uma vez por foto**, três l
 {"Sid":"TextoCoisasModeracao","Effect":"Allow","Action":["rekognition:DetectText","rekognition:DetectLabels","rekognition:DetectModerationLabels"],"Resource":"*"}
 ```
 
-**Custo.** US$ 0,001 por operação por foto, ou cerca de **US$ 9 a mais para 3.000 fotos**, uma vez só, coberto pelos créditos. As buscas dos visitantes não custam nada na Amazon.
+**Custo.** US$ 0,0013 por operação por foto: com as três leituras, cerca de **US$ 12 a mais para 3.000 fotos**, uma vez só. As buscas dos visitantes não custam nada na Amazon.
 
 **Melhores fotos (sorriso, olhos abertos, nitidez):** ficou para depois, a pedido do dono. Vocês já fazem a seleção; talvez valha só para as fotos da turma.
 

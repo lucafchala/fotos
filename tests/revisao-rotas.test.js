@@ -171,6 +171,17 @@ describe('erros da AWS na busca', () => {
     expect((await atualizaPorFaces(CRED, 'album', [FACE], [], { fetch: responde('InvalidParameterException') })).resultados).toEqual([]);
   });
 
+  it('atualizar: a marca de quem saiu vale mesmo pouco parecida, e foto só entra na régua dela', async () => {
+    // Como a Rekognition: só devolve o que passa do corte pedido.
+    const com = (/** @type {[string, number][]} */ achados) => async (/** @type {any} */ _u, /** @type {any} */ init) => {
+      const corte = JSON.parse(String(init.body)).FaceMatchThreshold;
+      return new Response(JSON.stringify({ FaceMatches: achados.filter(([, sim]) => sim >= corte).map(([ExternalImageId, Similarity]) => ({ Similarity, Face: { FaceId: FACE, ExternalImageId } })) }));
+    };
+    const ids = async (/** @type {[string, number][]} */ a) => (await atualizaPorFaces(CRED, 'album', [FACE], [], { fetch: /** @type {any} */ (com(a)) })).resultados.map(r => r.id);
+    expect(await ids([['cap:FOTO_AAAAAAAA01', 90], ['cap:FOTO_AAAAAAAA02', 60]])).toEqual(['FOTO_AAAAAAAA01']);
+    expect(await ids([['cap:FOTO_AAAAAAAA01', 90], ['saiu', 60]])).toEqual([]);
+  });
+
   it('excesso na 2ª selfie: responde com o que a 1ª achou', async () => {
     const aws = rekognitionFalsa();
     const selfie = (/** @type {string} */ l) => '/9j/' + l.repeat(196);

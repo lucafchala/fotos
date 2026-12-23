@@ -298,7 +298,9 @@ export async function atualizaPorFaces(cred, slug, faces, ocultas, opcoes = {}) 
   const fora = new Set(ocultas);
   /** @type {Map<string, AchadoRosto>} */
   const porFoto = new Map();
-  const respostas = await Promise.all(ids.map(FaceId => rekognition(cred, 'SearchFaces', { CollectionId: c.principal, FaceId, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR }, opcoes)
+  // Pede na régua mais baixa para a marca de quem saiu aparecer (confereSaida);
+  // foto, abaixo, só a partir de ROSTO_LIMIAR.
+  const respostas = await Promise.all(ids.map(FaceId => rekognition(cred, 'SearchFaces', { CollectionId: c.principal, FaceId, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR_BUSCA }, opcoes)
     // Só o rosto guardado que já não existe (ou o álbum sem índice) vale como
     // "nada": outro erro viraria "nenhuma foto nova", e a página não tentaria de novo.
     .catch(e => { if (semRosto(e) || semColecao(e)) return null; throw e; })));
@@ -309,7 +311,7 @@ export async function atualizaPorFaces(cred, slug, faces, ocultas, opcoes = {}) 
       const alvo = lerIdExterno(m && m.Face && m.Face.ExternalImageId);
       if (!alvo || fora.has(alvo.id)) continue;
       const sim = Math.round(Number(m.Similarity) * 10) / 10;
-      if (!(sim >= 0)) continue;
+      if (!(sim >= ROSTO_LIMIAR)) continue;
       const antes = porFoto.get(alvo.id);
       if (!antes || antes.sim < sim) porFoto.set(alvo.id, { cap: alvo.cap, id: alvo.id, sim });
     }
