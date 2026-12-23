@@ -99,7 +99,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   // Vale no lugar do alt para o leitor de tela: a descrição vai junto.
   const rotuloAmpliar = `Ampliar foto: ${altDe(0)}`;
   const altsJSON = jsonParaScript(displayPhotos.map((_, i) => altDe(i)));
-  const slugJSON    = JSON.stringify(event.slug || '');
+  const slugJSON    = jsonParaScript(event.slug || '');
   // Imagem do cartão de link. O PNG de "em breve" tem exatamente OG_IMAGE_W ×
   // OG_IMAGE_H (ver handleComingSoonOgImage), então nos dois caminhos as
   // dimensões são conhecidas e o WhatsApp monta o cartão grande.
@@ -158,8 +158,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   const showBanner = !!(alert && alert.active) && (!alert.expiresAfterHours || Date.now() < alertExpiresMs);
   // Sem data legível o banner sai sem o "há X horas" — que viraria "há NaN dias".
   // (`addedAt` nulo conta como ilegível: `new Date(null)` é 1970, não "sem data".)
-  const alertAddedAtJSON  = JSON.stringify(showBanner && alert.addedAt && Number.isFinite(alertAddedMs) ? String(alert.addedAt) : '');
-  const alertExpiresJSON  = JSON.stringify(showBanner && Number.isFinite(alertExpiresMs)
+  // jsonParaScript, e não JSON.stringify: `Date.parse` aceita texto entre
+  // parênteses, então uma data "legível" pode trazer `</script>` junto.
+  const alertAddedAtJSON  = jsonParaScript(showBanner && alert.addedAt && Number.isFinite(alertAddedMs) ? String(alert.addedAt) : '');
+  const alertExpiresJSON  = jsonParaScript(showBanner && Number.isFinite(alertExpiresMs)
     ? new Date(alertExpiresMs).toISOString()
     : null);
 
