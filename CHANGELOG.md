@@ -28,7 +28,7 @@ divergirem, e se o README ficar para trás.
 - **Um nome só:** o que está na lista se chama "projeto" em todo lugar. "Evento" ficou só para os capítulos do álbum e para o acontecimento em si (#459).
 - **Ajuda recolhida:** os textos longos do formulário e de Ajustes mostram a primeira frase; o resto abre em "Saiba mais". Avisos de risco, custo e privacidade continuam inteiros (#459).
 - **Teclado:** ao passar com Tab, o campo focado do formulário rola até ficar inteiro na tela.
-- **Desempenho para os visitantes:** bloco novo em Métricas com o tempo da foto principal, a resposta ao toque, os pulos da página e os erros mais comuns dos últimos 7 dias. Aparece quando os secrets `PERF_LEITURA_TOKEN` e `PERF_CONTA_ID` forem criados (#134).
+- **Desempenho para os visitantes:** bloco novo em Métricas com o tempo da foto principal, a resposta ao toque, os pulos da página e os erros mais comuns dos últimos 7 dias. O próprio site soma as medições; não precisa configurar nada (#134).
 
 **Por dentro**
 

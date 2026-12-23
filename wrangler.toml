@@ -15,9 +15,6 @@ account_id = "e5869d6881e992cf4681ce85583a6ab2"
 #                         dos formulários públicos (HMAC-SHA256, sem estado)
 #   CF_ANALYTICS_TOKEN    código da Web Analytics (opcional). É PÚBLICO: vai no
 #                         HTML. Nunca pôr aqui um token de API.
-#   PERF_LEITURA_TOKEN    token de API com Account Analytics: Read (opcional):
-#                         o bloco de desempenho do painel (#134)
-#   PERF_CONTA_ID         ID da conta Cloudflare, para a mesma leitura
 #   KUMA_PUSH_URL         URL de push do Uptime Kuma, com o token do monitor
 #                         embutido (https://<host>/api/push/<token>). OPCIONAL:
 #                         sem ela o heartbeat simplesmente não acontece — é

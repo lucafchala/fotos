@@ -4514,10 +4514,9 @@ const PAINEL_SCRIPT = `
       const el = document.getElementById('desempenho');
       if (!el) return;
       const aviso = t => { el.innerHTML = '<p class="metrics-nota">' + t + '</p>'; };
-      if (!d) return aviso('A Cloudflare não respondeu agora. Toque em Atualizar para tentar de novo.');
-      if (!d.configurado) return aviso('Ainda não configurado: faltam os secrets <code>PERF_LEITURA_TOKEN</code> e <code>PERF_CONTA_ID</code>. A medição já está sendo guardada.');
+      if (!d) return aviso('Não deu para ler agora. Toque em Atualizar para tentar de novo.');
       const paginas = [['gallery', 'Página inicial'], ['event', 'Projeto']].filter(p => d.paginas && d.paginas[p[0]]);
-      if (!paginas.length && !(d.erros || []).length) return aviso('Nenhuma medição nos últimos 7 dias.');
+      if (!paginas.length && !(d.erros || []).length) return aviso('Nenhuma medição ainda. A conta usa 1 em cada 10 visitas dos últimos 7 dias.');
       let h = '';
       if (paginas.length) {
         h = '<div class="tabela-rolavel" tabindex="0" role="region" aria-label="Desempenho por página"><table class="metrics-table"><thead><tr><th scope="col">Página</th>'

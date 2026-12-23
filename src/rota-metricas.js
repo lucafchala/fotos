@@ -1,11 +1,11 @@
 // Métricas do painel, o relatório do projeto para o cliente e o beacon de
 // desempenho.
 //
-// O estado daqui (`perfErrJanela`) existe uma vez só, por isolate.
+// O estado daqui (`perfErrJanela`, `perfSomaJanela`) existe uma vez só, por isolate.
 
 import {
   getEvents, readCounters, readSerie, hojeEmSaoPaulo, diaMenos, validateSlug, readTopFotos, verifySession, noteKvFailure, limparMensagemErro,
-  PERF_ERR_MAX, PERF_ERR_LEN,
+  PERF_ERR_MAX,
 } from './utils.js';
 import { checkAuth, jsonOk, jsonErr, adminHtml, redirect, notFound, readJsonBody } from './respostas.js';
 import { alvoDaGaleria, urlLh3, parseCreditos, comCapasVisiveis, normalizaOcultas } from './drive.js';
@@ -141,34 +141,26 @@ export async function handleMetricsDiario(request, env, url) {
 // ---------------------------------------------------------------------------
 // API: desempenho para os visitantes (#134), só o dono
 // ---------------------------------------------------------------------------
-// Lê de volta o que `handlePerfBeacon` grava no Analytics Engine, pela SQL API.
-// O segredo é PERF_LEITURA_TOKEN (Account Analytics: Read), nunca o
-// CF_ANALYTICS_TOKEN: aquele é o código público da Web Analytics e vai no HTML.
-//
-// Uma consulta por medida: `-1` é o "sem dado" do beacon e sai no WHERE, porque
-// a SQL API não tem quantile com condição.
-const PERF_MEMO_MS = 5 * 60 * 1000;
-/** @type {{ em: number, corpo: any }} */
-let perfMemo = { em: 0, corpo: null };
-/** @type {Record<string, string>} medida → coluna gravada pelo beacon */
-const PERF_COLUNAS = { lcp: 'double2', inp: 'double7', cls: 'double8' };
+// O próprio Worker soma as amostras no Durable Object 'desempenho' (counters.js,
+// `somaDesempenho`) e o painel lê de lá. O Analytics Engine recebe a amostra
+// inteira, mas ler de volta pediria um token de API só para isto.
+/** Passo e teto de cada medida: poucas caixas por dia, seja o que for que chegue.
+ * @type {Record<string, { passo: number, max: number }>} */
+const PERF_CAIXAS = { lcp: { passo: 100, max: 30000 }, inp: { passo: 10, max: 3000 }, cls: { passo: 0.01, max: 2 } };
+const PERF_DIAS = 7;
+
+/** @param {Env} env */
+const objetoDesempenho = env => /** @type {any} */ (env.COUNTER.get(env.COUNTER.idFromName('desempenho')));
 
 /**
- * @param {Env} env
- * @param {string} sql
- * @returns {Promise<any[]>}
+ * O valor arredondado PARA CIMA até o passo: na dúvida, o painel mostra o pior.
+ * @param {string} nome
+ * @param {number} v
  */
-async function consultaPerf(env, sql) {
-  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.PERF_CONTA_ID}/analytics_engine/sql`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.PERF_LEITURA_TOKEN}` },
-    body: sql,
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!r.ok) throw new Error(`SQL API respondeu ${r.status}`);
-  const d = /** @type {any} */ (await r.json());
-  if (!d || !Array.isArray(d.data)) throw new Error('SQL API sem data');
-  return d.data;
+function caixaDePerf(nome, v) {
+  const { passo, max } = PERF_CAIXAS[nome];
+  // O toFixed tira o resto de ponto flutuante (0,07 / 0,01 = 7,000000000000001).
+  return Number((Math.min(max, Math.ceil(Number((v / passo).toFixed(6))) * passo)).toFixed(2));
 }
 
 /**
@@ -178,36 +170,36 @@ async function consultaPerf(env, sql) {
 export async function handleMetricsDesempenho(request, env) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
-  // O ID entra no endereço da API: fora do formato, é erro de configuração.
-  if (!env.PERF_LEITURA_TOKEN || !/^[0-9a-f]{32}$/.test(env.PERF_CONTA_ID || '')) return jsonOk({ configurado: false });
-  if (perfMemo.corpo && Date.now() - perfMemo.em < PERF_MEMO_MS) return jsonOk(perfMemo.corpo);
-
-  const janela = "FROM fotos_perf WHERE timestamp > NOW() - INTERVAL '7' DAY";
-  const nomes = Object.keys(PERF_COLUNAS);
+  /** @type {{ m: Record<string, Record<string, number>>, e: Record<string, number> }[]} */
+  let dias;
   try {
-    const [erros, ...medidas] = await Promise.all([
-      consultaPerf(env, `SELECT blob4 AS tipo, blob5 AS msg, SUM(_sample_interval) AS n ${janela} AND index1 = 'error' GROUP BY tipo, msg ORDER BY n DESC LIMIT 5`),
-      ...nomes.map(m => consultaPerf(env, `SELECT blob1 AS pagina, quantileExactWeighted(0.75)(${PERF_COLUNAS[m]}, _sample_interval) AS p75, SUM(_sample_interval) AS n ${janela} AND index1 != 'error' AND ${PERF_COLUNAS[m]} >= 0 GROUP BY pagina`)),
-    ]);
-    /** @type {Record<string, Record<string, { p75: number, n: number }>>} */
-    const paginas = {};
-    medidas.forEach((linhas, i) => {
-      for (const l of linhas) {
-        const p75 = Number(l.p75), n = Number(l.n);
-        if (!Number.isFinite(p75) || !(n > 0) || !['gallery', 'event'].includes(l.pagina)) continue;
-        (paginas[l.pagina] || (paginas[l.pagina] = {}))[nomes[i]] = { p75, n };
-      }
-    });
-    const corpo = {
-      configurado: true, dias: 7, paginas,
-      erros: erros.map(e => ({ tipo: String(e.tipo || ''), msg: String(e.msg || '').slice(0, PERF_ERR_LEN), n: Number(e.n) || 0 })),
-    };
-    perfMemo = { em: Date.now(), corpo };
-    return jsonOk(corpo);
+    dias = await objetoDesempenho(env).desempenho(diaMenos(hojeEmSaoPaulo(), PERF_DIAS - 1));
   } catch (err) {
     console.error('metricas: leitura do desempenho falhou', err);
-    return jsonErr('A Cloudflare não respondeu à leitura do desempenho.', 502);
+    return jsonErr('Não deu para ler o desempenho agora.', 502);
   }
+  /** @type {Record<string, Record<string, { p75: number, n: number }>>} */
+  const paginas = {};
+  for (const pagina of ['gallery', 'event']) {
+    for (const nome of Object.keys(PERF_CAIXAS)) {
+      /** @type {Map<number, number>} */
+      const soma = new Map();
+      for (const d of dias) for (const [v, q] of Object.entries(d.m[`${pagina}:${nome}`] || {})) soma.set(Number(v), (soma.get(Number(v)) || 0) + q);
+      const n = [...soma.values()].reduce((a, b) => a + b, 0);
+      if (!n) continue;
+      let falta = Math.ceil(n * 0.75), p75 = 0;
+      for (const [v, q] of [...soma].sort((a, b) => a[0] - b[0])) { p75 = v; falta -= q; if (falta <= 0) break; }
+      (paginas[pagina] || (paginas[pagina] = {}))[nome] = { p75, n };
+    }
+  }
+  /** @type {Map<string, number>} */
+  const erros = new Map();
+  for (const d of dias) for (const [chave, q] of Object.entries(d.e)) erros.set(chave, (erros.get(chave) || 0) + q);
+  return jsonOk({
+    dias: PERF_DIAS, paginas,
+    erros: [...erros].sort((a, b) => b[1] - a[1]).slice(0, 5)
+      .map(([chave, n]) => ({ tipo: chave.slice(0, chave.indexOf(':')), msg: chave.slice(chave.indexOf(':') + 1), n })),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -303,9 +295,9 @@ export async function handleRelatorioPage(request, env, slug, url, nonce) {
 //
 // Não escreve em KV de propósito: a cota (1000/dia) é compartilhada com
 // eventos/sessões/consentimento. Vai para log estruturado (grátis, visível em
-// `wrangler tail`) e opcionalmente Analytics Engine se o binding PERF existir —
-// os erros e as novas métricas pegam carona nessas duas saídas, então o ritmo
-// de escrita em KV continua exatamente zero. Sem rate limit por KV também de
+// `wrangler tail`), para o Durable Object 'desempenho' (só a contagem, que o
+// painel lê) e opcionalmente Analytics Engine se o binding PERF existir. O
+// ritmo de escrita em KV continua exatamente zero. Sem rate limit por KV também de
 // propósito — custaria mais do que o beacon economiza; quem limita o volume é a
 // amostragem no cliente, mais um teto por minuto de erros registrados no
 // próprio isolate (em memória, sem I/O), para que um loop de erro de um
@@ -315,6 +307,10 @@ export async function handleRelatorioPage(request, env, slug, url, nonce) {
 // IP vai para o log) e não há modo "Não rastrear" a honrar. Continue assim.
 const PERF_ERR_POR_MIN = 120;
 const perfErrJanela = { desde: 0, n: 0 };
+// O mesmo teto para as somas no Durable Object: cada uma é um pedido cobrado, e
+// este endereço é público.
+const PERF_SOMAS_POR_MIN = 120;
+const perfSomaJanela = { desde: 0, n: 0 };
 
 /**
  * Valida a lista de erros do corpo: só strings, no máximo PERF_ERR_MAX, sem
@@ -400,6 +396,21 @@ export async function handlePerfBeacon(request, env) {
   }
   for (const e of erros) {
     console.log(`perf-error ${JSON.stringify({ page: sample.page, k: e.k, m: e.m, colo: sample.colo, country: sample.country })}`);
+  }
+
+  if (env.COUNTER) {
+    const agora = Date.now();
+    if (agora - perfSomaJanela.desde >= 60000) { perfSomaJanela.desde = agora; perfSomaJanela.n = 0; }
+    /** @type {Record<string, number>} */
+    const medidas = {};
+    for (const nome of Object.keys(PERF_CAIXAS)) {
+      const v = /** @type {any} */ (sample)[nome];
+      if (typeof v === 'number') medidas[nome] = caixaDePerf(nome, v);
+    }
+    if ((erros.length || Object.keys(medidas).length) && ++perfSomaJanela.n <= PERF_SOMAS_POR_MIN) {
+      try { await objetoDesempenho(env).somaDesempenho(sample.page, medidas, erros); }
+      catch (e) { console.error('perf: soma no Durable Object falhou', e); }
+    }
   }
 
   if (env.PERF && typeof env.PERF.writeDataPoint === 'function') {

@@ -28,6 +28,10 @@ const PREFIXO_DIA = DIARIO.length + 11;
 const chaveDia = (dia, key) => `${DIARIO}${dia}:${key}`;
 /** Quantas degradações a instância `degradacoes` guarda, no máximo. */
 const DEGRADACOES_MAX = 40;
+/** Dias de desempenho guardados: os mesmos três meses do Analytics Engine. */
+const DESEMPENHO_DIAS = 90;
+/** Mensagens de erro diferentes por dia; passando disso, só as já vistas contam. */
+const DESEMPENHO_ERROS_MAX = 50;
 
 // ---------------------------------------------------------------------------
 // Contadores e rate limit em Durable Objects
@@ -339,6 +343,49 @@ export class Counter extends DurableObject {
     /** @type {Map<string, { at: number, detail: string, tipo?: string }>} */
     const todas = await this.ctx.storage.list({ prefix: 'g:' });
     return [...todas].filter(([, v]) => v && agora - v.at <= ttlMs).map(([k, v]) => ({ label: k.slice(2), at: v.at, detail: v.detail, ...(v.tipo ? { tipo: v.tipo } : {}) }));
+  }
+
+  // Desempenho para os visitantes (#134), no objeto 'desempenho'. UMA chave por
+  // dia de São Paulo (`p:<dia>`), com quantas amostras deram cada valor já
+  // arredondado: dá o p75 sem guardar visita nenhuma, e a gravação é uma linha
+  // por amostra. O corpo vem do cliente e pode ser forjado: os valores têm teto
+  // e passo (config de quem chama), e as mensagens de erro, um máximo por dia.
+  /**
+   * @param {string} pagina
+   * @param {Record<string, number>} medidas valores já arredondados
+   * @param {{ k: string, m: string }[]} erros
+   */
+  async somaDesempenho(pagina, medidas, erros) {
+    const dia = hojeEmSaoPaulo();
+    const k = `p:${dia}`;
+    if (!this.#counts.has(k)) {
+      const corte = `p:${diaMenos(dia, DESEMPENHO_DIAS - 1)}`;
+      const velhas = [...this.#counts.keys()].filter(x => x.startsWith('p:') && x < corte);
+      for (const v of velhas) this.#counts.delete(v);
+      for (let i = 0; i < velhas.length; i += 128) await this.ctx.storage.delete(velhas.slice(i, i + 128));
+    }
+    // Lido de novo depois do `await` da poda: outra amostra pode ter criado o dia.
+    const d = this.#counts.get(k) || { m: {}, e: {} };
+    for (const [nome, v] of Object.entries(medidas)) {
+      const caixa = d.m[`${pagina}:${nome}`] || (d.m[`${pagina}:${nome}`] = {});
+      caixa[v] = (caixa[v] || 0) + 1;
+    }
+    for (const { k: tipo, m } of erros) {
+      const chave = `${tipo}:${m}`;
+      if (!Object.hasOwn(d.e, chave) && Object.keys(d.e).length >= DESEMPENHO_ERROS_MAX) continue;
+      d.e[chave] = (Object.hasOwn(d.e, chave) ? d.e[chave] : 0) + 1;
+    }
+    this.#counts.set(k, d);
+    await this.ctx.storage.put(k, d);
+  }
+
+  /**
+   * Os dias guardados desde `desde`, como estão. Quem soma é o painel.
+   * @param {string} desde 'AAAA-MM-DD'
+   * @returns {Promise<{ m: Record<string, Record<string, number>>, e: Record<string, number> }[]>}
+   */
+  async desempenho(desde) {
+    return [...this.#counts].filter(([k]) => k.startsWith('p:') && k >= `p:${desde}`).map(([, v]) => v);
   }
 
   // O resumo dos capítulos de um álbum (01/12/2026), no objeto 'resumos': UMA

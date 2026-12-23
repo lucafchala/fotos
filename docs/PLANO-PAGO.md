@@ -246,7 +246,7 @@ Com o teto fora do caminho, dois itens do `TODO.md` mudam de custo:
 
 - **Beacon de performance** (`/api/perf`): feito. O Workers Paid inclui o
   Analytics Engine, e o binding `PERF` está no `wrangler.toml` (#134). O bloco
-  no painel aparece com os segredos `PERF_LEITURA_TOKEN` e `PERF_CONTA_ID`.
+  no painel lê a contagem que o próprio Worker soma num Durable Object.
 - **Rate limit em Durable Object**: feito (`src/counters.js`).
 
 ---

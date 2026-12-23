@@ -80,7 +80,7 @@ npx wrangler kv key delete --remote --binding=FOTOS "admin_session:<token>"
      `RESEND_API_KEY`, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`,
      `GOOGLE_OAUTH_CLIENT_SECRET`/`GOOGLE_OAUTH_REFRESH_TOKEN` (**escrita no
      Drive**: revogar o acesso na conta Google), `GOOGLE_DRIVE_API_KEY`,
-     `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`, `PERF_LEITURA_TOKEN`,
+     `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`,
      `CF_ANALYTICS_TOKEN`, `KUMA_PUSH_URL`;
    - GitHub Actions: `ROSTO_AWS_ACCESS_KEY_ID`/`ROSTO_AWS_SECRET_ACCESS_KEY`,
      `ROSTO_INDEXADOR_TOKEN` e o token da Cloudflare.
