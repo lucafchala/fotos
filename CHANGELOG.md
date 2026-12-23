@@ -84,6 +84,8 @@ reproduzido antes da correção e ganhou um teste.
 
 **Por dentro**
 
+- **Desempenho para os visitantes medido no Analytics Engine (#134):** tempos de
+  carga e erros de 10% das visitas, sem IP nem identificador, por três meses.
 - Mais de 60 testes que passavam mesmo com a regra quebrada agora reprovam.
 - O script dos vídeos leves separa erro de "sem galeria" e aceita vídeo de lado
   ímpar; a migração do D1 confere a coluna de verdade; a auditoria de dependências
