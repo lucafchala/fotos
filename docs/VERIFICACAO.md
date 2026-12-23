@@ -15,7 +15,7 @@ Este documento é o caminho para fazer isso em poucos minutos.
 ## 0. As duas suítes — e por que a segunda existe
 
 ```bash
-npm run test:unit      # node, com dublês, ~1 s
+npm run test:unit      # node, com dublês
 npm run test:workers   # dentro do workerd, com DO/KV/D1 de verdade
 npm test               # as duas
 ```
@@ -161,10 +161,10 @@ page.on('console', m => {
 ```
 
 Uma mensagem de CSP no console é um `<script>` sem nonce ou um handler inline
-que **não executou**: a interface quebrando, com a suíte inteira verde. Os
-cinco roteiros versionados já fazem isto (`scripts/vigia-csp.mjs`, a definição
+que **não executou**: a interface quebrando, com a suíte inteira verde. Sete dos oito
+roteiros versionados já fazem isto, todos menos o `verifica:celular` (`scripts/vigia-csp.mjs`, a definição
 única do filtro), servem cada página com os cabeçalhos de verdade e, antes de
-tudo, abrem uma página-canário com um script e um handler sem nonce: se o vigia
+tudo, abrem (menos o `:novidades`) uma página-canário com um script e um handler sem nonce: se o vigia
 não os vir, ou a política não os bloquear, o roteiro reprova — "nenhuma
 violação" é uma checagem de ausência e passaria sozinha com o vigia cego.
 
@@ -457,7 +457,7 @@ isso o roteiro confere a URL do download (foto e variante), e o nome do arquivo
 navegador, sirva o `src/index.js` num servidor HTTP local (§2) — com o
 `fetch` do Node interceptando `www.googleapis.com` e o `lh3`.
 
-### Acessibilidade automática — axe-core nos três roteiros
+### Acessibilidade automática — axe-core nos quatro roteiros
 
 `scripts/axe.mjs` exporta `verificaAxe(page, registra, nome)`: roda o
 [axe-core](https://github.com/dequelabs/axe-core) na página **como ela está
@@ -733,6 +733,6 @@ contagem (`fotos-olha-producao` em `ROBO_UA_RE`).
 - [ ] Mexeu em `deploy.yml` → passo extraído e rodado local
 - [ ] Mexeu em `docs/legal/` → `npm run build:legal` e os dois commitados
 - [ ] Adicionou `put()` em caminho público → calculou o pior caso contra as
-      1000 escritas/dia
+      franquia de escritas do KV (1000/dia no gratuito; no pago, 1 milhão/mês e depois cobra)
 - [ ] O check do CodeQL acusou alerta que você não consegue abrir → rode o
       CodeQL localmente (`llms.md`, "CodeQL local") antes de mexer às cegas

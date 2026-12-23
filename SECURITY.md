@@ -29,8 +29,8 @@ issue before any public disclosure.
 
 **In scope:**
 
-- The production site `https://fotos.lucafchala.com` and its `*.workers.dev`
-  deployment.
+- The production site `https://fotos.lucafchala.com`, the album domain
+  `https://entrenos2026.com` (same Worker) and its `*.workers.dev` deployment.
 - The Worker code in this repository (`src/`): the admin dashboard
   (`/dashboard`), the public APIs (`/api/*`), the LGPD removal/consent
   flows, and the gallery (`/galeria/*`).
@@ -41,7 +41,7 @@ issue before any public disclosure.
   links. Once a legitimate visitor passes the consent gate, the link can be
   reshared — that is inherent to Drive sharing, not a vulnerability.
 - **No COEP header.** `Cross-Origin-Embedder-Policy: require-corp` would blank
-  the gallery: the photos come from `lh3.googleusercontent.com`, which does not
+  the gallery: covers fall back to `lh3.googleusercontent.com`, which does not
   send CORP. Its absence is a decision, not an oversight.
 - **HSTS is not `preload`ed.** `max-age` is two years with `includeSubDomains`,
   but submitting the domain to the preload list is a near-irreversible
@@ -109,9 +109,9 @@ issue before any public disclosure.
     uso estritamente particular e doméstico." instead of "Declaro ser membro
     da família…". Each consent row keeps the exact text the person saw.
   With Turnstile, or with the e-mail code, nothing changes: the name stays
-  optional and the cap doesn't apply. Closing the album for real
-  (per-person Drive sharing, guest sessions) remains outside what this
-  Worker can do, and is not the chosen model.
+  optional and the cap doesn't apply. To close an album for real, the owner
+  turns on per-project access control (#136: password, e-mail code or
+  approval; see Controls).
 - **A sweep through the noscript path now raises an alert — it does not
   block (#147).** After each noscript grant is logged, the Worker counts how
   many *distinct* projects that IP opened without Turnstile in the last 24 h;
@@ -152,9 +152,9 @@ issue before any public disclosure.
 - **Unlisted ≠ private.** A project toggled off ("Ocultar") leaves the gallery,
   the sitemap and the self-test, and is served with `X-Robots-Tag: noindex`,
   but **still opens on a direct link** — that is what keeps a preview link sent
-  to a client working. If you need a project to be genuinely inaccessible,
-  delete it or leave the Drive URL empty. Tracked in [`TODO.md`](./TODO.md) as
-  a semantics decision.
+  to a client working. An album with its own domain is the exception: unlisted,
+  it is closed (`albumAbertoAoPublico()`). To make any other project
+  inaccessible, turn on its access control (#136) or set an end date (#441).
 - **`private`/`family` events are excluded from `sitemap.xml` and served
   `X-Robots-Tag: noindex`**, same as an unlisted one — the album is meant
   for the family or the event's participants (the declaration records that
@@ -198,7 +198,7 @@ policy itself lives in one place, `src/security.js`.
 | Strict CSP, **enforced**: per-request nonce, no `'unsafe-inline'` in `script-src`; violations reported to `/api/csp-report` | `contentSecurityPolicy()`, `htmlSecurityHeaders()` | A missed escape turning into code that runs on our origin: a `<script>` without the nonce, an `onclick="…"` attribute and a `javascript:` URL do not execute |
 | Signed page nonce (HMAC, slug-bound, 2 h) | `/api/drive-link` | Sweeping every slug with one valid Turnstile token |
 | Per-project access control (#136): password (PBKDF2, only wrong guesses spend the per-IP and per-project limits), e-mail code (6 digits, 10 min, 5 tries per code, same answer whether or not the address is on the owner's list, no address stored), approval (the Entre Nós flow); per-project signed cookie (HttpOnly, Secure, SameSite=Lax) tied to the project id, revoked by a password change, a shrinking list or "end all entries" | `src/controle.js`, `portaoDoProjeto()` in `src/rota-entrada.js` | Guessing, address enumeration, one project's cookie opening another, a leftover cookie after a password change |
-| Gallery expiry (#441): after the owner's date the public gets a "gallery ended" page, photos, downloads, Drive link and searches answer 404/403; nothing is deleted | `validadeDaGaleria()`, `portaoDoProjeto()` | A finished gallery staying reachable; the owner always passes |
+| Gallery expiry (#441): after the owner's date the public gets a "gallery ended" page (410); photos, downloads, Drive link and searches answer 404/403; nothing is deleted | `validadeDaGaleria()`, `portaoDoProjeto()` | A finished gallery staying reachable; the owner always passes |
 | Token-bucket limits with `Retry-After` | `RateLimiter.take()`, `takeToken()` | A flood on the crowd-facing endpoints — without locking out an event audience that shares one venue IP |
 | Stateless e-mail code (HMAC over slug + code + expiry) + per-IP/address/day caps | `/api/drive-code`, `handleDriveCode()` | A Turnstile failure (VPN, blocker) locking a real person out of the photos; the code path being used to mail-bomb a third party |
 | Signed form token + honeypot | `/suporte`, removal form | Bots posting straight at the endpoints |
@@ -222,7 +222,7 @@ policy itself lives in one place, `src/security.js`.
 | The face-search indexer runs in the Actions of a **public** repository: its log carries counts only (never an album, an event name, a photo id or a raw error message), and its state lives in KV behind the indexer token, not in the Actions cache | `scripts/rosto-indexa.mjs` (`tipoDoErro`), `/api/busca/estado` | A public CI log, or a cache a fork's pull request can restore, exposing an album before its launch |
 | Leaving the face search holds for photos added later: the opted-out face is a marker inside the album index, the indexer deletes look-alike faces right after indexing, and a search that matches the marker returns nothing (at the search's lowest threshold). The site never stores which photos the person was in | `MARCA_SAIU`, `confereSaida`, `limpaRostosDeQuemSaiu` in `src/rosto.js`; `scripts/rosto-indexa.mjs`; `tests/rosto-saida.test.js` | A person who opted out being found again in new photos |
 | Opt-out abuse (anyone can submit any face): site-wide daily cap with one owner alert, and an owner-only list (date and count, no photo) with undo | `ROSTO_SAIR_POR_DIA`, `src/saidas.js`, `/api/rosto/saidas`, `/api/rosto/desfazer` | Someone removing other people from the search unnoticed |
-| Biometric index and push subscriptions do not outlive the album: deleting a project deletes both Rekognition collections at once (daily cron retries on AWS failure); turning the search off deletes them 72 h later; push subscriptions expire on their own and go with the project | `apagaIndiceDoAlbum`, `apagaIndicesVencidos` (`src/saidas.js`); `apagaInscricoes`, `AVISO_INSCRICAO_TTL_S` (`src/aviso.js`) | Face vectors of minors and push endpoints kept with no retention limit |
+| Push subscriptions do not outlive the album: they expire on their own and go with the project. The biometric index is the declared exception: the site never deletes an album's Rekognition collection (`ROSTO_APAGA_INDICE = false`, the controller's decision). Deleting the project or turning the face search off stops the search and the face indexing and leaves a mark the daily cron only counts; deleting the index is a manual action in AWS. Individual faces do leave it: people who opt out, hidden photos (indexer's next run) and photos gone from the album for 30 days | `apagaIndiceDoAlbum`, `apagaIndicesVencidos` (`src/saidas.js`); `scripts/rosto-indexa.mjs`; `apagaInscricoes`, `AVISO_INSCRICAO_TTL_S` (`src/aviso.js`) | Push endpoints kept with no retention limit. Residual risk, declared in the RIPD: face vectors have no automatic expiry |
 | One fixed daily window caps every e-mail the site sends, with slots reserved for owner alerts | `cotaDeEmail`, `EMAIL_TETO_DIA`, `EMAIL_RESERVA_ALERTAS`; `tests/email-teto.test.js` | Mail abuse exhausting the provider quota and silencing removal confirmations and alerts |
 | Download proxy serves only files listed in **that project's** folder | `handleGaleriaBaixar()`, `achaFoto()` | The proxy turning into an open relay for any public Drive file, on our API key and quota |
 | Drive API key used only server-side | `src/drive.js` | The key reaching a browser: the page's data island carries neither the key nor resource keys, originals go through the proxy, and error messages never include the request URL (which carries the key) |
@@ -262,10 +262,10 @@ How we know it holds: `tests/rendered-pages.test.js` fails on any `on…=`
 attribute, `javascript:` URL or `<script>` without the nonce in **every**
 rendered page; `tests/security.test.js` pins the policy (and that there is exactly
 one header); and the browser scripts (`npm run verifica:painel`, `:galeria`,
-`:evento`, `:previa`, `:navegador`) serve each page with the real headers and fail
-on **any** CSP message in the console (`scripts/vigia-csp.mjs`; each starts with a
-canary page that proves the watcher sees a violation and that the policy blocks
-it). CI rejects a `<script>` without a nonce in the source
+`:evento`, `:previa`, `:navegador`, `:envio`, `:novidades`) serve each page with
+the real headers and fail on **any** CSP message in the console
+(`scripts/vigia-csp.mjs`; all but `:novidades` start with a canary page that proves
+the watcher sees a violation and that the policy blocks it). CI rejects a `<script>` without a nonce in the source
 (`.github/workflows/security.yml`), and the deploy smoke test rejects a
 `script-src` that has `'unsafe-inline'` or no nonce (`scripts/smoke.sh`).
 
@@ -284,7 +284,7 @@ rows written per day — but the handling stays, because the reason was never th
 quota.
 Since 2026-11-07 the site runs on the Workers Paid plan, where a spent quota is
 billed instead of refused; the handling still covers the other failures above
-(unreachable object, unset binding).
+(unreachable object, unset binding). The free-tier numbers in this file are kept as history.
 
 Left unhandled, that exception propagated out of `checkRateLimit()` into the
 top-level `fetch()` catch and became a **500 on `/api/drive-link`** — photo
@@ -738,6 +738,11 @@ what is already shared as "anyone with the link", so a leaked key exposes
 nothing private — its cost would be quota, which is why it never leaves the
 server.
 
+Also optional: `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (face search),
+`ROSTO_INDEXADOR_TOKEN` (the indexer's access to the site), `GH_ACTIONS_TOKEN`
+(lets the cron start the indexer workflow), `KUMA_PUSH_URL` and
+`CF_ANALYTICS_TOKEN`.
+
 `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` and
 `GOOGLE_OAUTH_REFRESH_TOKEN` are optional and turn on uploads from the album
 page (v4.0.0, `docs/ENVIO.md`). Unlike the API key, the refresh token is
@@ -808,9 +813,10 @@ than breaking the page they're on — see the `sendXEmail()` helpers in
 `src/utils.js`, all of which catch their own errors and return `null`/`false`
 instead of throwing into the caller.
 
-The daily retention cron (`scheduled()` in `src/index.js`, `wrangler.toml`
-`[triggers]`) now fires the same `sendErrorAlert()` when either of its two
-prune tasks fails, not just `console.error` — a retention bug is as much a
+The 03:00 UTC run of the cron (`scheduled()` in `src/index.js`; it fires every
+5 minutes) sends the same `sendErrorAlert()` when the removal-request or the
+consent prune fails, not just `console.error`; the other daily tasks report
+through `/api/healthz`. A retention bug is as much a
 "you should know about this" event as a request-path exception, and used to
 be visible only in Cloudflare's logs or, indirectly, once the cron heartbeat
 (`/api/healthz`'s `cron.stale`) aged past a day.

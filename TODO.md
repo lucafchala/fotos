@@ -34,7 +34,8 @@ custa de cota?" continua vindo antes de "quanto isso melhora o site?", agora
 em dinheiro: escrita por visitante, repetição automática sem teto e laço no
 cron viram fatura. O mesmo vale para a AWS: cada foto indexada pela
 Rekognition custa, e **o índice de rostos nunca é apagado sozinho** (6.0.0),
-para não pagar duas vezes.
+para não pagar duas vezes (o índice inteiro; rostos de foto oculta, ou fora do
+álbum há 30 dias, saem).
 
 **O que não muda com dinheiro:** 1 escrita por segundo na mesma chave do KV, e
 o teto do R2 que o próprio site se impõe (`R2_LIMITE_GB`).
@@ -57,13 +58,14 @@ Esse número é da era em que rate limit e contadores viviam no KV. Hoje os
 quatro saíram de lá: os dois rate limits (`drive-link` e `drive`) e os dois
 contadores (`views`, `drive_clicks`) são Durable Objects, e **um visitante não
 gasta mais nenhuma escrita de KV**. O que ainda grava em KV é o painel — lista
-de eventos, sessões, consentimento — e o `cron:last`.
+de eventos, sessões, pedidos de remoção — e o `cron:last` (o consentimento é D1).
 
 Os outros limites não chegam perto — 28 eventos contra 1 GB de KV, uma linha de
 consentimento por liberação contra 100 mil linhas/dia no D1, um punhado de
-requisições por visitante contra 100 mil/dia. **As fotos não passam pelo
-Worker** (saem do `lh3.googleusercontent.com` direto para o browser), e é isso
-que mantém a conta de requisições irrelevante.
+requisições por visitante contra 100 mil/dia. **As fotos passam
+pelo Worker** desde a 3.8.3 (`/f/<id>/<largura>`, com cópia no R2 e no cache da
+Cloudflare): cada miniatura vista é uma requisição, e é isso que domina a conta
+de requisições.
 
 **A conta que mudaria isso é repetição automática no cliente.** Um celular
 que repete sozinho sem teto vale centenas de visitantes: o portão do Drive já
@@ -115,12 +117,12 @@ acesso por e-mail do portão. O código tem teto próprio
 outros; subir esse número é decisão de orçamento de e-mail, não de UX.
 
 **Galeria própria** (`/galeria/<slug>`, aberta ao público desde 29/10/2026 —
-#235). A grade e o visualizador continuam saindo do `lh3` direto para o
-navegador (0 requisição de Worker por foto vista). O que muda é o
+#235). A grade e o visualizador saem de `/f/`,
+pelo Worker (1 requisição por foto vista, com cache de 4 h). Além disso, há o
 **download**: cada um passa pelo Worker (o proxy que esconde a chave e põe o
 nome exato do arquivo) — 1 requisição de Worker + 1 subrequest por foto (o
 download "para redes" soma a listagem da pasta do Instagram, em cache 10 min,
-até 8 subrequests frios), só repassando o corpo, sem processar imagem (a CPU
+até 6 subrequests frios), só repassando o corpo, sem processar imagem (a CPU
 não cresce com o tamanho do arquivo). Um "baixar 30 para redes" são 30 requisições; 750 pessoas × 20
 downloads = 15 mil, que cabe nas 100 mil/dia mas deixa de ser irrelevante —
 a distribuição já abriu (29/10/2026), e este é o número a olhar no dia. E
@@ -130,13 +132,14 @@ mais o total e o dia da contagem; 750 pessoas × 20 downloads ≈ 45 mil linhas,
 dentro das 100 mil/dia — o outro número a olhar num evento grande; o dono
 não gasta nenhuma). A página custa 1 requisição + até 30
 subrequests à Drive API a cada 10 min por pasta e data center (Cache API; até
-30 da pasta do projeto + 8 da do Instagram na mesma visita, ≈ 46 com o resto,
-abaixo das 50), e
+26 da pasta do projeto + 6 da do Instagram na mesma visita, ≈ 47 com o resto,
+abaixo das 50; é a conta do gratuito, no pago valem os `*_PAGO`), e
 **nenhuma escrita de KV**. O limite que aparece primeiro num pico é o do
 Google, não o nosso: a Drive API recusa o original de um arquivo muito baixado
 (`downloadQuotaExceeded`, #233) — desde a v3.0 isso vale também para o *para
 redes*, que agora é o arquivo da pasta do Instagram pela Drive API (antes era o
-lh3, que seguia funcionando); o botão "Abrir no Drive" da folha é o escape.
+lh3, que seguia funcionando); a cópia no R2 (30 dias) é o que evita repetir a
+ida ao Google.
 
 ### O que acontece se estourar (no gratuito; no pago, vira cobrança)
 
@@ -222,26 +225,20 @@ e a executa lado a lado com a do servidor.
 é aceito — o browser não tem `import` para dentro de um template literal. O que
 não é aceito é a cópia nova ficar sem a linha correspondente nesse teste.
 
-### Produção só recebe versão que já passou pelo smoke
+### O smoke roda depois da promoção, e a reversão é automática
 
-O pipeline sobe a versão **sem tráfego** (`versions upload`), roda
-`scripts/smoke.sh` contra a URL de preview e só então promove **a mesma
-versão** (`versions deploy`). Antes era o contrário — publicava e testava
-depois —, e este README admitia a consequência: todo deploy era um incidente em
-potencial.
+O pipeline sobe a versão sem tráfego (`versions upload`), promove, roda
+`scripts/smoke.sh` contra a produção e **reverte sozinho** se reprovar. O smoke
+antes da promoção saiu: a Cloudflare não dá URL de versão a Worker com Durable
+Object (#179; `RETOMADA.md` §5.11). A checagem antes do merge é a prévia do PR.
 
-Três coisas que sustentam isso e não podem ser afrouxadas:
+Duas coisas que não podem ser afrouxadas:
 
-1. **O smoke roda contra os três alvos** — `wrangler dev` local, preview e
-   produção. É o que faz "passou no preview" significar o mesmo que "passou em
-   produção". Checagem que só funciona num alvo não entra no script.
-2. **Sem URL de preview, o deploy FALHA.** Se o upload não devolver a URL, o
-   workflow morre em vez de seguir "sem testar" — seguir seria reintroduzir
-   exatamente o fluxo antigo, e em silêncio.
-3. **Pular o portão é explícito e barulhento.** Só o input `unversioned: true`
-   faz isso, ele existe por causa de um limite real (`versions upload` não
-   aplica migração de Durable Object — erro **10211**), e quando é usado o
-   resumo do job diz em letras garrafais que o portão não rodou.
+1. **O smoke roda igual** no `wrangler dev` e em produção. Checagem que só
+   funciona num alvo não entra no script.
+2. **Publicar direto é explícito.** Só o input `unversioned: true` faz isso, por
+   causa de um limite real (`versions upload` não aplica migração de Durable
+   Object, erro **10211**), e o resumo do job avisa.
 
 O smoke **não** usa `set -e`: cada checagem roda e o relatório sai inteiro. A
 primeira falha escondendo as seguintes foi o que deixou um check estruturalmente
@@ -280,6 +277,8 @@ dele sempre falhava primeiro. Rodar o passo inteiro localmente contra o Worker
 de verdade, antes de subir, custa dois minutos.
 
 ### O passo que garante o portão precisa garantir também o pré-requisito dele
+
+(O portão de preview saiu do `deploy.yml`, #179; a lição fica.)
 
 O deploy com portão de preview estreou e morreu no primeiro uso: o
 `versions upload` funcionou, mas a Cloudflare não devolveu URL de preview
@@ -330,6 +329,8 @@ própria falha.
 
 ### Não espere por um sinal que você não controla — derive e prove
 
+(O portão de preview saiu do `deploy.yml`, #179; a lição fica.)
+
 O portão de preview travou duas vezes esperando o wrangler IMPRIMIR a URL. Na
 segunda, `previews_enabled` já estava `true` (lido e confirmado no servidor,
 antes e depois) e mesmo assim nada foi impresso: quem barrava era
@@ -368,8 +369,8 @@ O critério que sobrou, e que vale para qualquer portão daqui em diante:
 2. **Se não dá para verificar antes, verifique depois e DESFAÇA sozinho.**
    Exposição de segundos com reversão automática é muito melhor que exposição
    indefinida — que era o comportamento anterior a todo este trabalho.
-3. **Deixe o caminho forte voltar sozinho.** A sondagem continua lá; no dia em
-   que a URL existir, o portão forte reassume sem mudar código.
+3. **Registre por que o caminho forte saiu.** Se a Cloudflare passar a dar URL
+   de versão a Worker com Durable Object, o portão pode voltar: reabra o #179.
 
 O que NÃO se faz é o que teria sido mais fácil: apagar a verificação e chamar o
 deploy de verde.
@@ -520,7 +521,7 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
 - **CLS de fonte com `size-adjust`**: a troca da fonte reserva da Inter move o
   texto um pouco. Resolver com `size-adjust` na `@font-face` mexe na aparência
   de todo o site, então **precisa da aprovação do dono** antes.
-- **Montar só a aba aberta no painel.** Hoje as cinco abas são montadas juntas;
+- **Montar só a aba aberta no painel.** Hoje as seis abas são montadas juntas;
   montar a aba ao abrir poupa CPU no celular fraco.
 - **`<img>` em lotes para 600+ fotos** na grade (o virtual de hoje cobre 3.000,
   mas cria muitos nós de uma vez).
@@ -573,11 +574,12 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
   - **Plano Pro** é WAF e otimização de imagem. CSP, Turnstile, portão de CSRF e
     rate limit já cobrem o que o WAF compraria aqui.
   - **Stream** não se aplica: o vídeo da página de projeto mora no YouTube
-    (não listado, player youtube-nocookie), sem custo nem hospedagem aqui.
+    (não listado, player youtube-nocookie), sem custo nem hospedagem aqui. Os
+    vídeos da galeria saem do Drive e do R2, pela rota `/video/`.
   > A exceção que **não** é serviço da Cloudflare: se a conta do Google Drive
   > for pessoal, migrar para Workspace continua em aberto — e por motivo de
-  > conformidade (DPA para o art. 33, III), não de armazenamento. Ver a seção
-  > de ações do dono.
+  > conformidade (DPA para o art. 33, II), não de armazenamento. Ver
+  > [`docs/acoes-manuais.md`](./docs/acoes-manuais.md).
 - **Avaliações por estrelas** — foi implementado e removido a pedido do dono.
   Não reintroduzir sem necessidade nova.
 - **QR Code com biblioteca de terceiro** — removido junto com a lib quebrada
@@ -593,4 +595,5 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
   aceitar conscientemente o ponto único de falha que motivou cogitar um
   terceiro: `status.lucafchala.com` roda na mesma conta Cloudflare que monitora,
   então uma queda de conta inteira (ou do Resend, ou do cron do GitHub Actions)
-  não seria detectada por nada aqui. Não reintroduzir sem necessidade nova.
+  só o Uptime Kuma do homelab a detectaria, se
+  `KUMA_PUSH_URL` estiver cadastrada. Não reintroduzir sem necessidade nova.

@@ -11,7 +11,7 @@
 | [`ROPA.md`](./ROPA.md) | Registro das operações de tratamento — o inventário: cada dado, de onde vem, por quê, por quanto tempo, para onde vai | Art. 37 |
 | [`RIPD.md`](./RIPD.md) | Relatório de Impacto à Proteção de Dados Pessoais (DPIA) — riscos e salvaguardas, com ênfase em crianças e adolescentes | Art. 5º XVII, art. 38 |
 | [`LIA.md`](./LIA.md) | Teste de Legítimo Interesse — a análise que sustenta a publicação das fotos de quem não deu aceite | Art. 7º IX, art. 10 |
-| [`transferencia-internacional.md`](./transferencia-internacional.md) | Todos os operadores ficam fora do Brasil; este é o mapeamento e o fundamento de cada transferência | Art. 33 |
+| [`transferencia-internacional.md`](./transferencia-internacional.md) | Os fornecedores são todos sediados fora do Brasil (a Amazon processa em São Paulo); este é o mapeamento de cada transferência | Art. 33 |
 | [`politica-de-retencao.md`](./politica-de-retencao.md) | Prazo de cada categoria, o mecanismo que apaga, e como verificar que apagou mesmo | Art. 15, 16 |
 | [`direitos-do-titular.md`](./direitos-do-titular.md) | Procedimento de atendimento: canais, prazos, como confirmar identidade, o que responder | Art. 18 |
 | [`plano-resposta-incidentes.md`](./plano-resposta-incidentes.md) | O que fazer nas primeiras horas, critério de comunicação à ANPD e aos titulares, modelos prontos | Art. 48; Res. CD/ANPD nº 15/2024 |
@@ -88,10 +88,10 @@ controles que não existem mais e cria uma expectativa que a operação não cum
 
 Reveja **quando**:
 
-- entrar ou sair um operador (Google, Cloudflare, Resend…) → `ROPA`, `transferencia-internacional`;
-- mudar um prazo de retenção no código (`CONSENT_RETENTION_DAYS`, `REMOVAL_RETENTION_DAYS` em `src/index.js`) → `politica-de-retencao`;
+- entrar ou sair um operador (Google, Cloudflare, Resend, AWS, GitHub…) → `ROPA`, `transferencia-internacional`;
+- mudar um prazo de retenção no código (`CONSENT_RETENTION_DAYS` em `src/consentimento.js`, `REMOVAL_RETENTION_DAYS` em `src/rota-pedidos.js`) → `politica-de-retencao`;
 - mudar o texto dos Termos (`src/ui/terms.js` + `TERMS_VERSION`) → `LIA`, `termo-autorizacao-uso-imagem`;
-- mudar um campo coletado no gate do Drive (`CONSENT_COLS` em `src/index.js`) → `ROPA`, `RIPD`;
+- mudar um campo coletado no gate do Drive (`CONSENT_COLS` em `src/consentimento.js`) → `ROPA`, `RIPD`;
 - ocorrer um incidente → `plano-resposta-incidentes` (a lição aprendida volta para o plano).
 
 E de todo modo **uma vez por ano**, mesmo sem mudança — a revisão anual é o que

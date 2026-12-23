@@ -122,12 +122,12 @@ Desde a 3.8.8 há **uma regra só** para "o público pode ver este álbum?" (`al
 
 ### Prévia para quem você escolher: a senha e o easter egg (v3.7)
 
-Para a Mag, ou quem mais você quiser, ver o álbum pronto antes do lançamento, sem acesso ao painel:
+Para a editora, ou quem mais você quiser, ver o álbum pronto antes do lançamento, sem acesso ao painel:
 1. No projeto, em "Acesso e LGPD", preencha **Senha da prévia** (mínimo de 6 caracteres) e salve.
 2. Passe a senha para a pessoa e diga: "abra entrenos2026.com e toque 5 vezes no título".
 3. Aparece um campo de senha. Com a senha certa, ela vê o álbum (a galeria, a busca nas fotos e o envio) por **30 dias**, nesse aparelho.
 
-- **A senha não é guardada**, só um resumo dela (sal e SHA-256). Para trocar, digite outra. **Trocar ou tirar fecha as prévias abertas.**
+- **A senha não é guardada**, só um resumo dela (PBKDF2 com sal; as antigas, até a 3.8.x, seguem em SHA-256 até serem digitadas de novo). Para trocar, digite outra. **Trocar ou tirar fecha as prévias abertas.**
 - **Limites:** 8 tentativas por hora por aparelho e 200 por dia no total. Senha errada só diz "Senha errada".
 - **Sem senha cadastrada, o easter egg não existe:** a página "em breve" fica sem script nenhum.
 - **A busca pelo rosto** também vale na prévia (v3.7.1), desde que "Busca pelo rosto" esteja marcada no projeto. Para o público, continua fechada até o lançamento.
@@ -135,7 +135,7 @@ Para a Mag, ou quem mais você quiser, ver o álbum pronto antes do lançamento,
 
 ### Endereço e marca do álbum (v3.7.1)
 
-- **entrenos2026.com mostra o álbum na própria raiz** depois do lançamento (e, antes, para quem tem a prévia). `/galeria/entrenos2026` nesse domínio leva à raiz; os eventos continuam em `/galeria/entrenos2026/<evento>`. O endereço oficial é `https://entrenos2026.com/` (`enderecoDoAlbum`, em `src/utils.js`).
+- **entrenos2026.com mostra o álbum na própria raiz** depois do lançamento (e, antes, para quem tem a prévia). `/galeria/entrenos2026` nesse domínio leva à raiz; os eventos moram em `entrenos2026.com/<evento>` (o caminho longo leva lá, 301). O endereço oficial é `https://entrenos2026.com/` (`enderecoDoAlbum`, em `src/utils.js`).
 - **As páginas do álbum usam a marca dele** (`marcaDoAlbum`):
   - ícone "EN" e ícone de tela inicial `/apple-touch-entrenos.png` (gerado do SVG, em `src/content/icone-entrenos-png.js`);
   - o nome do álbum na aba e no `og:site_name`;
@@ -151,7 +151,7 @@ Um projeto com **Texto de abertura** (a apresentação do álbum) não usa mais 
 
 ### Editora do álbum (v3.8.1)
 
-- **Para quê:** quem ajuda a cuidar do álbum (a Mag) entra sem ter a senha do painel.
+- **Para quê:** quem ajuda a cuidar do álbum (a editora) entra sem ter a senha do painel.
 - **Como:** painel → projeto → bloco "Álbum Entre Nós" → **Senha da editora do álbum** (8+ caracteres, diferente da senha da prévia). Ela entra em `entrenos2026.com/entrar`; `/sair` encerra.
 - **O que ela pode:** ver o álbum como dona antes do lançamento, ocultar foto, escolher a capa de um evento e "Atualizar agora". Nada do painel (`checkAuth` continua só para o dono).
 - **Mecânica:** a mesma da prévia, com finalidade própria: hash com sal no evento (`editoraSenha`), cookie assinado `editora_<slug>` por 30 dias, sem sessão guardada; trocar a senha tira quem estava dentro. Tentativas limitadas por IP e por dia. Código: `aplicaSenhaEditora`, `temEditora`, `autorizaNoAlbum`, `handleEditoraEntrar` em `src/rota-previa.js`; testes em `tests/editora.test.js`.
@@ -261,19 +261,19 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 
 ## Pasta do Drive do álbum
 
-- **Raiz:** "Qualquer pessoa com o link: **Leitor**". O dono e a Mag são editores; editores não podem mudar o compartilhamento.
+- **Raiz:** "Qualquer pessoa com o link: **Leitor**". O dono e a editora são editores; editores não podem mudar o compartilhamento.
 - **Em cada evento** (e em cada ano ou banda dentro dele) há cinco pastas:
 
   | Pasta | Fotos de | Crédito | Acesso |
   |---|---|---|---|
   | `chala` | Luca | `chala = Luca F. Chala` | Leitor |
-  | `mag` | Mag | `mag = Mag <e-mail, só no painel>` | Leitor |
+  | `mag` | nome da editora | `mag = <nome> <e-mail, só no painel>` | Leitor |
   | `santa oficial` | Fotos oficiais do colégio | `santa oficial = Colégio Santa Cruz` | Leitor |
   | `comissao` | Comissão de Festas | `comissao = Comissão de Festas` | Leitor |
   | `!turma 2026 (adicione suas fotos aqui)` | A turma | `!turma 2026 (adicione suas fotos aqui) = Turma 2026` | **Editor** para quem tem o link (são 20) |
 
   A foto fora dessas pastas recebe `* = Turma 2026`. A pasta da turma se chamava `outros` até 06/11/2026; o `!` a põe no topo da lista do Drive e a marca como **pasta de envio**.
-- O e-mail da Mag fica **só no painel**. Nunca vai para código, testes, documentação ou commits.
+- O e-mail da editora fica **só no painel**. Nunca vai para código, testes, documentação ou commits.
 
 ## Fotos que já moram em outra pasta: atalhos (v3.6)
 
@@ -302,7 +302,7 @@ As fotos dos eventos da escola já estão em `!Escola - eventos`, que **outros p
 
 ## Lançamento marcado e tela de espera (6.8.0)
 
-O que era "aquecimento do cron" (`src/aquece.js`, a cada 3 h) **saiu**: o cron não relê o álbum nem pré-copia nada. O índice do álbum monta o resumo de cada capítulo quando alguém abre o capítulo (a primeira visita do dono ou da Mag). Só o indexador da busca ainda pede miniaturas ao site (`docs/ROSTO.md`).
+O que era "aquecimento do cron" (`src/aquece.js`, a cada 3 h) **saiu**: o cron não relê o álbum nem pré-copia nada. O índice do álbum monta o resumo de cada capítulo quando alguém abre o capítulo (a primeira visita do dono ou da editora). Só o indexador da busca ainda pede miniaturas ao site (`docs/ROSTO.md`).
 
 - **Para qualquer projeto**, não só para o Entre Nós: com data de lançamento marcada, a página do projeto e a galeria, antes da hora, mostram título, capa com véu, **contagem regressiva**, a data por extenso (Brasília), "Adicionar à agenda" (um `.ics` gerado pelo Worker) e "Copiar link". O servidor decide a cada pedido e responde `no-store`; em zero, a página recarrega. Com a contagem desligada, é a mesma tela sem relógio, data nem agenda.
 - Dono, editora, prévia e indexador veem a página de verdade. O Entre Nós segue com a tela dele.
@@ -345,7 +345,7 @@ Os créditos não mudam: as mesmas seis linhas valem para todos os eventos.
 
 Um evento do álbum que **não é público**: a festa de formatura. Ele aparece na
 linha do tempo do álbum com um cadeado ("Só para a turma", sem foto) e só abre
-para quem pediu acesso e foi aprovado. Pedido do dono e da Mag, 10/12/2026:
+para quem pediu acesso e foi aprovado. Pedido do dono e da editora, 10/12/2026:
 "vai que vaza pros pais".
 
 **Por que é um projeto à parte, e não uma pasta do álbum.** A pasta do Drive
@@ -363,7 +363,7 @@ dele: o endereço `entrenos2026.com/<slug>`, o visual, o "Voltar ao álbum".
    pasta, e **galeria de página única** (6.5.0: a busca pelo rosto e a busca nas
    fotos aparecem nela também). Festa com vários momentos: um capítulo por
    momento e, em cada um, `chala` e `mag`. Sem pasta `!turma`: só o dono e a
-   Mag sobem fotos. O painel recusa salvar se a pasta
+   editora sobem fotos. O painel recusa salvar se a pasta
    for um evento do álbum (subpasta de 1º nível) ou a própria pasta do álbum.
 2. **O projeto no painel:** Acesso e LGPD → **Só aprovados**; "Álbum onde
    aparece": Entre Nós; "Aparelhos por pessoa" (2); "Mostrar o cartão no
@@ -385,7 +385,7 @@ dele: o endereço `entrenos2026.com/<slug>`, o visual, o "Voltar ao álbum".
    nota final ficam de fora sozinhos). Ela fica no banco de dados do site,
    **nunca no repositório**, que é público. Ela só marca "na lista" ou "fora
    da lista"; não aprova ninguém.
-6. **Abrir cada capítulo uma vez** (o dono ou a Mag), depois de subir as
+6. **Abrir cada capítulo uma vez** (o dono ou a editora), depois de subir as
    fotos: é a página do capítulo que grava a capa e as contagens que o índice
    da festa mostra. Nada faz isso sozinho (o aquecimento de 3 h saiu na 6.8.0); sem a visita, o índice mostra os
    capítulos sem capa.
@@ -411,7 +411,9 @@ trocar o desafio é recusado). Uma foto ou um vídeo pronto não sabem a ordem.
 ainda aparece a quem aprova.) A câmera desliga sozinha no último quadro ou ao sair da
 etapa. Só esta tela libera a câmera (`Permissions-Policy: camera=(self)`); o
 resto do site segue com `camera=()`. Os quadros são reduzidos no aparelho
-(480 × 640 JPEG). **Enviar não chama a AWS.**
+(480 × 640 JPEG). **Com o aceite que inclui a busca (6.6.0), enviar já procura o
+rosto** (a foto de frente vai à Rekognition) e, se ela aparece nas fotos, a
+pessoa entra na hora.
 
 **As esperas aparecem (6.5.2).** A verificação de segurança (Turnstile) começa
 a carregar já na etapa do nome, e o lugar dela diz o que está acontecendo, com
@@ -427,9 +429,9 @@ Depois de enviar, a tela diz "Pedido enviado"; aprovado, o próximo acesso daque
 pelo acesso e a página mostra "Você entrou como Fulano". **Só o aparelho que
 pediu entra**: em outro celular, a pessoa pede de novo.
 
-### Como o dono e a Mag aprovam
+### Como o dono e a editora aprovam
 
-Em `entrenos2026.com/acesso` (a Mag entra com a senha da editora, em
+Em `entrenos2026.com/acesso` (a editora entra com a senha da editora, em
 `/entrar`; o dono, pelo painel → card do projeto → "Pedidos de acesso", ou na
 faixa do dono da galeria). Uma página para o celular, que se atualiza sozinha:
 
@@ -440,13 +442,14 @@ faixa do dono da galeria). Uma página para o celular, que se atualiza sozinha:
   alguém liberar um aparelho. **Aprovar** e **Recusar** com um toque. Decidir
   apaga os três quadros; um pedido parado há 7 dias é recusado pelo cron.
 - **Procurar nas fotos da festa** (com a busca pelo rosto ligada no projeto):
-  só quando quem aprova toca, a foto de frente vai à Rekognition, uma busca
+  a busca já roda sozinha no envio (6.6.0); para o pedido que ficou esperando,
+  quando quem aprova toca, a foto de frente vai à Rekognition, uma busca
   na coleção da festa (mais a saída no álbum pai), e o cartão mostra "Aparece
   em N fotos da festa", "Nenhuma foto da festa com este rosto", "Saiu da
   busca pelo rosto" (sem contar nada) ou "As fotos da festa ainda não
   entraram na busca". ~US$ 0,001 a 0,002 por toque; o resultado fica gravado
   e não se paga de novo (só "nenhuma" e "ainda não entraram" deixam procurar
-  de novo, porque chegam fotos); 120 por hora por IP e 300 por dia no site
+  de novo, porque chegam fotos); 120 por hora por IP e 1000 por dia no site
   inteiro (`ACESSO_CONFERENCIAS_DIA`). Nada é indexado (nunca `IndexFaces`).
   Usa só a permissão `SearchFacesByImage` que o Worker já tem.
 - **Quem já entrou:** cada pessoa com os aparelhos, **Liberar aparelho**
@@ -455,8 +458,8 @@ faixa do dono da galeria). Uma página para o celular, que se atualiza sozinha:
 - **Fechar todos:** o botão de emergência (escreva FECHAR). Todo acesso
   emitido para de valer, e quem quiser voltar pede de novo.
 
-O dono recebe no máximo **um e-mail por dia** com quantos pedidos esperam
-(sem nome de ninguém). "Em breve" no projeto fecha a festa até para quem já
+O dono recebe, no máximo a cada 15 minutos por evento, um aviso de pedido
+esperando, mais um resumo diário (sem nome de ninguém). "Em breve" no projeto fecha a festa até para quem já
 foi aprovado (a tela diz "Você já tem acesso. As fotos ainda estão chegando").
 
 ### O que isso protege, e o que não
@@ -488,8 +491,9 @@ a moderação automática está desligada em produção.
   `image_use_consent` (`drive_target = 'acesso'`), sem IP nem dado da conexão.
   Os três quadros no R2
   (`acesso/<slug>/<id>.jpg`, `<id>-2.jpg`, `<id>-3.jpg`), privados; à Amazon
-  só a foto de frente, só quando quem aprova pede (`POST /api/acesso/conferir`,
-  `src/acesso-prova.js`).
+  só a foto de frente, no envio (com o aceite da busca) ou quando quem aprova
+  pede (`POST /api/acesso/conferir`, `src/acesso-prova.js`). Os de quem entrou
+  sozinho ficam até "Está certo" ou 7 dias.
 - O cartão com cadeado **não leva `ix-card` nem `data-cap`**: o indexador da
   busca pelo rosto segue esses links com um token que passa em qualquer
   portão, e as fotos da festa iriam para o índice do álbum oficial.
@@ -512,4 +516,4 @@ Respostas do dono em 14/11/2026:
 - **Ensaio de carga** ([ENSAIO-DE-CARGA.md](ENSAIO-DE-CARGA.md)), **#267** (vídeo/HEIC/RAW/Live Photo no Google de verdade) e **#178** (Worker de prévia, rollback, primeiro alerta): rodam na máquina do dono ou com a conta da Cloudflare; a rede das sessões não alcança a prévia nem o Google.
 - **Lançar:** só com o "pode lançar" do dono.
 
-Os prompts do Cowork, as respostas dadas a ele e as imagens de comparação estão em `~/entrenos-handoff/`, fora do repositório, porque têm o e-mail da Mag.
+Os prompts do Cowork, as respostas dadas a ele e as imagens de comparação estão em `~/entrenos-handoff/`, fora do repositório, porque têm o e-mail da editora.

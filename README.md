@@ -4,8 +4,8 @@ Site de entrega de fotos do fotógrafo **Luca F. Chala** — galeria pública,
 álbum colaborativo com domínio próprio e busca pelo rosto, painel
 administrativo, Termos com autorização de uso de imagem (LGPD), pedidos de
 remoção, métricas, backup e PWA — rodando em **um único Cloudflare Worker**,
-com JavaScript puro e HTML renderizado no servidor, sem framework, sem bundler
-e sem etapa de build.
+com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
+(o único passo de build é a minificação da galeria e do painel, `build:min`).
 
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (lançado).
@@ -28,8 +28,8 @@ e sem etapa de build.
 - **Página do projeto.** Capa em carrossel, descrição, data, créditos e o botão
   "Ver e baixar as fotos", que abre uma janela com o passo a passo e o botão
   da galeria, igual em projetos públicos e de família (nos de família o aceite
-  fica dentro dela). Desde a 6.1.0 o cartão de um projeto público com fotos
-  leva direto à galeria, e a página do projeto não oferece mais o Drive.
+  fica dentro dela). Desde a 6.1.0 a página de um projeto público com fotos não
+  oferece mais o Drive, e desde a 6.1.6 o cartão abre a página do projeto.
 - **Galeria própria.** As fotos da pasta do Drive dentro do site, em grade
   justificada na proporção real, sem recorte. O visualizador abre na resolução
   física da tela, tem zoom até o original, teclado e link direto para uma foto
@@ -134,10 +134,11 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
 - **Busca pelo rosto.** A pessoa tira uma selfie (a câmera pega três quadros em
   sequência: de frente, virar, sorrir) e vê as fotos em que aparece, em todos
   os eventos ("minhas fotos"). A busca é em etapas: a 1ª selfie procura sozinha
-  e as outras só entram se achar menos de 5 fotos. No pico, a tela espera com
+  e as outras só entram se achar menos de 50 fotos. No pico, a tela espera com
   contagem e "Cancelar" (6.8.0). Usa a Amazon Rekognition
   (São Paulo); o índice é montado por um indexador no GitHub Actions. Há
-  "Não quero aparecer na busca", e o índice de rostos nunca é apagado sozinho
+  "Não quero aparecer na busca", e o índice de rostos nunca é apagado sozinho (o índice inteiro; os rostos de foto
+  oculta, ou fora do álbum há 30 dias, saem)
   (6.0.0). Vale também na galeria de página única, junto com a busca nas fotos
   (6.5.0). Guia, custos e LGPD: [docs/ROSTO.md](./docs/ROSTO.md).
 - **Procurar nas fotos.** Busca por texto (o número da camisa, uma faixa) e
@@ -179,7 +180,7 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
 
 - **Painel `/dashboard`.** Login com senha (PBKDF2) e sessão de 24 h em cookie
   HTTP-only. Uma navegação só: barra lateral no computador e barra de baixo no
-  celular, com as abas **Projetos**, **Pedidos**, **Métricas**, **Entre Nós** e
+  celular, com as abas **Projetos**, **Pedidos**, **Métricas**, **Contas**, **Entre Nós** e
   **Ajustes** (redesenho de 6.8.0, pensado para o celular; o menu "⋯" do
   projeto tem 5 itens e a edição é em abas, uma delas "Recursos com custo").
 - **Projetos.** Criar, editar, duplicar, excluir, ordenar, destacar, ocultar,
@@ -208,7 +209,7 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   do Drive, de cada capítulo e das pastas de quem sobe dentro dele (chala,
   mag), lidas na hora, mais as pastas "para redes" e de vídeos. No evento só
   para a turma, também a página da festa e as duas páginas de aprovar (6.4.0).
-- **Atalhos.** Uma aba do painel com todas as funções do site e do álbum, cada
+- **Atalhos.** Na aba Entre Nós e em Ajustes, as funções do site e do álbum, cada
   uma com o link (o mesmo que se manda à turma), as páginas de aprovar da
   festa, e as janelas de pastas e QR de cada projeto (6.4.0).
 - **Atualização automática com período.** 10 min, 1 h, 6 h ou 24 h. Desligada, a
@@ -222,8 +223,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   quando o dono decide e quando oculta ou devolve a foto. O aviso nunca leva o
   e-mail nem a mensagem de quem pediu; é um por foto e tipo a cada 24 h, com
   teto de 20 por dia.
-- **Backup e restauração.** Backup JSON v3 com eventos, categorias, pedidos e
-  registro de consentimento. A restauração só acrescenta, valida cada linha e é
+- **Backup e restauração.** Backup JSON v3 com eventos, categorias, pedidos,
+  registro de consentimento e a prestação de contas (6.11.0). A restauração só acrescenta, valida cada linha e é
   pulada na prévia. Há lembrete de backup e exportação CSV de consentimentos,
   pedidos e métricas.
 - **Prévia de PR.** Cada PR ganha um site com o mesmo código e configuração de
@@ -288,11 +289,10 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   formulários e login. O download tem um balde de fichas (6 mil de rajada, 20
   mil por hora) e, esgotado, responde 429 com `Retry-After`.
 - **Fila no navegador.** Quando o Google recusa um arquivo muito baixado, o
-  Worker tenta de novo e responde 503 com espera de 20 a 60 s; o botão vira
-  "Na fila… tentando de novo em N s" e tenta sozinho por até cerca de 5 min.
-  Fechar a janela de download encerra a fila e o aviso de baixo diz isso
-  (#271).
-  O botão do evento inteiro no Drive é a saída sem fila.
+  Worker tenta de novo e responde 503 com espera de 20 a 60 s; a página espera
+  uma vez, com a contagem "Tentando de novo em…" e "Cancelar", tenta mais uma e,
+  se falhar, mostra "Tentar de novo" (6.8.0). Fechar a janela de download encerra
+  a espera (#271).
 - **Fotos pelo próprio site.** As miniaturas e as fotos do visualizador saem
   de `/f/<id>/<largura>`, com cópia no Cloudflare R2 e no cache da
   Cloudflare. Só fotos de álbum do site, assinadas, e nunca uma foto oculta
@@ -304,7 +304,7 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   ([docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md)) mede o pico antes de
   um lançamento.
 - **Custo de CPU medido.** A requisição de um capítulo com 6.000 itens leva
-  cerca de 6,4 ms, dentro da meta de 10 ms do plano.
+  cerca de 6,4 ms, abaixo da meta de 10 ms que o projeto se impôs.
 
 ## Como funciona
 
@@ -313,7 +313,7 @@ Visitante
    │  HTTPS
    ▼
 Cloudflare Worker  (src/index.js)
-   ├─ Workers KV (FOTOS) ── eventos, sessões, categorias, limites
+   ├─ Workers KV (FOTOS) ── eventos, sessões, categorias
    ├─ D1 (CONSENT_DB) ───── consentimento, snapshot da galeria, fotos apagadas
    ├─ Durable Objects ───── contadores, métricas, rate limit
    ├─ Cache API ─────────── lista do Drive em cache
@@ -325,13 +325,14 @@ Cloudflare Worker  (src/index.js)
 
 - O visitante pede uma página ao Worker; o Worker decide a rota e monta o HTML
   no servidor.
-- O KV guarda o estado principal: eventos, sessões, categorias e limites.
+- O KV guarda o estado principal: eventos, sessões e categorias.
 - O D1 guarda o consentimento, o snapshot da lista e o registro de fotos
   apagadas.
 - Os Durable Objects guardam contadores, métricas e rate limit, sem uma escrita
   de KV por visita.
 - A Drive API lista a pasta e entrega o original; as miniaturas e as fotos do
-  visualizador vêm do `lh3.googleusercontent.com`.
+  visualizador saem de `/f/`, pelo Worker, com cópia no R2; o
+  `lh3.googleusercontent.com` é a origem e a reserva.
 - O Resend envia pedidos de remoção, códigos de acesso, suporte e alertas.
 - A Cache API e o snapshot no D1 seguram a lista quando o Drive demora.
 - O R2 guarda só o que está em uso: a miniatura e o original vão para lá na
@@ -354,8 +355,8 @@ npx wrangler login   # uma vez por máquina
 npm run dev          # servidor em http://localhost:8787
 ```
 
-O `npm run dev` usa o KV remoto por padrão; para usar KV local, rode
-`npx wrangler dev --local`. Mesmo em dev, o painel pede senha: no primeiro
+O `npm run dev` usa KV, D1 e R2 **locais** (`.wrangler/state`), vazios no
+começo. `--remote` usa os recursos de produção: não use para testar. Mesmo em dev, o painel pede senha: no primeiro
 acesso, se `admin_password` não existir, a tela de login vira a tela de criação
 de senha.
 
@@ -379,6 +380,7 @@ PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:painel
 PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:previa
 PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:envio
 PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:navegador
+PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:novidades
 ```
 
 O roteiro `verifica:celular` aceita outro projeto com
@@ -402,7 +404,7 @@ roda contra o `wrangler dev`; os outros usam o `src/index.js` de verdade num
 servidor local.
 
 A galeria e o painel vão minificados (esbuild). Depois de mexer em
-`src/ui/galeria.js` ou `src/ui/dashboard.js`, rode `npm run build:min`; o teste
+`src/ui/galeria.js`, `src/ui/galeria-extra.js` ou `src/ui/dashboard.js`, rode `npm run build:min`; o teste
 `script-min` reprova se esquecer. Duas medições à mão (precisam de Chromium):
 `node --import ./scripts/node-com-workers.mjs scripts/mede-velocidade.mjs` (o
 painel) e `node scripts/mede-visualizador.mjs` (o visualizador).

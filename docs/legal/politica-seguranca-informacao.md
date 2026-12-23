@@ -24,11 +24,12 @@ foco é a conformidade.
 | Comparação em tempo constante | `timingSafeEqual()` | `src/utils.js` |
 | Iteração gravada junto do hash (permite elevar o custo sem invalidar credenciais) | formato `pbkdf2:<iter>:<salt>:<hash>` | `src/utils.js` |
 | Política de senha: mínimo 12, variedade de classes, rejeição de padrões previsíveis | `validatePassword()` | `src/security.js` |
-| Sem "confiança na primeira execução": sem credencial e sem secret, o login é impossível | `getAdminHash()` | `src/index.js` |
-| Hash executado mesmo sem credencial armazenada, para não vazar por tempo de resposta se o painel tem dono | `handleLogin()` | `src/index.js` |
-| Rate limit em duas camadas: 10/10 min e 60/dia por IP | `checkRateLimit()` | `src/index.js` |
-| Alerta por e-mail a partir de 5 falhas em 15 min | `noteFailedLogin()` / `sendLoginAlert()` | `src/index.js`, `src/utils.js` |
-| Troca de senha revoga todas as outras sessões | `handleChangePassword()` | `src/index.js` |
+| Sem "confiança na primeira execução": sem credencial e sem secret, o login é impossível | `getAdminHash()` | `src/rota-login.js` |
+| Hash executado mesmo sem credencial armazenada, para não vazar por tempo de resposta se o painel tem dono | `handleLogin()` | `src/rota-login.js` |
+| Rate limit em duas camadas: 10/10 min e 60/dia por IP | `checkRateLimit()` | `src/utils.js` |
+| Alerta por e-mail a partir de 5 falhas em 15 min | `noteFailedLogin()` / `sendLoginAlert()` | `src/rota-login.js`, `src/utils.js` |
+| Troca de senha revoga todas as outras sessões | `handleChangePassword()` | `src/rota-login.js` |
+| Senhas de projeto (prévia, editora, acesso controlado): PBKDF2; as de prévia antigas (até a 3.8.x) seguem em SHA-256 de uma passada até serem digitadas de novo | `senhaPreviaConfere()` | `src/senha-previa.js` |
 
 ## 2. Sessão
 
@@ -80,13 +81,14 @@ uma vez.
   cabeçalhos ou corpo de requisição.
 - Telemetria de desempenho sem identificador, sem cookie, sem IP.
 - `/api/healthz` expõe **booleanos** de configuração, nunca valores de secret.
-- Nome no gate do Drive é **opcional**.
+- Nome no gate do Drive é **opcional**, menos em álbum de família ou privado
+  aberto sem a verificação de segurança, em que é obrigatório.
 
 ## 5. Criptografia
 
 | Em trânsito | TLS obrigatório (Cloudflare), HSTS de 2 anos, `upgrade-insecure-requests` |
 | --- | --- |
-| **Em repouso** | Cifrado pelo provedor: Cloudflare KV e D1, Google Drive. Sem camada adicional de cifra da aplicação |
+| **Em repouso** | Cifrado pelo provedor: Cloudflare KV, D1 e R2, Google Drive, Amazon Rekognition (índice de rostos). Sem camada adicional de cifra da aplicação |
 | **Credenciais** | PBKDF2-SHA256 100k, salt por credencial. Senha em texto claro nunca é gravada nem registrada |
 | **Segredos** | Cloudflare Secrets e GitHub Actions Secrets. **Nunca no repositório** — verificado por gate de CI |
 
@@ -94,7 +96,7 @@ uma vez.
 a chave teria de viver no mesmo ambiente que o dado (o Worker), o que protege
 contra vazamento do arquivo de banco mas não contra comprometimento da conta —
 que é o cenário realista aqui. A proteção efetiva é o controle de acesso da
-seção 1 e a retenção curta.
+seção 1 e a retenção limitada (o registro de consentimento fica 5 anos).
 
 ## 6. Detecção e resposta
 
@@ -153,11 +155,11 @@ fragilidades conhecidas, com o motivo de cada uma:
    POST por evento, com balde de fichas mais apertado e auditado com
    `turnstile_ok=0`. Quem tem o Turnstile **carregado mas falhando** (VPN,
    bloqueador que quebra o desafio) recebe a opção de um código de 6 dígitos
-   por e-mail (`handleDriveCode()`), auditado com `turnstile_ok=2`; o e-mail
+   por e-mail (`handleDriveCode()`, `src/rota-drive.js`), auditado com `turnstile_ok=2`; o e-mail
    não é guardado. É uma escolha de acessibilidade, documentada. Uma
    varredura por esse caminho gera alerta, mas não é bloqueada: 5 ou mais
    projetos distintos do mesmo IP em 24 h mandam e-mail ao controlador
-   (`checkNoscriptSweep()` em `src/index.js`, `sendNoscriptSweepAlert()` em
+   (`checkNoscriptSweep()` em `src/rota-drive.js`, `sendNoscriptSweepAlert()` em
    `src/utils.js`). Para álbum de família ou privado o modelo é
    **consentimento, não sigilo** (#146): por esse caminho o nome passa a ser
    obrigatório, para o registro não sair anônimo, e cada IP abre no máximo 3
@@ -176,9 +178,11 @@ fragilidades conhecidas, com o motivo de cada uma:
 
 ## 10. Governança
 
-- **Responsável:** Luca Ferriani Chala (controlador, encarregado e único
-  operador humano).
+- **Responsável:** Luca Ferriani Chala (controlador e encarregado). A editora
+  de um álbum, com senha própria, vê nomes e fotos do rosto dos pedidos de
+  acesso daquele álbum, inclusive de menores (termo de confidencialidade:
+  pendente de avaliação jurídica).
 - **Revisão:** anual, ou a cada mudança de operador, categoria de dado ou prazo
   de retenção.
-- **Registro de incidentes:** `docs/legal/incidentes/`.
-- **Registro de pedidos de titulares:** `docs/legal/pedidos/`.
+- **Registro de incidentes e de pedidos de titulares:** fora deste repositório
+  (ele é público), em armazenamento privado.

@@ -3,7 +3,7 @@
 **Art. 7º, IX e art. 10 da LGPD.**
 
 - **Controlador:** Luca Ferriani Chala
-- **Data:** 2026-08-16
+- **Data:** 2026-08-16 · **fatos atualizados em 2026-12-23** (a galeria dos álbuns públicos abre sem portão; o balanceamento abaixo ainda não foi refeito: **pendente de avaliação jurídica**)
 - **Objeto:** publicação e entrega de fotografias de eventos em
   `fotos.lucafchala.com`, quanto às pessoas retratadas que **não** manifestaram
   consentimento.
@@ -50,13 +50,14 @@ explicitamente excluídos nos Termos.
 | Finalidade | Alternativa menos invasiva? | Conclusão |
 | --- | --- | --- |
 | Entrega | Enviar as fotos individualmente a cada participante | **Inviável.** Exigiria coletar dados de contato de **todos** os presentes — muito mais invasivo que publicar uma galeria com link protegido. A alternativa aumenta a coleta em vez de reduzi-la. |
-| Entrega | Publicar sem portão de acesso | **Rejeitada** — é o que existia antes. O portão (Turnstile + Termos + declaração) é mais restritivo, e foi adotado deliberadamente. |
-| Portfólio | Publicar só fotos sem pessoas identificáveis | **Parcialmente viável.** Fotografia de evento é sobre pessoas; um portfólio só de detalhes não demonstra a competência relevante. Mitigado limitando o que é público a **capa + poucos teasers**. |
+| Entrega | Publicar sem portão de acesso | **É o que se faz hoje nos álbuns públicos** (desde 29/10/2026): a galeria abre inteira, sem aceite. O portão (Turnstile + Termos + declaração) segue no link do Drive e nas galerias de família e privado. |
+| Portfólio | Publicar só fotos sem pessoas identificáveis | **Parcialmente viável.** Fotografia de evento é sobre pessoas; um portfólio só de detalhes não demonstra a competência relevante. A limitação a capa e teasers, avaliada antes, **não vale mais** para os álbuns públicos, cuja galeria é aberta. |
 | Portfólio | Borrar rostos | **Rejeitada.** Descaracteriza o produto e é, ela própria, uma alteração da imagem da pessoa. |
 | Editorial | Pedir autorização específica | **Viável.** Por isso **é** o que se recomenda (ver Etapa 3). |
 
-**Conclusão:** o tratamento é necessário para (1) e (2), com o escopo público
-minimizado. Para (3) **não** é estritamente necessário, e por isso o documento
+**Conclusão:** o tratamento é necessário para (1) e (2). (A conclusão original
+contava com o escopo público minimizado, que não existe mais nos álbuns
+públicos.) Para (3) **não** é estritamente necessário, e por isso o documento
 não sustenta legítimo interesse ali.
 
 ---
@@ -101,8 +102,8 @@ não sustenta legítimo interesse ali.
 | Direito de oposição em um clique, sem cadastro, gratuito | Botão no rodapé de cada evento |
 | Prazo de resposta declarado (15 dias) | `/privacidade` |
 | Prioridade para pedidos envolvendo menores | `/privacidade`, item 8 |
-| Acervo atrás de portão, não aberto | `handleDriveLink()` |
-| Exposição pública mínima (capa + teasers) | `src/ui/gallery.js` |
+| Portão no link do Drive e nas galerias de família e privado (**não** nas galerias públicas) | `handleDriveLink()` |
+| Família e privado fora de buscadores; galerias públicas podem ser indexadas e lidas por IA (RIPD, R12) | `handleRobots` |
 | Projeto pode sair da galeria, do sitemap e da indexação | flag `visible` + `X-Robots-Tag` |
 | Projetos familiares fora do portfólio | categoria `family` |
 | Registro auditável de cada acesso liberado | tabela `image_use_consent` |
@@ -111,10 +112,12 @@ não sustenta legítimo interesse ali.
 
 | Finalidade | Legítimo interesse se sustenta? |
 | --- | --- |
-| (1) **Entrega** | **SIM.** Expectativa alinhada, alternativa mais invasiva, salvaguardas robustas. |
-| (2) **Portfólio** | **SIM, com ressalva.** Exposição pública mínima e oposição facilitada; o canal de remoção em um clique é a salvaguarda que sustenta o balanço. |
+| (1) **Entrega** | **SIM** na avaliação original (com portão); com a galeria pública aberta, **pendente de avaliação jurídica**. |
+| (2) **Portfólio** | **SIM, com ressalva**, na avaliação original; a exposição pública deixou de ser mínima nos álbuns públicos, e resta a oposição facilitada: **pendente de avaliação jurídica**. |
 | (3) **Editorial em veículo de terceiro** | **NÃO.** Fora da expectativa razoável. Deve apoiar-se em **consentimento específico** (aceite dos Termos ≥ 2026-06-18 ou autorização dedicada). |
 | **Qualquer finalidade, imagem de MENOR** | **NÃO.** O art. 14 exige consentimento específico e destacado do responsável. Legítimo interesse **não substitui** esse consentimento. |
+
+A ROPA (§14, leitura do texto e das coisas nas fotos) usa legítimo interesse para fotos de álbuns que têm menores, e menores dão eles mesmos o aceite do pedido de acesso e da busca pelo rosto, sem passo do responsável. Os dois pontos estão **pendentes de avaliação jurídica**.
 
 ---
 

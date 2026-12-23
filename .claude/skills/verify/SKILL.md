@@ -43,7 +43,9 @@ dele apontando para o do repo, senão `playwright-core` não resolve.
 
 - **Bloqueador de anúncio** (caminho noscript do portão): `page.route` com
   `route.abort()` para `challenges.cloudflare.com`.
-- **Fotos**: responda `lh3.googleusercontent.com` com um PNG.
+- **Fotos**: a grade pede `/f/…` ao Worker, que vai ao `lh3`; responda
+  `lh3.googleusercontent.com` com um PNG no `externo` do `sobeWorker` (e em
+  `page.route`, para as capas que caem no Google).
 - **Ver a resposta do servidor sem trocá-la**: `route.fetch()` e
   `route.fulfill({ response, body })`.
 - Celular: `viewport { width: 390, height: 844 }`, `deviceScaleFactor: 3`.

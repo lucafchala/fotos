@@ -63,7 +63,7 @@ Portanto, logo depois de assinar:
 
 ## 3. O que muda, em números
 
-| | Gratuito (hoje) | Workers Paid |
+| | Gratuito (até 07/11/2026) | Workers Paid |
 | --- | --- | --- |
 | Escrita em KV, chaves distintas | **1000/dia**, conta inteira | sem limite diário; 1 milhão/mês incluso, depois US$ 5/milhão |
 | Leitura em KV | 100 mil/dia | 10 milhões/mês inclusos, depois US$ 0,50/milhão |
@@ -247,9 +247,7 @@ Com o teto fora do caminho, dois itens do `TODO.md` mudam de custo:
 - **Beacon de performance** (`/api/perf`): feito. O Workers Paid inclui o
   Analytics Engine, e o binding `PERF` está no `wrangler.toml` (#134). Falta o
   bloco no painel, que depende do segredo `CF_ANALYTICS_TOKEN`.
-- **Rate limit em Durable Object**: continua sendo a solução mais limpa, mas
-  perde a urgência — era para economizar escrita, e escrita deixou de ser
-  escassa. Rebaixar a prioridade em vez de apagar.
+- **Rate limit em Durable Object**: feito (`src/counters.js`).
 
 ---
 
@@ -282,5 +280,4 @@ código sabe disso".
 
 Comprar: **Workers Paid, US$ 5/mês, nada mais.** No código: mexer na tabela de
 limites do painel de status, na mensagem de cota do healthz e na documentação —
-e **não encostar na agregação dos contadores**, que existe por um limite que o
-pagamento não remove.
+e **não desfazer** o que a seção 4 lista.

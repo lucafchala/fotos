@@ -4,7 +4,7 @@
 
 - **Controlador:** Luca Ferriani Chala
 - **Sistema avaliado:** `fotos.lucafchala.com`
-- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13)
+- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13) · **2026-12-23** (fatos conferidos no código: galeria pública, índice, moderação, entrada automática, fornecedores)
 - **Revisão:** anual, ou a cada mudança nas categorias de dados / operadores.
 
 ## Por que este relatório existe
@@ -84,19 +84,23 @@ esbarra na cota de requisições do Worker (ver TODO, item R2).
 
 ### R2 — Publicação de imagem sem consentimento individual · Prob. **Média** · Impacto **Alto**
 
-A galeria é pública. Quem aparece numa foto e **não** passou pelo portão nunca
-manifestou nada — a publicação se apoia em legítimo interesse.
+A galeria é pública: desde 29/10/2026, nos álbuns públicos, ela **abre inteira,
+sem portão nem aceite**, e pode ser indexada por buscadores e lida por IA (R12).
+Quem aparece numa foto e nunca passou pelo portão não manifestou nada — a
+publicação se apoia em legítimo interesse.
 
 **Mitigações**
 - LIA documentado ([`LIA.md`](./LIA.md)) com o teste em três etapas.
 - Direito de oposição **facilitado ao extremo**: botão no rodapé de cada evento,
   sem cadastro, sem login, resposta prometida em 15 dias.
-- Só a **capa** e poucas fotos de teaser são públicas; o acervo fica atrás do portão.
+- O portão cobre o link do Drive e as galerias de família e privado; **não** as dos álbuns públicos.
 - Projetos `family` ficam sob art. 4º, I (uso doméstico) e não vão para portfólio.
 - Projeto pode ser marcado como não listado (fora da galeria, do sitemap e
   agora também com `X-Robots-Tag: noindex`).
 
-**Risco residual: MÉDIO.** Estruturalmente inerente à fotografia de evento. O
+**Risco residual: MÉDIO** (avaliação feita quando o acervo ainda ficava atrás do
+portão: **pendente de avaliação jurídica** com a galeria aberta).
+Estruturalmente inerente à fotografia de evento. O
 canal de remoção em um clique é tratado como a salvaguarda que sustenta a
 publicação em legítimo interesse — ver o teste completo em
 [`LIA.md`](./LIA.md).
@@ -183,10 +187,10 @@ O painel dá acesso ao log de consentimento (com IPs) e aos pedidos de remoção
 
 ### R6 — Vazamento por operador · Prob. **Baixa** · Impacto **Alto**
 
-Google, Cloudflare ou Resend sofrem incidente.
+Google (a conta do Drive é pessoal), Cloudflare, Resend, Amazon Web Services ou GitHub sofrem incidente.
 
 **Mitigações**
-- Todos são fornecedores de grande porte com programa de segurança público e
+- São fornecedores de grande porte com programa de segurança público e
   certificações (ISO 27001, SOC 2).
 - Minimização reduz a exposição: suporte não é armazenado; a foto de remoção não
   vai para banco; alertas de erro não carregam PII.
@@ -251,14 +255,14 @@ enviado).
 **O tratamento.** A busca pelo rosto (v3.2, `src/rosto.js`, [`docs/ROSTO.md`](../ROSTO.md)) existe só nos álbuns públicos em que o controlador a liga. Ela envolve duas pessoas diferentes:
 
 - **Quem busca** envia uma selfie. Ela vai à Amazon Rekognition (região de São Paulo) para a comparação e não é guardada nem pelo site nem pela Amazon.
-- **Quem aparece nas fotos** tem o rosto transformado num vetor numérico, guardado na Amazon Rekognition enquanto o álbum existir. O vetor não traz nome; só liga um rosto a uma foto.
+- **Quem aparece nas fotos** tem o rosto transformado num vetor numérico, guardado na Amazon Rekognition sem prazo (ver abaixo). O vetor não traz nome; só liga um rosto a uma foto. O indexador indexa todo rosto das fotos do álbum, sem filtro por autorização, e roda no GitHub Actions, que baixa as fotos para mandá-las à Amazon.
 
 Rosto é dado sensível (art. 5º, II, e art. 11), e o álbum tem menores (R3).
 
 **Bases legais.**
 
 - **Quem busca:** **consentimento específico e destacado** (art. 11, I): caixa de aceite a cada busca, com o texto do que acontece com a selfie.
-- **O índice dos retratados:** este é o **ponto fraco**. Não há consentimento individual de cada pessoa que aparece nas fotos, e o art. 11 não tem legítimo interesse.
+- **O índice dos retratados:** este é o **ponto fraco**. Não há consentimento individual de cada pessoa que aparece nas fotos, e o art. 11 não tem legítimo interesse. A Privacidade e o [ROPA](./ROPA.md) apontam o termo de autorização de imagem como base; o site não confere termo por pessoa nem tem lista de quem não autorizou. **Pendente de avaliação jurídica.**
 
 **Mitigações**
 
@@ -269,19 +273,21 @@ Rosto é dado sensível (art. 5º, II, e art. 11), e o álbum tem menores (R3).
 | **Sair da busca**: o titular envia uma selfie e os rostos parecidos saem do índice na hora; as fotos que chegarem depois também não o mostram. O rosto de quem saiu fica guardado só para isso | `/api/rosto/sair` |
 | A busca não identifica ninguém por nome e não decide nada; o texto diz "pode ser você" | página do álbum |
 | Dados na região de **São Paulo**; opt-out de treino de IA da AWS ativado | `docs/ROSTO.md` |
-| Foto oculta sai do índice na execução seguinte do indexador. Foto removida do álbum sai da busca na execução seguinte; os rostos dela saem do índice depois de 30 dias fora (v6.0.0) | `scripts/rosto-indexa.mjs`, `ROSTO_AUSENTE_DIAS` |
+| Foto oculta sai do índice na execução seguinte do indexador, mesmo com a busca desligada. Foto removida do álbum sai da busca na execução seguinte; os rostos dela saem do índice depois de 30 dias fora (v6.0.0) | `scripts/rosto-indexa.mjs`, `ROSTO_AUSENTE_DIAS` |
 | O índice **não tem prazo** (v4.9.2): o site não apaga coleções; busca desligada ou projeto excluído param o indexador e a busca; apagar é ação manual do controlador. **Risco residual:** guarda de biometria sem prazo (art. 16 da LGPD) | `ROSTO_APAGA_INDICE`, `docs/ROSTO.md`, "Desligar e apagar" |
 | Antes do lançamento do álbum, só o controlador (logado) e quem ele escolheu para testar (a prévia com senha) usam a busca | `buscaRostoAtiva`, `temPrevia` |
 | A saída vale para as fotos que chegam depois: o indexador apaga os rostos parecidos com os de quem saiu na mesma execução que os indexou, e a busca não mostra nada a quem saiu, na régua mais baixa dela | `limpaRostosDeQuemSaiu`, `confereSaida` (`src/rosto.js`); `tests/rosto-saida.test.js` |
 | A saída aceita qualquer foto de rosto: teto de saídas por dia no site com alerta ao controlador, e lista no painel (data e contagem, sem foto) com desfazer | `ROSTO_SAIR_POR_DIA`, `src/saidas.js` |
 | Projeto excluído ou busca desligada deixam a marca `rosto-apagar:<slug>`, que o cron só conta (nunca chama `DeleteCollection`) | `apagaIndiceDoAlbum`, `apagaIndicesVencidos` |
-| Limite por IP, Turnstile, token do formulário e teto de custo | `src/index.js`, `handleRosto` |
+| Limite por IP, Turnstile, token do formulário e teto de custo | `src/rota-busca.js`, `handleRosto` |
+| Cada busca e cada saída gravam o aceite no D1, com IP e demais dados técnicos, por 5 anos (ROPA §2 e §12). Minimizar é **pendente de avaliação jurídica** | `registraAceite` |
+| A saída pelo site funciona enquanto o índice existir; por e-mail, sempre | `/api/rosto/sair` |
 
 **Risco residual: MÉDIO-ALTO** enquanto não houver concordância formal da turma e dos responsáveis. Cai para **MÉDIO** com o aviso prévio e a saída usada por quem pedir. O encaminhamento é o mesmo de R3: formalizar junto à escola ou à comissão, de preferência antes de ligar a busca para o público.
 
 ### R10 — Texto e objetos lidos nas fotos; moderação automática · Prob. **Média** · Impacto **Baixo**
 
-**O tratamento.** Com "Busca nas fotos" ligada (v3.7, `src/busca.js`, [`docs/ROSTO.md`](../ROSTO.md)), a Amazon Rekognition lê de cada foto pública do álbum as palavras visíveis, as "coisas" e cenas e os rótulos de moderação. O resultado fica no D1 e permite buscar "10", "bolo" ou "palco".
+**O tratamento.** Com "Busca nas fotos" ligada (v3.7, `src/busca.js`, [`docs/ROSTO.md`](../ROSTO.md)), a Amazon Rekognition lê de cada foto pública do álbum, conforme as leituras ligadas no projeto, as palavras visíveis e as "coisas" e cenas. A moderação está **desligada em produção desde 18/11/2026** (`docs/ROSTO.md`); o que este risco diz dela vale quando religada. O resultado fica no D1 e permite buscar "10", "bolo" ou "palco".
 
 **O risco.** Um **nome num crachá**, numa faixa ou numa camiseta vira texto buscável. Isso facilita achar a foto de uma pessoa pelo nome, inclusive de menor (R3). O texto já está visível na foto pública, mas a busca torna isso mais fácil.
 
@@ -296,7 +302,7 @@ Rosto é dado sensível (art. 5º, II, e art. 11), e o álbum tem menores (R3).
 | Dados em São Paulo; opt-out de treino de IA; nada de rosto nem de imagem guardado | `docs/ROSTO.md` |
 | Remoção de foto a pedido continua valendo e tira a foto da busca | fluxo de remoção da galeria |
 
-**Risco residual: BAIXO.** A moderação **reduz** o risco R3 para fotos enviadas pela turma, desde que o controlador leia o aviso e oculte a foto logo: entre o aviso e a decisão, a foto marcada continua visível.
+**Risco residual: BAIXO**, na avaliação feita com a moderação ligada: **pendente de avaliação jurídica** com ela desligada. Ligada, ela **reduz** o risco R3 para fotos enviadas pela turma, desde que o controlador leia o aviso e oculte a foto logo; desligada, a conferência é a olho.
 
 ### R11 — Envio de fotos pelo site · Prob. **Média** · Impacto **Médio** (v4.0.0)
 
@@ -310,8 +316,8 @@ aparelho gravou, e quem baixa no "tamanho máximo" recebe o original; (c) abuso
 **Mitigação implementada:** declaração de quem envia (é o autor ou tem
 autorização de quem fez e de quem aparece), registrada no D1 com a versão dos
 Termos e o hash do texto (`drive_target = 'envio'`), mais Turnstile; a foto
-entra no mesmo canal de remoção do álbum, com prioridade para menores, e a
-moderação automática (R10) também a lê; só foto e vídeo (extensão e primeiros
+entra no mesmo canal de remoção do álbum, com prioridade para menores (a
+moderação automática do R10 está desligada em produção); só foto e vídeo (extensão e primeiros
 bytes), a pasta de destino sempre da lista do servidor, limites por IP, tetos
 do dia por álbum e margem de espaço no Drive. A Política de Privacidade diz a
 quem envia que o arquivo vai como está, com a localização se houver. Envio
@@ -344,7 +350,7 @@ caminho — decisão do controlador.
 
 ### R13 — Evento só para a turma: fotos do rosto de menores no pedido de acesso · Prob. **Média** · Impacto **Alto** (v6.3.0)
 
-**O tratamento.** Um evento do álbum (a festa de formatura) fica fechado a quem não foi aprovado. Para pedir acesso, a pessoa digita o nome e faz a confirmação do rosto pela câmera, na própria página (sem foto da galeria): três fotos, uma de frente e duas fazendo o que o servidor pediu (virar o rosto e sorrir, na ordem que ele sorteou). O controlador ou a editora olham as fotos e decidem. Se quiserem, tocam em "Procurar nas fotos da festa", e só então a foto de frente vai à Amazon Rekognition, que diz em quantas fotos do evento o rosto aparece. Muitos dos que pedem são **menores**. A lista dos formandos, colada pelo controlador, só marca "na lista" ou "fora da lista". **Desde 13/12/2026 (6.6.0, decisão do dono):** ao enviar, o quadro de frente é procurado nas fotos da festa (uma busca na Rekognition, nada indexado) e quem aparece em ao menos uma foto entra na hora; os três quadros dele ficam para quem aprova conferir ("Liberados sozinhos") e saem no "Está certo" ou em no máximo 7 dias. O dono aceitou o risco de alguém mostrar à câmera a foto de um formando.
+**O tratamento.** Um evento do álbum (a festa de formatura) fica fechado a quem não foi aprovado. Para pedir acesso, a pessoa digita o nome e faz a confirmação do rosto pela câmera, na própria página (sem foto da galeria): três fotos, uma de frente e duas fazendo o que o servidor pediu (virar o rosto e sorrir, na ordem que ele sorteou). O controlador ou a editora olham as fotos e decidem, salvo quando o acesso sai sozinho (abaixo). Também podem tocar em "Procurar nas fotos da festa", que manda a foto de frente à Amazon Rekognition e diz em quantas fotos do evento o rosto aparece. Muitos dos que pedem são **menores**. A lista dos formandos, colada pelo controlador, só marca "na lista" ou "fora da lista". **Desde 13/12/2026 (6.6.0, decisão do dono), nos eventos com a busca pelo rosto ligada:** ao enviar, o quadro de frente é procurado nas fotos da festa (uma busca na Rekognition, nada indexado) e quem aparece em ao menos uma foto entra na hora; os três quadros dele ficam para quem aprova conferir ("Liberados sozinhos") e saem no "Está certo" ou em no máximo 7 dias. O dono aceitou o risco de alguém mostrar à câmera a foto de um formando. É uma decisão automatizada (ROPA, "Decisões automatizadas"), com revisão humana posterior; o enquadramento no art. 20, e o consentimento dado pelo próprio menor, sem passo do responsável, são **pendentes de avaliação jurídica**.
 
 **O risco.** (a) As fotos do rosto de um menor guardadas mais do que o necessário, vistas por quem não deve, ou comparadas por máquina sem necessidade; (b) a lista de nomes de menores exposta (no repositório, que é público, ou num vazamento); (c) a falsa sensação de sigilo: quem já entrou pode mostrar a tela ou repassar uma foto baixada, e um pai pode usar o celular do filho, que já tem acesso; (d) um pai pedindo acesso com o nome do filho.
 
@@ -352,8 +358,8 @@ caminho — decisão do controlador.
 
 | Mitigação | Onde |
 | --- | --- |
-| As três fotos são apagadas na decisão, ou em 7 dias sem decisão; saem só para o controlador e a editora, com `no-store` | `src/acesso.js` (`aprova`, `recusa`, `podaPedidos`), `handleAcessoSelfie`, `tests/acesso.test.js` |
-| Enviar o pedido não chama a AWS. A comparação só acontece quando quem aprova toca em "Procurar nas fotos da festa": uma busca na coleção do evento (e a saída no álbum pai), **nada indexado** (nunca `IndexFaces`); o resultado é só um número, gravado no pedido; quem saiu da busca não tem as fotos contadas; teto diário de 300 e limite por IP (o custo) | `handleAcessoConferir`, `src/acesso-prova.js`, `tests/acesso-rosto.test.js` |
+| As três fotos são apagadas na decisão, ou em 7 dias sem decisão (na entrada automática, na conferência ou em até 7 dias), por varredura diária, e junto com o projeto; saem só para o controlador e a editora, com `no-store` | `src/acesso.js` (`aprova`, `recusa`, `podaPedidos`), `handleAcessoSelfie`, `tests/acesso.test.js` |
+| A comparação (ao enviar, ou quando quem aprova toca em "Procurar nas fotos da festa") é uma busca na coleção do evento (e a saída no álbum pai), **nada indexado** (nunca `IndexFaces`); o resultado é só um número, gravado no pedido; a foto de quem saiu da busca é comparada, mas as fotos não são contadas; teto de 1000 conferências por dia e limite por IP (o custo) | `handleAcessoConferir`, `src/acesso-prova.js`, `tests/acesso-rosto.test.js` |
 | Prova de vida pela câmera ao vivo: sem campo de arquivo, os desafios sorteados pelo servidor e presos ao token do formulário, a câmera liberada só nessa tela (`camera=(self)`) | `sorteiaDesafio`, `handleAcessoPedir`, `htmlSecurityHeaders` |
 | A lista dos formandos **nunca** entra no repositório: é colada na página dos pedidos e fica no D1; os testes usam nomes fictícios | `acesso_lista`, `RETOMADA.md` §5 |
 | Quem aprova vê as três fotos (cada uma com o que foi pedido), o nome digitado, "na lista/fora da lista" e quantos aparelhos o nome já tem: o pedido de um pai com o nome do filho aparece como "este nome já tem 1 aparelho" | `painelDoAcesso`, `src/ui/acesso.js` |
@@ -378,13 +384,13 @@ caminho — decisão do controlador.
 | R4 | Publicação editorial por terceiro | Médio-Alto | Autorização específica para menores |
 | R5 | Vazamento do painel | Baixo | Segundo fator (evolução prevista) |
 | R6 | Vazamento por operador | Baixo-Médio | Escolha de fornecedor + minimização |
-| R7 | XSS na galeria | Baixo | Migração da CSP em andamento |
+| R7 | XSS na galeria | Baixo | CSP estrita aplicada (#126) |
 | R8 | Metadados EXIF | Baixo | Remoção automática no servidor |
 | R9 | **Busca pelo rosto** (biometria) | **Médio-Alto** | Desligada por padrão, saída imediata, aviso prévio à turma, dados em São Paulo |
-| R10 | Texto e objetos lidos nas fotos; moderação | Baixo | Desligada por padrão, confiança alta, ocultas fora, moderação avisa o controlador de foto imprópria |
+| R10 | Texto e objetos lidos nas fotos; moderação | Baixo | Desligada por padrão, confiança alta, ocultas fora; moderação desligada desde 18/11/2026 |
 | R11 | Envio de fotos pelo site | Médio | Declaração registrada, Turnstile, só mídia, pasta da lista do servidor, tetos; a localização do arquivo **não** é retirada |
 | R12 | **Fotos públicas lidas para treino de IA** | **Médio** | Só álbuns públicos; download fechado; a Privacidade avisa que a remoção não alcança modelo já treinado |
-| R13 | **Evento só para a turma: fotos do rosto de menores no pedido** | **Médio** | Fotos apagadas na decisão (7 dias no máximo); à Amazon só quando quem aprova pede, sem indexar; lista fora do repositório; limite de aparelhos; o que não protege, escrito |
+| R13 | **Evento só para a turma: fotos do rosto de menores no pedido** | **Médio** | Fotos apagadas na decisão ou na conferência (7 dias no máximo); à Amazon ao enviar o pedido ou a pedido de quem aprova, sem indexar; lista fora do repositório; limite de aparelhos; o que não protege, escrito |
 
 ## 5. Conclusão
 

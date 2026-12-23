@@ -8,7 +8,7 @@ import { LEGAL_DOCS } from '../content/legal-docs.js';
 // para escapar aqui. As interpolações vêm de constantes do próprio código.
 
 const SITE_URL = 'https://fotos.lucafchala.com';
-const UPDATED = '2026-08-16';
+const UPDATED = '2026-12-23';
 
 // Mesma lista que gera as rotas e o sitemap, pra não divergir. slice(1) tira
 // a Política de Segurança, que já aparece em destaque nos documentos principais.
@@ -212,7 +212,7 @@ export function legalHTML() {
         <a class="card" href="/suporte?tema=remocao">
           <span class="card-icon">${iconTrash()}</span>
           <span class="card-title">Remover uma foto minha ${iconArrow()}</span>
-          <span class="card-desc">Se você aparece numa foto e não quer mais que ela esteja publicada, é só pedir. Não pergunto o motivo.</span>
+          <span class="card-desc">Se você aparece numa foto e não quer mais que ela esteja publicada, é só pedir. Na galeria, o formulário só pede que você escolha o motivo numa lista curta.</span>
           <span class="card-foot">RESPOSTA EM ATÉ 15 DIAS</span>
         </a>
         <a class="card" href="mailto:privacidade@lucafchala.com">
@@ -280,6 +280,26 @@ export function legalHTML() {
               <td class="td-term">6 meses após resolvido</td>
             </tr>
             <tr>
+              <td><strong>Busca pelo rosto</strong></td>
+              <td>Achar as suas fotos, quando você consente. A selfie vai à Amazon só para comparar.</td>
+              <td class="td-term">Selfie não é guardada; o índice de rostos do álbum não tem prazo</td>
+            </tr>
+            <tr>
+              <td><strong>Fotos do rosto no pedido de acesso</strong></td>
+              <td>Confirmar quem pede para entrar num evento ou projeto restrito.</td>
+              <td class="td-term">Até a decisão; no máximo 7 dias</td>
+            </tr>
+            <tr>
+              <td><strong>Aviso de fotos novas</strong></td>
+              <td>Notificar o seu aparelho, se você pedir.</td>
+              <td class="td-term">Até desligar; vence em 400 dias sem uso</td>
+            </tr>
+            <tr>
+              <td><strong>Fotos enviadas pela página do álbum</strong></td>
+              <td>Juntar as fotos de quem participou.</td>
+              <td class="td-term">Ficam no álbum até pedirem a remoção</td>
+            </tr>
+            <tr>
               <td><strong>Mensagem de suporte</strong></td>
               <td>Responder ao seu contato.</td>
               <td class="td-term">Não é armazenada</td>
@@ -292,14 +312,14 @@ export function legalHTML() {
           </tbody>
         </table>
       </div>
-      <p class="note">Nada é vendido, nada alimenta publicidade e nenhuma decisão sobre você é tomada automaticamente. Os prazos acima não dependem de alguém lembrar de apagar: são executados por uma rotina diária, que por sua vez é monitorada — se ela parar, eu sou avisado.</p>
+      <p class="note">Nada é vendido e nada alimenta publicidade. Há uma única decisão automática: a entrada pelo rosto em evento ou projeto com pedido de acesso, que libera na hora quem aparece nas fotos (<a href="/privacidade#acesso-aprovacao">como funciona</a>). Os prazos acima que vencem sozinhos são executados por rotinas automáticas; a diária é monitorada — se ela parar, eu sou avisado.</p>
     </section>
 
     <section>
       <h2>Como o site protege isso</h2>
       <p class="section-lead">Medidas concretas, não promessas. Cada uma é verificável no código aberto.</p>
       <div class="facts">
-        <div class="fact"><span class="fact-mark">${checkIcon()}</span><p><strong>O link das fotos não fica na página.</strong> Ele só é liberado pelo servidor depois da verificação anti-robô e do aceite dos Termos — e a liberação vale só para aquele projeto.</p></div>
+        <div class="fact"><span class="fact-mark">${checkIcon()}</span><p><strong>O link do Google Drive não fica na página.</strong> Ele só é liberado pelo servidor depois da verificação anti-robô e do aceite dos Termos — e a liberação vale só para aquele projeto. Já as fotos dos álbuns públicos abrem direto na galeria do site.</p></div>
         <div class="fact"><span class="fact-mark">${checkIcon()}</span><p><strong>Metadados são apagados.</strong> Se você envia uma foto pedindo remoção, o GPS e os dados do aparelho saem no servidor antes de qualquer coisa. Você pediu menos exposição, não mais.</p></div>
         <div class="fact"><span class="fact-mark">${checkIcon()}</span><p><strong>Coleta mínima.</strong> Mensagem de suporte não vai para banco nenhum, e a foto de um pedido de remoção nunca é armazenada.</p></div>
         <div class="fact"><span class="fact-mark">${checkIcon()}</span><p><strong>Conexão sempre cifrada</strong>, com política de segurança de conteúdo restritiva em todas as páginas.</p></div>

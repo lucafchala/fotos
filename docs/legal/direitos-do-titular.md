@@ -22,6 +22,9 @@ Todos gratuitos (art. 18, §5º). Nenhum exige criar conta.
 | Prometido publicamente no site | **15 dias** | `/privacidade` |
 | **Pedido envolvendo menor de idade** | **Prioridade** — tratar em 48 h | Compromisso próprio |
 
+Pendente de avaliação jurídica: o art. 19, I, fala em resposta simplificada
+"imediatamente"; os 15 dias são o prazo do inciso II.
+
 ---
 
 ## Os direitos, e o que cada um significa aqui
@@ -35,7 +38,7 @@ Todos gratuitos (art. 18, §5º). Nenhum exige criar conta.
 | V | Portabilidade | Exportar em CSV. Na prática, raro neste contexto |
 | VI | Eliminação de dado tratado com consentimento | Remover a foto e o registro de aceite ⚠️ ver ressalva abaixo |
 | VII | Informação sobre compartilhamento | Responder com a lista de operadores ([`ROPA.md`](./ROPA.md)) |
-| VIII | Informação sobre a possibilidade de não consentir | Explicar que a recusa impede o acesso ao Drive, mas **não** impede o pedido de remoção |
+| VIII | Informação sobre a possibilidade de não consentir | Explicar que a recusa impede o acesso ao Drive (e a busca pelo rosto ou o pedido de acesso, quando for o caso), mas **não** impede o pedido de remoção |
 | IX | **Revogação do consentimento** | Remover a foto e registrar a revogação |
 | — (art. 18, §2º) | **Oposição** a tratamento por legítimo interesse | Mesmo fluxo da remoção. É o direito mais usado aqui: vale para quem **nunca** consentiu |
 
@@ -86,8 +89,22 @@ Export completo do log: painel → **Exportar consentimentos (CSV)**.
 
 ### 4. Executar
 
-- **Remoção de foto:** apagar o arquivo da pasta do Drive. Se for capa do
-  projeto, trocar a capa pelo painel.
+- **Remoção de foto:** no painel, **"Remover da galeria"** (pedido aberto) ou
+  **"Ocultar"** (no visualizador). A foto sai do site, as cópias são apagadas
+  na hora e os rostos dela saem do índice na execução seguinte do indexador.
+  Só apagar o arquivo da pasta do Drive é mais lento: os rostos ficam no índice
+  por 30 dias. Depois, se for o caso, apagar o original no Drive. Se for capa
+  do projeto, trocar a capa pelo painel.
+- **Sair da busca pelo rosto** (pedido por e-mail): se o álbum tem a busca,
+  usar o "Não quero aparecer na busca" do álbum com uma foto de rosto enviada
+  pelo titular (ou orientar o titular a fazer). Com a busca desligada o botão
+  não aparece: apagar os rostos à mão no console da AWS. Não há botão no painel
+  para isso. Apagar a foto de rosto recebida depois.
+- **Outros dados do titular:** pedido ou acesso de evento (painel `/acesso`:
+  recusar, "Cancelar acesso"), lista da turma, lista de e-mails do projeto (D1
+  `controle_email`), linhas de `image_use_consent` pelo nome, texto lido nas
+  fotos (D1 `busca_foto`, sai junto com a foto ocultada) e inscrição de aviso
+  (o próprio titular desliga no botão).
 - **Correção:** editar o registro.
 - **Eliminação:** ver a ressalva do inciso VI acima.
 
@@ -139,10 +156,11 @@ controlador e ainda gera a reclamação que teria sido evitada.
 
 ## Registro
 
-Todo pedido fica registrado — em KV, se veio pelo formulário; no arquivo abaixo,
-se veio por e-mail ou WhatsApp:
+Todo pedido fica registrado — em KV, se veio pelo formulário; se veio por e-mail
+ou WhatsApp, num arquivo guardado **fora deste repositório** (ele é público),
+em armazenamento privado:
 
-`docs/legal/pedidos/AAAA-MM-DD-<identificador>.md`
+`AAAA-MM-DD-<identificador>.md`
 
 ```markdown
 - Recebido em:

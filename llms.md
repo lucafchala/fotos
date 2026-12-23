@@ -55,7 +55,11 @@ mergeado — rode os dois, confie no CI.
 
 ### Merge
 
-- `merge_pull_request` — só depois de `get_check_runs` mostrar tudo
+**Quem mergeia é o dono: merge é deploy (`AGENTS.md`).** A sessão deixa o PR
+pronto e diz que está pronto. O que segue vale só quando o dono pedir, nesta
+sessão, o merge daquele PR.
+
+- `merge_pull_request` — só a pedido do dono, e depois de `get_check_runs` mostrar tudo
   `success`/`neutral` e o PR não ser rascunho. `neutral` no **CodeQL** tem
   duas causas inofensivas e uma que não é: o check agregado rodou segundos
   antes de a análise subir ("configuration not found" — se corrige sozinho,
@@ -63,9 +67,9 @@ mergeado — rode os dois, confie no CI.
   empilhado, cuja base não é a `main` — aí a análise **não rodou**, e o
   alerta aparece só depois de trocar a base (ver `docs/BRANCHES.md`). Para os PRs do Dependabot
   (bumps de patch/minor em devDependencies, sem mudança de comportamento no
-  runtime), isso é suficiente para mergear sem revisão adicional; para
-  qualquer coisa que toque `src/`, os checks verdes são necessários, não
-  suficientes — leia o diff.
+  runtime), checks verdes bastam para dizer ao dono que está pronto; para
+  qualquer coisa que toque `src/`, são necessários, não suficientes: leia o
+  diff.
 - O método de merge deste repositório é **merge commit** (`merge_method:
   "merge"`), não squash nem rebase — é o que o histórico em `main` já usa.
 - **Merge = deploy, um por vez.** Espere o `Deploy` do merge anterior
@@ -91,7 +95,7 @@ mergeado — rode os dois, confie no CI.
   base trocada para `main` (trocar a base não dispara nada). Exige o
   `expectedHeadSha` **completo** — pegue com `git rev-parse`, não complete
   um SHA curto de memória. Em PR do Dependabot, só quando ele não vai
-  rebasear sozinho (sem conflito, apenas atrasado) e para mergear logo em
+  rebasear sozinho (sem conflito, apenas atrasado) e o dono for mergear logo em
   seguida — ver `docs/BRANCHES.md`, "PRs do Dependabot".
 
 ### Issues — onde vive um item de ação novo
@@ -99,11 +103,7 @@ mergeado — rode os dois, confie no CI.
 Desde 2026-09, item de ação novo vira **Issue do GitHub**
 (`issue_write` com `method: create`), não uma linha nova em `TODO.md`. O
 `TODO.md` continua sendo a fonte da política, do orçamento de cota e das
-"Regras vivas" — o que não é "uma tarefa para fazer". Os itens que ainda
-restam como `- [ ]` em `TODO.md` são o que falta migrar; migre ao tocar
-naquela seção (crie a Issue com o conteúdo completo do item, depois apague a
-linha — não deixe as duas cópias, é a mesma armadilha de "regra escrita duas
-vezes").
+"Regras vivas" — o que não é "uma tarefa para fazer".
 
 - `issue_write` (`method: create`) — título curto, corpo com o contexto
   completo (o "porquê", não só o "o quê" — mesmo padrão dos commits deste
@@ -206,7 +206,8 @@ no #178.
    `scripts/mede-velocidade.mjs` (painel) e `scripts/mede-visualizador.mjs`
    (visualizador). Em worktree de agente, a base é a `main`, não o seu
    branch (mesma seção). Os `verifica:*` que dispensam o wrangler
-   também rodam na CI (job *Roteiros no navegador*), mas rode antes de
+   também rodam na CI (job *Roteiros no navegador*; menos `verifica:novidades`,
+   só à mão), mas rode antes de
    empurrar — a CI é a confirmação, não o primeiro aviso. Mudou login,
    healthz ou algo que o smoke do deploy olha? Rode também
    `npm run smoke:local` contra o mesmo `wrangler dev`: é o que vai decidir a

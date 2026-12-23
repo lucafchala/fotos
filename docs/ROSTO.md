@@ -21,14 +21,14 @@ Worker e a opção estar marcada no projeto.
 |---|---|---|
 | Indexar (uma vez por foto) | US$ 0,001/foto | ~US$ 3 |
 | Guardar o índice | US$ 0,00001/rosto/mês | ~10 mil rostos: US$ 0,10/mês |
-| Uma busca (1 a 4 chamadas; a 2ª e a 3ª selfie só entram se a 1ª achar menos de 5 fotos) | US$ 0,001 a 0,004 | 1.000 buscas: US$ 1 a 4 |
+| Uma busca (1 a 4 chamadas; a 2ª e a 3ª selfie só entram se a 1ª achar menos de 50 fotos; cada busca são 1 a 6 chamadas de US$ 0,0013) | US$ 0,0013 a 0,008 | 1.000 buscas: US$ 1 a 8 (em geral 3 a 4) |
 
 - **Conta nova:** o nível grátis cobre 1.000 imagens por mês em cada grupo de APIs durante 12 meses, e a AWS dá até US$ 200 em créditos.
 - **De onde vêm as chamadas de uma busca:**
   - quem saiu da busca (só depois que alguém sai);
   - o álbum;
-  - até 2 "sementes": as fotos com 98% ou mais procuram os rostos parecidos com elas, para achar a pessoa de lado ou de longe.
-- **Teto de custo:** `ROSTO_BUSCA_GLOBAL_BUCKET` limita o site a ~3.600 buscas por dia, cerca de US$ 14 no pior dia.
+  - até 4 "sementes": as fotos com 95% ou mais procuram os rostos parecidos com elas, para achar a pessoa de lado ou de longe.
+- **Teto de custo:** `ROSTO_BUSCA_GLOBAL_BUCKET` limita o pior dia a cerca de 6.900 buscas (balde cheio mais 24 h de reposição), US$ 54 se todas fizerem 6 chamadas (`src/config.js`).
 - **Alerta de cobrança:** configure um alerta no painel da AWS (Billing → Budgets) de US$ 10/mês.
 
 ## Como ligar
@@ -90,7 +90,7 @@ Worker e a opção estar marcada no projeto.
   - a selfie (até 3 quadros, ver "Selfie em vídeo e busca em etapas") é reduzida no navegador (640 px, JPEG);
   - antes da AWS, o site confere o aceite, o token do formulário, o teto por IP e o Turnstile;
   - **no pico (v3.8.8):** quando a Amazon recusa por excesso (a cota de buscas por segundo, `ROSTO_AWS_TPS` em `src/config.js`: o que a conta tem hoje e o aumento pedido, num lugar só), a resposta é 429 com uma espera sorteada, e as fichas do teto por IP e do teto global **voltam** (nada foi cobrado). A página tenta de novo sozinha, até `ROSTO_TENTATIVAS_NO_PICO` vezes, **cada vez com uma verificação nova do Turnstile** (o token vale uma vez). O teto global (`ROSTO_BUSCA_GLOBAL_BUCKET`) cabe o dia do lançamento: 1.500 pessoas com 3 buscas cada;
-  - a primeira chamada pergunta à coleção `fotos-<slug>-sair` se a pessoa saiu da busca. Só existe depois que alguém sai (marca `rosto-sair:<slug>` no KV);
+  - a saída é a marca no próprio índice; a coleção antiga `fotos-<slug>-sair` só é consultada se alguém saiu por ela (até a 3.8.8, chave `rosto-sair:<slug>` no KV);
   - a segunda procura em `fotos-<slug>`, com semelhança mínima de 70% (`ROSTO_LIMIAR_BUSCA`, v3.8.2; era 80% e, até a 3.7.3, 90%: o dono prefere, na dúvida, mostrar a foto) e sem filtro de qualidade na selfie. De 70% a 80% a foto aparece à parte, em "Talvez seja você";
   - até 4 sementes (achados com 95% ou mais, de fotos diferentes) procuram os rostos parecidos com elas (`SearchFaces`, 85%). O que acham entra com a semelhança multiplicada pela da semente, abaixo dos achados diretos;
   - o resultado sai sem as fotos ocultas.
@@ -99,7 +99,7 @@ Worker e a opção estar marcada no projeto.
   - quando o índice recebeu fotos depois da busca (`rosto-novas:<slug>` no KV, gravado pelo `/api/busca/indexar`), "Ver minhas fotos" manda esses rostos; cada um faz uma `SearchFaces` (80%) e as fotos novas voltam marcadas;
   - mesmo portão da busca (token do formulário, aceite, limite por IP, Turnstile); quem saiu teve esses rostos apagados do índice, então nada volta.
 - **Sair** (`POST /api/rosto/sair`):
-  - o rosto vai para `fotos-<slug>-sair`, guardado com o consentimento da pessoa e só para isso;
+  - o rosto vai como **marca** para o índice do álbum (desde a 3.8.9, ver "Quem saiu da busca"), guardado com o consentimento da pessoa e só para isso;
   - todo rosto com 65% de semelhança ou mais é apagado do índice do álbum (sempre abaixo da régua mais baixa da busca, 70%: o que a busca acharia, a saída apaga).
 - **Indexador** (`scripts/rosto-indexa.mjs`):
   - lê as páginas públicas do álbum, ou seja, a mesma lista que o visitante vê;
@@ -112,7 +112,7 @@ Worker e a opção estar marcada no projeto.
   - **o log é público:** só imprime contagens ("álbum 1 de 1: N fotos em M eventos", "N falhas", e as falhas por tipo). Nunca o slug, o nome de um evento, o ID de uma foto, o nome da coleção ou a mensagem crua de um erro. Para conferir evento por evento, use o painel e a página do álbum, logado.
   - **leitura incompleta não conta ausência (v3.8.8):** se uma página do álbum vier sem a lista de fotos (o Drive falhou naquele instante) ou o álbum vier vazio, nenhuma foto é dada como fora do álbum nessa execução; só as ocultas saem. Perder o estado também não apaga o índice. **Limite conhecido:** com o estado perdido e sem nada no D1, as fotos sem rosto nenhum seriam lidas de novo (as com rosto o indexador acha na própria coleção, pelo `ListFaces`).
   - processa até 4 fotos ao mesmo tempo, começando uma a cada 250 ms: cada operação fica em no máximo 4 chamadas por segundo (a cota padrão é 5).
-- **Só nos álbuns certos:** o botão só aparece no índice da galeria por capítulos, em álbum público. Antes do lançamento ([`ALBUM.md`](./ALBUM.md)), só o dono, logado, vê e testa.
+- **Só nos álbuns certos:** o botão só aparece em álbum público (ou no evento só para aprovados), no índice da galeria por capítulos ou no topo da galeria de página única. Antes do lançamento ([`ALBUM.md`](./ALBUM.md)), só o dono, logado, vê e testa.
 - **Sem as chaves no Worker:** as rotas respondem 404.
 
 ## Na página (v3.7.5)
@@ -124,7 +124,7 @@ Worker e a opção estar marcada no projeto.
 ## Selfie em vídeo e busca em etapas (6.8.0)
 
 - **Selfie guiada.** "Tirar selfie" abre a câmera e pega **três quadros** em sequência (de frente, virar, sorrir), na tela, sem gravar vídeo. Sem câmera, ou com erro, volta ao campo de arquivo (uma foto só, como antes). Cada quadro é reduzido no aparelho (640 px, JPEG). A página de busca libera a câmera (`camera=(self)`) só onde a busca vale. **Nenhum quadro é guardado**, nem pelo site nem pela Amazon.
-- **Em etapas, no servidor** (`handleRosto`, `precisaOutraEtapa` em `src/rosto.js`). A 1ª selfie procura **sozinha**, com uma ficha de cada balde (IP e teto global). Só se a união achar **menos de `ROSTO_ETAPAS_MINIMO` (5)** fotos, ou se a 1ª não tiver rosto, a próxima entra, com as fichas dela, até `ROSTO_SELFIES_MAX` (3). Sem ficha para a etapa extra, a busca devolve o que já achou (sem 429). As buscas se unem sem duplicata, pela maior semelhança; quem saiu em qualquer uma vale como saiu.
+- **Em etapas, no servidor** (`handleRosto`, `precisaOutraEtapa` em `src/rosto.js`). A 1ª selfie procura **sozinha**, com uma ficha de cada balde (IP e teto global). Só se a união achar **menos de `ROSTO_ETAPAS_MINIMO` (50)** fotos, ou se a 1ª não tiver rosto, a próxima entra, com as fichas dela, até `ROSTO_SELFIES_MAX` (3). Sem ficha para a etapa extra, a busca devolve o que já achou (sem 429). As buscas se unem sem duplicata, pela maior semelhança; quem saiu em qualquer uma vale como saiu.
 - **Custo.** Uma busca que acha de primeira custa o mesmo de antes (1 a 2 `SearchFacesByImage`, mais as sementes); só quem não achou paga a 2ª e a 3ª etapa. O teto de custo do dia (`ROSTO_BUSCA_GLOBAL_BUCKET`) não mudou.
 - **Espera calma no 429.** Quando o balde global esgota, a página espera e tenta de novo sozinha (mesmo número de tentativas, `ROSTO_TENTATIVAS_NO_PICO`), mostrando "Muita gente buscando agora. Tentando de novo em 0:42…" com a contagem descendo. Só o começo de cada espera é anunciado (`aria-live` polite; a contagem é `aria-hidden`). "Cancelar" (ou Esc) para as tentativas e descarta o resultado que ainda chegar.
 - **Leituras da busca nas fotos por projeto.** O campo `buscaLeituras` escolhe, em cada projeto, `texto` e/ou `coisas`; sem o campo vale a variável `ROSTO_LEITURAS`; `moderacao` segue só a variável. Trocar a escolha não reindexa nada: só as fotos novas seguem a regra nova. Com a busca nas fotos **desligada** no projeto, o estado do indexador traz `buscaTexto: false` e ele não faz leitura de texto nem de coisas (só a moderação global, se ligada).
@@ -191,12 +191,14 @@ foto da festa, e a da festa nunca mostra foto do álbum.
   fotos") conta só as do projeto em que a pessoa saiu: somar as da festa
   diria, a quem nem entra nela, em quantas fotos da festa um rosto aparece.
   A contagem da festa vai para a lista de saídas do painel.
-- O **pedido de acesso** não chama a AWS. Os três quadros da confirmação do
-  rosto (câmera ao vivo) são vistos por quem aprova; só quando ele toca em
-  "Procurar nas fotos da festa" a foto de frente vai à Rekognition: uma
+- O **pedido de acesso** com o aceite que inclui a busca chama a AWS ao ser
+  enviado (6.6.0) e, se a pessoa aparece nas fotos, ela entra na hora. No pedido
+  que ficou esperando, quem aprova pode tocar em "Procurar nas fotos da festa".
+  Os três quadros da câmera saem na decisão (os de quem entrou sozinho, no "Está
+  certo" ou em 7 dias). Nos dois casos, a foto de frente vai à Rekognition: uma
   `SearchFacesByImage` na coleção da festa (e a saída no álbum pai), nunca
   `IndexFaces`. O resultado é só um número no pedido. Teto: 120 por hora por
-  IP e 300 por dia no site inteiro. Nenhuma permissão nova no IAM.
+  IP e 1000 por dia no site inteiro. Nenhuma permissão nova no IAM.
 
 ## Desligar e apagar
 

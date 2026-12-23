@@ -47,3 +47,12 @@ describe('o script do ensaio de carga', () => {
     for (const f of achadas) expect(f.k).toBe(assina(f.id));
   });
 });
+
+describe('os limites do ensaio de carga', () => {
+  it('reprovam 5xx, álbum sem fotos e download "ocupado" demais', () => {
+    for (const limite of ["erros_5xx: ['count==0']", "paginas_sem_fotos: ['count==0']", "download_ocupado: ['rate<0.02']", "'http_reqs{tipo:miniatura}': ['count>0']"]) {
+      expect(js).toContain(limite);
+    }
+    expect(js).not.toMatch(/length\) return;/);
+  });
+});
