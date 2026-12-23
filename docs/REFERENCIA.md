@@ -524,6 +524,7 @@ Desde a v2.0, **cada PR ganha um site de prévia**: o mesmo código, a mesma con
 - **E-mail sai de verdade, com "[PRÉVIA]" no assunto** — dá para testar os fluxos inteiros. Heartbeat do Kuma e Web Analytics ficam **desligados** na prévia mesmo que esses segredos sejam copiados (uma prévia batendo o monitor manteria verde um site de produção caído).
 - **Restaurar backup na prévia não traz os pedidos de remoção nem o registro de consentimento** (dados pessoais de terceiros — e resolver um pedido ali mandaria e-mail para uma pessoa real). Para testar pedidos, faça um pela própria prévia.
 - **Cron não roda** em prévia (é regra da plataforma).
+- **Queda com causa:** se a prévia cair fora do roteador, a resposta é um 500 em texto com o tipo e a mensagem do erro. Os logs ficam na aba *Observability* da prévia, no painel da Cloudflare (`[previews.observability.logs]`); `wrangler tail` não alcança prévias.
 
 ### Ligar (uma vez, no painel da Cloudflare)
 

@@ -238,6 +238,20 @@ export async function fetchDaPrevia(request, env, ctx, roteador) {
 }
 
 /**
+ * A resposta de uma prévia que caiu fora do roteador: o tipo e a mensagem do
+ * erro, em texto puro. Nunca a pilha.
+ * @param {unknown} e
+ */
+export function erroDaPrevia(e) {
+  const texto = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  console.error('Prévia caiu:', e);
+  return new Response(`A prévia caiu. ${texto.slice(0, 300)}\n`, {
+    status: 500,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' },
+  });
+}
+
+/**
  * O `env` que o roteador vê nesta requisição: o de verdade, com as trocas que
  * as simulações ligadas pedem. Objeto novo a cada requisição — nada vaza para
  * a próxima.

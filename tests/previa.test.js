@@ -773,3 +773,18 @@ describe('metricasDeExemplo', () => {
     expect(m['views:oculto'], 'oculto pesa menos').toBeLessThan(m['views:a']);
   });
 });
+
+// Em 23/12/2026 as prévias de PR respondiam "Worker threw exception" em todo
+// endereço, sem dizer a causa; `wrangler tail` não alcança uma prévia.
+describe('prévia: uma queda fora do roteador diz a causa', () => {
+  it('500 em texto puro, com o tipo e a mensagem, sem a pilha', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(relogioDaPrevia, 'dorme').mockRejectedValue(new TypeError('binding <COUNTER> faltando'));
+    const env = await montaEnv({ AMBIENTE: 'previa' });
+    const res = await pede(env, '/api/healthz', { cookie: 'previa_rede=lenta' });
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Content-Type')).toBe('text/plain; charset=utf-8');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(await res.text()).toBe('A prévia caiu. TypeError: binding <COUNTER> faltando\n');
+  });
+});

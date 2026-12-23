@@ -15,7 +15,7 @@ import { GALERIA_JS } from './ui/galeria.js';
 import { GALERIA_EXTRA_JS } from './ui/galeria-extra.js';
 import { usoAtualizado } from './r2-limite.js';
 import { handleVideoLeve } from './video-leve.js';
-import { ehPrevia, fetchDaPrevia } from './previa.js';
+import { ehPrevia, erroDaPrevia, fetchDaPrevia } from './previa.js';
 import { retomaSumidas } from './sumiram.js';
 import { handleContasPagina, handleContasAPI } from './rota-contas.js';
 import { getEvents, getAgenda, CorpoGrandeDemais, EventosIlegiveis, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
@@ -555,12 +555,19 @@ export default {
     const { ctx, depoisDeTudo } = coletaTarefas(ctxReal);
     try {
       if (!ehPrevia(env)) return await worker.fetch(request, env, ctx);
-      return await fetchDaPrevia(request, env, ctx, {
-        rotear: (r, e, c) => worker.fetch(r, e, c),
-        // As ações da faixa (gerar métricas, zerar limites) pedem a sessão do
-        // painel — a mesma checagem das rotas /api/ de admin.
-        autenticado: async (r, e) => (await checkAuth(r, e)) === null,
-      });
+      try {
+        return await fetchDaPrevia(request, env, ctx, {
+          rotear: (r, e, c) => worker.fetch(r, e, c),
+          // As ações da faixa (gerar métricas, zerar limites) pedem a sessão do
+          // painel — a mesma checagem das rotas /api/ de admin.
+          autenticado: async (r, e) => (await checkAuth(r, e)) === null,
+        });
+      } catch (e) {
+        // Só na prévia: a página "Worker threw exception" da Cloudflare não diz
+        // a causa, e `wrangler tail` não alcança uma prévia. Produção não passa
+        // por aqui (ehPrevia).
+        return erroDaPrevia(e);
+      }
     } finally {
       // O que degradou neste pedido vai para o Durable Object (v3.11.0), para
       // o healthz de outro isolate ver. Sem nada novo, nenhuma chamada.

@@ -312,3 +312,9 @@ binding = "CF_VERSION_METADATA"
 [[previews.analytics_engine_datasets]]
 binding = "PERF"
 dataset = "fotos_perf_previa"
+
+# Logs da prévia no painel da Cloudflare (aba Observability de cada prévia):
+# `wrangler tail` não alcança prévias, e sem isto uma queda não deixa rastro.
+[previews.observability.logs]
+enabled = true
+invocation_logs = true
