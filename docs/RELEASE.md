@@ -18,7 +18,7 @@
 
 ## Depois do merge
 
-O workflow `deploy.yml` roda lint, tipos e testes, aplica as migrações D1, sobe a versão e confere o `healthz` antes e depois de promover. Se o smoke de produção reprovar, ele reverte sozinho.
+O workflow `deploy.yml` roda lint, tipos e testes, aplica as migrações D1, sobe a versão e confere o `healthz` antes e depois de promover. Se o `healthz` não voltar ou o smoke de produção reprovar, ele reverte sozinho. A tag e a Release saem de um job à parte (`marcar`), só com a versão nova confirmada no `healthz`.
 
 - [ ] Abrir `https://fotos.lucafchala.com/api/healthz`: `ok: true` e `versaoSite` igual à versão nova.
 - [ ] Conferir no painel, em Ajustes, que a versão aparece.

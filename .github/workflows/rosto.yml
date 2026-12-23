@@ -79,7 +79,7 @@ jobs:
           AWS_REGION: ${{ vars.ROSTO_AWS_REGION || 'sa-east-1' }}
           ROSTO_SLUGS: ${{ inputs.slug || vars.ROSTO_SLUGS }}
           ROSTO_INDEXADOR_TOKEN: ${{ secrets.ROSTO_INDEXADOR_TOKEN }}
-          # Para de pegar foto nova aos 35 min e grava; o job tem 50.
+          # Para de pegar foto nova aos 35 min e grava; o job tem 355.
           ROSTO_MAX_MINUTOS: '35'
           # Teto de fotos por dia e por álbum (o padrão é ROSTO_FOTOS_POR_DIA, em
           # src/config.js). A variável do repositório sobe o teto para a primeira
