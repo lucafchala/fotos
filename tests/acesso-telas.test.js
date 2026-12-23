@@ -18,6 +18,9 @@ function no(/** @type {string} */ id = '') {
   });
 }
 
+/** A página sem as folhas de estilo e sem os comentários do script. @param {string} html */
+const soOTexto = html => html.split('</style>').map(p => p.split('<style')[0]).join('').replace(/^\s*\/\/.*$/gm, '');
+
 describe('a página de quem aprova', () => {
   it('só redesenha os cartões quando algo mudou', async () => {
     const html = paginaDosPedidosHTML({ slug: 'f', titulo: 'T', linha: '', voltar: '/', nonce: 'N' });
@@ -40,7 +43,7 @@ describe('a página de quem aprova', () => {
 
   it('no projeto comum, sem "festa", "formandos" nem "álbum"; o título fica como é', () => {
     const html = paginaDosPedidosHTML({ slug: 'f', titulo: 'Fotos da festa da firma', linha: '', voltar: '/', nonce: 'N', generico: true });
-    const semTitulo = html.replaceAll('Fotos da festa da firma', '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/^\s*\/\/.*$/gm, '');
+    const semTitulo = soOTexto(html.replaceAll('Fotos da festa da firma', ''));
     expect(semTitulo).not.toMatch(/ da festa|formandos|ao álbum/);
     expect(html).toContain('Fotos da festa da firma');
   });
@@ -53,7 +56,7 @@ describe('a página de quem aprova', () => {
 
   it('o pedido do projeto comum também', () => {
     const html = paginaDoCadeadoHTML({ slug: 'f', titulo: 'T', linha: '', voltar: '/', nonce: 'N', estado: 'pedir', formToken: 't', siteKey: 'k', generico: true });
-    expect(html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/^\s*\/\/.*$/gm, '')).not.toMatch(/ da festa|Da turma|organiza o álbum/);
+    expect(soOTexto(html)).not.toMatch(/ da festa|Da turma|organiza o álbum/);
   });
 });
 

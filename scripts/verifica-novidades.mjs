@@ -350,6 +350,8 @@ await cenario('5', 'galeria: baixar todas, ZIP, faixa', async () => {
   await m.page.click('[data-acao="baixar-tudo"]');
   await foto1(m.page, '5-baixar-tudo-390');
   const opcaoTodas = m.page.locator('#g-folha button:has-text("Baixar todas"), .g-folha button:has-text("Baixar todas"), button:has-text("Baixar todas (14)")').first();
+  // A folha vem num segundo arquivo (galeria-extra, #254), pedido no 1º toque.
+  await opcaoTodas.waitFor({ timeout: 8000 }).catch(() => {});
   registra(await opcaoTodas.count() === 1, '5. "Baixar tudo" oferece "Baixar todas (14)"', await txt(m.page, 'body'));
   await opcaoTodas.click();
   await m.page.waitForSelector('[data-acao="conf-baixa"]', { timeout: 5000 }).catch(() => {});

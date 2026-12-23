@@ -675,7 +675,12 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         const emPedidos = await alvosPequenos(page, '#tab-requests');
         registra(emPedidos.length === 0, `${rotulo}: todo alvo de toque de Pedidos tem pelo menos 44 px`, emPedidos.slice(0, 6));
       }
+      // Sem desfecho, o e-mail afirma que a foto saiu: o painel pergunta antes.
       await aciona(page.locator('[data-action="resolveRequest"]').first(), toque);
+      await page.waitForSelector('.confirm-ok', { timeout: 3000 });
+      registra(/avisar por e-mail/i.test(await page.locator('#confirm-title').innerText()) && !/resolvida/i.test((await page.locator('#toast.show').allTextContents()).join('')),
+        `${rotulo}: resolver um pedido pergunta antes de mandar o e-mail`, await page.locator('#confirm-title').innerText());
+      await aciona(page.locator('.confirm-ok'), toque);
       const msgResolveu = await aviso(page);
       await espera(page, 600);
       registra(/resolvida/i.test(msgResolveu) && (await page.locator('#requests-badge').textContent()) === '1',
