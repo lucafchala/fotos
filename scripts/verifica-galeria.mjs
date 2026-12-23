@@ -2314,6 +2314,8 @@ for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([['desktop', { 
     if (!toque) {
       await page.locator('.pswp .g-vid-barra').focus();
       const antes = await page.evaluate(() => (/** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'))).currentTime);
+      // Parado: a seta avança 5 s, e o vídeo de teste (2 s, em laço) voltaria ao começo antes da conferência.
+      await page.evaluate(() => (/** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'))).pause());
       await page.keyboard.press('Home');
       await espera(page, 200);
       const depoisHome = await page.evaluate(() => (/** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'))).currentTime);
@@ -2321,6 +2323,7 @@ for (const [nome, viewport, dpr, toque] of /** @type {const} */ ([['desktop', { 
       await espera(page, 300);
       const teclado = await page.evaluate(() => ({ legenda: (document.querySelector('.pswp__g-legenda') || document.body).textContent, now: (document.querySelector('.pswp .g-vid-barra') || { getAttribute: () => '' }).getAttribute('aria-valuenow') }));
       registra(depoisHome < antes + 0.01 && Number(teclado.now) > depoisHome && /passeio/.test(teclado.legenda || ''), `Vídeo ${nome}: Home/setas na barra mexem no vídeo e não trocam de slide`, { antes, depoisHome, teclado });
+      await page.evaluate(() => (/** @type {HTMLVideoElement} */ (document.querySelector('.pswp .g-reel video'))).play());
       // Espaço (foco fora dos controles) pausa.
       await page.locator('.pswp').evaluate(el => /** @type {HTMLElement} */ (el).focus());
       await page.keyboard.press(' ');
