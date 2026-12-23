@@ -6,15 +6,16 @@
 //  2. o pedido: isca, token, Turnstile, aceite, selfie; o limite por IP cabe a
 //     turma pedindo junta do Wi-Fi da escola;
 //  3. a selfie: só o dono e a editora a veem; decidir (ou 7 dias parada) a
-//     apaga; ela nunca vai à Amazon;
+//     apaga; só vai à Amazon se o pedido pede a busca;
 //  4. aprovado, só o aparelho que pediu entra; o limite de aparelhos por nome,
 //     cancelar, liberar, "fechar todos" e o "Em breve" valem;
 //  5. o cartão com cadeado no álbum não leva `ix-card` nem `data-cap` (o
 //     indexador da busca pelo rosto do álbum oficial não segue o link);
 //  6. o nome contra a lista: sem acento, sem o nome do meio, com partícula.
 // Nomes FICTÍCIOS: a lista real (menores de idade) nunca entra no repositório.
+import { confereNonceDaPagina } from './helpers/nonce.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import worker, { mintFormToken, podeVerGaleria, familiaDaBusca, erroDoEventoSoParaAprovados, acessoDoCron } from '../src/index.js';
+import worker, { mintDriveNonce, mintFormToken, podeVerGaleria, familiaDaBusca, erroDoEventoSoParaAprovados, acessoDoCron } from '../src/index.js';
 import { saveEvents, albumAbertoAoPublico, albumListado, getEvents, baseDaGaleria, enderecoDoAlbum, degradedHealth } from '../src/utils.js';
 import { varreQuadrosDoAcesso } from '../src/foto-rota.js';
 import {
@@ -174,6 +175,10 @@ describe('a regra: a festa nunca é pública', () => {
       expect(html, caminho).not.toContain('type="file"');
       expect(html, caminho).toMatch(/data-desafio="(virar-sorrir|sorrir-virar)"/);
     }
+  });
+
+  it('os scripts da tela do cadeado levam o nonce do cabeçalho', async () => {
+    await confereNonceDaPagina(await pede(`${DOMINIO}/${FESTA.slug}`));
   });
 
   it('no site principal, a galeria leva ao endereço no domínio do álbum (o cookie mora lá)', async () => {
@@ -879,5 +884,43 @@ describe('trocar o endereço leva junto o que há do acesso', () => {
     expect((await pede(`${SITE}/api/events/9`, { metodo: 'DELETE', cookie: DONO })).status).toBe(200);
     expect(slugs()).toEqual([]);
     expect(selfies()).toEqual([]);
+  });
+});
+
+// Os casos acima limpam o cache à mão ou só olham o resultado final: aqui o
+// cache está quente (a pessoa acabou de abrir a página), como em produção.
+describe('revisão: na hora, só no D1', () => {
+  it('cancelar e liberar valem com o cache quente, sem escrever no KV', async () => {
+    const um = await entra({ nome: 'Fulana de Tal Exemplo' });
+    const dois = await entra({ nome: 'Beltrano de Tal Exemplo' });
+    expect(await vePagina(um.acesso)).toBe(true);
+    expect(await vePagina(dois.acesso)).toBe(true);
+    const put = vi.spyOn(env.FOTOS, 'put');
+    const aparelho = decodeURIComponent(um.acesso.split('=')[1]).split('.')[1];
+    expect((await pede(`${DOMINIO}/api/acesso/liberar`, { cookie: DONO, json: { slug: FESTA.slug, aparelho } })).status).toBe(200);
+    expect(await vePagina(um.acesso)).toBe(false);
+    const pessoa = decodeURIComponent(dois.acesso.split('=')[1]).split('.')[0];
+    expect((await pede(`${DOMINIO}/api/acesso/cancelar`, { cookie: DONO, json: { slug: FESTA.slug, pessoa } })).status).toBe(200);
+    expect(await vePagina(dois.acesso)).toBe(false);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('"fechar todos" também marca pessoas e aparelhos como cancelados no D1', async () => {
+    await entra();
+    expect((await pede(`${DOMINIO}/api/acesso/fechar-todos`, { cookie: DONO, json: { slug: FESTA.slug, confirma: 'FECHAR' } })).status).toBe(200);
+    for (const [tabela, campo] of [['acesso_pessoa', 'cancelada_em'], ['acesso_aparelho', 'cancelado_em']]) {
+      expect(/** @type {any} */ (db.sqlite.prepare(`SELECT COUNT(*) AS n FROM ${tabela} WHERE ${campo} = ''`).get()).n, tabela).toBe(0);
+    }
+  });
+
+  // O pedido vai completo (nonce e aceite), para que só a regra da festa o recuse.
+  it('o link do Drive da festa não sai, nem para um pedido completo', async () => {
+    const pedeLink = async (/** @type {string} */ slug) => pede(`${SITE}/api/drive-link`, {
+      json: { slug, turnstileToken: 'tok', consent: true, driveNonce: await mintDriveNonce(env, slug) },
+    });
+    expect((await pedeLink(ALBUM.slug)).status).toBe(200);
+    const r = await pedeLink(FESTA.slug);
+    expect(r.status).toBe(403);
+    expect(await r.text()).not.toContain('PASTA_DA_FESTA_1');
   });
 });

@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 const TOML = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
 
 /**
- * Os ids de recurso (`id` de KV, `database_id` de D1) por seção. Leitura por
+ * Os ids de recurso (`id` de KV, `database_id` de D1, `bucket_name` de R2) por seção. Leitura por
  * linha basta: neste arquivo todo cabeçalho de seção é uma linha que começa
  * com `[`, e os ids são strings simples.
  * @param {string} texto
@@ -23,7 +23,7 @@ function idsPorSecao(texto) {
   for (const linha of texto.split('\n')) {
     const cab = /^\s*\[\[?([^\]]+)\]\]?\s*(#.*)?$/.exec(linha);
     if (cab) { secao = cab[1].trim(); continue; }
-    const id = /^\s*(id|database_id)\s*=\s*"([^"]+)"/.exec(linha);
+    const id = /^\s*(id|database_id|bucket_name)\s*=\s*"([^"]+)"/.exec(linha);
     if (id) ids.push({ secao, chave: id[1], valor: id[2] });
   }
   return ids;
@@ -41,13 +41,13 @@ describe('ambientes do wrangler.toml', () => {
 
   it('o leitor acha os recursos de produção (senão o teste abaixo passaria vazio)', () => {
     expect(deProducao.map(i => `${i.secao}.${i.chave}`).sort())
-      .toEqual(['d1_databases.database_id', 'kv_namespaces.id']);
+      .toEqual(['d1_databases.database_id', 'kv_namespaces.id', 'r2_buckets.bucket_name']);
   });
 
-  it('nenhum [env.*] nem [previews] reaproveita o KV ou o D1 de produção', () => {
+  it('nenhum [env.*] nem [previews] reaproveita o KV, o D1 ou o R2 de produção', () => {
     const producao = new Set(deProducao.map(i => i.valor));
     const copias = deAmbiente.filter(i => producao.has(i.valor)).map(i => `[${i.secao}] ${i.chave}`);
-    expect(copias, 'ambiente apontando para dados de produção — crie KV/D1 próprios').toEqual([]);
+    expect(copias, 'ambiente apontando para dados de produção — crie recursos próprios').toEqual([]);
   });
 });
 
@@ -86,13 +86,15 @@ describe('bloco [previews] do wrangler.toml', () => {
     expect(na('previews.vars')).toContain('WORKERS_PLANO = "pago"');
   });
 
-  it('todo binding que o código lê está declarado para as prévias', () => {
+  // FOTOS_R2 fica de fora de propósito (wrangler.toml): a prévia lê do Google.
+  it('os bindings que o código lê estão declarados para as prévias, menos o R2', () => {
     expect(na('previews.kv_namespaces')).toContain('binding = "FOTOS"');
     expect(na('previews.d1_databases')).toContain('binding = "CONSENT_DB"');
     const dos = na('previews.durable_objects.bindings').filter(l => l.startsWith('name ='));
     expect(dos.sort()).toEqual(['name = "COUNTER"', 'name = "RATELIMIT"']);
     expect(na('previews.version_metadata')).toContain('binding = "CF_VERSION_METADATA"');
     expect(na('previews.analytics_engine_datasets')).toContain('binding = "PERF"');
+    expect(na('previews.r2_buckets')).toEqual([]);
   });
 
   // Os números de desempenho saem de uma consulta só: visita de teste no mesmo

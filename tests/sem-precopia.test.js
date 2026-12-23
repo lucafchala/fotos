@@ -19,7 +19,7 @@ describe('sem pré-cópia', () => {
 });
 
 describe('balde da galeria', () => {
-  it('um só balde para o download e o vídeo, com os valores de sempre', () => {
+  it('o vídeo usa os valores do balde de download, sem constante própria', () => {
     expect(config.GALERIA_BAIXAR_BUCKET).toEqual({ capacity: 6000, perHour: 20000 });
     expect('GALERIA_VIDEO_BUCKET' in config).toBe(false);
   });

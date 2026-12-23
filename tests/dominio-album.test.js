@@ -9,6 +9,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import worker, { rotaDoDominioDeAlbum } from '../src/index.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
+import { saveEvents } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SLUG = DOMINIOS_DE_ALBUM['entrenos2026.com'].slug;
@@ -41,6 +42,24 @@ describe('domínio de álbum (entrenos2026.com)', () => {
     expect([301, 302, 404]).not.toContain(res.status);
     const head = await pede('https://entrenos2026.com/', { method: 'HEAD' });
     expect(head.headers.get('Location')).toBeNull();
+  });
+
+  // "Não é 301 nem 404" aceitava um 500: aqui a pasta responde e a galeria sai.
+  it('a raiz responde 200 com a galeria desenhada', async () => {
+    const RAIZ = 'RAIZ_DO_ALBUM_01';
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ i) => {
+      const u = new URL(typeof i === 'string' ? i : i.url);
+      const pai = (u.searchParams.get('q') || '').match(/^'([^']+)' in parents/)?.[1];
+      if (u.host !== 'www.googleapis.com' || !pai) return new Response('', { status: 404 });
+      return Response.json({ files: pai === RAIZ ? [{ id: 'CAPITULO0000001', name: 'Cap 1', mimeType: 'application/vnd.google-apps.folder' }] : [] });
+    }));
+    const env = withDurableObjects({ GOOGLE_DRIVE_API_KEY: 'AIzaTeste', FOTOS: kv([{ ...ALBUM[0], galeriaCapitulos: true, galeriaAbertura: 'Abertura marcada.', driveUrl: `https://drive.google.com/drive/folders/${RAIZ}` }]) });
+    // A lista de projetos tem cache no isolate: salvar troca a dos testes de cima.
+    await saveEvents(env, JSON.parse(String(await env.FOTOS.get('events'))));
+    const res = await worker.fetch(new Request('https://entrenos2026.com/'), env, ctx);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('Abertura marcada.');
+    vi.unstubAllGlobals();
   });
 
   it('o endereço antigo da galeria leva à raiz (301), com a query junto', async () => {

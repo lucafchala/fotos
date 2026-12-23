@@ -18,7 +18,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents, verifySession } from '../src/utils.js';
 import { assinadorDeFotos, urlFoto } from '../src/foto-rota.js';
 import { limpaMemoDoAlbum } from '../src/snapshot.js';
 import { limpaMemoDoR2 } from '../src/r2-limite.js';
@@ -101,6 +101,15 @@ describe('foto fora da lista durável do álbum', () => {
   it('vale para o dono também (a conferência não depende de quem pede)', async () => {
     guarda('RAIZ_PASTA_0001', [NA_LISTA]);
     expect((await pede(FORA, { headers: { Cookie: `__Host-session=${'e'.repeat(64)}` } })).status).toBe(404);
+  });
+
+  // O caso acima não grava a sessão no KV: aquele pedido é anônimo.
+  it('vale para o dono logado de verdade', async () => {
+    guarda('RAIZ_PASTA_0001', [NA_LISTA]);
+    const cookie = `__Host-session=${'e'.repeat(64)}`;
+    await env.FOTOS.put(`admin_session:${'e'.repeat(64)}`, JSON.stringify({ createdAt: Date.now() }));
+    expect(await verifySession(env, new Request(SITE, { headers: { Cookie: cookie } })), 'a sessão do teste tem de valer').toBe(true);
+    expect((await pede(FORA, { headers: { Cookie: cookie } })).status).toBe(404);
   });
 
   it('com capítulos: está em QUALQUER pasta do projeto; a linha da lista de capítulos (c:) não conta', async () => {

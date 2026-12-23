@@ -119,13 +119,13 @@ describe('o roteador responde 413 a corpo grande demais', () => {
 describe('nenhum código do servidor lê o corpo do pedido sem teto', () => {
   it('request.json/text/formData/arrayBuffer só dentro de lerCorpo (src/utils.js)', () => {
     const achados = [];
-    for (const nome of readdirSync(new URL('../src/', import.meta.url))) {
+    for (const nome of readdirSync(new URL('../src/', import.meta.url), { recursive: true }).map(String)) {
       if (!nome.endsWith('.js')) continue;
       const linhas = readFileSync(new URL(`../src/${nome}`, import.meta.url), 'utf8').split('\n');
       linhas.forEach((linha, i) => {
         const t = linha.trim();
         if (t.startsWith('//') || t.startsWith('*')) return;
-        if (/\brequest\.(json|text|formData|arrayBuffer)\(\)/.test(linha)) achados.push(`src/${nome}:${i + 1}`);
+        if (/\b(request|req)(\.clone\(\))?\.(json|text|formData|arrayBuffer|blob)\(\)/.test(linha)) achados.push(`src/${nome}:${i + 1}`);
       });
     }
     expect(achados).toEqual(['src/utils.js:' + (readFileSync(new URL('../src/utils.js', import.meta.url), 'utf8').split('\n').findIndex(l => l.includes('await request.arrayBuffer()')) + 1)]);

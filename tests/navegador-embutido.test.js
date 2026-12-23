@@ -78,13 +78,23 @@ describe('o script', () => {
       for (const f of capturas) f({ target: { closest: () => (gatilho ? {} : null) }, preventDefault() { impedido = true; }, stopPropagation() { impedido = true; } });
       return impedido;
     };
-    return { ids, capturas, toca, guardado, estilo };
+    /** Um toque num elemento que só casa com `seletor` (um item da lista). */
+    const tocaEm = (/** @type {string} */ seletor) => {
+      for (const f of capturas) f({ target: { closest: (/** @type {string} */ lista) => (lista.split(',').map(s => s.trim()).includes(seletor) ? {} : null) }, preventDefault() {}, stopPropagation() {} });
+    };
+    return { ids, capturas, toca, tocaEm, guardado, estilo };
   }
 
   it('fora de navegador embutido, não faz nada', () => {
     const r = roda(UA.safari);
     expect(r.capturas).toHaveLength(0);
     expect(r.ids['nav-emb'].hidden).toBe(true);
+  });
+
+  it.each(['[data-acao^="baixar"]', '#g-folha-ops a', '#g-folha-ops button', '[data-vz="baixar"]', '#rs-cartao-baixar', '#av-btn', 'a[download]'])('%s é um gatilho da faixa', seletor => {
+    const r = roda(UA.instagramIos);
+    r.tocaEm(seletor);
+    expect(r.ids['nav-emb'].hidden).toBe(false);
   });
 
   it('no Instagram do iPhone: nada na entrada; ao tocar em baixar, a faixa aparece com o caminho, sem impedir o download', () => {

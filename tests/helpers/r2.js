@@ -62,9 +62,17 @@ export function r2Falso(inicial = {}) {
         async abort() { multipartes.delete(u); },
       };
     },
-    async list(/** @type {{ prefix?: string }} */ o = {}) {
+    // Como o R2: páginas de `limit` (1000), com `cursor`, e o tamanho de cada um.
+    async list(/** @type {{ prefix?: string, limit?: number, cursor?: string }} */ o = {}) {
       const prefixo = o.prefix || '';
-      return { objects: [...objetos.keys()].filter(k => k.startsWith(prefixo)).map(key => ({ key, uploaded: objetos.get(key)?.uploaded })), truncated: false };
+      const todas = [...objetos.keys()].filter(k => k.startsWith(prefixo));
+      const ini = Number(o.cursor) || 0;
+      const fim = ini + (o.limit || 1000);
+      return {
+        objects: todas.slice(ini, fim).map(key => ({ key, size: objetos.get(key)?.corpo.length || 0, uploaded: objetos.get(key)?.uploaded })),
+        truncated: fim < todas.length,
+        ...(fim < todas.length ? { cursor: String(fim) } : {}),
+      };
     },
   };
 }

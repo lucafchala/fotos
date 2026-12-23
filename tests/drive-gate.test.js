@@ -4,7 +4,7 @@ import { signToken } from '../src/security.js';
 import { saveEvents, ACCESS_DECLARATIONS, readCounter, degradedHealth, resetDegraded, nomeDeConsentimento, NOME_CONSENTIMENTO_MIN } from '../src/utils.js';
 import { eventHTML } from '../src/ui/event.js';
 import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
-import { DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, DRIVE_CLICK_BUCKET, EMAIL_CODE_DAILY_CAP, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_TTL_SECS } from '../src/config.js';
+import { DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, EMAIL_CODE_VERIFY_BUCKET, DRIVE_CLICK_BUCKET, EMAIL_CODE_DAILY_CAP, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_TTL_SECS } from '../src/config.js';
 
 // The Drive gate is the one endpoint that hands out the real Drive URLs. Every
 // refusal below is a security control, not a UX nicety: a regression that turns
@@ -185,6 +185,19 @@ describe('handleDriveLink — refusals', () => {
     expect(codes.filter(c => c === 200)).toHaveLength(DRIVE_GATE_NOSCRIPT_BUCKET.capacity);
     expect(codes.at(-1)).toBe(429);
     expect(DRIVE_GATE_NOSCRIPT_BUCKET.capacity).toBeLessThan(DRIVE_GATE_BUCKET.capacity);
+  });
+
+  it('a confirmação do código por e-mail usa o balde dela, bem menor que o do portão', async () => {
+    congelaRelogio();
+    stubTurnstile(true);
+    const body = { slug: 'casamento-ana', turnstileToken: 'email', consent: true };
+    let ultima = 0, tentativas = 0;
+    while (ultima !== 429 && tentativas <= DRIVE_GATE_BUCKET.capacity) {
+      ultima = (await handleDriveLink(req(body), env, fakeCtx())).status;
+      tentativas++;
+    }
+    expect(tentativas).toBe(EMAIL_CODE_VERIFY_BUCKET.capacity + 1);
+    expect(EMAIL_CODE_VERIFY_BUCKET.capacity).toBeLessThan(DRIVE_GATE_BUCKET.capacity);
   });
 
   // Um Wi-Fi de evento é UM IPv4 para o público inteiro. Com 60/h, 750

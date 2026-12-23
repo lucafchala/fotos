@@ -116,6 +116,10 @@ describe('planoDaMigracao', () => {
 
     const esquema = readdirSync('migrations').filter(f => f.endsWith('.sql')).sort()
       .map(f => readFileSync(`migrations/${f}`, 'utf8')).join('\n');
+    // A lista é a do CSV; quem grava é o INSERT, que pode ter outra coluna.
+    const inserts = [...src.matchAll(/INSERT INTO image_use_consent\s*\(([a-z_,\s]+)\)/g)];
+    expect(inserts.length).toBeGreaterThan(0);
+    colunasDoCodigo.push(...inserts.flatMap(m => m[1].split(',').map(c => c.trim())));
     for (const coluna of colunasDoCodigo) {
       expect(esquema, `coluna ${coluna} não existe em migrations/`).toMatch(
         new RegExp(`\\b${coluna}\\b`),

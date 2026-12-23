@@ -22,6 +22,7 @@
 //  5. o /api/healthz (desligado / ok / falha / incerto) e a página de envio;
 //  6. a listagem: crédito assinado só dentro de pasta de envio, nunca com o
 //     nome de um crédito do álbum, com teto; e os dias do evento (`dd`).
+import { confereNonceDaPagina } from './helpers/nonce.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { mintFormToken, albumRecebeEnvio } from '../src/index.js';
@@ -792,6 +793,7 @@ describe('POST /api/envio/inicia', () => {
       await signToken(SEGREDO, { purpose: 'envio', scope: 'outro', ttlSecs: 3600 }),
       await signToken(SEGREDO, { purpose: 'galeria', scope: 'entrenos2026', ttlSecs: 3600 }),
       await signToken('t'.repeat(48), { purpose: 'envio', scope: 'entrenos2026', ttlSecs: 3600 }),
+      await signToken(SEGREDO, { purpose: 'envio', scope: 'entrenos2026', ttlSecs: -60 }),
     ];
     for (const passe of passes) {
       const r = await inicia({ passe });
@@ -902,6 +904,18 @@ describe('POST /api/envio/inicia', () => {
     expect((await post('/api/envio/inicia', {
       slug: 'entrenos2026', passe: await passeValido(), pasta: PASTA_A, nome: 'a.jpg', tamanho: 10, fp: FP,
     }, { Cookie: `__Host-session=${TOKEN_DONO}` })).status).toBe(200);
+  });
+
+  // Com o dono, que passa em podeVerGaleria: sem sessão o 404 viria dali e não provaria nada.
+  it('evento só para aprovados não recebe envio, nem do dono', async () => {
+    await saveEvents(env, [{ ...EVENTO, accessType: 'aprovacao' }]);
+    const r = await post('/api/envio/inicia', {
+      slug: 'entrenos2026', passe: await passeValido(), pasta: PASTA_A, nome: 'a.jpg', tamanho: 10, fp: FP,
+    }, { Cookie: `__Host-session=${TOKEN_DONO}` });
+    expect(r.status).toBe(404);
+    const pag = await worker.fetch(new Request(`${SITE}/galeria/entrenos2026/enviar`, { headers: { 'CF-Connecting-IP': '203.0.113.9', Cookie: `__Host-session=${TOKEN_DONO}` } }), env, ctx);
+    expect(pag.status).toBe(404);
+    expect(albumRecebeEnvio(env, /** @type {any} */ ({ ...EVENTO, accessType: 'aprovacao' }))).toBe(false);
   });
 
   it('Drive fora do ar ao listar os eventos: 503 "ocupado"', async () => {
@@ -1161,6 +1175,10 @@ describe('GET /galeria/<slug>/enviar (e /enviar no domínio do álbum)', () => {
     // A página nunca carrega segredo do Google.
     expect(h).not.toContain('segredo-do-cliente');
     expect(h).not.toContain('1//refresh');
+  });
+
+  it('os scripts da página levam o nonce do cabeçalho', async () => {
+    await confereNonceDaPagina(await pagina(`${SITE}/galeria/entrenos2026/enviar`));
   });
 
   it('?evento= que não é slug some', async () => {

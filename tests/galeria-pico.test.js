@@ -249,7 +249,11 @@ describe('lista vencida', () => {
 
   it('o dono, em "Atualizar agora", relê direto (sem esperar o lease de ninguém)', async () => {
     await esquenta();
-    expect(await tomaLease(env, 'qualquer', 45_000)).toBe(true);
+    // O lease da própria pasta, preso por "outra releitura".
+    const chave = [...env.RATELIMIT._instances.keys()].find(n => n.startsWith('lease:l:')).slice('lease:'.length);
+    avanca(11 * MIN);
+    expect(await tomaLease(env, chave, 45_000)).toBe(true);
+    expect(await tomaLease(env, chave, 45_000), 'está preso').toBe(false);
     arvore[RAIZ].push(arq('FOTO_3_0000001', 'tres.jpg'));
     const antes = chamadas.length;
     const lista = await listaPasta(env, { id: RAIZ }, { atualizar: true });

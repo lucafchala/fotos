@@ -158,7 +158,7 @@ export async function handleRosto(request, env, acao, ctx) {
       if (!await checkRateLimit(env, 'global', 'rosto-sair-dia', ROSTO_SAIR_POR_DIA, 86400)) {
         noteDegraded('saídas da busca pelo rosto: teto do dia atingido', `${ROSTO_SAIR_POR_DIA} por dia; confira a lista no painel do projeto`);
         if (await checkRateLimit(env, 'global', 'rosto-sair-alerta', 1, 86400)) {
-          await sendSaidasAlert(env, { titulo: String(/** @type {any} */ (evento).title || slug), teto: ROSTO_SAIR_POR_DIA }).catch(() => false);
+          await sendSaidasAlert(env, { titulo: String(evento?.title || slug), teto: ROSTO_SAIR_POR_DIA }).catch(() => false);
         }
         return jsonErr('Muitos pedidos de saída hoje. Escreva para privacidade@lucafchala.com que eu tiro você da busca.', 429);
       }

@@ -151,7 +151,8 @@ describe('prévia: faixa, noindex e robots', () => {
   it('robots.txt da prévia fecha tudo', async () => {
     const env = await montaEnv({ AMBIENTE: 'previa' });
     const txt = await (await pede(env, '/robots.txt')).text();
-    expect(txt).toContain('Disallow: /');
+    // A linha inteira: `Disallow: /dashboard`, o robots de produção, também «contém».
+    expect(txt).toMatch(/^Disallow: \/$/m);
   });
 
   it('HEAD também passa pela camada', async () => {
@@ -351,6 +352,15 @@ describe('prévia: restaurar backup sem dados pessoais de terceiros', () => {
       expect(achar('p1').driveUrlVideos).not.toContain('ALBUM-REAL');
       expect(achar('p1').driveUrlVideos, 'o campo continua preenchido').toBeTruthy();
       expect(achar('f1').driveUrlVideos, 'campo vazio continua vazio').toBeFalsy();
+      expect(JSON.stringify([...env.FOTOS._store.values()])).not.toContain('ALBUM-REAL-DA-FAMILIA');
+    });
+
+    // O evento só para aprovados (a festa) não é family nem private: é outra regra.
+    it('na prévia, o evento só para aprovados também entra com o link falso', async () => {
+      const env = await montaEnv({ AMBIENTE: 'previa' });
+      const res = await restaura(env, { events: [album('a1', 'aprovacao', { albumPai: 'entrenos2026' })] });
+      expect(res.status).toBe(200);
+      expect((await getEvents(env, true)).find(e => e.id === 'a1')?.driveUrl).toMatch(/^https:\/\//);
       expect(JSON.stringify([...env.FOTOS._store.values()])).not.toContain('ALBUM-REAL-DA-FAMILIA');
     });
 

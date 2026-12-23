@@ -460,7 +460,7 @@ describe('/galeria/<slug>/baixar/<id> — downloads', () => {
     expect(Number(res.headers.get('Retry-After'))).toBeGreaterThanOrEqual(20);
   });
 
-  it('"pronto?" de foto que não existe ou está oculta: 404, como o download', async () => {
+  it('"pronto?" de foto que não existe: 404, como o download', async () => {
     expect((await get('/galeria/formatura/baixar/FORA_DA_PASTA_1?v=max&p=1')).status).toBe(404);
   });
 });

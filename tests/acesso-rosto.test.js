@@ -373,13 +373,24 @@ describe('a aprovação automática de quem aparece nas fotos da festa', () => {
     expect(/** @type {any} */ (db.sqlite.prepare("SELECT consent_text FROM image_use_consent WHERE drive_target = 'acesso'").get()).consent_text).toBe(ACESSO_ACEITE_V1);
   });
 
-  it('com a busca desligada no projeto, sem as chaves da AWS ou com a AWS fora: fica para quem aprova', async () => {
+  it('com a busca desligada no projeto, sem as chaves da AWS: fica para quem aprova', async () => {
     await saveEvents(env, [structuredClone(ALBUM), { ...structuredClone(FESTA), buscaRosto: false }]);
     expect((await (await pedir('A')).json()).aprovado).toBe(false);
     await saveEvents(env, [structuredClone(ALBUM), structuredClone(FESTA)]);
     delete env.AWS_ACCESS_KEY_ID;
     expect((await (await pedir('A', { nome: 'Outra Pessoa Teste' })).json()).aprovado).toBe(false);
     expect(aws.chamadas).toEqual([]);
+  });
+
+  it('com a Amazon respondendo erro, o pedido é aceito e fica para quem aprova', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    // Só a busca das fotos falha (coleção da festa); a conferência da saída no álbum responde.
+    let falhou = 0;
+    aws.falha('SearchFacesByImage', c => (c.CollectionId === colecoes(FESTA.slug).principal ? (falhou++, aws.erro('InternalServerError')) : null));
+    const res = await pedir('A');
+    expect(await res.json()).toEqual({ ok: true, aprovado: false });
+    expect(falhou).toBeGreaterThan(0);
+    expect(pedido()).toMatchObject({ status: 'pendente' });
   });
 
   it('os quadros de um liberado que ninguém conferiu saem no prazo (cron)', async () => {

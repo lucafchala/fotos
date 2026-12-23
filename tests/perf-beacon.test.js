@@ -411,7 +411,7 @@ describe('handlePerfBeacon — teto de erros e custo', () => {
 
   it('nunca toca em KV: nem para as métricas, nem para os erros', async () => {
     const kv = new Proxy({}, { get() { throw new Error('KV não deveria ser tocado pelo /api/perf'); } });
-    const env = { ...envComPerf([]), KV: kv, EVENTS: kv, SESSIONS: kv, CACHE: kv };
+    const env = { ...envComPerf([]), FOTOS: kv };
     const res = await handlePerfBeacon(beacon({ page: 'event', inp: 80, cls: 0.02, errs: [{ k: 'error', m: 'x' }] }), env);
     expect(res.status).toBe(204);
   });

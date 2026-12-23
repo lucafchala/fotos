@@ -303,6 +303,8 @@ describe('teto, falhas e privacidade', () => {
 
   it('Resend recusando o aviso não derruba o pedido nem vaza o endereço no log', async () => {
     falhaAutor = true;
+    const log = [];
+    for (const nivel of /** @type {const} */ (['log', 'warn', 'error', 'info'])) vi.spyOn(console, nivel).mockImplementation((...a) => { log.push(a.map(x => (x instanceof Error ? `${x.message} ${x.stack}` : String(x))).join(' ')); });
     const res = await pede();
     expect(res.status).toBe(200);
     expect((await res.json()).ok).toBe(true);
@@ -310,6 +312,7 @@ describe('teto, falhas e privacidade', () => {
     expect(saude).toContain('aviso ao autor não saiu');
     expect(saude).not.toContain(EMAIL_AUTOR);
     expect(saude).not.toContain('mag.autora');
+    expect(log.join('\n')).not.toContain('mag.autora');
     // a ação principal ficou: pedido gravado (a foto segue na galeria)
     expect(evento().fotosOcultas || []).not.toContain(F_MAG);
     expect(pedidosGravados(env.FOTOS._store)).toHaveLength(1);
@@ -327,10 +330,12 @@ describe('teto, falhas e privacidade', () => {
   it('o e-mail do autor não aparece em nenhuma resposta pública', async () => {
     await pede();
     await ocultar(F_MAG2, true);
-    const caminhos = ['/', '/formatura', '/galeria/formatura', '/galeria/formatura/sitemap.xml', '/sitemap.xml', '/robots.txt', '/healthz'];
+    const caminhos = ['/', '/formatura', '/galeria/formatura', '/sitemap-galeria-formatura.xml', '/sitemap.xml', '/robots.txt', '/api/healthz'];
     for (const c of caminhos) {
       const r = await worker.fetch(new Request(SITE + c, { headers: { Accept: 'text/html' } }), env, ctx);
       const t = await r.text();
+      // Uma página de erro não prova nada sobre a página.
+      expect(r.status, c).toBe(200);
       expect(t, c).not.toContain(EMAIL_AUTOR);
       expect(t, c).not.toContain('mag.autora');
     }

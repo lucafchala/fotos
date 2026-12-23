@@ -304,6 +304,10 @@ describe('GET /api/galeria/envio', () => {
     expect((await api({}, { slug: 'outro' })).status).toBe(404);
   });
 
+  it('evento só para aprovados: as pastas de envio não saem, nem para o dono', async () => {
+    expect((await api({ accessType: 'aprovacao' }, { dono: true })).status).toBe(404);
+  });
+
   it('Drive fora do ar: 503, e a página manda abrir a pasta do álbum', async () => {
     falham.add(RAIZ);
     expect((await api({})).status).toBe(503);

@@ -21,6 +21,7 @@
 import { entreTags, entreTagsOuErro, varreBlocos } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import vm from 'node:vm';
+import { contentSecurityPolicy } from '../src/security.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { eventHTML } from '../src/ui/event.js';
@@ -117,15 +118,11 @@ describe('dicas de conexão no cabeçalho', () => {
     // a política recusa é trabalho de rede jogado fora — e a divergência não
     // apareceria em lugar nenhum. Amarrar os dois lados aqui evita que uma
     // origem removida da CSP fique para trás no cabeçalho.
-    const permitidos = new Set([
-      'https://lh3.googleusercontent.com', // img-src (*.googleusercontent.com)
-      'https://drive.google.com',       // img-src
-      'https://challenges.cloudflare.com', // script-src/frame-src/connect-src
-      'https://static.cloudflareinsights.com',
-    ]);
+    const fontes = contentSecurityPolicy('N').split(/[\s;]+/).filter(f => f.startsWith('https://'));
+    const permitido = (/** @type {string} */ u) => fontes.some(f => f === u || (f.startsWith('https://*.') && u.endsWith(f.slice('https://*'.length))));
     for (const [nome, html] of paginasComFonte) {
       for (const m of html.matchAll(/<link rel="preconnect" href="([^"]+)"/g)) {
-        expect(permitidos.has(m[1]), `${nome}: preconnect a ${m[1]}, que a CSP não permite`).toBe(true);
+        expect(permitido(m[1]), `${nome}: preconnect a ${m[1]}, que a CSP não permite`).toBe(true);
       }
     }
   });
@@ -896,7 +893,7 @@ describe('chave pública do Turnstile', () => {
 describe('dado de projeto não fecha o <script> da página', () => {
   // EVENT_TITLE era o único JSON dentro de <script> sem escapar `<`: um título
   // com `</script>` (dashboard ou backup restaurado) fechava o bloco com nonce,
-  // e o <script> seguinte rodava, porque a CSP aplicada ainda tem
+  // e o <script> seguinte rodava, porque a CSP de então tinha
   // 'unsafe-inline' (#126).
   const T = 'Festa </script><script>window.PWNED=1</script><!--';
   const html = () => eventHTML({ ...EVENTO, title: T }, '2026', null, 'NONCE', 'nonce-drive', 'form-token');

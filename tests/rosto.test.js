@@ -4,8 +4,8 @@
 //  2. a busca: quem saiu não é achado; sem rosto e sem índice têm resposta
 //     própria; resultado sem foto oculta, sem repetição, do mais parecido ao
 //     menos;
-//  3. "Não quero aparecer": guarda o rosto na coleção de quem saiu e apaga os
-//     parecidos do índice;
+//  3. "Não quero aparecer": a marca mora no índice do álbum (testes em
+//     rosto-saida.test.js);
 //  4. as rotas: 404 com a busca desligada, sem chave da AWS ou em álbum
 //     restrito; aceite, token do formulário e Turnstile exigidos; teto por IP;
 //  5. o índice da galeria só mostra o botão quando a busca vale;
@@ -366,6 +366,25 @@ describe('índice da galeria com a busca', () => {
     expect(buscaRostoAtiva(env, { ...EVENTO, buscaRosto: false })).toBe(false);
     expect(buscaRostoAtiva(env, EVENTO)).toBe(true);
     expect(buscaRostoAtiva({ ...env, AWS_ACCESS_KEY_ID: '' }, EVENTO)).toBe(false);
+  });
+});
+
+describe('o índice servido só leva o token da busca quando ela vale', () => {
+  const serve = async (/** @type {boolean} */ buscaRosto) => {
+    vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ i) => {
+      const pai = (new URL(typeof i === 'string' ? i : i.url).searchParams.get('q') || '').match(/^'([^']+)' in parents/)?.[1];
+      return Response.json({ files: pai === 'RAIZ_PASTA_0001' ? [{ id: 'CAPITULO0000001', name: 'Cap A', mimeType: 'application/vnd.google-apps.folder' }] : [] });
+    }));
+    env.GOOGLE_DRIVE_API_KEY = 'AIzaTeste';
+    await saveEvents(env, [{ ...structuredClone(EVENTO), buscaRosto }]);
+    const r = await worker.fetch(new Request(`${SITE}/galeria/album`), env, ctx);
+    expect(r.status).toBe(200);
+    return r.text();
+  };
+
+  it('com a busca desligada, nem a janela nem os dados dela', async () => {
+    expect(await serve(true)).toContain('id="rs-dados"');
+    expect(await serve(false)).not.toContain('id="rs-dados"');
   });
 });
 

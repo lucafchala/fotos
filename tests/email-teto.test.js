@@ -76,6 +76,55 @@ describe('o teto de e-mails do dia', () => {
   });
 });
 
+describe('cada envio do site conta no teto', () => {
+  const pedido = { email: 'p@site.test', eventTitle: 'Projeto', method: 'number', value: '12', origem: 'form' };
+  /** @type {Record<string, (utils: any, env: any) => Promise<unknown>>} */
+  const envios = {
+    sendRemovalEmail: (u, env) => u.sendRemovalEmail(env, pedido),
+    sendResolvedEmail: (u, env) => u.sendResolvedEmail(env, pedido),
+    sendMantidaEmail: (u, env) => u.sendMantidaEmail(env, pedido),
+    sendConfirmationEmail: (u, env) => u.sendConfirmationEmail(env, pedido),
+    sendModeracaoEmail: (u, env) => u.sendModeracaoEmail(env, { slug: 'x', titulo: 'X', fotos: [{ id: 'FOTO_AAAAAAAA01', rotulos: 'r' }] }),
+    sendAutorEmail: (u, env) => u.sendAutorEmail(env, { to: 'a@site.test', tipo: 'pedido', projeto: 'X', fotoId: 'FOTO_AAAAAAAA01' }),
+    sendSumiramEmail: (u, env) => u.sendSumiramEmail(env, { to: 'a@site.test', projeto: 'X', itens: [{ nome: 'a.jpg' }] }),
+    sendSupportEmail: (u, env) => u.sendSupportEmail(env, { name: 'n', email: 'a@site.test', message: 'oi' }),
+    sendErrorAlert: (u, env) => u.sendErrorAlert(env, new Error('y'), { path: '/y' }),
+    sendSaidasAlert: (u, env) => u.sendSaidasAlert(env, { titulo: 'X', teto: 10 }),
+    sendPedidosDeAcessoAlert: (u, env) => u.sendPedidosDeAcessoAlert(env, [{ titulo: 'X', novos: 1, pendentes: 1, link: 'https://site.test' }]),
+    sendLoginAlert: (u, env) => u.sendLoginAlert(env, { ip: '203.0.113.1', attempts: 5, windowMins: 15 }),
+    sendNoscriptSweepAlert: (u, env) => u.sendNoscriptSweepAlert(env, { ip: '203.0.113.1', slugs: 9, restritos: 0, total: 9, janelaHoras: 1 }),
+  };
+  const ambiente = () => {
+    const store = new Map();
+    const FOTOS = { async get(/** @type {string} */ k) { return store.get(k) ?? null; }, async put(/** @type {string} */ k, /** @type {string} */ v) { store.set(k, v); } };
+    return /** @type {any} */ (withDurableObjects({ RESEND_API_KEY: 're_x', ADMIN_EMAIL: 'dono@site.test', FOTOS }));
+  };
+
+  it('a lista acima cobre todo send* do utils (o do código é conferido por quem o chama)', async () => {
+    const utils = await import('../src/utils.js');
+    const todos = Object.keys(utils).filter(k => /^send\w+(Email|Alert)$/.test(k) && k !== 'sendDriveCodeEmail');
+    expect(Object.keys(envios).sort()).toEqual(todos.sort());
+  });
+
+  for (const [i, nome] of Object.keys(envios).entries()) {
+    it(`${nome}: com o teto gasto nada vai ao Resend; com vaga, vai`, async () => {
+      // Um dia por envio: as travas de tempo dos alertas vivem no módulo.
+      vi.setSystemTime(new Date(Date.UTC(2027, 0, 2 + i * 3, 12)));
+      const utils = await import('../src/utils.js');
+      const mandados = vi.fn(async () => Response.json({ id: 'x' }));
+      vi.stubGlobal('fetch', mandados);
+      const gasto = ambiente();
+      await pede(gasto, 500, 'alerta');
+      await envios[nome](utils, gasto);
+      expect(mandados).not.toHaveBeenCalled();
+      // A contraprova: os mesmos argumentos mandam de verdade.
+      vi.setSystemTime(new Date(Date.UTC(2027, 0, 3 + i * 3, 12)));
+      await envios[nome](utils, ambiente());
+      expect(mandados).toHaveBeenCalledTimes(1);
+    });
+  }
+});
+
 describe('o código por e-mail conta no teto do site', () => {
   it('com o teto do dia gasto, o código não é enviado', async () => {
     vi.useRealTimers();

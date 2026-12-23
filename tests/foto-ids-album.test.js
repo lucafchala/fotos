@@ -53,6 +53,9 @@ describe('ids do álbum na memória', () => {
     const env = /** @type {any} */ ({ CONSENT_DB: db });
     for (let i = 0; i < 25; i++) expect(await fotoNoSnapshot(env, `album-${i}`, 'FOTO_000000001')).toBe(true);
     expect(db.sqls.length).toBe(25);
+    // O primeiro saiu da memória quando ela recomeçou: perguntar de novo relê.
+    expect(await fotoNoSnapshot(env, 'album-0', 'FOTO_000000001')).toBe(true);
+    expect(db.sqls.length).toBe(26);
   });
 });
 

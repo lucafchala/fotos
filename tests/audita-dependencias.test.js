@@ -71,8 +71,8 @@ describe('o que vai ao ar não importa pacote do npm', () => {
     const ruins = [];
     for (const f of arquivos(new URL('../src', import.meta.url).pathname)) {
       const t = readFileSync(f, 'utf8');
-      for (const m of t.matchAll(/(?:^|\n)\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) {
-        const alvo = m[1] || m[2];
+      for (const m of t.matchAll(/(?:^|\n)\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|(?:^|\n)\s*import\s*['"]([^'"]+)['"]/g)) {
+        const alvo = m[1] || m[2] || m[3];
         if (!/^(\.{1,2}\/|cloudflare:|node:)/.test(alvo)) ruins.push(`${f}: ${alvo}`);
       }
     }
