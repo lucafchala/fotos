@@ -22,7 +22,7 @@ import {
   normalizaListaDeEmails, emailNaLista, chaveDoEmail, validadeDaGaleria, dataCurta, normalizaDisponivelAte, controleLigado, metodosDoControle,
 } from '../src/controle.js';
 import { assinadorDeFotos, urlFoto } from '../src/foto-rota.js';
-import { EMAIL_CODE_DAILY_CAP, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from '../src/config.js';
+import { EMAIL_CODE_DAILY_CAP, ENTRADA_CODE_DAILY_CAP, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from '../src/config.js';
 import { checkRateLimit, cotaDeEmail } from '../src/utils.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
@@ -370,9 +370,17 @@ describe('o código por e-mail', () => {
     expect((await mais.json()).error).toMatch(/sem o "\+/);
   });
 
-  it('o teto do dia vale para todos (mesma recusa, listado ou não)', async () => {
+  it('o portão do Drive com o dia esgotado não fecha a entrada de quem está na lista', async () => {
     await comLista();
     for (let i = 0; i < EMAIL_CODE_DAILY_CAP; i++) await checkRateLimit(env, 'conta', 'drive-code-dia', EMAIL_CODE_DAILY_CAP, 86400);
+    expect((await pedeCodigo('ana@escola.com.br')).status).toBe(200);
+    await assenta();
+    expect(emails).toHaveLength(1);
+  });
+
+  it('o teto do dia vale para todos (mesma recusa, listado ou não)', async () => {
+    await comLista();
+    for (let i = 0; i < ENTRADA_CODE_DAILY_CAP; i++) await checkRateLimit(env, 'conta', 'entrada-code-dia', ENTRADA_CODE_DAILY_CAP, 86400);
     for (const e of ['ana@escola.com.br', 'intruso@outro.com']) {
       const r = await pedeCodigo(e);
       expect(r.status, e).toBe(503);

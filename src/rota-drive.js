@@ -8,7 +8,7 @@ import {
 } from './utils.js';
 import {
   DRIVE_CLICK_BUCKET, DRIVE_NONCE_TTL_SECS, NOSCRIPT_RESTRITOS_POR_IP, DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, EMAIL_CODE_VERIFY_BUCKET,
-  GATE_METODOS, EMAIL_CODE_TTL_SECS, EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_DAILY_CAP, EMAIL_RE,
+  GATE_METODOS, EMAIL_CODE_TTL_SECS, EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_PER_IP_PER_DAY, EMAIL_CODE_DAILY_CAP, EMAIL_RE,
   NOSCRIPT_SWEEP_WINDOW_SECS, NOSCRIPT_SWEEP_MIN_SLUGS,
 } from './config.js';
 import { readJsonBody, jsonOk, signingSecret, verifyTurnstile, tooManyRequests, jsonErr, SITE_URL } from './respostas.js';
@@ -315,6 +315,9 @@ export async function handleDriveCode(request, env, ctx) {
   if (!porIp.ok) return tooManyRequests(porIp.retryAfter);
   if (!await checkRateLimit(env, await sha256Hex(canonico.chave), 'drive-code-to', EMAIL_CODE_PER_ADDRESS_PER_HOUR, 3600)) {
     return jsonErr('Já enviamos códigos para este e-mail há pouco. Confira a caixa de entrada e o spam.', 429);
+  }
+  if (!await checkRateLimit(env, ip, 'drive-code-ip-dia', EMAIL_CODE_PER_IP_PER_DAY, 86400)) {
+    return jsonErr('Muitos códigos pedidos desta rede hoje. Me chame no WhatsApp que eu libero.', 429);
   }
   if (!await checkRateLimit(env, 'conta', 'drive-code-dia', EMAIL_CODE_DAILY_CAP, 86400)) {
     noteDegraded('código por e-mail esgotado hoje', `teto de ${EMAIL_CODE_DAILY_CAP}/dia atingido — volta na virada UTC`);

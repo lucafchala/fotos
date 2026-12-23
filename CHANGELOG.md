@@ -30,6 +30,12 @@ divergirem, e se o README ficar para trás.
 - **Teclado:** ao passar com Tab, o campo focado do formulário rola até ficar inteiro na tela.
 - **Desempenho para os visitantes:** bloco novo em Métricas com o tempo da foto principal, a resposta ao toque, os pulos da página e os erros mais comuns dos últimos 7 dias. O próprio site soma as medições; não precisa configurar nada (#134).
 
+**Segurança**
+
+- **Um visitante não fecha mais o envio de fotos dos outros:** o limite diário do álbum conta o que chega, não o tamanho prometido.
+- **O código por e-mail da entrada tem limite próprio:** pedidos de código no portão do Drive não derrubam mais a entrada dos projetos por e-mail. E um IP pede no máximo 15 por dia.
+- **O e-mail de confirmação de um pedido** não leva mais texto escolhido por quem pediu (nome de arquivo, endereço de projeto inexistente).
+
 **Por dentro**
 
 - Deploy: reverte também quando o `healthz` não volta, confere a versão promovida e cria a tag num job à parte (#463).

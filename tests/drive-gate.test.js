@@ -4,7 +4,7 @@ import { signToken } from '../src/security.js';
 import { saveEvents, ACCESS_DECLARATIONS, readCounter, degradedHealth, resetDegraded, nomeDeConsentimento, NOME_CONSENTIMENTO_MIN } from '../src/utils.js';
 import { eventHTML } from '../src/ui/event.js';
 import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
-import { DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, EMAIL_CODE_VERIFY_BUCKET, DRIVE_CLICK_BUCKET, EMAIL_CODE_DAILY_CAP, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_TTL_SECS } from '../src/config.js';
+import { DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, EMAIL_CODE_VERIFY_BUCKET, DRIVE_CLICK_BUCKET, EMAIL_CODE_DAILY_CAP, EMAIL_CODE_PER_IP_PER_DAY, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_TTL_SECS } from '../src/config.js';
 
 // The Drive gate is the one endpoint that hands out the real Drive URLs. Every
 // refusal below is a security control, not a UX nicety: a regression that turns
@@ -896,6 +896,13 @@ describe('código por e-mail', () => {
     expect(depois.res.status).toBe(503);
     expect(depois.data.error).toMatch(/WhatsApp/);
     expect(enviados).toHaveLength(EMAIL_CODE_DAILY_CAP);
+  });
+
+  it('um IP só não gasta o dia inteiro dos códigos', async () => {
+    const status = [];
+    for (let i = 0; i <= EMAIL_CODE_PER_IP_PER_DAY; i++) status.push((await pedeCodigo('casamento-ana', `r${i}@exemplo.com`, { ip: '10.3.0.1' })).res.status);
+    expect(status).toEqual([...Array(EMAIL_CODE_PER_IP_PER_DAY).fill(200), 429]);
+    expect((await pedeCodigo('casamento-ana', 'outra@exemplo.com', { ip: '10.3.0.2' })).res.status).toBe(200);
   });
 
   it('Resend recusando vira 502 com mensagem para a pessoa, não 500', async () => {

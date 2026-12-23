@@ -542,7 +542,7 @@ O KV e o D1 da prévia já existem (criados junto com a v2.0, e o esquema do D1 
    | --- | --- | --- |
    | `PREVIA_ADMIN_PASSWORD` | **sim** — pode ser uma senha só da prévia | o KV da prévia começa vazio; é com ela que se entra no painel da prévia pela primeira vez |
    | `PREVIA_SIGNING_SECRET` | **opcional** — sem ele, o build gera um novo a cada publicação; nunca o de produção | nonce de página e token de formulário da prévia não podem valer em produção. O gerado muda a cada push: o que foi emitido antes (vale 2 h) deixa de valer depois — recarregue a página. Para um fixo, `openssl rand -base64 48` |
-   | `PREVIA_RESEND_API_KEY` | sim, a mesma de produção | para testar os e-mails (saem com "[PRÉVIA]") |
+   | `PREVIA_RESEND_API_KEY` | **uma própria da prévia, ou nenhuma** — nunca a de produção | para testar os e-mails (saem com "[PRÉVIA]"). O endereço da prévia é público no PR e o Turnstile dela é o de teste: com a chave de produção, qualquer pessoa gastaria a franquia do site |
    | `PREVIA_ADMIN_EMAIL` | sim, o mesmo | alertas da prévia chegam a você, marcados |
    | `PREVIA_GOOGLE_DRIVE_API_KEY` | sim, a mesma | para testar a galeria própria |
    | `TURNSTILE_SECRET_KEY` | **não** | a prévia usa as chaves de teste (ver acima) |
@@ -574,7 +574,7 @@ Um limite honesto do *KV: leitura falha*: a página de projeto tem dois degraus 
 - **Contar minhas visitas de novo** — apaga o cookie de visita (`fv_<slug>`) de cada projeto: a próxima visita conta (esta não pede o painel; só mexe no seu navegador).
 - **Gerar 90 dias de métricas de exemplo** — troca as métricas da prévia por uma série inventada e determinística (ritmo semanal, pico na semana depois de cada projeto, os três modos do portão), para ver os gráficos sem esperar meses. É a mesma série do `npm run verifica:painel`.
 - **Apagar as métricas desta prévia** — zera contadores e série.
-- **Zerar os limites deste aparelho** — os limites por IP (login, formulários, portão do Drive, código por e-mail), para repetir um teste sem esperar a janela. O **teto diário de códigos por e-mail** (40) continua valendo: ele protege a franquia de e-mail, que a prévia divide com produção quando a chave do Resend é a mesma.
+- **Zerar os limites deste aparelho** — os limites por IP (login, formulários, portão do Drive, código por e-mail), para repetir um teste sem esperar a janela. O **teto diário de códigos por e-mail** (40) continua valendo: mas é contado em cada prévia, separado de produção; por isso a chave do Resend da prévia não pode ser a de produção.
 
 E **Esta prévia**: a versão do site, a etiqueta ou o id da versão publicada e a hora, mais o atalho para o `/api/healthz` dela.
 
@@ -1919,6 +1919,8 @@ e os tetos do código por e-mail.
 | `/api/suporte` | `support` | 20 | 1 h |
 | `/api/drive-code` (por endereço — hash SHA-256 do e-mail, nunca o e-mail) | `drive-code-to` | 3 | 1 h |
 | `/api/drive-code` (teto da conta, protege a franquia do Resend) | `drive-code-dia` | 40 | 24 h (virada UTC) |
+| `/api/drive-code` (por IP, para um só não gastar o dia) | `drive-code-ip-dia` | 15 | 24 h (virada UTC) |
+| `/api/entrada/codigo` (só o e-mail da lista gasta) | `entrada-code-dia` | 40 | 24 h (virada UTC) |
 | `/dashboard/login` (rajada) | `login` | 10 | 10 min |
 | `/dashboard/login` (sustentado) | `login-day` | 60 | 24 h |
 

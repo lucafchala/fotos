@@ -4,7 +4,7 @@
 
 import {
   CONTROLE_SENHA_MIN, TURNSTILE_SITE_KEY, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, CONTROLE_SENHA_ERROS_IP_HORA, CONTROLE_SENHA_ERROS_DIA, CONTROLE_SENHA_ERROS_APARELHO_HORA,
-  EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_DAILY_CAP, EMAIL_RE, CONTROLE_CODIGO_TTL_SECS, EMAIL_CODE_VERIFY_BUCKET,
+  EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, ENTRADA_CODE_DAILY_CAP, EMAIL_RE, CONTROLE_CODIGO_TTL_SECS, EMAIL_CODE_VERIFY_BUCKET,
   CONTROLE_CODIGO_TENTATIVAS, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA,
 } from './config.js';
 import { hashSenhaPrevia, senhaPreviaConfere } from './senha-previa.js';
@@ -319,7 +319,7 @@ export async function handleEntradaCodigo(request, env, ctx) {
   // As duas cotas do dia são olhadas ANTES de saber se o e-mail está na lista:
   // a recusa é a mesma para todo mundo, e ninguém fica esperando um código que
   // não vai sair.
-  if (!await peekRateLimit(env, 'conta', 'drive-code-dia', EMAIL_CODE_DAILY_CAP, 86400) || !await haCotaDeEmail(env)) {
+  if (!await peekRateLimit(env, 'conta', 'entrada-code-dia', ENTRADA_CODE_DAILY_CAP, 86400) || !await haCotaDeEmail(env)) {
     noteDegraded('código por e-mail esgotado hoje', 'teto de e-mails do dia atingido — volta na virada UTC');
     return jsonErr('O envio de códigos está fora do ar por hoje. Use outra forma de entrar ou fale com o fotógrafo pela página /suporte.', 503);
   }
@@ -331,7 +331,7 @@ export async function handleEntradaCodigo(request, env, ctx) {
       if (!evento || !metodosDoControle(evento).email) return;
       const lista = await leListaDeEmails(/** @type {D1Database} */ (env.CONSENT_DB), slug);
       if (!emailNaLista(lista, email)) return;
-      if (!await checkRateLimit(env, 'conta', 'drive-code-dia', EMAIL_CODE_DAILY_CAP, 86400)) { noteDegraded('código por e-mail esgotado hoje', `teto de ${EMAIL_CODE_DAILY_CAP}/dia atingido`); return; }
+      if (!await checkRateLimit(env, 'conta', 'entrada-code-dia', ENTRADA_CODE_DAILY_CAP, 86400)) { noteDegraded('código por e-mail esgotado hoje', `teto de ${ENTRADA_CODE_DAILY_CAP}/dia atingido`); return; }
       if (!await cotaDeEmail(env)) return;
       await sendDriveCodeEmail(env, { to: email, code, eventTitle: String(evento.title || slug), ttlMin: Math.round(CONTROLE_CODIGO_TTL_SECS / 60) });
     } catch (e) {

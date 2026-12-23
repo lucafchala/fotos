@@ -196,6 +196,13 @@ export const EMAIL_CODE_PER_ADDRESS_PER_HOUR = 3;
 // dividida com suporte, remoção e alertas — este teto é o que garante que um
 // abuso do código por e-mail não cale os outros e-mails do site.
 export const EMAIL_CODE_DAILY_CAP = 40;
+// O código da ENTRADA (projeto com controle por e-mail) tem o seu próprio dia:
+// só quem está na lista do dono o gasta. Quando os dois dividiam um balde, os
+// 40 pedidos do portão do Drive (sem Turnstile, de propósito: é o socorro de
+// quem não passa nele) fechavam a entrada de todos os projetos até a virada.
+export const ENTRADA_CODE_DAILY_CAP = 40;
+// E um IP sozinho não leva o dia inteiro do portão do Drive.
+export const EMAIL_CODE_PER_IP_PER_DAY = 15;
 // Avisos por e-mail ao AUTOR de uma foto (créditos com e-mail; v3.1). Teto
 // próprio do dia, abaixo do dos códigos: dos 100 e-mails/dia do plano gratuito
 // do Resend, 40 são de códigos e 20 destes avisos; sobram 40 para suporte,
@@ -965,7 +972,7 @@ export const ENVIO_PASSE_IP_BUCKET = { capacity: 600, perHour: 600 };
 // Tetos do DIA, por álbum (contador atômico, src/counters.js). São o freio de
 // um script com passe válido despejando lixo: o Drive é do dono.
 export const ENVIO_TETO_ARQUIVOS_DIA = 40000;
-export const ENVIO_TETO_MB_DIA = 200 * 1024;
+export const ENVIO_TETO_MB_DIA = 200 * 1024; // conta o que CHEGA, não o que se promete
 // Abaixo disto de espaço livre no Drive o site para de aceitar envio (e o
 // healthz avisa antes: ENVIO_AVISO_DRIVE_BYTES). O Drive cheio também para o
 // Gmail e o Fotos da conta: melhor recusar foto do que travar a conta do dono.

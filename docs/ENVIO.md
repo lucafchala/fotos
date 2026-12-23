@@ -146,7 +146,7 @@ abrir o Drive quando os três segredos forem apagados
 | Arquivo | até 5 GB; só foto e vídeo (`ENVIO_TIPOS`), extensão **e** primeiros bytes | `ENVIO_MAX_BYTES`, `bytesConferem` |
 | Parte | múltiplo de 256 KiB (menos a última), até 32 MiB por pedido; a página usa de 1 a 16 MiB, adaptativa | `ENVIO_PARTE_*` |
 | Por IP | 600 passes/h, 30 mil arquivos/h, 200 mil partes/h — largo de propósito: a turma divide o Wi-Fi da festa | `ENVIO_*_IP_BUCKET` |
-| Por álbum, por dia | 40 mil arquivos e 200 GB | `ENVIO_TETO_*_DIA` (contador atômico; sem ele, falha aberta e fica no healthz) |
+| Por álbum, por dia | 40 mil arquivos começados e 200 GB recebidos (contam os bytes que chegam, não o tamanho prometido; o que já começou pode terminar, até o dobro) | `ENVIO_TETO_*_DIA` (contador atômico; sem ele, falha aberta e fica no healthz) |
 | Espaço | recusa abaixo de 2 GB livres; o healthz avisa abaixo de 10 GB | `ENVIO_MARGEM_DRIVE_BYTES`, `ENVIO_AVISO_DRIVE_BYTES` |
 | Assinatura | 2 a 40 caracteres, letras/números/espaço/ponto/apóstrofo/hífen, começa por letra | `limpaAssinatura` |
 
