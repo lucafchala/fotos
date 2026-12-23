@@ -20,9 +20,9 @@
 // arquivo no cache do GitHub Actions — e o repositório é público: o workflow
 // de um pull request vindo de um fork consegue restaurar um cache do
 // repositório, e o arquivo tinha o ID de toda foto do álbum, inclusive antes
-// do lançamento. Sem o token (execução à mão, fora do Actions), o estado fica
-// num arquivo local (ROSTO_ESTADO); no Actions, sem o token, o indexador não
-// roda.
+// do lançamento. Sem o token o indexador não roda, nem à mão: até a 6.17.0 um
+// arquivo local guardava o estado nesse caso. Nenhum workflow usava, e duas casas para
+// o mesmo estado convidavam a pagar de novo por foto já indexada.
 //
 // O LOG É PÚBLICO (os logs do Actions de um repositório público abrem para
 // qualquer conta do GitHub). Por isso este script só imprime CONTAGENS: nunca
@@ -60,14 +60,12 @@
 // Variáveis: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION (padrão
 // sa-east-1), ROSTO_SLUGS (os slugs dos álbuns, separados por vírgula),
 // ROSTO_SITE (padrão https://fotos.lucafchala.com), ROSTO_INDEXADOR_TOKEN (lê
-// o álbum antes do lançamento, manda o que leu e guarda o estado),
-// ROSTO_ESTADO (só sem o token: o arquivo local do estado, padrão
-// .rosto-estado.json), ROSTO_MAX_NOVAS (padrão 3000 por execução),
+// o álbum antes do lançamento, manda o que leu e guarda o estado; só o modo
+// ROSTO_SECO dispensa), ROSTO_MAX_NOVAS (padrão 3000 por execução),
 // ROSTO_MAX_MINUTOS (padrão 35: passou disso, para de pegar foto nova, envia o
 // que tem e grava o estado — a próxima execução continua de onde parou),
 // ROSTO_SECO=1 (só conta).
 
-import { readFile, writeFile } from 'node:fs/promises';
 import { rekognition, base64, ErroAws } from '../src/aws.js';
 import { colecoes, idExterno, lerIdExterno, MARCA_SAIU, limpaRostosDeQuemSaiu } from '../src/rosto.js';
 import { ROSTO_REGIAO_PADRAO, BUSCA_LOTE_MAX, ROSTO_FOTOS_POR_DIA, AQUECE_LARGURAS, AQUECE_FOTOS_POR_EXECUCAO, ROSTO_AUSENTE_DIAS, ROSTO_AUSENTES_AVISO } from '../src/config.js';
@@ -261,7 +259,7 @@ async function enviaBusca(site, slug, itens, remover, novas = []) {
 }
 
 // ---------------------------------------------------------------------------
-// O estado: no site (com o token) ou num arquivo local (sem ele)
+// O estado: no site
 // ---------------------------------------------------------------------------
 /**
  * @typedef {{ vistas: Set<string>, descritas: Set<string>, qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: Set<string>, quentesLarguras: string, ausentes: Map<string, string>, movidas: Set<string>, geracaoPedida: number, rosto: boolean, ocultas: Set<string>, leituras: string[] | null, progresso: { total: number, pendentes: number, semRosto?: boolean, maxDia?: number } | null, texto: boolean, tentativas: Map<string, number> }} Estado
@@ -296,36 +294,20 @@ export function diasEntre(de, ate) {
 /**
  * Onde o estado de um álbum é lido e gravado. Grava só quando mudou (uma
  * execução sem foto nova não escreve nada).
- * @param {{ site: string, slug: string, token: string, arquivo: string }} o
+ * @param {{ site: string, slug: string, token: string }} o
  */
 function guardaDoEstado(o) {
   let gravado = '';
-  /** @type {Record<string, any> | null} */
-  let doArquivo = null;
   return {
     /** @returns {Promise<Estado>} */
     async le() {
+      const r = await fetch(`${o.site}/api/busca/estado?slug=${encodeURIComponent(o.slug)}`, { headers: { 'User-Agent': UA, 'X-Rosto-Indexador': o.token } });
+      // Sem o estado NÃO se segue: indexar "do zero" pagaria de novo por
+      // cada foto. A execução para, e a próxima tenta outra vez.
+      if (!r.ok) throw new ErroDoIndexador(`leitura do estado HTTP ${r.status}`);
       /** @type {any} */
-      let bruto;
-      // A conta do progresso só vem da resposta do site, nunca do arquivo do modo
-      // à mão: dado de arquivo não vai para o corpo de um pedido de rede.
-      /** @type {any} */
-      let progressoDoSite = null;
-      if (o.token) {
-        const r = await fetch(`${o.site}/api/busca/estado?slug=${encodeURIComponent(o.slug)}`, { headers: { 'User-Agent': UA, 'X-Rosto-Indexador': o.token } });
-        // Sem o estado NÃO se segue: indexar "do zero" pagaria de novo por
-        // cada foto. A execução para, e a próxima tenta outra vez.
-        if (!r.ok) throw new ErroDoIndexador(`leitura do estado HTTP ${r.status}`);
-        bruto = await r.json();
-        progressoDoSite = bruto && bruto.progresso;
-      } else {
-        try { doArquivo = JSON.parse(await readFile(o.arquivo, 'utf8')); } catch { doArquivo = {}; }
-        const a = /** @type {Record<string, any>} */ (doArquivo);
-        // O formato do arquivo é o de sempre: `<slug>`, `<slug>#busca`, `<slug>#qualidade`.
-        // À mão não há painel a consultar: a busca vale como ligada e ninguém pediu para refazer.
-        const extra = a[`${o.slug}#rosto`] && typeof a[`${o.slug}#rosto`] === 'object' ? a[`${o.slug}#rosto`] : {};
-        bruto = { vistas: a[o.slug], descritas: a[`${o.slug}#busca`], qualidade: a[`${o.slug}#qualidade`], geracao: extra.geracao, limpar: extra.limpar, dia: extra.dia, noDia: extra.noDia, quentes: extra.quentes, quentesLarguras: extra.quentesLarguras, tentativas: extra.tentativas, ausentes: extra.ausentes, movidas: extra.movidas, geracaoPedida: extra.geracao, rosto: true };
-      }
+      const bruto = await r.json();
+      const progressoDoSite = bruto && bruto.progresso;
       const lista = (/** @type {unknown} */ v) => (Array.isArray(v) ? v.filter(x => typeof x === 'string') : []);
       /** @type {Estado} */
       const numero = (/** @type {unknown} */ v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
@@ -342,7 +324,7 @@ function guardaDoEstado(o) {
         ausentes: new Map(lista(bruto && bruto.ausentes).map(x => x.split('@')).filter(p => p.length === 2 && ID_RE.test(p[0]) && /^\d{4}-\d{2}-\d{2}$/.test(p[1])).map(([id, dia]) => [id, dia])),
         movidas: new Set(lista(bruto && bruto.movidas)),
         tentativas: new Map(lista(bruto && bruto.tentativas).map(x => x.split('@')).filter(p => p.length === 2 && ID_RE.test(p[0]) && numero(Number(p[1]))).map(([id, n]) => [id, Number(n)])),
-        // Site antigo (sem o campo) ou execução à mão: nenhuma foto sai na hora.
+        // Site antigo (sem o campo): nenhuma foto sai na hora.
         ocultas: new Set(lista(bruto && bruto.ocultas)),
         // Leituras escolhidas pelo projeto (buscaLeituras); null = sem campo, vale a global.
         leituras: Array.isArray(bruto && bruto.leituras) ? lista(bruto.leituras) : null,
@@ -355,18 +337,12 @@ function guardaDoEstado(o) {
     async grava(estado) {
       const texto = textoDoEstado(estado);
       if (texto === gravado) return;
-      if (o.token) {
-        const r = await fetch(`${o.site}/api/busca/estado`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'X-Rosto-Indexador': o.token },
-          body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas], ...(estado.tentativas.size ? { tentativas: listaDeTentativas(estado.tentativas) } : {}), progresso: estado.progresso }),
-        });
-        if (!r.ok) throw new ErroDoIndexador(`gravação do estado HTTP ${r.status}`);
-      } else {
-        const a = { ...(doArquivo || {}), [o.slug]: [...estado.vistas], [`${o.slug}#busca`]: [...estado.descritas], [`${o.slug}#qualidade`]: estado.qualidade, [`${o.slug}#rosto`]: { geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas], tentativas: listaDeTentativas(estado.tentativas), progresso: estado.progresso } };
-        doArquivo = a;
-        await writeFile(o.arquivo, JSON.stringify(a));
-      }
+      const r = await fetch(`${o.site}/api/busca/estado`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'X-Rosto-Indexador': o.token },
+        body: JSON.stringify({ slug: o.slug, vistas: [...estado.vistas], descritas: [...estado.descritas], qualidade: estado.qualidade, geracao: estado.geracao, limpar: estado.limpar, dia: estado.dia, noDia: estado.noDia, quentes: [...estado.quentes], quentesLarguras: estado.quentesLarguras, ausentes: listaDeAusentes(estado.ausentes), movidas: [...estado.movidas], ...(estado.tentativas.size ? { tentativas: listaDeTentativas(estado.tentativas) } : {}), progresso: estado.progresso }),
+      });
+      if (!r.ok) throw new ErroDoIndexador(`gravação do estado HTTP ${r.status}`);
       gravado = texto;
     },
   };
@@ -484,7 +460,6 @@ export async function principal() {
   const slugs = String(process.env.ROSTO_SLUGS || '').split(',').map(s => s.trim()).filter(s => /^[a-z0-9][a-z0-9-]*$/.test(s));
   const site = (process.env.ROSTO_SITE || 'https://fotos.lucafchala.com').replace(/\/+$/, '');
   const token = process.env.ROSTO_INDEXADOR_TOKEN || '';
-  const arqEstado = process.env.ROSTO_ESTADO || '.rosto-estado.json';
   const maxNovas = Number(process.env.ROSTO_MAX_NOVAS) || 3000;
   const maxDia = Number(process.env.ROSTO_MAX_DIA) || ROSTO_FOTOS_POR_DIA;
   const maxAquece = process.env.ROSTO_AQUECE === '0' ? 0 : AQUECE_FOTOS_POR_EXECUCAO;
@@ -499,8 +474,8 @@ export async function principal() {
   const descrever = process.env.ROSTO_DESCREVER !== '0' && !!token && leituras.size > 0;
   if (!slugs.length) { console.log('ROSTO_SLUGS vazio: nada a fazer.'); return; }
   if (!seco && (!cred.chave || !cred.segredo)) throw new ErroDoIndexador('faltam AWS_ACCESS_KEY_ID e AWS_SECRET_ACCESS_KEY');
-  // No Actions o estado não pode ficar em arquivo (nem em cache): ver o topo.
-  if (!seco && !token && process.env.GITHUB_ACTIONS === 'true') throw new ErroDoIndexador('falta ROSTO_INDEXADOR_TOKEN (sem ele o estado não tem onde ficar)');
+  // Sem o token não há onde ler nem guardar o estado: ver o topo.
+  if (!seco && !token) throw new ErroDoIndexador('falta ROSTO_INDEXADOR_TOKEN (sem ele o estado não tem onde ficar)');
 
   for (const [n, slug] of slugs.entries()) {
     // O rótulo do álbum no log: a posição na lista, nunca o slug.
@@ -510,7 +485,7 @@ export async function principal() {
     const { todas: fotos, info, eventos, completo } = await fotosDoAlbum(site, slug);
     console.log(`${album}: ${fotos.size} fotos${eventos ? ` em ${eventos} eventos` : ''}.`);
     if (seco) continue;
-    const guarda = guardaDoEstado({ site, slug, token, arquivo: arqEstado });
+    const guarda = guardaDoEstado({ site, slug, token });
     const estado = await guarda.le();
     // Leituras deste projeto (ver leiturasDoProjeto): só fotos novas seguem a regra.
     const leiturasAqui = leiturasDoProjeto(estado.leituras, leituras, estado.texto);
