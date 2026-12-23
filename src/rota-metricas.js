@@ -5,7 +5,7 @@
 
 import {
   getEvents, readCounters, readSerie, hojeEmSaoPaulo, diaMenos, validateSlug, readTopFotos, verifySession, noteKvFailure, limparMensagemErro,
-  PERF_ERR_MAX,
+  PERF_ERR_MAX, PERF_ERR_LEN,
 } from './utils.js';
 import { checkAuth, jsonOk, jsonErr, adminHtml, redirect, notFound, readJsonBody } from './respostas.js';
 import { alvoDaGaleria, urlLh3, parseCreditos, comCapasVisiveis, normalizaOcultas } from './drive.js';
@@ -136,6 +136,78 @@ export async function handleMetricsDiario(request, env, url) {
     } catch (err) { console.error('metricas: nomes dos capítulos indisponíveis', err); }
   }));
   return jsonOk({ hoje, dias, primeiroDia, projetos, capitulos, nomesCapitulos, gate, gateTotal });
+}
+
+// ---------------------------------------------------------------------------
+// API: desempenho para os visitantes (#134), só o dono
+// ---------------------------------------------------------------------------
+// Lê de volta o que `handlePerfBeacon` grava no Analytics Engine, pela SQL API.
+// O segredo é PERF_LEITURA_TOKEN (Account Analytics: Read), nunca o
+// CF_ANALYTICS_TOKEN: aquele é o código público da Web Analytics e vai no HTML.
+//
+// Uma consulta por medida: `-1` é o "sem dado" do beacon e sai no WHERE, porque
+// a SQL API não tem quantile com condição.
+const PERF_MEMO_MS = 5 * 60 * 1000;
+/** @type {{ em: number, corpo: any }} */
+let perfMemo = { em: 0, corpo: null };
+/** @type {Record<string, string>} medida → coluna gravada pelo beacon */
+const PERF_COLUNAS = { lcp: 'double2', inp: 'double7', cls: 'double8' };
+
+/**
+ * @param {Env} env
+ * @param {string} sql
+ * @returns {Promise<any[]>}
+ */
+async function consultaPerf(env, sql) {
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.PERF_CONTA_ID}/analytics_engine/sql`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.PERF_LEITURA_TOKEN}` },
+    body: sql,
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!r.ok) throw new Error(`SQL API respondeu ${r.status}`);
+  const d = /** @type {any} */ (await r.json());
+  if (!d || !Array.isArray(d.data)) throw new Error('SQL API sem data');
+  return d.data;
+}
+
+/**
+ * @param {Request} request
+ * @param {Env} env
+ */
+export async function handleMetricsDesempenho(request, env) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  // O ID entra no endereço da API: fora do formato, é erro de configuração.
+  if (!env.PERF_LEITURA_TOKEN || !/^[0-9a-f]{32}$/.test(env.PERF_CONTA_ID || '')) return jsonOk({ configurado: false });
+  if (perfMemo.corpo && Date.now() - perfMemo.em < PERF_MEMO_MS) return jsonOk(perfMemo.corpo);
+
+  const janela = "FROM fotos_perf WHERE timestamp > NOW() - INTERVAL '7' DAY";
+  const nomes = Object.keys(PERF_COLUNAS);
+  try {
+    const [erros, ...medidas] = await Promise.all([
+      consultaPerf(env, `SELECT blob4 AS tipo, blob5 AS msg, SUM(_sample_interval) AS n ${janela} AND index1 = 'error' GROUP BY tipo, msg ORDER BY n DESC LIMIT 5`),
+      ...nomes.map(m => consultaPerf(env, `SELECT blob1 AS pagina, quantileExactWeighted(0.75)(${PERF_COLUNAS[m]}, _sample_interval) AS p75, SUM(_sample_interval) AS n ${janela} AND index1 != 'error' AND ${PERF_COLUNAS[m]} >= 0 GROUP BY pagina`)),
+    ]);
+    /** @type {Record<string, Record<string, { p75: number, n: number }>>} */
+    const paginas = {};
+    medidas.forEach((linhas, i) => {
+      for (const l of linhas) {
+        const p75 = Number(l.p75), n = Number(l.n);
+        if (!Number.isFinite(p75) || !(n > 0) || !['gallery', 'event'].includes(l.pagina)) continue;
+        (paginas[l.pagina] || (paginas[l.pagina] = {}))[nomes[i]] = { p75, n };
+      }
+    });
+    const corpo = {
+      configurado: true, dias: 7, paginas,
+      erros: erros.map(e => ({ tipo: String(e.tipo || ''), msg: String(e.msg || '').slice(0, PERF_ERR_LEN), n: Number(e.n) || 0 })),
+    };
+    perfMemo = { em: Date.now(), corpo };
+    return jsonOk(corpo);
+  } catch (err) {
+    console.error('metricas: leitura do desempenho falhou', err);
+    return jsonErr('A Cloudflare não respondeu à leitura do desempenho.', 502);
+  }
 }
 
 // ---------------------------------------------------------------------------

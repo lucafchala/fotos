@@ -141,7 +141,7 @@ describe('rotas', () => {
 describe('painel: o interruptor "Destaque máximo no site"', () => {
   it('existe, é lido do projeto, vai no rascunho e é gravado', () => {
     const h = dashboardHTML([], [], 'N');
-    expect(h).toContain('<input type="checkbox" id="f-destaque-maximo" aria-describedby="dica-destaque-maximo">');
+    expect(h).toContain('<input type="checkbox" id="f-destaque-maximo" aria-describedby="dica-destaque-maximo-curta dica-destaque-maximo-mais">');
     expect(h).toContain("document.getElementById('f-destaque-maximo').checked = !!(e && e.destaqueMaximo);");
     expect(h).toContain("destaqueMaximo: chk('f-destaque-maximo')");
     expect(h).toContain("setChk('f-destaque-maximo', f.destaqueMaximo)");

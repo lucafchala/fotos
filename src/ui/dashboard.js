@@ -271,6 +271,22 @@ export function cardProjetoPainel(e, h, marcado) {
     + '</div>';
 }
 
+/**
+ * Ajuda longa (#459): o essencial à vista e o resto em "Saiba mais". O campo
+ * descreve os dois pedaços (`aria-describedby="id-curta id-mais"`), nunca a
+ * caixa: o texto recolhido some da descrição dela.
+ * @param {string} id
+ * @param {string} curta HTML que fica à vista (avisos de risco vêm aqui)
+ * @param {string} mais HTML recolhido
+ * @param {{ classe?: string, estilo?: string }} [opc]
+ */
+function ajuda(id, curta, mais, { classe = 'field-hint', estilo = '' } = {}) {
+  return '<div class="' + classe + '" id="' + id + '"' + (estilo ? ' style="' + estilo + '"' : '') + '>'
+    + '<span id="' + id + '-curta">' + curta + '</span>'
+    + '<details class="saiba"><summary aria-describedby="' + id + '-curta">Saiba mais</summary>'
+    + '<div id="' + id + '-mais">' + mais + '</div></details></div>';
+}
+
 // ---------------------------------------------------------------------------
 // Aba "Atalhos" (v6.4.0): todas as funções do site e dos álbuns num lugar só
 // ---------------------------------------------------------------------------
@@ -413,7 +429,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   // ("Todos"), para a lista não mudar de tamanho quando o script assume.
   const sorted = sortEvents(events);
   /** @param {number} n */
-  const noun = n => n === 1 ? 'evento' : 'eventos';
+  const noun = n => n === 1 ? 'projeto' : 'projetos';
   const ssrCount = `${sorted.length} ${noun(sorted.length)}`;
   // A aba "Entre Nós" só existe havendo um projeto com texto de abertura.
   const temEntreNos = events.some(e => e && e.galeriaAbertura);
@@ -436,7 +452,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     icones: ICONES,
   };
   const ssrList = sorted.length === 0
-    ? '<p class="empty">Nenhum evento ainda. Toque em "Novo evento" para criar o primeiro.</p>'
+    ? '<p class="empty">Nenhum projeto ainda. Toque em "Novo projeto" para criar o primeiro.</p>'
     : sorted.map(e => cardProjetoPainel(e, ajudaServidor, null)).join('');
 
 
@@ -728,7 +744,18 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .rank-resto{font-size:.75rem;color:var(--text3);margin:.5rem .65rem 0}
     .tabela-rolavel{max-height:360px;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:.75rem;border:1px solid var(--border);border-radius:10px}
     .tabela-rolavel .metrics-table td,.tabela-rolavel .metrics-table th{padding:.5rem .75rem;font-variant-numeric:tabular-nums}
-    .tabela-rolavel .metrics-table th{position:sticky;top:0;background:var(--bg2)}
+    .faixa-perf{font-size:.75rem;color:var(--text2)}
+    .faixa-perf[data-faixa="bom"]{color:#7ccf8a}
+    .faixa-perf[data-faixa="médio"]{color:#e0b84c}
+    .faixa-perf[data-faixa="ruim"]{color:#ff8a80}
+    .perf-erros-t{font-size:.85rem;margin:1.1rem 0 .4rem}
+    .perf-erros{list-style:none;padding:0;margin:0}
+    .perf-erros li{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-bottom:1px solid var(--border);font-size:.8rem}
+    .perf-erros code{overflow-wrap:anywhere;min-width:0}
+    .perf-erros span{flex:none;color:var(--text2)}
+    .tabela-rolavel .metrics-table tbody th{border-bottom-color:#161616}
+    .tabela-rolavel .metrics-table tbody tr:last-child th{border-bottom:none}
+    .tabela-rolavel .metrics-table thead th{position:sticky;top:0;background:var(--bg2)}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
     /* Métricas no celular: os botões de um bloco descem para baixo do texto
        em vez de espremê-lo numa coluna; o número de cada projeto vai para a
@@ -815,6 +842,18 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .bf-sec{margin:1.5rem 0 0;padding-top:1.25rem;border-top:1px solid var(--border)}
     .bf-sec:first-of-type{margin-top:0}
     .bf-sec-tit{font-size:.9rem;font-weight:600;margin:0 0 .5rem}
+    /* A seta e o 44 px são do celular; no computador o alvo pode ser menor. */
+    /* Sem isto o navegador tira o texto fechado da árvore de acessibilidade, e
+       o campo que o descreve só leria a primeira frase. Com display:none, quem
+       é citado por aria-describedby continua lido. */
+    .saiba:not([open])::details-content{content-visibility:visible}
+    .saiba:not([open])>div{display:none}
+    .saiba>summary{display:inline-flex;align-items:center;gap:.35rem;min-height:44px;cursor:pointer;list-style:none;color:var(--text2);border-radius:4px}
+    .saiba>summary::-webkit-details-marker{display:none}
+    .saiba>summary::before{content:'▸';display:inline-block;width:.8rem;color:var(--text3)}
+    .saiba[open]>summary::before{content:'▾'}
+    .saiba>summary:focus-visible{outline:2px solid #c0a060;outline-offset:2px}
+    @media(min-width:900px){.saiba>summary{min-height:32px}}
     .avancado{border:1px solid var(--border);border-radius:12px;background:var(--bg2);margin:.5rem 0 1rem}
     .avancado>summary{display:flex;align-items:center;gap:.5rem;min-height:44px;padding:0 1rem;cursor:pointer;list-style:none;font-size:.85rem;font-weight:500;color:var(--text2);border-radius:12px}
     .avancado>summary::-webkit-details-marker{display:none}
@@ -1091,12 +1130,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <button class="btn-sm" id="mass-toggle" data-onclick="toggleMassMode">Selecionar vários</button>
         <button class="btn-add" data-onclick="openForm">
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Novo evento
+          Novo projeto
         </button>
       </div>
     </div>
     <div class="bloco filtros">
-      <input type="search" id="evt-search" placeholder="Buscar por título, URL ou categoria…" data-oninput="renderEventList" aria-label="Buscar eventos">
+      <input type="search" id="evt-search" placeholder="Buscar por título, URL ou categoria…" data-oninput="renderEventList" aria-label="Buscar projetos">
       <div class="filtros-selects">
         <select id="category-filter" data-onchange="renderEventList" aria-label="Filtrar por categoria">${catFilterOptionsSSR}</select>
         <select id="evt-ordem" data-onchange="renderEventList" aria-label="Ordenar projetos por">
@@ -1295,6 +1334,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div id="metrics-ranking" class="ranking"><p class="empty">Carregando…</p></div>
     </div>
 
+    <div class="bloco" id="bloco-desempenho">
+      <h2>Desempenho para os visitantes</h2>
+      <p class="bloco-desc">O que os aparelhos de quem visita mediram nos últimos 7 dias, sem identificar ninguém. Três em cada quatro visitas foram iguais ou melhores que o número.</p>
+      <div id="desempenho" aria-live="polite"><p class="empty">Carregando…</p></div>
+    </div>
+
     <div class="bloco">
       <div class="bloco-cabeca">
         <div>
@@ -1424,7 +1469,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="grade-blocos">
         <div class="bloco">
           <h3>Selo de agenda</h3>
-          <p class="bloco-desc">Uma frase curta no topo da galeria e da página Sobre — por exemplo "Agendando para janeiro/2027" ou "Agenda fechada até março". Vazio, o selo some.</p>
+          ${ajuda('dica-agenda', `Uma frase curta no topo da galeria e da página Sobre. Vazio, o selo some.`,
+            `Por exemplo: "Agendando para janeiro/2027" ou "Agenda fechada até março".`, { classe: 'bloco-desc' })}
           <div class="cat-add" style="margin-top:1rem">
             <input type="text" id="agenda-texto" value="${esc(agenda)}" placeholder="Aceitando novos projetos" maxlength="${AGENDA_MAX_LEN}" data-keydown="saveAgenda" aria-label="Texto do selo de agenda">
             <button class="btn-sm" data-onclick="saveAgenda">Salvar</button>
@@ -1432,7 +1478,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         </div>
         <div class="bloco">
           <h3>Categorias</h3>
-          <p class="bloco-desc">Usadas para filtrar a galeria. Para aplicar uma categoria a vários eventos de uma vez, use "Selecionar vários" em Projetos.</p>
+          <p class="bloco-desc">Usadas para filtrar a galeria. Para aplicar uma categoria a vários projetos de uma vez, use "Selecionar vários" em Projetos.</p>
           <div id="cat-list" class="cat-list" style="margin-top:1rem"></div>
           <div class="cat-add">
             <input type="text" id="cat-new" placeholder="Nova categoria" maxlength="40" data-keydown="createCategory" aria-label="Nome da nova categoria">
@@ -1447,7 +1493,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="grade-blocos">
         <div class="bloco">
           <h3>Backup dos dados</h3>
-          <p class="bloco-desc">Entram: eventos, categorias, pedidos de remoção (com e-mail e telefone de quem pediu), o registro de consentimento (com o IP e o aparelho de cada aceite), a prestação de contas e quem saiu da busca pelo rosto. Não entram: a agenda, as fotos, os pedidos, pessoas e aparelhos do acesso só para aprovados, a lista de formandos, a lista de e-mails do controle de acesso, os ajustes do indexador, as inscrições de aviso e os contadores. É dado pessoal de terceiros: guarde o arquivo protegido, de preferência criptografado, e apague as cópias antigas no mesmo prazo do registro. Não há backup automático: baixe depois de mudanças importantes.</p>
+          ${ajuda('dica-backup', `É dado pessoal de terceiros: guarde o arquivo protegido, de preferência criptografado, e apague as cópias antigas no mesmo prazo do registro. Não há backup automático: baixe depois de mudanças importantes.`,
+            `Entram: projetos, categorias, pedidos de remoção (com e-mail e telefone de quem pediu), o registro de consentimento (com o IP e o aparelho de cada aceite), a prestação de contas e quem saiu da busca pelo rosto. Não entram: a agenda, as fotos, os pedidos, pessoas e aparelhos do acesso só para aprovados, a lista de formandos, a lista de e-mails do controle de acesso, os ajustes do indexador, as inscrições de aviso e os contadores.`, { classe: 'bloco-desc' })}
           <p class="backup-ultimo" id="backup-ultimo"></p>
           <button class="btn-sm" style="margin-top:1rem" data-onclick="downloadBackup">⬇ Baixar backup JSON</button>
         </div>
@@ -1461,7 +1508,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <div class="bloco sensivel">
           <span class="sensivel-aviso">Pede confirmação digitada</span>
           <h3>Restaurar backup</h3>
-          <p class="bloco-desc">Nenhum dado atual é apagado: os eventos do arquivo são mesclados com os que já existem (o mais recente vence). Pedidos de remoção e aceites do registro de consentimento só entram se ainda não existirem — um aceite já gravado nunca é alterado.</p>
+          <p class="bloco-desc">Nenhum dado atual é apagado: os projetos do arquivo são mesclados com os que já existem (o mais recente vence). Pedidos de remoção e aceites do registro de consentimento só entram se ainda não existirem — um aceite já gravado nunca é alterado.</p>
           <div class="field" style="margin-top:1rem">
             <label for="restore-file">Arquivo de backup (.json)</label>
             <input type="file" id="restore-file" accept=".json" class="arquivo">
@@ -1530,7 +1577,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   <div class="overlay" id="overlay">
     <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="form-title">
       <div class="sheet-head">
-        <h2 id="form-title">Adicionar evento</h2>
+        <h2 id="form-title">Adicionar projeto</h2>
         <button class="icon-btn" data-onclick="closeForm" aria-label="Fechar">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -1597,7 +1644,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             </div>
             <div class="field">
               <label for="f-promised">Data prometida de entrega <span class="dica-rotulo">(opcional)</span></label>
-              <div class="field-hint" style="margin-bottom:.625rem">Se passar da data e o evento ainda não estiver "Entregue", ele aparece destacado em vermelho na lista.</div>
+              <div class="field-hint" style="margin-bottom:.625rem">Se passar da data e o projeto ainda não estiver "Entregue", ele aparece destacado em vermelho na lista.</div>
               <input type="date" id="f-promised">
             </div>
             <div class="field">
@@ -1617,7 +1664,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <!-- Parágrafo, e não rótulo de campo: titula uma LISTA de campos.
                  A lista se apresenta como grupo com este título. -->
             <p class="rotulo-campo" id="rot-capas">Fotos de capa <span class="dica-rotulo">(até 6)</span></p>
-            <div class="field-hint" style="margin-bottom:.625rem">A primeira foto aparece como miniatura na galeria. Escolha as fotos na pasta do projeto, ou cole links do Drive ou URLs diretas de imagem.</div>
+            ${ajuda('dica-capas', `A primeira foto aparece como miniatura na galeria.`,
+              `Escolha as fotos na pasta do projeto, ou cole links do Drive ou URLs diretas de imagem.`, { estilo: 'margin-bottom:.625rem' })}
             <div class="photo-list" id="photo-list" role="group" aria-labelledby="rot-capas"></div>
             <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.25rem">
               <button type="button" class="btn-add-photo" id="btn-add-photo" data-onclick="addPhotoInput">
@@ -1653,23 +1701,25 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="toggle-row">
               <label class="toggle-label" for="f-galeria-capitulos">Galeria por capítulos (uma página por evento/subpasta)</label>
               <label class="toggle">
-                <input type="checkbox" id="f-galeria-capitulos" aria-describedby="dica-galeria-capitulos">
+                <input type="checkbox" id="f-galeria-capitulos" aria-describedby="dica-galeria-capitulos-curta dica-galeria-capitulos-mais">
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-galeria-capitulos" style="margin-top:.5rem">Desligado, a galeria é uma página só, com uma seção por subpasta. Ligado, <code>/galeria/&lt;projeto&gt;</code> vira um índice com um cartão por <strong>subpasta de primeiro nível</strong> (nome sem o número de ordem, anos do mais novo ao mais antigo) e cada uma abre numa página própria. Boa para pasta com muitos eventos, que no modo comum passa do limite e fica com a lista parcial. Os links antigos de download levam à foto dentro do capítulo dela.</div>
+            ${ajuda('dica-galeria-capitulos', `Desligado, a galeria é uma página só, com uma seção por subpasta.`,
+              `Ligado, <code>/galeria/&lt;projeto&gt;</code> vira um índice com um cartão por <strong>subpasta de primeiro nível</strong> (nome sem o número de ordem, anos do mais novo ao mais antigo) e cada uma abre numa página própria. Boa para pasta com muitos eventos, que no modo comum passa do limite e fica com a lista parcial. Os links antigos de download levam à foto dentro do capítulo dela.`, { estilo: 'margin-top:.5rem' })}
           </div>
           <div class="field">
             <div class="toggle-row">
               <label class="toggle-label" for="f-galeria-auto">Atualização automática da lista de fotos</label>
               <label class="toggle">
-                <input type="checkbox" id="f-galeria-auto" aria-describedby="dica-galeria-auto">
+                <input type="checkbox" id="f-galeria-auto" aria-describedby="dica-galeria-auto-curta dica-galeria-auto-mais">
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-galeria-auto" style="margin-top:.5rem">Ligada, a galeria relê a pasta do Drive quando passa o <strong>período</strong> abaixo (só quando alguém abre a página). <strong>Desligada, a lista fica congelada</strong>: o que foi enviado ou apagado no Drive só aparece quando você toca em <em>Atualizar agora</em>. Como a pasta do Drive é colaborativa (qualquer pessoa com o link envia e apaga), congelar a lista é uma forma de moderar. A última lista fica guardada no site e não se perde com o tempo.</div>
+            ${ajuda('dica-galeria-auto', `Ligada, a galeria relê a pasta do Drive quando passa o <strong>período</strong> abaixo (só quando alguém abre a página). <strong>Desligada, a lista fica congelada</strong>: o que foi enviado ou apagado no Drive só aparece quando você toca em <em>Atualizar agora</em>.`,
+              `Como a pasta do Drive é colaborativa (qualquer pessoa com o link envia e apaga), congelar a lista é uma forma de moderar. A última lista fica guardada no site e não se perde com o tempo.`, { estilo: 'margin-top:.5rem' })}
             <label for="f-galeria-periodo" style="margin-top:.75rem">Período</label>
-            <select id="f-galeria-periodo" aria-describedby="dica-galeria-auto">
+            <select id="f-galeria-periodo" aria-describedby="dica-galeria-auto-curta dica-galeria-auto-mais">
               <option value="600">A cada 10 minutos</option>
               <option value="3600">A cada 1 hora</option>
               <option value="21600">A cada 6 horas</option>
@@ -1683,38 +1733,43 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="toggle-row">
               <label class="toggle-label" for="f-destaque-maximo">Destaque máximo no site</label>
               <label class="toggle">
-                <input type="checkbox" id="f-destaque-maximo" aria-describedby="dica-destaque-maximo">
+                <input type="checkbox" id="f-destaque-maximo" aria-describedby="dica-destaque-maximo-curta dica-destaque-maximo-mais">
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-destaque-maximo" style="margin-top:.5rem">Faixa no topo, cartão grande na home e aviso na primeira visita, aqui e nos outros sites (<code>/destaque.js</code>). Só aparece com o álbum <strong>lançado</strong> (visível e fora do "Em breve") e <strong>público</strong>; se houver mais de um marcado, vale o fixado. Detalhes em <code>docs/ALBUM.md</code>.</div>
+            ${ajuda('dica-destaque-maximo', `Faixa no topo, cartão grande na home e aviso na primeira visita, aqui e nos outros sites (<code>/destaque.js</code>).`,
+              `Só aparece com o álbum <strong>lançado</strong> (visível e fora do "Em breve") e <strong>público</strong>; se houver mais de um marcado, vale o fixado. Detalhes em <code>docs/ALBUM.md</code>.`, { estilo: 'margin-top:.5rem' })}
           </div>
           <details class="avancado">
             <summary>Avançado</summary>
             <div class="field">
               <label for="f-ordem">Ordem das pastas do Drive <span class="dica-rotulo">(opcional)</span></label>
-              <div class="field-hint" id="dica-ordem" style="margin-bottom:.625rem">Um nome de subpasta por linha, na ordem em que devem aparecer. Vale para as seções da galeria (ou para os capítulos, com "Galeria por capítulos" ligado). As pastas citadas vêm primeiro e as que ficarem de fora seguem na ordem de sempre. Não precisa acertar maiúscula nem acento; nome que não existe é ignorado.</div>
-              <textarea id="f-ordem" rows="4" maxlength="7200" placeholder="Minhas fotos&#10;Imprensa" aria-describedby="dica-ordem" style="width:100%"></textarea>
+              ${ajuda('dica-ordem', `Um nome de subpasta por linha, na ordem em que devem aparecer.`,
+                `Vale para as seções da galeria (ou para os capítulos, com "Galeria por capítulos" ligado). As pastas citadas vêm primeiro e as que ficarem de fora seguem na ordem de sempre. Não precisa acertar maiúscula nem acento; nome que não existe é ignorado.`, { estilo: 'margin-bottom:.625rem' })}
+              <textarea id="f-ordem" rows="4" maxlength="7200" placeholder="Minhas fotos&#10;Imprensa" aria-describedby="dica-ordem-curta dica-ordem-mais" style="width:100%"></textarea>
             </div>
             <div class="field">
               <label for="f-creditos">Créditos por pasta <span class="dica-rotulo">(opcional)</span></label>
-              <div class="field-hint" id="dica-creditos" style="margin-bottom:.625rem">Para álbum com fotos de mais de uma pessoa: uma linha por autor, <code>pasta = Nome</code>. Uma subpasta com esse nome deixa de ser seção: as fotos dela entram na seção de cima, com o crédito. Para avisar o autor por e-mail dos pedidos de remoção e de ocultar/devolver fotos dele, acrescente o e-mail: <code>mag = Mag &lt;mag@example.com&gt;</code>. O e-mail nunca aparece no site. Até 20 linhas, nome até 80 caracteres. Vazio = <code>chala = Luca F. Chala</code>. A foto fora dessas pastas é do Luca, a não ser que uma linha <code>* = Nome</code> diga outro autor padrão (por exemplo <code>* = Turma 2026</code>; também aceita e-mail).</div>
-              <textarea id="f-creditos" rows="4" maxlength="2400" placeholder="chala = Luca F. Chala&#10;mag = Mag&#10;turma 2026 = Turma 2026" aria-describedby="dica-creditos" style="width:100%"></textarea>
+              ${ajuda('dica-creditos', `Para álbum com fotos de mais de uma pessoa: uma linha por autor, <code>pasta = Nome</code>.`,
+                `Uma subpasta com esse nome deixa de ser seção: as fotos dela entram na seção de cima, com o crédito. Para avisar o autor por e-mail dos pedidos de remoção e de ocultar/devolver fotos dele, acrescente o e-mail: <code>mag = Mag &lt;mag@example.com&gt;</code>. O e-mail nunca aparece no site. Até 20 linhas, nome até 80 caracteres. Vazio = <code>chala = Luca F. Chala</code>. A foto fora dessas pastas é do Luca, a não ser que uma linha <code>* = Nome</code> diga outro autor padrão (por exemplo <code>* = Turma 2026</code>; também aceita e-mail).`, { estilo: 'margin-bottom:.625rem' })}
+              <textarea id="f-creditos" rows="4" maxlength="2400" placeholder="chala = Luca F. Chala&#10;mag = Mag&#10;turma 2026 = Turma 2026" aria-describedby="dica-creditos-curta dica-creditos-mais" style="width:100%"></textarea>
             </div>
             <div class="field">
               <label for="f-ajuste">Ajuste de horário por pasta <span class="dica-rotulo">(opcional)</span></label>
-              <div class="field-hint" id="dica-ajuste" style="margin-bottom:.625rem">Para câmera com o relógio errado: uma linha por pasta de autor (as de "Créditos por pasta"), <code>pasta = +HH:MM</code> ou <code>-HH:MM</code>. Só muda a ordem das fotos na galeria; nenhum arquivo nem nome é alterado. Vazio = sem ajuste.</div>
-              <textarea id="f-ajuste" rows="3" maxlength="2400" placeholder="Câmera do João = +00:12&#10;Pasta X = -1:05" aria-describedby="dica-ajuste" style="width:100%"></textarea>
+              ${ajuda('dica-ajuste', `Para câmera com o relógio errado: uma linha por pasta de autor (as de "Créditos por pasta"), <code>pasta = +HH:MM</code> ou <code>-HH:MM</code>.`,
+                `Só muda a ordem das fotos na galeria; nenhum arquivo nem nome é alterado. Vazio = sem ajuste.`, { estilo: 'margin-bottom:.625rem' })}
+              <textarea id="f-ajuste" rows="3" maxlength="2400" placeholder="Câmera do João = +00:12&#10;Pasta X = -1:05" aria-describedby="dica-ajuste-curta dica-ajuste-mais" style="width:100%"></textarea>
             </div>
             <div class="field">
               <div class="toggle-row">
                 <label class="toggle-label" for="f-nomes-amigaveis">Nomes amigáveis nos downloads</label>
                 <label class="toggle">
-                  <input type="checkbox" id="f-nomes-amigaveis" aria-describedby="dica-nomes-amigaveis">
+                  <input type="checkbox" id="f-nomes-amigaveis" aria-describedby="dica-nomes-amigaveis-curta dica-nomes-amigaveis-mais">
                   <span class="toggle-track"></span>
                 </label>
               </div>
-              <div class="field-hint" id="dica-nomes-amigaveis" style="margin-top:.5rem">Desligado, o arquivo baixado mantém o nome exato do Drive. Ligado, só o NOME muda, para dizer de onde a foto vem: <em>Título - Capítulo - Seção - Autor - 2026-03-14 10h22m33.jpg</em> (sem data da câmera, entra o número da foto na seção). Os bytes e os dados da foto não mudam.</div>
+              ${ajuda('dica-nomes-amigaveis', `Desligado, o arquivo baixado mantém o nome exato do Drive.`,
+                `Ligado, só o NOME muda, para dizer de onde a foto vem: <em>Título - Capítulo - Seção - Autor - 2026-03-14 10h22m33.jpg</em> (sem data da câmera, entra o número da foto na seção). Os bytes e os dados da foto não mudam.`, { estilo: 'margin-top:.5rem' })}
             </div>
           </details>
         </div>
@@ -1723,17 +1778,20 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <p class="bf-dica">Opcional: vídeo no topo da página, mais vídeos abaixo da descrição e a pasta só de vídeos.</p>
           <div class="field">
             <label for="f-youtube">Vídeo do YouTube na página <span class="dica-rotulo">(opcional)</span></label>
-            <div class="field-hint" style="margin-bottom:.625rem">Toca no topo da página do projeto, no lugar das fotos de capa. Suba no YouTube como <strong>Não listado</strong> e cole o link aqui. O player só carrega quando o visitante clica em play.</div>
+            ${ajuda('dica-youtube', `Toca no topo da página do projeto, no lugar das fotos de capa.`,
+              `Suba no YouTube como <strong>Não listado</strong> e cole o link aqui. O player só carrega quando o visitante clica em play.`, { estilo: 'margin-bottom:.625rem' })}
             <input type="url" id="f-youtube" placeholder="https://youtu.be/...">
           </div>
           <div class="field">
             <label for="f-youtube-mais">Mais vídeos do YouTube <span class="dica-rotulo">(opcional, até 5)</span></label>
-            <div class="field-hint" style="margin-bottom:.625rem">Um link por linha, de vídeo ou de <strong>playlist</strong> (<code>youtube.com/playlist?list=…</code>). Aparecem abaixo da descrição, cada um com play. Link de <strong>Shorts</strong> já sai vertical; para outro vídeo vertical, escreva <code>vertical</code> no fim da linha.</div>
+            ${ajuda('dica-youtube-mais', `Um link por linha, de vídeo ou de <strong>playlist</strong> (<code>youtube.com/playlist?list=…</code>).`,
+              `Aparecem abaixo da descrição, cada um com play. Link de <strong>Shorts</strong> já sai vertical; para outro vídeo vertical, escreva <code>vertical</code> no fim da linha.`, { estilo: 'margin-bottom:.625rem' })}
             <textarea id="f-youtube-mais" rows="3" placeholder="https://youtu.be/...&#10;https://youtube.com/playlist?list=..."></textarea>
           </div>
           <div class="field">
             <label for="f-drive-videos">Link do Drive só com os vídeos <span class="dica-rotulo">(opcional)</span></label>
-            <div class="field-hint" style="margin-bottom:.625rem">Pasta só com os vídeos do evento, para quem já baixou as fotos. Deixe os vídeos também dentro da pasta principal — quem entra por ela deve ver tudo. Preenchido, o projeto ganha o selo "Vídeos" na galeria.</div>
+            ${ajuda('dica-drive-videos', `Pasta só com os vídeos do evento, para quem já baixou as fotos.`,
+              `Deixe os vídeos também dentro da pasta principal — quem entra por ela deve ver tudo. Preenchido, o projeto ganha o selo "Vídeos" na galeria.`, { estilo: 'margin-bottom:.625rem' })}
             <input type="url" id="f-drive-videos" placeholder="https://drive.google.com/drive/folders/...">
           </div>
         </div>
@@ -1749,7 +1807,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <option value="family">Familiar</option>
                 <option value="aprovacao">Só aprovados</option>
               </select>
-              <div class="field-hint" style="margin-top:.5rem">Define o que o portão pede antes de liberar o Drive. <strong>Público</strong>: só o aceite dos Termos. <strong>Privado/Familiar</strong>: também uma caixa em que o visitante reconhece o uso combinado (pessoal; particular e doméstico) e, quando a verificação de segurança não carrega, o nome. É um registro de consentimento, não uma senha: quem tiver o link do Drive abre. <strong>Só aprovados</strong>: um evento dentro de um álbum que só abre para quem pediu acesso com a confirmação do rosto pela câmera e foi aprovado por você ou pela editora.</div>
+              ${ajuda('dica-acesso-tipo', `Define o que o portão pede antes de liberar o Drive. É um registro de consentimento, não uma senha: quem tiver o link do Drive abre.`,
+                `<strong>Público</strong>: só o aceite dos Termos. <strong>Privado/Familiar</strong>: também uma caixa em que o visitante reconhece o uso combinado (pessoal; particular e doméstico) e, quando a verificação de segurança não carrega, o nome. <strong>Só aprovados</strong>: um evento dentro de um álbum que só abre para quem pediu acesso com a confirmação do rosto pela câmera e foi aprovado por você ou pela editora.`, { estilo: 'margin-top:.5rem' })}
             </div>
             <div id="aprov-campos" class="bf-grupo" hidden>
               <div class="field">
@@ -1757,12 +1816,14 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <select id="f-album-pai">
                   ${Object.values(DOMINIOS_DE_ALBUM).map(a => `<option value="${escape(a.slug)}">${escape(a.titulo || a.slug)}</option>`).join('')}
                 </select>
-                <div class="field-hint" style="margin-top:.5rem">O evento ganha o endereço do álbum (por exemplo, <code>entrenos2026.com/<span id="aprov-slug">formatura</span></code>) e um cartão com cadeado na linha do tempo, sem foto. <strong>A pasta do Drive deste projeto tem de ficar FORA da pasta do álbum</strong>: a do álbum é aberta por link, e uma subpasta lá dentro seria vista sem aprovação. O link do Drive deste projeto não aparece em página nenhuma.</div>
+                ${ajuda('dica-album-pai', `<strong>A pasta do Drive deste projeto tem de ficar FORA da pasta do álbum</strong>: a do álbum é aberta por link, e uma subpasta lá dentro seria vista sem aprovação.`,
+                  `O evento ganha o endereço do álbum (por exemplo, <code>entrenos2026.com/<span id="aprov-slug">formatura</span></code>) e um cartão com cadeado na linha do tempo, sem foto. O link do Drive deste projeto não aparece em página nenhuma.`, { estilo: 'margin-top:.5rem' })}
               </div>
               <div class="field">
                 <label for="f-aparelhos">Aparelhos por pessoa</label>
                 <input type="number" id="f-aparelhos" min="1" max="${ACESSO_APARELHOS_MAX}" step="1" value="2" inputmode="numeric">
-                <div class="field-hint" style="margin-top:.5rem">Quantos aparelhos cada nome pode ter aprovados ao mesmo tempo. Um pedido a mais com o mesmo nome fica bloqueado até alguém liberar um aparelho.</div>
+                ${ajuda('dica-aparelhos', `Quantos aparelhos cada nome pode ter aprovados ao mesmo tempo.`,
+                  `Um pedido a mais com o mesmo nome fica bloqueado até alguém liberar um aparelho.`, { estilo: 'margin-top:.5rem' })}
               </div>
               <div class="field">
                 <div class="toggle-row">
@@ -1773,12 +1834,14 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                   </label>
                 </div>
               </div>
-              <div class="field-hint">Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, dá para tocar em "Procurar nas fotos da festa" e ver se o rosto aparece nas fotos (uma busca na AWS por toque, só quando você pede). A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista". A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a></div>
+              ${ajuda('dica-aprovados', `Quem pede acesso digita o nome e faz a confirmação do rosto pela câmera (três fotos, com desafios sorteados); você ou a editora aprovam vendo as fotos, que são apagadas na hora da decisão. Com a busca pelo rosto ligada, dá para tocar em "Procurar nas fotos da festa" e ver se o rosto aparece nas fotos (uma busca na AWS por toque, só quando você pede). A aprovação impede que alguém entre digitando o nome de outra pessoa; <strong>não</strong> impede que quem já entrou mostre o celular ou repasse fotos baixadas. <a id="aprov-pedidos" href="#" hidden>Abrir os pedidos de acesso</a>`,
+                `A lista de formandos (colada na página dos pedidos) só marca "na lista" ou "fora da lista".`)}
             </div>
           </section>
           <section class="bf-sec" id="acesso-controle" aria-labelledby="acesso-controle-t">
             <h3 class="bf-sec-tit" id="acesso-controle-t">Controle de acesso</h3>
-            <div class="field-hint" id="ctl-intro">Ligue um ou mais métodos. Com vários ligados, a pessoa entra por <strong>qualquer um</strong>. Nenhum ligado: o projeto abre como sempre (pelo tipo de acesso acima). Vale para a página, a galeria, as fotos, os downloads e as buscas; você, logado, sempre entra.</div>
+            ${ajuda('ctl-intro', `Ligue um ou mais métodos. Com vários ligados, a pessoa entra por <strong>qualquer um</strong>.`,
+              `Nenhum ligado: o projeto abre como sempre (pelo tipo de acesso acima). Vale para a página, a galeria, as fotos, os downloads e as buscas; você, logado, sempre entra.`)}
             <div class="field-hint" id="ctl-nota-aprov" hidden>O tipo "Só aprovados" já tem o pedido de acesso próprio (o do Entre Nós): o controle de acesso não vale nele.</div>
             <div id="ctl-campos" style="margin-top:1rem">
               <div class="field">
@@ -1797,15 +1860,17 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <div class="toggle-row">
                   <label class="toggle-label" for="f-ctl-email">Código por e-mail</label>
                   <label class="toggle">
-                    <input type="checkbox" id="f-ctl-email" aria-describedby="dica-ctl-email">
+                    <input type="checkbox" id="f-ctl-email" aria-describedby="dica-ctl-email-curta dica-ctl-email-mais">
                     <span class="toggle-track"></span>
                   </label>
                 </div>
-                <div class="field-hint" id="dica-ctl-email" style="margin-top:.5rem">A pessoa digita o e-mail; se ele estiver na lista abaixo, recebe um código de 6 números (vale 10 minutos, 5 tentativas). O site não diz a ninguém se um e-mail está na lista, e não guarda o e-mail digitado. Divide o limite diário de e-mails do site.</div>
+                ${ajuda('dica-ctl-email', `A pessoa digita o e-mail; se ele estiver na lista abaixo, recebe um código de 6 números (vale 10 minutos, 5 tentativas).`,
+                  `O site não diz a ninguém se um e-mail está na lista, e não guarda o e-mail digitado. Divide o limite diário de e-mails do site.`, { estilo: 'margin-top:.5rem' })}
                 <div id="ctl-lista-box" hidden style="margin-top:.6rem">
                   <label for="f-ctl-emails">E-mails e domínios autorizados</label>
-                  <textarea id="f-ctl-emails" rows="6" spellcheck="false" autocapitalize="none" placeholder="ana@escola.com.br&#10;@minhaempresa.com.br" aria-describedby="dica-ctl-lista"></textarea>
-                  <div class="field-hint" id="dica-ctl-lista" style="margin-top:.5rem">Um por linha (ou separados por vírgula). <code>@empresa.com.br</code> libera o domínio inteiro; Gmail, Hotmail e afins não valem como domínio. Tirar alguém da lista derruba a entrada dele. <span id="ctl-lista-estado"></span></div>
+                  <textarea id="f-ctl-emails" rows="6" spellcheck="false" autocapitalize="none" placeholder="ana@escola.com.br&#10;@minhaempresa.com.br" aria-describedby="dica-ctl-lista-curta dica-ctl-lista-mais"></textarea>
+                  ${ajuda('dica-ctl-lista', `Um por linha (ou separados por vírgula). Tirar alguém da lista derruba a entrada dele. <span id="ctl-lista-estado"></span>`,
+                    `<code>@empresa.com.br</code> libera o domínio inteiro; Gmail, Hotmail e afins não valem como domínio.`, { estilo: 'margin-top:.5rem' })}
                 </div>
               </div>
               <div class="field">
@@ -1856,26 +1921,29 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <h3 class="bf-sec-tit" id="acesso-lancamento-t">Lançamento</h3>
             <div class="field">
               <label for="f-lancar-em">Lançamento marcado <span class="dica-rotulo">(opcional)</span></label>
-              <input type="datetime-local" id="f-lancar-em" aria-describedby="dica-lancar">
-              <div class="field-hint" id="dica-lancar" style="margin-top:.5rem">No dia e hora marcados (no horário deste aparelho), o projeto sai do <strong>Em breve</strong>, fica <strong>visível</strong> e <strong>destacado</strong>, sozinho, em todo o site ao mesmo tempo. Vazio: você lança à mão, pelo menu ⋯ → <strong>Lançar agora…</strong>. A busca pelo rosto e o destaque máximo seguem como estiverem marcados acima.</div>
+              <input type="datetime-local" id="f-lancar-em" aria-describedby="dica-lancar-curta dica-lancar-mais">
+              ${ajuda('dica-lancar', `No dia e hora marcados (no horário deste aparelho), o projeto sai do <strong>Em breve</strong>, fica <strong>visível</strong> e <strong>destacado</strong>, sozinho, em todo o site ao mesmo tempo.`,
+                `Vazio: você lança à mão, pelo menu ⋯ → <strong>Lançar agora…</strong>. A busca pelo rosto e o destaque máximo seguem como estiverem marcados acima.`, { estilo: 'margin-top:.5rem' })}
             </div>
             <div class="field">
               <div class="toggle-row">
                 <label class="toggle-label" for="f-lancar-contagem">Mostrar contagem regressiva</label>
                 <label class="toggle">
-                  <input type="checkbox" id="f-lancar-contagem" aria-describedby="dica-lancar-contagem">
+                  <input type="checkbox" id="f-lancar-contagem" aria-describedby="dica-lancar-contagem-curta dica-lancar-contagem-mais">
                   <span class="toggle-track"></span>
                 </label>
               </div>
-              <div class="field-hint" id="dica-lancar-contagem" style="margin-top:.5rem">Na página "em breve" do domínio do álbum (entrenos2026.com): "Chega em 20 de novembro, às 20h", com dias, horas, minutos e segundos. <strong>Revela a data</strong> a quem abrir o endereço. Desligado, a página não diz quando.</div>
+              ${ajuda('dica-lancar-contagem', `<strong>Revela a data</strong> a quem abrir o endereço. Desligado, a página não diz quando.`,
+                `Na página "em breve" do domínio do álbum (entrenos2026.com): "Chega em 20 de novembro, às 20h", com dias, horas, minutos e segundos.`, { estilo: 'margin-top:.5rem' })}
             </div>
           </section>
           <section class="bf-sec" id="acesso-validade" aria-labelledby="acesso-validade-t">
             <h3 class="bf-sec-tit" id="acesso-validade-t">Validade da galeria</h3>
             <div class="field">
               <label for="f-disp-ate">Disponível até <span class="dica-rotulo">(opcional, horário de São Paulo)</span></label>
-              <input type="datetime-local" id="f-disp-ate" aria-describedby="dica-disp-ate">
-              <div class="field-hint" id="dica-disp-ate" style="margin-top:.5rem">Nos últimos 14 dias a galeria mostra um aviso discreto ("Disponível até 25/12"). Passada a data, a página e a galeria dizem que ela ficou disponível até aquele dia e que é para falar com você. <strong>Nada é apagado</strong>: as fotos, os downloads e as buscas só deixam de abrir para o público; você segue vendo tudo. Mudar ou limpar a data reabre na hora.</div>
+              <input type="datetime-local" id="f-disp-ate" aria-describedby="dica-disp-ate-curta dica-disp-ate-mais">
+              ${ajuda('dica-disp-ate', `<strong>Nada é apagado</strong>: as fotos, os downloads e as buscas só deixam de abrir para o público; você segue vendo tudo.`,
+                `Nos últimos 14 dias a galeria mostra um aviso discreto ("Disponível até 25/12"). Passada a data, a página e a galeria dizem que ela ficou disponível até aquele dia e que é para falar com você. Mudar ou limpar a data reabre na hora.`, { estilo: 'margin-top:.5rem' })}
             </div>
           </section>
         </div>
@@ -1920,8 +1988,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <summary>Avançado</summary>
             <div class="field">
               <label for="f-tags-topo">Tags no topo da página <span class="dica-rotulo">(opcional)</span></label>
-              <div class="field-hint" id="dica-tags-topo" style="margin-bottom:.625rem">Uma por linha, na ordem em que aparecem acima do título (até 8). <code>data</code> é a data do projeto e <code>vídeos</code> é o "Com vídeos"; qualquer outra linha vira uma tag de texto. Linha omitida some. Vazio = data e vídeos, como sempre.</div>
-              <textarea id="f-tags-topo" rows="3" maxlength="400" placeholder="Showroom&#10;data&#10;vídeos" aria-describedby="dica-tags-topo" style="width:100%"></textarea>
+              ${ajuda('dica-tags-topo', `Uma por linha, na ordem em que aparecem acima do título (até 8).`,
+                `<code>data</code> é a data do projeto e <code>vídeos</code> é o "Com vídeos"; qualquer outra linha vira uma tag de texto. Linha omitida some. Vazio = data e vídeos, como sempre.`, { estilo: 'margin-bottom:.625rem' })}
+              <textarea id="f-tags-topo" rows="3" maxlength="400" placeholder="Showroom&#10;data&#10;vídeos" aria-describedby="dica-tags-topo-curta dica-tags-topo-mais" style="width:100%"></textarea>
             </div>
             <div class="field">
               <label for="f-purl">Link extra do projeto <span class="dica-rotulo">(opcional)</span></label>
@@ -1936,11 +2005,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="toggle-row">
               <label class="toggle-label" for="f-busca-rosto">Busca pelo rosto</label>
               <label class="toggle">
-                <input type="checkbox" id="f-busca-rosto" aria-describedby="dica-busca-rosto">
+                <input type="checkbox" id="f-busca-rosto" aria-describedby="dica-busca-rosto-curta dica-busca-rosto-mais">
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-busca-rosto" style="margin-top:.5rem">O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>. <strong>Desligar</strong> para o indexador e a busca; o índice de rostos fica guardado (nada é apagado sozinho), e “não quero aparecer” continua valendo.</div>
+            ${ajuda('dica-busca-rosto', `O álbum ganha o botão <em>Achar minhas fotos pelo rosto</em>: o visitante tira uma selfie e vê as fotos em que provavelmente aparece, e pode pedir para sair da busca. <strong>Desligar</strong> para o indexador e a busca; o índice de rostos fica guardado (nada é apagado sozinho), e “não quero aparecer” continua valendo.`,
+              `Só em <strong>álbum público</strong> e com as chaves da AWS no Worker; o índice de rostos é montado pelo indexador (GitHub Actions). Passo a passo e custos em <code>docs/ROSTO.md</code>.`, { estilo: 'margin-top:.5rem' })}
             <div class="field-hint" id="rosto-progresso" role="status" aria-live="polite" style="margin-top:.5rem" hidden></div>
             <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="rosto-indexar-btn" data-onclick="indexarAgora">Indexar agora</button> <span id="rosto-indexar-msg" role="status" aria-live="polite"></span></div>
             <div class="field-hint" style="margin-top:.5rem"><button type="button" class="btn-sm" id="f-saidas-btn" data-onclick="carregaSaidas">Quem saiu da busca e erros do indexador</button></div>
@@ -1948,7 +2018,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="field-hint" style="margin-top:.5rem">Custo na AWS: indexar cada foto, uma vez (cerca de US$ 3 num álbum de 3.000 fotos; US$ 0,001 por foto). Cada busca: US$ 0,001 a 0,004, de 1 a 4 chamadas. A selfie em vídeo faz <strong>3 consultas</strong> por busca. Guardar o índice: cerca de US$ 0,10 por mês.</div>
           </div>
           <div class="field">
-            <div class="field-hint" style="margin-bottom:.625rem"><strong>Busca nas fotos</strong>: escolha o que o indexador lê em cada foto. Nada marcado, o campo <em>Procurar nas fotos</em> não aparece no álbum. Só em <strong>álbum público</strong>, e antes do lançamento só você vê. A <strong>moderação</strong> só roda se <code>moderacao</code> estiver na variável <code>ROSTO_LEITURAS</code> do GitHub (desligada desde 18/11/2026): confira as fotos novas no álbum. Ligada, a foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.</div>
+            ${ajuda('dica-busca-leituras', `<strong>Busca nas fotos</strong>: escolha o que o indexador lê em cada foto. Nada marcado, o campo <em>Procurar nas fotos</em> não aparece no álbum. A <strong>moderação</strong> só roda se <code>moderacao</code> estiver na variável <code>ROSTO_LEITURAS</code> do GitHub (desligada desde 18/11/2026): confira as fotos novas no álbum.`,
+              `Só em <strong>álbum público</strong>, e antes do lançamento só você vê. Ligada, a foto marcada continua no álbum e você recebe um e-mail para decidir se oculta. Detalhes em <code>docs/ROSTO.md</code>.`, { estilo: 'margin-bottom:.625rem' })}
             <div class="toggle-row">
               <label class="toggle-label" for="f-busca-leitura-texto">Palavras e números</label>
               <label class="toggle">
@@ -1969,16 +2040,19 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         </div>
         <div class="bloco-form" role="tabpanel" id="bf-album" aria-labelledby="ftab-album" hidden>
           <p class="bf-resumo" data-resumo="bf-album"></p>
-          <p class="field-hint" style="margin:0 0 .9rem">A apresentação, o lançamento e quem entra antes são do álbum por capítulos (o Entre Nós). As buscas (pelo rosto e nas fotos) valem também na galeria de página única, como a da festa. Passo a passo no manual de uso (<code>docs/MANUAL.md</code> no repositório).</p>
+          ${ajuda('dica-album-intro', `A apresentação, o lançamento e quem entra antes são do álbum por capítulos (o Entre Nós).`,
+            `As buscas (pelo rosto e nas fotos) valem também na galeria de página única, como a da festa. Passo a passo no manual de uso (<code>docs/MANUAL.md</code> no repositório).`, { estilo: 'margin:0 0 .9rem' })}
           <div class="field">
             <label for="f-abertura">Texto de abertura do álbum <span class="dica-rotulo">(opcional, galeria por capítulos)</span></label>
-            <div class="field-hint" id="dica-abertura" style="margin-bottom:.625rem">Preenchido, o índice da galeria ganha uma <strong>abertura</strong>: mosaico com as capas dos eventos, o título grande, este texto, os números do álbum e o botão <em>Mandar suas fotos</em> (só em álbum público). Parágrafos separados por uma linha em branco, sem formatação. Até 2000 caracteres. Vazio = o índice simples.</div>
-            <textarea id="f-abertura" rows="5" maxlength="2000" aria-describedby="dica-abertura" style="width:100%"></textarea>
+            ${ajuda('dica-abertura', `Preenchido, o índice da galeria ganha uma <strong>abertura</strong>.`,
+              `Ela tem mosaico com as capas dos eventos, o título grande, este texto, os números do álbum e o botão <em>Mandar suas fotos</em> (só em álbum público). Parágrafos separados por uma linha em branco, sem formatação. Até 2000 caracteres. Vazio = o índice simples.`, { estilo: 'margin-bottom:.625rem' })}
+            <textarea id="f-abertura" rows="5" maxlength="2000" aria-describedby="dica-abertura-curta dica-abertura-mais" style="width:100%"></textarea>
           </div>
           <div class="field">
             <label for="f-estilo">Estilo da abertura</label>
-            <div class="field-hint" id="dica-estilo" style="margin-bottom:.625rem">Vale quando há texto de abertura. <strong>Mosaico</strong> (padrão): colagem de 5 fotos. <strong>Foto em tela cheia</strong>: as fotos trocam sozinhas atrás do título. <strong>Álbum de recordação</strong>: polaroids com título manuscrito. <strong>Linha do tempo</strong>: título e texto primeiro, e os eventos contam o ano. As fotos da abertura são as <em>Fotos de capa</em> do projeto (sem elas, a capa de cada evento).</div>
-            <select id="f-estilo" aria-describedby="dica-estilo">
+            ${ajuda('dica-estilo', `Vale quando há texto de abertura.`,
+              `<strong>Mosaico</strong> (padrão): colagem de 5 fotos. <strong>Foto em tela cheia</strong>: as fotos trocam sozinhas atrás do título. <strong>Álbum de recordação</strong>: polaroids com título manuscrito. <strong>Linha do tempo</strong>: título e texto primeiro, e os eventos contam o ano. As fotos da abertura são as <em>Fotos de capa</em> do projeto (sem elas, a capa de cada evento).`, { estilo: 'margin-bottom:.625rem' })}
+            <select id="f-estilo" aria-describedby="dica-estilo-curta dica-estilo-mais">
               <option value="mosaico">Mosaico</option>
               <option value="tela-cheia">Foto em tela cheia</option>
               <option value="recordacao">Álbum de recordação</option>
@@ -1987,19 +2061,21 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           </div>
           <div class="field">
             <label for="f-recado">Recado final <span class="dica-rotulo">(opcional)</span></label>
-            <div class="field-hint" id="dica-recado" style="margin-bottom:.625rem">Aparece no fim da página do álbum, em destaque (ex.: "Feito com carinho por Luca e Mag, para a Turma 2026."). Até 600 caracteres; uma quebra de linha vira quebra de linha.</div>
-            <textarea id="f-recado" rows="3" maxlength="600" aria-describedby="dica-recado" style="width:100%"></textarea>
+            ${ajuda('dica-recado', `Aparece no fim da página do álbum, em destaque (ex.: "Feito com carinho por Luca e Mag, para a Turma 2026.").`,
+              `Até 600 caracteres; uma quebra de linha vira quebra de linha.`, { estilo: 'margin-bottom:.625rem' })}
+            <textarea id="f-recado" rows="3" maxlength="600" aria-describedby="dica-recado-curta dica-recado-mais" style="width:100%"></textarea>
           </div>
           <div class="field">
             <label for="f-pix-chave">Pix para apoio <span class="dica-rotulo">(opcional, apresentação do álbum)</span></label>
-            <div class="field-hint" id="dica-pix" style="margin-bottom:.625rem">Preenchidos os três, a página do álbum ganha a seção <em>Apoie o projeto</em>, com QR code e "Pix copia e cola", sem valor fixo e sem taxa. O dinheiro vai direto do banco de quem doa para a sua chave, e o site não fica sabendo quem doou. <strong>A chave aparece na página:</strong> use uma <strong>chave aleatória</strong> (recomendado), e-mail, telefone (+55…) ou CNPJ. CPF não é aceito. Nome e cidade são os do recebedor, como o banco mostra.</div>
-            <input type="text" id="f-pix-chave" maxlength="77" autocomplete="off" placeholder="chave aleatória, e-mail, +55… ou CNPJ" aria-describedby="dica-pix">
+            ${ajuda('dica-pix', `<strong>A chave aparece na página:</strong> use uma <strong>chave aleatória</strong> (recomendado), e-mail, telefone (+55…) ou CNPJ. CPF não é aceito.`,
+              `Preenchidos os três, a página do álbum ganha a seção <em>Apoie o projeto</em>, com QR code e "Pix copia e cola", sem valor fixo e sem taxa. O dinheiro vai direto do banco de quem doa para a sua chave, e o site não fica sabendo quem doou. Nome e cidade são os do recebedor, como o banco mostra.`, { estilo: 'margin-bottom:.625rem' })}
+            <input type="text" id="f-pix-chave" maxlength="77" autocomplete="off" placeholder="chave aleatória, e-mail, +55… ou CNPJ" aria-describedby="dica-pix-curta dica-pix-mais">
             <input type="text" id="f-pix-nome" maxlength="40" placeholder="Nome do recebedor" aria-label="Nome do recebedor do Pix" style="margin-top:.5rem">
             <input type="text" id="f-pix-cidade" maxlength="30" placeholder="Cidade do recebedor" aria-label="Cidade do recebedor do Pix" style="margin-top:.5rem">
           </div>
           <div class="field">
             <label for="f-previa-senha">Senha da prévia <span class="dica-rotulo">(opcional, o "easter egg")</span></label>
-            <input type="password" id="f-previa-senha" autocomplete="new-password" maxlength="100" placeholder="nenhuma" aria-describedby="dica-previa">
+            <input type="password" id="f-previa-senha" autocomplete="new-password" maxlength="100" placeholder="nenhuma" aria-describedby="dica-previa-curta dica-previa-mais">
             <div class="toggle-row" id="f-previa-tirar" hidden style="margin-top:.5rem">
               <label class="toggle-label" for="f-previa-remover">Tirar a senha (fecha as prévias abertas)</label>
               <label class="toggle">
@@ -2007,11 +2083,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-previa" style="margin-top:.5rem">Para quem você quiser mostrar o álbum antes do lançamento (a Mag, por exemplo). Na página "em breve" do domínio do álbum, <strong>5 toques no título</strong> mostram um campo de senha; com a senha certa, a pessoa vê o álbum por 30 dias, só para ver (sem painel). Mínimo de 6 caracteres. A senha não é guardada, só um resumo dela: para trocar, digite outra; trocar ou tirar fecha as prévias já abertas. Poucas tentativas por hora em cada aparelho.</div>
+            ${ajuda('dica-previa', `Para quem você quiser mostrar o álbum antes do lançamento (a Mag, por exemplo).`,
+              `Na página "em breve" do domínio do álbum, <strong>5 toques no título</strong> mostram um campo de senha; com a senha certa, a pessoa vê o álbum por 30 dias, só para ver (sem painel). Mínimo de 6 caracteres. A senha não é guardada, só um resumo dela: para trocar, digite outra; trocar ou tirar fecha as prévias já abertas. Poucas tentativas por hora em cada aparelho.`, { estilo: 'margin-top:.5rem' })}
           </div>
           <div class="field">
             <label for="f-editora-senha">Senha da editora do álbum <span class="dica-rotulo">(opcional, para a Mag)</span></label>
-            <input type="password" id="f-editora-senha" autocomplete="new-password" maxlength="100" placeholder="nenhuma" aria-describedby="dica-editora">
+            <input type="password" id="f-editora-senha" autocomplete="new-password" maxlength="100" placeholder="nenhuma" aria-describedby="dica-editora-curta dica-editora-mais">
             <div class="toggle-row" id="f-editora-tirar" hidden style="margin-top:.5rem">
               <label class="toggle-label" for="f-editora-remover">Tirar a senha (a editora sai na hora)</label>
               <label class="toggle">
@@ -2019,7 +2096,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <span class="toggle-track"></span>
               </label>
             </div>
-            <div class="field-hint" id="dica-editora" style="margin-top:.5rem">Para quem ajuda a cuidar do álbum. A pessoa entra em <strong>entrenos2026.com/entrar</strong> com esta senha e, por 30 dias, vê o álbum como dona (mesmo antes do lançamento), oculta uma foto, escolhe a capa de um evento e usa "Atualizar agora". Ela <strong>não</strong> entra neste painel. Mínimo de 8 caracteres, diferente da senha da prévia. Trocar ou tirar a senha tira quem estava dentro.</div>
+            ${ajuda('dica-editora', `Para quem ajuda a cuidar do álbum. Ela <strong>não</strong> entra neste painel. Trocar ou tirar a senha tira quem estava dentro.`,
+              `A pessoa entra em <strong>entrenos2026.com/entrar</strong> com esta senha e, por 30 dias, vê o álbum como dona (mesmo antes do lançamento), oculta uma foto, escolhe a capa de um evento e usa "Atualizar agora". Mínimo de 8 caracteres, diferente da senha da prévia.`, { estilo: 'margin-top:.5rem' })}
           </div>
         </div>
       </div>
@@ -2030,7 +2108,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     </div>
   </div>
 
-  <!-- Região viva: o leitor de tela anuncia o aviso ("Evento atualizado!", os
+  <!-- Região viva: o leitor de tela anuncia o aviso ("Projeto atualizado!", os
        erros) sem tirar o foco de onde a pessoa está. -->
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -2573,7 +2651,7 @@ const PAINEL_SCRIPT = `
         const selAll = document.getElementById('mass-selall');
         if (selAll) selAll.checked = sorted.length > 0 && sorted.every(e => selectedIds.has(e.id));
       }
-      const noun = n => n === 1 ? 'evento' : 'eventos';
+      const noun = n => n === 1 ? 'projeto' : 'projetos';
       // A conta é sempre a da lista que aparece: com uma categoria escolhida,
       // "Todos" contava todos os eventos do site, não os da categoria.
       count.textContent = q
@@ -2582,17 +2660,17 @@ const PAINEL_SCRIPT = `
           filter === 'ativos' ? \`\${sorted.length} \${noun(sorted.length)} ativo\${sorted.length !== 1 ? 's' : ''}\` :
           \`\${sorted.length} \${noun(sorted.length)} (\${STATUS_LABELS[filter]})\`;
       if (sorted.length === 0) {
-        // Com categoria, a frase diz a combinação — "Nenhum evento ainda" era
+        // Com categoria, a frase diz a combinação — "Nenhum projeto ainda" era
         // falso numa categoria vazia de um site cheio de eventos.
-        const naCategoria = 'Nenhum evento' +
+        const naCategoria = 'Nenhum projeto' +
           (filter === 'todos' ? '' : filter === 'ativos' ? ' ativo' : ' com status "' + STATUS_LABELS[filter] + '"') +
           ' na categoria "' + esc(catFilter) + '".';
         list.innerHTML =
-          q ? \`<p class="empty">Nenhum evento encontrado para "\${esc(q)}".</p>\` :
+          q ? \`<p class="empty">Nenhum projeto encontrado para "\${esc(q)}".</p>\` :
           catFilter ? '<p class="empty">' + naCategoria + '</p>' :
-          filter === 'ativos' && events.length > 0 ? '<p class="empty">Nenhum evento ativo — todos foram arquivados.</p>' :
-          (filter === 'todos' || filter === 'ativos') ? '<p class="empty">Nenhum evento ainda. Toque em "Novo evento" para criar o primeiro.</p>' :
-          \`<p class="empty">Nenhum evento com status "\${STATUS_LABELS[filter]}".</p>\`;
+          filter === 'ativos' && events.length > 0 ? '<p class="empty">Nenhum projeto ativo — todos foram arquivados.</p>' :
+          (filter === 'todos' || filter === 'ativos') ? '<p class="empty">Nenhum projeto ainda. Toque em "Novo projeto" para criar o primeiro.</p>' :
+          \`<p class="empty">Nenhum projeto com status "\${STATUS_LABELS[filter]}".</p>\`;
         return;
       }
       list.innerHTML = sorted.map(e => cardProjeto(e, ajudaCard, massMode ? selectedIds.has(e.id) : null)).join('');
@@ -2850,7 +2928,7 @@ const PAINEL_SCRIPT = `
       const e = id ? events.find(ev => ev.id === id) : (prefill || null);
       revAberta = String((id && e && e.updatedAt) || '');
       formAlbum = !!(id && e && String(e.galeriaAbertura || '').trim());
-      document.getElementById('form-title').textContent = id ? 'Editar: ' + ((e && e.title) || 'evento') : 'Adicionar evento';
+      document.getElementById('form-title').textContent = id ? 'Editar: ' + ((e && e.title) || 'projeto') : 'Adicionar projeto';
       const slugEl = document.getElementById('f-slug');
       slugEl.value = e ? e.slug : '';
       slugEl.readOnly = !!id;
@@ -2948,7 +3026,7 @@ const PAINEL_SCRIPT = `
       closePastePhotos();
       // Todo formulário abre igual: o essencial aberto, o resto recolhido com
       // o resumo à vista. Rola para o topo (o sheet guardava a rolagem anterior).
-      document.querySelectorAll('.avancado').forEach(d => { d.open = false; });
+      document.querySelectorAll('.avancado,.saiba').forEach(d => { d.open = false; });
       irParaBloco('bf-basico', true);
       atualizaAcoesForm(e, id);
       mostraIndexar();
@@ -3070,7 +3148,7 @@ const PAINEL_SCRIPT = `
       if (!skipCheck && isFormDirty()) {
         const ok = await confirmDialog({
           title: 'Descartar alterações?',
-          message: 'Você tem alterações não salvas neste evento.',
+          message: 'Você tem alterações não salvas neste projeto.',
           confirmLabel: 'Descartar',
           cancelLabel: 'Continuar editando',
           danger: true,
@@ -3120,6 +3198,13 @@ const PAINEL_SCRIPT = `
         if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       }
+    });
+
+    // O navegador não rola quando o campo focado já aparece pela metade: quem
+    // vai de Tab via a caixa alta (texto de abertura) cortada no rodapé.
+    document.getElementById('overlay').addEventListener('keyup', function(e) {
+      const a = document.activeElement;
+      if (e.key === 'Tab' && a && a.closest('.sheet-body')) a.scrollIntoView({ block: 'nearest' });
     });
 
     function toggleAlertOpts(on) {
@@ -3475,7 +3560,7 @@ const PAINEL_SCRIPT = `
 
       if (!editingId) {
         const conflict = events.find(e => e.slug === slug);
-        if (conflict) { mostraCampo('f-slug'); return toast('Já existe um evento com essa URL.', 'err'); }
+        if (conflict) { mostraCampo('f-slug'); return toast('Já existe um projeto com essa URL.', 'err'); }
       }
 
       // Lançamento marcado: do relógio deste aparelho para ISO (UTC). Data que
@@ -3604,11 +3689,11 @@ const PAINEL_SCRIPT = `
         if (id) {
           saved = await api('PUT', '/api/events/' + id, body);
           events = events.map(e => e.id === id ? saved : e);
-          toast('Evento atualizado! O site mostra em até 1 min.', 'ok');
+          toast('Projeto atualizado! O site mostra em até 1 min.', 'ok');
         } else {
           saved = await api('POST', '/api/events', body);
           events.push(saved);
-          toast('Evento adicionado! O site mostra em até 1 min.', 'ok');
+          toast('Projeto adicionado! O site mostra em até 1 min.', 'ok');
         }
         renderEventList();
         // Só fecha o formulário que foi enviado: quem abriu outro durante o envio não o perde.
@@ -4141,7 +4226,7 @@ const PAINEL_SCRIPT = `
     }
 
     // ---- Duplicate ----
-    // Abre o "novo evento" preenchido. A cópia nasce oculta, sem senha e sem o
+    // Abre o "novo projeto" preenchido. A cópia nasce oculta, sem senha e sem o
     // que custa ou publica sozinho: nada disso se herda calado. A URL fica vazia.
     function duplicateEvent(id) {
       const e = events.find(ev => ev.id === id);
@@ -4159,7 +4244,7 @@ const PAINEL_SCRIPT = `
       const e = events.find(ev => ev.id === id);
       if (!e) return;
       const ok = await confirmDialog({
-        title: 'Excluir evento',
+        title: 'Excluir projeto',
         message: \`Excluir "\${e.title}"? Essa ação não pode ser desfeita.\`,
         confirmLabel: 'Excluir',
         danger: true,
@@ -4171,7 +4256,7 @@ const PAINEL_SCRIPT = `
         await api('DELETE', '/api/events/' + id);
         events = events.filter(ev => ev.id !== id);
         renderEventList();
-        toast('Evento excluído.', 'ok');
+        toast('Projeto excluído.', 'ok');
       } catch(err) {
         setRowBusy(id, false);
         toast(err.message || 'Erro ao excluir.', 'err');
@@ -4228,7 +4313,7 @@ const PAINEL_SCRIPT = `
         const result = await api('PUT', '/api/events/' + id, { visible: e.visible === false });
         events = events.map(ev => ev.id === id ? result : ev);
         renderEventList();
-        toast(result.visible !== false ? 'Evento visível.' : 'Evento oculto.', 'ok');
+        toast(result.visible !== false ? 'Projeto visível.' : 'Projeto oculto.', 'ok');
       } catch(err) {
         toast(err.message || 'Erro.', 'err');
       } finally {
@@ -4413,6 +4498,42 @@ const PAINEL_SCRIPT = `
       if (quando) quando.textContent = totais.ok || serie.ok ? 'atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
       renderOpcoesProjeto();
       renderMetricas();
+      // Depois e à parte: depende da Cloudflare e não pode segurar o resto.
+      const perf = await lido(api('GET', '/api/metrics/desempenho'));
+      renderDesempenho(perf.ok ? perf.d : null);
+    }
+
+    // As faixas são as do Google para Web Vitals: até a primeira é bom, até a
+    // segunda é médio. O texto diz a faixa; a cor sozinha não diria.
+    const DESEMPENHO = [
+      { k: 'lcp', nome: 'Foto principal na tela', bom: 2500, medio: 4000, texto: v => (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' s' },
+      { k: 'inp', nome: 'Resposta ao toque', bom: 200, medio: 500, texto: v => fmtN(v) + ' ms' },
+      { k: 'cls', nome: 'Página pulando', bom: 0.1, medio: 0.25, texto: v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) },
+    ];
+    function renderDesempenho(d) {
+      const el = document.getElementById('desempenho');
+      if (!el) return;
+      const aviso = t => { el.innerHTML = '<p class="metrics-nota">' + t + '</p>'; };
+      if (!d) return aviso('A Cloudflare não respondeu agora. Toque em Atualizar para tentar de novo.');
+      if (!d.configurado) return aviso('Ainda não configurado: faltam os secrets <code>PERF_LEITURA_TOKEN</code> e <code>PERF_CONTA_ID</code>. A medição já está sendo guardada.');
+      const paginas = [['gallery', 'Página inicial'], ['event', 'Projeto']].filter(p => d.paginas && d.paginas[p[0]]);
+      if (!paginas.length && !(d.erros || []).length) return aviso('Nenhuma medição nos últimos 7 dias.');
+      let h = '';
+      if (paginas.length) {
+        h = '<div class="tabela-rolavel" tabindex="0" role="region" aria-label="Desempenho por página"><table class="metrics-table"><thead><tr><th scope="col">Página</th>'
+          + DESEMPENHO.map(m => '<th scope="col">' + m.nome + '</th>').join('') + '</tr></thead><tbody>'
+          + paginas.map(p => '<tr><th scope="row">' + p[1] + '</th>' + DESEMPENHO.map(m => {
+            const x = d.paginas[p[0]][m.k];
+            if (!x) return '<td>—</td>';
+            const faixa = x.p75 <= m.bom ? 'bom' : x.p75 <= m.medio ? 'médio' : 'ruim';
+            return '<td>' + m.texto(x.p75) + ' <span class="faixa-perf" data-faixa="' + faixa + '">' + faixa + '</span></td>';
+          }).join('') + '</tr>').join('') + '</tbody></table></div>';
+      }
+      const erros = d.erros || [];
+      h += '<h3 class="perf-erros-t">Erros mais comuns no navegador</h3>'
+        + (erros.length ? '<ul class="perf-erros">' + erros.map(e => '<li><code>' + esc(e.msg || e.tipo) + '</code> <span>' + fmtN(e.n) + (e.n === 1 ? ' vez' : ' vezes') + '</span></li>').join('') + '</ul>'
+          : '<p class="metrics-nota">Nenhum nos últimos 7 dias.</p>');
+      el.innerHTML = h;
     }
 
     function renderOpcoesProjeto() {
@@ -5416,7 +5537,7 @@ const PAINEL_SCRIPT = `
       const comAceites = aceites ? ' e ' + aceites + ' aceite' + (aceites !== 1 ? 's' : '') + ' do registro de consentimento' : '';
       const ok = await confirmDialog({
         title: 'Restaurar backup',
-        message: 'Restaurar backup de ' + date + ' com ' + n + ' evento' + (n !== 1 ? 's' : '') + comAceites + '? Os eventos novos entram; um que já existe é substituído se o do arquivo for mais recente. Nada é apagado.',
+        message: 'Restaurar backup de ' + date + ' com ' + n + ' projeto' + (n !== 1 ? 's' : '') + comAceites + '? Os projetos novos entram; um que já existe é substituído se o do arquivo for mais recente. Nada é apagado.',
         confirmLabel: 'Restaurar',
         danger: true,
         typeToConfirm: 'RESTAURAR',
@@ -5919,7 +6040,7 @@ const PAINEL_SCRIPT = `
         const salvo = await api('PUT', \`/api/events/\${id}\`, { pinned: newPinned });
         events = events.map(e => e.id === id ? salvo : e);
         renderEventList();
-        toast(newPinned ? 'Evento destacado na galeria.' : 'Destaque removido.', 'ok');
+        toast(newPinned ? 'Projeto destacado na galeria.' : 'Destaque removido.', 'ok');
       } catch(err) {
         toast(err.message || 'Erro ao alterar destaque.', 'err');
       } finally {
@@ -5987,7 +6108,7 @@ const PAINEL_SCRIPT = `
     }
     async function deleteCategory(name) {
       const inUse = events.filter(e => e.category === name).length;
-      const warn = inUse > 0 ? ' Ela será removida de ' + inUse + ' evento' + (inUse !== 1 ? 's' : '') + '.' : '';
+      const warn = inUse > 0 ? ' Ela será removida de ' + inUse + ' projeto' + (inUse !== 1 ? 's' : '') + '.' : '';
       const ok = await confirmDialog({
         title: 'Excluir categoria',
         message: 'Excluir a categoria "' + name + '"?' + warn,
@@ -6033,12 +6154,12 @@ const PAINEL_SCRIPT = `
       if (el) el.textContent = selectedIds.size + ' selecionado' + (selectedIds.size !== 1 ? 's' : '');
     }
     async function applyMassCategory() {
-      if (selectedIds.size === 0) return toast('Selecione ao menos um evento.', 'err');
+      if (selectedIds.size === 0) return toast('Selecione ao menos um projeto.', 'err');
       const category = document.getElementById('mass-cat').value;
       const ids = [...selectedIds];
       const ok = await confirmDialog({
         title: 'Aplicar em massa',
-        message: (category ? 'Aplicar a categoria "' + category + '" a ' : 'Tirar a categoria de ') + ids.length + ' evento' + (ids.length !== 1 ? 's' : '') + '? Essa ação não pode ser desfeita em lote.',
+        message: (category ? 'Aplicar a categoria "' + category + '" a ' : 'Tirar a categoria de ') + ids.length + ' projeto' + (ids.length !== 1 ? 's' : '') + '? Essa ação não pode ser desfeita em lote.',
         confirmLabel: 'Aplicar',
         danger: true,
         typeToConfirm: String(ids.length),
@@ -6049,19 +6170,19 @@ const PAINEL_SCRIPT = `
         events.forEach(e => { if (selectedIds.has(e.id)) e.category = category; });
         acompanhaRevs(res.revs);
         toggleMassMode(false);
-        toast(res.updated + ' evento' + (res.updated !== 1 ? 's' : '') + ' atualizado' + (res.updated !== 1 ? 's' : '') + '.', 'ok');
+        toast(res.updated + ' projeto' + (res.updated !== 1 ? 's' : '') + ' atualizado' + (res.updated !== 1 ? 's' : '') + '.', 'ok');
       } catch(err) {
         toast(err.message || 'Erro ao aplicar categoria.', 'err');
       }
     }
     async function applyMassAccess() {
-      if (selectedIds.size === 0) return toast('Selecione ao menos um evento.', 'err');
+      if (selectedIds.size === 0) return toast('Selecione ao menos um projeto.', 'err');
       const accessType = document.getElementById('mass-access').value;
       const accessLabel = { public: 'Público', private: 'Privado', family: 'Familiar' }[accessType] || accessType;
       const ids = [...selectedIds];
       const ok = await confirmDialog({
         title: 'Aplicar em massa',
-        message: 'Aplicar o tipo de acesso "' + accessLabel + '" a ' + ids.length + ' evento' + (ids.length !== 1 ? 's' : '') + '? Essa ação não pode ser desfeita em lote.',
+        message: 'Aplicar o tipo de acesso "' + accessLabel + '" a ' + ids.length + ' projeto' + (ids.length !== 1 ? 's' : '') + '? Essa ação não pode ser desfeita em lote.',
         confirmLabel: 'Aplicar',
         danger: true,
         typeToConfirm: String(ids.length),
@@ -6075,7 +6196,7 @@ const PAINEL_SCRIPT = `
         const pulou = res.pulados
           ? ' ' + res.pulados + (res.pulados === 1 ? ' é "Só aprovados" e ficou como estava' : ' são "Só aprovados" e ficaram como estavam') + ': isso só muda no formulário do projeto.'
           : '';
-        toast(res.updated + ' evento' + (res.updated !== 1 ? 's' : '') + ' atualizado' + (res.updated !== 1 ? 's' : '') + '.' + pulou, 'ok');
+        toast(res.updated + ' projeto' + (res.updated !== 1 ? 's' : '') + ' atualizado' + (res.updated !== 1 ? 's' : '') + '.' + pulou, 'ok');
       } catch(err) {
         toast(err.message || 'Erro ao aplicar tipo de acesso.', 'err');
       }

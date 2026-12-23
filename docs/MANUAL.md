@@ -12,7 +12,7 @@
 
 ### Como criar um projeto novo
 
-1. Na aba **Projetos**, toque em **Novo evento**.
+1. Na aba **Projetos**, toque em **Novo projeto**.
 2. Em **Básico**, preencha a **URL do projeto** (letras minúsculas, números e hífen) e o **Título**. Os dois são obrigatórios.
 3. Na aba **Fotos**, cole o **Link da pasta do Google Drive** (obrigatório).
 4. Salve. As outras abas são opcionais.

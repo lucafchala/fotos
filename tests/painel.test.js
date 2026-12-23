@@ -326,8 +326,8 @@ describe('estrutura do painel', () => {
     expect(pagina.split('<script nonce="N">').length - 1).toBe(pagina.split('</script>').length - 1);
   });
 
-  it('lista vazia convida a criar o primeiro evento', () => {
-    expect(dashboardHTML([], [], 'N')).toContain('Toque em "Novo evento" para criar o primeiro.');
+  it('lista vazia convida a criar o primeiro projeto', () => {
+    expect(dashboardHTML([], [], 'N')).toContain('Toque em "Novo projeto" para criar o primeiro.');
   });
 });
 
