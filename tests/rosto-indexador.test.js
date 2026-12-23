@@ -207,7 +207,8 @@ describe('2. o estado mora no site, com o token', () => {
     expect(m.ops('IndexFaces')).toEqual([]);
   });
 
-  it('no Actions, sem o token, não roda: o estado não teria onde ficar', async () => {
+  it.each(['true', ''])('sem o token, não roda (GITHUB_ACTIONS=%j): o estado não teria onde ficar', async actions => {
+    vi.stubEnv('GITHUB_ACTIONS', actions);
     vi.stubEnv('ROSTO_INDEXADOR_TOKEN', '');
     const m = mundo();
     const { principal, tipoDoErro } = await indexador();

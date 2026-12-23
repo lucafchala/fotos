@@ -33,6 +33,7 @@ divergirem, e se o README ficar para trás.
 **Por dentro**
 
 - Deploy: reverte também quando o `healthz` não volta, confere a versão promovida e cria a tag num job à parte (#463).
+- Indexador de rostos: saiu o modo que guardava o estado num arquivo local quando faltava o token. O estado mora só no site (#427).
 
 ## [6.16.0] — 23/12/2026
 
