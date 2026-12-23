@@ -309,15 +309,15 @@ export class Counter extends DurableObject {
   // uma chave `g:<rótulo>` com o instante e o detalhe; a gravação poda o que
   // passou da janela e guarda no máximo DEGRADACOES_MAX.
   /**
-   * @param {{ label: string, at: number, detail: string }[]} lista
+   * @param {{ label: string, at: number, detail: string, tipo?: string }[]} lista
    * @param {number} ttlMs
    */
   async registraDegradacoes(lista, ttlMs) {
-    /** @type {Record<string, { at: number, detail: string }>} */
+    /** @type {Record<string, { at: number, detail: string, tipo?: string }>} */
     const novas = {};
     for (const d of (Array.isArray(lista) ? lista : []).slice(0, 50)) {
       if (!d || typeof d.label !== 'string' || !d.label || !Number.isFinite(d.at)) continue;
-      novas[`g:${d.label.slice(0, 160)}`] = { at: d.at, detail: String(d.detail || '').slice(0, 160) };
+      novas[`g:${d.label.slice(0, 160)}`] = { at: d.at, detail: String(d.detail || '').slice(0, 160), ...(d.tipo ? { tipo: String(d.tipo).slice(0, 80) } : {}) };
     }
     if (Object.keys(novas).length) await this.ctx.storage.put(novas);
     const agora = Date.now();
@@ -336,9 +336,9 @@ export class Counter extends DurableObject {
    */
   async degradacoes(ttlMs) {
     const agora = Date.now();
-    /** @type {Map<string, { at: number, detail: string }>} */
+    /** @type {Map<string, { at: number, detail: string, tipo?: string }>} */
     const todas = await this.ctx.storage.list({ prefix: 'g:' });
-    return [...todas].filter(([, v]) => v && agora - v.at <= ttlMs).map(([k, v]) => ({ label: k.slice(2), at: v.at, detail: v.detail }));
+    return [...todas].filter(([, v]) => v && agora - v.at <= ttlMs).map(([k, v]) => ({ label: k.slice(2), at: v.at, detail: v.detail, ...(v.tipo ? { tipo: v.tipo } : {}) }));
   }
 
   // O resumo dos capítulos de um álbum (01/12/2026), no objeto 'resumos': UMA

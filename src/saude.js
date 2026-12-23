@@ -3,7 +3,7 @@
 //
 // O estado daqui (`healthzMemo`, `_kumaLastPush`) existe uma vez só, por isolate.
 
-import { errMessage, validateSlug, getEvents, hashPassword, degradacoesDeTodos, TERMS_VERSION, lerTexto, EventosIlegiveis } from './utils.js';
+import { verifySession, errMessage, validateSlug, getEvents, hashPassword, degradacoesDeTodos, TERMS_VERSION, lerTexto, EventosIlegiveis } from './utils.js';
 import { signingSecretProblem, jsonOk } from './respostas.js';
 import { EVENT_STATUSES } from './projeto-regras.js';
 import { resumoDoR2 } from './r2-limite.js';
@@ -42,7 +42,7 @@ let _kumaLastPush = 0;
 
 /**
  * @param {Env} env
- * @param {{ force?: boolean }} [opts] o cron ignora a trava: ele roda uma vez por dia
+ * @param {{ force?: boolean }} [opts] o cron ignora a trava: ele já tem o próprio ritmo (a cada 5 min)
  */
 export async function pushToKuma(env, { force = false } = {}) {
   const url = (env.KUMA_PUSH_URL || '').trim();
@@ -212,9 +212,9 @@ export async function handleHealthz(request, env) {
     return healthzResposta(request, env, memo.medicao, 'hit');
   }
   const medicao = await medirSaude(env);
-  // Só o que deu certo fica guardado. Uma resposta degradada é a que alguém
-  // está olhando no meio de um incidente: ela é sempre medida de novo, e o
-  // pedido seguinte ao conserto já vê o estado novo.
+  // Com o KV fora (medicao.ok) nada fica guardado: o pedido seguinte ao
+  // conserto já vê o estado novo. D1 fora ou autoteste com problema ficam
+  // guardados como o resto, por HEALTHZ_MEMO_MS.
   healthzMemo = medicao.ok ? { env, em: agora, medicao } : null;
   return healthzResposta(request, env, medicao, 'miss');
 }
@@ -298,7 +298,18 @@ async function medirSaude(env) {
   // formulário não configurado.
   // As degradações de TODOS os isolates (v3.11.0): as deste mais as guardadas
   // no Durable Object. Uma subrequisição; com o objeto fora, só as deste.
-  const selftest = auditSite(eventsList, env, await degradacoesDeTodos(env));
+  // O healthz é público: das degradações saem o rótulo e o tipo do erro. O
+  // detalhe fica no log e na segunda versão, só para o dono logado.
+  const degradacoes = await degradacoesDeTodos(env);
+  const selftest = auditSite(eventsList, env, degradacoes.map(d => ({ ...d, detail: d.tipo || '' })));
+  const doDono = degradacoes.length ? auditSite(eventsList, env, degradacoes) : null;
+  /** @param {string} linha */
+  const problema = linha => {
+    for (const s of doDono ? [selftest, doDono] : [selftest]) {
+      if (s.problems.length < MAX_SELFTEST_PROBLEMS) s.problems.push(linha);
+      s.ok = false;
+    }
+  };
 
   // O envio de fotos pelo site (v4.0.0, src/envio.js): a credencial do Google e
   // o espaço do Drive são as duas coisas que quebram em silêncio — a turma
@@ -315,10 +326,7 @@ async function medirSaude(env) {
     ]);
     if (s) {
       envio = { estado: s.estado, livreGb: s.livreGb };
-      for (const linha of s.problemas) {
-        if (selftest.problems.length < MAX_SELFTEST_PROBLEMS) selftest.problems.push(linha);
-        selftest.ok = false;
-      }
+      for (const linha of s.problemas) problema(linha);
     }
   } catch {
     // fica "incerto": desconhecido não é ok, e também não é falha
@@ -328,13 +336,12 @@ async function medirSaude(env) {
   // self-test (o alerta de sempre); cheio, as cópias param e o site segue
   // servindo do Google.
   const r2 = await resumoDoR2(env).catch(() => null);
-  if (r2 && r2.usoGb >= r2.limiteGb * 0.9 && selftest.problems.length < MAX_SELFTEST_PROBLEMS) {
-    selftest.problems.push(`R2 em ${r2.usoGb} GB de ${r2.limiteGb} GB (teto R2_LIMITE_GB)${r2.cheio ? ': cheio, cópias paradas' : ''}`);
-    selftest.ok = false;
+  if (r2 && r2.usoGb >= r2.limiteGb * 0.9) {
+    problema(`R2 em ${r2.usoGb} GB de ${r2.limiteGb} GB (teto R2_LIMITE_GB)${r2.cheio ? ': cheio, cópias paradas' : ''}`);
   }
 
   const ok = kv && events !== null;
-  return { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, r2 };
+  return { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, doDono, envio, r2 };
 }
 
 /**
@@ -345,8 +352,10 @@ async function medirSaude(env) {
  * @param {Awaited<ReturnType<typeof medirSaude>>} medicao
  * @param {'hit'|'miss'} cache
  */
-function healthzResposta(request, env, medicao, cache) {
-  const { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, selftest, envio, r2 } = medicao;
+async function healthzResposta(request, env, medicao, cache) {
+  const { ok, kv, events, d1, kvLatencyMs, d1LatencyMs, cron, doDono, envio, r2 } = medicao;
+  // Sessão que não se confere (KV fora) é visitante.
+  const selftest = doDono && await verifySession(env, request).catch(() => false) ? doDono : medicao.selftest;
   // Resto do payload vem de dados já carregados + bindings de env — zero
   // leitura extra de KV. `config` só expõe booleanos, nunca os valores.
   const res = jsonOk({

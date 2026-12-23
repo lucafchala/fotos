@@ -299,7 +299,9 @@ export async function atualizaPorFaces(cred, slug, faces, ocultas, opcoes = {}) 
   /** @type {Map<string, AchadoRosto>} */
   const porFoto = new Map();
   const respostas = await Promise.all(ids.map(FaceId => rekognition(cred, 'SearchFaces', { CollectionId: c.principal, FaceId, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR }, opcoes)
-    .catch(e => { if (ehAcelerado(e)) throw e; return null; })));
+    // Só o rosto guardado que já não existe (ou o álbum sem índice) vale como
+    // "nada": outro erro viraria "nenhuma foto nova", e a página não tentaria de novo.
+    .catch(e => { if (semRosto(e) || semColecao(e)) return null; throw e; })));
   for (const r of respostas) {
     // O rosto guardado parece com o de alguém que saiu: ele não acha nada.
     if (r && confereSaida(r.FaceMatches)) continue;
@@ -402,7 +404,8 @@ export async function sairDaBusca(cred, slug, imagem, opcoes = {}) {
 
 /**
  * O dono desfaz uma saída (alguém tirou outra pessoa da busca): apaga a marca.
- * Os rostos que a saída apagou não voltam: o índice não é refeito.
+ * Os rostos que a saída apagou NÃO voltam: nada refaz o índice (v6.0.0); a
+ * pessoa só é achada nas fotos que entrarem daqui em diante.
  * @param {import('./aws.js').CredAws} cred
  * @param {string} slug
  * @param {string} marca FaceId

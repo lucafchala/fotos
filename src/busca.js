@@ -192,12 +192,14 @@ const ESTADO_MAX_ITENS = 20000;
 const VISTA_RE = /^(?:[a-z0-9][a-z0-9-]{0,80})?:[A-Za-z0-9_-]{10,200}$/;
 const QUALIDADE_RE = /^[A-Z]{2,12}$/;
 const AUSENTE_RE = /^[A-Za-z0-9_-]{10,200}@\d{4}-\d{2}-\d{2}$/;
+const TENTATIVA_RE = /^[A-Za-z0-9_-]{10,200}@[1-9]$/;
 
 /** @param {string} slug */
 const chaveDoEstado = slug => `rosto-estado:${slug}`;
 
 /**
- * @typedef {{ vistas: string[], descritas: string[], qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: string[], quentesLarguras: string, ausentes: string[], movidas: string[], progresso: Progresso | null }} EstadoDoIndexador
+ * @typedef {{ vistas: string[], descritas: string[], qualidade: string, geracao: number, limpar: boolean, dia: string, noDia: number, quentes: string[], quentesLarguras: string, ausentes: string[], movidas: string[], progresso: Progresso | null, tentativas?: string[] }} EstadoDoIndexador
+ *   `tentativas` (só quando há): `id@n`, fotos com uma leitura recusada n vezes.
  *   `progresso`: quantas fotos do álbum a leitura dos rostos ainda
  *   deve (`pendentes`) de `total`, contado pelo indexador no fim da última
  *   execução que mexeu nisso; `em` é quando foi contado. Só o painel lê;
@@ -220,7 +222,7 @@ const chaveDoEstado = slug => `rosto-estado:${slug}`;
 const inteiro = v => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), 1e9) : 0);
 
 /**
- * @typedef {{ total: number, pendentes: number, em: string }} Progresso
+ * @typedef {{ total: number, pendentes: number, em: string, semRosto?: boolean, maxDia?: number }} Progresso
  */
 
 /**
@@ -233,7 +235,10 @@ export function progressoLimpo(v) {
   const o = /** @type {Record<string, unknown>} */ (v);
   const total = inteiro(o.total);
   const em = typeof o.em === 'string' && Number.isFinite(Date.parse(o.em)) ? o.em : '';
-  return { total, pendentes: Math.min(inteiro(o.pendentes), total), em };
+  // `semRosto`: a conta é das leituras, de um projeto sem busca pelo rosto.
+  // `maxDia`: o teto do indexador, quando não é o padrão (variável ROSTO_MAX_DIA).
+  const maxDia = inteiro(o.maxDia);
+  return { total, pendentes: Math.min(inteiro(o.pendentes), total), em, ...(o.semRosto === true ? { semRosto: true } : {}), ...(maxDia ? { maxDia } : {}) };
 }
 
 /**
@@ -245,7 +250,9 @@ export function estadoDoIndexadorLimpo(v) {
   const o = v && typeof v === 'object' && !Array.isArray(v) ? /** @type {Record<string, unknown>} */ (v) : {};
   /** @param {unknown} lista @param {RegExp} re */
   const limpa = (lista, re) => [...new Set((Array.isArray(lista) ? lista : []).filter(x => typeof x === 'string' && re.test(x)))].slice(0, ESTADO_MAX_ITENS);
+  const tentativas = limpa(o.tentativas, TENTATIVA_RE);
   return {
+    ...(tentativas.length ? { tentativas } : {}),
     vistas: limpa(o.vistas, VISTA_RE),
     descritas: limpa(o.descritas, ID_RE),
     qualidade: typeof o.qualidade === 'string' && QUALIDADE_RE.test(o.qualidade) ? o.qualidade : '',

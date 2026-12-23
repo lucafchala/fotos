@@ -12,15 +12,17 @@ import { credAws } from './rosto.js';
 /**
  * A família da busca pelo rosto (v6.3.0): os OUTROS projetos onde a saída de
  * "não quero aparecer" também vale — o álbum de um evento só para aprovados,
- * ou os eventos só para aprovados de um álbum. Só os com a busca ligada.
+ * ou os eventos só para aprovados de um álbum. Os com a busca ligada e os que já
+ * têm índice (`temIndice`): religada a busca, quem saiu não pode voltar.
  * @param {Evento[]} eventos
  * @param {string} slug
+ * @param {(slug: string) => boolean} [temIndice]
  * @returns {string[]}
  */
-export function familiaDaBusca(eventos, slug) {
+export function familiaDaBusca(eventos, slug, temIndice = () => false) {
   const este = eventos.find(e => e.slug === slug);
   if (!este) return [];
-  const comBusca = (/** @type {Evento | undefined} */ e) => !!e && e.buscaRosto === true;
+  const comBusca = (/** @type {Evento | undefined} */ e) => !!e && (e.buscaRosto === true || temIndice(String(e.slug)));
   if (exigeAprovacao(este) && este.albumPai && este.albumPai !== slug) {
     const pai = eventos.find(e => e.slug === este.albumPai);
     return comBusca(pai) ? [String(este.albumPai)] : [];
@@ -54,9 +56,9 @@ export function buscaTextoAtiva(env, evento, dono = false) {
 
 /**
  * Este pedido é do indexador? O token dele (secret ROSTO_INDEXADOR_TOKEN, 32+
- * caracteres) no cabeçalho X-Rosto-Indexador. UM lugar para as três rotas que
- * o aceitam: ler as páginas do álbum (podeVerGaleria), mandar o que leu das
- * fotos (/api/busca/indexar) e guardar o próprio estado (/api/busca/estado).
+ * caracteres) no cabeçalho X-Rosto-Indexador. UM lugar para todas as rotas
+ * que o aceitam: as páginas e as fotos do álbum (podeVerGaleria, /f/) e as do
+ * próprio indexador em /api/busca/ (estado, indexar, erro).
  * @param {Request} request
  * @param {Env} env
  */

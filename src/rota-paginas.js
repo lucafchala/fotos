@@ -61,7 +61,7 @@ const RECENTES_MAX = 5;
  */
 export async function handleRecentes(env) {
   const events = await getEvents(env);
-  const visible = sortEvents(events.filter(e => albumListado(e) && !isRestrictedAccess(e)));
+  const visible = sortEvents(events.filter(e => albumListado(e) && !isRestrictedAccess(e) && !controleLigado(e) && validadeDaGaleria(e).estado !== 'vencida'));
   const galerias = visible
     .filter(e => typeof e.slug === 'string' && e.slug && typeof e.title === 'string' && e.title)
     .slice(0, RECENTES_MAX)

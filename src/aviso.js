@@ -283,6 +283,8 @@ export async function enviaPendentes(env, albuns, agora = Date.now(), f = fetch)
       const ultimo = Number(await env.FOTOS.get(`aviso:ultimo:${a.slug}`)) || 0;
       if (agora - ultimo < AVISO_INTERVALO_MS) continue;
       envio = { aviso: textoDoAviso(a, JSON.parse(pendente), a.nomes, a.link), em: agora };
+      // Guardado ANTES de apagar o pendente: se o KV falhar adiante, o aviso não some.
+      await env.FOTOS.put(kEnvio, JSON.stringify(envio));
       await env.FOTOS.delete(`aviso:pendente:${a.slug}`);
       await env.FOTOS.put(`aviso:ultimo:${a.slug}`, String(agora));
     }
@@ -319,7 +321,11 @@ self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var u = (e.notification.data && e.notification.data.u) || '/';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (l) {
-    for (var i = 0; i < l.length; i++) if (l[i].url.indexOf(self.location.origin) === 0 && 'focus' in l[i]) { l[i].navigate(u); return l[i].focus(); }
+    for (var i = 0; i < l.length; i++) if (l[i].url.indexOf(self.location.origin) === 0 && 'focus' in l[i]) {
+      // navigate() recusa a aba que o service worker ainda não controla: aí o link abre noutra.
+      var ir = l[i].navigate(u).catch(function () { return self.clients.openWindow(u); });
+      return Promise.all([l[i].focus(), ir]);
+    }
     return self.clients.openWindow(u);
   }));
 });

@@ -219,7 +219,7 @@ const worker = {
       // CSRF: um único portão antes do roteamento, não um guard por handler —
       // uma rota nova escrita daqui a um ano não pode depender de alguém
       // lembrar de chamá-lo. Ver isCrossSiteRequest() para o raciocínio.
-      if (method !== 'GET' && method !== 'HEAD' && isCrossSiteRequest(request)) {
+      if (method !== 'GET' && isCrossSiteRequest(request)) {
         return jsonErr('Origem não permitida.', 403);
       }
 
@@ -338,9 +338,9 @@ const worker = {
       if (path === '/api/settings/password' && method === 'PUT') return await handleChangePassword(request, env, ctx);
       if (path === '/api/sessions/revoke-others' && method === 'POST') return await handleRevokeOtherSessions(request, env);
       if (path === '/api/settings/agenda' && method === 'PUT') return await handleSaveAgenda(request, env);
+      if (path === '/api/contas' && (method === 'GET' || method === 'POST')) return await handleContasAPI(request, env);
       // HEAD chega aqui como GET (ver o topo do fetch): ele não baixa nada, então
       // não pode marcar um backup como feito.
-      if (path === '/api/contas' && (method === 'GET' || method === 'POST')) return await handleContasAPI(request, env);
       if (path === '/api/backup' && method === 'GET') return await handleGetBackup(request, env, ctx, interno.headOnly === true);
       if (path === '/api/backup/restore' && method === 'POST') return await handleRestoreBackup(request, env);
       if (path === '/api/consent/export' && method === 'GET') return await handleConsentExport(request, env);
@@ -438,9 +438,9 @@ const worker = {
       const capBaixarMatch = path.match(GALERIA_CAP_BAIXAR_RE);
       if (capBaixarMatch && method === 'GET') return await handleGaleriaBaixar(request, env, capBaixarMatch[1], capBaixarMatch[3], url, ctx, capBaixarMatch[2]);
       const videoMatch = path.match(GALERIA_VIDEO_RE);
-      if (videoMatch && (method === 'GET' || method === 'HEAD')) return await handleGaleriaVideo(request, env, videoMatch[1], videoMatch[2], ctx);
+      if (videoMatch && method === 'GET') return await handleGaleriaVideo(request, env, videoMatch[1], videoMatch[2], ctx);
       const capVideoMatch = path.match(GALERIA_CAP_VIDEO_RE);
-      if (capVideoMatch && (method === 'GET' || method === 'HEAD')) return await handleGaleriaVideo(request, env, capVideoMatch[1], capVideoMatch[3], ctx, capVideoMatch[2]);
+      if (capVideoMatch && method === 'GET') return await handleGaleriaVideo(request, env, capVideoMatch[1], capVideoMatch[3], ctx, capVideoMatch[2]);
       // A página de envio (v4.0.0) vem ANTES da rota de evento: "enviar" não é
       // um evento (uma pasta com esse nome ficaria sem página).
       const enviarMatch = path.match(GALERIA_ENVIAR_RE);
@@ -473,7 +473,8 @@ const worker = {
     }
   },
 
-  // Cron de 5 em 5 minutos, só para o batimento do Kuma. As tarefas diárias
+  // Cron de 5 em 5 minutos: batimento do Kuma, avisos de fotos novas, disparo
+  // do indexador, fotos sumidas, medição do R2 e IndexNow. As tarefas diárias
   // (carimbo cron:last no KV, poda de pedidos e de consentimento) rodam só na
   // execução das 03:00 UTC: gravar no KV a cada 5 min seriam 288 escritas/dia.
   // Configurado em wrangler.toml ([triggers] crons).
@@ -513,8 +514,8 @@ const worker = {
       console.error('consent prune failed', e);
       return sendErrorAlert(env, e, { path: 'cron:pruneOldConsent' }).catch(() => {});
     }));
-    // Índices de rostos marcados para apagar (v3.8.9): projeto excluído cuja
-    // exclusão na AWS falhou na hora, e busca desligada há mais que o prazo.
+    // Índices de rostos marcados para apagar (v3.8.9): projeto excluído ou
+    // busca desligada. Com ROSTO_APAGA_INDICE = false só são contados.
     ctx.waitUntil(apagaIndicesVencidos(env, credAws(env)).then(r => {
       if (r.retidos) console.log(`rosto: ${r.retidos} índice(s) marcados para apagar ficam guardados (ROSTO_APAGA_INDICE = false)`);
       if (r.falhas || r.semChave) noteDegraded('índice de rostos por apagar', `${r.falhas} com falha na AWS, ${r.semChave} sem as chaves da AWS no Worker; a próxima passada diária tenta de novo`);

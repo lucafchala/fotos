@@ -21,6 +21,7 @@
 // rostos recortados do álbum tira os outros da busca. O teto do dia
 // (ROSTO_SAIR_POR_DIA) limita o estrago; a lista com "desfazer" o conserta.
 import { apagaColecoes, desfazSaida } from './rosto.js';
+import { leEstadoDoIndexador } from './busca.js';
 import { ROSTO_APAGA_APOS_DESLIGAR_H, ROSTO_APAGA_INDICE } from './config.js';
 
 const FACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -100,6 +101,20 @@ export async function desfazUmaSaida(env, cred, slug, marca, opcoes = {}) {
   await desfazSaida(cred, slug, marca, opcoes);
   await env.FOTOS.delete(chave);
   return true;
+}
+
+/**
+ * Há índice de rostos (ou pedido de saída) preso a este endereço? Vale a busca
+ * já desligada: a marca de apagar, o que o indexador anotou ou uma saída.
+ * @param {{ FOTOS: any }} env
+ * @param {string} slug
+ */
+export async function temIndiceDeRosto(env, slug) {
+  if (await env.FOTOS.get(`rosto-apagar:${slug}`) || await env.FOTOS.get(`rosto-sair:${slug}`)) return true;
+  const estado = await leEstadoDoIndexador(env, slug);
+  // `banco` é o que a busca nas fotos sabe: não prova rosto nenhum.
+  if (estado.origem === 'guardado' && estado.vistas.length) return true;
+  return (await listaSaidas(env, slug)).length > 0;
 }
 
 /**

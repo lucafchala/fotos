@@ -2,7 +2,8 @@
 // fica em aviso.js.
 
 import { endpointValido, inscreve, desinscreve, enviaPendentes } from './aviso.js';
-import { getEvents, validateSlug, takeToken, isRestrictedAccess, exigeAprovacao, enderecoDoAlbum, enderecoDoEvento, noteDegraded } from './utils.js';
+import { getEvents, validateSlug, takeToken, isRestrictedAccess, exigeAprovacao, enderecoDoAlbum, enderecoDoEvento, noteDegraded, albumLancado } from './utils.js';
+import { controleLigado, validadeDaGaleria } from './controle.js';
 import { AVISO_INSCRICAO_IP_BUCKET } from './config.js';
 import { tooManyRequests, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 import { podeVerGaleria } from './galeria-acesso.js';
@@ -59,11 +60,19 @@ export async function handleAviso(request, env, sair) {
  * @param {Env} env
  */
 export async function avisosDoCron(env) {
-  const evs = (await getEvents(env)).filter(e => e.galeriaCapitulos && !isRestrictedAccess(e) && !exigeAprovacao(e));
+  const evs = (await getEvents(env)).filter(e => e.galeriaCapitulos);
   const albuns = [];
   for (const ev of evs) {
     const tem = (await env.FOTOS.get(`aviso:pendente:${ev.slug}`)) || (await env.FOTOS.get(`aviso:envio:${ev.slug}`));
     if (!tem) continue;
+    // Álbum que o público não abre agora (oculto, em breve, restrito, com
+    // controle ou vencido): o aviso levaria nome e título a quem não entra. O
+    // pendente sai, para não disparar atrasado quando reabrir.
+    if (isRestrictedAccess(ev) || exigeAprovacao(ev) || !albumLancado(ev) || controleLigado(ev) || validadeDaGaleria(ev).estado === 'vencida') {
+      await env.FOTOS.delete(`aviso:pendente:${ev.slug}`);
+      await env.FOTOS.delete(`aviso:envio:${ev.slug}`);
+      continue;
+    }
     /** @type {Record<string, string>} */
     let nomes = {};
     try {

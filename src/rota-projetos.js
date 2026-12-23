@@ -21,7 +21,7 @@ import { checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 import { aplicaSenhaPrevia, aplicaSenhaEditora } from './rota-previa.js';
 import { aplicaControle, salvaListaDoControle } from './rota-entrada.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
-import { marcaIndiceParaApagar, cancelaApagarIndice, apagaIndiceDoAlbum } from './saidas.js';
+import { marcaIndiceParaApagar, cancelaApagarIndice, apagaIndiceDoAlbum, temIndiceDeRosto } from './saidas.js';
 import { apagaInscricoes } from './aviso.js';
 import { credAws } from './rosto.js';
 import { apagaSnapshotsDoProjeto, acertaPastasDoProjeto, lerSnapshot } from './snapshot.js';
@@ -358,6 +358,11 @@ export async function handleCreateEvent(request, env) {
   if (erroLista) return erroLista;
   events.push(event);
   await saveEvents(env, events);
+  // O endereço pode ter sido de um projeto excluído: a marca de apagar dele
+  // não pode atingir o índice deste.
+  if (/** @type {any} */ (event).buscaRosto === true) {
+    try { await cancelaApagarIndice(env, slug); } catch (e) { noteDegraded('índice de rostos: marca de apagar não cancelada', 'salve o projeto de novo para repetir', e); }
+  }
   return jsonOk(semHashes(event), 201);
 }
 
@@ -436,6 +441,9 @@ export async function handleUpdateEvent(request, env, path) {
     // O método "Aprovação" do controle de acesso (#136) guarda as pessoas
     // aprovadas pelo endereço, como o evento só para aprovados.
     if (existing.controleAprovacao === true) return jsonErr('O endereço de um projeto com o método "Aprovação" não muda: as pessoas aprovadas estão presas a ele. Desligue o método antes, ou crie outro projeto.', 400);
+    // A coleção leva o endereço no nome: trocado, quem saiu da busca voltaria a
+    // ser achado e o álbum seria indexado (e pago) de novo.
+    if (existing.buscaRosto === true || await temIndiceDeRosto(env, existing.slug)) return jsonErr('O endereço de um projeto com busca pelo rosto (ligada agora ou antes) não muda: o índice e os pedidos de quem saiu da busca estão presos a ele. Crie outro projeto.', 400);
     if (!validateSlug(body.slug)) return jsonErr(slugRecusado(body.slug), 400);
     if (events.some((e, i) => i !== idx && e.slug === body.slug)) return jsonErr('URL já está em uso.', 409);
     updated.slug = body.slug;
@@ -483,8 +491,8 @@ async function acertaAsPastas(env, antes, depois) {
 /**
  * O índice de rostos acompanha o interruptor do painel (v3.8.9). Busca
  * desligada (ou slug trocado: a coleção leva o slug no nome): o índice daquele
- * slug fica marcado para ser apagado depois do prazo. Busca ligada: a marca do
- * slug atual sai. Nunca lança: o evento já foi salvo; o que falhar aqui fica
+ * slug fica marcado (com ROSTO_APAGA_INDICE = false ele fica guardado: nada o
+ * apaga sozinho). Busca ligada: a marca do slug atual sai. Nunca lança: o evento já foi salvo; o que falhar aqui fica
  * registrado, e o dono resolve salvando de novo.
  * @param {Env} env
  * @param {Record<string, any>} antes
@@ -502,9 +510,9 @@ async function acertaOFimDoIndice(env, antes, depois) {
 }
 
 /**
- * Projeto excluído: as inscrições de aviso saem na hora. O índice de rostos (as
- * duas coleções na Rekognition) só é MARCADO: com `ROSTO_APAGA_INDICE = false`
- * ele fica guardado (regra do dono).
+ * Projeto excluído: as inscrições de aviso saem na hora. O índice de rostos
+ * (as duas coleções na Rekognition) só é MARCADO enquanto ROSTO_APAGA_INDICE =
+ * false (regra do dono): fica guardado, e apagar é ação manual dele na AWS.
  * @param {Env} env
  * @param {Record<string, any>} removido
  */

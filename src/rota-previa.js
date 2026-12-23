@@ -23,6 +23,8 @@ export async function aplicaSenhaPrevia(body, evento) {
   if (typeof body.previaSenhaNova !== 'string' || !body.previaSenhaNova) return '';
   const senha = body.previaSenhaNova.normalize('NFC').trim();
   if (senha.length < PREVIA_SENHA_MIN || senha.length > 100) return `A senha da prévia precisa ter de ${PREVIA_SENHA_MIN} a 100 caracteres.`;
+  // Iguais, todo convidado da prévia entraria como editora (a mesma regra do outro lado).
+  if (evento.editoraSenha && body.editoraRemover !== true && await senhaPreviaConfere(String(evento.editoraSenha), senha)) return 'A senha da prévia tem de ser diferente da senha da editora.';
   evento.previaSenha = await hashSenhaPrevia(senha);
   return '';
 }

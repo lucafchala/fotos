@@ -609,10 +609,12 @@ describe('IndexNow e endereço canônico dos capítulos (v3.11.0)', () => {
     for (const r of restritos) expect(urls.filter(u => u.includes(r.slug)), r.slug).toEqual([]);
   });
 
-  it('Drive fora no meio da conta: null (nada é anunciado como retirado)', async () => {
+  it('Drive fora no meio da conta: o que já foi avisado fica (nada é anunciado como retirado)', async () => {
+    const avisado = `${SITE}/galeria/formatura/2024-festa`;
+    await env.FOTOS.put('indexnow:avisadas', JSON.stringify([avisado]));
     vi.stubGlobal('fetch', vi.fn(async () => new Response('erro', { status: 500 })));
     limpaCacheDrive();
-    expect(await urlsDoIndexNow(env, [{ ...EVENTO, visible: true, comingSoon: false }])).toBeNull();
+    expect(await urlsDoIndexNow(env, [{ ...EVENTO, visible: true, comingSoon: false }])).toContain(avisado);
   });
 
   it('álbum com domínio próprio: o sitemap e o IndexNow usam https://<domínio>/<capítulo>, não o /galeria/ que redireciona', async () => {

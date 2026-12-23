@@ -643,7 +643,7 @@ export const ROSTO_REGIAO_PADRAO = 'sa-east-1';
 // do dono: na dúvida, mostrar ("evitar perder alguma foto própria"). 75 acha a
 // pessoa de lado, de longe e com pouca luz; o preço é aparecer, no fim da
 // lista, um parecido de vez em quando. Os achados vêm do mais certo para o
-// menos certo. Era 90.
+// menos certo. Era 90, depois 80.
 export const ROSTO_LIMIAR = 75;
 // A busca no álbum vai mais longe (v3.8.2, pedido do dono: "que apareçam todas
 // as fotos em que a pessoa possa estar"). De ROSTO_LIMIAR_BUSCA até
@@ -694,11 +694,12 @@ export const ROSTO_BUSCA_IP_BUCKET = { capacity: 300, perHour: 300 };
 // excesso gastava uma ficha: o teto acabava em recusas. Agora a ficha de uma
 // busca recusada com "devagar" é devolvida (handleRosto), e o balde conta
 // buscas que a AWS aceitou.
-// Custo: uma busca são de 1 a 6 chamadas de US$ 0,0013 (o preço em sa-east-1,
+// Custo: uma busca são de 1 a 8 chamadas de US$ 0,0013 (o preço em sa-east-1,
 // conferido na conta em 18/11/2026: quem saiu, o álbum e até ROSTO_SEMENTES
-// sementes; em geral 2 ou 3). O dia do lançamento, cheio: 4.500 buscas, de
-// US$ 12 a US$ 35. O pior dia possível (balde cheio mais 24 h de reposição,
-// todas com 6 chamadas): 6.900 buscas, US$ 54.
+// sementes; em geral 2 ou 3; no evento só para aprovados, mais até 2 no álbum
+// pai). O dia do lançamento, cheio: 4.500 buscas, de US$ 12 a US$ 35. O pior
+// dia possível (balde cheio mais 24 h de reposição, todas com 8 chamadas):
+// 6.900 buscas, US$ 72.
 export const ROSTO_PUBLICO_DO_DIA = 1500;
 export const ROSTO_BUSCAS_POR_PESSOA = 3;
 export const ROSTO_BUSCA_GLOBAL_BUCKET = { capacity: ROSTO_PUBLICO_DO_DIA * ROSTO_BUSCAS_POR_PESSOA, perHour: 100 };
