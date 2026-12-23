@@ -223,9 +223,9 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 | url.lucafchala.com | Script | lucafchala/url.lucafchala.com#16 | Páginas **geradas pelo dash** (índice e `404.html`) |
 | dash.lucafchala.com | Geradores do paste e do url | lucafchala/dash.lucafchala.com#37 | O painel em si **não** mostra o aviso: guarda o token do GitHub |
 | radio.lucafchala.com | Script, nas 7 páginas | lucafchala/portal_radio#19 | Rolagem lateral no celular, de antes do aviso: lucafchala/portal_radio#20 |
-| treino.lucafchala.com | Script | lucafchala/treino.lucafchala.com#1 | Sem CSP |
-| spectral-drift.lucafchala.com | Script | lucafchala/spectral-drift#4 | Sem CSP |
-| restricted.lucafchala.com | Script | lucafchala/restricted#9 | Fora do desafio do CTF (o README avisa) |
+| treino.lucafchala.com | Script | lucafchala/treino.lucafchala.com#1 | A CSP (`_headers`) libera `https://fotos.lucafchala.com` desde 23/12/2026 |
+| spectral-drift.lucafchala.com | Script | lucafchala/spectral-drift#4 | A CSP (`_headers`) libera `https://fotos.lucafchala.com` desde 23/12/2026 |
+| restricted.lucafchala.com | Script | lucafchala/restricted#9 | Fora do desafio do CTF (o README avisa). A CSP (`_headers`) libera `https://fotos.lucafchala.com` desde 23/12/2026 |
 | status.lucafchala.com | Servidor (`functions/api/destaque.js`) e desenho pelo `app.js` | lucafchala/status.lucafchala.com#66 | CSP `'self'` sem exceção |
 | keys.lucafchala.com | Servidor (`functions/_middleware.js`) | lucafchala/keys.lucafchala.com#7 | A página mostra impressões digitais de chaves |
 | pays.lucafchala.com | Servidor (`functions/_middleware.js`) | lucafchala/pays.lucafchala.com#6 | Assinaturas no `localStorage` |
