@@ -819,6 +819,9 @@ por inatividade):
 
 - `GET /api/metrics` — os **totais desde sempre**, uma linha por projeto
   (`{ slug, title, views, driveClicks }`, por visitas decrescentes);
+- `GET /api/metrics/desempenho`, depois das outras duas: o bloco
+  **Desempenho para os visitantes** (#134). As faixas bom, médio e ruim são as
+  do Google para Web Vitals. Uma falha aqui não mexe no resto da aba;
 - `GET /api/metrics/diario?dias=180` — a **série por dia**:
   `{ hoje, dias[], primeiroDia, projetos: { <slug>: { views[], driveClicks[] } }, gate: { turnstile[], email[], noscript[] }, gateTotal }`,
   com os dias de São Paulo. Projeto excluído não aparece (só slugs que existem).

@@ -744,7 +744,18 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .rank-resto{font-size:.75rem;color:var(--text3);margin:.5rem .65rem 0}
     .tabela-rolavel{max-height:360px;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:.75rem;border:1px solid var(--border);border-radius:10px}
     .tabela-rolavel .metrics-table td,.tabela-rolavel .metrics-table th{padding:.5rem .75rem;font-variant-numeric:tabular-nums}
-    .tabela-rolavel .metrics-table th{position:sticky;top:0;background:var(--bg2)}
+    .faixa-perf{font-size:.75rem;color:var(--text2)}
+    .faixa-perf[data-faixa="bom"]{color:#7ccf8a}
+    .faixa-perf[data-faixa="médio"]{color:#e0b84c}
+    .faixa-perf[data-faixa="ruim"]{color:#ff8a80}
+    .perf-erros-t{font-size:.85rem;margin:1.1rem 0 .4rem}
+    .perf-erros{list-style:none;padding:0;margin:0}
+    .perf-erros li{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-bottom:1px solid var(--border);font-size:.8rem}
+    .perf-erros code{overflow-wrap:anywhere;min-width:0}
+    .perf-erros span{flex:none;color:var(--text2)}
+    .tabela-rolavel .metrics-table tbody th{border-bottom-color:#161616}
+    .tabela-rolavel .metrics-table tbody tr:last-child th{border-bottom:none}
+    .tabela-rolavel .metrics-table thead th{position:sticky;top:0;background:var(--bg2)}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
     /* Métricas no celular: os botões de um bloco descem para baixo do texto
        em vez de espremê-lo numa coluna; o número de cada projeto vai para a
@@ -1321,6 +1332,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       </div>
       <p class="metrics-nota" style="margin-bottom:.75rem">Para ordenar esta lista, toque nos cabeçalhos da tabela “Total desde o início”, mais abaixo: a mesma ordem vale para as duas.</p>
       <div id="metrics-ranking" class="ranking"><p class="empty">Carregando…</p></div>
+    </div>
+
+    <div class="bloco" id="bloco-desempenho">
+      <h2>Desempenho para os visitantes</h2>
+      <p class="bloco-desc">O que os aparelhos de quem visita mediram nos últimos 7 dias, sem identificar ninguém. Três em cada quatro visitas foram iguais ou melhores que o número.</p>
+      <div id="desempenho" aria-live="polite"><p class="empty">Carregando…</p></div>
     </div>
 
     <div class="bloco">
@@ -4481,6 +4498,42 @@ const PAINEL_SCRIPT = `
       if (quando) quando.textContent = totais.ok || serie.ok ? 'atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
       renderOpcoesProjeto();
       renderMetricas();
+      // Depois e à parte: depende da Cloudflare e não pode segurar o resto.
+      const perf = await lido(api('GET', '/api/metrics/desempenho'));
+      renderDesempenho(perf.ok ? perf.d : null);
+    }
+
+    // As faixas são as do Google para Web Vitals: até a primeira é bom, até a
+    // segunda é médio. O texto diz a faixa; a cor sozinha não diria.
+    const DESEMPENHO = [
+      { k: 'lcp', nome: 'Foto principal na tela', bom: 2500, medio: 4000, texto: v => (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' s' },
+      { k: 'inp', nome: 'Resposta ao toque', bom: 200, medio: 500, texto: v => fmtN(v) + ' ms' },
+      { k: 'cls', nome: 'Página pulando', bom: 0.1, medio: 0.25, texto: v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) },
+    ];
+    function renderDesempenho(d) {
+      const el = document.getElementById('desempenho');
+      if (!el) return;
+      const aviso = t => { el.innerHTML = '<p class="metrics-nota">' + t + '</p>'; };
+      if (!d) return aviso('A Cloudflare não respondeu agora. Toque em Atualizar para tentar de novo.');
+      if (!d.configurado) return aviso('Ainda não configurado: faltam os secrets <code>PERF_LEITURA_TOKEN</code> e <code>PERF_CONTA_ID</code>. A medição já está sendo guardada.');
+      const paginas = [['gallery', 'Página inicial'], ['event', 'Projeto']].filter(p => d.paginas && d.paginas[p[0]]);
+      if (!paginas.length && !(d.erros || []).length) return aviso('Nenhuma medição nos últimos 7 dias.');
+      let h = '';
+      if (paginas.length) {
+        h = '<div class="tabela-rolavel" tabindex="0" role="region" aria-label="Desempenho por página"><table class="metrics-table"><thead><tr><th scope="col">Página</th>'
+          + DESEMPENHO.map(m => '<th scope="col">' + m.nome + '</th>').join('') + '</tr></thead><tbody>'
+          + paginas.map(p => '<tr><th scope="row">' + p[1] + '</th>' + DESEMPENHO.map(m => {
+            const x = d.paginas[p[0]][m.k];
+            if (!x) return '<td>—</td>';
+            const faixa = x.p75 <= m.bom ? 'bom' : x.p75 <= m.medio ? 'médio' : 'ruim';
+            return '<td>' + m.texto(x.p75) + ' <span class="faixa-perf" data-faixa="' + faixa + '">' + faixa + '</span></td>';
+          }).join('') + '</tr>').join('') + '</tbody></table></div>';
+      }
+      const erros = d.erros || [];
+      h += '<h3 class="perf-erros-t">Erros mais comuns no navegador</h3>'
+        + (erros.length ? '<ul class="perf-erros">' + erros.map(e => '<li><code>' + esc(e.msg || e.tipo) + '</code> <span>' + fmtN(e.n) + (e.n === 1 ? ' vez' : ' vezes') + '</span></li>').join('') + '</ul>'
+          : '<p class="metrics-nota">Nenhum nos últimos 7 dias.</p>');
+      el.innerHTML = h;
     }
 
     function renderOpcoesProjeto() {

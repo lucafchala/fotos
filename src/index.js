@@ -58,7 +58,7 @@ import {
   handleBulkCategory, handleBulkAccessType,
 } from './rota-projetos.js';
 import { handleGaleriaApagadas, handleQr, handlePastas, handlePastaFotos } from './rota-pastas.js';
-import { handleMetrics, handleMetricsDiario, handleMetricsFotos, handleRelatorioPage, handlePerfBeacon } from './rota-metricas.js';
+import { handleMetrics, handleMetricsDiario, handleMetricsFotos, handleMetricsDesempenho, handleRelatorioPage, handlePerfBeacon } from './rota-metricas.js';
 import { handleGallery, handleRecentes, handleLancamentoICS, handleEventPage, handleDestaque } from './rota-paginas.js';
 import { handleCapaDoEvento, handleFaixaDoProjeto, handleDataDoEvento, handleOcultarFoto } from './rota-galeria-dono.js';
 import { handleNumeros, handleAjuda, handleGaleriaPagina, handleGaleriaBaixar, handleGaleriaVideo } from './rota-galeria.js';
@@ -333,6 +333,7 @@ const worker = {
       if (path === '/api/categories' && method === 'POST') return await handleCreateCategory(request, env);
       if (path === '/api/categories/delete' && method === 'POST') return await handleDeleteCategory(request, env);
       if (path === '/api/metrics' && method === 'GET') return await handleMetrics(request, env);
+      if (path === '/api/metrics/desempenho' && method === 'GET') return await handleMetricsDesempenho(request, env);
       if (path === '/api/metrics/fotos' && method === 'GET') return await handleMetricsFotos(request, env, url);
       if (path === '/api/metrics/diario' && method === 'GET') return await handleMetricsDiario(request, env, url);
       if (path === '/api/settings/password' && method === 'PUT') return await handleChangePassword(request, env, ctx);
