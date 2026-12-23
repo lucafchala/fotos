@@ -1870,8 +1870,8 @@ pedido de remoção e trocar a senha.
   nos outros aparelhos pelo marcador `admin_sessions_corte` no KV — a mesma
   `encerraOutrasSessoes` da troca de senha —, e o **lembrete do último backup**
   (Ajustes → Dados) diz quando foi o último download, pela chave `backup:ultimo`;
-  o roteiro do painel passou a 235 checagens (16 escritas por aparelho; 17 no
-  computador).
+  o roteiro do painel passou a 235 checagens (hoje, 17 escritas por aparelho e 18
+  no computador).
 
 ---
 

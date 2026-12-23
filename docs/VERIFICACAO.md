@@ -314,7 +314,7 @@ computador), nada vazando para o lado **em nenhuma seção**, alvos de toque de
 contorno de foco nos campos, a aba tocada com o branco da ativa, nenhum erro
 de JS, nenhuma mensagem de CSP no console, e que o fluxo só gravou no KV as
 chaves esperadas (`events`, `removal_request:<id>` do pedido resolvido,
-`admin_password`, sessão) — 17 escritas por aparelho (18 no computador), 248 checagens no total (8 delas do axe, §Acessibilidade)
+`admin_password`, sessão) — 17 escritas por aparelho (18 no computador) e 8 chaves apagadas (sessões e o que o projeto excluído deixava), 367 checagens no total (8 delas do axe, §Acessibilidade)
 (duas são a página-canário da CSP),
 em ~45 s. Os alvos de toque são medidos em Eventos, na folha do formulário, em
 Pedidos e em Ajustes. Os pedidos semeados vêm nos dois formatos que produção tem logo
