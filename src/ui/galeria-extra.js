@@ -42,8 +42,8 @@ const SCRIPT_EXTRA = `(function () {
   // o site pode baixar vários arquivos. No computador (ponteiro fino, fora do
   // iOS) a folha oferece também "Baixar em um ZIP": o navegador busca cada
   // arquivo pelo MESMO /baixar/ de sempre (mesmo portão, mesma fila, mesma
-  // contagem de "fotos baixadas": cada foto conta uma vez) e junta os bytes
-  // sem tocar neles, sem compressão. Com o seletor de arquivo (Chrome, Edge) o
+  // contagem de "fotos baixadas": cada foto conta uma vez, também no "Tentar
+  // de novo") e junta os bytes sem tocar neles, sem compressão. Com o seletor de arquivo (Chrome, Edge) o
   // ZIP é gravado no disco aos poucos; sem ele, é montado em Blob (o navegador
   // o guarda no disco) e por isso o teto é menor. Quem passa do teto continua
   // com o download foto a foto, que não tem limite.
@@ -86,9 +86,12 @@ const SCRIPT_EXTRA = `(function () {
     });
   }
   let zipVivo = false;
-  async function baixaZip(lista, v, botao) {
+  /** @param {Set<string>} [jaContadas] o "Tentar de novo" não soma outra vez o que já veio */
+  async function baixaZip(lista, v, botao, jaContadas) {
     if (!folhaMsg || !folhaOps || !lista.length) return;
-    if (zipVivo || filaViva) { folhaMsg.textContent = 'Já há downloads na fila. Espere ou toque em Cancelar.'; return; }
+    if (zipVivo || filaViva) { folhaMsg.textContent = 'Já há um download em andamento. Espere ele terminar.'; return; }
+    const contadas = jaContadas || new Set();
+    let sumidas = 0;
     const minha = geracao;
     const modo = ZIP_COM_DISCO ? 'zip-disco' : 'zip-partes';
     const pedacos = partesDeZip(lista, modo, pesoDe(v));
@@ -129,17 +132,34 @@ const SCRIPT_EXTRA = `(function () {
         }
         const z = criaZipStore(async function (u8) { if (gravavel) await gravavel.write(u8); else partes.push(u8); });
         let daParte = 0;
+        let naParte = 0;
         for (let k = 0; k < grupo.length; k++) {
           if (cancelado || minha !== geracao) throw new Error('Cancelado.');
           folhaMsg.textContent = 'Montando o ZIP. ' + sufixo + (k + 1) + ' de ' + grupo.length + ' (' + fmtBytes(somado) + ' no total). Deixe esta janela aberta.';
-          const arq = await buscaNaFila(grupo[k], v, minha, botao);
+          let arq;
+          try {
+            arq = await buscaNaFila(grupo[k], v, minha, botao, contadas.has(grupo[k].id));
+          } catch (e) {
+            // Foto que saiu do álbum (404): as outras seguem.
+            if (!e || !e.sumiu) throw e;
+            sumidas++;
+            barra.value = (feitas + sumidas) / total;
+            continue;
+          }
+          contadas.add(grupo[k].id);
+          naParte++;
           if (cancelado || minha !== geracao) throw new Error('Cancelado.');
           somado += arq.size;
           daParte += arq.size;
           if (daParte > teto) throw new Error('Esta parte passou do limite de ' + fmtBytes(teto) + '. Baixe foto a foto.');
           await z.adiciona(arq.name, new Uint8Array(await arq.arrayBuffer()));
           feitas++;
-          barra.value = feitas / total;
+          barra.value = (feitas + sumidas) / total;
+        }
+        // Parte em que nada sobrou: não entrega um ZIP vazio.
+        if (!naParte) {
+          if (gravavel) { await gravavel.abort(); gravavel = null; }
+          continue;
         }
         await z.fim();
         if (gravavel) { await gravavel.close(); gravavel = null; }
@@ -149,7 +169,11 @@ const SCRIPT_EXTRA = `(function () {
       }
       ok = true;
     } catch (e) {
-      if (e && e.ocupado) mostraOcupado(function () { baixaZip(lista, v, botao); });
+      // Folha fechada ou reaberta para outra foto: a mensagem é dela.
+      if (minha !== geracao) return;
+      const denovo = function () { baixaZip(lista, v, botao, contadas); };
+      if (e && e.ocupado) mostraOcupado(denovo);
+      else if (e && e.tentar) mostraTentar(e.message, denovo);
       else folhaMsg.textContent = (e && e.message) || 'Não foi possível montar o ZIP.';
     } finally {
       zipVivo = false;
@@ -159,8 +183,9 @@ const SCRIPT_EXTRA = `(function () {
       if (gravavel) { try { await gravavel.abort(); } catch (e2) { /* já fechado */ } }
     }
     if (ok && minha === geracao) {
-      folhaMsg.textContent = 'ZIP pronto: ' + total + ' arquivos, ' + fmtBytes(somado) + (pedacos.length > 1 ? ', em ' + pedacos.length + ' partes.' : '.');
-      avisa('ZIP com ' + total + ' arquivos pronto');
+      if (!feitas) { folhaMsg.textContent = textoDasSumidas(0, sumidas); return; }
+      folhaMsg.textContent = 'ZIP pronto: ' + feitas + ' arquivos, ' + fmtBytes(somado) + (pedacos.length > 1 ? ', em ' + pedacos.length + ' partes.' : '.') + (sumidas ? ' ' + naoEstao(sumidas) + '.' : '');
+      avisa('ZIP com ' + feitas + ' arquivos pronto');
     }
   }
   function linkBlobZip(blob, nome) {
@@ -224,6 +249,12 @@ const SCRIPT_EXTRA = `(function () {
     const s = Number.parseInt(r.headers.get('Retry-After') || '', 10);
     return s > 0 ? Math.min(s, FILA_ESPERA_MAX_S) : FILA_ESPERA_PADRAO_S;
   }
+  // Foto oculta ou apagada depois de a lista ser montada: não é erro do lote.
+  function naoEstao(n) { return n === 1 ? '1 não está mais no álbum' : n + ' não estão mais no álbum'; }
+  function textoDasSumidas(baixadas, sumidas) {
+    if (!baixadas) return sumidas === 1 ? 'Esta foto não está mais no álbum.' : 'Nenhuma destas fotos está mais no álbum.';
+    return (baixadas === 1 ? '1 baixada' : baixadas + ' baixadas') + '; ' + naoEstao(sumidas) + '.';
+  }
   // Pergunta "está pronto?" sem baixar o arquivo (?p=1: o servidor pede só o
   // primeiro byte ao Drive e responde 204). Rede fora ou resposta estranha:
   // segue para o download direto, como antes da fila.
@@ -232,6 +263,7 @@ const SCRIPT_EXTRA = `(function () {
     try { r = await fetch(urlBaixar(f, v, true) + '&p=1', { credentials: 'same-origin' }); } catch (e) { return { ok: true }; }
     if (r.status === 204 || r.status === 200) return { ok: true };
     if (r.status === 429 || r.status === 503) return { espera: segundosDe(r) };
+    if (r.status === 404) return { sumiu: true };
     let msg = '';
     try { msg = (await r.json()).error || ''; } catch (e) { msg = ''; }
     return { erro: msg || 'Não foi possível baixar esta foto agora.' };
@@ -284,7 +316,12 @@ const SCRIPT_EXTRA = `(function () {
   // seletor de arquivo do sistema exige esse toque de qualquer forma).
   function mostraOcupado(tentar) {
     if (!folhaMsg || !folhaOps) return;
-    folhaMsg.textContent = MSG_OCUPADO + ' Tente de novo em alguns minutos.';
+    mostraTentar(MSG_OCUPADO + ' Tente de novo em alguns minutos.', tentar);
+  }
+  // Erro que vale para todas as fotos (rede, servidor): para e deixa repetir.
+  function mostraTentar(msg, tentar) {
+    if (!folhaMsg || !folhaOps) return;
+    folhaMsg.textContent = msg;
     const b = botaoAcao('Tentar de novo', true);
     b.setAttribute('data-acao', 'tenta-de-novo');
     b.addEventListener('click', function () { b.remove(); tentar(); });
@@ -294,21 +331,21 @@ const SCRIPT_EXTRA = `(function () {
   // O mesmo para quem busca o arquivo na memória (iPhone, "Salvar no Fotos",
   // ZIP): 503/429 viram UMA espera e UMA nova tentativa; a segunda falha vira
   // ocupadoErro().
-  async function buscaNaFila(f, v, minha, botao) {
+  async function buscaNaFila(f, v, minha, botao, semConta) {
     filaViva = true;
     filaCancelada = false;
     const cancelar = botaoCancelarFila();
     let mostrouCancelar = false;
     try {
       try {
-        return await buscaArquivo(f, v);
+        return await buscaArquivo(f, v, semConta);
       } catch (e) {
         if (!e || !e.espera) throw e;
         if (!mostrouCancelar && folhaOps) { folhaOps.appendChild(cancelar); mostrouCancelar = true; }
         if (!await esperaNaFila(e.espera, minha, botao)) throw new Error(minha !== geracao ? 'Cancelado.' : 'Cancelado. Toque para tentar de novo.');
       }
       try {
-        return await buscaArquivo(f, v);
+        return await buscaArquivo(f, v, semConta);
       } catch (e) {
         if (e && e.espera) throw ocupadoErro();
         throw e;
@@ -322,9 +359,10 @@ const SCRIPT_EXTRA = `(function () {
   // Baixa a lista, UM arquivo por vez: sonda; se estiver ocupado, UMA espera e
   // UMA nova sonda; se ainda estiver, devolve o índice da foto que ficou para
   // o chamador oferecer "Tentar de novo" a partir dela. Se estiver pronto,
-  // dispara o download direto (o mesmo <a download> de sempre). Devolve true se
-  // todos saíram, false se cancelaram ou deu erro.
-  async function baixaNaFila(lista, v, jaContadas, minha, botao) {
+  // dispara o download direto (o mesmo <a download> de sempre). Foto que saiu
+  // do álbum (404) é pulada e contada em "soma". Devolve true se a lista
+  // acabou, false se cancelaram, { k, erro } se um erro parou na foto k.
+  async function baixaNaFila(lista, v, jaContadas, minha, botao, soma) {
     filaViva = true;
     filaCancelada = false;
     const cancelar = botaoCancelarFila();
@@ -332,17 +370,21 @@ const SCRIPT_EXTRA = `(function () {
     try {
       for (let k = 0; k < lista.length; k++) {
         const f = lista[k];
+        let sumiu = false;
         for (let tentativa = 0; ; tentativa++) {
           if (minha !== geracao || filaCancelada) return false;
           const s = await sondaDownload(f, v);
           if (minha !== geracao || filaCancelada) return false;
-          if (s.erro) { if (folhaMsg) folhaMsg.textContent = s.erro; return false; }
+          if (s.sumiu) { sumiu = true; break; }
+          if (s.erro) return { k: k, erro: s.erro };
           if (s.ok) break;
           if (tentativa >= 1) return k;
           if (!mostrouCancelar && folhaOps) { folhaOps.appendChild(cancelar); mostrouCancelar = true; }
           if (!await esperaNaFila(s.espera, minha, botao)) return false;
         }
         rotuloDoBotao(botao, null);
+        if (sumiu) { soma.sumidas++; continue; }
+        soma.baixadas++;
         linkDireto(urlBaixar(f, v, !!jaContadas && jaContadas.has(f.id)), D.amigavel ? arquivoDe(f, v).nome : '');
         if (k + 1 < lista.length) await new Promise(function (r) { setTimeout(r, 700); });
       }
@@ -355,7 +397,7 @@ const SCRIPT_EXTRA = `(function () {
   }
 
   // O que a versão entrega para a foto: nome e peso do arquivo (ou null).
-  // Com "nomes amigáveis" o nome é o que o servidor vai pôr no
+  // Com "nomes amigáveis" o nome é o que o servidor vai pôr no arquivo.
   function nomeAmigavelDe(f, nome) {
     if (!D.amigavel || !f.cauda) return nome;
     const ext = extDoNome(nome);
@@ -386,22 +428,32 @@ const SCRIPT_EXTRA = `(function () {
   // vídeo acima disto só sai como "Baixar arquivo" (o download vai direto para
   // o disco, em fluxo).
   const VIDEO_FOTOS_MAX = 100e6;
+  function erroQuePara(msg) {
+    const e = /** @type {any} */ (new Error(msg));
+    e.tentar = true;
+    return e;
+  }
   // Os bytes vêm como o servidor mandou; o nome é o do Drive (X-Nome-Arquivo).
   // O tipo só diz à folha do sistema que é imagem (se o Drive mandou
   // octet-stream, vale a extensão) — não toca em byte nenhum.
   async function buscaArquivo(f, v, semConta) {
     let r;
-    try { r = await fetch(urlBaixar(f, v, semConta), { credentials: 'same-origin' }); } catch (e) { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }
+    try { r = await fetch(urlBaixar(f, v, semConta), { credentials: 'same-origin' }); } catch (e) { throw erroQuePara('Sem conexão. Confira a internet e tente de novo.'); }
     if (r.status === 429 || r.status === 503) {
       // Fila (item 1g): quem chamou decide se espera e tenta de novo.
       const e = /** @type {any} */ (new Error('Muita gente baixando esta foto agora. Tente de novo em alguns minutos.'));
       e.espera = segundosDe(r);
       throw e;
     }
+    if (r.status === 404) {
+      const e = /** @type {any} */ (new Error('Esta foto não está mais no álbum.'));
+      e.sumiu = true;
+      throw e;
+    }
     if (!r.ok) {
       let msg = '';
       try { msg = (await r.json()).error || ''; } catch (e) { msg = ''; }
-      throw new Error(msg || 'O Google recusou a foto (' + r.status + ').');
+      throw erroQuePara(msg || 'O Google recusou a foto (' + r.status + ').');
     }
     const blob = await r.blob();
     let nome = '';
@@ -444,13 +496,13 @@ const SCRIPT_EXTRA = `(function () {
       const f = lista[0];
       const a = arquivoDe(f, v);
       const dim = v === 'max' && f.w && !f.estimada && !f.video ? ' · ' + f.w + ' × ' + f.h + ' px' : '';
-      return (v === 'redes' ? 'Da pasta do Instagram, sem alteração · ' : 'O arquivo original · ') + a.nome + dim + (a.bytes ? ' · ' + fmtBytes(a.bytes) : '');
+      return (v === 'redes' ? 'Da pasta do Instagram, qualidade original' : 'O arquivo original') + (f.semNome ? '' : ' · ' + a.nome) + dim + (a.bytes ? ' · ' + fmtBytes(a.bytes) : '');
     }
     if (v === 'redes') {
       const so = com.length === lista.length ? 'As ' + lista.length + ' fotos' : com.length + ' de ' + lista.length + ' fotos têm esta versão (as outras ficam de fora)';
-      return so + ' · arquivos da pasta do Instagram, sem alteração' + (total ? ' · ' + fmtBytes(total) + ' no total' : '');
+      return so + ' · arquivos da pasta do Instagram, qualidade original' + (total ? ' · ' + fmtBytes(total) + ' no total' : '');
     }
-    return 'Os arquivos originais, sem alteração' + (total ? ' · ' + fmtBytes(total) + ' no total' : '');
+    return 'Os arquivos originais, qualidade original' + (total ? ' · ' + fmtBytes(total) + ' no total' : '');
   }
 
   // Foto com uma versão só (sem a de redes, que é a única que pode faltar:
@@ -473,6 +525,7 @@ const SCRIPT_EXTRA = `(function () {
       avisa('Download iniciado');
       const s = await sondaDownload(f, 'max');
       if (s.ok) { linkDireto(urlBaixar(f, 'max', false), D.amigavel ? arquivoDe(f, 'max').nome : ''); return; }
+      if (s.sumiu) { avisa('Esta foto não está mais no álbum.'); return; }
       if (s.erro) { avisa(s.erro); return; }
       // Ocupado (429/503): a espera tem contagem e Cancelar, e isso mora na
       // folha. Abre a folha e já começa a fila por ela.
@@ -611,7 +664,7 @@ const SCRIPT_EXTRA = `(function () {
     folhaOps.replaceChildren();
     const p = document.createElement('p');
     p.className = 'g-conf';
-    p.textContent = 'São cerca de ' + (bytes ? fmtBytes(bytes) : 'muitos arquivos') + (bytes ? ' (tamanho total estimado)' : '') + '. Pode demorar.';
+    p.textContent = (bytes ? 'São cerca de ' + fmtBytes(bytes) + ' (tamanho total estimado). ' : '') + 'Pode demorar.';
     const linha = document.createElement('div');
     linha.className = 'g-conf-a';
     const nao = botaoAcao('Cancelar', false);
@@ -637,7 +690,8 @@ const SCRIPT_EXTRA = `(function () {
     if (folha.hidden) focoAntes = document.activeElement;
     const soVideos = lista.every(function (f) { return f.video; });
     const temVideo = lista.some(function (f) { return f.video; });
-    folhaT.textContent = lista.length === 1 ? 'Baixar ' + semExt(arquivoDe(lista[0], 'max').nome) : 'Baixar ' + lista.length + (temVideo ? ' arquivos' : ' fotos');
+    // Busca pelo rosto: só há o código do Drive (semNome), que não se mostra.
+    folhaT.textContent = lista.length === 1 ? 'Baixar ' + (lista[0].semNome ? '1 foto' : semExt(arquivoDe(lista[0], 'max').nome)) : 'Baixar ' + lista.length + (temVideo ? ' arquivos' : ' fotos');
     folhaMsg.textContent = IOS && salvaNoFotos ? 'No iPhone: toque em Salvar no Fotos e, na janela que abrir, em Salvar ' + (soVideos ? 'vídeo' : 'imagem') + '.' : '';
     folhaOps.replaceChildren();
     const um = lista.length === 1 ? lista[0] : null;
@@ -685,7 +739,7 @@ const SCRIPT_EXTRA = `(function () {
     if (!zipa) return { raiz: b, foco: b };
     const partes = partesDeZip(com, ZIP_COM_DISCO ? 'zip-disco' : 'zip-partes', pesoDe(v)).length;
     const quanto = partes > 1 ? 'Em ' + partes + ' partes, uma após a outra' : 'Um arquivo só';
-    const z = opcao(muitas ? titulo + ' (ZIP)' : titulo + ' em um ZIP', quanto + ', sem perguntas do navegador · os mesmos arquivos, sem alteração');
+    const z = opcao(muitas ? titulo + ' (ZIP)' : titulo + ' em um ZIP', quanto + ', sem perguntas do navegador · os mesmos arquivos, qualidade original');
     z.dataset.zip = '1';
     z.addEventListener('click', function () { baixaZip(com, v, z); });
     return muitas ? { raiz: z, foco: z, extra: b } : { raiz: b, foco: b, extra: z };
@@ -830,31 +884,40 @@ const SCRIPT_EXTRA = `(function () {
   // download; esses saem com c=0 para a contagem não dobrar. manterAberta:
   // não fecha a folha sozinha (o texto que o chamador pôs nela precisa ser
   // lido — fechar em 900 ms o escondia).
-  function baixaComum(lista, v, jaContadas, manterAberta, botao) {
+  function baixaComum(lista, v, jaContadas, manterAberta, botao, soma) {
     if (!folhaMsg || !lista.length) return;
     // Já há uma fila andando nesta aba: uma tentativa por vez.
-    if (filaViva || zipVivo) { folhaMsg.textContent = 'Já há downloads na fila. Espere ou toque em Cancelar.'; return; }
+    if (filaViva || zipVivo) { folhaMsg.textContent = 'Já há um download em andamento. Espere ele terminar.'; return; }
     const minha = geracao;
+    // Atravessa os "Tentar de novo": o aviso do fim conta o lote inteiro.
+    const conta = soma || { baixadas: 0, sumidas: 0 };
     // v3.9.4: o toque responde NA HORA, embaixo (antes só depois da fila, no
     // topo) — sem resposta, a pessoa toca de novo e baixa duas vezes.
     avisa(lista.length > 1 ? 'Download de ' + lista.length + ' fotos iniciado' : 'Download iniciado');
     folhaMsg.textContent = lista.length > 1
       ? 'Baixando ' + lista.length + ' fotos. Se o navegador perguntar, permita vários downloads.'
       : 'Preparando o download…';
-    baixaNaFila(lista, v, jaContadas, minha, botao).then(function (saiu) {
+    baixaNaFila(lista, v, jaContadas, minha, botao, conta).then(function (saiu) {
       if (minha !== geracao) return;
       // Número: a foto de índice saiu ficou ocupada depois da segunda
       // tentativa; o resto da lista espera o botão "Tentar de novo".
       if (typeof saiu === 'number') {
         const resto = lista.slice(saiu);
-        mostraOcupado(function () { baixaComum(resto, v, jaContadas, manterAberta, botao); });
+        mostraOcupado(function () { baixaComum(resto, v, jaContadas, manterAberta, botao, conta); });
+        return;
+      }
+      if (saiu && typeof saiu === 'object') {
+        const resto = lista.slice(saiu.k);
+        mostraTentar(saiu.erro, function () { baixaComum(resto, v, jaContadas, manterAberta, botao, conta); });
         return;
       }
       if (!saiu) {
-        // Cancelou, desistiu ou deu erro: a mensagem do erro já está na folha.
+        // Cancelou ou desistiu.
         if (filaCancelada && folhaMsg) folhaMsg.textContent = 'Cancelado.';
         return;
       }
+      // Faltou foto: a folha fica aberta para a pessoa ler quantas.
+      if (conta.sumidas) { if (folhaMsg) folhaMsg.textContent = textoDasSumidas(conta.baixadas, conta.sumidas); return; }
       if (folhaMsg && !manterAberta) folhaMsg.textContent = lista.length > 1
         ? 'Baixando ' + lista.length + ' fotos. Se o navegador perguntar, permita vários downloads.'
         : 'Download iniciado.';
@@ -890,10 +953,15 @@ const SCRIPT_EXTRA = `(function () {
     });
   }
 
-  async function salvarNoFotos(lista, v, botao, rotulo, defineAoToque) {
+  async function salvarNoFotos(lista, v, botao, rotulo, defineAoToque, soma, jaContadas) {
     if (!folhaMsg) return;
     const minha = geracao;
     const lotes = emLotes(lista, v);
+    const conta = soma || { baixadas: 0, sumidas: 0 };
+    const contadas = jaContadas || new Set();
+    const sumiram = new Set();
+    // Deste lote em diante, sem as que já saíram do álbum.
+    const restoDe = function (i) { return lotes.slice(i).reduce(function (t, l) { return t.concat(l); }, []).filter(function (f) { return !sumiram.has(f.id); }); };
     botao.disabled = true;
     const barra = barraDeProgresso();
     const volta = function () { botao.disabled = false; botao.textContent = rotulo; barra.remove(); };
@@ -907,20 +975,28 @@ const SCRIPT_EXTRA = `(function () {
         for (let k = 0; k < lote.length; k++) {
           if (minha !== geracao) return;
           folhaMsg.textContent = (lotes.length > 1 ? 'Lote ' + (i + 1) + ' de ' + lotes.length + ': preparando ' : 'Preparando ') + (k + 1) + ' de ' + lote.length + '…';
-          arquivos.push(await buscaNaFila(lote[k], v, minha, botao));
+          try {
+            arquivos.push(await buscaNaFila(lote[k], v, minha, botao, contadas.has(lote[k].id)));
+            contadas.add(lote[k].id);
+          } catch (e) {
+            if (!e || !e.sumiu) throw e;
+            sumiram.add(lote[k].id);
+            conta.sumidas++;
+          }
         }
       } catch (e) {
         volta();
-        // Ocupado de novo: o que falta (este lote e os seguintes) volta com o botão.
-        if (e && e.ocupado) {
-          const falta = lotes.slice(i).reduce(function (t, l) { return t.concat(l); }, []);
-          mostraOcupado(function () { salvarNoFotos(falta, v, botao, rotulo, defineAoToque); });
-          return;
-        }
-        folhaMsg.textContent = (e && e.message) || 'Não foi possível preparar a foto.';
+        if (minha !== geracao) return;
+        // O que falta (este lote e os seguintes) volta com o botão.
+        const falta = restoDe(i);
+        const denovo = function () { salvarNoFotos(falta, v, botao, rotulo, defineAoToque, conta, contadas); };
+        if (e && e.ocupado) mostraOcupado(denovo);
+        else if (e && e.tentar) mostraTentar(e.message, denovo);
+        else folhaMsg.textContent = (e && e.message) || 'Não foi possível preparar a foto.';
         return;
       }
       if (minha !== geracao) return;
+      if (!arquivos.length) continue;
       // O iOS conhece os tipos que aceita: se recusar estes arquivos, o
       // download comum (Arquivos) é o caminho que sobra.
       let r = 'recusou';
@@ -928,7 +1004,7 @@ const SCRIPT_EXTRA = `(function () {
         r = await compartilhaLote(arquivos, function (acao, msg) {
           if (minha !== geracao) return;
           botao.disabled = false;
-          botao.textContent = arquivos.length > 1 ? 'Salvar ' + arquivos.length + (IOS ? ' imagens' : ' fotos') + parte : 'Salvar no Fotos';
+          botao.textContent = arquivos.length > 1 ? 'Salvar ' + arquivos.length + (IOS ? ' imagens' : ' fotos') + parte : (IOS ? 'Salvar no Fotos' : 'Salvar foto');
           folhaMsg.textContent = msg || (IOS ? 'Pronto. Toque no botão e, na janela do iPhone, em Salvar imagem.' : 'Pronto. Toque no botão e escolha onde salvar.') + (lotes.length > 1 ? ' Depois, toque no botão de novo para o próximo lote.' : '');
           defineAoToque(function () { botao.disabled = true; acao(); });
           botao.focus();
@@ -937,21 +1013,26 @@ const SCRIPT_EXTRA = `(function () {
       if (minha !== geracao) return;
       if (r !== 'ok') {
         volta();
-        const restantes = lotes.slice(i).reduce(function (t, l) { return t.concat(l); }, []);
-        // O lote atual já foi buscado (e contado) acima: só ele sai com c=0.
-        const jaContadas = new Set(lote.map(function (f) { return f.id; }));
+        // O que já foi buscado (e contado) acima sai com c=0.
         // A folha fica aberta: a explicação abaixo é o que a pessoa precisa ler.
-        baixaComum(restantes, v, jaContadas, true);
+        baixaComum(restoDe(i), v, contadas, true, null, conta);
         folhaMsg.textContent = IOS ? 'O iPhone não aceitou salvar direto no Fotos. Baixando como arquivo (app Arquivos).' : 'O aparelho não aceitou compartilhar os arquivos. Baixando um por um.';
         return;
       }
+      conta.baixadas += arquivos.length;
       if (i + 1 < lotes.length) botao.textContent = 'Preparando o lote ' + (i + 2) + ' de ' + lotes.length + '…';
     }
     volta();
-    fechaFolha();
     // Não diz "salvou": a pessoa pode ter escolhido WhatsApp ou AirDrop em vez
     // de "Salvar imagem", e a página não fica sabendo.
-    avisa(lista.length > 1 ? lista.length + ' fotos enviadas pelo menu do iPhone' : 'Foto enviada pelo menu do iPhone');
+    const menu = IOS ? 'menu do iPhone' : 'menu de compartilhar';
+    const enviadas = conta.baixadas > 1 ? conta.baixadas + ' fotos enviadas pelo ' + menu : 'Foto enviada pelo ' + menu;
+    if (conta.sumidas) {
+      folhaMsg.textContent = conta.baixadas ? enviadas + '; ' + naoEstao(conta.sumidas) + '.' : textoDasSumidas(0, conta.sumidas);
+      return;
+    }
+    fechaFolha();
+    avisa(enviadas);
   }
   X.dl = { abreFolha, abreFolhaTudo, compartilhaFoto, fechaFolha, baixaUmToque, soltaUmToque, mostraDicaBaixar };
 })();
@@ -967,7 +1048,7 @@ export const FOLHA_CSS = `/* Folha de download: por cima do visualizador (o Phot
 .g-folha{position:fixed;inset:0;z-index:100010;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);opacity:1;transition:opacity .2s var(--sai),display .2s allow-discrete,overlay .2s allow-discrete}
 .g-folha[hidden]{display:none;opacity:0;transition-duration:.14s}
 @starting-style{ .g-folha{opacity:0} }
-.g-folha-c{transition:transform .2s var(--sai),opacity .2s var(--sai);width:min(30rem,100%);background:var(--bg-card-2);color:var(--text);border-radius:16px 16px 0 0;padding:1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+.g-folha-c{transition:transform .2s var(--sai),opacity .2s var(--sai);width:min(30rem,100%);background:var(--bg-card-2);color:var(--text);border-radius:16px 16px 0 0;padding:1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom));box-sizing:border-box;max-height:100vh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
 .g-folha[hidden] .g-folha-c{transform:translateY(16px);opacity:0;transition-duration:.14s}
 @starting-style{ .g-folha-c{transform:translateY(16px);opacity:0} }
 @media (min-width:700px){ .g-folha{align-items:center} .g-folha-c{border-radius:16px} .g-folha[hidden] .g-folha-c{transform:scale(.96)} @starting-style{ .g-folha-c{transform:scale(.96);opacity:0} } }

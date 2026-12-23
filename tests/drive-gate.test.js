@@ -315,6 +315,15 @@ describe('handleDriveLink — consent audit', () => {
     expect(vals).toContain(1); // turnstile_ok
   });
 
+  it('page_url é montada no servidor, sem confiar no corpo nem levar query', async () => {
+    stubTurnstile(true);
+    const db = fakeD1();
+    const ctx = fakeCtx();
+    await handleDriveLink(req({ slug: 'casamento-ana', turnstileToken: 't', consent: true, pageUrl: 'https://outro.example/?eu=x' }), { ...env, CONSENT_DB: db }, ctx);
+    await ctx.settle();
+    expect(db.rows[0].vals.at(-1)).toBe(`${SITE}/casamento-ana`);
+  });
+
   it('records the noscript grant as unverified', async () => {
     const db = fakeD1();
     const ctx = fakeCtx();

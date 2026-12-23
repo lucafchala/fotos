@@ -83,6 +83,6 @@ describe('janela da galeria', () => {
   it('o título da janela segue o modo (aria-labelledby, não um rótulo fixo)', () => {
     const j = janela(pagina(base));
     expect(j).toContain('aria-labelledby="modal-titulo"');
-    expect(j).toContain('<h2 id="modal-titulo"><span class="so-galeria">Ver e baixar as fotos</span><span class="so-drive">Acessar fotos</span></h2>');
+    expect(j).toContain('<h2 id="modal-titulo" tabindex="-1"><span class="so-galeria">Ver e baixar as fotos</span><span class="so-drive">Acessar fotos</span></h2>');
   });
 });

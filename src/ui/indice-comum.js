@@ -335,15 +335,21 @@ export const SCRIPT_ROSTO = `(function () {
   // Busca cancelada (botão Cancelar ou Esc, com a busca ou a espera em curso):
   // para as novas tentativas e descarta o resultado que ainda chegar.
   var cancelada = false;
+  // Sem a verificação não há busca nem saída: a janela diz o que houve e dá o
+  // e-mail, que é o outro caminho para quem não quer aparecer.
+  var MSG_TS = 'A verificação de segurança não carregou (um bloqueador pode estar impedindo). Desative o bloqueador para este site e abra esta janela de novo, ou escreva para privacidade@lucafchala.com.';
+  var tsRuim = false;
+  function tsFalhou() { tsRuim = true; token = ''; msg(MSG_TS); botao(); }
   function botao() {
     tirar.disabled = escolher.disabled = ocupado || !aceite.checked || !token;
-    tirar.textContent = ocupado ? 'Procurando…' : (aceite.checked && !token ? 'Só um instante…' : (sair ? 'Enviar selfie e sair' : 'Tirar selfie'));
+    tirar.textContent = ocupado ? 'Procurando…' : (aceite.checked && !token && !tsRuim ? 'Só um instante…' : (sair ? 'Enviar selfie e sair' : 'Tirar selfie'));
     escolher.hidden = ocupado;
   }
   // O Turnstile (verificação anti-robô) carrega uma vez só, e cedo: v3.7.5.
   function carregaTs(cb) {
     if (tsEstado === 'pronto') { cb(); return; }
-    if (tsEstado === 'falhou') return;
+    // Depois de uma falha, o próximo pedido tenta carregar de novo.
+    if (tsEstado === 'falhou') tsEstado = 'fora';
     tsFila.push(cb);
     if (tsEstado === 'carregando') return;
     tsEstado = 'carregando';
@@ -351,19 +357,20 @@ export const SCRIPT_ROSTO = `(function () {
     sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     sc.async = true;
     sc.onload = function () {
-      if (!window.turnstile) { tsEstado = 'falhou'; msg('A verificação de segurança não carregou (um bloqueador pode estar impedindo).'); return; }
+      if (!window.turnstile) { sc.onerror(); return; }
       tsEstado = 'pronto';
+      if (tsRuim) { tsRuim = false; msg(''); botao(); }
       var f = tsFila; tsFila = [];
       f.forEach(function (x) { x(); });
     };
-    sc.onerror = function () { tsEstado = 'falhou'; msg('A verificação de segurança não carregou (um bloqueador pode estar impedindo).'); };
+    sc.onerror = function () { tsEstado = 'falhou'; tsFila = []; sc.remove(); tsFalhou(); };
     document.head.appendChild(sc);
   }
   // Quem espera o token (a atualização de "minhas fotos", v3.8.3).
   var tsEspera = [];
   function quandoToken(cb) { if (token) cb(); else tsEspera.push(cb); }
   var cbs = {
-    callback: function (t) { token = t; botao(); var f = tsEspera; tsEspera = []; f.forEach(function (x) { x(); }); },
+    callback: function (t) { token = t; if (tsRuim) { tsRuim = false; msg(''); } botao(); var f = tsEspera; tsEspera = []; f.forEach(function (x) { x(); }); },
     'expired-callback': function () { token = ''; botao(); }
   };
   // Assim que a página abre, o Turnstile já trabalha escondido: quando a pessoa
@@ -388,9 +395,10 @@ export const SCRIPT_ROSTO = `(function () {
   function naJanela() {
     if (widget !== null) { if (window.turnstile) window.turnstile.reset(widget); return; }
     carregaTs(function () {
+      if (widget !== null) return;
       widget = window.turnstile.render('#rs-ts', {
         sitekey: D.ts, callback: cbs.callback, 'expired-callback': cbs['expired-callback'],
-        'error-callback': function () { token = ''; botao(); }
+        'error-callback': tsFalhou
       });
     });
   }
@@ -450,8 +458,10 @@ export const SCRIPT_ROSTO = `(function () {
   function comNovasTentativas(envia, tokenNovo, dorme, avisa, max) {
     function vez(n) {
       return envia().then(function (res) {
-        if (res.status !== 429 || n >= max) return res;
-        var s = Math.min(20, Math.max(2, Number(res.corpo && res.corpo.retryAfter) || 3));
+        // Sem retryAfter é o teto do dia: insistir não muda a resposta.
+        var pedido = Number(res.corpo && res.corpo.retryAfter) || 0;
+        if (res.status !== 429 || n >= max || pedido <= 0) return res;
+        var s = Math.min(20, Math.max(2, pedido));
         avisa(s);
         return dorme(s * 1000).then(tokenNovo).then(function () { avisa(0); return vez(n + 1); });
       });
@@ -475,7 +485,7 @@ export const SCRIPT_ROSTO = `(function () {
     document.getElementById('rs-pol-buscar').hidden = s;
     aceite.checked = false;
     modo.textContent = s ? 'Quero achar minhas fotos' : 'Não quero aparecer na busca';
-    msg('');
+    msg(tsRuim ? MSG_TS : '');
     botao();
   }
   abrir.addEventListener('click', function () { poeModo(false); aceite.checked = false; botao(); dlg.showModal(); turnstile(); });
@@ -535,6 +545,9 @@ export const SCRIPT_ROSTO = `(function () {
     c.width = c.height = 0;
     return url.slice(url.indexOf(',') + 1);
   }
+  // Espera própria: dorme() é a do 429 (escreve a contagem e termina na hora
+  // depois de uma busca cancelada). Quem cancela a câmera muda camRodada.
+  function pausa(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   function sequenciaCam(minha, n) {
     var quadros = [], i = 0;
     function passo() {
@@ -545,7 +558,7 @@ export const SCRIPT_ROSTO = `(function () {
       camPasso.textContent = 'Passo ' + (i + 1) + ' de ' + n;
       camTxt.textContent = p[1];
       oval.classList.add('pisca');
-      return dorme(2300).then(function () {
+      return pausa(2300).then(function () {
         if (minha !== camRodada) return null;
         var q = quadroDoVideo();
         if (!q) throw new Error('A câmera não mandou a imagem.');
@@ -553,12 +566,12 @@ export const SCRIPT_ROSTO = `(function () {
         oval.classList.remove('pisca');
         camTxt.textContent = 'Boa. Próximo…';
         i++;
-        return dorme(500).then(passo);
+        return pausa(500).then(passo);
       });
     }
     camT.textContent = 'Encaixe o rosto no oval';
     camTxt.textContent = 'Já vai começar.';
-    return dorme(1500).then(passo);
+    return pausa(1500).then(passo);
   }
   function termina(quadros) {
     fechaCamera();
@@ -610,7 +623,7 @@ export const SCRIPT_ROSTO = `(function () {
       ocupado = false; renova();
       var aviso = erro.textContent;
       poeModo(sair);
-      msg(aviso);
+      if (aviso) msg(aviso);
     });
   }
   // Sem isto, a mensagem do navegador aparecia na tela, em inglês (Failed to fetch).
@@ -636,8 +649,8 @@ export const SCRIPT_ROSTO = `(function () {
     });
   }
   ${JS_REDUZ_SELFIE}
-  // O resultado fica guardado nesta aba (sessionStorage: só os IDs das fotos,
-  // nunca a selfie) e o endereço ganha #minhas-fotos: abrir uma foto e voltar
+  // O resultado fica guardado nesta aba (sessionStorage: os IDs das fotos, a
+  // semelhança, a assinatura e até 4 códigos de rosto do índice; nunca a selfie) e o endereço ganha #minhas-fotos: abrir uma foto e voltar
   // traz a lista de volta, rolada até a foto que foi aberta (v3.7.5).
   function guarda(j) {
     // faces: rostos do ÍNDICE do álbum (nunca a selfie), para atualizar a lista
@@ -645,7 +658,7 @@ export const SCRIPT_ROSTO = `(function () {
     var dado = JSON.stringify({ em: Date.now(), j: { resultados: j.resultados || [], semIndice: !!j.semIndice, faces: (j.faces || []).slice(0, 4) } });
     try { sessionStorage.setItem(CHAVE, dado); } catch (e) { /* sem armazenamento: só não volta */ }
     // Guardadas por 30 dias neste aparelho (v3.8.0): "Ver minhas fotos" sem
-    // nova selfie. Só os IDs das fotos; "Esquecer" apaga.
+    // nova selfie (o mesmo que a aba guarda); "Esquecer" e sair apagam.
     try { localStorage.setItem(CHAVE, dado); } catch (e) { /* idem */ }
     try { history.replaceState(history.state, '', '#minhas-fotos'); } catch (e) { /* idem */ }
   }
@@ -712,10 +725,17 @@ export const SCRIPT_ROSTO = `(function () {
     if (a) try { sessionStorage.setItem(ULT, a.getAttribute('data-id')); } catch (err) { /* idem */ }
   });
   document.getElementById('rs-de-novo').addEventListener('click', function () { abrir.click(); });
-  document.getElementById('rs-esquecer').addEventListener('click', function () {
-    try { localStorage.removeItem(CHAVE); sessionStorage.removeItem(CHAVE); localStorage.removeItem(ULT); } catch (e) { /* idem */ }
+  // Tudo o que a busca deixou neste aparelho, nos dois armazenamentos.
+  function esquece() {
+    [CHAVE, ULT].forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) { /* sem armazenamento */ }
+      try { sessionStorage.removeItem(k); } catch (e) { /* idem */ }
+    });
     var m = document.getElementById('rs-minhas');
     if (m) m.remove();
+  }
+  document.getElementById('rs-esquecer').addEventListener('click', function () {
+    esquece();
     document.getElementById('rs-res').hidden = true;
   });
   // ---- Baixar todas as fotos do resultado ----
@@ -778,7 +798,7 @@ export const SCRIPT_ROSTO = `(function () {
   // servidor não o manda aqui), pesoEst só serve para repartir os ZIPs e os lotes.
   function paraBaixar(lista) {
     return lista.map(function (r) {
-      return { id: r.id, cap: r.cap || '', nome: r.id + '.jpg', bytes: 0, pesoEst: 6e6, redes: null, video: false, live: null };
+      return { id: r.id, cap: r.cap || '', nome: r.id + '.jpg', semNome: true, bytes: 0, pesoEst: 6e6, redes: null, video: false, live: null };
     });
   }
   function baixaTodas(lista, botao) {
@@ -828,7 +848,16 @@ export const SCRIPT_ROSTO = `(function () {
     var barra = document.getElementById('rs-baixar');
     if (barra) barra.hidden = true;
     sec.hidden = false;
-    if (j.removidas !== undefined) {
+    if (j.saiu) {
+      // Texto neutro: qualquer um pode mandar o rosto de outra pessoa.
+      esquece();
+      t.textContent = 'Este rosto não aparece na busca deste álbum';
+      sub.textContent = 'Se quiser voltar, fale com privacidade@lucafchala.com.';
+      baixaBarra([], []);
+      cartaoLista = [];
+      if (cartaoLinha) cartaoLinha.hidden = true;
+    } else if (j.removidas !== undefined) {
+      esquece();
       t.textContent = 'Pronto: você saiu da busca';
       sub.textContent = j.removidas ? 'Tiramos o seu rosto de ' + j.removidas + (j.removidas === 1 ? ' foto' : ' fotos') + ' do índice. As fotos novas também ficam de fora.' : 'Não havia foto sua no índice. As que chegarem depois ficam de fora.';
     } else {
@@ -1211,8 +1240,19 @@ export const SCRIPT_VISOR = `(function () {
     var mx = (escala - 1) * window.innerWidth / 2, my = (escala - 1) * window.innerHeight / 2;
     tx = Math.max(-mx, Math.min(mx, x)); ty = Math.max(-my, Math.min(my, y));
     img.style.transform = escala > 1 ? 'translate(' + tx + 'px,' + ty + 'px) scale(' + escala + ')' : '';
-    if (escala > 1.3 && img.sizes !== '300vw') img.sizes = '300vw';
+    if (escala > 1.3) pedeGrande();
     dlg.classList.toggle('vz-zoom', escala > 1);
+  }
+  // Uma vez por foto; a troca só entra depois de carregada.
+  var pedida = null, chegou = null;
+  function pedeGrande() {
+    var f = lista[i];
+    if (pedida === f) return;
+    pedida = f;
+    var url = src(f, LARGURAS[LARGURAS.length - 1]);
+    var p = new Image();
+    p.onload = function () { if (lista[i] === f && pedida === f) { chegou = f; img.src = url; } };
+    p.src = url;
   }
   function alterna(x, y) {
     if (escala > 1) { aplica(1, 0, 0); return; }
@@ -1226,13 +1266,14 @@ export const SCRIPT_VISOR = `(function () {
     var w = larguraAlvo();
     var cheia = src(f, w);
     aplica(1, 0, 0);
+    pedida = chegou = null;
     // Na hora, a miniatura da grade (já está em cache); a foto boa entra quando
     // chega. Antes o visor esperava a foto grande com a anterior borrada.
     img.removeAttribute('srcset');
     img.classList.add('carregando');
     img.src = src(f, 400);
     var pre = new Image();
-    pre.onload = function () { if (lista[i] === f) img.src = cheia; };
+    pre.onload = function () { if (lista[i] === f && chegou !== f) img.src = cheia; };
     pre.src = cheia;
     nEl.textContent = (i + 1) + ' de ' + lista.length;
     evEl.textContent = f.ev || '';
@@ -1337,15 +1378,39 @@ export const SCRIPT_AVISO = `(function () {
     return u;
   }
   function post(rota, corpo) { return fetch(rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }); }
+  // A assinatura do navegador vale para o site inteiro: quais álbuns foram
+  // ligados fica guardado aqui. "antigo": havia assinatura antes desta lista,
+  // e não se sabe de que álbuns; ela não é cancelada. Sem armazenamento, idem.
+  var LISTA = 'fotos:avisos', naMemoria = null;
+  function le() {
+    if (naMemoria) return naMemoria;
+    try { var v = JSON.parse(localStorage.getItem(LISTA) || 'null'); if (v && Array.isArray(v.albuns)) return v; } catch (e) { return { albuns: [], antigo: true }; }
+    return null;
+  }
+  function grava(v) { try { localStorage.setItem(LISTA, JSON.stringify(v)); } catch (e) { naMemoria = v; } return v; }
+  function doAparelho(s) {
+    var v = le();
+    if (!s) return grava({ albuns: [], antigo: false });
+    return v || grava({ albuns: [], antigo: true });
+  }
+  function ligado(s) { return !!s && doAparelho(s).albuns.indexOf(slug) >= 0; }
+  function solta(s) { var v = le(); return v && !v.albuns.length && !v.antigo ? s.unsubscribe() : Promise.resolve(); }
   function registra() { return reg ? Promise.resolve(reg) : navigator.serviceWorker.register('/sw.js').then(function (r) { reg = r; return r; }); }
   // O botão já aparece; o estado (ligado ou não) chega quando o registro sai.
-  registra().then(function (r) { return r.pushManager.getSubscription(); }).then(function (s) { estado(!!s); }).catch(function () { /* tenta de novo no toque */ });
+  registra().then(function (r) { return r.pushManager.getSubscription(); }).then(function (s) { estado(ligado(s)); }).catch(function () { /* tenta de novo no toque */ });
   btn.addEventListener('click', function () {
     btn.disabled = true; msg.textContent = '';
+    var desligando = false;
     registra().then(function () { return reg.pushManager.getSubscription(); }).then(function (s) {
-      if (s) {
-        return post('/api/aviso/sair', { slug: slug, endpoint: s.endpoint }).then(function () { return s.unsubscribe(); })
-          .then(function () { estado(false); msg.textContent = 'Avisos desligados.'; });
+      var v = doAparelho(s);
+      if (ligado(s)) {
+        desligando = true;
+        return post('/api/aviso/sair', { slug: slug, endpoint: s.endpoint }).then(function (r) {
+          if (!r.ok) throw new Error('saída');
+          v.albuns = v.albuns.filter(function (x) { return x !== slug; });
+          grava(v);
+          return solta(s);
+        }).then(function () { estado(false); msg.textContent = 'Avisos desligados.'; });
       }
       return Notification.requestPermission().then(function (p) {
         if (p !== 'granted') { msg.textContent = 'O navegador não deixou mandar avisos. Dá para liberar nas configurações do site.'; return null; }
@@ -1355,12 +1420,17 @@ export const SCRIPT_AVISO = `(function () {
             var j = sub.toJSON();
             return post('/api/aviso/inscrever', { slug: slug, sub: { endpoint: j.endpoint, keys: j.keys } }).then(function (r) {
               if (!r.ok) throw new Error('inscrição');
+              v.albuns.push(slug);
+              grava(v);
               estado(true);
               msg.textContent = 'Pronto: você recebe um aviso quando chegarem fotos novas.';
+            }).catch(function (e) {
+              // Sem a inscrição no servidor, a do navegador não serve.
+              return solta(sub).then(function () { throw e; });
             });
           });
       });
-    }).catch(function () { msg.textContent = 'Não deu para ligar os avisos agora. Tente de novo.'; })
+    }).catch(function () { msg.textContent = 'Não deu para ' + (desligando ? 'desligar' : 'ligar') + ' os avisos agora. Tente de novo.'; })
       .then(function () { btn.disabled = false; });
   });
 })();`;
@@ -1390,7 +1460,7 @@ export function buscaHTML() {
 }
 
 // O script da busca: pergunta ao servidor e desenha a grade, como a do rosto.
-// Tudo por textContent; a foto é a miniatura pública do lh3.
+// Tudo por textContent; a foto vem da rota /f/, assinada.
 // Fora de crase, dollar-chave e barra invertida: é JS dentro de template literal.
 export const SCRIPT_BUSCA = `(function () {
   var el = document.getElementById('bf-dados');

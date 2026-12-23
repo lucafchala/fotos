@@ -1058,7 +1058,7 @@ for (const [nome, opcoes] of /** @type {const} */ ([
     const ops = await page.locator('.g-op strong').allTextContents();
     registra(ops.join('|') === 'Para redes sociais|Tamanho máximo', `${nome}: a folha oferece "para redes" e "tamanho máximo"`, ops);
     const detalheRedes = await page.locator('.g-op span').first().textContent();
-    registra(/^Da pasta do Instagram, sem alteração · 002\.jpg · 6 MB$/.test(detalheRedes || ''), `${nome}: "para redes" mostra o nome e o peso do arquivo da pasta do Instagram`, detalheRedes);
+    registra(/^Da pasta do Instagram, qualidade original · 002\.jpg · 6 MB$/.test(detalheRedes || ''), `${nome}: "para redes" mostra o nome e o peso do arquivo da pasta do Instagram`, detalheRedes);
     const [d1] = await Promise.all([page.waitForEvent('download'), clica(page.locator('.g-op').first())]);
     registra(urlDe(d1) === '/galeria/formatura/baixar/RAIZFOTO_000001?v=redes', `${nome}: "para redes" baixa o arquivo do Instagram da foto aberta, pelo servidor`, d1.url());
     await espera(page, 1200);
@@ -1252,7 +1252,7 @@ await cenario('Limite por IP no download (429)', async () => {
   page.on('download', d => baixados.push(urlDe(d)));
   await page.locator('.g-ver-a').first().locator('.g-btn').nth(1).tap();
   await espera(page, 1500);
-  registra(/Já há downloads na fila/.test((await page.locator('#g-folha-msg').textContent()) || ''), 'Limite: com a fila andando, "Baixar arquivo" não abre outra tentativa', await page.locator('#g-folha-msg').textContent());
+  registra(/Já há um download em andamento/.test((await page.locator('#g-folha-msg').textContent()) || ''), 'Limite: com a fila andando, "Baixar arquivo" não abre outra tentativa', await page.locator('#g-folha-msg').textContent());
   registra(estado.pedidos.length === 1 && baixados.length === 0, 'Limite: só saiu a 1a tentativa da fila (nenhum laço, nenhum toque extra)', { pedidos: estado.pedidos, baixados });
   registra(await page.locator('#g-folha').isVisible(), 'Limite: a folha fica aberta com o aviso', '');
   await page.locator('[data-acao="cancela-fila"]').tap();
@@ -1496,7 +1496,7 @@ await cenario('Favoritas: baixar', async () => {
   registra((await page.locator('#g-folha-t').textContent()) === 'Baixar 3 fotos', 'Favoritas: a folha baixa as três', await page.locator('#g-folha-t').textContent());
   const detalhes = await page.locator('.g-op span').allTextContents();
   registra(/^2 de 3 fotos têm esta versão \(as outras ficam de fora\)/.test(detalhes[0] || ''), 'Favoritas: "para redes" diz quantas das fotos têm a versão', detalhes[0]);
-  registra(/^Os arquivos originais, sem alteração/.test(detalhes[1] || ''), 'Favoritas: "tamanho máximo" cobre as três', detalhes[1]);
+  registra(/^Os arquivos originais, qualidade original/.test(detalhes[1] || ''), 'Favoritas: "tamanho máximo" cobre as três', detalhes[1]);
   if (PRINTS) await page.screenshot({ path: join(PRINTS, 'favoritas-desktop.png') });
   /** @type {string[]} */
   const pedidos = [];

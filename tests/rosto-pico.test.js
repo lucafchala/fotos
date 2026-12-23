@@ -186,8 +186,16 @@ describe('a página: nova tentativa com token novo, e com teto', () => {
     expect(c.usados).toHaveLength(ROSTO_TENTATIVAS_NO_PICO + 1);
   });
 
+  it('sem retryAfter (teto do dia) devolve o 429 sem insistir', async () => {
+    for (const veio of [undefined, 0, 'x']) {
+      let n = 0;
+      const res = await comNovasTentativas(async () => { n++; return { status: 429, ok: false, corpo: { retryAfter: veio } }; }, async () => {}, async () => {}, () => {}, 3);
+      expect([res.status, n], String(veio)).toEqual([429, 1]);
+    }
+  });
+
   it('a espera fica entre 2 e 20 s, venha o que vier do servidor', async () => {
-    for (const [veio, espera] of [[0, 3000], [1, 2000], [500, 20000], ['x', 3000]]) {
+    for (const [veio, espera] of [[1, 2000], [500, 20000]]) {
       /** @type {number[]} */ const esperas = [];
       let n = 0;
       await comNovasTentativas(async () => (n++ ? { status: 200, ok: true, corpo: {} } : { status: 429, ok: false, corpo: { retryAfter: veio } }), async () => {}, async ms => { esperas.push(ms); }, () => {}, 3);

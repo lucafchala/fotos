@@ -363,7 +363,7 @@ Cobre:
   fecha a camada de cima (folha, depois foto) e fica na galeria;
   "Compartilhar" manda o link da foto (`?foto=`), não o arquivo, e sem menu
   do sistema copia o link;
-- **downloads** (arquivo exato, sem alteração) — a folha oferece "para redes"
+- **downloads** (arquivo em qualidade original) — a folha oferece "para redes"
   só nas fotos que têm arquivo na pasta do Instagram (a sem par oferece só
   "tamanho máximo") e mostra o **nome e o peso do arquivo** que sairá; no
   computador e no Android, `<a download>` pela rota (URL de foto e versão
