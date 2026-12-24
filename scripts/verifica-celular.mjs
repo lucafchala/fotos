@@ -385,6 +385,12 @@ for (const tela of TELAS) {
   const corRosto = await page.locator('#rs-abrir').evaluate(el => getComputedStyle(el).backgroundColor);
   registra(corVer !== corRosto, 'Rosto: o botão do rosto em destaque, "Ver todas as fotos" secundário', { corRosto, corVer });
   await page.locator('#rs-abrir').click();
+  // A autorização e o botão na primeira tela, sem rolar a janela (24/12/2026).
+  // 664 px é o que sobra num celular de 844 px com as barras do navegador.
+  await page.setViewportSize({ width: 390, height: 664 });
+  const naTela = await page.evaluate(() => { const d = /** @type {HTMLElement} */ (document.getElementById('rs')); const f = (/** @type {string} */ id) => Math.round(/** @type {HTMLElement} */ (document.getElementById(id)).getBoundingClientRect().bottom); return { rolagem: d.scrollTop, aceite: f('rs-aceite-buscar'), tirar: f('rs-tirar'), fim: Math.round(d.getBoundingClientRect().bottom) }; });
+  registra(!naTela.rolagem && naTela.aceite < naTela.tirar && naTela.tirar <= naTela.fim, 'Rosto: a autorização e o "Tirar selfie" cabem na primeira tela do celular', naTela);
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#rs-aceite').check();
   registra(await page.locator('#rs-tirar').isEnabled(), 'Rosto: com o aceite, "Tirar selfie" já está ativo (sem esperar o Turnstile)', await page.locator('#rs-tirar').textContent());
   // A "selfie": uma captura de verdade (um PNG válido que o navegador decodifica).

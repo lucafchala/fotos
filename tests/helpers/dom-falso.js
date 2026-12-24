@@ -113,6 +113,48 @@ function novo(/** @type {any} */ doc, /** @type {string} */ tag) {
 }
 
 /**
+ * Corta o HTML em marcações e textos, na ordem. Anda pelo texto em vez de usar
+ * expressão regular: comentário, script e style acabam onde o navegador os
+ * acaba, e uma página grande não trava a leitura (alertas do CodeQL, 24/12/2026).
+ * O miolo de script e style some, menos o de `application/json`, que é dado.
+ * @param {string} html
+ * @returns {Generator<{ texto: string } | { nome: string, fecha: boolean, attrs: string, sozinho: boolean }>}
+ */
+function* marcas(html) {
+  const ate = (/** @type {number} */ n) => (n < 0 ? html.length : n);
+  for (let i = 0; i < html.length;) {
+    if (html.startsWith('<!--', i)) { i = ate(html.indexOf('-->', i + 4)) + 3; continue; }
+    if (html[i] === '<' && /[a-z/!]/i.test(html[i + 1] || '')) {
+      let f = i + 1;
+      for (let aspa = ''; f < html.length && (aspa || html[f] !== '>'); f++) {
+        if (aspa) { if (html[f] === aspa) aspa = ''; } else if (html[f] === '"' || html[f] === "'") aspa = html[f];
+      }
+      const dentro = html.slice(i + 1, f);
+      i = f + 1;
+      if (dentro[0] === '!') continue; // <!DOCTYPE>
+      const fecha = dentro[0] === '/';
+      const sozinho = dentro.endsWith('/');
+      const corpo = dentro.slice(fecha ? 1 : 0, sozinho ? -1 : undefined);
+      const nome = (corpo.match(/^[\w-]+/) || [''])[0].toLowerCase();
+      const attrs = corpo.slice(nome.length);
+      const cru = !fecha && (nome === 'script' || nome === 'style');
+      if (!cru) { yield { nome, fecha, attrs, sozinho }; continue; }
+      const fim = ate(html.toLowerCase().indexOf(`</${nome}`, i));
+      if (attrs.includes('application/json')) {
+        yield { nome, fecha, attrs, sozinho };
+        yield { texto: html.slice(i, fim) };
+        yield { nome, fecha: true, attrs: '', sozinho: false };
+      }
+      i = ate(html.indexOf('>', fim)) + 1;
+      continue;
+    }
+    const prox = ate(html.indexOf('<', i + 1));
+    yield { texto: html.slice(i, prox) };
+    i = prox;
+  }
+}
+
+/**
  * Lê o HTML da página e devolve { document, window, roda, scripts }.
  * `roda(codigo)` executa o script com `window` como escopo global.
  * @param {string} html
@@ -139,17 +181,13 @@ export function domFalso(html, globais = {}) {
   });
 
   let topo = body;
-  const marcas = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b([^>]*)>([\s\S]*?)<\/\1>/g,
-    (_, nome, attrs, miolo) => (attrs.includes('application/json') ? `<script${attrs}>${encodeURIComponent(miolo)}</script>` : ''));
-  const re = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[^\s=/>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|([^<]+)/g;
-  for (const m of marcas.matchAll(re)) {
-    const [, fecha, tag, attrs, sozinho, texto] = m;
-    if (texto !== undefined) {
-      if (topo.getAttribute('type') === 'application/json') topo.textContent = decodeURIComponent(texto);
-      else if (texto.trim()) { const t = novo(doc, '#texto'); t.textContent = texto; topo.appendChild(t); }
+  for (const m of marcas(html)) {
+    if ('texto' in m) {
+      if (topo.getAttribute('type') === 'application/json') topo.textContent = m.texto;
+      else if (m.texto.trim()) { const t = novo(doc, '#texto'); t.textContent = m.texto; topo.appendChild(t); }
       continue;
     }
-    const nome = tag.toLowerCase();
+    const { nome, fecha, attrs, sozinho } = m;
     if (nome === 'body' || nome === 'head' || nome === 'html') continue;
     if (fecha) {
       for (let n = topo; n && n !== body; n = n.parentNode) if (n.tagName === nome.toUpperCase()) { topo = n.parentNode; break; }

@@ -10,6 +10,7 @@ import { withDurableObjects } from './helpers/do.js';
 import { ctxColetor } from './helpers/ctx.js';
 
 const SITE = 'https://fotos.lucafchala.com';
+const ehTurnstile = (/** @type {any} */ input) => URL.canParse(String(input)) && new URL(String(input)).hostname === 'challenges.cloudflare.com';
 const SESSAO = 'e'.repeat(64);
 
 function kv() {
@@ -191,7 +192,7 @@ describe('erros da AWS na busca', () => {
     let buscas = 0;
     aws.falha('SearchFacesByImage', () => (++buscas > 1 ? new Response(JSON.stringify({ __type: 'ThrottlingException' }), { status: 400 }) : null));
     vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ input, /** @type {any} */ init = {}) => {
-      if (String(input).includes('challenges.cloudflare.com')) return Response.json({ success: true });
+      if (ehTurnstile(input)) return Response.json({ success: true });
       return aws.atende(input, init) || new Response('x', { status: 599 });
     }));
     Object.assign(env, { TURNSTILE_SECRET_KEY: 'ts', AWS_ACCESS_KEY_ID: CRED.chave, AWS_SECRET_ACCESS_KEY: CRED.segredo });
@@ -212,7 +213,7 @@ describe('a saída em família', () => {
     aws.semeia(colecoes('album').principal, 'cap:FOTO_TESTE_0001', ['ana']);
     aws.semeia(colecoes('festa').principal, 'cap:FOTO_TESTE_0002', ['ana']);
     vi.stubGlobal('fetch', vi.fn(async (/** @type {any} */ input, /** @type {any} */ init = {}) => {
-      if (String(input).includes('challenges.cloudflare.com')) return Response.json({ success: true });
+      if (ehTurnstile(input)) return Response.json({ success: true });
       return aws.atende(input, init) || new Response('x', { status: 599 });
     }));
     Object.assign(env, { TURNSTILE_SECRET_KEY: 'ts', AWS_ACCESS_KEY_ID: 'AKIDEXAMPLE', AWS_SECRET_ACCESS_KEY: 'segredo' });
