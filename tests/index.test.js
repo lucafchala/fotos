@@ -709,6 +709,7 @@ describe('contagem de visita da página de projeto', () => {
     expect(res.status).toBe(200);
     expect(await readCounter(env, 'views:casamento-ana')).toBe(1);
     expect(res.headers.get('Set-Cookie') || '').toContain('fv_casamento-ana=1');
+    expect(res.headers.get('Set-Cookie') || '').toMatch(/; Secure\b/);
   });
 
   it('um prefetch serve a página, mas não conta nem marca o cookie', async () => {

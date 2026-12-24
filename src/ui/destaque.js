@@ -79,7 +79,7 @@ export function faixaDestaqueHTML(e) {
   // Em contagem: "chega em 9 de dezembro, às 16h" (sem JS) vira o relógio.
   const t = d.ate
     ? `<b>${escape(d.titulo)}</b> · <span class="dq-f-quando" data-dq-ate="${escape(d.ate)}">chega em ${escape(dataDoLancamento(d.ate))}</span>`
-    : `<b>${escape(d.titulo)}</b> · o álbum está no ar`;
+    : `<b>${escape(d.titulo)}</b><span class="dq-f-ar"> · o álbum está no ar</span>`;
   return `<aside aria-label="Destaque"><a class="dq-faixa" href="${escape(d.url)}" data-acao="destaque-faixa"><span class="dq-f-k">${escape(d.linha)}</span><span class="dq-f-t">${t}</span><span class="dq-f-cta">${d.ate ? 'Abrir o site' : 'Ver o álbum'} <span aria-hidden="true">→</span></span></a></aside>`;
 }
 
@@ -172,6 +172,9 @@ export const DESTAQUE_CSS = `
 .dq-f-k{font-size:.68rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#f9de4b}
 .dq-f-t b{font-weight:700}
 .dq-f-cta{font-weight:600;color:#f9de4b;white-space:nowrap}
+/* No celular, uma linha só: o título já diz a turma, e "Ver o álbum" já diz que
+   ele está no ar. Com tudo, a faixa tomava três ou quatro linhas. */
+@media (max-width:480px){.dq-f-k,.dq-f-ar{display:none}}
 .dq-cartao{position:relative;display:grid;grid-template-columns:1fr;overflow:hidden;margin:0 0 1.5rem;border-radius:16px;background:linear-gradient(135deg,#172154,#243580);color:#fff;border:1px solid #2f4196}
 /* O source do picture também vira item da grade: sem escondê-lo, ele ocupa a
    célula da foto, e o texto cai para a linha de baixo. */
@@ -228,12 +231,14 @@ export const DESTAQUE_EMBED_JS = `(function () {
     host.setAttribute('data-lfc-destaque', '');
     var raiz = host.attachShadow({ mode: 'closed' });
     var css = document.createElement('style');
-    css.textContent = ':host{all:initial;display:block}.f{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem .8rem;min-height:44px;padding:.5rem 52px .5rem 16px;background:#243580;color:#fff;font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;position:relative;box-sizing:border-box}a{color:inherit;text-decoration:none;display:contents}.k{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#f9de4b}b{font-weight:700}.c{font-weight:600;color:#f9de4b;white-space:nowrap}a:hover .c{text-decoration:underline}button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:#aab3d6;font-size:20px;cursor:pointer}button:focus-visible,a:focus-visible .c{outline:2px solid #f9de4b;outline-offset:2px}';
+    css.textContent = ':host{all:initial;display:block}.f{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem .8rem;min-height:44px;padding:.5rem 52px .5rem 16px;background:#243580;color:#fff;font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;position:relative;box-sizing:border-box}a{color:inherit;text-decoration:none;display:contents}.k{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#f9de4b}b{font-weight:700}.c{font-weight:600;color:#f9de4b;white-space:nowrap}a:hover .c{text-decoration:underline}@media (max-width:480px){.f{padding:.5rem 44px .5rem 12px}.k,.r{display:none}}button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:#aab3d6;font-size:20px;cursor:pointer}button:focus-visible,a:focus-visible .c{outline:2px solid #f9de4b;outline-offset:2px}';
     var f = document.createElement('div'); f.className = 'f'; f.setAttribute('role', 'region'); f.setAttribute('aria-label', 'Aviso');
     var a = document.createElement('a'); a.href = d.url;
     var s1 = document.createElement('span'); s1.className = 'k'; s1.textContent = d.linha || 'Novo álbum';
     var s2 = document.createElement('span'); var b = document.createElement('b'); b.textContent = d.titulo || ''; s2.appendChild(b);
-    var q = document.createTextNode(conta ? ' · chega em ' + (d.quando || '') : ' · o álbum está no ar'); s2.appendChild(q);
+    // No celular a faixa é uma linha só (título e botão); na contagem, o relógio fica.
+    var q = document.createElement('span'); if (!conta) q.className = 'r';
+    q.textContent = conta ? ' · chega em ' + (d.quando || '') : ' · o álbum está no ar'; s2.appendChild(q);
     var s3 = document.createElement('span'); s3.className = 'c'; s3.textContent = conta ? 'Abrir o site →' : 'Ver o álbum →';
     if (conta) {
       var dois = function (n) { return n < 10 ? '0' + n : String(n); };
@@ -251,5 +256,8 @@ export const DESTAQUE_EMBED_JS = `(function () {
     x.addEventListener('click', function () { try { localStorage.setItem(k, String(Date.now())); } catch (e) {} host.remove(); });
     f.appendChild(a); f.appendChild(x); raiz.appendChild(css); raiz.appendChild(f);
     document.body.insertBefore(host, document.body.firstChild);
+    // Página que é uma coluna com margem: a faixa entra nela como um cartão, com
+    // um respiro embaixo. De ponta a ponta, encostava no que vinha depois.
+    if (host.offsetWidth < document.documentElement.clientWidth) { f.style.borderRadius = '12px'; host.style.marginBottom = '16px'; }
   }).catch(function () {});
 })();`;

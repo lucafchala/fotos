@@ -21,6 +21,18 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.18.1] — 24/12/2026
+
+**No aviso do álbum**
+
+- **No celular, a faixa azul é uma linha só**: o nome do álbum e "Ver o álbum". Tomava três ou quatro e empurrava a página, aqui e nos outros sites. Na contagem para o lançamento, a data e o relógio continuam.
+- **Nos sites de coluna estreita** (links curtos, pastes, PU2XIK), a faixa virou um cartão com respiro embaixo. Encostava no que vinha depois.
+
+**Privacidade e segurança**
+
+- **A política cita os cookies da Cloudflare** (`cf_clearance` e `__cf_ob`), que ela grava ao entregar o site. Faltavam na lista.
+- **O cookie da contagem de visitas dos projetos** só viaja por conexão segura, como o da galeria já fazia.
+
 ## [6.18.0] — 24/12/2026
 
 **Na home**
