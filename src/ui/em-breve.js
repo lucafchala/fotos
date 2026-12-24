@@ -118,7 +118,7 @@ h1{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transpa
 <h1>${escape(titulo)}</h1>
 <p>O álbum da turma está chegando: as fotos de todos os eventos, num lugar só.</p>
 ${quando ? `<p class="q">${chegaEmHTML(contagem)}</p>
-<div class="c" id="c" data-ate="${escape(new Date(Date.parse(contagem)).toISOString())}" aria-hidden="true"><span><b id="c-d">–</b><i>dias</i></span><span><b id="c-h">–</b><i>horas</i></span><span><b id="c-m">–</b><i>min</i></span><span><b id="c-s">–</b><i>seg</i></span></div>` : ''}
+<div class="c" id="c" data-ate="${escape(new Date(Date.parse(contagem)).toISOString())}" data-agora="${Date.now()}" aria-hidden="true"><span><b id="c-d">–</b><i>dias</i></span><span><b id="c-h">–</b><i>horas</i></span><span><b id="c-m">–</b><i>min</i></span><span><b id="c-s">–</b><i>seg</i></span></div>` : ''}
 ${comPrevia ? `<form class="pv" id="pv" data-slug="${escape(slug)}" hidden><input type="password" id="pv-senha" autocomplete="current-password" placeholder="Senha" aria-label="Senha da prévia" maxlength="100"><button type="submit">Entrar</button><p id="pv-msg" role="status"></p></form>` : ''}
 <span class="l" aria-hidden="true"></span>
 <small>${assinatura ? `${escape(assinatura)} · ` : ''}Volte em breve</small>
@@ -136,6 +136,9 @@ export const SCRIPT_CONTAGEM = `(function () {
   var c = document.getElementById('c');
   if (!c) return;
   var ate = Date.parse(c.getAttribute('data-ate'));
+  // A hora do servidor, como em aguarde.js: relógio de celular errado não
+  // mostra outra contagem nem gasta as recargas antes da hora.
+  var desvio = Number(c.getAttribute('data-agora')) - Date.now() || 0;
   var campos = ['c-d', 'c-h', 'c-m', 'c-s'].map(function (id) { return document.getElementById(id); });
   var dois = function (n) { return n < 10 ? '0' + n : String(n); };
   // A contagem das recargas fica na aba: cada carga começa do zero, e um
@@ -152,11 +155,11 @@ export const SCRIPT_CONTAGEM = `(function () {
     setTimeout(function () { location.reload(); }, 2000 + n * 3000);
   }
   function tique() {
-    var falta = Math.max(0, ate - Date.now());
+    var falta = Math.max(0, ate - (Date.now() + desvio));
     var s = Math.floor(falta / 1000);
     var v = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
     campos.forEach(function (el, i) { if (el) el.textContent = i === 0 ? String(v[0]) : dois(v[i]); });
-    if (falta > 0) { setTimeout(tique, 1000 - (Date.now() % 1000)); return; }
+    if (falta > 0) { setTimeout(tique, 1000 - ((Date.now() + desvio) % 1000)); return; }
     recarrega();
   }
   tique();

@@ -572,6 +572,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-chips-grupo:first-child{padding-left:0;border-left:0}
     .g-chips[hidden]{display:none}
     .g-chip{flex:none;display:inline-flex;align-items:center;gap:.45rem;font:inherit;font-size:.85rem;font-weight:500;min-height:44px;padding:.4rem .95rem;border-radius:999px;border:1px solid var(--border);background:var(--bg-card-2);color:var(--text-2);cursor:pointer;white-space:nowrap;transition:transform .12s cubic-bezier(.23,1,.32,1),background-color .15s,color .15s}
+    .g-chip[hidden]{display:none}
     .g-chip:active{transform:scale(.97)}
     .g-chip small{font-size:.75rem;color:var(--text-muted);font-variant-numeric:tabular-nums}
     .g-chip[aria-current="true"],.g-chip[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--bg-page)}
@@ -1970,7 +1971,18 @@ const SCRIPT = `
   let reflow = 0;
   function agendaDiagrama() {
     if (reflow) return;
-    reflow = requestAnimationFrame(function () { reflow = 0; diagramaTudo(); });
+    reflow = requestAnimationFrame(function () {
+      reflow = 0;
+      // Girar o aparelho muda a altura de tudo: a foto do alto da tela fica
+      // onde estava, em vez de a rolagem cair noutro ponto do álbum.
+      const girou = larguraDiagramada && main.clientWidth !== larguraDiagramada && main.getBoundingClientRect().top < 0;
+      const f = girou ? vistas.find(function (x) { return x.el && x.el.isConnected && x.el.getBoundingClientRect().bottom > 80; }) : null;
+      const antes = f ? f.el.getBoundingClientRect().top : 0;
+      diagramaTudo();
+      if (!f) return;
+      garanteNaGrade(f);
+      window.scrollBy({ top: f.el.getBoundingClientRect().top - antes, behavior: 'instant' });
+    });
   }
 
   function carregou(f) {
@@ -2413,13 +2425,17 @@ const SCRIPT = `
       chips.appendChild(grupo);
     } else if (D.secoes.length > 1 && !filtroFav && !filtroNovas) {
       D.secoes.forEach(function (sec, k) {
-        const b = botaoChip(sec.nome || 'Fotos', sec.fotos.length);
+        const n = grades[k] ? visiveisDe(grades[k]).length : sec.fotos.length;
+        const b = botaoChip(sec.nome || 'Fotos', n);
+        // Seção que o filtro esvaziou: o chip levava a lugar nenhum. Escondido
+        // e não pulado: a posição em chipsSec é o número da seção.
+        b.hidden = !n;
         b.dataset.acao = 'ir-sec';
         b.dataset.sec = String(k);
         chips.appendChild(b);
         chipsSec.push(b);
       });
-      chipsSec[0].setAttribute('aria-current', 'true');
+      (chipsSec.find(function (b) { return !b.hidden; }) || chipsSec[0]).setAttribute('aria-current', 'true');
     }
     chipsAutores();
     chipsTipo();
@@ -3319,7 +3335,9 @@ const SCRIPT = `
       // Com a rede boa, 10 à frente e 2 atrás: quem passa rápido não alcança
       // a que ainda está chegando (cada uma tem de 20 a 400 KB).
       lb.options.preload = redeRuim ? [0, 1] : [2, 10];
-      lb.loadAndOpen(Math.max(0, i));
+      // Trocou o filtro enquanto o visualizador vinha: o número já é de outra foto.
+      const j = f ? vistas.indexOf(f) : 0;
+      if (j >= 0) lb.loadAndOpen(j);
     }).catch(function () {
       avisa('O visualizador não carregou. Recarregue a página.');
     });
@@ -3431,6 +3449,7 @@ const SCRIPT = `
   /** @type {string | null} */
   let remWidget = null;
   let remEnviando = false;
+  let remVez = 0;
   // O desafio deu erro: a saída (e-mail e "Tentar de novo") fica até sair um token.
   const remTsErro = document.getElementById('g-rem-ts-erro');
   function remDesafio(token, falhou) {
@@ -3482,6 +3501,9 @@ const SCRIPT = `
 
   function abreRemocao(f) {
     if (!R || !rem || !remF || typeof rem.showModal !== 'function' || !f) return;
+    // Resposta que ainda vem de um pedido anterior não fala nesta janela.
+    remVez++;
+    if (remEnviar) remEnviar.textContent = 'Enviar pedido';
     remFoto = f;
     remFoco = document.activeElement;
     remToken = '';
@@ -3545,6 +3567,7 @@ const SCRIPT = `
     if (remEnviar) remEnviar.textContent = 'Enviando…';
     const hp = /** @type {HTMLInputElement | null} */ (document.getElementById('company_website'));
     const foto = remFoto;
+    const vez = remVez;
     fetch('/api/galeria/remocao', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -3565,6 +3588,7 @@ const SCRIPT = `
         return j;
       });
     }, function () { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }).then(function (j) {
+      if (vez !== remVez) { avisa('O pedido da outra foto foi enviado'); return; }
       const txt = document.getElementById('g-rem-ok-txt');
       if (txt) {
         txt.textContent = 'Recebemos o pedido. O fotógrafo vai analisar e você recebe a resposta no e-mail ' + email + '.';
@@ -3575,11 +3599,13 @@ const SCRIPT = `
       if (t) t.focus();
       remToken = '';
     }).catch(function (e) {
+      if (vez !== remVez) { avisa('O pedido da outra foto não foi enviado'); return; }
       remMostraErro(e && e.message ? e.message : 'Não foi possível enviar. Tente de novo.');
       // O token do Turnstile vale uma vez só: pede outro para a próxima tentativa.
       remToken = '';
       if (remWidget !== null && window.turnstile) window.turnstile.reset(remWidget);
     }).then(function () {
+      if (vez !== remVez) return;
       remEnviando = false;
       if (remEnviar) remEnviar.textContent = 'Enviar pedido';
       remAtualizaBotao();

@@ -124,6 +124,20 @@ describe('o ZIP', () => {
     expect(t.pedidos.map(u => u.includes('c=0'))).toEqual([true, true, false, false, false]);
   });
 
+  it('vídeo maior que o teto vai à parte e não derruba o ZIP das outras', async () => {
+    const t = monta();
+    const l = fotos(3);
+    l[1].bytes = 700e6; l[1].semNome = false;
+    t.dl.abreFolha(l, true);
+    t.botao('em um ZIP').click();
+    await t.passa();
+    expect(t.baixados).toHaveLength(2);
+    expect(t.baixados[0]).toBe('album.zip');
+    expect(t.baixados[1]).toContain(IDS[1]);
+    expect(t.msg()).toContain('ZIP pronto: 2 arquivos');
+    expect(t.msg()).toContain('1 vídeo grande demais para o ZIP foi baixado à parte.');
+  });
+
   it('fechar no meio e abrir outra foto não mostra o "Cancelado." do anterior (B12)', async () => {
     const t = monta();
     t.dl.abreFolha(fotos(), true);

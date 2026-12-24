@@ -76,7 +76,7 @@ export function privacyHTML() {
   </header>
   <main>
     <h1>Política de Privacidade</h1>
-    <p class="updated">Atualizada em 23 de dezembro de 2026</p>
+    <p class="updated">Atualizada em 24 de dezembro de 2026</p>
 
     <p class="intro">Esta política explica como os dados pessoais são tratados no site <strong>fotos.lucafchala.com</strong>, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).</p>
 
@@ -132,7 +132,7 @@ export function privacyHTML() {
       <li><strong>Você pode sair da busca.</strong> Pelo link <em>“Não quero aparecer na busca”</em>, no mesmo botão, você envia uma selfie e o site tira o seu rosto do índice; ninguém mais acha as suas fotos pela busca, nem as que chegarem depois: a cada leva de fotos novas, os rostos parecidos com o seu são apagados do índice antes de a busca os mostrar. Para isso o seu rosto fica guardado, só para esse fim, junto com o índice do álbum. O site não guarda quais eram as suas fotos. Como o pedido aceita qualquer foto de rosto, o responsável vê a data de cada saída (nunca a foto) e pode desfazer uma que tenha sido feita por outra pessoa no seu lugar. Se a página do álbum não mostrar mais a busca, peça por <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a>; o pedido por e-mail vale sempre.</li>
       <li><strong>Resultado aproximado.</strong> A comparação é automática e pode errar para os dois lados; ela não identifica pessoas por nome e não toma decisão nenhuma sobre você.</li>
       <li><strong>Use só com o seu rosto.</strong> Procurar outra pessoa sem a autorização dela não é permitido: a busca existe para cada um achar as próprias fotos.</li>
-      <li><strong>“Ver minhas fotos” neste aparelho.</strong> O resultado fica guardado no seu navegador por até 30 dias, com a lista das fotos e até quatro códigos de rostos <strong>do índice do álbum</strong> (nunca a selfie). Quando chegam fotos novas, o site usa esses códigos para procurar as novas, sem pedir outra selfie. “Esquecer neste aparelho” apaga tudo.</li>
+      <li><strong>“Ver minhas fotos” neste aparelho.</strong> O resultado fica guardado no seu navegador e vale por 30 dias (depois disso o site não o usa e o apaga na próxima vez que você abrir o álbum), com a lista das fotos e até quatro códigos de rostos <strong>do índice do álbum</strong> (nunca a selfie). Quando chegam fotos novas, o site usa esses códigos para procurar as novas, sem pedir outra selfie. “Esquecer neste aparelho” apaga tudo.</li>
     </ul>
 
     <h2 id="aviso-fotos">3.2. Aviso de fotos novas</h2>

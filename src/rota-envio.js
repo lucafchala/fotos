@@ -238,12 +238,14 @@ export async function handleEnvioPasse(request, env, ctx) {
   if (body.aceite !== true) return jsonErr('Marque a caixa para confirmar que pode publicar essas fotos.', 400);
   const bruta = typeof body.nome === 'string' ? body.nome.trim() : '';
   const assinatura = limpaAssinatura(bruta);
-  if (bruta && !assinatura) return jsonErr('O nome para o crédito pode ter letras, números, espaço, ponto e hífen (de 2 a 40 caracteres). Ou deixe em branco.', 400);
+  // Código 'nome': a página reabre o campo. Sem ele, a pessoa lia a recusa
+  // com o nome escondido, e "Tentar de novo" repetia o mesmo erro.
+  if (bruta && !assinatura) return erroDeEnvio('O nome para o crédito pode ter letras, números, espaço, ponto e hífen (de 2 a 40 caracteres). Ou deixe em branco.', 'nome', 400);
   const limite = await takeToken(env, ip, 'envio-passe', ENVIO_PASSE_IP_BUCKET);
   if (!limite.ok) return tooManyRequests(limite.retryAfter);
   const c = await contextoDoEnvio(request, env, body.slug, ctx);
   if (!c.ok) return c.status === 503 ? erroDeEnvio('O Google Drive não respondeu agora. Tente de novo em instantes.', 'ocupado', 503) : jsonErr('Não encontrado.', 404);
-  if (assinatura && !assinaturaLivre(c.event, assinatura)) return jsonErr('Esse nome já é o de um crédito do álbum. Use o seu nome, ou deixe em branco.', 400);
+  if (assinatura && !assinaturaLivre(c.event, assinatura)) return erroDeEnvio('Esse nome já é o de um crédito do álbum. Use o seu nome, ou deixe em branco.', 'nome', 400);
   if (!(await verifyTurnstile(body.turnstileToken, env))) {
     return jsonErr('A verificação de segurança falhou. Recarregue a página e tente de novo.', 400);
   }

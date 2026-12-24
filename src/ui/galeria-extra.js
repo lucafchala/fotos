@@ -87,16 +87,20 @@ const SCRIPT_EXTRA = `(function () {
   }
   let zipVivo = false;
   /** @param {Set<string>} [jaContadas] o "Tentar de novo" não soma outra vez o que já veio */
-  async function baixaZip(lista, v, botao, jaContadas) {
-    if (!folhaMsg || !folhaOps || !lista.length) return;
+  async function baixaZip(todos, v, botao, jaContadas) {
+    if (!folhaMsg || !folhaOps || !todos.length) return;
     if (zipVivo || filaViva) { folhaMsg.textContent = 'Já há um download em andamento. Espere ele terminar.'; return; }
     const contadas = jaContadas || new Set();
     let sumidas = 0;
     const minha = geracao;
     const modo = ZIP_COM_DISCO ? 'zip-disco' : 'zip-partes';
+    const teto = ZIP_COM_DISCO ? PARTE_ZIP_DISCO_BYTES * 1.1 : PARTE_ZIP_BYTES * 2;
+    // Um vídeo maior que o teto não cabe em parte nenhuma: parava o ZIP inteiro
+    // depois de baixado. Vai à parte, direto, no fim.
+    const grandes = todos.filter(function (f) { return pesoDe(v)(f) > teto; });
+    const lista = todos.filter(function (f) { return grandes.indexOf(f) < 0; });
     const pedacos = partesDeZip(lista, modo, pesoDe(v));
     const total = lista.length;
-    const teto = ZIP_COM_DISCO ? PARTE_ZIP_DISCO_BYTES * 1.1 : PARTE_ZIP_BYTES * 2;
     const nomeDe = function (i) { return (D.slug || 'fotos') + (pedacos.length > 1 ? '-parte-' + (i + 1) + '-de-' + pedacos.length : '') + '.zip'; };
     zipVivo = true;
     let cancelado = false;
@@ -105,7 +109,7 @@ const SCRIPT_EXTRA = `(function () {
     cancelar.addEventListener('click', function () { cancelado = true; filaCancelada = true; encerraEspera(); });
     folhaOps.appendChild(cancelar);
     const barra = barraDeProgresso();
-    avisa('Montando o ZIP com ' + total + ' arquivos' + (pedacos.length > 1 ? ' em ' + pedacos.length + ' partes' : ''));
+    if (total) avisa('Montando o ZIP com ' + total + ' arquivos' + (pedacos.length > 1 ? ' em ' + pedacos.length + ' partes' : ''));
     let somado = 0;
     let feitas = 0;
     let ok = false;
@@ -171,7 +175,7 @@ const SCRIPT_EXTRA = `(function () {
     } catch (e) {
       // Folha fechada ou reaberta para outra foto: a mensagem é dela.
       if (minha !== geracao) return;
-      const denovo = function () { baixaZip(lista, v, botao, contadas); };
+      const denovo = function () { baixaZip(todos, v, botao, contadas); };
       if (e && e.ocupado) mostraOcupado(denovo);
       else if (e && e.tentar) mostraTentar(e.message, denovo);
       else folhaMsg.textContent = (e && e.message) || 'Não foi possível montar o ZIP.';
@@ -183,8 +187,22 @@ const SCRIPT_EXTRA = `(function () {
       if (gravavel) { try { await gravavel.abort(); } catch (e2) { /* já fechado */ } }
     }
     if (ok && minha === geracao) {
+      let aParte = '';
+      if (grandes.length) {
+        const soma = { baixadas: 0, sumidas: 0 };
+        folhaMsg.textContent = 'Baixando à parte o que não cabe no ZIP…';
+        const r = await baixaNaFila(grandes, v, contadas, minha, botao, soma);
+        if (minha !== geracao) return;
+        const n = grandes.length;
+        sumidas += soma.sumidas;
+        aParte = r === true
+          ? (soma.baixadas ? (soma.baixadas === 1 ? '1 vídeo grande demais para o ZIP foi baixado' : soma.baixadas + ' vídeos grandes demais para o ZIP foram baixados') + ' à parte.' : '')
+          : (n === 1 ? '1 vídeo é grande demais para o ZIP' : n + ' vídeos são grandes demais para o ZIP') + ' e não terminou de baixar: abra o vídeo na galeria e baixe por lá.';
+        if (!feitas && aParte) { folhaMsg.textContent = aParte; return; }
+        aParte = aParte && ' ' + aParte;
+      }
       if (!feitas) { folhaMsg.textContent = textoDasSumidas(0, sumidas); return; }
-      folhaMsg.textContent = 'ZIP pronto: ' + feitas + ' arquivos, ' + fmtBytes(somado) + (pedacos.length > 1 ? ', em ' + pedacos.length + ' partes.' : '.') + (sumidas ? ' ' + naoEstao(sumidas) + '.' : '');
+      folhaMsg.textContent = 'ZIP pronto: ' + feitas + ' arquivos, ' + fmtBytes(somado) + (pedacos.length > 1 ? ', em ' + pedacos.length + ' partes.' : '.') + (sumidas ? ' ' + naoEstao(sumidas) + '.' : '') + aParte;
       avisa('ZIP com ' + feitas + ' arquivos pronto');
     }
   }

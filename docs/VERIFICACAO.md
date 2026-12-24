@@ -164,7 +164,7 @@ Uma mensagem de CSP no console é um `<script>` sem nonce ou um handler inline
 que **não executou**: a interface quebrando, com a suíte inteira verde. Sete dos oito
 roteiros versionados já fazem isto, todos menos o `verifica:celular` (`scripts/vigia-csp.mjs`, a definição
 única do filtro), servem cada página com os cabeçalhos de verdade e, antes de
-tudo, abrem (menos o `:novidades`) uma página-canário com um script e um handler sem nonce: se o vigia
+tudo, abrem uma página-canário com um script e um handler sem nonce: se o vigia
 não os vir, ou a política não os bloquear, o roteiro reprova — "nenhuma
 violação" é uma checagem de ausência e passaria sozinha com o vigia cego.
 
@@ -641,7 +641,7 @@ têm limites por IP. Reiniciar o harness zera tudo, porque o KV é em memória.
 Um check do `deploy.yml` já ficou dois deploys sem nunca executar — `set -e`
 fazia a primeira falha esconder as seguintes — e era incapaz de passar. Por isso
 o smoke saiu do YAML para `scripts/smoke.sh`, o **mesmo** script que o
-`deploy.yml` roda contra o preview e contra a produção. Rode contra o
+`deploy.yml` roda contra a produção depois de promover. Rode contra o
 `wrangler dev` antes de subir:
 
 ```bash

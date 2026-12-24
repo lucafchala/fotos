@@ -689,11 +689,13 @@ describe('POST /api/envio/passe', () => {
     expect((await pedePasse({ aceite: 'true' })).status).toBe(400);
     expect((await pedePasse({ form_token: 'x' })).status).toBe(400);
     expect((await pedePasse({ form_token: await mintFormToken(env, 'outro', { preAged: true }) })).status).toBe(400);
-    expect((await pedePasse({ nome: 'ana@x.com' })).status).toBe(400);
+    // Com código 'nome', a página reabre o campo; sem ele, a pessoa ficava presa.
+    const invalido = await pedePasse({ nome: 'ana@x.com' });
+    expect([invalido.status, (await invalido.json()).codigo]).toEqual([400, 'nome']);
     // Ninguém assina como um crédito do álbum.
     const r = await pedePasse({ nome: 'Luca F. Chala' });
     expect(r.status).toBe(400);
-    expect((await r.json()).error).toContain('crédito do álbum');
+    expect(await r.json()).toMatchObject({ codigo: 'nome', error: expect.stringContaining('crédito do álbum') });
     expect((await pedePasse({ slug: 'outro' })).status).toBe(404);
     expect(G.turnstile).toBe(0);
   });

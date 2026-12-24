@@ -925,7 +925,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         </div>
         <div class="rem-field">
           <label for="rem-message">Motivo <span style="color:var(--text-dim)">(opcional)</span></label>
-          <textarea id="rem-message" placeholder="Descreva o motivo do pedido…"></textarea>
+          <textarea id="rem-message" maxlength="1000" placeholder="Descreva o motivo do pedido…"></textarea>
         </div>
 
         <p style="font-size:.68rem;color:var(--text-dim);line-height:1.5;margin-top:1rem">Seus dados (e-mail e telefone) são usados exclusivamente para processar esta solicitação e não são compartilhados com terceiros.</p>
@@ -1602,7 +1602,9 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           // from the button) finds it ready.
           if (driveTsToken !== 'noscript') {
             driveTsToken = '';
-            if (driveWidgetId !== null && !tsUnavailable()) turnstile.execute(driveWidgetId);
+            // Sem o reset, execute() devolve na hora a ficha já gasta, e todo
+            // "Tentar novamente" repetia a mesma recusa.
+            if (driveWidgetId !== null && !tsUnavailable()) { turnstile.reset(driveWidgetId); turnstile.execute(driveWidgetId); }
           }
         });
     }

@@ -304,6 +304,41 @@ describe('achados menores', () => {
     expect(p.pedidos.filter(x => x.metodo === 'PUT')).toHaveLength(0);
   });
 
+  it('pedido já resolvido noutra aba: diz o que ficou gravado, não o botão tocado', async () => {
+    const p = painel([], (m, url) => (m === 'PUT' ? [200, { id: 'r1', resolved: true, desfecho: 'mantida_na_galeria', resolvedEmailStatus: 'sent' }] : [200, url.includes('removal') ? [] : {}]), ['resolveRequest', 'confirmDialog']);
+    p.g.confirmDialog = async () => true;
+    await p.g.resolveRequest('r1', { disabled: false }, 'removida');
+    expect(p.aviso()).toBe('Este pedido já estava resolvido: foto mantida na galeria. Nada mudou agora.');
+  });
+
+  it('restauro que deixou pedidos para outra leva também não recarrega sozinho', async () => {
+    const p = painel([], (m, url) => [200, url === '/api/backup/restore' ? { added: 1, updated: 0, skipped: 0, removalRequestsLeft: 3 } : []], ['restoreBackup', 'confirmDialog']);
+    /** @type {string[]} */ const ditos = [];
+    p.g.confirmDialog = async (/** @type {any} */ o) => { ditos.push(o.message); return o.confirmLabel === 'Restaurar'; };
+    p.el('restore-file').files = [{ text: async () => JSON.stringify({ events: [] }) }];
+    await p.g.restoreBackup();
+    expect(ditos).toHaveLength(2);
+    expect(p.relogio.some(t => t.ms === 1800)).toBe(false);
+  });
+
+  it('link sem "https://" é completado; o que não é endereço é recusado antes de enviar', async () => {
+    const abre = () => { const p = painel([ev()], () => [200, ev()], ['openForm', 'submitForm']); p.g.openForm('e1'); return p; };
+    const p = abre();
+    await assenta();
+    p.el('f-drive-ig').value = 'drive.google.com/drive/folders/BBB';
+    p.el('f-purl').value = 'exemplo.com.br/x';
+    await p.g.submitForm();
+    expect(enviado(p, 'PUT')).toMatchObject({ driveUrlInstagram: 'https://drive.google.com/drive/folders/BBB', projectUrl: 'https://exemplo.com.br/x' });
+    for (const id of ['f-drive-ig', 'f-drive-videos', 'f-purl']) {
+      const q = abre();
+      await assenta();
+      q.el(id).value = 'pasta do instagram';
+      await q.g.submitForm();
+      expect(enviado(q, 'PUT'), id).toBeUndefined();
+      expect(q.aviso(), id).toContain('não é um endereço válido');
+    }
+  });
+
   it('título, descrição e notas param onde o servidor corta', () => {
     const html = dashboardHTML(/** @type {any} */ ([]), [], 'n');
     for (const [id, n] of [['f-title', 200], ['f-long', 5000], ['f-notes', 5000]]) expect(html).toMatch(new RegExp(`id="${id}" maxlength="${n}"`));

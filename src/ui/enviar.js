@@ -753,13 +753,13 @@ export const SCRIPT_ENVIAR = `
     var texto = (e && e.corpo && e.corpo.error) || '';
     if (pausado || fatal) { it.estado = 'fila'; it.retomar = !!it.sessao; return false; }
     if (e && e.tipo === 'ts') { para('A verificação de segurança não carregou (um bloqueador de anúncios ou VPN pode estar impedindo). Desative para este site e toque em "Tentar de novo".', it.destino); it.estado = 'fila'; return false; }
+    // Nome do crédito recusado, no passe ou depois dele: volta à revisão, onde se troca.
+    if (cod === 'nome') { para(texto); elRevisao.hidden = false; elNome.setAttribute('aria-invalid', 'true'); msg(elRevMsg, texto, 'erro'); elNome.focus(); it.estado = 'fila'; return false; }
     // O passe foi recusado (página aberta tempo demais, verificação que não
-    // passou, nome do crédito recusado): o problema é de TODOS os arquivos, e
-    // a frase do servidor diz o que fazer. Antes cada arquivo virava "não pôde
+    // passou): o problema é de TODOS os arquivos, e a frase do servidor diz o
+    // que fazer. Antes cada arquivo virava "não pôde
     // ser aceito", sem motivo nenhum (achado pelo verifica:envio).
     if (e && e.passe && st >= 400 && st < 500 && st !== 429) { para(texto || 'A verificação de segurança não passou. Recarregue a página e tente de novo.', it.destino); it.estado = 'fila'; return false; }
-    // Nome do crédito recusado depois do passe: volta à revisão, onde se troca.
-    if (cod === 'nome') { para(texto); elRevisao.hidden = false; elNome.setAttribute('aria-invalid', 'true'); msg(elRevMsg, texto, 'erro'); it.estado = 'fila'; return false; }
     if (st === 401 && cod === 'passe') {
       if (!e.passeUsado || e.passeUsado === passe) passe = '';
       it.reinicios++;

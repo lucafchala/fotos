@@ -845,7 +845,7 @@ De cima para baixo, na ordem em que se lê:
    Sem série por dia ainda (logo depois do deploy da v2.0), são três blocos com
    os totais "desde o início", como antes.
 3. **Acessos por dia** (`#bloco-acessos`): um gráfico de linhas, **um eixo
-   só**, com Visitas (azul) e Abriram o Drive (laranja), legenda com os totais
+   só**, com Visitas (azul), Abriram o Drive (laranja) e Abriram a galeria, legenda com os totais
    e o pico marcado e escrito na descrição ("Pico: 64 visitas em dom, 04/10").
    O SVG é desenhado na largura medida — girar o celular redesenha.
    - **A cruz**: o ponteiro (mouse, dedo, caneta) mostra o dia e os dois
@@ -1103,7 +1103,7 @@ Nenhum endpoint mudou no redesenho; a v2.0 acrescentou o da série por dia
 
 `GET /api/categories` existe no servidor, mas a página não a usa: as categorias
 chegam no HTML e nas respostas das mutações. O link "Galeria" do card
-(`GET /galeria/<slug>`) e o "Abrir a página do projeto" do menu (`GET /<slug>`)
+(`GET /galeria/<slug>`) e o "Abrir a página" do formulário (`GET /<slug>`)
 são navegações, não chamadas de API.
 
 **Entrar e sair.** A tela de login (`loginHTML`) não mudou no redesenho e mora na
@@ -1430,7 +1430,7 @@ sendo item do checklist do PR (`.github/pull_request_template.md`).
 
 | Arquivo | O que prende sobre o painel |
 | --- | --- |
-| `tests/painel.test.js` (23 testes) | as quatro garantias do card (§5); o conteúdo do card (ações com rótulo e menu, rótulos do menu conforme o estado, selos escritos, data em dd/mm/aaaa por texto, modo de seleção, dado hostil); a estrutura (uma nav com as cinco seções e uma só saída, o selo de pedidos com lugar próprio, seis blocos com o essencial aberto e um atalho para cada, todo `for=` apontando para um `id`, chips com um só pressionado, quatro grupos em Ajustes — Site, Dados, Conta, Sobre — com os dois blocos sensíveis, a versão igual à do `package.json`, lista vazia); a acessibilidade (o toast como região viva; o contraste AA dos tokens de texto sobre os três fundos e de cada selo de status sobre a própria cor; nenhuma cor de texto `#…` em estilo em linha; nome para todo campo — rótulo, `aria-label` ou `<label>` em volta — e o `aria-label` das URLs de foto) |
+| `tests/painel.test.js` (23 testes) | as quatro garantias do card (§5); o conteúdo do card (ações com rótulo e menu, rótulos do menu conforme o estado, selos escritos, data em dd/mm/aaaa por texto, modo de seleção, dado hostil); a estrutura (uma nav com as seis seções e uma só saída, o selo de pedidos com lugar próprio, oito abas, todo `for=` apontando para um `id`, chips com um só pressionado, cinco grupos em Ajustes — Site, Dados, Conta, Links, Sobre — com os dois blocos sensíveis, a versão igual à do `package.json`, lista vazia); a acessibilidade (o toast como região viva; o contraste AA dos tokens de texto sobre os três fundos e de cada selo de status sobre a própria cor; nenhuma cor de texto `#…` em estilo em linha; nome para todo campo — rótulo, `aria-label` ou `<label>` em volta — e o `aria-label` das URLs de foto) |
 | `tests/metricas-painel.test.js` (19 testes) | as contas dos gráficos de Métricas (v2, #215), tiradas do script do painel como a página as recebe e executadas no node: a escala do eixo nunca corta o maior valor, dia sem contagem não vira zero, comparação só com base inteira, nenhum `NaN` no SVG, rótulos do eixo x terminando em hoje |
 | `tests/contas-painel.test.js` | Contas: o agrupamento por dia, a contagem e a soma, o aviso de repetido, e o valor digitado lido como o servidor lê |
 | `tests/painel-uso.test.js` | o aviso sem rede em português, o tempo do toast, o índice de Ajustes apontando para grupos que existem, a seta dos seletores |
@@ -1550,11 +1550,11 @@ acrescenta uma — não é contrato):
 | "Ocultar" não desfaz o que outro aparelho editou | antes do clique, o roteiro grava um `eventCredits` novo direto no KV (como outro aparelho faria); depois do Ocultar, o KV tem `visible: false` **e** o `eventCredits` de lá — o `PUT` manda só `{ visible }` (§10) |
 | a navegação avisa 2 pedidos pendentes | `#requests-badge` com a contagem da semente |
 | resolver um pedido (e o aviso da navegação cai para 1) | `PUT …/resolve` e `loadRequests()` atualizando o selo |
-| métricas abrem com os números do período | os quatro `.resumo-lab`: Visitas, Abriram o Drive, Taxa de abertura, Hoje |
+| métricas abrem com os números do período | os seis `.resumo-lab`: Visitas, Abriram o Drive, Abriram a galeria, Fotos baixadas, Taxa de abertura, Hoje |
 | a aba tocada fica com o branco da ativa | a cor de `nav.nav [data-tab="metrics"]` depois do toque (ou do clique), passada a transição: `rgb(240, 235, 229)`. No toque a aba fica "em hover", e a cor do hover apagava a da ativa |
 | (celular) o seletor de projeto das métricas tem 44 px | altura de `#metrics-projeto` ≥ 44 |
 | o número vem comparado com o período anterior | o primeiro `.resumo-delta` diz "vs. 30 dias antes" (a seta, e "alta de"/"queda de" para o leitor de tela) |
-| gráfico de 30 dias, duas linhas e a legenda | o SVG de `#grafico-acessos` com `data-pontos="30"`, dois `path` de linha e dois itens em `#acessos-legenda` |
+| gráfico de 30 dias, três linhas e a legenda | o SVG de `#grafico-acessos` com `data-pontos="30"`, três `path` de linha e três itens em `#acessos-legenda` |
 | "7 dias" redesenha o gráfico com 7 pontos | o chip do período (`aria-pressed`) e `data-pontos="7"` — sem pedir nada ao servidor |
 | tocar (celular) / passar o mouse (computador) no gráfico mostra o dia e os dois números | `#dica-acessos` visível, com "Visitas" e "Abriram o Drive" |
 | a dica cabe na tela | a caixa da dica entre 0 e a largura do aparelho |
@@ -1598,7 +1598,7 @@ acrescenta uma — não é contrato):
 | nenhuma mensagem de CSP no console | nenhuma mensagem de CSP no console, aplicada ou report-only (o filtro é o de `scripts/vigia-csp.mjs`); o roteiro abre com a página-canário que prova que o vigia enxerga um script e um handler sem nonce e que a política os bloqueia |
 | o fluxo só grava o que deve no KV (17 escritas; 18 no computador) | as chaves gravadas ⊆ `admin_password`, `admin_session:*`, `admin_sessions_corte`, `events`, `removal_request:*` (+ `backup:ultimo`, só no computador). É o guarda da cota (§14): uma chave nova aqui tem de ser decisão, não surpresa |
 
-As dezesseis escritas por aparelho são: a sessão do login; seis em `events`
+As dezessete escritas por aparelho são: a sessão do login; seis em `events`
 (criar, editar e marcar entregue, os três salvamentos do aviso "Novas fotos",
 ocultar); uma em `removal_request:<id>` (resolver — só a chave do pedido
 resolvido, #198); a senha **e** o marcador `admin_sessions_corte` da troca de

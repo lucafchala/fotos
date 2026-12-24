@@ -2192,6 +2192,8 @@ const PAINEL_SCRIPT = `
     // O que a taxa quer dizer, para a dica (title) de cada lugar onde ela aparece.
     const DICA_TAXA = 'Aberturas (Drive ou galeria) ÷ visitas, limitado a 100%. Quem chega à galeria pelo Google não passa pela página do projeto, e robôs desconhecidos podem entrar na conta.';
     let photoList = [];
+    // O que foi decidido num pedido de remoção, em palavras.
+    const DESFECHO_LABEL = { removida: 'foto removida da galeria', mantida_na_galeria: 'foto mantida na galeria', mantida: 'foto mantida oculta', devolvida: 'foto devolvida à galeria' };
     // A lista de e-mails do controle de acesso foi lida (ou o projeto é novo)? Declarada
     // aqui porque restoreDraft() roda antes do resto do script (uma let mais abaixo
     // daria ReferenceError e o rascunho não voltaria).
@@ -2923,6 +2925,7 @@ const PAINEL_SCRIPT = `
     function openForm(id, prefill) {
       editingId = id || null;
       aberturas++;
+      document.getElementById('rosto-indexar-msg').textContent = '';
       ctlRecuperada = null;
       copiaDe = !id && prefill ? { drive: String(prefill.driveUrl || ''), fotosOcultas: [...(prefill.fotosOcultas || [])] } : null;
       const e = id ? events.find(ev => ev.id === id) : (prefill || null);
@@ -3159,8 +3162,12 @@ const PAINEL_SCRIPT = `
       document.getElementById('app').inert = false;
       document.body.style.overflow = '';
       editingId = null;
-      if (lastFocused && typeof lastFocused.focus === 'function') {
-        try { lastFocused.focus(); } catch (e) {}
+      // Salvar redesenha a lista: o botão "Editar" de onde se veio já é outro.
+      const cartao = lastFocused && !lastFocused.isConnected && lastFocused.dataset && lastFocused.dataset.id;
+      const linha = cartao && document.getElementById('evt-' + cartao);
+      const volta = cartao ? linha && linha.querySelector('.act-edit') : lastFocused;
+      if (volta && typeof volta.focus === 'function') {
+        try { volta.focus(); } catch (e) {}
       }
       lastFocused = null;
     }
@@ -3512,7 +3519,7 @@ const PAINEL_SCRIPT = `
     }
 
     function collectPhotos() {
-      return photoList.map(u => convertDriveUrl(u.trim())).filter(Boolean);
+      return photoList.map(u => comHttps(convertDriveUrl(u.trim()))).filter(Boolean);
     }
 
     function convertDriveUrl(url) {
@@ -3540,6 +3547,14 @@ const PAINEL_SCRIPT = `
         if (ev && String(ev.updatedAt || '') === par[0]) ev.updatedAt = par[1];
         if (editingId === id && revAberta === par[0]) revAberta = par[1];
       }
+    }
+
+    // O servidor apaga o link que não começa com http(s), e o painel dizia
+    // "Projeto atualizado!". Endereço colado sem o começo ganha https://; o que
+    // nem parece endereço volta como está, para o envio recusar.
+    function comHttps(v) {
+      const u = String(v || '').trim();
+      return !u || /^https?:/i.test(u) || !/^[a-z0-9-]+(\\.[a-z0-9-]+)+([/?#:]|$)/i.test(u) ? u : 'https://' + u;
     }
 
     // ---- Submit form ----
@@ -3591,7 +3606,19 @@ const PAINEL_SCRIPT = `
         return toast('A senha da editora precisa ter pelo menos 8 caracteres.', 'err');
       }
 
+      const links = {};
+      for (const [id, nome] of [['f-drive-ig', 'O link do Drive para o Instagram'], ['f-drive-videos', 'O link do Drive dos vídeos'], ['f-purl', 'O link extra do projeto']]) {
+        links[id] = comHttps(document.getElementById(id).value);
+        if (links[id] && !safeUrl(links[id])) { mostraCampo(id); return toast(nome + ' não é um endereço válido. Cole o link inteiro, começando com https://', 'err'); }
+      }
       const photos = collectPhotos();
+      const fotoRuim = photoList.findIndex(u => u.trim() && !safeUrl(comHttps(convertDriveUrl(u.trim()))));
+      if (fotoRuim >= 0) {
+        mostraCampo('f-photo-alts');
+        const campo = document.querySelector('[data-photo-input][data-i="' + fotoRuim + '"]');
+        if (campo) campo.focus();
+        return toast('O link da foto ' + (fotoRuim + 1) + ' não é um endereço válido. Cole o link inteiro, começando com https://', 'err');
+      }
       const body = {
         slug,
         title,
@@ -3600,7 +3627,7 @@ const PAINEL_SCRIPT = `
         photoAlts: document.getElementById('f-photo-alts').value.split('\\n').slice(0, 6).map(t => t.trim().slice(0, 140)),
         thumbnailUrl: photos[0] || '',
         driveUrl: drive,
-        driveUrlInstagram: document.getElementById('f-drive-ig').value.trim(),
+        driveUrlInstagram: links['f-drive-ig'],
         galeriaCreditos: document.getElementById('f-creditos').value,
         galeriaAjusteHorario: document.getElementById('f-ajuste').value,
         galeriaOrdem: document.getElementById('f-ordem').value,
@@ -3622,12 +3649,12 @@ const PAINEL_SCRIPT = `
         destaqueMaximo: document.getElementById('f-destaque-maximo').checked,
         galeriaAtualizacaoAuto: document.getElementById('f-galeria-auto').checked,
         galeriaPeriodo: Number(document.getElementById('f-galeria-periodo').value) || 600,
-        driveUrlVideos: document.getElementById('f-drive-videos').value.trim(),
+        driveUrlVideos: links['f-drive-videos'],
         youtubeId: document.getElementById('f-youtube').value.trim(),
         youtubeMais: document.getElementById('f-youtube-mais').value.split('\\n').map(s => s.trim()).filter(Boolean),
         date: document.getElementById('f-date').value,
         eventCredits: document.getElementById('f-credits').value.trim(),
-        projectUrl: document.getElementById('f-purl').value.trim(),
+        projectUrl: links['f-purl'],
         promisedDate: document.getElementById('f-promised').value,
         visible: document.getElementById('f-visible').checked,
         comingSoon: document.getElementById('f-comingsoon').checked,
@@ -4236,7 +4263,7 @@ const PAINEL_SCRIPT = `
         previaSenha: '', editoraSenha: '', controleSenha: '',
         buscaRosto: false, buscaTexto: false, buscaLeituras: [], destaqueMaximo: false, lancarEm: '', lancarContagem: false,
       });
-      toast('A cópia nasce oculta e sem senha, com busca pelo rosto, leituras, lançamento marcado e destaque máximo desligados. As fotos ocultas continuam ocultas se a pasta for a mesma.', 'ok');
+      toast('A cópia nasce oculta e sem senha, com busca pelo rosto, leituras, lançamento marcado e destaque máximo desligados. As fotos ocultas continuam ocultas se a pasta for a mesma.' + (e.controleEmail ? ' A lista de e-mails autorizados não vai junto: preencha antes de publicar.' : ''), 'ok');
     }
 
     // ---- Delete ----
@@ -4334,7 +4361,6 @@ const PAINEL_SCRIPT = `
 
         const methodLabel = { number: 'Número da foto', url: 'Link da foto', upload: 'Arquivo enviado', galeria: 'Pedido pela galeria' };
         const motivoLabel = { eu: 'Sou eu na foto', menor: 'Responsável por um menor na foto', outro: 'Outro motivo' };
-        const desfechoLabel = { removida: 'foto removida da galeria', mantida_na_galeria: 'foto mantida na galeria', mantida: 'foto mantida oculta', devolvida: 'foto devolvida à galeria' };
         // Miniatura (a mesma do lh3 que a galeria usa) e o link para o álbum.
         // fotoId só chega aqui com ID de Drive válido (o servidor e o restore
         // conferem), e vai por esc() do mesmo jeito.
@@ -4350,7 +4376,7 @@ const PAINEL_SCRIPT = `
         const statusGaleriaHTML = r => r.origem !== 'galeria' ? '' : \`
           \${r.prioridade ? '<span class="req-prio">Prioridade: menor de idade</span>' : ''}
           \${r.removidaPorOutro ? '<span class="req-mail ok">já foi removida por outro pedido</span>' : ''}
-          <span class="req-mail \${r.desfecho || r.ocultada ? 'ok' : ''}">\${r.desfecho ? esc(desfechoLabel[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>\`;
+          <span class="req-mail \${r.desfecho || r.ocultada ? 'ok' : ''}">\${r.desfecho ? esc(DESFECHO_LABEL[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>\`;
         const botoesGaleriaHTML = r => \`
             <div class="req-acoes">
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="removida" data-id="\${esc(r.id)}">Remover da galeria</button>
@@ -4455,6 +4481,12 @@ const PAINEL_SCRIPT = `
         // A decisão vale mesmo sem o e-mail (Resend fora, teto do dia), e
         // resolver de novo não reenvia: se a pessoa ficou sem resposta, só o
         // dono pode avisar, então o aviso diz isso em vez de "foi avisada".
+        // Já resolvido em outra aba ou aparelho: o servidor devolve o que está
+        // gravado e não mexe na foto, então a frase não pode ser a do botão.
+        if (desfecho && pedido && pedido.desfecho !== desfecho) {
+          toast('Este pedido já estava resolvido' + (DESFECHO_LABEL[pedido.desfecho] ? ': ' + DESFECHO_LABEL[pedido.desfecho] : '') + '. Nada mudou agora.', 'err');
+          return;
+        }
         const avisada = !!pedido && pedido.resolvedEmailStatus === 'sent';
         toast((desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria.' : desfecho === 'removida' ? 'Foto removida da galeria.' : 'Solicitação marcada como resolvida.')
           + (avisada ? ' A pessoa foi avisada por e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.'), avisada ? 'ok' : 'err');
@@ -5563,10 +5595,10 @@ const PAINEL_SCRIPT = `
         fileInput.value = '';
         // O relatório do que ficou de fora só existe aqui: com ressalva, a página
         // não recarrega sozinha.
-        if (res.skipped || res.removalRequestsSkipped || res.consentSkipped || res.consentRejected || res.consentError || falhas) {
+        if (res.skipped || res.removalRequestsSkipped || res.consentSkipped || res.consentRejected || res.consentError || falhas || restam || faltaSair) {
           const recarregar = await confirmDialog({
             title: 'Restauração com ressalvas',
-            message: 'Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + semPedidos + textoConsentRestaurado(res) + falhas,
+            message: 'Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + restam + faltaSair + semPedidos + textoConsentRestaurado(res) + falhas,
             confirmLabel: 'Recarregar a página', cancelLabel: 'Ficar aqui',
           });
           if (recarregar) window.location.reload();
@@ -5684,8 +5716,13 @@ const PAINEL_SCRIPT = `
         if (err.status === 409) {
           // Outra aba gravou, ou o envio anterior chegou e a resposta se perdeu.
           // A lista vem de novo sozinha; o que está digitado fica.
+          const achado = () => { const l = corpo.lancamento && corpo.lancamento.id && contas.lancamentos.find(x => x.id === corpo.lancamento.id); return l ? JSON.stringify(l) : ''; };
+          const antes = achado();
           await carregaContas();
-          errou('As contas mudaram desde que você abriu. A lista já está atualizada: confira se o lançamento não está nela e tente de novo.');
+          // O próprio lançamento em edição mudou: salvar de novo passaria por cima.
+          errou(antes && achado() !== antes
+            ? 'Este lançamento mudou em outra aba desde que você o abriu. Confira na lista como ele está: salvar de novo grava o que está neste formulário.'
+            : 'As contas mudaram desde que você abriu. A lista já está atualizada: confira se o lançamento não está nela e tente de novo.');
         } else errou(err.message || 'Não foi possível salvar. Tente de novo.');
         return null;
       }
@@ -5712,7 +5749,9 @@ const PAINEL_SCRIPT = `
       // Os textos acompanham o servidor só enquanto ninguém mexe neles: lançar um
       // gasto não pode apagar o que está sendo digitado, e deixá-los parados
       // faria "Salvar textos" desfazer o que outra aba salvou.
-      const textosLivres = primeira || !contasTextosSujos();
+      // Um a um: com um só mexido, o outro continua acompanhando.
+      const livre = (id, campo) => primeira || document.getElementById(id).value.trim() === contas[campo];
+      const ondeLivre = livre('ct-onde', 'onde'), notaLivre = livre('ct-obs', 'nota');
       contas = r;
       const t = r.totais;
       document.getElementById('ct-estado').textContent = r.publicado ? 'A página está publicada.' : 'A página está fora do ar: só você a vê.';
@@ -5732,10 +5771,8 @@ const PAINEL_SCRIPT = `
       document.getElementById('ct-devolvido').hidden = !t.aDevolver;
       contasLista();
       document.getElementById('ct-historico').innerHTML = r.historico.slice().reverse().map(h => '<li>' + esc(new Date(h.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })) + ': ' + esc(h.texto) + '</li>').join('');
-      if (textosLivres) {
-        document.getElementById('ct-onde').value = r.onde;
-        document.getElementById('ct-obs').value = r.nota;
-      }
+      if (ondeLivre) document.getElementById('ct-onde').value = r.onde;
+      if (notaLivre) document.getElementById('ct-obs').value = r.nota;
       contasTextosEstado();
       contasIgual();
     }
@@ -5923,11 +5960,15 @@ const PAINEL_SCRIPT = `
       btn.disabled = true;
       btn.textContent = 'Salvando…';
       contasAviso('', '');
+      // O que se digitasse durante o envio seria apagado com o formulário.
+      const form = document.getElementById('ct-form'), foco = document.activeElement;
+      form.inert = true;
       const r = await gravaContas({ acao: 'salvar', lancamento: { id: id || undefined, tipo: tipo, data: data, valor: v('ct-valor'), categoria: v('ct-categoria'), cada: v('ct-cada'), descricao: v('ct-descricao'), original: v('ct-original'), nota: v('ct-nota'),
         estimado: document.getElementById('ct-estimado').checked, devolver: document.getElementById('ct-devolver').checked } }, id ? 'Lançamento salvo.' : '', m => contasAviso(m, 'err'));
       btn.disabled = false;
       btn.textContent = id ? 'Salvar' : 'Lançar';
-      if (!r) return;
+      form.inert = false;
+      if (!r) { if (foco && form.contains(foco)) foco.focus({ preventScroll: true }); return; }
       if (id) { contasVoltaPara(contasSaiDaEdicao()); return; }
       // O próximo costuma ser do mesmo tipo e do mesmo dia: ficam os dois.
       ctTipo = tipo;
