@@ -38,7 +38,8 @@ function monta(api, parte, semSuporte = false) {
   const document = { getElementById: el, createElement: t => new El(t), createTextNode: t => ({ textContent: t }), addEventListener() {}, head: new El(), visibilityState: 'hidden' };
   const window = {
     crypto: globalThis.crypto, fetch: true, indexedDB: null, addEventListener() {},
-    turnstile: { render: (_s, o) => { o.callback('tok'); return 1; }, reset() {} },
+    // Como o de verdade: cada reset entrega um token novo.
+    turnstile: { opcoes: null, render(_s, o) { this.opcoes = o; o.callback('tok'); return 1; }, reset() { this.opcoes.callback('tok'); } },
     XMLHttpRequest: class {
       constructor() { this.upload = {}; }
       open() {} setRequestHeader() {} abort() {} getResponseHeader() { return null; }
@@ -80,6 +81,17 @@ await vi.waitFor(() => expect(links(p.el('ev-estado'))).toEqual([PASTA]));
     const p = monta(OK, () => [200, {}], true);
     expect(p.el('ev-leitura').textContent).not.toMatch(/fim da página|Drive/);
     expect(enviarHTML({ event: { slug: 'festa', title: 'F' }, destinos: D.destinos, dias: {}, volta: '/', urlPasta: PASTA, token: 't', nonce: 'n' })).not.toContain('no fim da página');
+  });
+
+  it('nome do crédito recusado no passe: o campo reaparece, e enviar de novo funciona', async () => {
+    let recusa = true;
+    const p = monta(c => (c.endsWith('passe') && recusa ? [400, { error: 'Esse nome já é o de um crédito do álbum.', codigo: 'nome' }] : OK(c)), () => [200, { feito: true }]);
+    await p.envia();
+    await vi.waitFor(() => expect(p.el('ev-rev-msg').textContent).toContain('já é o de um crédito'));
+    expect(p.el('ev-revisao').hidden).toBe(false);
+    recusa = false;
+    p.clica('enviar');
+    await vi.waitFor(() => expect(p.el('ev-estado').textContent).toContain('Pronto!'), 3000);
   });
 
   it('nome do crédito recusado no inicia: volta à revisão com o aviso, e enviar de novo funciona', async () => {

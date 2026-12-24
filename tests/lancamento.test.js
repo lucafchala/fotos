@@ -184,6 +184,17 @@ describe('a página "em breve" e o painel', () => {
     expect(recargas).toBe(12);
   });
 
+  it('a contagem segue a hora do servidor, não a do aparelho', () => {
+    const agora = Date.now();
+    /** @type {Record<string, any>} */ const campos = {};
+    const c = { getAttribute: (/** @type {string} */ a) => (a === 'data-ate' ? new Date(agora + 10 * 86400000).toISOString() : String(agora + 9 * 86400000)) };
+    const documento = { getElementById: (/** @type {string} */ id) => (id === 'c' ? c : (campos[id] ||= { textContent: '' })) };
+    new Function('document', 'sessionStorage', 'location', 'setTimeout', SCRIPT_CONTAGEM)(documento, {}, {}, () => 0);
+    // Aparelho 9 dias atrasado: faltam 23 h e pouco ou 1 dia, nunca 10.
+    expect(Number(campos['c-d'].textContent)).toBeLessThanOrEqual(1);
+    expect(emBreveHTML({ titulo: 'T', linha: '', contagem: '2099-01-01T00:00:00Z', nonce: 'N' })).toMatch(/data-agora="\d{13}"/);
+  });
+
   it('o painel: campos, selo com a data, "Lançar agora…" só para o que não foi lançado', () => {
     const marcado = { ...ALBUM, lancarEm: '2099-11-20T23:00:00.000Z' };
     const lancado = { ...OUTRO, id: '3', slug: 'no-ar', comingSoon: false, visible: true };

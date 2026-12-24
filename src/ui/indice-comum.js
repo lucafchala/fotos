@@ -667,7 +667,9 @@ export const SCRIPT_ROSTO = `(function () {
   function salvas() {
     var s = null;
     try { s = JSON.parse(localStorage.getItem(CHAVE) || 'null'); } catch (e) { s = null; }
-    return s && s.j && Array.isArray(s.j.resultados) && s.j.resultados.length && comChave(s.j.resultados) && Date.now() - s.em < 30 * 86400000 ? s : null;
+    // Vencido: sai do aparelho, não só da tela.
+    if (s && !(Date.now() - s.em < 30 * 86400000)) { try { localStorage.removeItem(CHAVE); } catch (e) { /* idem */ } return null; }
+    return s && s.j && Array.isArray(s.j.resultados) && s.j.resultados.length && comChave(s.j.resultados) ? s : null;
   }
   // Lista guardada antes da v3.8.8 não tem o "k" de cada foto (o endereço
   // assinado): as miniaturas viriam quebradas. Vale como não guardada.
@@ -692,7 +694,9 @@ export const SCRIPT_ROSTO = `(function () {
   }
   // Chegaram fotos ao álbum depois da última busca: procura com os rostos
   // guardados e junta as novas, marcadas (v3.8.3). Em erro, fica a lista salva.
+  var esquecidas = 0;
   function atualiza(g) {
+    var minha = esquecidas;
     var sub = document.getElementById('rs-res-sub');
     var antes = sub.textContent;
     sub.textContent = 'Procurando fotos novas suas…';
@@ -702,6 +706,8 @@ export const SCRIPT_ROSTO = `(function () {
       body: JSON.stringify({ slug: D.slug, faces: g.j.faces, aceite: true, form_token: D.token, turnstileToken: token, company_website: hp ? hp.value : '' })
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (a) {
       renova();
+      // "Esquecer" no meio do pedido: a resposta traria tudo de volta.
+      if (minha !== esquecidas) return;
       if (!a || !Array.isArray(a.resultados)) { sub.textContent = antes; return; }
       var tem = {};
       g.j.resultados.forEach(function (r) { tem[r.id] = true; });
@@ -729,6 +735,7 @@ export const SCRIPT_ROSTO = `(function () {
   document.getElementById('rs-de-novo').addEventListener('click', function () { abrir.click(); });
   // Tudo o que a busca deixou neste aparelho, nos dois armazenamentos.
   function esquece() {
+    esquecidas++;
     [CHAVE, ULT].forEach(function (k) {
       try { localStorage.removeItem(k); } catch (e) { /* sem armazenamento */ }
       try { sessionStorage.removeItem(k); } catch (e) { /* idem */ }

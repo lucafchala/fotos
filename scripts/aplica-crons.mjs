@@ -7,8 +7,8 @@
 // também o pré-requisito dele"). Resultado: o `*/5 * * * *` entrou no
 // wrangler.toml em 18/10/2026 e nunca chegou à Cloudflare. O Worker seguiu só
 // com o cron das 03:00, e tudo o que devia rodar a cada 5 minutos (batimento
-// do Kuma, aquecimento do álbum, avisos, IndexNow, a pré-cópia para o R2 da
-// 4.9.0) rodou uma vez por dia.
+// do Kuma, aquecimento do álbum, avisos, IndexNow, a pré-cópia para o R2,
+// que saiu depois) rodou uma vez por dia.
 //
 // Por que não `wrangler triggers deploy`: ele aplica TAMBÉM rotas,
 // `workers_dev` e `preview_urls`, e o wrangler.toml não declara rotas nem

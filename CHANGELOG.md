@@ -21,6 +21,28 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.17.2] — 24/12/2026
+
+**Na galeria e no álbum**
+
+- **Girar o celular** mantém na tela a foto que estava à vista, em vez de cair noutro ponto do álbum.
+- **Baixar em um ZIP:** um vídeo grande demais para o ZIP vai à parte, e as outras fotos saem normalmente. Antes ele parava tudo.
+- **Pedir remoção:** a resposta de um pedido não aparece mais no formulário aberto para outra foto. O limite de 1000 letras da mensagem aparece ao digitar.
+- **Filtros:** a seção que ficou sem nenhuma foto sai da faixa, e tocar numa foto e filtrar logo em seguida não abre outra.
+- **Link do Drive:** "Tentar novamente" depois de uma verificação recusada manda uma verificação nova. Antes repetia a mesma, e a recusa voltava.
+- **Pedido de acesso:** voltar no meio da câmera não deixa mais a etapa sem botão, e voltar durante a verificação cancela o envio.
+- **Mandar suas fotos:** um nome recusado volta para o campo do nome, com o motivo.
+- **"Ver minhas fotos":** "Esquecer" vale mesmo com uma busca em andamento, e a lista com mais de 30 dias é apagada do aparelho na próxima visita.
+- **"Em breve":** a contagem segue a hora do site, não a do aparelho.
+
+**No painel**
+
+- **Links:** um endereço sem "https://" é completado, e o que não é endereço é recusado com o nome do campo. Antes ele sumia e o painel dizia que tinha salvado.
+- **Pedido já resolvido** em outra aba: o painel diz o que ficou decidido, não o botão que foi tocado.
+- **Restaurar backup:** quando falta uma segunda leva, a página não recarrega sozinha e o aviso fica na tela.
+- **Contas:** o formulário trava enquanto salva, um texto em edição não segura mais o outro, e um lançamento mudado em outra aba tem aviso próprio.
+- **Teclado:** depois de salvar, o foco volta ao "Editar" do mesmo projeto.
+
 ## [6.17.1] — 24/12/2026
 
 - **Busca pelo rosto no celular:** a autorização e o botão "Tirar selfie" aparecem na primeira tela. Antes era preciso rolar por cima das dicas, que agora ficam abaixo do botão. O texto da autorização ficou mais curto e continua dizendo o que a lei pede: dado biométrico, para que serve, que a selfie não é guardada e o que vale para quem tem menos de 18 anos.

@@ -88,10 +88,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // error-callback (o que uma VPN sinalizada produz). 'bloqueado' nem chega
 // aqui: o pedido do script é abortado, como um bloqueador faz.
 /** @param {'ok'|'erro'} modo */
+// Como o de verdade: sem reset(), execute() devolve a ficha que já saiu.
 const turnstileFalso = modo => `window.turnstile = {
   render(sel, o) { window.__o = o; return 'w1'; },
-  execute() { const o = window.__o; setTimeout(() => ${modo === 'ok' ? "o.callback('tok' + Math.random())" : "o['error-callback'] && o['error-callback']()"}, 300); },
-  reset() {},
+  execute() { const o = window.__o; setTimeout(() => ${modo === 'ok' ? "o.callback(window.__ficha = window.__ficha || 'tok' + Math.random())" : "o['error-callback'] && o['error-callback']()"}, 300); },
+  reset() { window.__ficha = ''; },
 };`;
 
 // O beacon da Cloudflare de mentira: lê o `data-cf-beacon` do próprio <script>
@@ -496,6 +497,10 @@ try {
     await aceita(page);
     await page.waitForTimeout(6000);
     registra(estado.driveLink === 2, '403: uma tentativa automática e para', { pedidos: estado.driveLink });
+    await page.locator('[data-action="retryDriveLink"]').click();
+    await page.waitForTimeout(1500);
+    const fichas = estado.corpos.map(c => c.turnstileToken);
+    registra(fichas.length >= 3 && new Set(fichas).size === fichas.length, '403: cada tentativa vai com uma ficha nova do Turnstile', fichas);
     await ctx.close();
   }
 

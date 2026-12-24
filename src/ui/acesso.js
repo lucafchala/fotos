@@ -361,6 +361,7 @@ const SCRIPT_PEDIDO = `(function () {
   var previa = document.getElementById('ac-previa');
   var instr = document.getElementById('ac-instr');
   var sub = document.getElementById('ac-sub');
+  var inicio = [instr.textContent, sub.textContent];
   var tempo = document.getElementById('ac-tempo');
   var chips = document.querySelectorAll('#ac-passos li');
   var passos = f.querySelectorAll('.passo');
@@ -425,7 +426,19 @@ const SCRIPT_PEDIDO = `(function () {
   }
   function mostra(n, paraTras) {
     msg('');
-    if (n !== 3) paraCamera();
+    if (n !== 3) {
+      paraCamera();
+      // Saiu no meio da captura: sem devolver o botão, a etapa voltava sem
+      // nenhum jeito de abrir a câmera.
+      if (quadros.length !== SEQUENCIA.length) {
+        zera();
+        textos(inicio[0], inicio[1]);
+        tirar.hidden = false;
+        livre(tirar, 'Abrir a câmera');
+      }
+    }
+    // Voltou enquanto a verificação rodava: desistiu do envio, que saía sozinho.
+    if (n !== 4 && esperaVerif) { esperaVerif = false; livre(enviar, 'Enviar pedido'); }
     for (var i = 0; i < passos.length; i++) {
       var p = passos[i];
       var este = p.getAttribute('data-p') === String(n);
@@ -586,12 +599,15 @@ const SCRIPT_PEDIDO = `(function () {
       stream = s;
       video.srcObject = s;
       return video.play().then(function () {
+        if (minha !== rodada) return null;
         bio.classList.add('ao-vivo');
         tirar.hidden = true;
         livre(tirar, 'Abrir a câmera');
         return sequencia(minha);
       });
     }).catch(function (e) {
+      // Voltou enquanto ela abria: não é erro da câmera.
+      if (minha !== rodada) return;
       paraCamera();
       tirar.hidden = false;
       livre(tirar, 'Abrir a câmera');

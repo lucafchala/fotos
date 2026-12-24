@@ -174,7 +174,7 @@ await cenario('3', 'validade', async () => {
   registra(r?.status() === 410 && /encerrad|não está mais|disponível até/i.test(corpo), '3. Disponível até passado: tela de galeria encerrada (410)', { status: r?.status(), corpo: corpo.slice(0, 160) });
   await foto1(a.page, '3-vencida-390');
   const r2_ = await a.page.goto(`${w.url}/vencida`);
-  registra(r2_?.status() !== 200 || /encerrad|disponível até/i.test(await txt(a.page, 'body')), '3. A página do projeto vencido também não entrega a galeria', { status: r2_?.status() });
+  registra(r2_?.status() === 410 && /encerrad|não está mais|disponível até/i.test(await txt(a.page, 'body')), '3. A página do projeto vencido também não entrega a galeria (410)', { status: r2_?.status() });
   await a.page.goto(`${w.url}/galeria/avisada`);
   const faixa = await a.page.evaluate(() => { const m = [...document.querySelectorAll('*')].find(e => /Disponível até \d/.test(e.textContent || '') && e.children.length === 0); return m ? { t: (m.textContent || '').trim(), visivel: !!(m.getBoundingClientRect().height) } : null; });
   registra(!!faixa && faixa.visivel, '3. Com data nos próximos 14 dias: faixa "Disponível até DD/MM" na galeria', faixa);
@@ -288,6 +288,13 @@ await cenario('2', 'controle de acesso', async () => {
   await c.page.click('#ac-turma');
   await c.page.click('[data-vai="3"]').catch(() => {});
   await c.page.waitForSelector('#ac-tirar:visible', { timeout: 5000 });
+  // Voltar no meio da captura: ao retornar, o botão da câmera tem de estar lá.
+  await c.page.click('#ac-tirar');
+  await c.page.waitForTimeout(1200);
+  await c.page.click('#ac-voltar');
+  await c.page.click('#ac-turma');
+  await c.page.waitForSelector('[data-p="3"]:not([hidden])', { timeout: 5000 });
+  registra(await c.page.locator('#ac-tirar:visible:enabled').count() === 1 && !(await c.page.locator('#ac-erro:visible').count()), '2. Voltar no meio da câmera e retornar: o botão de abrir a câmera está lá', await txt(c.page, '[data-p="3"]'));
   await c.page.click('#ac-tirar');
   await c.page.waitForSelector('#ac-usar:not([hidden])', { timeout: 25000 });
   await foto1(c.page, '2-pedido-camera-pronta-390');

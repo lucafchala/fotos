@@ -9,8 +9,8 @@ const D = { slug: 'g', token: 'ft', ts: 'k', certo: 75, tentativas: 4, base: '/g
 const UM = { resultados: [{ id: 'IDDAFOTO_DE_TESTE_00', cap: '', sim: 99, k: 'g.x' }], faces: ['11111111-2222-3333-4444-555555555555'] };
 afterEach(() => vi.useRealTimers());
 
-/** @param {{ bloqueado?: boolean, resposta?: (rota: string) => { status?: number, corpo: any }, guardado?: boolean }} [o] */
-function monta({ bloqueado = false, resposta = () => ({ corpo: UM }), guardado = false } = {}) {
+/** @param {{ bloqueado?: boolean, resposta?: (rota: string) => { status?: number, corpo: any }, guardado?: boolean, antes?: (dom: any) => void }} [o] */
+function monta({ bloqueado = false, resposta = () => ({ corpo: UM }), guardado = false, antes = () => {} } = {}) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   /** @type {{ rota: string, corpo: any }[]} */ const pedidos = [];
   let bloq = bloqueado;
@@ -30,6 +30,7 @@ function monta({ bloqueado = false, resposta = () => ({ corpo: UM }), guardado =
     dom.window.sessionStorage.setItem('rs-ult:g', 'x');
     dom.window.localStorage.setItem('rs-ult:g', 'x');
   }
+  antes(dom);
   dom.el('rs-video').videoWidth = 100;
   dom.el('rs-video').videoHeight = 100;
   dom.roda(SCRIPT_ROSTO);
@@ -143,6 +144,13 @@ describe('o que a resposta mostra e o que fica no aparelho', () => {
     await busca(t, true);
     expect(sobrou(t)).toEqual([]);
     expect(t.dom.el('rs-minhas')).toBeFalsy();
+  });
+
+  it('lista guardada há mais de 30 dias sai do aparelho ao abrir o álbum', () => {
+    const velho = JSON.stringify({ em: Date.now() - 31 * 86400000, j: UM });
+    const t = monta({ antes: (/** @type {any} */ d) => d.window.localStorage.setItem('rs-res:g', velho) });
+    expect(t.dom.el('rs-minhas')).toBeFalsy();
+    expect(sobrou(t)).toEqual([]);
   });
 
   it('"Esquecer neste aparelho" limpa as duas chaves nos dois armazenamentos (B5)', () => {

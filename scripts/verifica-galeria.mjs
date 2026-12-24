@@ -2712,6 +2712,61 @@ await cenario('A tela avisa: link compartilhado cortado no celular', async () =>
   await ctx.close();
 });
 
+// Achados da revisão de fim de ano: girar o celular, a resposta de um pedido de
+// remoção que chega com outra foto aberta, o toque atropelado por um filtro e o
+// chip da seção que o filtro esvaziou.
+await cenario('Girar e trocar no meio', async () => {
+  const cem = Array.from({ length: 300 }, (_, i) => /** @type {any} */ (['GIRARFOTO_' + String(i).padStart(6, '0'), 6000, 4000, `g${i}.jpg`, 1000]));
+  const beto = Array.from({ length: 30 }, (_, i) => /** @type {any} */ (['BETOFOTO_' + String(i).padStart(6, '0'), 6000, 4000, `b${i}.jpg`, 1000, 1]));
+  [...cem, ...beto].forEach(f => POR_ID.set(f[0], f));
+  const pagina = await paginaAssinada({
+    event: EVENTO, erro: null, nonce: NONCE, dono: false, redes: REDES, formToken: 'token-de-teste',
+    listagem: /** @type {any} */ ({ ...LISTAGEM, total: 330, videos: 0, aut: ['Ana', 'Beto'], secoes: [{ nome: '', caminho: '', fotos: cem }, { nome: 'Palco', caminho: 'Palco', fotos: beto }] }),
+  });
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, toque: true, pagina });
+  const primeira = () => page.evaluate(() => Number((([...document.querySelectorAll('.g-t')].find(a => a.getBoundingClientRect().bottom > 80))?.getAttribute('aria-label') || '').replace(/\D/g, '')));
+  await page.evaluate(() => window.scrollTo(0, 30000));
+  await espera(page, 700);
+  const antes = await primeira();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await espera(page, 700);
+  const deitado = await primeira();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await espera(page, 700);
+  const depois = await primeira();
+  registra(antes > 50 && Math.abs(deitado - antes) <= 4 && Math.abs(depois - antes) <= 4, 'Girar: a foto do alto da tela continua lá, deitado e em pé', { antes, deitado, depois });
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('[data-acao="filtro-autor"][data-aut="0"]').tap();
+  await espera(page, 400);
+  registra(await page.locator('[data-acao="ir-sec"][data-sec="1"]').isHidden(), 'Filtro: a seção sem nenhuma foto sai da faixa');
+  await page.locator('[data-acao="filtro-autor"][data-aut="0"]').tap();
+  await espera(page, 400);
+  registra(await page.locator('[data-acao="ir-sec"][data-sec="1"]').isVisible(), 'Filtro: e volta quando o filtro sai');
+
+  // O pedido da primeira foto demora; a pessoa fecha, passa para a segunda e abre outro.
+  await page.route('**/api/galeria/remocao', async r => { await new Promise(s => setTimeout(s, 1500)); await r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }); });
+  await page.locator('.g-t').first().tap();
+  await page.waitForSelector('.pswp--open', { timeout: 5000 });
+  await espera(page, 500);
+  const toca = (/** @type {string} */ s) => page.evaluate(q => /** @type {HTMLElement} */ (document.querySelector(q)).click(), s);
+  await toca('[data-acao="pedir-remocao"]');
+  await page.selectOption('#g-rem-motivo', 'eu');
+  await page.fill('#g-rem-email', 'a@example.com');
+  await espera(page, 300);
+  await toca('#g-rem-enviar');
+  await espera(page, 300);
+  await toca('[data-acao="fechar-rem"]');
+  await page.keyboard.press('ArrowRight');
+  await espera(page, 400);
+  await toca('[data-acao="pedir-remocao"]');
+  await espera(page, 1900);
+  const tela = await page.evaluate(() => ({ form: !(/** @type {HTMLElement} */ (document.getElementById('g-rem-f'))).hidden, ok: !(/** @type {HTMLElement} */ (document.getElementById('g-rem-ok'))).hidden, botao: document.getElementById('g-rem-enviar')?.textContent, livre: !(/** @type {HTMLButtonElement} */ (document.getElementById('g-rem-enviar'))).disabled }));
+  registra(tela.form && !tela.ok && tela.botao === 'Enviar pedido' && tela.livre, 'Remoção: a resposta da foto anterior não ocupa o formulário da outra', tela);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Girar e trocar no meio: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
 // ---- 7. Página de erro (chave ausente) ------------------------------------
 await cenario('Página de erro', async () => {
   const { ctx, page, estado } = await abre({ pagina: PAGINA_ERRO });

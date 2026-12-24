@@ -189,7 +189,7 @@ o efeito dela. Desde 03/09/2026 (`4552180`) viraram listeners delegados
   passa a mentir. Dê o nonce ao script. **E nunca ponha nonce no `style-src`**:
   aí cai o `'unsafe-inline'` de *estilo*, e todo `style="…"` das páginas morre.
 - Sete dos oito `verifica:*` (todos menos o `:celular`) servem a página com os cabeçalhos de verdade e reprovam
-  com QUALQUER mensagem de CSP no console (`scripts/vigia-csp.mjs`). Cada um (menos o `:novidades`) abre
+  com QUALQUER mensagem de CSP no console (`scripts/vigia-csp.mjs`). Cada um abre
   com uma página-canário: se o vigia ficar cego (o Chromium muda o texto de uma
   mensagem) ou a política deixar de bloquear, ele mesmo reprova.
 - Em produção a política segue relatando para `/api/csp-report`: procure

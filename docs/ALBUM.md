@@ -123,7 +123,7 @@ Desde a 3.8.8 há **uma regra só** para "o público pode ver este álbum?" (`al
 ### Prévia para quem você escolher: a senha e o easter egg (v3.7)
 
 Para a editora, ou quem mais você quiser, ver o álbum pronto antes do lançamento, sem acesso ao painel:
-1. No projeto, em "Acesso e LGPD", preencha **Senha da prévia** (mínimo de 6 caracteres) e salve.
+1. No projeto, na aba "Entre Nós", preencha **Senha da prévia** (mínimo de 6 caracteres) e salve.
 2. Passe a senha para a pessoa e diga: "abra entrenos2026.com e toque 5 vezes no título".
 3. Aparece um campo de senha. Com a senha certa, ela vê o álbum (a galeria, a busca nas fotos e o envio) por **30 dias**, nesse aparelho.
 
@@ -166,7 +166,7 @@ Um projeto com **Texto de abertura** (a apresentação do álbum) não usa mais 
 - A confirmação pede para digitar **LANÇAR**.
 - Num passo só, o projeto sai do "Em breve", fica visível e fixado. Só esses campos mudam (`PUT` parcial).
 
-**Jeito 2: com dia e hora marcados.** No formulário do projeto, em "Acesso e LGPD", preencha **Lançamento marcado**, no horário do aparelho, e salve. O painel mostra o selo "Lança 20/11, 20:00".
+**Jeito 2: com dia e hora marcados.** No formulário do projeto, na aba "Acesso", preencha **Lançamento marcado**, no horário do aparelho, e salve. O painel mostra o selo "Lança 20/11, 20:00".
 - **Na hora, sozinho:** o projeto passa a valer como lançado em todo o site ao mesmo tempo (galeria, domínio, destaque nos outros sites, sitemap). A troca acontece na leitura (`comLancamentos`, dentro de `getEvents`), e não numa tarefa agendada que poderia atrasar ou falhar.
 - **Depois da hora:** a próxima gravação pelo painel torna a troca permanente.
 - **Data no passado:** o painel e o servidor recusam, para não lançar por engano; para lançar já, use o Jeito 1.
@@ -365,7 +365,7 @@ dele: o endereço `entrenos2026.com/<slug>`, o visual, o "Voltar ao álbum".
    momento e, em cada um, `chala` e `mag`. Sem pasta `!turma`: só o dono e a
    editora sobem fotos. O painel recusa salvar se a pasta
    for um evento do álbum (subpasta de 1º nível) ou a própria pasta do álbum.
-2. **O projeto no painel:** Acesso e LGPD → **Só aprovados**; "Álbum onde
+2. **O projeto no painel:** aba Acesso → **Só aprovados**; "Álbum onde
    aparece": Entre Nós; "Aparelhos por pessoa" (2); "Mostrar o cartão no
    álbum" ligado. No bloco do álbum: "Galeria por capítulos" só se a festa
    tiver capítulos; busca pelo rosto e busca nas fotos, se quiser. Em
