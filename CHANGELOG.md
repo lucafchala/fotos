@@ -45,7 +45,8 @@ divergirem, e se o README ficar para trás.
 
 **Por dentro**
 
-- **Testes que faltavam:** uma revisão estragou o código de propósito, uma linha por vez, e anotou o que nenhum teste percebia. O que passou ganhou teste: login nas listas com dados pessoais, foto anexada fora do banco, quem saiu da busca, validade dos acessos, limites da editora e a retirada de fotos do índice de rostos. O site não mudou.
+- **Testes que faltavam:** uma revisão estragou o código de propósito, uma linha por vez, e anotou o que nenhum teste percebia. O que passou ganhou teste: login nas listas com dados pessoais, foto anexada fora do banco, quem saiu da busca, validade dos acessos, limites da editora, a entrada por senha e por e-mail, a assinatura das fotos e a retirada de fotos do índice de rostos. O site não mudou.
+- O teste do balde de fichas caía à toa quando a máquina do CI estava lenta.
 
 ## [6.17.1] — 24/12/2026
 

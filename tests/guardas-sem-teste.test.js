@@ -6,15 +6,19 @@
 // teste daqui cai quando a linha que ele prende muda. Os que precisam da festa
 // e da busca pelo rosto estão em tests/acesso-rosto.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import worker, { handleRemovalRequest } from '../src/index.js';
-import { saveEvents, verifySession, clientFingerprint, checkRateLimit } from '../src/utils.js';
-import { validatePassword } from '../src/security.js';
+import worker, { handleRemovalRequest, mintFormToken } from '../src/index.js';
+import { saveEvents, verifySession, clientFingerprint, checkRateLimit, sha256Hex } from '../src/utils.js';
+import { validatePassword, signToken } from '../src/security.js';
 import { cookieDeAcesso, leAcesso, temAcesso, cancelados, esqueceCancelados, fechaTodosNoD1, apagaAcessoDoProjeto } from '../src/acesso.js';
+import { cookieDeControle, leControle, gravaListaDeEmails } from '../src/controle.js';
+import { handleEntradaSenha, handleEntradaConfirmar, handleControleLista, aplicaControle } from '../src/rota-entrada.js';
+import { assinadorDeFotos } from '../src/foto-rota.js';
+import { hashSenhaPrevia } from '../src/senha-previa.js';
 import { aplicaSenhaEditora, autorizaNoAlbum, handleEditoraEntrar } from '../src/rota-previa.js';
 import { validaLancamento } from '../src/contas.js';
 import { mergeRestore } from '../src/backup.js';
 import { sessaoDoGoogle } from '../src/envio.js';
-import { ACESSO_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_DIA } from '../src/config.js';
+import { ACESSO_COOKIE_DIAS, CONTROLE_SENHA_ERROS_DIA, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, PREVIA_TENTATIVAS_POR_DIA } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { pedidosGravados, relogioAdiantavel } from './helpers/pedidos.js';
@@ -68,6 +72,14 @@ describe('dados pessoais só com a sessão do painel', () => {
     const corpo = await r.text();
     expect(corpo).not.toContain('titular@example.com');
     expect(corpo).not.toContain('consent_text');
+  });
+
+  it('a lista de e-mails autorizados de um projeto, sem sessão: 401, e nenhum endereço', async () => {
+    await gravaListaDeEmails(db, ALBUM.slug, [{ k: 'e:ana@example.com', t: 'ana@example.com' }]);
+    const url = new URL(`${SITE}/api/controle/lista?slug=${ALBUM.slug}`);
+    const r = await handleControleLista(new Request(url), env, url);
+    expect(r.status).toBe(401);
+    expect(await r.text()).not.toContain('ana@example.com');
   });
 });
 
@@ -188,6 +200,81 @@ describe('o cookie de quem foi aprovado', () => {
     for (const tabela of ['acesso_lista', 'controle_email']) {
       expect(db.sqlite.prepare(`SELECT slug FROM ${tabela}`).all().map((/** @type {any} */ l) => l.slug), tabela).toEqual(['outra-festa']);
     }
+  });
+});
+
+describe('o cookie de quem entrou pela senha ou pelo e-mail', () => {
+  const projeto = /** @type {any} */ ({ id: '4', slug: 'projeto-fechado', accessType: 'public', controleSenha: `pbkdf2:100000:${'a'.repeat(32)}:${'b'.repeat(64)}`, controleEmail: true, controleDias: 7 });
+  const cookie = async (/** @type {'s' | 'e'} */ m) => (await cookieDeControle(SEGREDO, projeto, m)).split(';')[0];
+
+  it('a assinatura vence nos dias que o dono escolheu, não depois', async () => {
+    const c = com(await cookie('s'));
+    const inicio = Date.now();
+    vi.useFakeTimers({ toFake: ['Date'], now: inicio + 6 * 86400_000 });
+    expect(await leControle(c, SEGREDO, projeto)).toBe('s');
+    vi.setSystemTime(inicio + 8 * 86400_000);
+    expect(await leControle(c, SEGREDO, projeto)).toBeNull();
+  });
+
+  it('o limite de senhas erradas do dia vale para o projeto inteiro: trocar de IP não dá mais tentativas', async () => {
+    const fechado = { ...ALBUM, id: '5', slug: 'projeto-com-senha', controleSenha: await hashSenhaPrevia('abre-te-sesamo') };
+    await saveEvents(env, [fechado]);
+    const tenta = async (/** @type {string} */ ip) => handleEntradaSenha(new Request(`${SITE}/api/entrada/senha`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+      body: JSON.stringify({ slug: fechado.slug, senha: 'abre-te-sesamo', turnstileToken: 'tok', company_website: '', form_token: await mintFormToken(env, `entrada:${fechado.slug}`, { preAged: true }) }),
+    }), env);
+    expect((await tenta('198.51.100.1')).status).toBe(200);
+    for (let i = 0; i < CONTROLE_SENHA_ERROS_DIA; i++) await checkRateLimit(env, `global:${fechado.slug}`, 'entrada-senha-dia', CONTROLE_SENHA_ERROS_DIA, 86400);
+    const r = await tenta('198.51.100.2');
+    expect(r.status).toBe(429);
+    expect(r.headers.get('Set-Cookie')).toBeNull();
+  });
+
+  it('o limite por endereço vale para códigos diferentes: pedir outro código não zera as tentativas', async () => {
+    const porEmail = { ...ALBUM, id: '6', slug: 'projeto-por-email', controleEmail: true };
+    await saveEvents(env, [porEmail]);
+    const email = 'ana@example.com';
+    await gravaListaDeEmails(db, porEmail.slug, [{ k: `e:${email}`, t: email }]);
+    const hash = (await sha256Hex(email)).slice(0, 32);
+    // Cada código tem a própria assinatura, como os que o site manda.
+    const confirma = async (/** @type {string} */ code) => handleEntradaConfirmar(new Request(`${SITE}/api/entrada/confirmar`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.9' },
+      body: JSON.stringify({
+        slug: porEmail.slug, email, code,
+        token: `${await signToken(SEGREDO, { purpose: 'entrada-email', scope: `${porEmail.slug}|${hash}|${code}`, ttlSecs: 600 })}~${await signToken(SEGREDO, { purpose: 'entrada-endereco', scope: `${porEmail.slug}|${hash}`, ttlSecs: 600 })}`,
+      }),
+    }), env);
+    expect((await confirma('111111')).status).toBe(200);
+    for (let i = 0; i < CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA; i++) await checkRateLimit(env, hash, 'entrada-codigo-email', CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, 3600);
+    const r = await confirma('222222');
+    expect(r.status).toBe(429);
+    expect(r.headers.get('Set-Cookie')).toBeNull();
+  });
+
+  it('desligar a entrada por e-mail muda a geração: religar depois não ressuscita os cookies antigos', async () => {
+    const antes = { ...projeto, controleGeracaoEmail: 2 };
+    const desligado = { ...antes, controleEmail: false };
+    expect(await aplicaControle({}, desligado, antes)).toBe('');
+    expect(desligado.controleGeracaoEmail).toBe(3);
+    const igual = { ...antes };
+    await aplicaControle({}, igual, antes);
+    expect(igual.controleGeracaoEmail).toBe(2);
+  });
+
+  it('o método desligado não abre mais, mesmo com o outro ligado', async () => {
+    const c = com(await cookie('e'));
+    expect(await leControle(c, SEGREDO, projeto)).toBe('e');
+    expect(await leControle(c, SEGREDO, { ...projeto, controleEmail: false })).toBeNull();
+  });
+});
+
+describe('a assinatura das fotos', () => {
+  it('só sai para as fotos pedidas nesta página, mesmo com outra do álbum já assinada na memória', async () => {
+    const [a, b] = ['foto-visivel-000000000001', 'foto-oculta-0000000000002'];
+    await assinadorDeFotos(SEGREDO, ALBUM.slug, [a, b]);
+    const assina = await assinadorDeFotos(SEGREDO, ALBUM.slug, [a]);
+    expect(assina(a)).toMatch(new RegExp(`^${ALBUM.slug}\\.`));
+    expect(assina(b)).toBe('');
   });
 });
 
