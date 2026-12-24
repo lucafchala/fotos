@@ -18,7 +18,7 @@ import { aplicaSenhaEditora, autorizaNoAlbum, handleEditoraEntrar } from '../src
 import { validaLancamento } from '../src/contas.js';
 import { mergeRestore } from '../src/backup.js';
 import { sessaoDoGoogle } from '../src/envio.js';
-import { ACESSO_COOKIE_DIAS, CONTROLE_SENHA_ERROS_DIA, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, PREVIA_TENTATIVAS_POR_DIA } from '../src/config.js';
+import { ACESSO_COOKIE_DIAS, CONTROLE_SENHA_ERROS_DIA, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, FORM_LIMIT_PER_HOUR, PREVIA_TENTATIVAS_POR_DIA } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { pedidosGravados, relogioAdiantavel } from './helpers/pedidos.js';
@@ -122,6 +122,14 @@ describe('o pedido de remoção', () => {
     }), env);
   };
   beforeEach(() => { relogioAdiantavel(); });
+
+  it('o limite por IP recusa com o endereço de contato, e nada é gravado', async () => {
+    for (let i = 0; i < FORM_LIMIT_PER_HOUR; i++) await checkRateLimit(env, '203.0.113.9', 'removal', FORM_LIMIT_PER_HOUR, 3600);
+    const r = await envia({});
+    expect(r.status).toBe(429);
+    expect((await r.json()).error).toContain('privacidade@lucafchala.com');
+    expect(pedidosGravados(env.FOTOS._store)).toEqual([]);
+  });
 
   it('sem o campo do aceite: recusado, e nada é gravado', async () => {
     expect((await envia({ consent: undefined })).status).toBe(400);

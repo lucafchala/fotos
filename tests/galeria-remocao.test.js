@@ -17,7 +17,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { r2Falso } from './helpers/r2.js';
 import worker, { sanitizeRestoredRequest, mintFormToken } from '../src/index.js';
 import { limpaCacheDrive, normalizaPendentes } from '../src/drive.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents, checkRateLimit } from '../src/utils.js';
 import { signToken } from '../src/security.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import {
@@ -312,6 +312,24 @@ describe('tetos de abuso: só por IP', () => {
     expect(pedidosGravados(env.FOTOS._store)).toHaveLength(antes);
     // Outro IP segue normal.
     expect((await pede({ foto: FOTO_C }, { ip: '198.51.100.99' })).status).toBe(200);
+  });
+
+  it('no plano pago o pedido passado do 1º teto também vai ao painel: o e-mail pode estar no teto do dia', async () => {
+    env.WORKERS_PLANO = 'pago';
+    for (let i = 0; i < GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA; i++) await checkRateLimit(env, '203.0.113.9', 'galeria-remocao', GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, 86400);
+    expect((await pede()).status).toBe(200);
+    expect(pedidosGravados(env.FOTOS._store)).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe('nem painel nem e-mail', () => {
+  it('sem KV e sem e-mail o pedido não existe em lugar nenhum: 503 com o endereço, nunca um "recebemos"', async () => {
+    delete env.RESEND_API_KEY;
+    env.FOTOS.put = async () => { throw new Error('KV fora'); };
+    const r = await pede();
+    expect(r.status).toBe(503);
+    expect((await r.json()).error).toContain('privacidade@lucafchala.com');
   });
 });
 
