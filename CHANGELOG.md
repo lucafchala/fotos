@@ -21,6 +21,14 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.17.1] — 24/12/2026
+
+- **Busca pelo rosto no celular:** a autorização e o botão "Tirar selfie" aparecem na primeira tela. Antes era preciso rolar por cima das dicas, que agora ficam abaixo do botão. O texto da autorização ficou mais curto e continua dizendo o que a lei pede: dado biométrico, para que serve, que a selfie não é guardada e o que vale para quem tem menos de 18 anos.
+
+**Por dentro**
+
+- O leitor de HTML dos testes não usa mais as expressões regulares que o CodeQL apontava, e dois testes conferem o domínio inteiro em vez de um pedaço do endereço.
+
 ## [6.17.0] — 23/12/2026
 
 **No painel**

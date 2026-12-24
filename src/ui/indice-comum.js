@@ -178,15 +178,10 @@ export function rostoHTML(base, { semIsca = false, cartao = false, folha = false
     <form method="dialog" id="rs-form">
       <p class="rs-t" id="rs-t">Achar minhas fotos pelo rosto</p>
       <div class="rs-destaques">
-        <p class="rs-destaque" id="rs-dest-buscar"><span class="rs-destaque-ic" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span><strong>A selfie não fica guardada.</strong> Serve só para comparar e é descartada.</span></p>
+        <p class="rs-destaque" id="rs-dest-buscar"><span class="rs-destaque-ic" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span><strong>A selfie não fica guardada</strong>, nem no site nem na Amazon. Serve só para comparar.</span></p>
       </div>
       <div id="rs-txt-buscar">
-        <p>Tire uma selfie (ou escolha uma foto sua) e o site mostra as fotos do álbum em que você provavelmente aparece.</p>
-        <ul>
-          <li>A comparação é feita pela Amazon Rekognition, em São Paulo. Nem o site nem a Amazon guardam a selfie.</li>
-          <li>O resultado é aproximado: pode faltar foto e pode aparecer alguém parecido.</li>
-          <li>Use só com o <strong>seu</strong> rosto.</li>
-        </ul>${typeof base === 'string' ? `<p class="rs-como"><a href="${base}/ajuda/rosto">Como funciona e dicas</a></p>` : ''}
+        <p>Tire uma selfie (ou escolha uma foto sua) e o site mostra as fotos do álbum em que você provavelmente aparece. Quem compara é a Amazon Rekognition, em São Paulo.</p>
       </div>
       <div id="rs-txt-sair" hidden>
         <p>Envie uma selfie e o site tira o seu rosto da busca deste álbum: ninguém mais acha as suas fotos por ela, nem as que chegarem depois.</p>
@@ -195,14 +190,6 @@ export function rostoHTML(base, { semIsca = false, cartao = false, folha = false
           <li>As fotos continuam no álbum. Para tirar uma foto, use "Pedir remoção" nela.</li>
         </ul>
       </div>
-      <div class="rs-guia" id="rs-guia" aria-hidden="true">
-        <svg viewBox="0 0 120 120"><ellipse cx="60" cy="56" rx="30" ry="38" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="7 6"/><circle cx="49" cy="50" r="2.6" fill="currentColor"/><circle cx="71" cy="50" r="2.6" fill="currentColor"/><path d="M50 70c6 5 14 5 20 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
-      </div>
-      <ul class="rs-dicas" id="rs-dicas">
-        <li>Rosto inteiro dentro do oval, de frente, olhando para a câmera.</li>
-        <li>Luz de frente (janela ou lâmpada à sua frente, não atrás).</li>
-        <li>Sem óculos escuros, boné ou máscara. Só você na foto.</li>
-      </ul>
       <label class="rs-aceite"><input type="checkbox" id="rs-aceite"><span id="rs-aceite-buscar">${ROSTO_ACEITE_BUSCA}</span><span id="rs-aceite-sair" hidden>${ROSTO_ACEITE_SAIR}</span></label>
       <p class="rs-pol"><span id="rs-pol-buscar">Você pode sair da busca quando quiser, pelo link abaixo. </span>Como funciona: <a href="/privacidade#busca-rosto" target="_blank" rel="noopener">política de privacidade</a>.</p>
       ${semIsca ? '' : honeypotFieldHTML()}
@@ -215,6 +202,20 @@ export function rostoHTML(base, { semIsca = false, cartao = false, folha = false
         <button type="button" class="rs-btn" data-rs="fechar">Cancelar</button>
         <button type="button" class="rs-btn" id="rs-escolher" disabled>Escolher uma foto</button>
         <button type="button" class="rs-btn rs-btn-1" id="rs-tirar" disabled>Tirar selfie</button>
+      </div>
+      <div class="rs-guia" id="rs-guia" aria-hidden="true">
+        <svg viewBox="0 0 120 120"><ellipse cx="60" cy="56" rx="30" ry="38" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="7 6"/><circle cx="49" cy="50" r="2.6" fill="currentColor"/><circle cx="71" cy="50" r="2.6" fill="currentColor"/><path d="M50 70c6 5 14 5 20 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+      </div>
+      <ul class="rs-dicas" id="rs-dicas">
+        <li>Rosto inteiro dentro do oval, de frente, olhando para a câmera.</li>
+        <li>Luz de frente (janela ou lâmpada à sua frente, não atrás).</li>
+        <li>Sem óculos escuros, boné ou máscara. Só você na foto.</li>
+      </ul>
+      <div id="rs-mais-buscar">
+        <ul class="rs-dicas">
+          <li>O resultado é aproximado: pode faltar foto e pode aparecer alguém parecido.</li>
+          <li>Use só com o <strong>seu</strong> rosto.</li>
+        </ul>${typeof base === 'string' ? `<p class="rs-como"><a href="${base}/ajuda/rosto">Como funciona e dicas</a></p>` : ''}
       </div>
       <p><button type="button" class="rs-link" id="rs-modo">Não quero aparecer na busca</button></p>
     </form>
@@ -475,6 +476,7 @@ export const SCRIPT_ROSTO = `(function () {
     document.getElementById('rs-t').textContent = s ? 'Sair da busca pelo rosto' : 'Achar minhas fotos pelo rosto';
     document.getElementById('rs-txt-buscar').hidden = s;
     document.getElementById('rs-txt-sair').hidden = !s;
+    document.getElementById('rs-mais-buscar').hidden = s;
     // No modo de sair o rosto FICA guardado: o destaque da selfie some.
     document.getElementById('rs-dest-buscar').hidden = s;
     // Cada modo tem a sua finalidade, e a caixa diz qual (LGPD, art. 11, I).

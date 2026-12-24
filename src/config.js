@@ -638,7 +638,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.17.0';
+export const VERSAO = '6.17.1';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -1000,7 +1000,10 @@ export const ENVIO_DECLARACAO = 'As fotos e os vídeos são meus ou tenho autori
 // nula (art. 8º, §4º). A caixa mostra este texto e o registro de
 // consentimento grava este mesmo texto (registraAceite): mudou aqui, muda nos
 // dois. Quem tem menos de 18 anos: ver /privacidade#busca-rosto.
-export const ROSTO_ACEITE_BUSCA = 'Autorizo o uso desta selfie, um dado biométrico, só para procurar as minhas fotos neste álbum, agora. A selfie não é guardada. A foto é minha, e se eu tiver menos de 18 anos meu responsável sabe e concorda.';
+// Encurtar (24/12/2026, com o ok do dono) só mexe na redação: dizer que é dado
+// biométrico, para quê, onde, que não fica guardada, que a foto é de quem envia
+// e o responsável de quem tem menos de 18 são o que torna o consentimento específico. Não tire nenhum.
+export const ROSTO_ACEITE_BUSCA = 'Autorizo usar esta selfie (dado biométrico) só para achar minhas fotos neste álbum, agora, sem guardá-la. Sou eu na foto. Menor de 18 anos: meu responsável sabe e concorda.';
 export const ROSTO_ACEITE_SAIR = 'Autorizo guardar o código do meu rosto só para me tirar da busca deste álbum, até o fim do álbum. A foto é minha, e se eu tiver menos de 18 anos meu responsável sabe e concorda.';
 // Quantos dias cada evento guarda no resumo (`ResumoCap.dd`, src/drive.js): os
 // de mais fotos. É por eles que a página de envio sugere o evento pelo dia da
