@@ -6,9 +6,10 @@
 //    conferida na coleção do pai), e sair em um sai dos dois.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken } from '../src/index.js';
-import { colecoes, MARCA_SAIU } from '../src/rosto.js';
+import { colecoes, MARCA_SAIU, saiuDaBusca } from '../src/rosto.js';
+import { aplicaSenhaEditora } from '../src/rota-previa.js';
 import { cookieDeAcesso, esqueceCancelados, chaveDaSelfie } from '../src/acesso.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents, getEvents } from '../src/utils.js';
 import { ACESSO_CONFERENCIAS_DIA } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
@@ -216,6 +217,21 @@ describe('"Procurar nas fotos da festa": a conferência do pedido, só quando qu
     expect(c.fotos).toBeUndefined();
   });
 
+  it('quem saiu da busca na própria festa: só "saiu", mesmo aparecendo nas fotos', async () => {
+    aws.semeia(DA_FESTA.principal, MARCA_SAIU, ['pessoa-A']);
+    novoPedido('A');
+    const c = (await (await conferir()).json()).conferencia;
+    expect(c).toMatchObject({ presenca: 'saiu' });
+    expect(c.fotos).toBeUndefined();
+  });
+
+  it('a saída antiga (na coleção à parte) continua valendo', async () => {
+    aws.semeia(DO_ALBUM.sair, 'pessoa-antiga', ['pessoa-A']);
+    const cred = /** @type {any} */ ({ id: 'AKIDTESTE', segredo: 'segredo', regiao: 'us-east-1' });
+    expect(await saiuDaBusca(cred, ALBUM.slug, selfie('A'), { temSair: true })).toBe('saiu');
+    expect(await saiuDaBusca(cred, ALBUM.slug, selfie('B'), { temSair: true })).toBe('nao');
+  });
+
   it('a saída no álbum não respondeu: nada é contado ("não conferido"), e dá para procurar de novo', async () => {
     novoPedido('A');
     const f = globalThis.fetch;
@@ -243,8 +259,12 @@ describe('"Procurar nas fotos da festa": a conferência do pedido, só quando qu
     await saveEvents(env, [structuredClone(ALBUM), structuredClone(FESTA)]);
     r2.clear();
     expect((await conferir()).status).toBe(404);
-    db.sqlite.prepare("UPDATE acesso_pedido SET status = 'aprovado'").run();
-    expect((await conferir()).status).toBe(404);
+    // Com o quadro ainda guardado: é o status que barra, não a falta da foto.
+    r2.set(chaveDaSelfie(FESTA.slug, ID), Uint8Array.from(Buffer.from(selfie('A'), 'base64')));
+    for (const status of ['aprovado', 'recusado']) {
+      db.sqlite.prepare('UPDATE acesso_pedido SET status = ?').run(status);
+      expect((await conferir()).status, status).toBe(404);
+    }
     expect((await conferir('x')).status).toBe(400);
     expect(aws.chamadas).toEqual([]);
   });
@@ -336,6 +356,28 @@ describe('a aprovação automática de quem aparece nas fotos da festa', () => {
     expect(/** @type {any} */ (db.sqlite.prepare("SELECT consent_text FROM image_use_consent WHERE drive_target = 'acesso'").get()).consent_text).toBe(ACESSO_ACEITE);
   });
 
+  it('quem saiu da busca na festa não entra sozinho: espera quem aprova', async () => {
+    aws.semeia(DA_FESTA.principal, MARCA_SAIU, ['pessoa-A']);
+    const res = await pedir('A');
+    expect(await res.json()).toEqual({ ok: true, aprovado: false });
+    expect(pedido()).toMatchObject({ status: 'pendente', auto: 0 });
+  });
+
+  it('a foto oculta não vai nas "minhas fotos" de quem entrou na hora', async () => {
+    aws.semeia(DA_FESTA.principal, 'cap:FOTO_DA_FESTA_0002', ['pessoa-A']);
+    await saveEvents(env, [structuredClone(ALBUM), { ...structuredClone(FESTA), fotosOcultas: ['FOTO_DA_FESTA_0001'] }]);
+    const j = await (await pedir('A')).json();
+    expect(j.aprovado).toBe(true);
+    expect(j.minhas.resultados.map((/** @type {any} */ x) => x.id)).toEqual(['FOTO_DA_FESTA_0002']);
+  });
+
+  it('sem o campo do aceite: recusado, sem guardar a selfie nem chamar a AWS', async () => {
+    expect((await pedir('A', { aceite: undefined })).status).toBe(400);
+    expect(pedido()).toBeUndefined();
+    expect(r2.size).toBe(0);
+    expect(aws.chamadas).toEqual([]);
+  });
+
   it('quem aprova vê o liberado com as fotos; "Está certo" apaga as fotos', async () => {
     await pedir('A');
     const p = pedido();
@@ -424,6 +466,15 @@ describe('a aprovação automática de quem aparece nas fotos da festa', () => {
     expect((await (await pedir('A')).json()).aprovado).toBe(false);
     expect(await painel()).toMatchObject({ autoPausada: true, dono: true });
     expect((await aprovador('religar', {}, '')).status).toBe(401);
+    // Nem a editora, que aprova e fecha, religa.
+    const album = structuredClone(ALBUM);
+    await aplicaSenhaEditora({ editoraSenhaNova: 'mag-edita-2026' }, /** @type {any} */ (album));
+    const festa = (await getEvents(env, true)).find(e => e.slug === FESTA.slug);
+    await saveEvents(env, [album, /** @type {any} */ (festa)]);
+    const entrou = await worker.fetch(new Request('https://entrenos2026.com/api/editora/entrar', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': '203.0.113.9' }, body: `slug=${ALBUM.slug}&senha=mag-edita-2026` }), env, ctx);
+    const editora = (entrou.headers.get('Set-Cookie') || '').split(';')[0];
+    expect((await worker.fetch(new Request(`${SITE}/api/acesso/painel?slug=${FESTA.slug}`, { headers: { Cookie: editora } }), env, ctx)).status).toBe(200);
+    expect((await aprovador('religar', {}, editora)).status).toBe(401);
     expect((await aprovador('religar')).status).toBe(200);
     expect(await painel()).toMatchObject({ autoPausada: false });
     expect((await (await pedir('B', { nome: 'Ciclana Outra Pessoa' })).json()).aprovado).toBe(true);

@@ -56,6 +56,9 @@ function mundo() {
     /** @type {any[]} */ gravados: [],
     /** @type {any[]} */ envios: [],
     /** @type {any[]} */ erros: [],
+    /** O site recusa a gravação do estado, ou o envio da busca (503)? */
+    semEstado: () => false,
+    semEnvio: false,
     /** As chaves (capítulo:id) que têm rosto no índice agora. */
     noIndice: () => /** @type {any[]} */ (aws.rostos(C.principal) || []).filter(f => f.ext !== MARCA_SAIU).map(f => f.ext).sort(),
     /** Quantas vezes cada foto foi indexada. @param {string} id */
@@ -71,6 +74,7 @@ function mundo() {
     if (url.origin !== SITE) return new Response('nao esperado', { status: 599 });
     if (url.pathname === '/api/busca/estado') {
       if (init.method === 'POST') {
+        if (w.semEstado()) return new Response('fora', { status: 503 });
         const corpo = JSON.parse(init.body);
         w.gravados.push(corpo);
         w.estado = { ...w.estado, ...corpo, origem: 'guardado' };
@@ -79,6 +83,7 @@ function mundo() {
       return Response.json({ ...w.estado, ocultas: w.ocultas });
     }
     if (url.pathname === '/api/busca/erro') { w.erros.push(JSON.parse(init.body)); return Response.json({ ok: true }); }
+    if (url.pathname === '/api/busca/indexar' && w.semEnvio) return new Response('fora', { status: 503 });
     if (url.pathname === '/api/busca/indexar') { w.envios.push(JSON.parse(init.body)); return Response.json({ ok: true, marcadas: 0, escondidas: 0 }); }
     if (url.pathname === `/galeria/${SLUG}`) return new Response(paginaDoIndice(Object.keys(w.album)));
     const ids = w.album[url.pathname.replace(`/galeria/${SLUG}/`, '')];
@@ -203,6 +208,41 @@ describe('2. foto que só sumiu da lista não perde os rostos', () => {
     expect(w.envios.flatMap(e => e.remover || [])).toEqual([F(4)]);
     expect(w.estado.ausentes).toEqual([]);
     expect(w.estado.vistas).not.toContain(`evento-b:${F(4)}`);
+  });
+
+  it('o site não recebeu a retirada: ela fica anotada, e a execução seguinte manda de novo', async () => {
+    const w = await albumIndexado();
+    w.album = { 'evento-a': [F(1), F(2)], 'evento-b': [F(3)] };
+    const desde = diasAtras(ROSTO_AUSENTE_DIAS);
+    w.estado = { ...w.estado, ausentes: [`${F(4)}@${desde}`] };
+    w.semEnvio = true;
+    await indexa();
+    expect(w.estado.ausentes).toEqual([`${F(4)}@${desde}`]);
+    expect(w.estado.descritas).toContain(F(4));
+    w.semEnvio = false;
+    await indexa();
+    expect(w.envios.flatMap(e => e.remover || [])).toEqual([F(4)]);
+    expect(w.estado.ausentes).toEqual([]);
+    expect(w.estado.descritas).not.toContain(F(4));
+  });
+
+  it('o site parou de guardar o estado no meio: nenhuma foto nova é começada (seria pagar sem anotar)', async () => {
+    const w = mundo();
+    w.album = { 'evento-a': Array.from({ length: 200 }, (_, i) => F(i + 1)) };
+    w.semEstado = () => w.aws.ops('IndexFaces').length >= 50;
+    await indexa().catch(() => {});
+    const pagas = w.aws.ops('IndexFaces').length;
+    expect(pagas).toBeGreaterThanOrEqual(50);
+    expect(pagas).toBeLessThan(130);
+  });
+
+  it('a marca de quem saiu não é foto: não entra em "vistas" nem é apagada', async () => {
+    const w = await albumIndexado();
+    w.aws.semeia(C.principal, MARCA_SAIU, ['outra-pessoa']);
+    await indexa();
+    expect(w.estado.vistas).not.toContain(MARCA_SAIU);
+    expect(/** @type {any[]} */ (w.aws.rostos(C.principal)).filter(f => f.ext === MARCA_SAIU)).toHaveLength(1);
+    expect(w.apagados()).toEqual([]);
   });
 
   it('foto OCULTA no painel sai do índice na hora, mesmo com uma página do álbum sem a lista', async () => {

@@ -415,8 +415,10 @@ describe('RateLimiter.take — balde de fichas no runtime de verdade', () => {
     await runInDurableObject(stub, async (_inst, state) => {
       expect((await state.storage.list()).size).toBe(0);
     });
-    expect((await stub.take(1, 36000)).ok, 'depois da limpeza o controle continua').toBe(true);
-    expect((await stub.take(1, 36000)).ok).toBe(false);
+    // Aqui o balde é o lento (1 ficha por hora): com o de 100 ms, uma máquina
+    // devagar entre os dois pedidos já o enchia de novo, e o teste caía à toa.
+    expect((await stub.take(1, 1)).ok, 'depois da limpeza o controle continua').toBe(true);
+    expect((await stub.take(1, 1)).ok).toBe(false);
   });
 });
 
