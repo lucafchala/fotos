@@ -43,6 +43,10 @@ divergirem, e se o README ficar para trás.
 - **Contas:** o formulário trava enquanto salva, um texto em edição não segura mais o outro, e um lançamento mudado em outra aba tem aviso próprio.
 - **Teclado:** depois de salvar, o foco volta ao "Editar" do mesmo projeto.
 
+**Por dentro**
+
+- **Testes que faltavam:** uma revisão estragou o código de propósito, uma linha por vez, e anotou o que nenhum teste percebia. O que passou ganhou teste: login nas listas com dados pessoais, foto anexada fora do banco, quem saiu da busca, validade dos acessos, limites da editora e a retirada de fotos do índice de rostos. O site não mudou.
+
 ## [6.17.1] — 24/12/2026
 
 - **Busca pelo rosto no celular:** a autorização e o botão "Tirar selfie" aparecem na primeira tela. Antes era preciso rolar por cima das dicas, que agora ficam abaixo do botão. O texto da autorização ficou mais curto e continua dizendo o que a lei pede: dado biométrico, para que serve, que a selfie não é guardada e o que vale para quem tem menos de 18 anos.
