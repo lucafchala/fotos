@@ -29,7 +29,7 @@
 // imagem como resposta.
 import { r2TemEspaco } from './r2-limite.js';
 import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS, ACESSO_CORTE_DIAS } from './config.js';
-import { idDriveValido, idDaCapa } from './drive.js';
+import { idDriveValido, idDaCapa, urlLh3 } from './drive.js';
 import { sizedDriveThumb, driveSrcset, ogImageFor, OG_IMAGE_W, OG_IMAGE_H } from './utils.js';
 import { assinaCurta, confereCurta } from './security.js';
 
@@ -232,10 +232,46 @@ export function capaDoSiteSrcset(evento, url, larguras, opcoes = {}) {
  * @param {string} site origem do endereço, sem barra no fim
  */
 export function capaDoCartaoDeLink(evento, url, assina, site) {
+  return cartaoPeloSite(url, assina ? id => (fotoDeCapaDoEvento(evento, id) ? assina(id) : '') : null, site);
+}
+
+/**
+ * O mesmo recorte para as páginas da galeria e do álbum (6.18.2), onde o cartão
+ * pode ser qualquer foto da lista, e não só uma capa: aqui quem diz o que pode
+ * sair do site é a assinatura da própria página.
+ * @param {string} url
+ * @param {((id: string) => string) | null | undefined} assina
+ * @param {string} site origem do endereço, sem barra no fim
+ */
+export function cartaoPeloSite(url, assina, site) {
   const direto = ogImageFor(url);
   const id = assina && direto.width ? idDaCapa(url) : '';
-  const k = id && assina && fotoDeCapaDoEvento(evento, id) ? assina(id) : '';
+  const k = id && assina ? assina(id) : '';
   return k ? { ...direto, url: `${site}/f/${id}/og?k=${k}` } : direto;
+}
+
+/** A maior largura da grade (GALERIA_LARGURAS_GRADE): a página a tem no `srcset`. */
+const LARGURA_PARA_BUSCADOR = 1600;
+
+/**
+ * O endereço de uma foto para o buscador (o sitemap de imagens e os dados da
+ * galeria): absoluto, no domínio do site e igual ao que a página mostra.
+ *
+ * No domínio do site, e não no lh3 (6.18.2), por duas regras do Google: o
+ * sitemap de imagens só vale para domínio verificado no Search Console, e a
+ * ferramenta de remoção também. Pelo lh3, tirar uma foto da busca com urgência
+ * era impossível. Além disso, a foto ocultada aqui passa a dar 404, e é assim
+ * que o Google a esquece; no lh3 ela continua abrindo enquanto estiver no Drive.
+ * Foto que a página não assinou sai pelo lh3, como antes.
+ * @param {string} id
+ * @param {(id: string) => string} assina
+ * @param {string} site origem do endereço, sem barra no fim
+ * @param {{ capaDeVideo?: boolean }} [opcoes] `capaDeVideo`: a miniatura de um vídeo (CAPA_LARGURAS)
+ */
+export function fotoParaBuscador(id, assina, site, { capaDeVideo = false } = {}) {
+  const w = capaDeVideo ? 800 : LARGURA_PARA_BUSCADOR;
+  const k = assina(id);
+  return k ? `${site}/f/${id}/${w}${capaDeVideo ? 'c' : ''}?k=${k}` : urlLh3(id, w);
 }
 
 /** @param {number} w */

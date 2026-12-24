@@ -265,7 +265,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   depois do toque. O `robots.txt` e o `llms.txt` liberam busca, resposta de IA e
   treino de IA nas páginas públicas (decisão do dono, v3.11.0); álbum de
   família e privado continua `noindex` e fora dos sitemaps.
-- **Indexação.** Sitemaps de páginas, galerias e fotos, e aviso direto ao
+- **Indexação.** Sitemaps de páginas, galerias e fotos (as fotos com o endereço
+  do próprio site, o que permite tirar uma da busca com urgência), e aviso direto ao
   IndexNow (Bing, Yandex e outros) quando uma página pública entra ou sai
   (`src/indexnow.js`, a cada 15 min, só em produção). O Google não usa
   IndexNow: para ele vale o sitemap.

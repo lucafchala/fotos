@@ -9,14 +9,17 @@
 export function fakeCaches() {
   /** @type {Map<string, string>} */
   const store = new Map();
+  // A chave é o endereço. `String(request)` dá "[object Request]" para todos:
+  // com ele, a segunda foto pedida voltava com os bytes da primeira.
+  const endereco = (/** @type {string | Request | URL} */ k) => (k instanceof Request ? k.url : String(k));
   return {
     _store: store,
     default: {
       /** @param {string | Request | URL} key @param {Response} res */
-      async put(key, res) { store.set(String(key), await res.text()); },
+      async put(key, res) { store.set(endereco(key), await res.text()); },
       /** @param {string | Request | URL} key */
       async match(key) {
-        const v = store.get(String(key));
+        const v = store.get(endereco(key));
         return v === undefined ? undefined : new Response(v);
       },
     },

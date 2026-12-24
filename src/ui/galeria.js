@@ -30,15 +30,15 @@
 // projeto (ou na do Instagram dele). A chave da Drive API nunca chega a esta
 // página.
 
-import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, enderecoDoAlbum, safeUrl, formatDatePT, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, ogImageFor, previewDescription, isRestrictedAccess, PERSON_LD } from '../utils.js';
+import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, enderecoDoAlbum, safeUrl, formatDatePT, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, origemDoAlbum, previewDescription, isRestrictedAccess, PERSON_LD } from '../utils.js';
 import { VENDOR } from '../content/vendor.js';
 import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../config.js';
-import { ehVideo, ordemDosAutores } from '../drive.js';
+import { ehVideo, ordemDosAutores, ehOAutorPadrao, projetoDoAutorPadrao } from '../drive.js';
 import { GALERIA_EXTRA_JS, FOLHA_HTML, FOLHA_CSS, BTN_CSS } from './galeria-extra.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { honeypotFieldHTML, HONEYPOT_CSS, ASSINATURA_CURTA_LEN } from '../security.js';
 import { urlLh3, comCapasVisiveis, descreveRenovacao } from '../drive.js';
-import { urlFoto } from '../foto-rota.js';
+import { urlFoto, fotoParaBuscador, cartaoPeloSite } from '../foto-rota.js';
 import { nomesDaListagem } from '../nomes.js';
 import { rotuloDoPeriodo } from './album.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
@@ -248,7 +248,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
 
   // SEO (decisão do dono, 29/10/2026): título e descrição próprios de cada
   // galeria, canonical, cartão de link com a capa e JSON-LD ligado ao mesmo
-  // Person (@id) do resto do site.
+  // Person (@id) do resto do site. O <title> termina com o nome de quem
+  // fotografa, como o da página do projeto (6.18.2): é por ele que procuram.
   // Álbum com domínio próprio: a marca dele (ícone, aba, cartão), não a do fotos (v3.7.1).
   const marca = marcaDoAlbum(slug);
   const tituloPagina = marca
@@ -278,6 +279,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
   // quem fotografou): sempre que há foto, mesmo com um fotógrafo só.
   const ordemAutores = ordemDosAutores(autores, event.galeriaCreditos);
   const nomesDosAutores = autoresUsados.map(i => autores[i] || AUTOR_PADRAO);
+  // Só assina o título e a descrição a página que tem foto dele (6.18.2).
+  const temFotoDoDono = nomesDosAutores.length ? nomesDosAutores.some(ehOAutorPadrao) : projetoDoAutorPadrao(event.galeriaCreditos);
   // O alt de cada foto, igual ao do script da página: "<evento> — foto i de n".
   const altFoto = (/** @type {number} */ i) => `${titulo} — foto ${i + 1} de ${total}`;
   const altItem = (/** @type {import('../drive.js').FotoDrive} */ f, /** @type {number} */ i) =>
@@ -287,8 +290,9 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
   // capítulo é "<Capítulo> · <Projeto>"; a capa do capítulo é a primeira foto
   // DELE (a listagem do visitante já vem sem as ocultas), e só sem foto cai na
   // capa do projeto. Fora de capítulos, a capa é a do projeto e, sem ela, a
-  // primeira foto da pasta. Do lh3, sem passar pelo Worker — o robô do cartão
-  // não gasta cota nossa. Álbum família/privado só abre com o passe do portão
+  // primeira foto da pasta. Pelo próprio site (6.18.2), como a home e a página
+  // do projeto (#137): o robô do WhatsApp nem sempre consegue a foto no lh3, e
+  // o cartão saía só com texto. Álbum família/privado só abre com o passe do portão
   // (um robô recebe 404), e MESMO com o passe o cartão sai genérico: sem capa
   // nem nome de capítulo.
   // O evento só para aprovados (v6.3.0) também: o robô do cartão nunca chega
@@ -302,7 +306,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     ? previewDescription([], `Galeria de fotos de ${titulo}.`)
     : previewDescription(
       [dataEvento, listagem && total ? contagem : '', creditoDoCartao],
-      `Galeria de fotos de ${titulo}${capitulo ? ` (${capitulo.nome})` : ''}, por Luca F. Chala. Veja em tela cheia e baixe para as redes ou no tamanho original.`,
+      `Galeria de fotos de ${titulo}${capitulo ? ` (${capitulo.nome})` : ''}${temFotoDoDono ? `, por ${AUTOR_PADRAO}` : ''}. Veja em tela cheia e baixe para as redes ou no tamanho original.`,
     );
   const primeiraFoto = todasFotos.find(f => !ehVideo(f));
   const capaDaFoto = primeiraFoto ? urlLh3(primeiraFoto[0], 1600) : '';
@@ -312,7 +316,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
   const fotoDoCartao = restrito ? undefined : fotoDaLista(todasFotos, fotoDoLink);
   const capaDoProjeto = comCapasVisiveis(event).thumbnailUrl;
   const capaDoCartao = restrito ? '' : fotoDoCartao ? urlLh3(fotoDoCartao[0], 1600) : capitulo ? capaDaFoto || capaDoProjeto || '' : capaDoProjeto || capaDaFoto;
-  const ogImage = ogImageFor(capaDoCartao);
+  const site = origemDoAlbum(slug);
+  const ogImage = cartaoPeloSite(capaDoCartao, assina, site);
   const nomeDoCartao = capitulo ? `${capitulo.nome} · ${titulo}` : tituloPagina;
   const tituloDoCartao = restrito ? `Fotos de ${titulo}` : fotoDoCartao ? `Uma foto de ${capitulo ? capitulo.nome : titulo}` : nomeDoCartao;
   const jsonLd = todasFotos.length ? {
@@ -324,7 +329,9 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     inLanguage: 'pt-BR',
     description: descricao,
     author: PERSON_LD,
-    isPartOf: { '@type': 'PhotoGallery', name: titulo, url: `${SITE_URL}/${slug}` },
+    // A página de um evento faz parte do álbum: o endereço dele, não o do
+    // projeto, que ali só redireciona.
+    isPartOf: { '@type': 'PhotoGallery', name: titulo, url: capitulo ? enderecoDoAlbum(slug) : `${SITE_URL}/${slug}` },
     ...(ogImage.url ? { image: ogImage.url } : {}),
     ...(event.date ? { datePublished: event.date } : {}),
     numberOfItems: total,
@@ -337,22 +344,26 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
         return {
           '@type': 'VideoObject',
           name: altItem(f, i),
-          thumbnailUrl: urlLh3(f[0], 800),
+          thumbnailUrl: fotoParaBuscador(f[0], assina, site, { capaDeVideo: true }),
           url: `${urlPagina}?foto=${encodeURIComponent(f[0])}`,
           ...(event.date ? { uploadDate: event.date } : {}),
           ...(f[7] ? { duration: duracaoIso(/** @type {number} */ (f[7])) } : {}),
-          creator: nomeAutor === AUTOR_PADRAO ? PERSON_LD : { '@type': 'Person', name: nomeAutor },
+          creator: ehOAutorPadrao(nomeAutor) ? PERSON_LD : { '@type': 'Person', name: nomeAutor },
           creditText: nomeAutor,
         };
       }
       return {
         '@type': 'ImageObject',
-        contentUrl: urlLh3(f[0], Math.min(f[1] || 1600, 1600)),
+        contentUrl: fotoParaBuscador(f[0], assina, site),
         name: altFoto(i),
         // O Luca segue ligado ao Person (@id) do resto do site; os demais
         // autores são uma Person só com o nome (não há página deles aqui).
-        creator: nomeAutor === AUTOR_PADRAO ? PERSON_LD : { '@type': 'Person', name: nomeAutor },
+        creator: ehOAutorPadrao(nomeAutor) ? PERSON_LD : { '@type': 'Person', name: nomeAutor },
         creditText: nomeAutor,
+        // O direito é do autor de cada foto (Termos, seção 5). `license` fica
+        // de fora de propósito: com ele o Google põe o selo "Licenciável", um
+        // convite a terceiros para pedir uso comercial de foto de gente.
+        copyrightNotice: `© ${ehOAutorPadrao(nomeAutor) ? AUTOR_PADRAO : nomeAutor}`,
       };
     }),
   } : null;
@@ -486,7 +497,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
   <link rel="apple-touch-icon" href="${marca ? marca.apple : '/apple-touch-icon.png'}">
   ${marca ? '' : '<link rel="manifest" href="/manifest.json">'}
   ${erro && erro.codigo === 'carregando' ? '<meta http-equiv="refresh" content="4">' : ''}
-  <title>${escape(tituloPagina)}</title>
+  <title>${escape(tituloPagina)}${!marca && temFotoDoDono ? ` · ${AUTOR_PADRAO}` : ''}</title>
   <link rel="canonical" href="${escape(urlPagina)}">
   ${socialMetaHTML({
     title: tituloDoCartao,

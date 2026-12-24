@@ -22,6 +22,16 @@ describe('home: super destaque (#384)', () => {
     expect(h.match(/class="feat-cta"/g)).toHaveLength(1);
   });
 
+  it('a foto do cartão é decorativa: o título já está escrito no mesmo link, e o leitor de tela não o repete', () => {
+    const h = galleryHTML([ev({ slug: 'osmun', pinned: true }), ev({ slug: 'outro' }), ev({ slug: 'futuro', comingSoon: true })], null, 'N');
+    const cards = [...h.matchAll(/<a href="\/(osmun|outro|futuro)" class="card[\s\S]*?<\/a>/g)];
+    expect(cards).toHaveLength(3);
+    for (const [card, slug] of cards) {
+      for (const [, alt] of card.matchAll(/<img[^>]*? alt="([^"]*)"/g)) expect(alt, slug).toBe('');
+      expect(card.replace(/<[^>]*>/g, ' '), slug).toContain(slug);
+    }
+  });
+
   it('com dois fixados, nenhum vira super destaque: sem fundo nem chamada', () => {
     const h = galleryHTML([ev({ slug: 'a', pinned: true }), ev({ slug: 'b', pinned: true })], null, 'N');
     expect(h).not.toContain('class="thumb-fundo"');

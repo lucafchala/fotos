@@ -15,12 +15,12 @@
 // As capas e as contagens vêm do RESUMO dos capítulos (drive.js), como os
 // cartões do índice simples: nenhuma listagem a mais.
 
-import { enderecoDoAlbum, jsonParaScript, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, footerLegalLinksHTML } from '../utils.js';
-import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio, idDaCapa, comCapasVisiveis } from '../drive.js';
-import { urlFoto } from '../foto-rota.js';
+import { enderecoDoAlbum, jsonParaScript, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, footerLegalLinksHTML } from '../utils.js';
+import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio, idDaCapa, comCapasVisiveis, projetoDoAutorPadrao } from '../drive.js';
+import { urlFoto, cartaoPeloSite } from '../foto-rota.js';
 import { HONEYPOT_CSS } from '../security.js';
 import { ROSTO_CSS, ROSTO_FOLHA_CSS, BUSCA_CSS } from './indice-comum.js';
-import { GALERIA_ESTILOS, DOMINIOS_DE_ALBUM, PALETA_ALBUM as P } from '../config.js';
+import { GALERIA_ESTILOS, DOMINIOS_DE_ALBUM, PALETA_ALBUM as P, AUTOR_PADRAO } from '../config.js';
 import { brCodePix } from '../pix.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { qrLinhas } from '../qr.js';
@@ -479,7 +479,7 @@ export function albumHTML(p) {
   // Álbum com domínio próprio: o cartão de link especial (sem foto de ninguém).
   const ogImage = doDominio && !restritoCartao
     ? { url: `${origem}/og-entrenos.jpg`, width: 1200, height: 630 }
-    : ogImageFor(restritoCartao ? '' : event.thumbnailUrl || (capaOg ? urlLh3(capaOg, 1200) : ''));
+    : cartaoPeloSite(restritoCartao ? '' : event.thumbnailUrl || (capaOg ? urlLh3(capaOg, 1200) : ''), assina, origem);
   const descricao = restritoCartao
     ? previewDescription([], `Galeria de fotos de ${titulo}.`)
     : previewDescription([meta], texto.split('\n')[0].slice(0, 160) || `Galeria de fotos de ${titulo}.`);
@@ -505,7 +505,7 @@ export function albumHTML(p) {
   <link rel="icon" type="image/svg+xml" href="${marca ? marca.icone : '/icon.svg'}">
   <link rel="apple-touch-icon" href="${marca ? marca.apple : '/apple-touch-icon.png'}">
   ${marca ? '<link rel="manifest" href="/manifest-album.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="' + escape(titulo) + '">' : ''}
-  <title>${escape(tituloPagina)}</title>
+  <title>${escape(tituloPagina)}${!marca && projetoDoAutorPadrao(event.galeriaCreditos) ? ` · ${AUTOR_PADRAO}` : ''}</title>
   <link rel="canonical" href="${escape(canonico)}">
   ${socialMetaHTML({ title: titulo, description: descricao, url: canonico, image: ogImage.url, imageAlt: `Fotos de ${titulo}`, imageWidth: ogImage.width, imageHeight: ogImage.height , ...(marca ? { siteName: marca.siteName } : {}) })}
   ${ldSite ? `<script type="application/ld+json" nonce="${p.nonce || ''}">${jsonParaScript(ldSite)}</script>` : ''}

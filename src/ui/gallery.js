@@ -122,10 +122,10 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
         <div class="thumb${base && !e.comingSoon ? ' loading' : ''}"${base && !e.comingSoon ? ' aria-busy="true"' : ''}>
           ${e.comingSoon
             ? base
-              ? `${pictureHTML(e, base, featured ? SOON_FEATURED_WIDTHS : SOON_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, featured ? 640 : 320, `alt="${escape(e.title)}" class="thumb-blur" ${loadAttrs}`)}<div class="thumb-soon-ov">${iconClock()}</div><span class="soon-badge">Em breve</span><span class="soon-hint">Clique para saber mais</span>`
+              ? `${pictureHTML(e, base, featured ? SOON_FEATURED_WIDTHS : SOON_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, featured ? 640 : 320, `alt="" class="thumb-blur" ${loadAttrs}`)}<div class="thumb-soon-ov">${iconClock()}</div><span class="soon-badge">Em breve</span><span class="soon-hint">Clique para saber mais</span>`
               : `<div class="thumb-ph">${iconClock()}</div><span class="soon-badge">Em breve</span><span class="soon-hint">Clique para saber mais</span>`
             : base
-              ? pictureHTML(e, base, featured ? FEATURED_WIDTHS : GRID_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, width, `alt="${escape(e.title)}" ${loadAttrs}`)
+              ? pictureHTML(e, base, featured ? FEATURED_WIDTHS : GRID_WIDTHS, featured ? FEATURED_SIZES : GRID_SIZES, width, `alt="" ${loadAttrs}`)
                 // #384: no super destaque, a foto inteira (contain, nunca
                 // cortada) fica sobre ela mesma ampliada e desfocada, e as
                 // faixas dos lados viram continuação da foto. Mesma URL e

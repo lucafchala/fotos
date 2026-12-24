@@ -95,7 +95,9 @@ Export completo do log: painel → **Exportar consentimentos (CSV)**.
   na hora e os rostos dela saem do índice na execução seguinte do indexador.
   Só apagar o arquivo da pasta do Drive é mais lento: os rostos ficam no índice
   por 30 dias. Depois, se for o caso, apagar o original no Drive. Se for capa
-  do projeto, trocar a capa pelo painel.
+  do projeto, trocar a capa pelo painel. Se a foto já aparece no Google e o caso
+  é urgente (menor, sempre), pedir também a remoção no Search Console, pelo
+  prefixo `/f/<id>/` (passo a passo em `docs/RELEASE.md`).
 - **Sair da busca pelo rosto** (pedido por e-mail): se o álbum tem a busca,
   usar o "Não quero aparecer na busca" do álbum com uma foto de rosto enviada
   pelo titular (ou orientar o titular a fazer). Com a busca desligada o botão

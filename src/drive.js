@@ -299,6 +299,26 @@ export function parseCreditos(v) {
 }
 
 /**
+ * O crédito é do dono do site? Ele às vezes assina com o que faz junto
+ * ("Luca F. Chala - Fotógrafo"). Com a igualdade exata, as fotos desses
+ * projetos saíam sem ligação com a pessoa dele nos dados para a busca (6.18.2).
+ * @param {unknown} nome
+ */
+export function ehOAutorPadrao(nome) {
+  return nome === AUTOR_PADRAO || String(nome ?? '').startsWith(`${AUTOR_PADRAO} `);
+}
+
+/**
+ * As fotos soltas do projeto são do dono do site? A linha `* = Nome` dos
+ * créditos as dá a outra pessoa (a turma): aí o nome dele não assina o título
+ * nem a descrição da página.
+ * @param {unknown} creditos o campo do projeto
+ */
+export function projetoDoAutorPadrao(creditos) {
+  return ehOAutorPadrao(parseCreditos(creditos).get(CHAVE_AUTOR_PADRAO) || AUTOR_PADRAO);
+}
+
+/**
  * A ordem dos botões de fotógrafo do filtro: quem está nas linhas de "Créditos
  * por pasta" vem na ordem das linhas (quem quer ser o primeiro escreve a sua
  * linha primeiro); os autores que não estão ali (crédito assinado, ver

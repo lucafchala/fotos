@@ -21,6 +21,28 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.18.2] — 24/12/2026
+
+**Na busca do Google**
+
+- **As fotos das galerias públicas podem aparecer no Google Imagens com o crédito.** O endereço entregue ao Google era de um servidor dele mesmo, que não vale no mapa de fotos; agora é o do site.
+- **Dá para tirar uma foto da busca com urgência**, como os Termos prometem. A ferramenta do Google só aceita endereço de um site seu, e o das fotos não era. A foto ocultada também passa a não abrir mais no endereço que o Google conhece.
+- **O título de cada galeria termina com o nome de quem fotografou**, quando a foto é de Luca. O nome completo entra nos dados de todas as fotos, igual ao de lucafchala.com.
+- **O mapa do site do álbum** também atende em `entrenos2026.com/sitemap.xml`. Ali saía o do site de fotos, com páginas de outro endereço.
+
+**Ao mandar um link**
+
+- **A foto do cartão da galeria e do álbum sai do próprio site**, como já era na home. O WhatsApp às vezes não conseguia a imagem, e o cartão chegava só com texto.
+
+**Acessibilidade**
+
+- **No celular, o Tab não para mais num botão invisível.** O botão fixo da página do projeto recebia o foco enquanto estava fora da tela.
+- **Na home, o leitor de tela diz o nome de cada projeto uma vez**, não duas.
+
+**Por dentro**
+
+- `/llms.txt` virou um resumo do site para IAs, no formato que elas leem. Era uma cópia das regras do `robots.txt`.
+
 ## [6.18.1] — 24/12/2026
 
 **No aviso do álbum**
