@@ -20,6 +20,8 @@ import { fonteDoServidor } from './helpers/fonte.js';
 // não sai da origem, e o "[PRÉVIA]" no assunto do e-mail.
 
 const SITE = 'https://previa-fotos.exemplo.workers.dev';
+// Produção responde pelo domínio do site: no workers.dev o painel dela não abre.
+const PRODUCAO = 'https://fotos.lucafchala.com';
 const SENHA = 'Senha-Da-Previa-2026!';
 
 function fakeKV(initial = {}) {
@@ -91,7 +93,9 @@ function pede(env, path, o = {}) {
   const headers = new Headers(o.headers || {});
   if (o.cookie) headers.set('Cookie', o.cookie);
   headers.set('CF-Connecting-IP', '203.0.113.7');
-  return worker.fetch(new Request(SITE + path, { ...o, headers, redirect: 'manual' }), env, ctx);
+  const site = env.AMBIENTE === 'previa' ? SITE : PRODUCAO;
+  if (headers.get('Origin') === SITE) headers.set('Origin', site);
+  return worker.fetch(new Request(site + path, { ...o, headers, redirect: 'manual' }), env, ctx);
 }
 
 // ---------------------------------------------------------------------------

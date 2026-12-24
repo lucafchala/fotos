@@ -207,6 +207,7 @@ policy itself lives in one place, `src/security.js`.
 | `__Host-` session cookie | `sessionCookie()` | A neighbouring host on `lucafchala.com` planting a session |
 | Session idle timeout + client binding | `verifySession()` | A stolen cookie staying useful for a full 24 h |
 | Session revocation marker `admin_sessions_corte` (TTL 25 h) | `encerraOutrasSessoes()`, checked by `verifySession()` | The window KV's eventual consistency leaves after a delete: a revoked device still passes for up to 30 s elsewhere, and a `lastSeen` renewal landing inside it resurrects the record for another 24 h. "Sair dos outros aparelhos" (`POST /api/sessions/revoke-others`) and the password sweep write the cutoff first; `verifySession` refuses any session created before it except the requester's own |
+| Second factor on the panel: Cloudflare Access in front of `/dashboard*` on the site's domain; on `workers.dev`, which Access does not cover, the panel never opens and the right password gets the wrong-password answer | `semSegundoFator()` | A leaked or guessed password |
 | Layered login rate limit + e-mail alert | `handleLogin()` | Silent brute force |
 | Turnstile on the panel login | `handleLogin()`, `checkTurnstile()` | Password guessing spread across many IPs, which the per-IP limit never sees |
 | Password policy (12+, classes, weak patterns) | `validatePassword()` | An offline attack against a leaked hash |

@@ -57,8 +57,11 @@ export async function comChaveDaFoto(env, slug, achados) {
  */
 export async function assinadorDeCapas(env, evento) {
   if (String(env.CAPAS_NO_SITE ?? '').trim() === '0' || !albumAbertoAoPublico(evento)) return null;
-  const { photos } = comCapasVisiveis(evento);
-  const ids = new Set((Array.isArray(photos) ? photos : []).map(idDaCapa).filter(Boolean));
+  // As duas listas que a rota aceita (`fotoDeCapaDoEvento`): sem as capas de
+  // evento, a do Entre Nós na home vinha do lh3, com o IP de quem abre.
+  const { photos, capasEventos } = comCapasVisiveis(evento);
+  const deEvento = capasEventos && typeof capasEventos === 'object' ? Object.values(capasEventos) : [];
+  const ids = new Set([...(Array.isArray(photos) ? photos : []).map(idDaCapa), ...deEvento].filter(id => typeof id === 'string' && id));
   if (!ids.size) return null;
   const assina = await assinadorDeFotos(signingSecret(env), evento.slug, ids);
   // Sem o segredo, `assinadorDeFotos` dá o slug a qualquer ID: a lista vale aqui.

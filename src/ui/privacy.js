@@ -1,4 +1,4 @@
-import { footerLegalLinksHTML, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
 
 export function privacyHTML() {
   return `<!DOCTYPE html>
@@ -61,10 +61,7 @@ export function privacyHTML() {
     footer{text-align:center;padding:2rem 1rem;border-top:1px solid var(--border-hair);display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap}
     footer a{color:var(--footer-link);font-size:.8rem;text-decoration:none;letter-spacing:.12em;transition:color .2s;display:inline-flex;align-items:center;min-height:44px}
     footer a:hover{color:var(--text-2)}
-    .footer-actions-legal{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;justify-content:center}
-    .legal-link{display:inline-flex;align-items:center;gap:.4rem;color:var(--footer-link);font-size:.8rem;text-decoration:none;letter-spacing:.1em;transition:color .2s}
-    .legal-link:hover{color:var(--text-2)}
-    .footer-copyright{font-size:.75rem;color:var(--footer-link);letter-spacing:.03em;text-align:center;width:100%;margin-top:.5rem}
+    ${FOOTER_CSS}
   </style>
 </head>
 <body>
@@ -102,7 +99,7 @@ export function privacyHTML() {
       <li><strong>Cookies do evento só para a turma</strong> (<code>pedido_…</code>, até 30 dias, e <code>acesso_…</code>, até 1 ano, assinados): o primeiro liga o seu pedido de acesso ao aparelho que pediu; o segundo, depois da aprovação, é o que abre o evento naquele aparelho. Ver a seção 3.4.</li>
       <li><strong>Cookies de projeto com acesso controlado</strong> (<code>ctrl_…</code>, para a senha e o código por e-mail, e <code>acesso_…</code>, para o pedido de acesso; 30 dias por padrão, o fotógrafo pode mudar; assinados e presos àquele projeto): mantêm a sua entrada naquele aparelho. Quem erra a senha recebe ainda o <code>entrada_ap</code> (1 hora, um número sorteado), que conta as tentativas daquele aparelho, para não trancar a rede inteira. Nenhum deles leva nome, e-mail ou endereço IP. Ver a seção 3.5.</li>
       <li><strong>Cookies de prévia e de edição do álbum</strong> (<code>previa_…</code>, para quem entrou com a senha de prévia antes do lançamento, e <code>editora_…</code>, para quem entrou com a senha da editora do álbum; até 30 dias, assinados).</li>
-      <li><strong>Outras preferências, só no seu aparelho</strong> (<code>localStorage</code> e <code>sessionStorage</code>): as fotos favoritas (<code>galeria:fav:…</code>), o filtro de ano (<code>gal-ano:…</code>), a última foto aberta (<code>gal-ultima:…</code>), o nome de crédito digitado no envio (<code>envio-nome</code>), os avisos e dicas que você já fechou (como <code>dq-visto:…</code>), os álbuns em que você ligou o aviso de fotos novas (<code>fotos:avisos</code>) e a posição e os resultados de busca para quando você volta à página. Não são cookies e somem quando você limpa os dados do site (os de <code>sessionStorage</code>, ao fechar a aba).</li>
+      <li><strong>Outras preferências, só no seu aparelho</strong> (<code>localStorage</code> e <code>sessionStorage</code>): as fotos favoritas (<code>galeria:fav:…</code>), o filtro de ano (<code>gal-ano:…</code>), a última foto aberta (<code>gal-ultima:…</code>), o nome de crédito digitado no envio (<code>envio-nome</code>), os avisos e dicas que você já fechou (como <code>fotos:swipe_hint</code>), os álbuns em que você ligou o aviso de fotos novas (<code>fotos:avisos</code>) e a posição e os resultados de busca para quando você volta à página. Não são cookies e somem quando você limpa os dados do site (os de <code>sessionStorage</code>, ao fechar a aba).</li>
       <li><strong>Medição de acesso anônima e sem cookies</strong> (Cloudflare Web Analytics), que não identifica visitantes individualmente.</li>
       <li><strong>Contagem por capítulo</strong>: nos projetos com a galeria dividida em capítulos, as contagens de aberturas e de downloads também são separadas por capítulo. É só um número por projeto, por capítulo e por dia, sem identificar ninguém, e apagado depois de 400 dias, como as demais.</li>
       <li><strong>Última visita, só no seu aparelho</strong> (<code>localStorage</code>, chaves <code>gal-visita:…</code>): a galeria guarda no seu navegador o instante da sua última visita a cada projeto ou capítulo, só para destacar as fotos que chegaram depois. Não é cookie, não é enviado ao servidor e some quando você limpa os dados do site.</li>
@@ -234,6 +231,7 @@ export function privacyHTML() {
     <h2>8. Menores de idade</h2>
     <p>Os eventos fotografados (formaturas, eventos escolares e familiares) podem incluir <strong>crianças e adolescentes</strong>. O tratamento da imagem de menores observa o <strong>art. 14 da LGPD</strong> e o seu melhor interesse: o consentimento é dado pelos <strong>pais ou pelo responsável legal</strong> — coletado, quando aplicável, junto à instituição contratante no momento do evento e/ou no aceite dos <a href="/termos">Termos de Uso</a> feito por quem acessa as fotos na condição de responsável.</p>
     <p>Pedidos de remoção de imagens de menores têm <strong>prioridade</strong> e podem ser feitos a qualquer momento por um responsável, pelo botão <em>“Solicitar remoção de foto”</em> no rodapé do evento ou por <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a>.</p>
+    <p id="responsaveis"><strong>Para pais e responsáveis.</strong> O site não tem conta de visitante, conversa, comentário, anúncio nem venda. O risco para um menor é a exposição: um álbum público abre para qualquer pessoa, pode aparecer em buscadores, e as fotos mandadas pela turma entram sem revisão prévia. A busca pelo rosto é opcional, e dá para sair dela (seção 3.1). Para tirar uma foto, abra-a, toque em <em>“Pedir remoção”</em> e marque que você é o responsável. Foto que mostre violência, humilhação ou abuso eu tiro assim que leio o aviso, antes de analisar o pedido. A avaliação do site diante do ECA Digital está em <a href="/legal/eca-digital">Legal</a>.</p>
 
     <h2>9. Como os dados são protegidos</h2>
     <p>As medidas não são genéricas — cada uma está implementada e descrita em detalhe na <a href="/legal/seguranca-da-informacao">política de segurança da informação</a>, com o ponteiro para o trecho de código que a executa:</p>

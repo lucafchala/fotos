@@ -249,6 +249,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0a0a0a">
   <title>${escape(event.title)} · Fotos de Luca F. Chala</title>
+  <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="${SITE_URL}/${escape(event.slug)}">
   ${socialMetaHTML({
     title: event.title,

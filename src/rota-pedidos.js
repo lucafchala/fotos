@@ -568,7 +568,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
   if (desfecho && req.fotoId) {
     const events = await getEvents(env);
     const ev = events[indiceDoProjeto(events, req)];
-    if (ev) ctx?.waitUntil(avisaAutor(env, ev, { fotoId: req.fotoId, tipo: desfecho, capitulo: typeof req.capSlug === 'string' ? req.capSlug : '', capituloNome: typeof req.capitulo === 'string' ? req.capitulo : '' }));
+    if (ev) ctx?.waitUntil(avisaAutor(env, ev, { fotoId: req.fotoId, tipo: desfecho, motivo: req.motivo, capitulo: typeof req.capSlug === 'string' ? req.capSlug : '', capituloNome: typeof req.capitulo === 'string' ? req.capitulo : '' }));
   }
 
   // E-mail a quem pediu. 'removida': o de sempre ("atendida"). 'mantida_na_galeria':

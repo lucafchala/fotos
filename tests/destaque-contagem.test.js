@@ -1,9 +1,9 @@
 // O destaque em CONTAGEM (v6.1.10): antes do lançamento, o álbum de domínio
 // próprio com a data marcada e "Mostrar contagem" ligado aparece na faixa e no
-// cartão, com o relógio que corre sozinho. O popup espera o lançamento.
+// cartão, com o relógio que corre sozinho.
 
 import { describe, it, expect, vi } from 'vitest';
-import { emContagem, albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, contagemDestaqueHTML, destaqueParaApi, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
+import { emContagem, albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, destaqueParaApi, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const AGORA = Date.parse('2026-12-03T12:00:00Z');
@@ -71,7 +71,6 @@ describe('as peças em contagem', () => {
       expect(c).toContain('class="dq-relogio"');
       expect(c).toContain('role="timer"');
       expect(c).toContain('Abrir o site');
-      expect(popupDestaqueHTML(ALBUM, 'N')).toBe('');
       expect(contagemDestaqueHTML(ALBUM, 'N')).toContain('<script nonce="N">');
       expect(destaqueParaApi(ALBUM)).toMatchObject({ ativo: true, url: 'https://entrenos2026.com/', ate: LANCA });
     } finally {
@@ -100,13 +99,12 @@ describe('rotas em contagem', () => {
   // A data de lançamento no futuro de verdade: as rotas usam Date.now().
   const futuro = { ...ALBUM, lancarEm: new Date(Date.now() + 5 * 86400_000).toISOString() };
 
-  it('home: faixa, cartão e relógio; sem popup', async () => {
+  it('home: faixa, cartão e relógio', async () => {
     const w = await frio();
     const h = await (await w.fetch(new Request('https://fotos.lucafchala.com/'), withDurableObjects({ FOTOS: kv([futuro]) }), ctx)).text();
     expect(h).toContain('class="dq-faixa"');
     expect(h).toContain('class="dq-cartao"');
     expect(h).toContain('dq-relogio');
-    expect(h).not.toContain('id="dq-pop"');
     expect(h).toMatch(/<script nonce="[^"]+">(?:(?!<\/script>)[\s\S])*data-dq-ate/);
   });
 

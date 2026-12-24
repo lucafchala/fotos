@@ -216,6 +216,9 @@ describe('(b) o dono decidiu', () => {
     expect(paraAutor()).toHaveLength(1);
     expect(paraAutor()[0].html).toContain('decidiu remover a foto da galeria');
     expect(paraAutor()[0].html).not.toContain('ana.solicitante');
+    // Quem teve a foto tirada sabe o motivo e por onde contestar (ECA Digital, art. 30).
+    expect(paraAutor()[0].html).toContain('Motivo: a pessoa que pediu aparece na foto');
+    expect(paraAutor()[0].html).toMatch(/Não concorda\? Escreva para .*responde em até 15 dias/);
     await resolve(p.id, { desfecho: 'removida' });
     expect(paraAutor()).toHaveLength(1);
   });
@@ -227,6 +230,8 @@ describe('(b) o dono decidiu', () => {
     await resolve(p.id, { desfecho: 'mantida_na_galeria' });
     expect(paraAutor()).toHaveLength(1);
     expect(paraAutor()[0].html).toContain('decidiu manter a foto na galeria');
+    expect(paraAutor()[0].html).not.toContain('Não concorda?');
+    expect(paraAutor()[0].html).toContain('você não precisa fazer nada');
   });
 
   it('pedidos antigos (desfecho "mantida" e "devolvida") seguem avisando', async () => {

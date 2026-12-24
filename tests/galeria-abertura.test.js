@@ -11,10 +11,11 @@
 //  5. "Quem fotografou", os números e o recado, sem e-mail e escapados;
 //  6. o endereço canônico do álbum com domínio próprio;
 //  7. o painel grava os campos novos com tipo e teto.
-import { entreTagsOuErro, trechoEntre, trechoEntreOuErro } from './helpers/trechos.js';
+import { entreTags, entreTagsOuErro, trechoEntre, trechoEntreOuErro } from './helpers/trechos.js';
+import { domFalso } from './helpers/dom-falso.js';
 import { describe, it, expect } from 'vitest';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
-import { rotuloDoPeriodo, ordemDaLinha } from '../src/ui/album.js';
+import { rotuloDoPeriodo, ordemDaLinha, SCRIPT_TROCA } from '../src/ui/album.js';
 import { idDaCapa } from '../src/drive.js';
 import { normalizeEventFields } from '../src/index.js';
 import { capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
@@ -43,9 +44,10 @@ const pagina = (ev = {}, resumo = RESUMO, ocultas = [], rosto = null) =>
 
 /** IDs do Drive nas <img> de um trecho da página. @param {string} h @param {string} abre começo da tag do trecho */
 const idsEm = (h, abre) => {
-  // As fotos passam pelo próprio site (v3.8.3): src="/f/<id>/<largura>".
+  // As fotos passam pelo próprio site (v3.8.3): src="/f/<id>/<largura>". Na tela
+  // cheia, da 2ª em diante o endereço espera em data-src (SCRIPT_TROCA).
   const t = trechoEntre(h, abre, '</div');
-  return t ? [...t.matchAll(/ src="\/f\/([A-Za-z0-9_-]+)\/[0-9]+"/g)].map(x => x[1]) : [];
+  return t ? [...t.matchAll(/ (?:data-)?src="\/f\/([A-Za-z0-9_-]+)\/[0-9]+"/g)].map(x => x[1]) : [];
 };
 const MOSAICO = '<div class="al-mos"';
 
@@ -86,6 +88,13 @@ describe('apresentação do álbum', () => {
     expect(pagina()).toContain('.al-btn[hidden]{display:none}');
   });
 
+  it('o nome do site no Google: só com domínio próprio e com a página aberta à busca', () => {
+    const ld = (/** @type {string} */ h) => { const t = entreTags(h, '<script type="application/ld+json"', '</script'); return t && JSON.parse(t); };
+    expect(ld(pagina())).toEqual({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'Entre Nós', alternateName: ['Entre Nós', 'entrenos2026.com'], url: 'https://entrenos2026.com/', inLanguage: 'pt-BR' });
+    expect(ld(pagina({ slug: 'formatura' }))).toBeNull();
+    expect(ld(galeriaIndiceHTML({ event: /** @type {any} */ (EVENTO), caps, resumo: RESUMO, ocultas: [], dono: false, indexavel: false, nonce: 'N', rosto: null }))).toBeNull();
+  });
+
   it('título grande, números e créditos sem e-mail', () => {
     const h = pagina();
     expect(h).toContain('<span class="al-kick">Turma 2026 · Colégio Santa Cruz</span><h1 class="al-tit">Entre Nós</h1>');
@@ -102,17 +111,87 @@ describe('apresentação do álbum', () => {
     expect(h).not.toContain('exemplo.com');
   });
 
-  it('tela cheia: só a 1ª foto da troca tem prioridade alta; as outras esperam a vez', () => {
-    const slides = entreTagsOuErro(pagina({ galeriaEstilo: 'tela-cheia' }), '<div class="al-slides"', '</div');
-    const prios = [...slides.matchAll(/<img [^>]*fetchpriority="(\w+)"/g)].map(m => m[1]);
-    expect(prios.length).toBeGreaterThan(1);
-    expect(prios[0]).toBe('high');
-    expect(prios.slice(1).every(x => x === 'low')).toBe(true);
+  it('tela cheia: só a 1ª foto da troca sai com endereço; as outras esperam a vez', () => {
+    const slides = entreTagsOuErro(pagina({ galeriaEstilo: 'tela-cheia' }), '<div class="al-slides"', '</div').match(/<img [^>]*>/g) || [];
+    expect(slides.length).toBeGreaterThan(1);
+    expect(slides[0]).toMatch(/^<img src="\/f\/[^"]+" srcset="[^"]+" sizes="100vw" class="on" .*fetchpriority="high"/);
+    for (const img of slides.slice(1)) {
+      expect(img).toMatch(/^<img data-src="\/f\/[^"]+" data-srcset="[^"]+" sizes="100vw" alt="" .*fetchpriority="low"/);
+      expect(img).not.toMatch(/ src(set)?=| class=/);
+    }
   });
 
   it('sem fotos de capa, a abertura usa a capa de cada capítulo (na ordem da linha do tempo)', () => {
     const h = pagina({ galeriaEstilo: 'tela-cheia' }, RESUMO, ['FOTO_C1_000000']);
     expect(idsEm(h, '<div class="al-slides"')).toEqual(['FOTO_B1_000000', 'FOTO_C2_000000', 'FOTO_A1_000000']);
+  });
+
+  describe('a troca de fotos da tela cheia', () => {
+    /** A página com o script da troca rodando; `passa(n)` dá n passos de 6 s. */
+    const troca = (/** @type {Record<string, any>} */ globais = {}) => {
+      const h = pagina({ galeriaEstilo: 'tela-cheia' });
+      expect(h).toContain(`<script nonce="N">${SCRIPT_TROCA}</script>`);
+      /** @type {Function[]} */
+      const relogios = [];
+      const p = domFalso(h, { setInterval: (/** @type {Function} */ f, /** @type {number} */ ms) => relogios.push(Object.assign(f, { ms })), ...globais });
+      const caixa = p.document.querySelector('.al-slides');
+      caixa.getBoundingClientRect = () => ({ bottom: 800 });
+      p.roda(SCRIPT_TROCA);
+      const fotos = caixa.querySelectorAll('img');
+      const comEndereco = () => fotos.map((/** @type {any} */ f) => (f.getAttribute('src') ? 1 : 0)).join('');
+      const naTela = () => fotos.map((/** @type {any} */ f) => (f.classList.contains('on') ? 1 : 0)).join('');
+      const passa = (n = 1) => { while (n--) relogios.forEach(f => f()); };
+      const carregou = () => (p.document.ouvintes.get('janela:load') || []).forEach((/** @type {Function} */ f) => f());
+      return { ...p, caixa, fotos, relogios, comEndereco, naTela, passa, carregou };
+    };
+
+    it('uma foto por vez: a próxima só baixa depois do load, e a seguinte quando ela entra', () => {
+      const t = troca();
+      expect(t.fotos).toHaveLength(3);
+      expect(t.comEndereco()).toBe('100');
+      t.carregou();
+      expect([t.comEndereco(), t.naTela(), t.relogios.map((/** @type {any} */ f) => f.ms)]).toEqual(['110', '100', [6000]]);
+      t.passa();
+      expect([t.comEndereco(), t.naTela()]).toEqual(['111', '010']);
+      t.passa(2);
+      expect(t.naTela()).toBe('100');
+      expect(t.fotos[1].srcset).toMatch(/^\/f\/[^ ]+ 960w, /);
+      expect(t.fotos[1].hasAttribute('data-src') || t.fotos[1].hasAttribute('data-srcset')).toBe(false);
+    });
+
+    it('foto que não chegou espera; a que falhou é pulada', () => {
+      const t = troca();
+      t.carregou();
+      t.fotos[1].complete = false;
+      t.passa(3);
+      expect([t.naTela(), t.comEndereco()]).toEqual(['100', '110']);
+      Object.assign(t.fotos[1], { complete: true, naturalWidth: 0 });
+      t.passa();
+      expect([t.naTela(), t.comEndereco()]).toEqual(['100', '111']);
+      t.passa();
+      expect(t.naTela()).toBe('001');
+    });
+
+    it('fora da tela ou com a aba escondida, para; com movimento reduzido ou economia de dados, fica a 1ª', () => {
+      const t = troca();
+      t.carregou();
+      t.document.hidden = true;
+      t.passa(2);
+      t.document.hidden = false;
+      t.caixa.getBoundingClientRect = () => ({ bottom: 0 });
+      t.passa(2);
+      expect([t.naTela(), t.comEndereco()]).toEqual(['100', '110']);
+      for (const globais of [{ matchMedia: () => ({ matches: true }) }, { navigator: { connection: { saveData: true } } }]) {
+        const parada = troca(globais);
+        expect([parada.document.ouvintes.get('janela:load'), parada.relogios.length, parada.comEndereco()]).toEqual([undefined, 0, '100']);
+      }
+    });
+
+    it('com uma foto só, sem script', () => {
+      const h = pagina({ galeriaEstilo: 'tela-cheia' }, { CAPITULO0000001: { ...RESUMO.CAPITULO0000001, capas: ['FOTO_A1_000000'] } });
+      expect(idsEm(h, '<div class="al-slides"')).toEqual(['FOTO_A1_000000']);
+      expect(h).not.toContain(SCRIPT_TROCA);
+    });
   });
 
   it('álbum família ou privado: sem foto na abertura e sem o link da pasta', () => {

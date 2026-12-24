@@ -1479,6 +1479,28 @@ export function normalizaPendentes(v, ocultas) {
 }
 
 /**
+ * A capa de um projeto na home: no cartão da grade e no cartão grande do
+ * destaque. Projeto com "Texto de abertura" e sem `thumbnailUrl` (álbum que
+ * nunca teve capa cadastrada) usa a mesma foto que a abertura do álbum usa
+ * (src/ui/album.js, `heroi`): a primeira "Foto de capa" do projeto e, se não
+ * houver, a primeira capa de capítulo escolhida (`capasEventos`). Só o próprio
+ * registro do evento: nada de leitura nova ao Drive na home. Nunca uma foto
+ * oculta (`comCapasVisiveis`).
+ * @param {import('./utils.js').Evento} registro
+ * @returns {string}
+ */
+export function capaDoCartao(registro) {
+  const e = comCapasVisiveis(registro);
+  if (e.thumbnailUrl) return e.thumbnailUrl;
+  if (!String(e.galeriaAbertura || '').trim()) return '';
+  const daLista = Array.isArray(e.photos) ? e.photos.find(u => typeof u === 'string' && u) : '';
+  if (daLista) return daLista;
+  const escolhidas = e.capasEventos && typeof e.capasEventos === 'object' ? Object.values(e.capasEventos) : [];
+  const id = escolhidas.find(v => typeof v === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(v));
+  return id ? urlLh3(id, 1200) : '';
+}
+
+/**
  * URL da foto redimensionada pelo próprio Google (lh3), sem chave. A largura é
  * o lado HORIZONTAL; o lh3 não amplia além do original.
  * @param {string} id

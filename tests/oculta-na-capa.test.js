@@ -88,7 +88,8 @@ const POR_CAPITULOS = { galeriaCapitulos: true };
 const SUPERFICIES = /** @type {[string, string, any, string][]} */ ([
   ['home: o cartão, o superdestaque e o og:image', '/', { pinned: true }, OUTRA],
   ['home: o cartão "Em breve" (borrado)', '/', { comingSoon: true }, OUTRA],
-  ['home: destaque máximo (cartão grande e popup)', '/', { destaqueMaximo: true }, OUTRA],
+  ['home: destaque máximo (cartão grande)', '/', { destaqueMaximo: true }, OUTRA],
+  ['home: destaque máximo, só com capa de evento escolhida', '/', { destaqueMaximo: true, galeriaAbertura: 'Oi, turma.', thumbnailUrl: '', photos: [], capasEventos: { a: OCULTA, b: OUTRA } }, OUTRA],
   ['home: álbum com abertura, sem miniatura', '/', { galeriaAbertura: 'Oi, turma.', thumbnailUrl: '' }, OUTRA],
   ['home: álbum com abertura, só com capa de evento escolhida', '/', { galeriaAbertura: 'Oi, turma.', thumbnailUrl: '', photos: [], capasEventos: { a: OCULTA, b: OUTRA } }, OUTRA],
   ['página do projeto: carrossel, visualizador, og:image e JSON-LD', '/formatura', {}, OUTRA],

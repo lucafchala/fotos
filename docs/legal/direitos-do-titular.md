@@ -21,6 +21,7 @@ Todos gratuitos (art. 18, §5º). Nenhum exige criar conta.
 | Declaração completa | **15 dias** | Art. 19, II |
 | Prometido publicamente no site | **15 dias** | `/privacidade` |
 | **Pedido envolvendo menor de idade** | **Prioridade** — tratar em 48 h | Compromisso próprio |
+| **Foto que mostre violência, humilhação, assédio, exploração ou abuso de menor** | **Na hora:** ocultar assim que o aviso for lido e analisar depois | Lei nº 15.211/2025, art. 29 ([avaliação](./avaliacao-eca-digital.md)). Exploração ou abuso: seguir também o [plano de incidentes](./plano-resposta-incidentes.md) |
 
 Pendente de avaliação jurídica: o art. 19, I, fala em resposta simplificada
 "imediatamente"; os 15 dias são o prazo do inciso II.

@@ -256,6 +256,8 @@ describe('a senha', () => {
   });
 
   it('sem guardar o cookie, o limite por IP (60/h) é o que segura', async () => {
+    // Relógio parado: a janela é de hora cheia, e 60 pedidos na virada caíam em duas.
+    vi.useFakeTimers({ toFake: ['Date'] });
     await grava([await projeto({ controleSenha: undefined, senha: SENHA })]);
     const ip60 = '203.0.113.60';
     for (let i = 0; i < 60; i++) expect((await entraPorSenha('errada-' + i, { ip: ip60 })).status).toBe(403);

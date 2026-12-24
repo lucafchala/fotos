@@ -1,23 +1,25 @@
-// Destaque máximo de um álbum no site (v3.3): a faixa no topo das páginas, o
-// cartão grande no começo da home e o popup da primeira visita. Só aparece com
-// a opção "Destaque máximo no site" marcada E o álbum LANÇADO (albumLancado:
-// visível e fora do "Em breve"). Álbum família/privado nunca é destacado.
+// Destaque máximo de um álbum no site (v3.3): a faixa no topo das páginas e o
+// cartão grande no começo da home. Só aparece com a opção "Destaque máximo no
+// site" marcada E o álbum LANÇADO (albumLancado: visível e fora do "Em breve").
+// Álbum família/privado nunca é destacado.
 //
 // Antes do lançamento, com a CONTAGEM (v6.1.10, pedido do dono em 03/12/2026:
 // "revelar o álbum agora que tem o timer"): álbum de domínio próprio com o
 // lançamento marcado e "Mostrar contagem" ligado também é destacado. A faixa e
 // o cartão mostram o relógio, que corre sozinho (SCRIPT_DESTAQUE_CONTA), e o
 // link vai para o domínio do álbum (a página "Em breve" com a contagem). Na
-// hora, o texto vira "o álbum está no ar". O popup fica para o lançamento
-// (ele aparece uma vez por aparelho; gastá-lo antes apagaria o de verdade).
+// hora, o texto vira "o álbum está no ar".
+//
+// O popup da primeira visita (v3.3) saiu na 6.18.0: ele abria por cima do
+// cartão, que já diz a mesma coisa, e do aviso de estatísticas.
 //
 // Cores do álbum da turma (o amarelo e o azul do Colégio Santa Cruz), sem
 // depender do tema da página onde entra.
 
 import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, exigeAprovacao } from '../utils.js';
-import { capaDoSite } from '../foto-rota.js';
+import { capaDoSite, capaDoSiteSrcset } from '../foto-rota.js';
 import { DOMINIOS_DE_ALBUM } from '../config.js';
-import { comCapasVisiveis } from '../drive.js';
+import { capaDoCartao, comCapasVisiveis } from '../drive.js';
 import { dataDoLancamento, chegaEmHTML, SCRIPT_FUSO } from './em-breve.js';
 
 /**
@@ -53,9 +55,10 @@ function dados(registro) {
   const origem = origemDoAlbum(slug);
   const proprio = origem !== 'https://fotos.lucafchala.com';
   const doDominio = Object.values(DOMINIOS_DE_ALBUM).find(a => a.slug === slug);
-  const capa = typeof e.thumbnailUrl === 'string' && /^https:\/\/lh3\.googleusercontent\.com\//.test(e.thumbnailUrl)
-    ? e.thumbnailUrl
-    : (Array.isArray(e.photos) ? e.photos.find(u => typeof u === 'string' && /^https:\/\/lh3\.googleusercontent\.com\//.test(u)) : '') || '';
+  // A mesma escolha do cartão da grade (`capaDoCartao`): o Entre Nós só tem as
+  // capas de evento, e com uma regra própria daqui o cartão grande saía sem foto.
+  const doGoogle = (/** @type {unknown} */ u) => typeof u === 'string' && /^https:\/\/lh3\.googleusercontent\.com\//.test(u);
+  const capa = [e.thumbnailUrl, ...(Array.isArray(e.photos) ? e.photos : []), capaDoCartao(e)].find(doGoogle) || '';
   const texto = String(e.galeriaAbertura || '').trim().split(/\n/)[0].slice(0, 200);
   return {
     slug,
@@ -123,6 +126,23 @@ export const SCRIPT_DESTAQUE_CONTA = `${SCRIPT_FUSO}(function () {
   tique();
 })();`;
 
+// A foto do cartão ocupa a linha inteira no celular e 6/11 dela a partir de 760 px.
+const CAPA_LARGURAS = [480, 640, 800, 1200, 1600];
+const CAPA_TAMANHOS = '(min-width:1312px) 681px, (min-width:760px) 53vw, 94vw';
+
+/**
+ * A foto do cartão, no tamanho da tela: uma largura só (1200 px em JPEG) pesava
+ * três vezes o que o celular precisa, e é a primeira imagem que a home pinta.
+ * @param {import('../utils.js').Evento} e @param {string} capa
+ * @param {((id: string) => string) | null} assina
+ */
+function fotoDoCartaoHTML(e, capa, assina) {
+  const tamanhos = `sizes="${CAPA_TAMANHOS}"`;
+  const webp = capaDoSiteSrcset(e, capa, CAPA_LARGURAS, { webp: true, assina });
+  const jpeg = capaDoSiteSrcset(e, capa, CAPA_LARGURAS, { assina });
+  return `<picture><source type="image/webp" srcset="${escape(webp)}" ${tamanhos}><img class="dq-c-img" src="${escape(capaDoSite(e, capa, 1200, { assina }))}" srcset="${escape(jpeg)}" ${tamanhos} alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer"></picture>`;
+}
+
 /**
  * O cartão grande no começo da home.
  * @param {import('../utils.js').Evento | null} e
@@ -132,7 +152,7 @@ export function cartaoDestaqueHTML(e, assina = null) {
   if (!e) return '';
   const d = dados(e);
   return `<section class="dq-cartao" aria-labelledby="dq-cartao-t">
-    ${d.capa ? `<img class="dq-c-img" src="${escape(capaDoSite(e, d.capa, 1200, { assina }))}" alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer">` : ''}
+    ${d.capa ? fotoDoCartaoHTML(e, d.capa, assina) : ''}
     <div class="dq-c-txt">
       <span class="dq-k">${escape(d.linha)}</span>
       <h2 id="dq-cartao-t">${escape(d.titulo)}</h2>
@@ -145,41 +165,7 @@ export function cartaoDestaqueHTML(e, assina = null) {
   </section>`;
 }
 
-/**
- * O popup da primeira visita (uma vez por aparelho e álbum; a lembrança fica
- * só no localStorage). Sem JS, não aparece — a faixa e o cartão continuam.
- * @param {import('../utils.js').Evento | null} e
- * @param {string} nonce
- * @param {((id: string) => string) | null} [assina] como em cartaoDestaqueHTML
- */
-export function popupDestaqueHTML(e, nonce, assina = null) {
-  if (!e) return '';
-  const d = dados(e);
-  // Em contagem, sem popup: ele é uma vez por aparelho e fica para o lançamento.
-  if (d.ate) return '';
-  return `<dialog class="dq-pop" id="dq-pop" aria-labelledby="dq-pop-t">
-    ${d.capa ? `<img src="${escape(capaDoSite(e, d.capa, 960, { assina }))}" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer">` : ''}
-    <div class="dq-pop-txt">
-      <span class="dq-k">${escape(d.linha)}</span>
-      <p class="dq-pop-t" id="dq-pop-t">${escape(d.titulo)}</p>
-      <p>O álbum está no ar. ${d.texto ? escape(d.texto) : ''}</p>
-      <div class="dq-pop-acoes"><a class="dq-btn" href="${escape(d.url)}" data-acao="destaque-popup">Ver o álbum</a><button type="button" class="dq-agora-nao" data-dq="fechar">Agora não</button></div>
-    </div>
-  </dialog>
-  <script nonce="${nonce}">(function () {
-    var d = document.getElementById('dq-pop');
-    if (!d || typeof d.showModal !== 'function') return;
-    var k = 'dq-visto:' + ${JSON.stringify(d.slug).replace(/</g, '\\u003c')};
-    try { if (localStorage.getItem(k)) return; } catch (e) { return; }
-    function marca() { try { localStorage.setItem(k, String(Date.now())); } catch (e) {} }
-    d.addEventListener('click', function (ev) { if (ev.target === d || (ev.target.getAttribute && ev.target.getAttribute('data-dq') === 'fechar')) { marca(); d.close(); } });
-    d.addEventListener('cancel', marca);
-    d.querySelector('.dq-btn').addEventListener('click', marca);
-    setTimeout(function () { if (!document.hidden) d.showModal(); }, 1200);
-  })();</script>`;
-}
-
-/** O CSS das três peças (paleta própria, independente do tema da página). */
+/** O CSS das peças (paleta própria, independente do tema da página). */
 export const DESTAQUE_CSS = `
 .dq-faixa{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem .8rem;min-height:44px;padding:.55rem 16px;background:#243580;color:#fff;text-decoration:none;font-size:.88rem;line-height:1.35;text-align:center}
 .dq-faixa:hover .dq-f-cta{text-decoration:underline}
@@ -187,7 +173,12 @@ export const DESTAQUE_CSS = `
 .dq-f-t b{font-weight:700}
 .dq-f-cta{font-weight:600;color:#f9de4b;white-space:nowrap}
 .dq-cartao{position:relative;display:grid;grid-template-columns:1fr;overflow:hidden;margin:0 0 1.5rem;border-radius:16px;background:linear-gradient(135deg,#172154,#243580);color:#fff;border:1px solid #2f4196}
-.dq-c-img{display:block;width:100%;height:100%;aspect-ratio:16/9;object-fit:cover;background:#1a2560}
+/* O source do picture também vira item da grade: sem escondê-lo, ele ocupa a
+   célula da foto, e o texto cai para a linha de baixo. */
+.dq-cartao picture{display:contents}
+.dq-cartao source{display:none}
+/* 3:2, a proporção das fotos: a foto sai inteira, e uma capa em pé não estica o cartão. */
+.dq-c-img{display:block;width:100%;height:100%;aspect-ratio:3/2;object-fit:cover;background:#1a2560}
 .dq-c-txt{padding:1.4rem 1.4rem 1.5rem}
 .dq-k{display:block;font-size:.7rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#f9de4b}
 .dq-cartao h2{font-size:clamp(1.9rem,5vw,3rem);font-weight:800;line-height:1;letter-spacing:-.02em;margin:.4rem 0 .6rem;overflow-wrap:anywhere}
@@ -200,17 +191,8 @@ export const DESTAQUE_CSS = `
 .dq-relogio b{font-size:1.6rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;color:#f9de4b}
 .dq-relogio i{font-style:normal;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#aab3d6}
 .dq-f-quando{font-variant-numeric:tabular-nums}
-.dq-dom{display:inline-block;margin:1rem 0 0 .9rem;font-size:.85rem;color:#aab3d6;vertical-align:middle}
-@media (min-width:760px){.dq-cartao{grid-template-columns:1.2fr 1fr}.dq-c-img{aspect-ratio:auto;min-height:300px}.dq-c-txt{align-self:center;padding:2rem}}
-.dq-pop{margin:auto;width:min(26rem,calc(100vw - 2rem));padding:0;border:0;border-radius:18px;overflow:hidden;background:#172154;color:#fff;box-shadow:0 30px 80px rgba(0,0,0,.5)}
-.dq-pop::backdrop{background:rgba(5,8,20,.7)}
-.dq-pop img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#1a2560}
-.dq-pop-txt{padding:1.2rem 1.3rem 1.3rem}
-.dq-pop-t{font-size:1.7rem;font-weight:800;letter-spacing:-.02em;margin:.3rem 0 .4rem}
-.dq-pop p{color:#d6dbef;line-height:1.5;font-size:.95rem}
-.dq-pop-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1rem}
-.dq-agora-nao{min-height:44px;margin-top:1rem;padding:0 .4rem;background:none;border:0;color:#aab3d6;font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer}
-@media (prefers-reduced-motion: no-preference){.dq-pop[open]{animation:dq-sobe .35s ease-out}@keyframes dq-sobe{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}}
+.dq-dom{display:inline-block;margin:1rem 0 0 .9rem;font-size:.85rem;color:#aab3d6}
+@media (min-width:760px){.dq-cartao{grid-template-columns:1.2fr 1fr}.dq-c-img{min-height:300px}.dq-c-txt{align-self:center;padding:2rem}}
 `;
 
 /**

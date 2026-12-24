@@ -283,3 +283,49 @@ describe('token velho é trocado antes do envio (v5.2.8)', () => {
     aviso.mockRestore();
   });
 });
+
+// O Cloudflare Access (segundo fator) cobre só o domínio do site, e o
+// `workers.dev` do mesmo Worker segue no ar por causa do smoke do deploy.
+describe('por um endereço sem segundo fator', () => {
+  const HOSTS = ['fotos.lucafchala.workers.dev', 'abc123-fotos.lucafchala.workers.dev'];
+  /** @param {string} host @param {Request} req */
+  const noHost = (host, req) => new Request(req.url.replace('fotos.lucafchala.com', host), req);
+  const comHash = async () => { const FOTOS = fakeKV(); FOTOS._store.set('admin_password', await hashPassword(SENHA)); return FOTOS; };
+  const sessoes = (/** @type {ReturnType<typeof fakeKV>} */ kv) => [...kv._store.keys()].filter(k => k.startsWith('admin_session:'));
+
+  it.each(HOSTS)('%s: a senha certa não entra, com a mesma resposta da errada', async host => {
+    siteverify(() => Response.json({ success: true }));
+    const FOTOS = await comHash();
+    const env = /** @type {any} */ (envCom({ FOTOS }));
+    const certa = await handleLogin(noHost(host, loginReq(SENHA, 'tok-1')), env, /** @type {any} */ (ctx()));
+    const errada = await handleLogin(noHost(host, loginReq('errada', 'tok-2')), env, /** @type {any} */ (ctx()));
+    expect(certa.headers.get('Location')).toBe('/dashboard?error=1');
+    expect(certa.headers.get('Set-Cookie')).toBeNull();
+    expect([errada.status, errada.headers.get('Location'), errada.headers.get('Set-Cookie')])
+      .toEqual([certa.status, certa.headers.get('Location'), certa.headers.get('Set-Cookie')]);
+    expect(sessoes(FOTOS)).toEqual([]);
+  });
+
+  it('o painel não abre ali nem com uma sessão válida: só o aviso com o endereço certo', async () => {
+    siteverify(() => Response.json({ success: true }));
+    const FOTOS = await comHash();
+    const env = /** @type {any} */ (envCom({ FOTOS }));
+    const entrou = await handleLogin(loginReq(SENHA, 'tok'), env, /** @type {any} */ (ctx()));
+    const cookie = (entrou.headers.get('Set-Cookie') || '').split(';')[0];
+    const abre = (/** @type {string} */ host) => worker.fetch(new Request(`https://${host}/dashboard`, { headers: { Cookie: cookie } }), env, /** @type {any} */ ({ waitUntil() {}, passThroughOnException() {} }));
+    const fora = await abre(HOSTS[0]);
+    const html = await fora.text();
+    expect(fora.status).toBe(200); // o smoke do deploy cobra o 200
+    expect(html).toContain('href="https://fotos.lucafchala.com/dashboard"');
+    expect(html).not.toContain('<form');
+    expect((await (await abre('fotos.lucafchala.com')).text()).length).toBeGreaterThan(html.length * 10);
+  });
+
+  it('na prévia (outro ambiente) o login segue valendo no workers.dev', async () => {
+    siteverify(() => Response.json({ success: true }));
+    const FOTOS = await comHash();
+    const res = await handleLogin(noHost(HOSTS[1], loginReq(SENHA, 'tok')), /** @type {any} */ (envCom({ FOTOS, AMBIENTE: 'previa' })), /** @type {any} */ (ctx()));
+    expect(res.headers.get('Location')).toBe('/dashboard');
+    expect(sessoes(FOTOS)).toHaveLength(1);
+  });
+});

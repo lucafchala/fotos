@@ -1,9 +1,14 @@
-import { PERSON_LD, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML, escape } from '../utils.js';
+import { PERSON_LD_COMPLETO, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML, escape } from '../utils.js';
 
 // "Sobre" (About) page — mirrors privacy.js structure (same head, dark
 // theme, back link, footer). The only dynamic content is the agenda badge
 // (#211), escaped like every interpolation. The copy below is a placeholder
 // the owner can edit freely.
+
+// O nome por extenso e o @: é o que as pessoas digitam na busca, e "Sobre"
+// sozinho não diz de quem é a página.
+const TITULO = 'Luca Ferriani Chala (@lucafchala) · Fotógrafo em São Paulo';
+
 /**
  * @param {string} [agenda] selo de agenda; vazio, nada aparece
  * @param {string} [nonce] nonce do CSP, para o bloco JSON-LD
@@ -18,12 +23,13 @@ export function aboutHTML(agenda = '', nonce = '') {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0a0a0a">
-  <title>Sobre Luca F. Chala · fotos</title>
+  <title>${TITULO}</title>
+  <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="https://fotos.lucafchala.com/sobre">
   ${socialMetaHTML({
     type: 'profile',
-    title: 'Sobre · Luca F. Chala',
-    description: 'Quem faz as fotos: formaturas, casamentos, ensaios e eventos, com o equipamento e o método por trás de cada projeto.',
+    title: TITULO,
+    description: 'Luca Ferriani Chala (Luca F. Chala, @lucafchala) fotografa formaturas, casamentos, ensaios e eventos em São Paulo. Como trabalha, equipamento e contato.',
     url: 'https://fotos.lucafchala.com/sobre',
   })}
   <meta property="profile:first_name" content="Luca">
@@ -35,10 +41,9 @@ export function aboutHTML(agenda = '', nonce = '') {
     url: 'https://fotos.lucafchala.com/sobre',
     inLanguage: 'pt-BR',
     mainEntity: {
-      ...PERSON_LD,
-      jobTitle: 'Photographer',
-      knowsAbout: ['Photography', 'Event photography'],
-      sameAs: ['https://lucafchala.com/', 'https://www.instagram.com/lucafchala'],
+      ...PERSON_LD_COMPLETO,
+      jobTitle: 'Fotógrafo',
+      knowsAbout: ['Fotografia', 'Fotografia de eventos'],
     },
   })}</script>` : ''}
   ${fontPreloadHTML()}
@@ -107,13 +112,14 @@ export function aboutHTML(agenda = '', nonce = '') {
     </a>
   </header>
   <main>
-    <h1>Sobre</h1>
-    <p class="tagline">Luca F. Chala · fotografia de formaturas, casamentos, ensaios e eventos</p>
+    <h1>Luca Ferriani Chala</h1>
+    <p class="tagline">Fotografia de formaturas, casamentos, ensaios e eventos · @lucafchala</p>
     ${agenda ? `<p class="agenda-selo">${escape(agenda)}</p>` : ''}
 
     <p class="intro">Olá, sou <strong>Luca F. Chala</strong>, fotógrafo. Registro formaturas, casamentos,
     ensaios e eventos com um olhar atento aos momentos que costumam passar despercebidos: as risadas,
     os abraços e os detalhes que tornam cada história única.</p>
+    <p>Meus outros projetos e contatos estão em <a href="https://lucafchala.com/" rel="me">lucafchala.com</a>.</p>
 
     <h2>Como eu trabalho</h2>
     <p>Cada projeto começa com uma conversa para entender o que você imagina. No dia, procuro ser

@@ -112,7 +112,7 @@ Desde a 3.8.8 há **uma regra só** para "o público pode ver este álbum?" (`al
 | `/galeria/entrenos2026` | 404 para o público; o dono, logado, vê tudo | Pública |
 | As fotos (`/f/…`) | 404 para o público, mesmo com o endereço completo; o dono, a editora e quem tem a senha da prévia veem | Públicas |
 | Busca pelo rosto | Só o dono, logado, e quem tem a senha da prévia testam (`buscaRostoAtiva(env, ev, dono)`) | Para todos, se a opção estiver marcada |
-| Destaque no site (faixa, cartão, popup, outros sites) | Nada | Aparece, se **Destaque máximo no site** estiver marcado |
+| Destaque no site (faixa, cartão, outros sites) | Nada | Aparece, se **Destaque máximo no site** estiver marcado |
 | Indexador da Amazon | Lê o álbum fechado com `ROSTO_INDEXADOR_TOKEN` | Igual |
 
 > **Projeto comum (sem domínio próprio):** "oculto" sozinho (`visible: false`) quer dizer só **não listado**, e quem tem o link da galeria entra; o que fecha as fotos é o **"Em breve"**. Para o álbum com domínio próprio isso mudou na 3.8.8: oculto também fecha (até a 3.8.7, oculto e com "Em breve" desmarcado, ele abria inteiro em `/galeria/<slug>` enquanto a raiz do domínio dizia "em breve").
@@ -187,8 +187,9 @@ Um projeto com **Texto de abertura** (a apresentação do álbum) não usa mais 
 
 Com **Destaque máximo no site** marcado e o álbum lançado, aparecem (`src/ui/destaque.js`):
 - a faixa azul no topo da home e das páginas dos outros projetos;
-- o cartão grande no começo da home;
-- o popup da primeira visita, uma vez por aparelho, lembrado só no `localStorage`.
+- o cartão grande no começo da home, com a mesma capa do cartão da grade (`capaDoCartao`, em `src/drive.js`) e o tamanho escolhido pela tela.
+
+Até a 6.17 havia também um popup na primeira visita. Saiu na 6.18.0: abria por cima do cartão, que já diz a mesma coisa.
 
 Se houver mais de um álbum marcado, vale o fixado.
 
@@ -217,7 +218,7 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 
 | Site | Jeito | PR | Observação |
 |---|---|---|---|
-| fotos.lucafchala.com | Próprio (faixa, cartão e popup) | #277, no ar | `src/ui/destaque.js` |
+| fotos.lucafchala.com | Próprio (faixa e cartão) | #277, no ar | `src/ui/destaque.js` |
 | lucafchala.com | Script | lucafchala/lucafchala.com#44 | `connect-src https://*.lucafchala.com` já cobre a API |
 | paste.lucafchala.com | Script | lucafchala/paste.lucafchala.com#16 | Páginas **geradas pelo dash** |
 | url.lucafchala.com | Script | lucafchala/url.lucafchala.com#16 | Páginas **geradas pelo dash** (índice e `404.html`) |

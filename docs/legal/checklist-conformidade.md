@@ -2,7 +2,7 @@
 
 > Redigido com auxílio de IA, sem revisão jurídica — decisão do responsável (29/10/2026). Ver [`README.md`](./README.md).
 >
-> **Última revisão:** 2026-12-23
+> **Última revisão:** 2026-12-24
 
 Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fora do site
 
@@ -61,6 +61,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | LIA | ✅ [`LIA.md`](./LIA.md) |
 | Política de retenção | ✅ [`politica-de-retencao.md`](./politica-de-retencao.md) |
 | Plano de resposta a incidentes | ✅ [`plano-resposta-incidentes.md`](./plano-resposta-incidentes.md) |
+| ECA Digital (Lei nº 15.211/2025) | 🟡 [`avaliacao-eca-digital.md`](./avaliacao-eca-digital.md): medidas feitas; se a lei alcança o site está pendente de avaliação jurídica |
 | Política de segurança | ✅ [`politica-seguranca-informacao.md`](./politica-seguranca-informacao.md) |
 | Mapeamento de transferência internacional | ✅ [`transferencia-internacional.md`](./transferencia-internacional.md) |
 | Modelos de autorização de imagem | ✅ [`termo-autorizacao-uso-imagem.md`](./termo-autorizacao-uso-imagem.md) |
@@ -81,7 +82,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | --- | --- |
 | Medidas técnicas documentadas | ✅ |
 | Controle de acesso ao painel | ✅ |
-| Segundo fator | ❌ TODO (magic link ou TOTP) |
+| Segundo fator | ✅ Cloudflare Access na frente do painel: um código enviado ao e-mail do responsável, antes da senha ([`RELEASE.md`](../RELEASE.md)). Pelo endereço `workers.dev`, que não passa pelo Access, o painel não abre |
 | Cifra em trânsito | ✅ TLS + HSTS 2 anos |
 | Cifra em repouso | ✅ Pelo provedor |
 | Registro de operações de segurança | ✅ TTL curto |
@@ -140,7 +141,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 
 7. Hospedar as fontes localmente e eliminar a transferência ao Google Fonts.
    *(Feito em 23/09/2026 — o Inter sai de `/fonts/`, e o Google Fonts saiu da CSP.)*
-8. Segundo fator no painel.
+8. Segundo fator no painel. *(Feito: Cloudflare Access no domínio do site.)*
 9. Concluir a migração da CSP (remover handlers inline, impor a política estrita).
    *(Feito em 17/10/2026 — #126: nenhum handler inline sobrou, e a estrita é a política aplicada.)*
 10. Registrar formalmente o encarregado, conforme o enquadramento de porte.

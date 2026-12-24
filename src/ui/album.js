@@ -15,7 +15,7 @@
 // As capas e as contagens vêm do RESUMO dos capítulos (drive.js), como os
 // cartões do índice simples: nenhuma listagem a mais.
 
-import { enderecoDoAlbum, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, footerLegalLinksHTML } from '../utils.js';
+import { enderecoDoAlbum, jsonParaScript, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, footerLegalLinksHTML } from '../utils.js';
 import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio, idDaCapa, comCapasVisiveis } from '../drive.js';
 import { urlFoto } from '../foto-rota.js';
 import { HONEYPOT_CSS } from '../security.js';
@@ -405,10 +405,15 @@ export function albumHTML(p) {
   let cssEstilo;
   if (estilo === 'tela-cheia') {
     const n = heroi.length;
-    // As fotos 2..n da troca ficam empilhadas sobre a 1ª (opacity 0), dentro
-    // da tela: o Chromium as promove a prioridade alta depois do layout e elas
-    // disputam a banda com a foto do LCP. Com "low" elas esperam a vez.
-    primeiraTela = `<header class="al-hero${n ? '' : ' al-sem-foto'}">${n ? `<div class="al-slides" aria-hidden="true">${heroi.map((id, i) => `<img ${fonteLh3(id, [960, 1600, 2400], '100vw', assina)} alt="" decoding="async" fetchpriority="${i === 0 ? 'high' : 'low'}" referrerpolicy="no-referrer">`).join('')}</div>` : ''}
+    // Só a 1ª foto (a do LCP) sai com endereço: as outras são baixadas por
+    // SCRIPT_TROCA, uma de cada vez, quando a vez delas chega. Empilhadas com
+    // `src`, as seis vinham juntas (1,8 MB no celular), mesmo para quem rolava
+    // a página logo. Sem script, fica a 1ª.
+    const slide = (/** @type {string} */ id, /** @type {number} */ i) => {
+      const fonte = fonteLh3(id, [960, 1600, 2400], '100vw', assina);
+      return `<img ${i ? fonte.replace(/^src=/, 'data-src=').replace(' srcset=', ' data-srcset=') : `${fonte} class="on"`} alt="" decoding="async" fetchpriority="${i ? 'low' : 'high'}" referrerpolicy="no-referrer">`;
+    };
+    primeiraTela = `<header class="al-hero${n ? '' : ' al-sem-foto'}">${n ? `<div class="al-slides" aria-hidden="true">${heroi.map(slide).join('')}</div>` : ''}
     <div class="al-hero-txt">${cabecalho()}</div><a class="al-desce" href="#sobre" aria-label="Rolar para baixo">⌄</a></header>`;
     cssEstilo = cssTelaCheia(n);
   } else if (estilo === 'mosaico') {
@@ -483,6 +488,11 @@ export function albumHTML(p) {
   const tituloPagina = marca ? titulo : `${titulo} — fotos`;
   // O endereço principal: a raiz do domínio próprio, quando há (v3.7.1).
   const canonico = enderecoDoAlbum(slug);
+  // O nome do site no Google ("Entre Nós", e não o endereço) sai do WebSite da
+  // raiz do domínio. Só com domínio próprio e com a página aberta à busca.
+  const ldSite = marca && indexavel
+    ? { '@context': 'https://schema.org', '@type': 'WebSite', name: marca.nome, alternateName: [titulo, new URL(canonico).hostname], url: canonico, inLanguage: 'pt-BR' }
+    : null;
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -498,6 +508,7 @@ export function albumHTML(p) {
   <title>${escape(tituloPagina)}</title>
   <link rel="canonical" href="${escape(canonico)}">
   ${socialMetaHTML({ title: titulo, description: descricao, url: canonico, image: ogImage.url, imageAlt: `Fotos de ${titulo}`, imageWidth: ogImage.width, imageHeight: ogImage.height , ...(marca ? { siteName: marca.siteName } : {}) })}
+  ${ldSite ? `<script type="application/ld+json" nonce="${p.nonce || ''}">${jsonParaScript(ldSite)}</script>` : ''}
   ${photoPreconnectHTML()}
   <style>
     ${fontFaceAlbumCSS()}
@@ -531,6 +542,7 @@ export function albumHTML(p) {
     <div class="al-legal">${footerLegalLinksHTML(marca ? 'https://fotos.lucafchala.com' : '')}</div>
   </footer>
   ${p.scripts}
+  ${estilo === 'tela-cheia' && heroi.length > 1 ? `<script nonce="${p.nonce || ''}">${SCRIPT_TROCA}</script>` : ''}
   ${apoio ? `<script nonce="${p.nonce || ''}">${SCRIPT_PIX}</script>` : ''}
   ${envio ? `<script nonce="${p.nonce || ''}">${SCRIPT_ENVIO}</script>` : ''}
   ${paginaDeEnvio ? `<script nonce="${p.nonce || ''}">${SCRIPT_ENVIO_PAGINA}</script>` : ''}
@@ -577,6 +589,40 @@ function apoioHTML(pix, nome, contas) {
       </div>
     </section>`;
 }
+
+/**
+ * A troca de fotos da tela cheia: a cada 6 s entra a próxima, se já chegou; só
+ * então a seguinte começa a baixar. Fora da tela ou com a aba escondida, para:
+ * quem rolou a página não paga pelas fotos que não vai ver. Com movimento
+ * reduzido ou economia de dados ligados, fica a 1ª.
+ */
+export const SCRIPT_TROCA = `(function () {
+  var c = document.querySelector('.al-slides'), f = c ? c.querySelectorAll('img') : [], rede = navigator.connection;
+  if (f.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches || (rede && rede.saveData)) return;
+  var atual = 0, vez = 1;
+  function busca() {
+    var m = f[vez], s = m.getAttribute('data-src');
+    if (!s) return;
+    m.srcset = m.getAttribute('data-srcset') || '';
+    m.src = s;
+    m.removeAttribute('data-src');
+    m.removeAttribute('data-srcset');
+  }
+  function passo() {
+    if (document.hidden || c.getBoundingClientRect().bottom <= 0) return;
+    var m = f[vez];
+    if (!m.complete) return;
+    if (m.naturalWidth && vez !== atual) {
+      f[atual].classList.remove('on');
+      m.classList.add('on');
+      atual = vez;
+    }
+    vez = (vez + 1) % f.length;
+    busca();
+  }
+  function comeca() { busca(); setInterval(passo, 6000); }
+  if (document.readyState === 'complete') comeca(); else addEventListener('load', comeca);
+})();`;
 
 // O botão "Copiar" (sem JS, o código continua no campo para copiar à mão).
 // Fora de crase, dollar-chave e barra invertida: JS dentro de template literal.
@@ -946,6 +992,7 @@ ${BOTAO_AJUDA_CSS}
 .al-legal a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 .75rem;color:var(--mudo);text-decoration:none}
 @media (hover:hover){.al-legal a:hover{color:var(--txt2);text-decoration:underline;text-underline-offset:3px}}
 .al-legal .footer-copyright{margin-top:.5rem}
+.al-legal .footer-copyright a{display:inline;min-height:0;min-width:0;padding:0;color:inherit;text-decoration:underline;text-underline-offset:3px}
 .ix-dono{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.5rem var(--pad);font-size:.8125rem;color:var(--mudo);background:var(--card);border-bottom:1px solid var(--borda);position:relative;z-index:3}
 .ix-dono a{color:var(--txt2);text-decoration:underline;text-underline-offset:2px;padding:.5rem 0}
 .ix-dono b{font-weight:600;color:var(--txt2);font-size:.75rem;border:1px solid ${P.dim};border-radius:4px;padding:.125rem .5rem}
@@ -953,16 +1000,12 @@ ${BOTAO_AJUDA_CSS}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 `;
 
-/** A tela cheia, com a troca de N fotos: cada uma fica 6 s, com 1 s de fusão. @param {number} n */
+/** A tela cheia, com a troca de N fotos (SCRIPT_TROCA): 1 s de fusão e a aproximação lenta. @param {number} n */
 function cssTelaCheia(n) {
-  const T = 6;
-  const total = Math.max(1, n) * T;
-  const pct = (/** @type {number} */ s) => `${((s / total) * 100).toFixed(2)}%`;
   const troca = n > 1
-    ? `.al-slides img{opacity:0;animation:al-troca ${total}s linear infinite}
-${Array.from({ length: n }, (_, i) => `.al-slides img:nth-child(${i + 1}){animation-delay:${i * T - 1}s}`).join('')}
-@keyframes al-troca{0%{opacity:0;transform:scale(1.08)}${pct(1)}{opacity:1}${pct(T)}{opacity:1}${pct(T + 1)}{opacity:0;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
-@media (prefers-reduced-motion: reduce){.al-slides img{animation:none;opacity:0}.al-slides img:first-child{opacity:1}}`
+    ? `.al-slides img{opacity:0;transition:opacity 1s linear}
+.al-slides img.on{opacity:1;animation:al-chega 6s linear both}
+@keyframes al-chega{from{transform:scale(1.08)}to{transform:scale(1)}}`
     : '';
   return `
 .al-hero{position:relative;min-height:100svh;display:flex;align-items:flex-end;overflow:hidden}

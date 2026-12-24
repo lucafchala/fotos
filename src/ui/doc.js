@@ -1,4 +1,4 @@
-import { escape, footerLegalLinksHTML, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { escape, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
 import { renderMarkdown } from './markdown.js';
 import { LEGAL_DOCS } from '../content/legal-docs.js';
 
@@ -128,10 +128,7 @@ export function docHTML(doc) {
     footer{text-align:center;padding:2rem 1rem;border-top:1px solid var(--border-hair);display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin-top:3rem}
     footer a{color:var(--footer-link);font-size:.8rem;text-decoration:none;letter-spacing:.12em;transition:color .2s}
     footer a:hover{color:var(--text-2)}
-    .footer-actions-legal{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;justify-content:center}
-    .legal-link{display:inline-flex;align-items:center;gap:.4rem;color:var(--footer-link);font-size:.8rem;text-decoration:none;letter-spacing:.1em;transition:color .2s}
-    .legal-link:hover{color:var(--text-2)}
-    .footer-copyright{font-size:.75rem;color:var(--footer-link);letter-spacing:.03em;text-align:center;width:100%;margin-top:.5rem}
+    ${FOOTER_CSS}
 
     @media (max-width:600px){ main{padding:.75rem 1.15rem 3.5rem} }
     @media (prefers-reduced-motion:reduce){ *{transition:none!important} }

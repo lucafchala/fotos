@@ -1466,7 +1466,8 @@ export const FOOTER_CSS = `
     .footer-actions-legal{display:flex;align-items:center;gap:0 1.25rem;flex-wrap:wrap;justify-content:center}
     .legal-link{display:inline-flex;align-items:center;min-height:44px;color:var(--footer-link);font-size:.8125rem;font-weight:400;letter-spacing:0;text-decoration:none;transition:color .2s}
     .legal-link:hover{color:var(--text)}
-    .footer-copyright{font-size:.75rem;font-weight:400;color:var(--footer-link);letter-spacing:0;text-align:center;width:100%;margin-top:.5rem}`;
+    .footer-copyright{font-size:.75rem;font-weight:400;color:var(--footer-link);letter-spacing:0;text-align:center;width:100%;margin-top:.5rem}
+    .footer-copyright a{display:inline;min-height:0;color:inherit;font-size:inherit;letter-spacing:inherit;text-decoration:underline;text-underline-offset:.18em}`;
 
 // Rodapé compartilhado por toda página pública, para não divergir conforme
 // links são adicionados. Ano calculado em runtime (páginas renderizam por
@@ -1479,6 +1480,10 @@ export const FOOTER_CSS = `
 // novamente" — e saiu junto com o tour: um ponto de extensão sem ninguém que o
 // use é convite para o rodapé voltar a divergir página a página, que é
 // exatamente o que esta função existe para impedir.
+//
+// O nome completo leva a lucafchala.com (6.18.0): é o texto que o buscador
+// liga à página da pessoa, e antes ele não aparecia em página nenhuma daqui
+// fora dos documentos legais.
 export function footerLegalLinksHTML(base = '') {
   const year = new Date().getFullYear();
   // `base` (v3.8.1): no domínio de um álbum (entrenos2026.com), as páginas do
@@ -1491,7 +1496,7 @@ export function footerLegalLinksHTML(base = '') {
       <a href="${base}/legal" class="legal-link">Legal</a>
       <a href="https://github.com/lucafchala/fotos" target="_blank" rel="noopener" class="legal-link">Código-fonte</a>
     </div>
-    <p class="footer-copyright">© ${year} Luca F. Chala. Todos os direitos reservados.</p>`;
+    <p class="footer-copyright">© ${year} <a href="https://lucafchala.com/" rel="author">Luca Ferriani Chala</a>. Todos os direitos reservados.</p>`;
 }
 
 // Botão de crédito do Instagram, usado duas vezes na página de projeto (seção
@@ -1641,6 +1646,16 @@ export const PERSON_LD = {
   '@id': PERSON_ID,
   name: 'Luca F. Chala',
   url: 'https://lucafchala.com/',
+};
+/**
+ * A mesma pessoa por extenso, para as páginas que falam dela (a home e /sobre):
+ * o nome completo e o @ são o que as pessoas digitam na busca. Fica fora do
+ * PERSON_LD porque a galeria o repete em cada foto.
+ */
+export const PERSON_LD_COMPLETO = {
+  ...PERSON_LD,
+  alternateName: ['Luca Ferriani Chala', 'Luca Chala', 'lucafchala'],
+  sameAs: ['https://lucafchala.com/', 'https://www.instagram.com/lucafchala'],
 };
 
 // 1200×630 (proporção 1.91:1) é o formato que Facebook, WhatsApp, LinkedIn e
@@ -2967,6 +2982,8 @@ export async function sendAutorEmail(env, d) {
   if (!(await cotaDeEmail(env))) return false;
   const esc = escape;
   const { assunto, frase } = textoAvisoAutor(d.tipo, !!d.ocultada);
+  // Quem teve a foto tirada sabe o motivo e por onde contestar (ECA Digital, art. 30).
+  const foraDaGaleria = ['removida', 'mantida', 'oculta'].includes(d.tipo);
   const motivos = /** @type {Record<string, string>} */ ({
     eu: 'a pessoa que pediu aparece na foto',
     menor: 'quem pediu é responsável por um menor que aparece na foto',
@@ -2981,11 +2998,11 @@ export async function sendAutorEmail(env, d) {
   <p style="color:#888;font-size:13px;margin-bottom:20px">fotos.lucafchala.com</p>
   <p style="font-size:14px;line-height:1.6;margin-bottom:12px">${esc(frase)}</p>
   <p style="font-size:14px;line-height:1.6;color:#444;margin:0 0 4px">Onde: ${onde}</p>
-  ${d.tipo === 'pedido' && d.motivo && motivos[d.motivo] ? `<p style="font-size:14px;line-height:1.6;color:#444;margin:0 0 4px">Motivo: ${esc(motivos[d.motivo])}</p>` : ''}
+  ${(d.tipo === 'pedido' || d.tipo === 'removida') && d.motivo && motivos[d.motivo] ? `<p style="font-size:14px;line-height:1.6;color:#444;margin:0 0 4px">Motivo: ${esc(motivos[d.motivo])}</p>` : ''}
   <p style="font-size:14px;line-height:1.6;color:#444;margin:0 0 12px">Data: ${esc(dataHoraBR())}</p>
   <p style="margin:0 0 12px"><a href="${link}"><img src="${thumb}" alt="Miniatura da foto" width="160" style="max-width:160px;border-radius:6px"></a></p>
   <p style="font-size:13px;line-height:1.6;color:#666"><a href="${link}" style="color:#888">Ver a foto</a></p>
-  <p style="margin-top:20px;font-size:13px;line-height:1.6;color:#666">O Luca cuida da resposta a quem pediu; você não precisa fazer nada. Dúvidas: <a href="mailto:privacidade@lucafchala.com" style="color:#888">privacidade@lucafchala.com</a>.</p>
+  <p style="margin-top:20px;font-size:13px;line-height:1.6;color:#666">${foraDaGaleria ? 'Não concorda? Escreva para' : 'O Luca cuida da resposta a quem pediu; você não precisa fazer nada. Dúvidas:'} <a href="mailto:privacidade@lucafchala.com" style="color:#888">privacidade@lucafchala.com</a>${foraDaGaleria ? ' dizendo por quê: o Luca relê o caso e responde em até 15 dias' : ''}.</p>
   <p style="margin-top:16px;font-size:12px;color:#bbb">Luca F. Chala · fotos.lucafchala.com</p>
 </div>`;
   const res = await fetch('https://api.resend.com/emails', {
@@ -3610,7 +3627,7 @@ export function perfBootScript(page, enabled, nonce = '') {
   function lh3(t){var m=/[/]f[/]([A-Za-z0-9_-]+)[/]([0-9]+)(j?)[?]k=/.exec(t.currentSrc||t.src||''),p=t.parentNode,s,i;if(!m)return false;
     t.removeAttribute('srcset');if(p&&p.nodeName==='PICTURE'){s=p.querySelectorAll('source');for(i=0;i<s.length;i++)p.removeChild(s[i]);}
     t.src='https://lh3.googleusercontent.com/d/'+m[1]+'=w'+m[2]+(m[3]?'':'-rw');return true;}
-  function settle(e){var t=e.target;if(!t||t.tagName!=='IMG'||!t.closest||!t.closest('.thumb,.dq-cartao,.dq-pop'))return;if(e.type==='error'&&lh3(t))return;window.imgSettled(t,e.type==='load');}
+  function settle(e){var t=e.target;if(!t||t.tagName!=='IMG'||!t.closest||!t.closest('.thumb,.dq-cartao'))return;if(e.type==='error'&&lh3(t))return;window.imgSettled(t,e.type==='load');}
   document.addEventListener('load',settle,true);
   document.addEventListener('error',settle,true);
   addEventListener('DOMContentLoaded',function(){
@@ -3749,12 +3766,12 @@ export function filhosDoAlbum(eventos, slugDoAlbum) {
  * ícone da tela inicial, nome no cartão de link. Sem domínio próprio: null (as
  * páginas seguem com a marca do fotos e o manifest dele).
  * @param {string} slug
- * @returns {{ icone: string, apple: string, siteName: string } | null}
+ * @returns {{ icone: string, apple: string, siteName: string, nome: string } | null}
  */
 export function marcaDoAlbum(slug) {
   const dono = paiDoAlbum(slug) || slug;
   const a = Object.values(DOMINIOS_DE_ALBUM).find(x => x.slug === dono);
-  return a ? { icone: '/icon-entrenos.svg', apple: '/apple-touch-entrenos.png', siteName: `${a.titulo} · ${a.linha}` } : null;
+  return a ? { icone: '/icon-entrenos.svg', apple: '/apple-touch-entrenos.png', siteName: `${a.titulo} · ${a.linha}`, nome: a.titulo } : null;
 }
 
 /**

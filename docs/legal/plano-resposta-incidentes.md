@@ -225,6 +225,24 @@ Uma lição aprendida que não vira mudança de código ou de processo não é l
 
 ---
 
+## Conteúdo de exploração ou abuso de criança ou adolescente
+
+Não é vazamento de dados, mas também não pode esperar. Vale para foto ou vídeo
+enviado por alguém que mostre exploração ou abuso sexual, sequestro ou
+aliciamento (Lei nº 15.211/2025, art. 27; Decreto nº 12.880/2026, arts. 36 a 39).
+
+1. **Ocultar na hora**, pelo visualizador da galeria. Não analisar antes.
+2. **Não baixar, não reenviar e não apagar.** A lei manda guardar o arquivo e os
+   dados de quem enviou até a autoridade confirmar que recebeu. O registro do
+   envio (data, IP, nome do crédito) está no D1.
+3. **Comunicar à Polícia Federal**, que recebe esses avisos pelo Centro Nacional
+   de Triagem de Notificações (arts. 36 e 37 do Decreto). Conferir o canal no
+   site da Polícia Federal na hora. O **Disque 100** também recebe a denúncia.
+4. **Só depois da confirmação**, apagar o arquivo do Drive e as cópias do site.
+5. Anotar data, hora e protocolo, sem descrever a imagem.
+
+---
+
 ## Contatos
 
 | Papel | Contato |

@@ -1,7 +1,7 @@
-import { urlLh3, comCapasVisiveis } from '../drive.js';
+import { capaDoCartao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
-import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, PERSON_LD, formatDateCurta, formatDatePT, sortEvents, eventYear, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
+import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
+import { escape, jsonParaScript, PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, formatDateCurta, formatDatePT, sortEvents, eventYear, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 const SITE_TITLE = 'Fotos de Luca F. Chala · Eventos, formaturas e viagens';
@@ -33,27 +33,6 @@ const FEATURED_SIZES = '(min-width:1312px) 749px, (min-width:900px) 60vw, 100vw'
 // sobre esse limite e ainda pede ~1/4 dos 46 KiB de antes.
 const SOON_WIDTHS = [320];
 const SOON_FEATURED_WIDTHS = [640];
-
-/**
- * Capa do cartão da home. Projeto com "Texto de abertura" e sem `thumbnailUrl`
- * (álbum que nunca teve capa cadastrada) usa a mesma foto que a abertura do
- * álbum usa (src/ui/album.js, `heroi`): a primeira "Foto de capa" do projeto e,
- * se não houver, a primeira capa de capítulo escolhida (`capasEventos`). Só o
- * próprio registro do evento: nada de leitura nova ao Drive na home. Nunca uma
- * foto oculta (`comCapasVisiveis`).
- * @param {import('../utils.js').Evento} registro
- * @returns {string}
- */
-export function capaDoCartao(registro) {
-  const e = comCapasVisiveis(registro);
-  if (e.thumbnailUrl) return e.thumbnailUrl;
-  if (!String(e.galeriaAbertura || '').trim()) return '';
-  const daLista = Array.isArray(e.photos) ? e.photos.find(u => typeof u === 'string' && u) : '';
-  if (daLista) return daLista;
-  const escolhidas = e.capasEventos && typeof e.capasEventos === 'object' ? Object.values(e.capasEventos) : [];
-  const id = escolhidas.find(v => typeof v === 'string' && /^[A-Za-z0-9_-]{10,200}$/.test(v));
-  return id ? urlLh3(id, 1200) : '';
-}
 
 /**
  * @param {import('../utils.js').Evento[]} events
@@ -239,7 +218,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     visible.length > 0 ? `${visible.length} ${visible.length === 1 ? 'projeto' : 'projetos'}` : '',
     ogPeriod ? `de ${ogPeriod.replace('–', ' a ')}` : '',
   ].filter(Boolean).join(' ');
-  const ogDescription = previewDescription([], `Fotos de Luca F. Chala: formaturas, eventos da escola, aniversários e viagens, com galerias para ver e baixar.${ogNumeros ? ` ${ogNumeros}.` : ''}`);
+  const ogDescription = previewDescription([], `Fotos de Luca Ferriani Chala (@lucafchala): formaturas, eventos da escola, aniversários e viagens, com galerias para ver e baixar.${ogNumeros ? ` ${ogNumeros}.` : ''}`);
 
   const ldItems = visible.slice(0, 12).map((e, i) => ({
     '@type': 'ListItem',
@@ -247,17 +226,25 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     url: `${SITE_URL}/${e.slug}`,
     name: e.title,
   }));
-  const jsonLd = visible.length > 0
-    ? JSON.stringify({
-        '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: SITE_TITLE,
-        url: `${SITE_URL}/`,
-        inLanguage: 'pt-BR',
-        author: PERSON_LD,
-        mainEntity: { '@type': 'ItemList', numberOfItems: ldItems.length, itemListElement: ldItems },
-      }).replace(/</g, '\\u003c')
-    : '';
+  // O nome do site no Google sai do WebSite da raiz do domínio, e de nenhuma
+  // outra página; o domínio entra como segunda opção.
+  const ldSite = {
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    alternateName: ['Fotos de Luca F. Chala', new URL(SITE_URL).hostname],
+    url: `${SITE_URL}/`,
+    inLanguage: 'pt-BR',
+    publisher: PERSON_LD_COMPLETO,
+  };
+  const ldAcervo = {
+    '@type': 'CollectionPage',
+    name: SITE_TITLE,
+    url: `${SITE_URL}/`,
+    inLanguage: 'pt-BR',
+    author: PERSON_LD,
+    mainEntity: { '@type': 'ItemList', numberOfItems: ldItems.length, itemListElement: ldItems },
+  };
+  const jsonLd = jsonParaScript({ '@context': 'https://schema.org', '@graph': visible.length > 0 ? [ldSite, ldAcervo] : [ldSite] });
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -269,6 +256,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0a0a0a">
   <title>${SITE_TITLE}</title>
+  <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="${SITE_URL}/">
   ${socialMetaHTML({
     title: SITE_TITLE,
@@ -279,7 +267,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     imageWidth: ogImage.width,
     imageHeight: ogImage.height,
   })}
-  ${jsonLd ? `<script type="application/ld+json" nonce="${nonce}">${jsonLd}</script>` : ''}
+  <script type="application/ld+json" nonce="${nonce}">${jsonLd}</script>
   ${fontPreloadHTML()}
   ${photoPreconnectHTML()}
   <style>
@@ -312,11 +300,12 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     .logo{font-size:1.125rem;font-weight:500;letter-spacing:0;line-height:1.2;color:var(--text-2)}
     .logo strong{font-weight:inherit;color:var(--text)}
     main{max-width:1280px;margin:0 auto;padding:.5rem 1rem 5rem}
-    /* Colapsa ao rolar pra baixo (toggle no script) pra liberar espaço em
-       telas pequenas. max-height, não transform, porque precisa liberar o
-       espaço de verdade — overflow:hidden esconde o miolo na transição. */
-    .controls-wrap{position:sticky;top:0;z-index:10;background:var(--bg-wrap);padding:.75rem 0 0;max-height:400px;overflow:hidden;transition:max-height .25s ease,padding .25s ease}
-    .controls-wrap.controls-collapsed{max-height:0;padding-top:0;padding-bottom:0}
+    /* Sai da tela ao rolar pra baixo (toggle no script). Com transform, e não
+       com max-height: encolher a barra mudava a altura da página, e no fim dela
+       a rolagem voltava sozinha e reabria a barra, sem parar. O foco pelo
+       teclado traz a barra de volta. */
+    .controls-wrap{position:sticky;top:0;z-index:10;background:var(--bg-wrap);padding:.75rem 0 0;transition:transform .25s ease}
+    .controls-wrap.controls-collapsed:not(:focus-within){transform:translateY(-100%)}
     .controls{display:flex;flex-direction:row;align-items:center;gap:.75rem;padding-bottom:.75rem}
     .search-input{flex:1;min-width:0;max-width:340px;min-height:44px;background:var(--bg-input);border:1px solid var(--bg-card-border);color:var(--text);padding:.5rem 1rem;border-radius:10px;font-family:inherit;font-size:1rem;outline:none;transition:border-color .16s var(--ease);-webkit-appearance:none}
     .search-input::placeholder{color:var(--text-ph)}
@@ -478,7 +467,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     ${agenda ? `<p class="agenda-selo">${escape(agenda)}</p>` : ''}
   </header>
   <main>
-    <h1 class="sr-only">Galeria de fotos</h1>
+    <h1 class="sr-only">Galeria de fotos de Luca F. Chala</h1>
     ${cartaoDestaqueHTML(destaque, destaque && assinaturas.get(destaque.slug))}
     ${controlsHTML}
     <div class="grid">${cards}</div>
@@ -490,7 +479,6 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     ${footerLegalLinksHTML()}
   </footer>
 
-  ${popupDestaqueHTML(destaque, nonce, destaque && assinaturas.get(destaque.slug))}
   ${contagemDestaqueHTML(destaque, nonce)}
   <aside class="cookie-notice" id="cookie-notice" aria-label="Aviso de cookies">
     <span>Usamos cookies essenciais e medição anônima de acesso. <a href="/privacidade">Saiba mais</a>.</span>
@@ -709,17 +697,22 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
         if (cn) cn.classList.remove('show');
       });
 
-      // Colapsa a busca ao rolar pra baixo (reabre ao rolar pra cima ou perto
-      // do topo). Não colapsa com filtro ativo ou busca focada, pra não sumir
+      // Esconde a busca ao rolar pra baixo (volta ao rolar pra cima). Só quando
+      // ela já está grudada no topo: antes disso sobraria um vão no lugar dela.
+      // Não esconde com filtro ativo ou busca focada, pra não sumir
       // "N resultados"/"Limpar filtros" no meio do uso.
       var controlsWrap = document.querySelector('.controls-wrap');
       if (controlsWrap) {
         var lastScrollY = window.scrollY || document.documentElement.scrollTop;
         var controlsTicking = false;
+        var grudada = function() {
+          var antes = controlsWrap.previousElementSibling;
+          return (antes ? antes.getBoundingClientRect().bottom : controlsWrap.parentElement.getBoundingClientRect().top) < 0;
+        };
         var onControlsScroll = function() {
           var y = window.scrollY || document.documentElement.scrollTop;
           var delta = y - lastScrollY;
-          if (y < 48) {
+          if (!grudada()) {
             controlsWrap.classList.remove('controls-collapsed');
           } else if (!isFiltering() && document.activeElement !== searchEl) {
             if (delta > 4) controlsWrap.classList.add('controls-collapsed');
