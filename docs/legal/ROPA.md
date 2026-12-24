@@ -91,7 +91,7 @@ Formulário em `/suporte`; handler `handleSupportRequest()` (`src/rota-pedidos.j
 | --- | --- |
 | **Dados** | `views:<slug>` e `drive_clicks:<slug>` — inteiros agregados por projeto. Desde a v2.0: a mesma contagem **por dia** (`d:<AAAA-MM-DD>:<chave>`), e quantos acessos ao Drive o portão liberou por **modo de verificação**; desde a v3.1, nos projetos com capítulos, as aberturas e os downloads também **por capítulo** (`galeria:<slug>:<capítulo>…`, o mesmo tipo de número) (`gate:turnstile`, `gate:email`, `gate:noscript`, também por dia). |
 | **Dado pessoal?** | **Não.** É contagem agregada, sem identificador, sem sessão, sem perfil. A contagem por dia e por modo continua sendo só número: não leva IP, projeto (no caso do modo), cookie nem horário — o dia é o menor recorte. |
-| **Cookie associado** | `fv_<slug>=1`, expira em 1 h, `SameSite=Lax`, escopo do próprio projeto. Serve só para não contar a mesma visita duas vezes na mesma hora. Não identifica, não persiste, não é lido por terceiro. |
+| **Cookie associado** | `fv_<slug>=1`, expira em 1 h, `Secure`, `SameSite=Lax`, escopo do próprio projeto. Serve só para não contar a mesma visita duas vezes na mesma hora. Não identifica, não persiste, não é lido por terceiro. |
 | **Base legal** | **Art. 7º, IX** (legítimo interesse — métrica própria). |
 | **Retenção** | Totais: indefinida (agregado, sem titular), apagados junto com o projeto. Série por dia: **400 dias**, podada automaticamente no primeiro incremento de cada dia (`Counter`, `src/counters.js`) e apagada junto com o projeto. |
 
@@ -132,6 +132,7 @@ Formulário em `/suporte`; handler `handleSupportRequest()` (`src/rota-pedidos.j
 | **Finalidade** | Conter força bruta e abuso; alertar o controlador. |
 | **Base legal** | **Art. 7º, IX** + **art. 16, I** (guarda para exercício regular de direito). |
 | **Retenção** | Curta. Janela fixa: de 10 min a 24 h, apagada pelo alarme do objeto. Balde de fichas (portão do Drive, código por e-mail): apagado assim que enche de novo — minutos a poucas horas. Nenhum registro de segurança sobrevive além disso. O limite por endereço do código por e-mail usa o **hash SHA-256** do e-mail como nome do objeto, nunca o e-mail. |
+| **Cookies da Cloudflare** | `cf_clearance` (1 ano, `HttpOnly`, `Secure`) e `__cf_ob` (sessão), gravados pela Cloudflare ao entregar as páginas. O primeiro registra que o navegador passou na verificação contra robôs; o segundo ela não documenta. O site não lê nenhum dos dois. |
 | **Nota** | O alerta de login e o de varredura pelo caminho sem Turnstile incluem, por e-mail ao controlador, o IP de origem — é o que permite agir (bloqueio no firewall, consulta ao registro). Os alertas de erro (`sendErrorAlert`) **nunca** incluem IP, cabeçalhos ou corpo de requisição — só mensagem, stack truncada e rota. |
 
 ---

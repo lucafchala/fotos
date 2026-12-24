@@ -8,7 +8,7 @@
 //  4. o favicon e o cartão de link do entrenos2026.com;
 //  5. o painel tem o interruptor e grava o campo (faltou até a 3.4.0).
 import { describe, it, expect, vi } from 'vitest';
-import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, destaqueParaApi, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
+import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, destaqueParaApi, DESTAQUE_CSS, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
 import { albumLancado } from '../src/utils.js';
 import { OG_ENTRENOS } from '../src/content/og-entrenos.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
@@ -87,6 +87,18 @@ describe('script dos outros sites', () => {
     expect(DESTAQUE_EMBED_JS).toContain('["entrenos2026.com"]');
     expect(DESTAQUE_EMBED_JS).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
     expect(DESTAQUE_EMBED_JS).toContain("credentials: 'omit'");
+  });
+
+  it('no celular, a faixa é uma linha: some o selo e o "está no ar", nunca a contagem', () => {
+    // As duas cópias daqui (a faixa do fotos e a dos outros sites) escondem os
+    // mesmos dois trechos até 480 px. O texto escondido tem de estar no elemento
+    // certo: sem a classe, a regra não esconde nada e ninguém percebe.
+    expect(DESTAQUE_CSS).toContain('@media (max-width:480px){.dq-f-k,.dq-f-ar{display:none}}');
+    const h = faixaDestaqueHTML(ALBUM);
+    expect(h).toContain('class="dq-f-k"');
+    expect(h).toContain('<span class="dq-f-ar"> · o álbum está no ar</span>');
+    expect(DESTAQUE_EMBED_JS).toMatch(/@media \(max-width:480px\)\{[^@]*\.k,\.r\{display:none\}\}/);
+    expect(DESTAQUE_EMBED_JS).toContain("if (!conta) q.className = 'r';");
   });
 });
 

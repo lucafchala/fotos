@@ -205,6 +205,8 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 
 - O script pergunta a `GET /api/destaque` (CORS aberto). Se houver álbum lançado, desenha a faixa num shadow root fechado, sem `innerHTML` e sem cookie.
 - O × esconde a faixa por 3 dias (`localStorage`, chave `lfc-destaque-fechado:<slug>`).
+- Até 480 px a faixa é **uma linha só**, título e botão (6.18.1): some o selo e o "o álbum está no ar". Na contagem, a data e o relógio ficam. A regra se repete nas três cópias da faixa (`DESTAQUE_CSS` e `DESTAQUE_EMBED_JS` em `src/ui/destaque.js`, o `destaque.css` de keys, pays, proof e rg, e o `app.css` do status): mudou numa, mude em todas.
+- Onde a página é uma coluna com margem, a faixa vira um cartão arredondado, com 16 px embaixo.
 - Se o site tiver CSP, `https://fotos.lucafchala.com` entra em `script-src` e em `connect-src`. O `style-src` precisa de `'unsafe-inline'`, porque o estilo vai num `<style>` dentro do shadow root.
 - No próprio fotos e nos domínios de álbum, o script não faz nada (a página já tem a faixa dela).
 

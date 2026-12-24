@@ -231,7 +231,7 @@ export async function handleEventPage(request, env, slug, ctx, nonce, headOnly =
     nonce
   );
   if (unlisted || restricted || !albumAbertoAoPublico(event) || controleLigado(event) || validadeDaGaleria(event).estado !== 'sem') res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  if (counts) res.headers.append('Set-Cookie', `${cookieName}=1; Max-Age=3600; Path=/${slug}; SameSite=Lax`);
+  if (counts) res.headers.append('Set-Cookie', `${cookieName}=1; Max-Age=3600; Path=/${slug}; Secure; SameSite=Lax`);
   return await comFaixaDeValidade(res, event);
 }
 
