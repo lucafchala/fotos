@@ -17,12 +17,13 @@
 | [`plano-resposta-incidentes.md`](./plano-resposta-incidentes.md) | O que fazer nas primeiras horas, critério de comunicação à ANPD e aos titulares, modelos prontos | Art. 48; Res. CD/ANPD nº 15/2024 |
 | [`politica-seguranca-informacao.md`](./politica-seguranca-informacao.md) | As medidas técnicas e administrativas que o art. 46 exige que existam — e a evidência de cada uma no código | Art. 46, 47, 49 |
 | [`termo-autorizacao-uso-imagem.md`](./termo-autorizacao-uso-imagem.md) | Modelos para assinatura: adulto, responsável por menor, e instituição contratante | Art. 7º I, art. 14; CC art. 20 |
+| [`avaliacao-eca-digital.md`](./avaliacao-eca-digital.md) | O que o ECA Digital pede, o que vale para este site e como ele está | Lei nº 15.211/2025; Decreto nº 12.880/2026 |
 | [`checklist-conformidade.md`](./checklist-conformidade.md) | Estado item a item: o que está pronto, o que falta e o que foi decidido pelo responsável | — |
 
 ## Estes arquivos são publicados no site
 
-Cada documento desta pasta (mais o `SECURITY.md` da raiz) tem **página própria**
-em `https://fotos.lucafchala.com/legal/<slug>`, listada na
+Os documentos desta pasta (menos este `README.md` e o checklist) e o
+`SECURITY.md` da raiz têm **página própria** em `https://fotos.lucafchala.com/legal/<slug>`, listada na
 [Central de Transparência](https://fotos.lucafchala.com/legal). O visitante lê
 tudo sem sair do site — nenhum link manda ninguém para o repositório.
 
@@ -92,6 +93,7 @@ Reveja **quando**:
 - mudar um prazo de retenção no código (`CONSENT_RETENTION_DAYS` em `src/consentimento.js`, `REMOVAL_RETENTION_DAYS` em `src/rota-pedidos.js`) → `politica-de-retencao`;
 - mudar o texto dos Termos (`src/ui/terms.js` + `TERMS_VERSION`) → `LIA`, `termo-autorizacao-uso-imagem`;
 - mudar um campo coletado no gate do Drive (`CONSENT_COLS` em `src/consentimento.js`) → `ROPA`, `RIPD`;
+- o site ganhar conta de visitante, conversa, comentário, anúncio ou venda → `avaliacao-eca-digital`;
 - ocorrer um incidente → `plano-resposta-incidentes` (a lição aprendida volta para o plano).
 
 E de todo modo **uma vez por ano**, mesmo sem mudança — a revisão anual é o que

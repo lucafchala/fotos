@@ -3,7 +3,8 @@
 // usa (primeira "Foto de capa", depois a primeira capa de capítulo escolhida).
 // Também prende o reduced-motion do índice da galeria sem abertura.
 import { describe, it, expect } from 'vitest';
-import { galleryHTML, capaDoCartao } from '../src/ui/gallery.js';
+import { galleryHTML } from '../src/ui/gallery.js';
+import { capaDoCartao } from '../src/drive.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 
 const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz012345';

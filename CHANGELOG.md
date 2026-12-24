@@ -21,6 +21,37 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.18.0] — 24/12/2026
+
+**Na home**
+
+- **O cartão grande do lançamento tem foto.** O álbum que só tem capa escolhida nos eventos saía sem imagem.
+- **O aviso de lançamento não abre mais por cima da home.** Ele repetia a faixa e o cartão grande que já estão na página.
+- **O fim da home não treme mais.** A barra de busca abria e fechava sem parar quando a rolagem chegava ao fim da página.
+
+**No álbum**
+
+- **A capa de tela cheia abre mais leve.** Só a primeira foto baixa junto com a página; as outras chegam uma a uma, depois. Com economia de dados ou menos movimento ligados, fica só a primeira.
+- **As capas saem do próprio site**, sem passar pelo Google.
+
+**Na busca do Google**
+
+- **O nome completo e o @lucafchala** estão na descrição da home, em `/sobre` e no rodapé de todas as páginas, com link para lucafchala.com. `/sobre` e `/equipamentos` dizem no título de quem são.
+- **O nome do site** ("fotos · Luca F. Chala" e "Entre Nós") está declarado para o resultado da busca, que hoje pode mostrar só o endereço.
+- **Miniatura grande** liberada no resultado da home, dos projetos e de `/sobre`.
+
+**Privacidade**
+
+- **Para pais e responsáveis:** um resumo do que o site tem, qual é o risco e como tirar uma foto, em `/privacidade` e na ajuda do álbum.
+- **ECA Digital:** a avaliação do site diante da lei está em `/legal/eca-digital`.
+- **Quem teve uma foto tirada do álbum** recebe o motivo e o caminho para contestar.
+
+**Por dentro**
+
+- **O segundo fator do painel vale em qualquer endereço.** O `workers.dev` do site não passa pelo Cloudflare Access, então ali o painel não abre nem com a senha certa. Os documentos legais, que diziam não haver segundo fator, foram corrigidos.
+- Plano de incidentes: o que fazer se alguém enviar conteúdo de exploração ou abuso.
+- O estilo do rodapé das páginas legais e de suporte é uma cópia só (`FOOTER_CSS`).
+
 ## [6.17.2] — 24/12/2026
 
 **Na galeria e no álbum**

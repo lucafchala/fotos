@@ -15,7 +15,7 @@
 //   node scripts/verifica-celular.mjs --slug=outro-album
 //   VERIFICA_SLUG=outro-album node scripts/verifica-celular.mjs
 // Sem nenhum dos dois, o padrão é entrenos2026, como sempre foi.
-/* global screen, document, window, getComputedStyle, NodeFilter, location */
+/* global screen, document, window, getComputedStyle, NodeFilter, location, requestAnimationFrame */
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
@@ -714,6 +714,28 @@ for (const tela of TELAS) {
   const depois = await visiveis();
   registra(antes === 12 && depois === 40, 'Início: rolar até o fim carrega mais eventos sozinho (12 → 40)', { antes, depois });
   registra(!(await page.locator('#load-more').isVisible()), 'Início: com tudo à mostra, o "Carregar mais" some', '');
+  // No fim da página a barra de busca ficava abrindo e fechando sem parar
+  // (6.18.0): encolher mudava a altura da página, e a rolagem voltava sozinha.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(500);
+  const noFim = await page.evaluate(() => new Promise(resolve => {
+    const barra = /** @type {HTMLElement} */ (document.querySelector('.controls-wrap'));
+    /** @type {Set<string>} */
+    const estados = new Set();
+    let n = 0;
+    const f = () => { estados.add(`${window.scrollY} ${barra.className}`); if (++n < 40) requestAnimationFrame(f); else resolve([...estados]); };
+    f();
+  }));
+  registra(noFim.length === 1 && /controls-collapsed/.test(noFim[0]), 'Início: no fim da página a barra de busca fica escondida e parada', noFim);
+  const barraTopo = () => page.evaluate(() => Math.round(/** @type {HTMLElement} */ (document.querySelector('.controls-wrap')).getBoundingClientRect().top));
+  await page.focus('#search');
+  await page.waitForTimeout(400);
+  const comFoco = await barraTopo();
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
+  await page.mouse.wheel(0, -300);
+  await page.waitForTimeout(500);
+  const subindo = await barraTopo();
+  registra(comFoco === 0 && subindo === 0, 'Início: o foco pelo teclado e rolar para cima trazem a barra de volta', { comFoco, subindo });
   await page.fill('#search', 'Evento 3');
   await page.waitForTimeout(150);
   const busca = await visiveis();

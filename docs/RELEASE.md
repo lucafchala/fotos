@@ -67,6 +67,8 @@ Para devolver um export a um banco vazio: `npx wrangler d1 execute fotos-consent
 3. Política *Allow* para o e-mail do administrador, login por One-time PIN.
 4. Teste em janela anônima: `/dashboard` pede o PIN antes da senha do painel.
 
+O Access cobre só o domínio. Pelo `workers.dev` de produção (que o smoke usa) o painel não abre: a página dá o endereço certo e o login recusa até a senha correta (`semSegundoFator()` em `src/rota-login.js`). Se o código do Access não chegar, desligue a aplicação no Zero Trust: o `workers.dev` não serve de atalho.
+
 Para as prévias de PR: uma segunda aplicação em `*.preview.fotos.lucafchala.com` com a mesma política (feita em 25/10/2026, nome `fotos.lucafchala.com previas`). Ela cobre só o domínio próprio da prévia. O endereço `*-fotos.lucafchala.workers.dev` da mesma prévia **continua sem Access**: na aba *Domains* do Worker o "Enable Access" dessa linha leva à aba *Access*, cujo botão cria uma política para o **Worker inteiro**, o que pode alcançar a rota `workers.dev` de produção. Por isso não foi ligado; a proteção desse endereço é manter o KV de prévia sem links reais de álbuns (seção abaixo). O smoke de produção do `deploy.yml` não passa pelas prévias e não é afetado. Atenção: esse smoke usa o endereço `workers.dev` do Worker de produção (o domínio `fotos.lucafchala.com` responde 403 a cliente que não é navegador). Se o Access for ligado também na rota `workers.dev` de produção, o CI não alcança o smoke e a reversão automática entra em ação — se o CI falhar ali, é por isso.
 
 ## Limpar o KV da prévia

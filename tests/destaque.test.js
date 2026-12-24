@@ -1,5 +1,5 @@
 // Pré-lançamento e destaque máximo (v3.3). O que estes testes prendem:
-//  1. o destaque (faixa, cartão, popup, /api/destaque) só existe com o álbum
+//  1. o destaque (faixa, cartão, /api/destaque) só existe com o álbum
 //     LANÇADO, marcado e público — antes, o público não vê nada;
 //  2. o script dos outros sites é JS válido, não roda no próprio site e não
 //     usa innerHTML com dado vindo da API;
@@ -8,7 +8,7 @@
 //  4. o favicon e o cartão de link do entrenos2026.com;
 //  5. o painel tem o interruptor e grava o campo (faltou até a 3.4.0).
 import { describe, it, expect, vi } from 'vitest';
-import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, popupDestaqueHTML, destaqueParaApi, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
+import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, destaqueParaApi, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
 import { albumLancado } from '../src/utils.js';
 import { OG_ENTRENOS } from '../src/content/og-entrenos.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
@@ -47,7 +47,7 @@ describe('quem é destacado', () => {
   });
 
   it('sem destaque, nenhuma peça é desenhada', () => {
-    expect(faixaDestaqueHTML(null) + cartaoDestaqueHTML(null) + popupDestaqueHTML(null, 'N')).toBe('');
+    expect(faixaDestaqueHTML(null) + cartaoDestaqueHTML(null)).toBe('');
     expect(destaqueParaApi(null)).toEqual({ ativo: false });
   });
 
@@ -58,6 +58,21 @@ describe('quem é destacado', () => {
     expect(cartaoDestaqueHTML(e)).toContain('<span class="dq-dom">entrenos2026.com</span>');
     expect(cartaoDestaqueHTML(e)).toContain('<p>Este é o nosso álbum.</p>');
     expect(cartaoDestaqueHTML({ ...ALBUM, slug: 'formatura' })).toContain('href="/galeria/formatura"');
+  });
+
+  it('a foto do cartão: a mesma escolha do cartão da grade, no tamanho da tela', () => {
+    // O Entre Nós só tem as capas de evento: com uma regra só daqui, o cartão grande saía sem foto.
+    const soEventos = { ...ALBUM, thumbnailUrl: '', photos: [], capasEventos: { a: 'FOTO_EVENTO_01' } };
+    const h = cartaoDestaqueHTML(soEventos);
+    expect(h).toContain('/d/FOTO_EVENTO_01');
+    expect(h).toMatch(/<picture><source type="image\/webp" srcset="[^"]+ 480w, [^"]+ 1600w" sizes="[^"]+"><img class="dq-c-img" [^>]*srcset="[^"]+ 480w/);
+    // A miniatura escolhida no painel continua na frente; capa de fora do Google não entra.
+    expect(cartaoDestaqueHTML({ ...soEventos, thumbnailUrl: ALBUM.thumbnailUrl })).toContain('/d/CAPA_ALBUM_0001');
+    expect(cartaoDestaqueHTML({ ...soEventos, capasEventos: {}, thumbnailUrl: 'https://exemplo.com/x.jpg' })).not.toContain('<img');
+    // Assinada, sai pela rota do site em toda largura, sem o IP de quem abre ir ao Google.
+    const assinada = cartaoDestaqueHTML(soEventos, id => 'K' + id);
+    expect(assinada).toContain('/f/FOTO_EVENTO_01/480?k=KFOTO_EVENTO_01 480w');
+    expect(assinada).not.toContain('googleusercontent');
   });
 
   it('a API dos outros sites só leva o que a faixa desenha', () => {
@@ -84,7 +99,8 @@ describe('rotas', () => {
       // Dentro de um <aside>: solta no <body>, fica fora de qualquer região para o leitor de tela.
       expect(h.includes('<aside aria-label="Destaque"><a class="dq-faixa"'), JSON.stringify(ev)).toBe(tem);
       expect(h.includes('class="dq-cartao"')).toBe(tem);
-      expect(h.includes('id="dq-pop"')).toBe(tem);
+      // O popup saiu na 6.18.0: abria por cima do cartão, que já diz a mesma coisa.
+      expect(h.includes('dq-pop')).toBe(false);
     }
   });
 

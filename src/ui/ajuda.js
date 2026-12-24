@@ -64,6 +64,8 @@ export const TEMAS_DE_AJUDA = [
     perguntas: [
       { p: 'Como peço para tirar uma foto?', r: 'Abra a foto e toque em <b>Pedir remoção</b>, embaixo dela. Conte o motivo: o pedido vai direto para quem cuida do álbum.' },
       { p: 'A foto some na hora?', r: 'Não: quem cuida do álbum lê o pedido e tira a foto se for o caso. Quando ela sai, sai também das cópias do site.' },
+      { p: 'Sou pai, mãe ou responsável', r: 'Ao pedir a remoção, marque <b>Sou responsável por um menor na foto</b>: esses pedidos vêm primeiro. O álbum não tem conta, conversa, comentário nem anúncio, mas quem tem o link vê as fotos, e as mandadas pela turma entram sem revisão prévia. O resumo está na <a href="https://fotos.lucafchala.com/privacidade#responsaveis">Política de Privacidade</a>.' },
+      { p: 'Tiraram uma foto que eu mandei', r: 'Quem cuida do álbum decide cada caso. Se não concordar, escreva para <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a> dizendo o evento e qual era a foto: o caso é relido e você recebe a resposta em até 15 dias.' },
       { p: 'Quero só sair da busca pelo rosto', r: 'Isso é outra coisa: veja <a href="{base}/ajuda/rosto">Achar minhas fotos pelo rosto</a> → "Não quero aparecer na busca".' },
       { p: 'E os meus dados pessoais?', r: 'Para pedidos sobre seus dados (acesso, correção, exclusão), escreva para <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a>. Os detalhes estão na <a href="https://fotos.lucafchala.com/privacidade">Política de Privacidade</a>.' },
     ],

@@ -4,9 +4,9 @@ import { loginHTML, dashboardHTML } from './ui/dashboard.js';
 import {
   getEvents, getCategories, getAgenda, getUltimoBackup, verifySession, noteKvFailure, checkRateLimit, hashPassword, verifyPassword, generateToken,
   lerTexto, SESSION_TTL_SECS, sessionCookie, sessionRecord, sendLoginAlert, noteDegraded, sendErrorAlert, sessionTokenFromRequest,
-  encerraOutrasSessoes,
+  encerraOutrasSessoes, ehPrevia,
 } from './utils.js';
-import { adminHtml, PAINEL_INDISPONIVEL_MSG, checkTurnstile, redirect, checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
+import { adminHtml, PAINEL_INDISPONIVEL_MSG, checkTurnstile, redirect, checkAuth, readJsonBody, jsonOk, jsonErr, SITE_URL } from './respostas.js';
 import { dataSecurityHeaders, validatePassword } from './security.js';
 import { CORPO_FORMULARIO_MAX } from './config.js';
 
@@ -14,6 +14,18 @@ import { CORPO_FORMULARIO_MAX } from './config.js';
  * @typedef {import('./utils.js').Env} Env
  * @typedef {import('./utils.js').Evento} Evento
  */
+
+/**
+ * O pedido veio por um endereço que não passa pelo segundo fator? O Cloudflare
+ * Access cobre só o domínio do site, e o `workers.dev` do mesmo Worker continua
+ * no ar porque a conferência do deploy o usa (scripts/smoke.sh). Ali o painel
+ * não abre nem com a senha certa. A prévia é outro ambiente, com dados próprios.
+ * @param {Request} request
+ * @param {Env} env
+ */
+export function semSegundoFator(request, env) {
+  return !ehPrevia(env) && new URL(request.url).hostname.endsWith('.workers.dev');
+}
 
 // ---------------------------------------------------------------------------
 // Dashboard page
@@ -61,6 +73,7 @@ export async function handleDashboardPage(request, env, url, nonce) {
   if (!stored) {
     return adminHtml(paginaDeAviso('Painel não configurado — defina o secret <code>ADMIN_PASSWORD</code> no Worker.'), 503, nonce);
   }
+  if (semSegundoFator(request, env)) return adminHtml(PAINEL_NOUTRO_ENDERECO_HTML, 200, nonce);
   if (!authed || !dados) {
     // `?error=` só escolhe qual AVISO aparece; nunca decide acesso. Valor
     // desconhecido cai no formulário limpo.
@@ -72,6 +85,7 @@ export async function handleDashboardPage(request, env, url, nonce) {
   return adminHtml(dashboardHTML(events, categories, nonce, agenda, backupUltimo), 200, nonce);
 }
 export const PAINEL_INDISPONIVEL_HTML = paginaDeAviso(PAINEL_INDISPONIVEL_MSG);
+const PAINEL_NOUTRO_ENDERECO_HTML = paginaDeAviso(`O painel não abre por este endereço. Entre por <a href="${SITE_URL}/dashboard">${SITE_URL.replace('https://', '')}/dashboard</a>.`);
 
 // As páginas curtas do painel (KV fora, painel não configurado) eram um <p>
 // solto: sem `<meta name="viewport">`, o celular as desenhava numa largura de
@@ -158,7 +172,9 @@ export async function handleLogin(request, env, ctx) {
   const verificacao = await checkTurnstile(body['cf-turnstile-response'] || '', env);
   if (verificacao === 'recusado') return redirect('/dashboard?error=ts');
 
-  if (!ok) {
+  // Sem segundo fator, a senha certa recebe a resposta da errada: dizer outra
+  // coisa confirmaria a senha a quem a achou. Conta como falha para o alerta.
+  if (!ok || semSegundoFator(request, env)) {
     ctx?.waitUntil(noteFailedLogin(env, request, ip).catch(() => {}));
     return redirect('/dashboard?error=1');
   }

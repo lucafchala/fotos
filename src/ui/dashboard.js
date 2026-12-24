@@ -1737,7 +1737,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <span class="toggle-track"></span>
               </label>
             </div>
-            ${ajuda('dica-destaque-maximo', `Faixa no topo, cartão grande na home e aviso na primeira visita, aqui e nos outros sites (<code>/destaque.js</code>).`,
+            ${ajuda('dica-destaque-maximo', `Faixa no topo e cartão grande na home aqui; faixa nos outros sites (<code>/destaque.js</code>).`,
               `Só aparece com o álbum <strong>lançado</strong> (visível e fora do "Em breve") e <strong>público</strong>; se houver mais de um marcado, vale o fixado. Detalhes em <code>docs/ALBUM.md</code>.`, { estilo: 'margin-top:.5rem' })}
           </div>
           <details class="avancado">
@@ -4300,7 +4300,7 @@ const PAINEL_SCRIPT = `
       if (!e) return;
       const ok = await confirmDialog({
         title: 'Lançar "' + (e.title || e.slug) + '" agora?',
-        message: 'O projeto sai do "Em breve", fica visível e destacado para todo mundo, na hora. Se tiver "Destaque máximo no site", a faixa e o aviso aparecem em todos os sites. Não dá para desfazer sem que alguém já tenha visto.',
+        message: 'O projeto sai do "Em breve", fica visível e destacado para todo mundo, na hora. Se tiver "Destaque máximo no site", a faixa aparece em todos os sites. Não dá para desfazer sem que alguém já tenha visto.',
         confirmLabel: 'Lançar agora',
         danger: true,
         typeToConfirm: 'LANÇAR',

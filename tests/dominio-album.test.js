@@ -175,7 +175,7 @@ describe('domínio de álbum (entrenos2026.com)', () => {
 describe('a marca do Entre Nós nas páginas do álbum (v3.7.1)', () => {
   it('ícone, ícone da tela inicial e nome no cartão são do álbum; sem o manifest do fotos', async () => {
     const { marcaDoAlbum } = await import('../src/utils.js');
-    expect(marcaDoAlbum(SLUG)).toEqual({ icone: '/icon-entrenos.svg', apple: '/apple-touch-entrenos.png', siteName: 'Entre Nós · Turma 2026 · Colégio Santa Cruz' });
+    expect(marcaDoAlbum(SLUG)).toEqual({ icone: '/icon-entrenos.svg', apple: '/apple-touch-entrenos.png', siteName: 'Entre Nós · Turma 2026 · Colégio Santa Cruz', nome: 'Entre Nós' });
     expect(marcaDoAlbum('outro-projeto')).toBeNull();
     const { galeriaHTML } = await import('../src/ui/galeria.js');
     const listagem = { v: 3, pasta: 'RAIZ_PASTA_0001', em: new Date().toISOString(), truncada: false, secoes: [{ nome: '', caminho: '', fotos: [['FOTO_AAAAAAAA01', 100, 100, 'a.jpg', 1]] }], total: 1, videos: 0, outros: 0, rk: {}, aut: ['Luca F. Chala'] };

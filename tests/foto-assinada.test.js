@@ -420,6 +420,20 @@ describe('6. as capas da página do projeto (#137)', () => {
     for (const u of fotos) expect((await pede(u)).status, u).toBe(200);
   });
 
+  it('álbum que só tem capa de evento escolhida: a home também a serve pela rota, sem passar pelo Google', async () => {
+    // O Entre Nós é assim: a capa dele na home vinha do lh3, com o IP de quem abre.
+    await salva({ thumbnailUrl: '', photos: [], galeriaAbertura: 'Oi, turma.', capasEventos: { [CAP]: F1, outro: F2 }, destaqueMaximo: true });
+    const home = await (await pede('/')).text();
+    const fotos = [...new Set(fotosDoHtml(home))];
+    expect(home.includes('class="dq-c-img"')).toBe(true);
+    expect(fotos.length).toBeGreaterThan(0);
+    expect(home.includes(LH3 + F1)).toBe(false);
+    for (const u of fotos) expect((await pede(u)).status, u).toBe(200);
+    // A escolhida que está oculta não ganha assinatura.
+    const assina = await assinadorDeCapas(env, { ...EVENTO, photos: [], capasEventos: { a: F1, b: F2 }, fotosOcultas: [F1] });
+    expect([assina && assina(F1), !!(assina && assina(F2))]).toEqual(['', true]);
+  });
+
   it('a home fica no lh3 no que a rota não serve: "Em breve", interruptor desligado e álbum fora das listas', async () => {
     await salva({ thumbnailUrl: LH3 + F1, comingSoon: true });
     let home = await (await pede('/')).text();

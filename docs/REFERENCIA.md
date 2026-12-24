@@ -776,7 +776,7 @@ fotos/
         ├── aguarde.js / em-breve.js ← a contagem do lançamento; o domínio do álbum antes de existir projeto
         ├── numeros.js / ajuda.js / botao-ajuda.js ← "a turma em números" e a ajuda do álbum
         ├── contas.js       ← HTML da prestação de contas pública /contas
-        ├── destaque.js     ← a faixa, o cartão e o popup do álbum lançado
+        ├── destaque.js     ← a faixa e o cartão grande do álbum lançado
         ├── navegador-embutido.js ← aviso para quem abre dentro do Instagram e afins
         ├── relatorio.js    ← relatório do projeto para o cliente (#439)
         ├── erro.js         ← páginas de erro
@@ -1035,7 +1035,7 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | Método | Path | Função |
 | --- | --- | --- |
 | GET | `/dashboard` | Painel ou tela de login |
-| POST | `/dashboard/login` | Recebe form, valida a senha (503 "Painel não configurado" sem hash e sem `ADMIN_PASSWORD`), cria sessão |
+| POST | `/dashboard/login` | Recebe form, valida a senha (503 "Painel não configurado" sem hash e sem `ADMIN_PASSWORD`), cria sessão. Pelo `workers.dev` de produção, sem segundo fator, recusa até a senha certa |
 | POST | `/dashboard/logout` | Deleta sessão no KV + cookie expirado |
 | POST | `/api/sessions/revoke-others` | "Sair dos outros aparelhos" (Ajustes → Conta): encerra a sessão do painel em todos os aparelhos menos o atual, gravando o marcador `admin_sessions_corte` |
 | POST | `/api/events` | Criar evento |
@@ -1157,7 +1157,7 @@ política a bloqueia). A CI recusa um `<script>` sem nonce no código-fonte
 
 ## Páginas públicas
 
-Todas as páginas públicas (`/`, `/<slug>`, `/sobre`, `/equipamentos`, `/termos`, `/privacidade`, `/suporte`, `/legal` e `/legal/<documento>`) compartilham um rodapé gerado por `footerLegalLinksHTML()` (`src/utils.js`): links Sobre/Equipamento/Suporte/Legal/Código-fonte + linha de copyright com o ano calculado em tempo de request (`© {ano} Luca F. Chala. Todos os direitos reservados.`, sempre correto, sem cron). A função não tem ponto de extensão: já teve um parâmetro `extra`, usado por um único chamador (o "Ver tour novamente" da página de projeto), e ele saiu junto com o tour — rodapé que varia por página é exatamente o que este bloco compartilhado existe para impedir. "Sugestões" propositalmente **não** entrou nesse rodapé (ficaria apertado); vive só no aviso de nova interface, abaixo. A galeria e a página de projeto também mostram, no topo, um **aviso dispensável de "nova interface"** (`updateBannerHTML()`, mesmo `src/utils.js`) com links "Reportar" e "Tem uma sugestão?" para `/suporte?tema=bug` e `/suporte?tema=sugestao` (pré-preenchem a mensagem do formulário); a dispensa é lembrada via `localStorage['fotos:update_banner_dismissed']`, por página (cada uma escuta o próprio botão de fechar). Todas as oito páginas também trazem, comentados no `<head>` (sem efeito nenhum até serem descomentados e preenchidos com um ID real), placeholders prontos pra Microsoft Clarity; a galeria ganha ainda um placeholder de verificação do Google Search Console.
+Todas as páginas públicas (`/`, `/<slug>`, `/sobre`, `/equipamentos`, `/termos`, `/privacidade`, `/suporte`, `/legal` e `/legal/<documento>`) compartilham um rodapé gerado por `footerLegalLinksHTML()` (`src/utils.js`): links Sobre/Equipamento/Suporte/Legal/Código-fonte + linha de copyright com o ano calculado em tempo de request (`© {ano} Luca Ferriani Chala. Todos os direitos reservados.`, com o nome levando a lucafchala.com; sempre correto, sem cron). A função não tem ponto de extensão: já teve um parâmetro `extra`, usado por um único chamador (o "Ver tour novamente" da página de projeto), e ele saiu junto com o tour — rodapé que varia por página é exatamente o que este bloco compartilhado existe para impedir. "Sugestões" propositalmente **não** entrou nesse rodapé (ficaria apertado); vive só no aviso de nova interface, abaixo. A galeria e a página de projeto também mostram, no topo, um **aviso dispensável de "nova interface"** (`updateBannerHTML()`, mesmo `src/utils.js`) com links "Reportar" e "Tem uma sugestão?" para `/suporte?tema=bug` e `/suporte?tema=sugestao` (pré-preenchem a mensagem do formulário); a dispensa é lembrada via `localStorage['fotos:update_banner_dismissed']`, por página (cada uma escuta o próprio botão de fechar). Todas as oito páginas também trazem, comentados no `<head>` (sem efeito nenhum até serem descomentados e preenchidos com um ID real), placeholders prontos pra Microsoft Clarity; a galeria ganha ainda um placeholder de verificação do Google Search Console.
 
 Todas as páginas públicas respeitam **`prefers-color-scheme`** automaticamente — sem toggle manual (o experimental foi removido em fase anterior e não volta). Cada arquivo declara seu próprio conjunto de variáveis CSS (`:root{...}` + `@media(prefers-color-scheme:light){:root{...}}`), sem CSS compartilhado entre páginas — mesmo padrão de "cada página é seu próprio template literal" já usado no resto do projeto. Chrome sobreposto a uma foto (pill de voltar, setas/dots/contador do carrossel, badges do card) fica sempre escuro/translúcido nos dois temas, porque a função dele é contraste contra a foto, não contra a página. Os botões de CTA ("Acessar fotos", "Ir para o Drive", "Enviar mensagem") usam a cor de destaque dourada como fundo nos dois temas (`--cta-bg`/`--cta-text`) — mesma cor de marca em vez de inverter pra uma pílula preto/branco conforme o tema. O dashboard admin **não** foi incluído nesse trabalho — continua só escuro.
 
@@ -1281,6 +1281,16 @@ redes em `sameAs`. É isso que faz o buscador juntar fotos, home e chaves numa
 entidade só quando alguém pesquisa o nome. Mudar o `@id` exige mudar
 lucafchala.com e keys.lucafchala.com juntos. `/sobre` só emite o bloco quando
 recebe o nonce do CSP (`aboutHTML(agenda, nonce)`).
+
+**A busca pelo nome (6.18.0).** `PERSON_LD_COMPLETO` é a mesma pessoa com o nome
+por extenso e o @ em `alternateName`; vai na home e em `/sobre`. O `PERSON_LD`
+curto continua no resto, porque a galeria o repete em cada foto. O nome
+completo também está escrito onde se lê: a descrição da home, o título de
+`/sobre` e o rodapé de todas as páginas.
+
+**O nome do site no resultado.** O Google o lê do `WebSite` na raiz do domínio,
+e só ali: a home declara `SITE_NAME`, e o álbum com domínio próprio declara o
+título dele (`marcaDoAlbum(slug).nome`), quando está aberto à busca.
 
 A suíte `tests/rendered-pages.test.js` renderiza cada página pública e parseia o
 `<head>` que saiu — uma página que esqueça de chamar `socialMetaHTML()` volta a
@@ -1588,9 +1598,10 @@ documento novo.
 | `/legal/resposta-a-incidentes` | `docs/legal/plano-resposta-incidentes.md` |
 | `/legal/seguranca-da-informacao` | `docs/legal/politica-seguranca-informacao.md` |
 | `/legal/autorizacao-de-imagem` | `docs/legal/termo-autorizacao-uso-imagem.md` |
+| `/legal/eca-digital` | `docs/legal/avaliacao-eca-digital.md` |
 | `/legal/declaracao-de-acessibilidade` | `docs/legal/declaracao-de-acessibilidade.md` |
-| `/legal/checklist` | `docs/legal/checklist-conformidade.md` |
-| `/legal/sobre-esta-documentacao` | `docs/legal/README.md` |
+
+O checklist de conformidade e o `README.md` da pasta ficam só no repositório.
 
 Os slugs são **contrato público**: aparecem no sitemap e podem ter sido salvos
 por alguém. Renomear um quebra links de fora — se precisar, mantenha o antigo

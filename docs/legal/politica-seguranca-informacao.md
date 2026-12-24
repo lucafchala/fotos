@@ -21,6 +21,7 @@ foco é a conformidade.
 | Medida | Implementação | Onde |
 | --- | --- | --- |
 | Senha derivada com PBKDF2-SHA256, 100.000 iterações, salt de 128 bits por credencial | `hashPassword()` | `src/utils.js` |
+| Segundo fator: Cloudflare Access na frente do painel (código por e-mail). Pelo `workers.dev`, que não passa por ele, o painel não abre | `semSegundoFator()` | `src/rota-login.js` |
 | Comparação em tempo constante | `timingSafeEqual()` | `src/utils.js` |
 | Iteração gravada junto do hash (permite elevar o custo sem invalidar credenciais) | formato `pbkdf2:<iter>:<salt>:<hash>` | `src/utils.js` |
 | Política de senha: mínimo 12, variedade de classes, rejeição de padrões previsíveis | `validatePassword()` | `src/security.js` |
@@ -166,12 +167,11 @@ fragilidades conhecidas, com o motivo de cada uma:
    álbuns restritos distintos em 24 h — passado o teto, o portão oferece o
    código por e-mail. A declaração registra o uso combinado; não é barreira
    de acesso.
-4. **Sem segundo fator no painel.** Registrado no TODO (magic link ou TOTP).
-5. **Sem COEP.** `require-corp` quebraria as imagens do
+4. **Sem COEP.** `require-corp` quebraria as imagens do
    `lh3.googleusercontent.com`, que não enviam CORP.
-6. **HSTS sem `preload`.** É compromisso de domínio inteiro, praticamente
+5. **HSTS sem `preload`.** É compromisso de domínio inteiro, praticamente
    irreversível — decisão do dono, não efeito colateral de um commit.
-7. **Anexo em formato que o servidor não consegue limpar é recusado, não
+6. **Anexo em formato que o servidor não consegue limpar é recusado, não
    enviado.** A limpeza cobre JPEG, PNG, WebP, HEIC, AVIF e GIF; um arquivo
    fora do padrão desses contêineres é recusado com orientação de como
    reenviar, porque anexar sem apagar os metadados seria pior.

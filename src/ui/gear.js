@@ -13,11 +13,11 @@ export function gearHTML() {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#0a0a0a">
-  <title>Equipamento · fotos</title>
+  <title>Equipamento de fotografia · Luca F. Chala</title>
   <link rel="canonical" href="https://fotos.lucafchala.com/equipamentos">
   ${socialMetaHTML({
-    title: 'Equipamento · Luca F. Chala',
-    description: 'Câmeras, lentes, iluminação e o resto do equipamento usado nas fotos.',
+    title: 'Equipamento de fotografia · Luca F. Chala',
+    description: 'Câmeras, lentes, iluminação e o resto do equipamento que Luca F. Chala (@lucafchala) usa nas fotos.',
     url: 'https://fotos.lucafchala.com/equipamentos',
   })}
   ${fontPreloadHTML()}

@@ -28,6 +28,8 @@ import { eventHTML } from '../src/ui/event.js';
 import { SCRIPT_BUSCA, SCRIPT_ROSTO } from '../src/ui/indice-comum.js';
 import { aboutHTML } from '../src/ui/about.js';
 import { supportHTML } from '../src/ui/support.js';
+import { privacyHTML } from '../src/ui/privacy.js';
+import { termsHTML } from '../src/ui/terms.js';
 import { perfBootScript, degradedHealth, resetDegraded, fontPreloadHTML, fontFaceCSS } from '../src/utils.js';
 import { TURNSTILE_SITE_KEY } from '../src/config.js';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -525,7 +527,7 @@ describe('cartão de pré-visualização do link', () => {
   it('a home resume o acervo com o nome primeiro e sem rótulos internos de categoria', () => {
     const h = galleryHTML([EVENTO], null, 'NONCE');
     const m = metas(h);
-    expect(m['og:description']).toMatch(/^Fotos de Luca F\. Chala: /);
+    expect(m['og:description']).toMatch(/^Fotos de Luca Ferriani Chala \(@lucafchala\): /);
     expect(m['og:description']).toContain('1 projeto');
     expect(m['og:description']).not.toContain('Casamento');
     expect(h).toContain('<title>Fotos de Luca F. Chala · Eventos, formaturas e viagens</title>');
@@ -637,6 +639,32 @@ describe('JSON-LD da página de projeto', () => {
     const perfil = JSON.parse(/** @type {string} */ (sobre));
     expect(perfil['@type']).toBe('ProfilePage');
     expect(perfil.mainEntity['@id']).toBe('https://lucafchala.com/#person');
+  });
+
+  it('a busca pelo nome: por extenso e com o @ na home, em /sobre e no rodapé de toda página (6.18.0)', () => {
+    const lds = (/** @type {string} */ h) => JSON.parse(entreTagsOuErro(h, '<script type="application/ld+json"', '</script'));
+    const home = galleryHTML([EVENTO], null, 'NONCE');
+    const [site, acervo] = lds(home)['@graph'];
+    // O nome do site só vale na raiz do domínio: a home é a única daqui que o declara.
+    expect(site).toMatchObject({ '@type': 'WebSite', name: 'fotos · Luca F. Chala', url: 'https://fotos.lucafchala.com/' });
+    expect(site.alternateName).toContain('fotos.lucafchala.com');
+    expect(acervo['@type']).toBe('CollectionPage');
+    expect(lds(galleryHTML([], null, 'NONCE'))['@graph']).toHaveLength(1);
+    const sobre = aboutHTML('', 'NONCE');
+    for (const pessoa of [site.publisher, lds(sobre).mainEntity]) {
+      expect(pessoa['@id']).toBe('https://lucafchala.com/#person');
+      expect(pessoa.alternateName).toEqual(['Luca Ferriani Chala', 'Luca Chala', 'lucafchala']);
+      expect(pessoa.sameAs).toContain('https://www.instagram.com/lucafchala');
+    }
+    expect(sobre).toContain('<h1>Luca Ferriani Chala</h1>');
+    for (const h of [home, sobre]) expect((h.match(/<meta name="description" content="([^"]*)"/) || [])[1]).toMatch(/Luca Ferriani Chala.*@lucafchala/);
+    const evento = eventHTML(EVENTO, '2026', null, 'NONCE', 'dn', 'ft');
+    expect(lds(evento).map((/** @type {any} */ x) => x['@type'])).not.toContain('WebSite');
+    for (const h of [home, sobre, evento, privacyHTML(), termsHTML(), supportHTML('ft')]) {
+      expect(h).toContain('<a href="https://lucafchala.com/" rel="author">Luca Ferriani Chala</a>');
+      // Uma cópia só do estilo do rodapé: sem ela, o link herda a altura de botão do `footer a`.
+      expect(h.split('.footer-copyright a{display:inline;').length).toBe(2);
+    }
   });
 
   it('continua sendo JSON parseável com título hostil', () => {

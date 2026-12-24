@@ -159,7 +159,7 @@ Abra o evento em **Editar**. As abas no topo trocam de parte: Básico, Fotos, Ga
 | Galeria por capítulos | Liga uma página por evento (subpasta de primeiro nível). Obrigatório para o álbum. |
 | Atualização automática da lista de fotos | Relê o Drive no período escolhido. Desligada, a lista fica congelada até você tocar em Atualizar agora. |
 | Período | De quanto em quanto tempo relê: 10 minutos, 1 hora, 6 horas ou 24 horas. |
-| Destaque máximo no site | Faixa, cartão e aviso na primeira visita, aqui e nos outros sites. Só com o álbum lançado e público. |
+| Destaque máximo no site | Faixa e cartão grande aqui, e faixa nos outros sites. Só com o álbum lançado e público. |
 | Fotos apagadas recentemente | Mostra o que foi apagado do Drive nos últimos 30 dias. |
 | Ordem das pastas do Drive (em **Avançado**) | A ordem em que as pastas aparecem. |
 | Créditos por pasta (em **Avançado**) | Quem fotografou cada pasta (`pasta = Nome`); aceita e-mail do autor, que nunca aparece no site. |

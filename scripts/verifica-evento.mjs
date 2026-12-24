@@ -79,6 +79,9 @@ const comRota = (/** @type {number} */ n) => eventHTML(/** @type {any} */ ({ ...
 // A home com capas pela rota: um álbum em destaque e três na grade.
 const HOME_ROTA = galleryHTML(CAPAS_ROTA.map((id, i) => /** @type {any} */ ({ ...EVENTO, slug: `album-${i}`, title: `Álbum ${i}`, visible: true, pinned: i === 0, photos: [`https://lh3.googleusercontent.com/d/${id}`], thumbnailUrl: `https://lh3.googleusercontent.com/d/${id}` })),
   null, NONCE, '', new Map(await Promise.all(CAPAS_ROTA.map(async (id, i) => /** @type {[string, (id: string) => string]} */ ([`album-${i}`, await assinadorDeFotos('s'.repeat(48), `album-${i}`, [id])])))));
+// A home com um álbum no destaque máximo: a foto dele no cartão grande.
+const HOME_DESTAQUE = galleryHTML([/** @type {any} */ ({ ...EVENTO, slug: 'album-0', title: 'Álbum 0', visible: true, destaqueMaximo: true, galeriaAbertura: 'As fotos do ano.', photos: [], thumbnailUrl: `https://lh3.googleusercontent.com/d/${CAPAS_ROTA[0]}` })],
+  null, NONCE, '', new Map([['album-0', await assinadorDeFotos('s'.repeat(48), 'album-0', [CAPAS_ROTA[0]])]]));
 // Com tamanho de foto: no PNG de 1 px, o srcset arredonda a largura para 0 e uma
 // imagem carregada fica igual a uma que falhou.
 const FOTO_GRANDE = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#789"/></svg>';
@@ -246,6 +249,26 @@ try {
     registra(capas.length === 5 && capas.every(c => c.ok), `${nome}: todas as capas aparecem`, capas);
     registra(capas.every(c => (new URL(c.src).host === 'lh3.googleusercontent.com') === rotaFora), `${nome}: vêm ${rotaFora ? 'do lh3' : 'do site'}`, capas.map(c => c.src));
     if (!rotaFora) registra(estado.fotos.length === 0, `${nome}: nada do lh3`, estado.fotos);
+    registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
+    await ctx.close();
+  }
+
+  // ---- 1g. O cartão grande do álbum em destaque (6.18.0) --------------------
+  // A foto vem num <picture>, e o <source> dentro dele também é item da grade:
+  // no computador, empurrava a foto para a direita e o texto para baixo.
+  for (const [aparelho, viewport, aoLado] of /** @type {const} */ ([['celular', { width: 390, height: 844 }, false], ['computador', { width: 1440, height: 900 }, true]])) {
+    const nome = `cartão grande, ${aparelho}`;
+    const { ctx, page, estado } = await abre({ html: HOME_DESTAQUE, viewport, dpr: 1 });
+    const m = await page.evaluate(() => {
+      const r = (/** @type {string} */ s) => { const b = /** @type {HTMLElement} */ (document.querySelector(s)).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+      const i = /** @type {HTMLImageElement} */ (document.querySelector('.dq-c-img'));
+      return { cartao: r('.dq-cartao'), foto: r('.dq-c-img'), texto: r('.dq-c-txt'), carregou: i.complete && i.naturalWidth > 0 };
+    });
+    const perto = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) <= 2;
+    registra(m.carregou && perto(m.foto.x, m.cartao.x + 1) && perto(m.foto.y, m.cartao.y + 1), `${nome}: a foto carrega e começa no canto do cartão`, m);
+    registra(perto(m.foto.h, m.foto.w / 1.5), `${nome}: a foto sai na proporção 3:2, sem corte`, m);
+    registra(aoLado ? perto(m.foto.h, m.cartao.h - 2) && m.texto.x >= m.foto.x + m.foto.w - 1 : perto(m.foto.w, m.cartao.w - 2) && m.texto.y >= m.foto.y + m.foto.h - 1,
+      `${nome}: o texto fica ${aoLado ? 'ao lado da foto, que ocupa a altura toda' : 'embaixo da foto, que ocupa a largura toda'}`, m);
     registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
   }

@@ -76,6 +76,12 @@ const DOCS = [
     tag: 'LGPD · Art. 14',
   },
   {
+    slug: 'eca-digital', file: 'docs/legal/avaliacao-eca-digital.md',
+    title: 'ECA Digital',
+    summary: 'O que a lei pede para proteger menores na internet e como o site está.',
+    tag: 'Lei 15.211/2025',
+  },
+  {
     slug: 'declaracao-de-acessibilidade', file: 'docs/legal/declaracao-de-acessibilidade.md',
     title: 'Declaração de acessibilidade',
     summary: 'O que já foi feito em acessibilidade, o que ainda falta e como relatar uma barreira.',

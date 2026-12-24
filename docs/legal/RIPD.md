@@ -180,8 +180,12 @@ O painel dá acesso ao log de consentimento (com IPs) e aos pedidos de remoção
 - Troca de senha revoga todas as outras sessões.
 - Respostas de API com `no-store`; painel com `noindex` e `no-referrer`.
 - `Clear-Site-Data` no logout.
+- **Segundo fator:** o Cloudflare Access pede um código enviado ao e-mail do
+  responsável antes de mostrar a tela de senha. O painel não abre pelo endereço
+  `workers.dev` do site, que não passa por ele (`semSegundoFator()` em
+  `src/rota-login.js`).
 
-**Risco residual: BAIXO.** Evolução planejada: segundo fator (TOTP ou magic link).
+**Risco residual: BAIXO.**
 
 ---
 
@@ -383,7 +387,7 @@ caminho — decisão do controlador.
 | R2 | Publicação sem consentimento individual | Médio | Teste de legítimo interesse ([`LIA.md`](./LIA.md)) |
 | R3 | **Imagem de menores** | **Alto** | Autorização assinada pelo responsável legal |
 | R4 | Publicação editorial por terceiro | Médio-Alto | Autorização específica para menores |
-| R5 | Vazamento do painel | Baixo | Segundo fator (evolução prevista) |
+| R5 | Vazamento do painel | Baixo | Senha com limite de tentativas e segundo fator (Cloudflare Access) |
 | R6 | Vazamento por operador | Baixo-Médio | Escolha de fornecedor + minimização |
 | R7 | XSS na galeria | Baixo | CSP estrita aplicada (#126) |
 | R8 | Metadados EXIF | Baixo | Remoção automática no servidor |
