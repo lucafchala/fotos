@@ -16,7 +16,7 @@
 // Cores do álbum da turma (o amarelo e o azul do Colégio Santa Cruz), sem
 // depender do tema da página onde entra.
 
-import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, exigeAprovacao } from '../utils.js';
+import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, exigeAprovacao, jsonParaScript } from '../utils.js';
 import { capaDoSite, capaDoSiteSrcset } from '../foto-rota.js';
 import { DOMINIOS_DE_ALBUM } from '../config.js';
 import { capaDoCartao, comCapasVisiveis } from '../drive.js';
@@ -209,19 +209,19 @@ export function destaqueParaApi(e) {
   return { ativo: true, slug: d.slug, titulo: d.titulo, linha: d.linha, url: new URL(d.url, 'https://fotos.lucafchala.com').toString(), ...(d.ate ? { ate: d.ate, quando: dataDoLancamento(d.ate) } : {}) };
 }
 
-// O script que os outros sites incluem (uma linha: `<script src=
-// "https://fotos.lucafchala.com/destaque.js" async></script>`). Pergunta a
-// /api/destaque se há álbum lançado e, se houver, desenha a faixa no topo,
-// dentro de um shadow root (o CSS do site não a afeta, e ela não afeta o
-// site). Fechar esconde por 3 dias, só naquele aparelho. Não roda no próprio
-// fotos.lucafchala.com nem no domínio do álbum (lá a faixa vem do servidor).
-// Sem cookie, sem rastreio: o pedido sai com `credentials: 'omit'`.
-export const DESTAQUE_EMBED_JS = `(function () {
-  var h = location.hostname;
-  if (h === 'fotos.lucafchala.com' || ${JSON.stringify(Object.keys(DOMINIOS_DE_ALBUM))}.indexOf(h.replace(/^www\\./, '')) >= 0) return;
-  if (!window.fetch || !document.body || !document.body.attachShadow) return;
-  fetch('https://fotos.lucafchala.com/api/destaque', { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-    if (!d || !d.ativo || typeof d.url !== 'string' || d.url.indexOf('https://') !== 0) return;
+// O script que os outros sites incluem (uma linha: `<script async
+// fetchpriority="high" src="https://fotos.lucafchala.com/destaque.js"></script>`).
+// Com álbum lançado, desenha a faixa no topo, dentro de um shadow root (o CSS do
+// site não a afeta, e ela não afeta o site). Fechar esconde por 3 dias, só
+// naquele aparelho. Não roda no próprio fotos.lucafchala.com nem no domínio do
+// álbum (lá a faixa vem do servidor). Sem cookie, sem rastreio.
+//
+// É uma função: quem a chama é o destaqueEmbedJs, com os dados do álbum.
+export const DESTAQUE_EMBED_JS = `(function (d) {
+  try {
+    var h = location.hostname;
+    if (h === 'fotos.lucafchala.com' || ${JSON.stringify(Object.keys(DOMINIOS_DE_ALBUM))}.indexOf(h.replace(/^www\\./, '')) >= 0) return;
+    if (!document.body || !document.body.attachShadow) return;
     var ate = typeof d.ate === 'string' ? Date.parse(d.ate) : NaN;
     var conta = ate > Date.now();
     // Fechar o aviso da contagem não esconde o do lançamento (chave própria).
@@ -259,5 +259,19 @@ export const DESTAQUE_EMBED_JS = `(function () {
     // Página que é uma coluna com margem: a faixa entra nela como um cartão, com
     // um respiro embaixo. De ponta a ponta, encostava no que vinha depois.
     if (host.offsetWidth < document.documentElement.clientWidth) { f.style.borderRadius = '12px'; host.style.marginBottom = '16px'; }
-  }).catch(function () {});
-})();`;
+  } catch (e) { /* o aviso nunca quebra a página dos outros */ }
+})`;
+
+/**
+ * O corpo do /destaque.js: o desenho já com os dados dentro. Até a 6.18.2 o
+ * script perguntava a /api/destaque depois de carregar, e a faixa chegava com a
+ * página já desenhada, empurrando tudo para baixo. Num pedido só, no celular
+ * lento ela sai quase sempre junto com o primeiro desenho.
+ *
+ * Sem álbum em destaque (ou sem conseguir ler a lista), sai só um comentário:
+ * ninguém baixa 4 KB para não desenhar nada.
+ * @param {ReturnType<typeof destaqueParaApi> | null} dados
+ */
+export function destaqueEmbedJs(dados) {
+  return dados?.ativo ? `${DESTAQUE_EMBED_JS}(${jsonParaScript(dados)});` : '// Nenhum álbum em destaque agora.\n';
+}

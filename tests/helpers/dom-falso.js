@@ -77,6 +77,9 @@ function novo(/** @type {any} */ doc, /** @type {string} */ tag) {
     insertBefore(/** @type {any} */ c, /** @type {any} */ ref) { c.remove(); c.parentNode = el; const i = el.children.indexOf(ref); el.children.splice(i < 0 ? el.children.length : i, 0, c); return c; },
     replaceChildren(/** @type {any[]} */ ...cs) { el.textContent = ''; cs.forEach(c => el.appendChild(c)); },
     remove() { const p = el.parentNode; if (p) { p.children.splice(p.children.indexOf(el), 1); el.parentNode = null; } },
+    get firstChild() { return el.children[0] || null; },
+    /** Fechado no navegador; aqui fica em `sombra`, para o teste olhar dentro. */
+    attachShadow() { return (el.sombra = novo(doc, '#sombra')); },
     get nextSibling() { const p = el.parentNode; return p ? p.children[p.children.indexOf(el) + 1] || null : null; },
     get offsetParent() { for (let e = el; e; e = e.parentNode) if (e.hidden || e.style.display === 'none') return null; return el.parentNode; },
     contains(/** @type {any} */ o) { for (let e = o; e; e = e.parentNode) if (e === el) return true; return false; },

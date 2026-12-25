@@ -1089,6 +1089,16 @@ Há três perfis, e cada rota só escolhe qual deles se aplica:
 | `adminHtmlSecurityHeaders()` | `/dashboard`, login | `no-store`, `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer` |
 | `dataSecurityHeaders()` | JSON, CSV, texto, imagem | `default-src 'none'; sandbox`, `no-store` (salvo opt-in explícito) |
 
+**O HTML sai pronto daqui (6.18.3).** Na saída do Worker, toda página passa por
+`htmlSemTransformacao()`, que acrescenta `no-transform` ao `Cache-Control`. É o
+jeito documentado de a Cloudflare não pôr nela o script de detecção de robôs
+(`/cdn-cgi/challenge-platform/…`): ele travava o celular lento de 0,3 a 1,1 s e
+gravava os cookies `cf_clearance` e `__cf_ob`. O mesmo cabeçalho desliga a
+compressão da borda, então quem comprime é o Worker: ele põe `Content-Encoding`
+(`br` ou `gzip`) conforme `request.cf.clientAcceptEncoding`, e o runtime faz o
+resto. Quem não aceita nenhuma das duas recebe a página como antes.
+Testes: `tests/sem-transformacao.test.js`; no ar: `scripts/olha-producao.mjs`.
+
 Baseline presente em **qualquer** resposta, inclusive 404 e 500 — uma página de
 erro sem `nosniff` continua sendo conteúdo servido pela nossa origem:
 

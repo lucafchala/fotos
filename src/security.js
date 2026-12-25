@@ -192,6 +192,40 @@ export function adminHtmlSecurityHeaders(nonce, opcoes) {
   };
 }
 
+/**
+ * Página HTML com `no-transform`: a Cloudflare a entrega como saiu daqui.
+ *
+ * Sem isto ela põe em toda página o script de detecção de robôs dela
+ * (/cdn-cgi/challenge-platform/…), que num celular lento trava a tela de 0,3 a
+ * 1,1 s e ainda grava cookie. Não protege nada: o resultado só serve a uma regra
+ * de firewall do plano Enterprise. O painel do plano Free não o desliga, e este
+ * cabeçalho é o jeito documentado de não o receber:
+ * https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/#if-your-origin-sends-a-no-transform-header
+ *
+ * O mesmo cabeçalho desliga a compressão da borda; quem comprime passa a ser o
+ * Worker, sozinho, conforme o `Content-Encoding`. Para escolher é preciso saber
+ * o que o navegador aceita, e só o `cf.clientAcceptEncoding` diz: o
+ * `Accept-Encoding` que chega aqui é o da própria Cloudflare. Sem isso, ou com
+ * quem não aceita nenhuma (curl, alguns robôs), a resposta sai como sempre saiu
+ * e a borda resolve. Mandar brotli a quem não lê seria uma página em branco.
+ * @param {Request} request
+ * @param {Response} res
+ * @returns {Response}
+ */
+export function htmlSemTransformacao(request, res) {
+  if (!res.body || !(res.headers.get('Content-Type') || '').startsWith('text/html') || res.headers.has('Content-Encoding')) return res;
+  const aceita = String(request.cf?.clientAcceptEncoding || '').toLowerCase().split(',')
+    .map(c => c.replace(/\s/g, '')).filter(c => !/;q=0(\.0*)?$/.test(c)).map(c => c.split(';')[0]);
+  const codificacao = ['br', 'gzip'].find(c => aceita.includes(c));
+  if (!codificacao) return res;
+  const saida = new Response(res.body, res);
+  const cache = saida.headers.get('Cache-Control');
+  saida.headers.set('Cache-Control', cache ? `${cache}, no-transform` : 'no-transform');
+  saida.headers.set('Content-Encoding', codificacao);
+  saida.headers.append('Vary', 'Accept-Encoding');
+  return saida;
+}
+
 // Cabeçalhos de respostas que NÃO são HTML (JSON, CSV, texto, imagem).
 //
 // `default-src 'none'` protege contra content-sniffing (browser induzido a

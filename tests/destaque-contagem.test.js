@@ -3,8 +3,9 @@
 // cartão, com o relógio que corre sozinho.
 
 import { describe, it, expect, vi } from 'vitest';
-import { emContagem, albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, destaqueParaApi, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
+import { emContagem, albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, destaqueParaApi, destaqueEmbedJs, SCRIPT_DESTAQUE_CONTA } from '../src/ui/destaque.js';
 import { withDurableObjects } from './helpers/do.js';
+import { domFalso } from './helpers/dom-falso.js';
 
 const AGORA = Date.parse('2026-12-03T12:00:00Z');
 const LANCA = '2026-12-09T19:00:00.000Z';
@@ -88,10 +89,43 @@ describe('as peças em contagem', () => {
     expect(destaqueParaApi(lancado)).not.toHaveProperty('ate');
   });
 
-  it('o script dos outros sites conhece a contagem e continua JS válido', () => {
-    expect(() => new Function(DESTAQUE_EMBED_JS)).not.toThrow();
-    expect(DESTAQUE_EMBED_JS).toContain('d.ate');
-    expect(DESTAQUE_EMBED_JS).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
+  it('na home, o relógio corre e na hora vira "está no ar", na faixa e no cartão', () => {
+    vi.useFakeTimers({ now: AGORA });
+    try {
+      const t = domFalso(faixaDestaqueHTML(ALBUM) + cartaoDestaqueHTML(ALBUM));
+      const faixa = t.document.querySelector('.dq-faixa');
+      const relogio = t.document.querySelector('.dq-relogio');
+      const noAr = t.document.querySelector('.dq-no-ar');
+      t.roda(SCRIPT_DESTAQUE_CONTA);
+      expect(faixa.textContent).toContain('faltam 6 dias, 07h 00min 00s');
+      expect(relogio.querySelectorAll('b').map((/** @type {any} */ b) => b.textContent)).toEqual(['6', '07', '00', '00']);
+      expect([relogio.hidden, noAr.hidden]).toEqual([false, true]);
+      vi.setSystemTime(Date.parse(LANCA) + 1000);
+      vi.advanceTimersByTime(1000);
+      expect(faixa.textContent).toContain('o álbum está no ar');
+      expect(faixa.querySelector('.dq-f-cta').textContent).toContain('Ver o álbum');
+      expect([relogio.hidden, noAr.hidden]).toEqual([true, false]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('o script dos outros sites mostra quanto falta, e na hora muda sozinho', () => {
+    vi.useFakeTimers({ now: AGORA });
+    try {
+      const t = domFalso('');
+      t.window.location.hostname = 'lucafchala.com';
+      t.roda(destaqueEmbedJs(destaqueParaApi(ALBUM)));
+      const a = t.document.body.firstChild.sombra.querySelector('a');
+      expect(a.textContent).toMatch(/ · faltam (\d+ dias?, )?\d\dh \d\dmin \d\ds/);
+      expect(a.textContent).toContain('Abrir o site →');
+      vi.setSystemTime(Date.parse(LANCA) + 1000);
+      vi.advanceTimersByTime(1000);
+      expect(a.textContent).toContain(' · o álbum está no ar');
+      expect(a.textContent).toContain('Ver o álbum →');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

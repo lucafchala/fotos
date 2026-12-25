@@ -21,6 +21,21 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.18.3] — 24/12/2026
+
+**Velocidade**
+
+- **As páginas respondem mais cedo ao toque em celular lento.** A Cloudflare punha em todas elas um script contra robôs que segurava a tela por até 1 segundo. Agora a página sai marcada para ela não mexer.
+- **A faixa azul do álbum nos outros sites aparece junto com a página.** Chegava um instante depois e empurrava tudo para baixo. O script dela agora já vem com o título e o link, sem um segundo pedido.
+
+**Privacidade**
+
+- **Uma visita comum não deixa mais nenhum cookie da Cloudflare.** Os dois que ela gravava, um deles por 1 ano, vinham do mesmo script.
+
+**Por dentro**
+
+- Depois de cada publicação, o roteiro que abre o site de verdade confere se o script continua fora e se a página chega comprimida.
+
 ## [6.18.2] — 24/12/2026
 
 **Na busca do Google**

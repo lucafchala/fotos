@@ -1,19 +1,20 @@
 // Pré-lançamento e destaque máximo (v3.3). O que estes testes prendem:
 //  1. o destaque (faixa, cartão, /api/destaque) só existe com o álbum
 //     LANÇADO, marcado e público — antes, o público não vê nada;
-//  2. o script dos outros sites é JS válido, não roda no próprio site e não
-//     usa innerHTML com dado vindo da API;
+//  2. o script dos outros sites já traz os dados (nenhum pedido depois dele),
+//     não roda no próprio site e não usa innerHTML com o título do álbum;
 //  3. antes do lançamento, o domínio mostra "em breve", a galeria é 404 para o
 //     público e o indexador (com o token certo) lê a página;
 //  4. o favicon e o cartão de link do entrenos2026.com;
 //  5. o painel tem o interruptor e grava o campo (faltou até a 3.4.0).
 import { describe, it, expect, vi } from 'vitest';
-import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, destaqueParaApi, DESTAQUE_CSS, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
+import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, destaqueParaApi, destaqueEmbedJs, DESTAQUE_CSS, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
 import { albumLancado } from '../src/utils.js';
 import { OG_ENTRENOS } from '../src/content/og-entrenos.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { normalizeEventFields } from '../src/index.js';
 import { withDurableObjects } from './helpers/do.js';
+import { domFalso } from './helpers/dom-falso.js';
 
 const ALBUM = {
   id: '1', slug: 'entrenos2026', title: 'Entre Nós', accessType: 'public', destaqueMaximo: true,
@@ -86,7 +87,52 @@ describe('script dos outros sites', () => {
     expect(DESTAQUE_EMBED_JS).toContain("h === 'fotos.lucafchala.com'");
     expect(DESTAQUE_EMBED_JS).toContain('["entrenos2026.com"]');
     expect(DESTAQUE_EMBED_JS).not.toMatch(/innerHTML|insertAdjacentHTML|document\.write/);
-    expect(DESTAQUE_EMBED_JS).toContain("credentials: 'omit'");
+  });
+
+  /** Uma página de outro site com o /destaque.js, no nome de host pedido. */
+  function pagina(hostname = 'lucafchala.com', ev = ALBUM) {
+    const t = domFalso('<main id="m">página</main>', { fetch: () => { throw new Error('o script não pede nada pela rede'); } });
+    t.window.location.hostname = hostname;
+    t.roda(destaqueEmbedJs(destaqueParaApi(albumEmDestaque([ev]))));
+    return { ...t, faixa: () => t.document.body.children.find((/** @type {any} */ n) => n.hasAttribute('data-lfc-destaque')) };
+  }
+
+  it('desenha na hora, no topo, com os dados que já vieram: nenhum pedido a mais', () => {
+    // Com um pedido depois do script, a faixa chegava com a página já desenhada
+    // e empurrava tudo 44 px para baixo.
+    const p = pagina();
+    expect(p.document.body.firstChild).toBe(p.faixa());
+    const a = p.faixa().sombra.querySelector('a');
+    expect(a.href).toBe('https://entrenos2026.com/');
+    expect(a.textContent).toContain('Entre Nós · o álbum está no ar');
+    expect(DESTAQUE_EMBED_JS).not.toMatch(/fetch|XMLHttpRequest|import\(/);
+  });
+
+  it('fica de fora do fotos e do domínio do álbum, que têm a faixa deles', () => {
+    for (const h of ['fotos.lucafchala.com', 'entrenos2026.com', 'www.entrenos2026.com']) expect(pagina(h).faixa(), h).toBeUndefined();
+    expect(pagina('paste.lucafchala.com').faixa()).toBeTruthy();
+  });
+
+  it('o × tira a faixa e ela não volta por 3 dias naquele aparelho', () => {
+    const p = pagina();
+    p.faixa().sombra.querySelector('button').click();
+    expect(p.faixa()).toBeUndefined();
+    const js = destaqueEmbedJs(destaqueParaApi(ALBUM));
+    p.roda(js);
+    expect(p.faixa()).toBeUndefined();
+    p.window.localStorage.setItem('lfc-destaque-fechado:entrenos2026', String(Date.now() - 3 * 864e5 - 1));
+    p.roda(js);
+    expect(p.faixa()).toBeTruthy();
+  });
+
+  it('título com marcação vira texto, e não fecha script nenhum', () => {
+    const titulo = '</script><img src=x onerror=alert(1)> "aspas" \u2028';
+    expect(destaqueEmbedJs(destaqueParaApi({ ...ALBUM, title: titulo }))).not.toMatch(/[<]\/script|<img/);
+    expect(pagina('lucafchala.com', { ...ALBUM, title: titulo }).faixa().sombra.querySelector('b').textContent).toBe(titulo);
+  });
+
+  it('sem álbum em destaque, ou sem conseguir ler, o script é só um comentário', () => {
+    for (const d of [destaqueParaApi(null), null]) expect(destaqueEmbedJs(d)).toMatch(/^\/\/ [^\n]+\n$/);
   });
 
   it('no celular, a faixa é uma linha: some o selo e o "está no ar", nunca a contagem', () => {
@@ -118,14 +164,33 @@ describe('rotas', () => {
 
   it('/api/destaque e /destaque.js: CORS aberto; antes do lançamento, inativo', async () => {
     let w = await frio();
-    const antes = await w.fetch(new Request('https://fotos.lucafchala.com/api/destaque'), withDurableObjects({ FOTOS: kv([{ ...ALBUM, comingSoon: true }]) }), ctx);
+    const surpresa = withDurableObjects({ FOTOS: kv([{ ...ALBUM, comingSoon: true }]) });
+    const antes = await w.fetch(new Request('https://fotos.lucafchala.com/api/destaque'), surpresa, ctx);
     expect(await antes.json()).toEqual({ ativo: false });
     expect(antes.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    // Os dados vão dentro do script: antes do lançamento, ele também não conta nada.
+    expect(await (await w.fetch(new Request('https://fotos.lucafchala.com/destaque.js'), surpresa, ctx)).text()).toBe(destaqueEmbedJs(null));
     w = await frio();
     const js = await w.fetch(new Request('https://fotos.lucafchala.com/destaque.js'), withDurableObjects({ FOTOS: kv([ALBUM]) }), ctx);
     expect(js.headers.get('Content-Type')).toContain('text/javascript');
     expect(js.headers.get('Cross-Origin-Resource-Policy')).toBe('cross-origin');
-    expect(await js.text()).toBe(DESTAQUE_EMBED_JS);
+    expect(js.headers.get('Cache-Control')).toBe('public, max-age=300');
+    expect(await js.text()).toBe(destaqueEmbedJs(destaqueParaApi(ALBUM)));
+  });
+
+  it('KV fora do ar: o script sai vazio (sem erro nos outros sites) e só por 1 min; o JSON continua dizendo que falhou', async () => {
+    const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const w = await frio();
+      const env = withDurableObjects({ FOTOS: { ...kv([]), async get() { throw new Error('KV fora'); } } });
+      const js = await w.fetch(new Request('https://fotos.lucafchala.com/destaque.js'), env, ctx);
+      expect(js.status).toBe(200);
+      expect(await js.text()).toBe(destaqueEmbedJs(null));
+      expect(js.headers.get('Cache-Control')).toBe('public, max-age=60');
+      expect((await w.fetch(new Request('https://fotos.lucafchala.com/api/destaque'), env, ctx)).status).toBeGreaterThanOrEqual(500);
+    } finally {
+      erro.mockRestore();
+    }
   });
 
   it('antes do lançamento: domínio em "em breve", galeria 404 para o público, indexador com token lê', async () => {

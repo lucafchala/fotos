@@ -578,8 +578,7 @@ fases; o que sobra abaixo são ideias que ainda não entraram em nenhuma fase.
     vídeos da galeria saem do Drive e do R2, pela rota `/video/`.
   > A exceção que **não** é serviço da Cloudflare: se a conta do Google Drive
   > for pessoal, migrar para Workspace continua em aberto — e por motivo de
-  > conformidade (DPA para o art. 33, II), não de armazenamento. Ver
-  > [`docs/acoes-manuais.md`](./docs/acoes-manuais.md).
+  > conformidade (DPA para o art. 33, II), não de armazenamento.
 - **Avaliações por estrelas** — foi implementado e removido a pedido do dono.
   Não reintroduzir sem necessidade nova.
 - **QR Code com biblioteca de terceiro** — removido junto com a lib quebrada
