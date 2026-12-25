@@ -6,7 +6,7 @@ import { comDatasDoDono, ordemDaLinha, mesDoEvento, idsDeFotoDoIndice } from './
 import {
   alvoDaGaleria, lerResumo, pastaDoDrive, listaPasta, temVideo, semOcultas, normalizaOcultas, normalizaPendentes, casaRedesCacheado, pastaInstagram,
   DriveError, registraResumo, comPrefixoDeCapitulo, politicaDoInstagram, planoPago, capVazio, achaFoto, achaArquivo, ehVideo, urlOriginal, erroDaApi,
-  idDriveValido,
+  idDriveValido, idDaCapa, comCapasVisiveis,
 } from './drive.js';
 import { getEvents, baseDaGaleria, verifySession, albumLancado, isRestrictedAccess, exigeAprovacao, filhosDoAlbum, bumpCounter, takeToken, escape } from './utils.js';
 import { html, notFound, signingSecret, mintFormToken, adminHtml, redirect, tooManyRequests, contentDisposition, jsonOk, errorPage, jsonErr } from './respostas.js';
@@ -14,7 +14,7 @@ import { podeVerGaleria } from './galeria-acesso.js';
 import { ajudaHTML } from './ui/ajuda.js';
 import { contasPublicadas } from './rota-contas.js';
 import { comFaixaDeValidade, respondeControle } from './rota-entrada.js';
-import { assinadorDeFotos, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2 } from './foto-rota.js';
+import { assinadorDeFotos, fotoDeCapaDoEvento, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2 } from './foto-rota.js';
 import { galeriaHTML } from './ui/galeria.js';
 import { ehPrevia } from './previa.js';
 import { opcoesDaLista } from './sumiram.js';
@@ -227,6 +227,10 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
   /** @type {string[]} */
   const idsDaPagina = [];
   if (listagem) for (const sec of listagem.secoes) for (const f of sec.fotos) idsDaPagina.push(f[0]);
+  // A capa do projeto vai no cartão de link e pode ser de fora da pasta: a rota
+  // /f/ a aceita quando é uma "Foto de capa" (e nunca a oculta).
+  const capaDoCartao = idDaCapa(comCapasVisiveis(event).thumbnailUrl);
+  if (capaDoCartao && fotoDeCapaDoEvento(event, capaDoCartao)) idsDaPagina.push(capaDoCartao);
   const assina = await assinadorDeFotos(signingSecret(env), slug, idsDaPagina);
   // A faixa do álbum em destaque (v6.1.10), com a contagem quando ele ainda
   // não chegou: em toda galeria, menos na do próprio álbum.

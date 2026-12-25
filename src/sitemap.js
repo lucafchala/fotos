@@ -2,13 +2,14 @@
 // e o aviso do IndexNow no cron.
 
 import {
-  pastaDoDrive, planoPago, DriveError, listaCapitulos, comOrdemDoDono, politicaDaGaleria, listaPasta, ehVideo, urlLh3, semOcultas, normalizaOcultas,
+  pastaDoDrive, planoPago, DriveError, listaCapitulos, comOrdemDoDono, politicaDaGaleria, listaPasta, ehVideo, semOcultas, normalizaOcultas,
   alvoDaGaleria,
 } from './drive.js';
 import { isRestrictedAccess, exigeAprovacao, origemDoAlbum, albumLancado, getEvents, escape, enderecoDoAlbum, enderecoDoEvento, noteDegraded } from './utils.js';
 import { LEGAL_DOCS } from './content/legal-docs.js';
 import { controleLigado, validadeDaGaleria } from './controle.js';
-import { SITE_URL, notFound } from './respostas.js';
+import { assinadorDeFotos, fotoParaBuscador } from './foto-rota.js';
+import { SITE_URL, notFound, signingSecret } from './respostas.js';
 import { galeriasVaziasNoSnapshot } from './snapshot.js';
 import { dataSecurityHeaders } from './security.js';
 import { INDEXNOW_KV, avisaIndexNow } from './indexnow.js';
@@ -283,8 +284,10 @@ export async function handleSitemapGaleria(env, slug, capSlug = '') {
     .slice(0, SITEMAP_IMAGENS_POR_URL);
   if (!fotos.length) return notFound();
   const pagina = escape(alvo.capitulo ? enderecoDoEvento(event.slug, alvo.capitulo.slug) : enderecoDoAlbum(event.slug));
-  // A mesma URL que o visualizador da galeria usa como `src` (até 1600 px).
-  const imagens = fotos.map(f => `<image:image><image:loc>${escape(urlLh3(f[0], Math.min(f[1] || 1600, 1600)))}</image:loc></image:image>`);
+  // O endereço que a página mostra, no domínio de quem publica a galeria.
+  const assina = await assinadorDeFotos(signingSecret(env), slug, fotos.map(f => f[0]));
+  const site = origemDoAlbum(slug);
+  const imagens = fotos.map(f => `<image:image><image:loc>${escape(fotoParaBuscador(f[0], assina, site))}</image:loc></image:image>`);
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
     + `  <url><loc>${pagina}</loc>${lm}\n    ${imagens.join('\n    ')}\n  </url>\n`
@@ -315,9 +318,9 @@ export function handleRobots(host = 'fotos.lucafchala.com', sitemaps = [`${SITE_
   //
   // O download da galeria (/galeria/<slug>/baixar/<id>) leva Disallow nos dois
   // grupos que podem rastrear: cada pedido dele é um original pela Drive API ou
-  // uma cópia pelo lh3 passando PELO Worker — cota do Drive e do plano
-  // gratuito gastas por robô. As fotos que o Google indexa são as do lh3
-  // (sitemap de imagens e a própria página), que não passam pelo Worker.
+  // uma cópia pelo lh3, cota do Drive gasta por robô. As fotos que o Google
+  // indexa são as de /f/ (sitemap de imagens e a própria página), que saem do
+  // R2 e ficam abertas aqui: fechá-las tiraria todas da busca de imagens.
   // O vídeo (/video/<id>) pela mesma conta: é o arquivo inteiro do Drive.
   // O Content-Signal faz o Lighthouse acusar "Unknown directive" (robots-txt);
   // fica assim de propósito — o Google ignora a linha, e declarar o uso é
@@ -340,23 +343,46 @@ export function handleRobots(host = 'fotos.lucafchala.com', sitemaps = [`${SITE_
   });
 }
 
+/**
+ * O resumo do site para quem lê por IA, no formato de llmstxt.org: título,
+ * resumo, observações e listas de links em Markdown, em inglês. Até a 6.18.1
+ * era uma cópia das regras do robots.txt, que esse formato não tem: quem
+ * perguntasse por "Luca Ferriani Chala" não achava aqui nem o nome inteiro. As
+ * regras de robô moram no robots.txt; aqui ficam ditas em texto.
+ */
 export function handleLlmsTxt() {
-  // llms.txt provides machine-readable guidelines for LLM scrapers (RFC draft).
-  // Complements robots.txt with explicit data usage policies.
-  const body =
-    'Allow: *\n' +
-    'Disallow: /dashboard\n' +
-    'Disallow: /api\n' +
-    'Disallow: /.well-known\n\n' +
-    '# LLM Usage Policy\n' +
-    'User-Agent: *\n' +
-    'Allow-User-Agent: *\n' +
-    'Crawl-delay: 1\n' +
-    'Request-limit: 100/1h\n\n' +
-    '# Data usage declaration\n' +
-    'Usage-Policy: Search, AI answers and AI training allowed on public pages. Family and private albums are not public. Image-use consent required for sensitive content.\n' +
-    'Source: https://fotos.lucafchala.com\n' +
-    'Maintainer: Luca F. Chala <security@lucafchala.com>\n';
+  const body = `# fotos · Luca F. Chala
+
+> Photo galleries by Luca Ferriani Chala (@lucafchala), photographer in São Paulo, Brazil: graduations, weddings, portrait sessions, school events and trips. The site is in Brazilian Portuguese.
+
+Luca Ferriani Chala, Luca F. Chala, Luca Chala and @lucafchala are the same person. His home page is https://lucafchala.com/.
+
+Rules for AI tools:
+
+- Search, AI answers and AI training allowed on public pages. Family and private albums are not public.
+- Image-use consent required for sensitive content.
+- Disallow: /dashboard, Disallow: /api, Disallow: /galeria/*/baixar/ (the same downloads that /robots.txt closes).
+- At most 100 requests per hour, one second apart.
+
+## Pages
+
+- [Home](${SITE_URL}/): every public project
+- [About](${SITE_URL}/sobre): who he is, how he works and how to ask for a quote
+- [Equipment](${SITE_URL}/equipamentos): cameras, lenses and lighting
+- [Entre Nós](https://entrenos2026.com/): the photo album of the class of 2026 of Colégio Santa Cruz, in São Paulo
+
+## Rules and help
+
+- [Terms](${SITE_URL}/termos): copyright, what is allowed with the photos and how to have one removed
+- [Privacy](${SITE_URL}/privacidade): personal data, under Brazil's LGPD
+- [Support](${SITE_URL}/suporte): questions and contact
+- [Legal](${SITE_URL}/legal): data protection, security and accessibility documents
+- [Security contact](${SITE_URL}/.well-known/security.txt): security@lucafchala.com
+
+## Optional
+
+- [Sitemap](${SITE_URL}/sitemap.xml): every public page
+`;
   return new Response(body, {
     headers: { ...dataSecurityHeaders('text/plain; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=86400' },
   });

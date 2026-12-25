@@ -16,7 +16,11 @@
 //     menos para quem a galeria também deixa entrar;
 //  5. o navegador guarda por horas, não dias;
 //  6. as capas da página do projeto usam a mesma rota (#137), só quando ela as
-//     serve ao público, e `CAPAS_NO_SITE = "0"` volta todas para o lh3.
+//     serve ao público, e `CAPAS_NO_SITE = "0"` volta todas para o lh3;
+//  7. o que vai para o buscador e para o cartão de link (sitemap de imagens,
+//     JSON-LD, og:image) também é desta rota (6.18.2): a foto ocultada passa a
+//     dar 404 no endereço que o Google guardou, e a ferramenta de remoção dele
+//     só aceita endereço de domínio verificado, o que o lh3 nunca vai ser.
 import { limpaMemoDoR2 } from '../src/r2-limite.js';
 import { GALERIA_JS } from '../src/ui/galeria.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -487,6 +491,106 @@ describe('6. as capas da página do projeto (#137)', () => {
     expect(assina && assina(DE_FORA)).toBe('formatura');
     expect(assina && assina(F1)).toBe('');
     expect(assina && assina(F2)).toBe('');
+  });
+});
+
+describe('7. o que o buscador e o cartão de link recebem (6.18.2)', () => {
+  const LH3 = 'lh3.googleusercontent.com';
+  const doSitemap = (/** @type {string} */ xml) => [...xml.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map(m => m[1].replace(/&amp;/g, '&'));
+  const metaOg = (/** @type {string} */ h) => (h.match(/<meta property="og:image" content="([^"]+)"/) || [])[1]?.replace(/&amp;/g, '&') || '';
+  const dadosLd = (/** @type {string} */ h) => JSON.parse(/** @type {RegExpMatchArray} */ (h.match(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/))[1]);
+  /** O endereço, sem o domínio, para pedir ao Worker. */
+  const caminho = (/** @type {string} */ u) => { const x = new URL(u); return x.pathname + x.search; };
+  const MAPA = '/sitemap-galeria-formatura.evento-a.xml';
+
+  it('sitemap de imagens: o endereço que a grade usa, no domínio do site, e a rota serve cada um', async () => {
+    const xml = await (await pede(MAPA)).text();
+    const fotos = doSitemap(xml);
+    expect(fotos.map(u => u.split('/')[4])).toEqual([F1, F2, F3]);
+    expect(xml).not.toContain(LH3);
+    const h = await (await pede('/galeria/formatura/evento-a')).text();
+    const dados = JSON.parse(/** @type {RegExpMatchArray} */ (h.match(/<script type="application\/json" id="g-dados"[^>]*>([^<]+)<\/script>/))[1]);
+    // Google: o endereço do sitemap tem de ser o da página, senão são duas imagens.
+    expect(dados.grade).toContain(1600);
+    fotos.forEach((u, i) => {
+      const as = dados.secoes[0].as.slice(i * ASSINATURA_CURTA_LEN, (i + 1) * ASSINATURA_CURTA_LEN);
+      expect(u).toBe(`${SITE}/f/${dados.secoes[0].fotos[i][0]}/1600?k=${dados.slug}.${as}`);
+    });
+    for (const u of fotos) {
+      const r = await pede(caminho(u));
+      expect([r.status, r.headers.get('Cache-Control')], u).toEqual([200, `public, max-age=${FOTO_CACHE_S}`]);
+    }
+  });
+
+  it('foto ocultada: sai do sitemap, e o endereço que o Google guardou passa a dar 404', async () => {
+    const antes = doSitemap(await (await pede(MAPA)).text()).find(u => u.includes(F2)) || '';
+    expect((await pede(caminho(antes))).status).toBe(200);
+    await saveEvents(env, [{ ...structuredClone(EVENTO), fotosOcultas: [F2] }]);
+    limpaCacheDrive();
+    expect(doSitemap(await (await pede(MAPA)).text()).some(u => u.includes(F2))).toBe(false);
+    for (const u of [antes, antes.replace('/1600?', '/og?')]) expect((await pede(caminho(u))).status, u).toBe(404);
+  });
+
+  it('dados da galeria: a foto no domínio do site, com crédito e direito do autor, e sem o convite a licenciar', async () => {
+    const ld = dadosLd(await (await pede('/galeria/formatura/evento-a')).text());
+    expect(JSON.stringify(ld)).not.toContain(LH3);
+    expect(ld.associatedMedia).toHaveLength(3);
+    for (const m of ld.associatedMedia) {
+      expect(m).toMatchObject({ '@type': 'ImageObject', creditText: 'Luca F. Chala', copyrightNotice: '© Luca F. Chala' });
+      expect(m.creator['@id']).toBe('https://lucafchala.com/#person');
+      expect((await pede(caminho(m.contentUrl))).status, m.contentUrl).toBe(200);
+      // `license` põe o selo "Licenciável" no Google Imagens: foto de gente não
+      // se oferece para uso de terceiros (Termos, seção 4).
+      expect(m).not.toHaveProperty('license');
+      expect(m).not.toHaveProperty('acquireLicensePage');
+    }
+    // A página do evento faz parte do álbum, não da página do projeto.
+    expect(ld.isPartOf.url).toBe(`${SITE}/galeria/formatura`);
+  });
+
+  it('cartão de link do evento, do índice e de uma foto: o recorte do site, em JPEG, e a rota o serve', async () => {
+    // A página do evento primeiro: é ela que grava o resumo (as capas do índice).
+    vi.stubGlobal('caches', (await import('./helpers/caches.js')).fakeCaches());
+    for (const [pagina, id] of [['/galeria/formatura/evento-a', F1], ['/galeria/formatura', F1], [`/galeria/formatura/evento-a?foto=${F3}`, F3]]) {
+      const h = await (await pede(pagina)).text();
+      const og = metaOg(h);
+      expect(og, pagina).toMatch(new RegExp(`^https://fotos\\.lucafchala\\.com/f/${id}/og\\?k=formatura\\.[\\w-]{${ASSINATURA_CURTA_LEN}}$`));
+      expect(h).toContain('<meta property="og:image:width" content="1200">');
+      expect((await pede(caminho(og))).status, pagina).toBe(200);
+      expect(r2.gravadas).toContain(`w/${id}/og.jpg`);
+    }
+    // O Google só entrega o recorte uma vez por foto; depois é a cópia do site.
+    expect(aoGoogle).toEqual([`/d/${F1}=w1200-h630-c`, `/d/${F3}=w1200-h630-c`]);
+  });
+
+  it('a capa do projeto no cartão da galeria: pelo site só quando a rota a serve; senão, pelo lh3, como antes', async () => {
+    const capa = `https://${LH3}/d/${DE_FORA}`;
+    const salva = (/** @type {any} */ extra) => saveEvents(env, [{ ...structuredClone(EVENTO), galeriaCapitulos: false, thumbnailUrl: capa, ...extra }]);
+    ARVORE[RAIZ].push(arq(F1, 'a1.jpg'));
+    try {
+      await salva({ photos: [capa] });
+      const og = metaOg(await (await pede('/galeria/formatura')).text());
+      expect(og.startsWith(`${SITE}/f/${DE_FORA}/og?k=formatura.`)).toBe(true);
+      expect((await pede(caminho(og))).status).toBe(200);
+      // Só no campo da miniatura, fora das "Fotos de capa": a rota responde 404.
+      await salva({ photos: [] });
+      limpaCacheDrive();
+      expect(metaOg(await (await pede('/galeria/formatura')).text())).toBe(`${capa}=w1200-h630-c`);
+    } finally { ARVORE[RAIZ].pop(); }
+  });
+
+  it('álbum com domínio próprio: as fotos saem no domínio dele', async () => {
+    await saveEvents(env, [{ ...structuredClone(EVENTO), slug: 'entrenos2026' }]);
+    limpaCacheDrive();
+    const xml = await (await pede('/sitemap-galeria-entrenos2026.evento-a.xml')).text();
+    const fotos = doSitemap(xml);
+    expect(fotos).toHaveLength(3);
+    for (const u of fotos) expect(u).toMatch(/^https:\/\/entrenos2026\.com\/f\/[\w-]+\/1600\?k=entrenos2026\.[\w-]+$/);
+    const ld = dadosLd(await (await pede('/galeria/entrenos2026/evento-a')).text());
+    expect(ld.associatedMedia[0].contentUrl).toBe(fotos[0]);
+    // Mesmo endereço, pedido no domínio do álbum: a rota não olha o domínio.
+    const r = await worker.fetch(new Request(fotos[0], { headers: { 'CF-Connecting-IP': '203.0.113.9' } }), env, ctx);
+    expect(r.status).toBe(200);
   });
 });
 

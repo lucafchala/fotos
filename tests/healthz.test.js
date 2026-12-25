@@ -181,6 +181,22 @@ describe('robots.txt e llms.txt: busca, resposta e treino de IA liberados (v3.11
     expect(txt).toContain('Disallow: /api');
   });
 
+  it('o llms.txt segue o formato (título, resumo e listas de links) e todo link do site abre', async () => {
+    const txt = await (await pede('/llms.txt')).text();
+    const linhas = txt.split('\n');
+    expect(linhas[0]).toBe('# fotos · Luca F. Chala');
+    expect(linhas[2]).toMatch(/^> .*Luca Ferriani Chala \(@lucafchala\)/);
+    expect(txt.match(/^# /gm)).toHaveLength(1);
+    // Depois do primeiro "## " só há listas de links: "- [nome](endereço): nota".
+    const listas = linhas.slice(linhas.findIndex(l => l.startsWith('## '))).filter(l => l && !l.startsWith('## '));
+    for (const l of listas) expect(l).toMatch(/^- \[[^\]]+\]\(https:\/\/[^)]+\): \S/);
+    const links = listas.map(l => /** @type {RegExpMatchArray} */ (l.match(/\((https:[^)]+)\)/))[1]);
+    expect(links).toContain('https://entrenos2026.com/');
+    const daqui = links.filter(u => u.startsWith(`${SITE}/`));
+    expect(daqui.length).toBeGreaterThan(7);
+    for (const u of daqui) expect((await pede(u.slice(SITE.length))).status, u).toBe(200);
+  });
+
   // Revisão final do #313: o teste acima só olhava o llms.txt; com o grupo de
   // IA liberado, nada no robots.txt fechava o painel. A /api/ fica aberta de
   // propósito: a galeria busca /api/galeria no navegador, e o Google precisa

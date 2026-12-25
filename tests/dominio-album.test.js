@@ -140,6 +140,17 @@ describe('domínio de álbum (entrenos2026.com)', () => {
     expect(principal).toContain('Sitemap: https://fotos.lucafchala.com/sitemap-galerias.xml');
   });
 
+  it('o /sitemap.xml do domínio do álbum é o do álbum; o do domínio principal não muda', async () => {
+    expect(await rotaDoDominioDeAlbum(new URL('https://entrenos2026.com/sitemap.xml'), '/sitemap.xml', envCom())).toEqual({ servir: `/sitemap-galeria-${SLUG}.xml` });
+    expect(await rotaDoDominioDeAlbum(new URL('https://fotos.lucafchala.com/sitemap.xml'), '/sitemap.xml', envCom())).toBeNull();
+    // Álbum ainda fechado: 404, e nunca a lista do outro domínio.
+    vi.resetModules();
+    const { default: frio } = await import('../src/index.js');
+    const res = await frio.fetch(new Request('https://entrenos2026.com/sitemap.xml'), envCom([{ ...ALBUM[0], visible: false }]), ctx);
+    expect(res.status).toBe(404);
+    expect(await res.text()).not.toContain('https://fotos.lucafchala.com/sobre');
+  });
+
   it('o /sitemap.xml não lista página de projeto que redireciona (Search Console)', async () => {
     const drive = 'https://drive.google.com/drive/folders/RAIZ_PASTA_0001';
     const eventos = [

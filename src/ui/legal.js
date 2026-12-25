@@ -20,7 +20,7 @@ const MACHINE_ENDPOINTS = [
   ['/.well-known/security.txt', 'Contato de segurança e chave PGP', 'RFC 9116'],
   ['/.well-known/gpc.json', 'Global Privacy Control — opt-out honrado por padrão', 'GPC'],
   ['/robots.txt', 'Regras de rastreamento e preferências de uso de conteúdo', 'RFC 9309'],
-  ['/llms.txt', 'Política de uso por modelos de linguagem', 'llms.txt'],
+  ['/llms.txt', 'Resumo do site e regras de uso para modelos de linguagem', 'llms.txt'],
   ['/sitemap.xml', 'Índice das páginas públicas', 'Sitemaps 0.9'],
 ];
 

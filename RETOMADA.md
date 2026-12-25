@@ -573,6 +573,16 @@ O que já mordeu, ou morderia:
   página do visitante é `private, no-cache` (leva o nonce da CSP; nunca
   `public`). Foto oculta sai do HTML e do sitemap em até 2 min (a propagação do painel: cache do isolate 30 s + `cacheTtl` do KV 30 s + propagação do KV), não "na hora"; **para
   tirar do Google com urgência: Search Console → Remoções** (`docs/RELEASE.md`).
+- **O Google recebe a foto pelo endereço do site, nunca pelo do lh3 (6.18.2).**
+  Sitemap de imagens e JSON-LD usam `fotoParaBuscador()`; os cartões da galeria,
+  `cartaoPeloSite()` (`src/foto-rota.js`). O lh3 é do Google: não dá para
+  verificá-lo no Search Console, então nem o sitemap valia, nem a remoção urgente
+  que os Termos prometem. Quem "simplificar" de volta para `urlLh3()` não vê erro
+  nenhum. `tests/foto-assinada.test.js` (seção 7) prende, e o `/f/` tem de
+  continuar aberto no `robots.txt`.
+- **O nome do dono só assina o que é dele (6.18.2).** Título e descrição da
+  galeria perguntam a `projetoDoAutorPadrao()` (`src/drive.js`): num projeto com
+  a linha `* = Turma 2026` nos créditos, ele não entra.
 - **Carga da galeria no celular (30/10/2026).** O CSS do PhotoSwipe não vai no
   `<head>` (bloqueava a pintura): `preparaLightbox()` o insere ANTES do
   `<style>` da página — depois dele, as regras `.pswp` da página perderiam a

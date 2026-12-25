@@ -10,7 +10,7 @@
 - [ ] `npm run verifica:painel`, `verifica:evento`, `verifica:galeria`, `verifica:celular`, `verifica:previa` e `verifica:envio`, com `PLAYWRIGHT_BROWSERS_PATH` apontando para o Chromium (rode um de cada vez: com a máquina carregada, o zoom do visualizador da galeria já oscilou uma vez em dez).
 - [ ] `VERSAO` (`src/config.js`), `version` do `package.json` e a seção do `CHANGELOG.md` batem.
 - [ ] Na prévia do PR: entrar no painel, abrir um projeto, `/robots.txt`, `/sitemap.xml` e `/og-padrao.png`.
-- [ ] Galeria no Google (29/10/2026): na prévia, `/robots.txt` fecha tudo e a galeria sai com `noindex` (prévia nunca indexa). Depois do merge, em produção: `/sitemap-galerias.xml` lista as galerias públicas, `/sitemap-galeria-<slug>.xml` traz as fotos, e o `robots.txt` tem `Disallow: /galeria/*/baixar/`. Enviar `/sitemap-galerias.xml` no Search Console (Sitemaps).
+- [ ] Galeria no Google (29/10/2026): na prévia, `/robots.txt` fecha tudo e a galeria sai com `noindex` (prévia nunca indexa). Depois do merge, em produção: `/sitemap-galerias.xml` lista as galerias públicas, `/sitemap-galeria-<slug>.xml` traz as fotos com o endereço do site (`/f/…`, nunca o do lh3), e o `robots.txt` tem `Disallow: /galeria/*/baixar/` e deixa o `/f/` aberto. Enviar `/sitemap-galerias.xml` no Search Console (Sitemaps).
 - [ ] Migração D1 conferida na prévia: `WRANGLER_VERSION=<a do node_modules> node scripts/d1-migrate.mjs fotos-consent-previa migrations` sai com 0. ⚠️ Sem argumentos o script aplica em **produção**.
 - [x] Galeria própria sem `GOOGLE_DRIVE_API_KEY`: a página mostra o passo a passo, sem erro de JS nem de CSP (automático em `verifica:galeria`, cenário "Página de erro").
 - [x] Galeria própria com centenas de fotos: carga preguiçosa, refazer a grade e poucas tarefas longas (automático em `verifica:galeria`: 244 fotos na grade por aparelho e 800 no cenário "Centenas de fotos"; o visualizador abre sob a CSP estrita, sem mensagem de CSP). Falta só olhar a galeria real com uma pasta grande do Drive.
@@ -82,7 +82,17 @@ npx wrangler kv key delete <chave> --namespace-id e059470a54d34b93a65402bbcd0fa3
 
 ## Tirar uma foto do Google com urgência
 
-Ocultar a foto no painel (ou atender o pedido de remoção) tira a foto do HTML da galeria e do sitemap de imagens no próximo pedido (até ~2 min). O Google, porém, só esquece quando voltar a rastrear. Para ser rápido: **Search Console → Remoções → Nova solicitação**, com a URL da imagem (`https://lh3.googleusercontent.com/d/<id>…`) ou da galeria (`/galeria/<slug>`). Vale por ~6 meses; até lá a foto já saiu do sitemap e da página. Para tirar de vez, apague no Drive.
+Ocultar a foto no painel (ou atender o pedido de remoção) tira a foto do HTML da galeria e do sitemap de imagens no próximo pedido (até ~2 min), e o endereço dela no site passa a dar 404. O Google, porém, só esquece quando voltar a rastrear. Para ser rápido, **depois de ocultar**:
+
+1. Search Console, na propriedade do domínio da foto → **Remoções** → **Nova solicitação**.
+2. Escolha **"Remover todos os URLs com este prefixo"** (a foto tem um endereço por tamanho; o prefixo pega todos).
+3. Cole o endereço, com a barra no fim. `<id>` é o da foto no Drive:
+   - foto de um projeto do fotos: `https://fotos.lucafchala.com/f/<id>/`
+   - foto do álbum da turma: `https://entrenos2026.com/f/<id>/`
+
+Vale por ~6 meses, tempo de sobra para o Google reler a página e ver o 404. Para uma página inteira, o endereço é o dela (`/galeria/<slug>`). Para tirar de vez, apague no Drive.
+
+**Por que dá certo desde a 6.18.2.** A ferramenta só aceita endereço de um site verificado no Search Console. Até ali as fotos iam ao Google com o endereço do `lh3.googleusercontent.com`, que é do Google, e o pedido não tinha como ser feito. Se a busca ainda mostrar uma foto com o endereço antigo, oculte a foto e use a ferramenta aberta a qualquer site, [Remover conteúdo desatualizado](https://search.google.com/search-console/remove-outdated-content): ela serve quando a foto já saiu da página.
 
 ## Decisões que valem aqui
 

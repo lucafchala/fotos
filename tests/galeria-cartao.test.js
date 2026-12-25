@@ -78,6 +78,8 @@ const get = async (path, { dono = false } = {}) => {
   await new Promise(r => setTimeout(r, 0));
   return res;
 };
+/** O cartão de uma foto da listagem: recortado e servido pelo site (6.18.2). */
+const PELO_SITE = id => new RegExp(`^https://fotos\\.lucafchala\\.com/f/${id}/og\\?k=formatura\\.[\\w-]{8}$`);
 const meta = (h, nome) => h.match(new RegExp(`<meta (?:property|name)="${nome}" content="([^"]*)"`))?.[1];
 // `&amp;` por último: decodificado antes, `&amp;quot;` viraria `"` (duas vezes).
 const decodifica = t => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -86,7 +88,7 @@ describe('cartão de UMA foto (?foto=, v3.9.0)', () => {
   it('o link da foto mostra a própria foto no cartão, pelo ID inteiro ou pelo código curto', async () => {
     for (const cod of ['FOTO_A2_000001', 'FOTO_A2_00']) {
       const h = await (await get(`/galeria/formatura/abertura?foto=${cod}`)).text();
-      expect(meta(h, 'og:image')).toBe('https://lh3.googleusercontent.com/d/FOTO_A2_000001=w1200-h630-c');
+      expect(meta(h, 'og:image')).toMatch(PELO_SITE('FOTO_A2_000001'));
       expect(decodifica(meta(h, 'og:title'))).toBe('Uma foto de Abertura');
       expect(meta(h, 'og:url')).toBe(`${SITE}/galeria/formatura/abertura?foto=${cod}`);
       // O canônico continua a página do evento (a busca não indexa cada foto).
@@ -98,7 +100,7 @@ describe('cartão de UMA foto (?foto=, v3.9.0)', () => {
     await saveEvents(env, [{ ...EVENTO, fotosOcultas: ['FOTO_A2_000001'] }]);
     for (const cod of ['FOTO_A2_000001', 'NAO_EXISTE_0001', '"><script>', '']) {
       const h = await (await get(`/galeria/formatura/abertura?foto=${encodeURIComponent(cod)}`)).text();
-      expect(meta(h, 'og:image')).toBe('https://lh3.googleusercontent.com/d/FOTO_A1_000001=w1200-h630-c');
+      expect(meta(h, 'og:image')).toMatch(PELO_SITE('FOTO_A1_000001'));
       expect(decodifica(meta(h, 'og:title'))).toBe('Abertura · Formatura 2026');
       expect(meta(h, 'og:url')).toBe(`${SITE}/galeria/formatura/abertura`);
     }
@@ -123,7 +125,7 @@ describe('cartão do capítulo', () => {
     expect(decodifica(meta(h, 'twitter:title'))).toBe('Abertura · Formatura 2026');
     expect(meta(h, 'og:url')).toBe(`${SITE}/galeria/formatura/abertura`);
     expect(h).toContain(`<link rel="canonical" href="${SITE}/galeria/formatura/abertura">`);
-    expect(meta(h, 'og:image')).toBe('https://lh3.googleusercontent.com/d/FOTO_A1_000001=w1200-h630-c');
+    expect(meta(h, 'og:image')).toMatch(PELO_SITE('FOTO_A1_000001'));
     expect(meta(h, 'twitter:image')).toBe(meta(h, 'og:image'));
     expect(meta(h, 'og:image:width')).toBe('1200');
     expect(meta(h, 'og:image:height')).toBe('630');
@@ -145,7 +147,7 @@ describe('cartão do capítulo', () => {
   it('a capa do capítulo vence a capa do projeto; foto oculta nunca é a capa', async () => {
     await saveEvents(env, [{ ...EVENTO, thumbnailUrl: COVER, fotosOcultas: ['FOTO_A1_000001'] }]);
     const h = await (await get('/galeria/formatura/abertura')).text();
-    expect(meta(h, 'og:image')).toBe('https://lh3.googleusercontent.com/d/FOTO_A2_000001=w1200-h630-c');
+    expect(meta(h, 'og:image')).toMatch(PELO_SITE('FOTO_A2_000001'));
     expect(h).not.toContain('FOTO_A1_000001');
   });
 
@@ -171,7 +173,7 @@ describe('cartão do índice', () => {
     const h = await (await get('/galeria/formatura')).text();
     expect(decodifica(meta(h, 'og:title'))).toBe('Fotos de Formatura 2026');
     expect(meta(h, 'og:url')).toBe(`${SITE}/galeria/formatura`);
-    expect(meta(h, 'og:image')).toBe('https://lh3.googleusercontent.com/d/FOTO_A1_000001=w1200-h630-c');
+    expect(meta(h, 'og:image')).toMatch(PELO_SITE('FOTO_A1_000001'));
     expect(meta(h, 'og:image:width')).toBe('1200');
     expect(meta(h, 'og:image:height')).toBe('630');
     expect(meta(h, 'og:description')).toMatch(/2 eventos · 2 fotos/);

@@ -436,8 +436,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .sticky-cta{display:none}
     .sticky-cta svg{width:16px;height:16px;flex-shrink:0}
     @media(max-width:559px){
-      .sticky-cta{display:flex;align-items:center;justify-content:center;gap:.5rem;position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:40;background:var(--cta-bg);color:var(--cta-text);border:none;min-height:48px;padding:.75rem;border-radius:10px;font-size:.9375rem;font-weight:500;text-decoration:none;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);transform:translateY(160%);transition:transform .25s ease}
-      .sticky-cta.show{transform:translateY(0)}
+      .sticky-cta{display:flex;align-items:center;justify-content:center;gap:.5rem;position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:40;background:var(--cta-bg);color:var(--cta-text);border:none;min-height:48px;padding:.75rem;border-radius:10px;font-size:.9375rem;font-weight:500;text-decoration:none;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);transform:translateY(160%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+      /* Fora da tela, também fora do Tab: só com o transform, o foco ia para um
+         botão que ninguém vê. Aparece na hora e some depois da descida. */
+      .sticky-cta.show{transform:translateY(0);visibility:visible;transition:transform .25s ease}
       /* Clearance for the fixed CTA lives at the very end of the page (after
          the footer), not as dead space between the credits and the footer —
          it only matters once someone scrolls all the way down anyway. */

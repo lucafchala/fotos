@@ -10,7 +10,7 @@
 import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { listaPasta, limpaCacheDrive, normalizaCreditos, parseCreditos, emailDoAutor, chavePasta } from '../src/drive.js';
+import { listaPasta, limpaCacheDrive, normalizaCreditos, parseCreditos, emailDoAutor, chavePasta, ehOAutorPadrao, projetoDoAutorPadrao } from '../src/drive.js';
 import { saveEvents } from '../src/utils.js';
 import { normalizeEventFields } from '../src/index.js';
 import { withDurableObjects } from './helpers/do.js';
@@ -260,6 +260,33 @@ describe('a página da galeria', () => {
   });
 });
 
+describe('o dono do site assina com mais alguma coisa ("Luca F. Chala - Fotógrafo")', () => {
+  it('as fotos dele seguem ligadas à pessoa dele na busca, com o crédito que ele escreveu', async () => {
+    await saveEvents(env, [{
+      id: '1', slug: 'formatura', title: 'Formatura 2026', accessType: 'public', galeriaCreditos: '* = Luca F. Chala - Fotógrafo\nmag = Mag',
+      driveUrl: `https://drive.google.com/drive/folders/${RAIZ}`,
+    }]);
+    const res = await worker.fetch(new Request(SITE + '/galeria/formatura', { headers: { 'CF-Connecting-IP': '203.0.113.9' } }), env, { waitUntil() {} });
+    const html = await res.text();
+    const dele = jsonLd(html).associatedMedia.filter(m => m.creditText === 'Luca F. Chala - Fotógrafo');
+    expect(dele.length).toBeGreaterThan(0);
+    for (const m of dele) {
+      expect(m.creator).toMatchObject({ '@id': 'https://lucafchala.com/#person', name: 'Luca Ferriani Chala' });
+      expect(m.copyrightNotice).toBe('© Luca F. Chala');
+    }
+    expect(jsonLd(html).associatedMedia.find(m => m.creditText === 'Mag').copyrightNotice).toBe('© Mag');
+    expect(html).toContain('<title>Fotos de Formatura 2026 · Luca F. Chala</title>');
+    expect(html).toContain('por Luca F. Chala.');
+  });
+
+  it('nome parecido de outra pessoa não vira o dele', () => {
+    for (const n of ['Luca F. Chalana', 'Luca', 'Mag', '', undefined]) expect(ehOAutorPadrao(n), String(n)).toBe(false);
+    expect(projetoDoAutorPadrao('')).toBe(true);
+    expect(projetoDoAutorPadrao('mag = Mag')).toBe(true);
+    expect(projetoDoAutorPadrao('* = Turma 2026')).toBe(false);
+  });
+});
+
 describe('autor padrão configurável (linha "* = Nome")', () => {
   const MAIS_PADRAO = `* = Turma 2026\nmag = Mag <${EMAIL_MAG}>\n`;
 
@@ -320,6 +347,9 @@ describe('autor padrão configurável (linha "* = Nome")', () => {
     expect(html).toContain('Fotos: Turma 2026 e Mag');
     expect(html).toContain('"creditText":"Turma 2026"');
     expect(html).not.toContain('Luca F. Chala<');
+    // Nem o título nem a descrição dão a ele fotos que não são dele.
+    expect(html).toMatch(/<title>Fotos de Formatura 2026<\/title>/);
+    expect(html).not.toContain('por Luca F. Chala');
     expect(html).not.toContain('turma@example.com');
     expect(html).not.toContain(EMAIL_MAG);
   });

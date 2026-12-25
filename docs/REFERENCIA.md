@@ -983,7 +983,7 @@ compatibilidade sem comprar segurança.
 | GET | `/icon.svg` | `handleIcon` | Ícone SVG inline (rect 256x256 com "f." centralizado) |
 | GET | `/api/recentes` | `handleRecentes` | As 5 galerias mais recentes em JSON (`{galerias:[{slug, titulo, data, url, destaque, emBreve}]}`), na ordem da galeria (fixados primeiro) e com o filtro do sitemap (sem ocultos nem `private`/`family`). **CORS aberto** (como o do destaque, `/api/destaque`) (`Access-Control-Allow-Origin: *`, CORP `cross-origin`, `max-age=300`): quem lê é o widget "Galerias recentes" da home lucafchala.com, que assim mostra projeto novo sem ninguém editar o HTML de lá. Só leitura, nenhum campo além do que o widget desenha (nada de Drive, capa ou tipo de acesso) — mudar o formato quebra a home, então mude os dois juntos |
 | GET | `/sitemap-galerias.xml` | `handleSitemapGalerias` | Índice (sitemapindex) dos sitemaps de imagens, um por galeria indexável. Só lê a lista de eventos |
-| GET | `/sitemap-galeria-<slug>.xml` | `handleSitemapGaleria` | A URL da galeria com até 1000 `<image:image>` (lh3, sem as ocultas) e o `lastmod` do evento. Custa o mesmo que uma visita à galeria (a listagem de 10 min); Drive fora → 503 com `Retry-After`; galeria não indexável → 404 |
+| GET | `/sitemap-galeria-<slug>.xml` | `handleSitemapGaleria` | A URL da galeria com até 1000 `<image:image>` (`/f/<id>/1600`, no domínio da galeria, sem as ocultas) e o `lastmod` do evento. No domínio do álbum, `/sitemap.xml` responde o mesmo (6.18.2). Custa o mesmo que uma visita à galeria (a listagem de 10 min); Drive fora → 503 com `Retry-After`; galeria não indexável → 404 |
 | POST | `/api/removal-request` | `handleRemovalRequest` | Recebe solicitação de remoção (rate-limit: 20/h por IP — `FORM_LIMIT_PER_HOUR`), envia e-mails, persiste |
 | POST | `/api/track-drive` | `handleTrackDrive` | Incrementa `drive_clicks:<slug>` (balde por IP: 1000 de rajada, 200/h — ver "Rate limiting") |
 | POST | `/api/drive-link` | `handleDriveLink` | **O único lugar que devolve o link real do Drive.** Valida o Turnstile no servidor (fail-closed, 403 se falhar), o slug, o aceite dos Termos (+ declaração quando exigida), balde de fichas por IP (429 com `Retry-After` em segundos — dimensionado para o público de um evento atrás do mesmo Wi-Fi/NAT, ver "Rate limiting") — e grava o aceite em D1 (best-effort, no-op sem D1), com `turnstile_ok` = 1 (Turnstile), 0 (`noscript`) ou 2 (código por e-mail). Três caminhos: token do Turnstile, `noscript` (Turnstile bloqueado) e `email` (+ `emailToken`/`emailCode` de `/api/drive-code`). No caminho `noscript`, depois da gravação, conta os projetos distintos do IP em 24 h e alerta o dono a partir de 5 (#147). Em álbum `family`/`private`, só nesse caminho (#146): exige `name` (400 com `campo: "nome"`) e para no 3º álbum restrito distinto do IP em 24 h (403 com `usarEmail: true` — a página abre o código por e-mail) |
@@ -1180,7 +1180,7 @@ Arquivo grande (~40 KB) porque inclui HTML + CSS + JS inline. Componentes:
 
 - **Banner de novas fotos** (se `photosAlert.active` e dentro da janela de expiração): "Novas fotos adicionadas — há X minutos/horas/dias", atualizado em JS a cada 60s.
 - **Fotos de capa por aparelho**: a 1ª foto vem num `<picture>` com `srcset` 800/1200/1600 (`sizes="100vw"`) em WebP e JPEG; o navegador escolhe a menor largura que cobre a tela em **pixels físicos** antes de qualquer JS rodar. O carrossel e o lightbox usam a mesma escada para cada foto (`fotoUrl()`, refeita a cada troca com a janela de agora — celular deitado pede mais), WebP decidido por decodificação de verdade (não por user-agent — Android e iPhone pelo mesmo critério). Duplo toque no lightbox pede `=w2400` para todos. Com economia de dados (`navigator.connection.saveData`) ou 2G, as vizinhas não são pré-carregadas — a foto da vez continua na mesma qualidade. Medido em out/2026: celular baixava 3 × `=w1600` (~756 KiB cada) só para abrir a página. `npm run verifica:evento` confere tudo isso por aparelho.
-- **Capas pela rota do site (6.13.0, #137)**: `capaDoSite()` (`src/foto-rota.js`) troca o endereço do lh3 por `/f/<id>/<largura>[j]?k=<slug>.<assinatura>` (`j` = JPEG). `assinadorDeCapas()` (`src/foto-copias.js`) assina antes de montar o HTML, e só o que a rota serve ao público: "Em breve" e URL de fora do Google seguem como antes; a capa oculta não sai em lugar nenhum (6.13.1). Se a imagem falhar, o ouvinte de `error` da página (`voltaCapa`) pede a mesma foto, largura e formato ao lh3, e o carrossel para de usar a rota até recarregar. `CAPAS_NO_SITE = "0"` desliga. Desde a 6.14.1 a **home** (grade e destaque) faz o mesmo: `assinaturasDasCapas()` assina os álbuns listados, e a volta ao lh3 mora em `perfBootScript()` (`src/utils.js`), imagem por imagem. O **cartão de link** da home e da página do projeto usa `/f/<id>/og` (`capaDoCartaoDeLink()`): o recorte 1200×630 em JPEG, com cópia em `w/<id>/og.jpg`. A espera ("Em breve") e as páginas da galeria e do álbum continuam no lh3 para o `og:image`.
+- **Capas pela rota do site (6.13.0, #137)**: `capaDoSite()` (`src/foto-rota.js`) troca o endereço do lh3 por `/f/<id>/<largura>[j]?k=<slug>.<assinatura>` (`j` = JPEG). `assinadorDeCapas()` (`src/foto-copias.js`) assina antes de montar o HTML, e só o que a rota serve ao público: "Em breve" e URL de fora do Google seguem como antes; a capa oculta não sai em lugar nenhum (6.13.1). Se a imagem falhar, o ouvinte de `error` da página (`voltaCapa`) pede a mesma foto, largura e formato ao lh3, e o carrossel para de usar a rota até recarregar. `CAPAS_NO_SITE = "0"` desliga. Desde a 6.14.1 a **home** (grade e destaque) faz o mesmo: `assinaturasDasCapas()` assina os álbuns listados, e a volta ao lh3 mora em `perfBootScript()` (`src/utils.js`), imagem por imagem. O **cartão de link** da home e da página do projeto usa `/f/<id>/og` (`capaDoCartaoDeLink()`): o recorte 1200×630 em JPEG, com cópia em `w/<id>/og.jpg`. Desde a 6.18.2 o cartão da **galeria, do índice e do álbum** também (`cartaoPeloSite()`), sempre pela rota, como as fotos deles: quem diz o que pode sair é a assinatura da página, e `CAPAS_NO_SITE` não mexe nisso. Só a espera ("Em breve") continua no lh3 para o `og:image`.
 - **Hero**: sem mais a barra "todos os projetos" acima da foto (antigo `<header>` removido) — um pill semitransparente com blur (`.back-pill`), sobreposto no canto superior esquerdo do hero, leva de volta para `/` (carregando o filtro da galeria de onde veio, se aplicável — ver seção da galeria), legível sobre qualquer foto. Se `comingSoon`, mostra placeholder com ícone de relógio + "Em breve". Se 0 fotos, ícone de câmera. Se 1 foto, hero único. Foto única e carrossel ficam numa **caixa 3:2 (teto de 72vh) reservada antes de a foto chegar**, com a foto inteira dentro (`object-fit: contain`, nunca cortada) — sem ela a página descia quando a capa carregava (CLS 0,334 no PageSpeed, #141); desde a 4.1.0 (#254) a caixa tem a **proporção medida** da capa (`capasProporcao`: largura/altura por ID do Drive, medido em `imageMediaMetadata` quando o dono cria ou salva o evento — `medeCapas` em `src/drive.js`, uma chamada por capa *nova*, nenhuma por visita; carrossel usa a mediana, para a caixa não mudar de altura entre fotos; `proporcaoDaCapa` em `src/ui/event.js`). Capa sem medida (chave do Drive ausente, erro da API, evento antigo ainda não salvo) cai no 3:2 de antes. O restore de backup filtra o campo por `normalizaProporcoes`. Se ≥ 2, **carrossel** com botões anterior/próxima, dots, contador (1/N), e swipe touch (`touchstart`/`touchend` com threshold 40px). Tocar/clicar em qualquer foto de preview abre um **lightbox** em tela cheia (setas/swipe para navegar, double-tap ou duplo clique para zoom 2.2×, Escape/fundo/botão fecha) — é só visualização das fotos de prévia já embutidas na página, não tem download nem substitui o fluxo do Drive.
 - **Conteúdo**: data, título grande, descrição longa opcional (`white-space: pre-wrap`, sem espaço morto quando ausente), botão "Acessar fotos" (pulso sutil de atenção se ficar ~11s sem clique).
 - **Modal "Acessar fotos"** (gate real, verificado no servidor): termos + botão de acesso aparecem **juntos e imediatamente** ao abrir — o Turnstile já foi pré-carregado de forma invisível assim que a página abriu (`execution:'execute'`), então normalmente já está pronto; não há mais uma tela de "Carregando…" escondendo os termos. O botão fica visível mas com cor "desabilitada" até o link real chegar; o ícone vira um spinner assim que os termos/declaração são aceitos — não só durante a requisição, mas também no intervalo em que só falta o Turnstile liberar um token (`maybeFetchDriveLink()` acende o spinner nos dois casos). O botão continua clicável nesse intervalo (não trava por CSS); clicar antes de aceitar os termos faz a caixa de aceite piscar e mostra "você precisa aceitar os termos e declarações primeiro" por ~3,5s, e clicar depois de aceitar mas antes do link estar pronto mostra "só um instante, o acesso ainda está carregando" pelo mesmo período (mensagens só aparecem reagindo ao clique, nunca ficam fixas). Assim que Turnstile + Termos estão OK, o link real é buscado automaticamente em `POST /api/drive-link` (sem esperar clique extra); uma vez pronto, um pulso sutil chama atenção se ficar alguns segundos sem clique. Erro de verificação mostra mensagem compacta com opção de tentar de novo **ou receber um código por e-mail** (último recurso, `/api/drive-code`) — a página repete sozinha **uma** vez num erro comum e nunca num 429; no 429 (público inteiro no mesmo Wi-Fi), mostra "Muita gente acessando agora — liberando em N s" e tenta de novo no tempo que o servidor mandou (`Retry-After`), no máximo 5 vezes. Se o Turnstile já falhou antes de o modal abrir (VPN), o modal abre com a opção do código à vista — a linha de contato de emergência ("fale comigo" / "me chame no WhatsApp") usa o mesmo tom vermelho-erro (`.dv-contact` casa com `.dv-msg`), em vez de destoar com uma cor separada. Se um bloqueador de anúncios impede o carregamento do Turnstile, exibe um aviso pedindo para desativá-lo / ativar o JavaScript — o acesso ainda é possível por um caminho mais fraco (sem captcha, rate-limit próprio mais restritivo, auditado como não-verificado), decisão consciente para não travar a entrega a esse público (ver seção LGPD e `SECURITY.md`). A caixa "Antes de acessar" mostra a dica de não tirar print, um aviso permanente para **não compartilhar o link do Drive diretamente** (usar o botão Compartilhar do rodapé, que manda a página do projeto com o mesmo controle de acesso), o botão de crédito do Instagram e (se definido) `eventCredits`; depois do botão, uma dica explica como baixar tudo de uma vez no Drive (selecionar tudo + "Fazer download"). O clique final chama `trackDrive()` antes de abrir o Drive em nova aba.
@@ -1244,6 +1244,10 @@ não prometer nada, e o cartão cai para `summary` de propósito. O PNG servido 
 `/og-coming-soon.png` já tem exatamente essa medida, então o projeto "em breve"
 segue o mesmo caminho.
 
+O endereço que vai na página é o do site, `/f/<id>/og` (`cartaoPeloSite()`, #137;
+galeria e álbum desde a 6.18.2): o robô do WhatsApp nem sempre consegue a foto no
+lh3, e o cartão saía só com texto. Foto que a página não assinou cai no lh3.
+
 ### A descrição
 
 Os **fatos primeiro**, o texto livre depois (`previewDescription()`). O WhatsApp
@@ -1278,15 +1282,30 @@ fotógrafo colaborador ou projeto: declarar `Organization` onde pode haver
 `ProfilePage` de `/sobre` usam `PERSON_LD` (`src/utils.js`), cujo `@id` é
 `https://lucafchala.com/#person` — o mesmo `Person` que a home declara com as
 redes em `sameAs`. É isso que faz o buscador juntar fotos, home e chaves numa
-entidade só quando alguém pesquisa o nome. Mudar o `@id` exige mudar
-lucafchala.com e keys.lucafchala.com juntos. `/sobre` só emite o bloco quando
+entidade só quando alguém pesquisa o nome. O `name` também é o de lá, por
+extenso (6.18.2). Mudar o `@id` ou o `name` exige mudar lucafchala.com e
+keys.lucafchala.com juntos. `/sobre` só emite o bloco quando
 recebe o nonce do CSP (`aboutHTML(agenda, nonce)`).
 
-**A busca pelo nome (6.18.0).** `PERSON_LD_COMPLETO` é a mesma pessoa com o nome
-por extenso e o @ em `alternateName`; vai na home e em `/sobre`. O `PERSON_LD`
-curto continua no resto, porque a galeria o repete em cada foto. O nome
-completo também está escrito onde se lê: a descrição da home, o título de
-`/sobre` e o rodapé de todas as páginas.
+**A busca pelo nome (6.18.0).** `PERSON_LD_COMPLETO` é a mesma pessoa com as
+partes do nome e o @ em `alternateName` e os perfis em `sameAs`; vai na home e em
+`/sobre`. O `PERSON_LD` curto continua no resto, porque a galeria o repete em
+cada foto. O nome completo também está escrito onde se lê: a descrição da home,
+o título de `/sobre` e o rodapé de todas as páginas.
+
+**Quem assina a página (6.18.2).** O título da galeria, do índice e do álbum
+termina com `· Luca F. Chala`, e a descrição diz "por Luca F. Chala", só quando a
+página tem foto dele. Num projeto cuja linha `* = Nome` dos créditos dá as fotos
+à turma, o nome não entra (`projetoDoAutorPadrao()` e `ehOAutorPadrao()`,
+`src/drive.js`). Crédito que começa com o nome dele ("Luca F. Chala - Fotógrafo")
+conta como dele: o texto fica como foi escrito, e os dados para a busca apontam
+para o mesmo `Person`. Álbum com domínio próprio mostra só o nome do álbum.
+
+**A foto para o Google (6.18.2).** Cada `ImageObject` leva `contentUrl` no
+domínio da galeria (`fotoParaBuscador()`, `src/foto-rota.js`), `creator`,
+`creditText` e `copyrightNotice`: é o que faz o Google Imagens mostrar o crédito.
+`license` fica de fora de propósito: ela põe o selo "Licenciável" na foto e
+convida a pedir uso comercial, e boa parte das fotos é de menores.
 
 **O nome do site no resultado.** O Google o lê do `WebSite` na raiz do domínio,
 e só ali: a home declara `SITE_NAME`, e o álbum com domínio próprio declara o
@@ -2271,8 +2290,8 @@ backup antigo com ele ainda restaura). Custo: ver `TODO.md`. Testes:
 
 Desde 29/10/2026 (decisão do dono), a galeria de álbum **público e listado**
 é indexável: sem `noindex` (meta `index,follow,max-image-preview:large`, sem
-`X-Robots-Tag`), título "Fotos de <evento> — <data>", descrição própria,
-`canonical`, cartão de link com a capa (lh3, não passa pelo Worker) e JSON-LD
+`X-Robots-Tag`), título "Fotos de <evento> — <data> · Luca F. Chala", descrição
+própria, `canonical`, cartão de link com a capa (`/f/<id>/og`) e JSON-LD
 `ImageGallery` com o `author` no mesmo `Person` (`@id`) do resto do site. O
 alt de cada foto é "<evento> — foto i de n". **Continuam com `noindex`:**
 família, privado (com o perfil do painel: `no-store`), não listado
@@ -2295,6 +2314,24 @@ causa do plano gratuito (o da época): uma listagem fria custava até 30 subrequ
 Ficam na raiz porque um sitemap só vale para URLs do próprio diretório para
 baixo.
 
+**O endereço da foto é o do site (6.18.2).** O sitemap de imagens e o JSON-LD
+dão ao Google `/f/<id>/1600?k=…`, no domínio de quem publica a galeria, e não o
+do `lh3.googleusercontent.com`. São duas regras do Google: imagem em outro
+domínio só vale no sitemap se esse domínio também for verificado no Search
+Console, e a ferramenta de remoção só aceita endereço verificado. O lh3 é do
+Google, então nenhuma das duas valia. De quebra, a foto ocultada passa a dar 404
+no endereço que o Google conhece. O `/f/` precisa ficar aberto no `robots.txt`:
+fechá-lo tira todas as fotos da busca de imagens.
+
+**A foto grande não abre dentro do Google.** A rota responde `CORP: same-site`,
+então o Google Imagens mostra a miniatura dele e leva à galeria para ver a foto
+inteira, onde estão o crédito e o botão de remoção. É de propósito: não afrouxe.
+
+**Os eventos do álbum da turma** não anunciam sitemap de imagens (só a página de
+cada um, no `/sitemap-galeria-<slug>.xml`): são fotos de menores. As páginas são
+públicas e o Google pode ler as fotos delas mesmo assim; anunciar mil de uma vez
+é outra coisa, e a decisão é do dono.
+
 **Downloads fora.** `Disallow: /galeria/*/baixar/` nos grupos `*` e de busca do
 `robots.txt`, `X-Robots-Tag: noindex` em toda resposta do proxy e
 `rel="nofollow"` nos links de download e do Drive: robô baixando original
@@ -2307,9 +2344,10 @@ grupo próprio ignora o `*`); a `/api/` fica aberta porque a galeria busca
 
 **Foto oculta ou pedido de remoção:** sai do HTML e do sitemap de imagens no
 próximo pedido (o mesmo prazo de qualquer mudança do painel, até ~2 min), e o
-`lastmod` muda, para o Google reler. Para tirar **do Google** com urgência:
-Search Console → **Remoções** → *Nova solicitação* com a URL da imagem
-(`https://lh3.googleusercontent.com/d/<id>…`) ou da galeria.
+`lastmod` muda, para o Google reler. O endereço da foto (`/f/<id>/…`) passa a dar
+404. Para tirar **do Google** com urgência: Search Console → **Remoções** →
+*Nova solicitação* → *Remover todos os URLs com este prefixo*, com
+`https://<domínio>/f/<id>/` (passo a passo em [`RELEASE.md`](./RELEASE.md)).
 
 ### Compartilhar as favoritas
 
@@ -2447,9 +2485,8 @@ ver `docs/VERIFICACAO.md`).
 
 ## Limitações conhecidas
 
-- **Galeria própria depende do Google em dois pontos**: as miniaturas e o visualizador vêm do `lh3.googleusercontent.com` (o mesmo endpoint das capas, sem contrato público); os dois downloads (*tamanho máximo* e *para redes*) vêm da Drive API, que limita downloads de um arquivo muito baixado (`downloadQuotaExceeded` — a página diz para tentar mais tarde ou baixar pelo Drive).
+- **Galeria própria depende do Google em dois pontos**: as miniaturas e o visualizador nascem no `lh3.googleusercontent.com` (o mesmo endpoint das capas, sem contrato público), que o site consulta quando ainda não tem a cópia no R2; os dois downloads (*tamanho máximo* e *para redes*) vêm da Drive API, que limita downloads de um arquivo muito baixado (`downloadQuotaExceeded` — a página diz para tentar mais tarde ou baixar pelo Drive).
 - **A capa de "Em breve" ainda vem direto do Google**: a rota `/f/` não serve ao público um álbum que não abriu. As outras (home, destaque, página do projeto e galeria) têm cópia no R2 (`/f/`, #137) e só vão ao Google se a rota falhar.
-- **O cartão da galeria e do álbum ainda depende do Google**: o da home e o da página do projeto saem do site (`/f/<id>/og`, #137). Nos outros, o cartão já vai completo (título, fatos, `og:image` recortado em 1200×630 **com as dimensões declaradas** — ver [Cartão de pré-visualização do link](#cartão-de-pré-visualização-do-link-open-graph)), mas a imagem ainda sai do `lh3.googleusercontent.com`, que o scraper do WhatsApp às vezes não consegue buscar. Quando não consegue, o cartão aparece só com texto.
 - **Sessões têm teto absoluto de 24 h**: o `lastSeen` renova a inatividade, mas passado o teto qualquer ação no painel cai em 401 e o frontend redireciona pra login.
 - **Sem multi-tenant**: o app inteiro assume um único admin (chave `admin_password`).
 - **CPU budget do Worker**: o hashing PBKDF2 (100k iterações) roda no `/api/healthz` como canário — se não couber no orçamento de CPU, a requisição morre e o CI reprova (healthz sem `ok:true`, login sem 302). Não dá para medir o tempo de dentro do isolate (RETOMADA §5.9); ao mexer no `iterations`, o número real está nas métricas do Worker no painel da Cloudflare.

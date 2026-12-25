@@ -541,7 +541,8 @@ describe('cartão de pré-visualização do link', () => {
     expect(galeria.creditText).toBe('Colégio Santa Cruz');
     expect(galeria.datePublished).toBe('2026-01-15');
     expect(galeria.genre).toBe('Casamento');
-    expect(galeria.author.name).toBe('Luca F. Chala');
+    // O nome da entidade é o da home (lucafchala.com): mesmo @id, mesmo nome.
+    expect(galeria.author.name).toBe('Luca Ferriani Chala');
   });
 
   it('título e descrição do cartão saem escapados', () => {
@@ -653,8 +654,9 @@ describe('JSON-LD da página de projeto', () => {
     const sobre = aboutHTML('', 'NONCE');
     for (const pessoa of [site.publisher, lds(sobre).mainEntity]) {
       expect(pessoa['@id']).toBe('https://lucafchala.com/#person');
-      expect(pessoa.alternateName).toEqual(['Luca Ferriani Chala', 'Luca Chala', 'lucafchala']);
-      expect(pessoa.sameAs).toContain('https://www.instagram.com/lucafchala');
+      expect(pessoa.name).toBe('Luca Ferriani Chala');
+      expect(pessoa.alternateName).toEqual(['Luca F. Chala', 'Luca Chala', 'Luca Ferriani', 'lucafchala', '@lucafchala']);
+      for (const rede of ['www.instagram.com', 'www.linkedin.com/in']) expect(pessoa.sameAs).toContain(`https://${rede}/lucafchala`);
     }
     expect(sobre).toContain('<h1>Luca Ferriani Chala</h1>');
     for (const h of [home, sobre]) expect((h.match(/<meta name="description" content="([^"]*)"/) || [])[1]).toMatch(/Luca Ferriani Chala.*@lucafchala/);

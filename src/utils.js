@@ -1639,23 +1639,27 @@ export const SITE_NAME = 'fotos · Luca F. Chala';
 // com as redes em `sameAs`). Sem o `@id`, cada página falava de "um Luca F.
 // Chala" sem nome de entidade e o Google tratava como autores diferentes — é
 // o que impede a busca pelo nome de ligar o site de fotos ao resto.
-// Mudar o `@id` aqui exige mudar em lucafchala.com e keys.lucafchala.com.
+// O `name` também é o de lá, por extenso (6.18.2): com o mesmo `@id` e outro
+// nome, o buscador recebia duas versões da mesma pessoa.
+// Mudar o `@id` ou o nome aqui exige mudar em lucafchala.com e keys.lucafchala.com.
 export const PERSON_ID = 'https://lucafchala.com/#person';
 export const PERSON_LD = {
   '@type': 'Person',
   '@id': PERSON_ID,
-  name: 'Luca F. Chala',
+  name: 'Luca Ferriani Chala',
   url: 'https://lucafchala.com/',
 };
 /**
- * A mesma pessoa por extenso, para as páginas que falam dela (a home e /sobre):
- * o nome completo e o @ são o que as pessoas digitam na busca. Fica fora do
- * PERSON_LD porque a galeria o repete em cada foto.
+ * A mesma pessoa com os outros nomes e as redes, para as páginas que falam dela
+ * (a home e /sobre): partes do nome e o @ são o que as pessoas digitam na
+ * busca. Fica fora do PERSON_LD porque a galeria o repete em cada foto.
+ * O GitHub não entra: a CI só aceita no site o link de código-fonte do rodapé.
+ * lucafchala.com já o declara, com este mesmo `@id`.
  */
 export const PERSON_LD_COMPLETO = {
   ...PERSON_LD,
-  alternateName: ['Luca Ferriani Chala', 'Luca Chala', 'lucafchala'],
-  sameAs: ['https://lucafchala.com/', 'https://www.instagram.com/lucafchala'],
+  alternateName: ['Luca F. Chala', 'Luca Chala', 'Luca Ferriani', 'lucafchala', '@lucafchala'],
+  sameAs: ['https://lucafchala.com/', 'https://www.instagram.com/lucafchala', 'https://www.linkedin.com/in/lucafchala'],
 };
 
 // 1200×630 (proporção 1.91:1) é o formato que Facebook, WhatsApp, LinkedIn e

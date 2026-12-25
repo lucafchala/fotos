@@ -11,10 +11,10 @@ import { GALERIA_EXTRA_JS } from './galeria-extra.js';
 import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { albumHTML, ordemDaLinha } from './album.js';
-import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, escape, jsonParaScript, origemDoAlbum, formatDatePT, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, ogImageFor, isRestrictedAccess } from '../utils.js';
-import { urlLh3, comCapasVisiveis, descreveRenovacao, capVazio } from '../drive.js';
-import { urlFoto } from '../foto-rota.js';
-import { TURNSTILE_SITE_KEY, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../config.js';
+import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, escape, jsonParaScript, origemDoAlbum, formatDatePT, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, isRestrictedAccess } from '../utils.js';
+import { urlLh3, comCapasVisiveis, descreveRenovacao, capVazio, projetoDoAutorPadrao } from '../drive.js';
+import { urlFoto, cartaoPeloSite } from '../foto-rota.js';
+import { TURNSTILE_SITE_KEY, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO, AUTOR_PADRAO } from '../config.js';
 
 
 /**
@@ -44,6 +44,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   const dataEvento = event.date ? formatDatePT(String(event.date)) : '';
   const marca = marcaDoAlbum(slug);
   const tituloPagina = marca ? titulo : `Fotos de ${titulo}${dataEvento ? ` — ${dataEvento}` : ''}`;
+  const doDono = projetoDoAutorPadrao(event.galeriaCreditos);
   // Capítulo com resumo guardado dizendo 0 fotos não aparece para o visitante
   // (a pasta existe, mas ainda não chegou nada); o dono o vê marcado "vazio".
   // Sem resumo (ninguém abriu ainda) o capítulo aparece normalmente.
@@ -62,7 +63,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
     ? previewDescription([], `Galeria de fotos de ${titulo}.`)
     : previewDescription(
       [dataEvento, visiveis.length ? `${visiveis.length} ${visiveis.length === 1 ? 'evento' : 'eventos'}` : '', fotosNoResumo ? `${fotosNoResumo} ${fotosNoResumo === 1 ? 'foto' : 'fotos'}` : ''],
-      `Galeria de fotos de ${titulo}, por Luca F. Chala. Escolha o evento para ver as fotos.`,
+      `Galeria de fotos de ${titulo}${doDono ? `, por ${AUTOR_PADRAO}` : ''}. Escolha o evento para ver as fotos.`,
     );
   const ocultasSet = new Set(ocultas);
   const cartoes = visiveis.map(c => {
@@ -84,7 +85,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   const ogCapa = og ? og.capas.find(id => !ocultasSet.has(id)) : '';
   // A capa do cartão: a do projeto, se o dono cadastrou; senão a do primeiro
   // capítulo com foto.
-  const ogImage = ogImageFor(restrito || soAprovados ? '' : comCapasVisiveis(event).thumbnailUrl || (ogCapa ? urlLh3(ogCapa, 1200) : ''));
+  const ogImage = cartaoPeloSite(restrito || soAprovados ? '' : comCapasVisiveis(event).thumbnailUrl || (ogCapa ? urlLh3(ogCapa, 1200) : ''), assina, origemDoAlbum(slug));
   const avisoTrunc = dono && caps.truncada
     ? '<p class="ix-aviso">O Drive tem mais subpastas do que o índice mostra (até 100). As demais ficam de fora; reúna eventos antigos em outra pasta.</p>'
     : '';
@@ -123,7 +124,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   <link rel="icon" type="image/svg+xml" href="${marca ? marca.icone : '/icon.svg'}">
   <link rel="apple-touch-icon" href="${marca ? marca.apple : '/apple-touch-icon.png'}">
   ${marca ? '' : '<link rel="manifest" href="/manifest.json">'}
-  <title>${escape(tituloPagina)}</title>
+  <title>${escape(tituloPagina)}${!marca && doDono ? ` · ${AUTOR_PADRAO}` : ''}</title>
   <link rel="canonical" href="${escape(enderecoDoAlbum(slug))}">
   ${socialMetaHTML({
     title: tituloPagina,

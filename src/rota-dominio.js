@@ -76,6 +76,9 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
   }
   // O robots.txt do domínio anuncia o sitemap do álbum, com os endereços de lá.
   if (path === '/robots.txt') return handleRobots(dominio, [`https://${dominio}/sitemap-galeria-${album.slug}.xml`]);
+  // O mesmo mapa no endereço que todo mundo tenta primeiro (6.18.2). Aqui saía
+  // o do domínio principal: enviado ao Search Console, só tinha páginas de fora.
+  if (path === '/sitemap.xml') return { servir: `/sitemap-galeria-${album.slug}.xml` };
   // A chave do IndexNow também mora aqui: o aviso de entrenos2026.com só vale
   // com a chave publicada no próprio domínio (src/indexnow.js).
   if (path === INDEXNOW_CAMINHO) return respostaDaChave();

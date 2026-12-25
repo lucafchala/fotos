@@ -33,6 +33,9 @@ describe('janela da galeria', () => {
     expect(html).toContain('<a class="btn-drive" href="/galeria/turma" data-action="openGaleria">');
     expect(html).not.toContain('Prefere o Google Drive');
     expect(html).toContain('<button class="sticky-cta" id="sticky-cta" data-action="openGaleria">');
+    // Fora da tela ele também sai do Tab (6.18.2): só deslocado, o foco sumia.
+    expect(html).toMatch(/\.sticky-cta\{display:flex;[^}]*transform:translateY\(160%\);visibility:hidden;[^}]*\}/);
+    expect(html).toMatch(/\.sticky-cta\.show\{transform:translateY\(0\);visibility:visible;/);
     // Os passos moraram na página na 4.6.0; agora só dentro da janela.
     const fora = html.replace(janela(html), '');
     expect(fora).not.toContain('class="passos-baixar"');

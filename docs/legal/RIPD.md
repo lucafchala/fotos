@@ -4,7 +4,7 @@
 
 - **Controlador:** Luca Ferriani Chala
 - **Sistema avaliado:** `fotos.lucafchala.com`
-- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13) · **2026-12-23** (fatos conferidos no código: galeria pública, índice, moderação, entrada automática, fornecedores)
+- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13) · **2026-12-23** (fatos conferidos no código: galeria pública, índice, moderação, entrada automática, fornecedores) · **2026-12-24** (remoção urgente no buscador, risco R12)
 - **Revisão:** anual, ou a cada mudança nas categorias de dados / operadores.
 
 ## Por que este relatório existe
@@ -349,6 +349,7 @@ caminho — decisão do controlador.
 | O download (o arquivo original) fica fechado para todo robô, inclusive os de IA | `handleRobots`, `tests/healthz.test.js` |
 | A Privacidade diz, no parágrafo de menores, que a remoção não alcança modelo já treinado; pedido de responsável por menor tem prioridade | `src/ui/privacy.js` (§3) |
 | Página ou capítulo retirado é avisado ao IndexNow, para o buscador reler e tirar do índice | `src/indexnow.js` |
+| A foto vai ao Google com o endereço do próprio site: oculta, ela passa a dar 404 ali, e a remoção urgente pode ser pedida no Search Console (até a 6.18.1 o endereço era do Google, e o pedido não era aceito) | `fotoParaBuscador`, `docs/RELEASE.md`, `tests/foto-assinada.test.js` |
 | Reversível: voltar `ai-train=no` e o Disallow dos robôs de treino é uma linha, e vale para a leitura seguinte | `handleRobots` |
 
 **Risco residual: MÉDIO.** O `robots.txt` é um pedido, não um controle: mesmo com `ai-train=no` um robô podia ler a página pública. A decisão torna explícito o que antes era só desestimulado. Ela pesa mais sobre R3: o controlador deve rever esta escolha antes de publicar um álbum público com muitos menores identificáveis, ou tornar esse álbum privado.

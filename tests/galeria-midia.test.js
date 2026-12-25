@@ -15,6 +15,7 @@ import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta, ehVideo, liveDe, temVideo, achaArquivo } from '../src/drive.js';
+import { lerRotaFoto } from '../src/foto-rota.js';
 import { saveEvents } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
@@ -225,6 +226,9 @@ describe('a página da galeria com vídeos', () => {
     const json = ld.slice(ld.indexOf('>') + 1, ld.indexOf('</script>'));
     expect(json).not.toContain('drive.google.com');
     expect(json).toContain('?foto=VIDEO_C_00001');
+    // A miniatura do vídeo é a capa do site (6.18.2), não a do lh3.
+    expect(json).toMatch(/"thumbnailUrl":"https:\/\/fotos\.lucafchala\.com\/f\/VIDEO_C_00001\/800c\?k=midia\.[\w-]{8}"/);
+    expect(lerRotaFoto('/f/VIDEO_C_00001/800c')).toMatchObject({ id: 'VIDEO_C_00001', w: 800, capa: true });
   });
 
   it('o og:image nunca é um vídeo: usa a primeira foto', async () => {

@@ -1165,7 +1165,7 @@ describe('galeria pública no Google', () => {
       ev[0].thumbnailUrl = 'https://lh3.googleusercontent.com/d/CAPA_DO_EVENTO1=w800';
     });
     const html = await (await visitante('/galeria/formatura')).text();
-    expect(html).toContain('<title>Fotos de Formatura 2026 — 15 de janeiro de 2026</title>');
+    expect(html).toContain('<title>Fotos de Formatura 2026 — 15 de janeiro de 2026 · Luca F. Chala</title>');
     expect(html).toContain('<link rel="canonical" href="https://fotos.lucafchala.com/galeria/formatura">');
     expect(html).toMatch(/<meta name="description" content="15 de janeiro de 2026 · 5 fotos — Galeria de fotos de Formatura 2026/);
     expect(html).toContain('<meta property="og:image" content="https://lh3.googleusercontent.com/d/CAPA_DO_EVENTO1=w1200-h630-c">');
@@ -1256,7 +1256,7 @@ describe('galeria pública no Google', () => {
     expect(chamadas).toHaveLength(0);
   });
 
-  it('sitemap de imagens da galeria: cada foto do lh3 em image:image, sem a oculta, e família/privado/não listado são 404', async () => {
+  it('sitemap de imagens da galeria: cada foto do site em image:image, sem a oculta, e família/privado/não listado são 404', async () => {
     await comEventos(ev => { ev[0].fotosOcultas = ['FOTO_DOIS_0002']; ev[0].updatedAt = '2026-10-29T10:00:00.000Z'; });
     const res = await visitante('/sitemap-galeria-formatura.xml');
     expect(res.status).toBe(200);
@@ -1266,7 +1266,8 @@ describe('galeria pública no Google', () => {
     expect(xml).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
     expect(xml).toContain('<loc>https://fotos.lucafchala.com/galeria/formatura</loc><lastmod>2026-10-29</lastmod>');
     expect(xml.match(/<image:image>/g)).toHaveLength(4);
-    expect(xml).toContain('<image:loc>https://lh3.googleusercontent.com/d/FOTO_DEZ_00010=w1600</image:loc>');
+    expect(xml).toMatch(/<image:loc>https:\/\/fotos\.lucafchala\.com\/f\/FOTO_DEZ_00010\/1600\?k=formatura\.[\w-]{8}<\/image:loc>/);
+    expect(xml).not.toContain('lh3.googleusercontent.com');
     expect(xml).not.toContain('FOTO_DOIS_0002');
     expect(xml).not.toContain(CHAVE);
     for (const muda of [ev => { ev[0].accessType = 'family'; }, ev => { ev[0].accessType = 'private'; }, ev => { ev[0].visible = false; }, ev => { ev[0].comingSoon = true; }]) {
