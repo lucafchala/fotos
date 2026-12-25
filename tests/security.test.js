@@ -22,7 +22,7 @@ import { renderMarkdown, resolveDocHref } from '../src/ui/markdown.js';
 import { eventHTML } from '../src/ui/event.js';
 import { degradedHealth, resetDegraded, getEvents } from '../src/utils.js';
 import { LEGAL_DOCS } from '../src/content/legal-docs.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fonteDoServidor } from './helpers/fonte.js';
 
 // Lidos como texto para as guardas estruturais: há acoplamentos entre cliente e
@@ -1075,6 +1075,26 @@ describe('token de formulário pré-envelhecido', () => {
     });
     expect(r.ok).toBe(false);
     expect(r.reason).toBe('too-fast');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// O Turnstile é de uso único e toda página já pede outro depois de uma recusa.
+// "Recarregue" era o conselho errado: apagava a selfie, a lista de arquivos ou o
+// texto que a pessoa acabara de preencher.
+describe('recusa do Turnstile: a mensagem não manda recarregar', () => {
+  it('em toda rota que confere', () => {
+    let achadas = 0;
+    for (const arquivo of readdirSync(new URL('../src/', import.meta.url)).filter(f => /^rota-.*\.js$/.test(f))) {
+      const fonte = readFileSync(new URL(`../src/${arquivo}`, import.meta.url), 'utf8');
+      for (const depois of fonte.split('verifyTurnstile(').slice(1)) {
+        const frase = /'([^']*verificação de segurança[^']*)'/i.exec(depois.slice(0, 260))?.[1];
+        if (!frase) continue;
+        achadas++;
+        expect(frase, arquivo).not.toMatch(/recarregue/i);
+      }
+    }
+    expect(achadas).toBeGreaterThanOrEqual(8);
   });
 });
 

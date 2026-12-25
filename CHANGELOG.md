@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.8] — 25/12/2026
+
+- **Quando a verificação de segurança não passa, a mensagem manda tentar de novo, e não recarregar.** Na busca pelo rosto, na entrada com senha ou código e no envio de fotos, a página já renova a verificação sozinha; recarregar jogava fora as selfies ou a lista de arquivos.
+
 ## [6.19.7] — 25/12/2026
 
 - **Os avisos que aparecem embaixo da tela dão tempo de ler.** Uma frase longa ficava espremida em metade da largura do celular e sumia em 2,6 segundos. Agora usa a largura toda, e o tempo cresce com o texto.

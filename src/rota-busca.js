@@ -118,7 +118,7 @@ export async function handleRosto(request, env, acao, ctx) {
     fichasIp++;
   }
   if (!(await verifyTurnstile(body.turnstileToken, env))) {
-    return jsonErr('Verificação de segurança falhou. Recarregue e tente de novo.', 403);
+    return jsonErr('A verificação de segurança não passou. Tente de novo.', 403);
   }
   const evento = (await getEvents(env)).find(e => e.slug === slug);
   // Controle de acesso (#136) e validade (#441): achar as próprias fotos é ver as
