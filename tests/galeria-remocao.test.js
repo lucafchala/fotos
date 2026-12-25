@@ -269,20 +269,22 @@ describe('defesas: sem elas o pedido nem é registrado', () => {
     expect(emails).toHaveLength(0);
   });
 
-  it('álbum de família: sem o passe 404; com o passe do álbum, registra', async () => {
+  it('álbum de família: sem o passe 403, com a frase certa; com o passe do álbum, registra', async () => {
     await comEvento(e => { e.accessType = 'family'; });
-    expect((await pede()).status).toBe(404);
+    const sem = await pede();
+    expect(sem.status).toBe(403);
+    expect((await sem.json()).error).toContain('venceu');
     expect(pedidosGravados(env.FOTOS._store)).toHaveLength(0);
     // Passe de outro álbum não vale.
-    expect((await pede({}, { cookie: `galeria=${await passeDe('outro')}` })).status).toBe(404);
+    expect((await pede({}, { cookie: `galeria=${await passeDe('outro')}` })).status).toBe(403);
     const ok = await pede({}, { cookie: `galeria=${await passeDe('formatura')}` });
     expect(ok.status).toBe(200);
     expect(pedidosGravados(env.FOTOS._store)).toHaveLength(1);
   });
 
-  it('álbum privado sem passe e "Em breve": 404', async () => {
+  it('álbum privado sem passe: 403; "Em breve": 404', async () => {
     await comEvento(e => { e.accessType = 'private'; });
-    expect((await pede()).status).toBe(404);
+    expect((await pede()).status).toBe(403);
     await comEvento(e => { e.accessType = 'public'; e.comingSoon = true; });
     expect((await pede()).status).toBe(404);
     expect(pedidosGravados(env.FOTOS._store)).toHaveLength(0);

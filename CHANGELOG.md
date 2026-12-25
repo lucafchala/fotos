@@ -21,6 +21,12 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.5] — 25/12/2026
+
+- **Galeria de família ou privada: voltar no dia seguinte não dá mais "página não encontrada".** O acesso vale 12 horas; depois disso, ou ao abrir o link da galeria que alguém mandou, a pessoa cai na página do projeto, de onde entra de novo.
+- **Baixar uma foto com o acesso vencido** dizia que ela não estava mais no álbum. Agora diz que o acesso venceu.
+- **Política de retenção:** faltavam o passe da galeria e os cookies de prévia, de edição e de contagem da galeria.
+
 ## [6.19.4] — 25/12/2026
 
 - **Galeria aberta há horas continua funcionando.** Depois de 2 horas com a página aberta, a busca pelo rosto, o pedido de remoção, o contato e o envio de fotos eram recusados com "recarregue a página", e a pessoa perdia a selfie ou o que tinha escrito. Agora valem por 7 dias.

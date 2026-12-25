@@ -294,12 +294,15 @@ describe('a página do capítulo', () => {
     expect(await r.text()).toContain('content="index,follow');
   });
 
-  it('álbum de família sem o passe: 404 também nos capítulos e no índice', async () => {
+  it('álbum de família sem o passe: o índice e os capítulos (existam ou não) voltam ao projeto, e a foto não sai', async () => {
     await saveEvents(env, [{ ...EVENTO, accessType: 'family' }]);
     limpaCacheDrive();
-    expect((await get('/galeria/formatura')).status).toBe(404);
-    expect((await get('/galeria/formatura/abertura')).status).toBe(404);
-    expect((await get('/galeria/formatura/abertura/baixar/FOTO_A1_000001')).status).toBe(404);
+    for (const p of ['/galeria/formatura', '/galeria/formatura/abertura', '/galeria/formatura/nao-existe']) {
+      const r = await get(p);
+      expect(r.status, p).toBe(302);
+      expect(r.headers.get('Location'), p).toBe('/formatura');
+    }
+    expect((await get('/galeria/formatura/abertura/baixar/FOTO_A1_000001')).status).toBe(403);
     expect((await get('/galeria/formatura/2024-festa', { dono: true })).status).toBe(200);
   });
 
@@ -340,11 +343,14 @@ describe('segurança: a foto é procurada só na pasta do capítulo da rota', ()
     expect((await get('/galeria/formatura/baixar/FOTO_A1_000001', { dono: true })).status).toBe(302);
   });
 
-  it('link antigo num álbum de família, sem o passe: 404, sem dizer onde a foto está', async () => {
+  it('link antigo num álbum de família, sem o passe: recusado, sem dizer onde a foto está', async () => {
     env.CONSENT_DB = d1Contado().db;
     await get('/galeria/formatura/abertura');
     await saveEvents(env, [{ ...EVENTO, accessType: 'family' }]);
-    expect((await get('/galeria/formatura/baixar/FOTO_A1_000001')).status).toBe(404);
+    const r = await get('/galeria/formatura/baixar/FOTO_A1_000001');
+    expect(r.status).toBe(403);
+    expect(r.headers.get('Location')).toBeNull();
+    expect(await r.text()).not.toContain('abertura');
   });
 
   it('o ID de pasta vindo do cliente nunca é lido: query com folder/pasta é ignorada', async () => {
