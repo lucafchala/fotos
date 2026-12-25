@@ -85,7 +85,7 @@ npx wrangler d1 execute fotos-consent --remote --command \
    ORDER BY created_at DESC;"
 ```
 
-Pedidos de remoção: painel → aba **Solicitações**.
+Pedidos de remoção: painel → aba **Pedidos**.
 Export completo do log: painel → **Exportar consentimentos (CSV)**.
 
 ### 4. Executar
@@ -93,6 +93,9 @@ Export completo do log: painel → **Exportar consentimentos (CSV)**.
 - **Remoção de foto:** no painel, **"Remover da galeria"** (pedido aberto) ou
   **"Ocultar"** (no visualizador). A foto sai do site, as cópias são apagadas
   na hora e os rostos dela saem do índice na execução seguinte do indexador.
+  "Remover da galeria" vale também para as cópias do mesmo arquivo em outros
+  projetos; "Ocultar" vale só para aquele, e o aviso diz onde mais a foto está.
+  A que ainda aparecer fica em Pedidos com o selo "Ainda no ar".
   Só apagar o arquivo da pasta do Drive é mais lento: os rostos ficam no índice
   por 30 dias. Depois, se for o caso, apagar o original no Drive. Se for capa
   do projeto, trocar a capa pelo painel. Se a foto já aparece no Google e o caso

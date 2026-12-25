@@ -18,6 +18,7 @@ import { gravaPedido, regravaPedido, migraLegado, podaResolvidos, listaPedidos, 
 import { avisaAutor } from './avisoautor.js';
 import { idDriveValido, normalizaOcultas, normalizaPendentes, pastaDoDrive, listaPasta, achaFoto, DriveError, alvoDaGaleria, planoPago } from './drive.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
+import { copiasDasFotos, ondeAparecem } from './mesma-foto.js';
 import { opcoesDaLista } from './sumiram.js';
 import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
 
@@ -517,10 +518,52 @@ export async function handleGetRemovalRequests(request, env) {
   if (authErr) return authErr;
   const requests = await listaPedidos(env);
   // Calculado na hora, nunca gravado: o cartão do segundo pedido da mesma foto
-  // precisa saber que ela já saiu por outro.
-  const removidas = new Set(requests.filter(mandouRemover).map(r => r.fotoId));
-  return jsonOk(requests.sort(porCriacaoDesc)
-    .map(r => (!r.resolved && r.fotoId && removidas.has(r.fotoId) ? { ...r, removidaPorOutro: true } : r)));
+  // precisa saber que ela já saiu por outro, e o de uma foto removida, que ela
+  // (ou uma cópia, noutro projeto) ainda aparece. Pega também o que foi decidido
+  // antes de a remoção valer para as cópias (6.20.0, #496).
+  const mandadas = requests.filter(r => mandouRemover(r) && r.fotoId);
+  const copias = await copiasDasFotos(env, mandadas.map(r => r.fotoId)) || new Map();
+  /** @type {import('./utils.js').Evento[]} */
+  let events = [];
+  if (mandadas.length) {
+    try { events = await getEvents(env, true); } catch (e) { noteKvFailure('leitura', e, 'onde as fotos removidas ainda aparecem'); }
+  }
+  const removidas = new Set(mandadas.flatMap(r => [r.fotoId, ...(copias.get(r.fotoId) || []).map((/** @type {{ id: string }} */ c) => c.id)]));
+  /** @param {Pedido} r */
+  const comOndeEsta = r => {
+    if (!r.resolved) return r.fotoId && removidas.has(r.fotoId) ? { ...r, removidaPorOutro: true } : r;
+    if (!r.fotoId || !mandouRemover(r)) return r;
+    const e = events[indiceDoProjeto(events, r)];
+    const noAr = ondeAparecem(events, [...(e ? [{ slug: String(e.slug), id: r.fotoId, evento: String(r.capitulo || '') }] : []), ...(copias.get(r.fotoId) || [])]);
+    return noAr.length ? { ...r, noAr } : r;
+  };
+  return jsonOk(requests.sort(porCriacaoDesc).map(comOndeEsta));
+}
+
+/**
+ * POST /api/removal-requests/<id>/foto { ocultar } — uma foto removida a pedido
+ * que ainda aparece no site (`noAr`, acima). `true` oculta onde ela estiver;
+ * `false` registra que ela fica (a pessoa voltou atrás). Sem e-mail: a pessoa já
+ * recebeu a resposta do pedido.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} id
+ */
+export async function handleFotoRemovidaNoAr(request, env, id) {
+  const authErr = await checkAuth(request, env);
+  if (authErr) return authErr;
+  const body = await readJsonBody(request);
+  if (!body || typeof body.ocultar !== 'boolean') return jsonErr('Diga se a foto sai (true) ou fica (false).', 400);
+  const req = await lePedido(env, id);
+  if (!req || !req.fotoId || !mandouRemover(req)) return jsonErr('Solicitação não encontrada.', 404);
+  if (!body.ocultar) {
+    await gravaPedido(env, { ...req, desfecho: 'mantida_na_galeria' });
+    return jsonOk({ id });
+  }
+  /** @type {Record<string, [string, string]>} */
+  const revs = {};
+  const { motivo, ...feito } = await aplicaDesfechoDaFoto(env, req, 'removida', revs);
+  return motivo ? jsonErr(motivo, 409) : jsonOk({ id, ...feito, revs });
 }
 
 /**
@@ -554,10 +597,13 @@ export async function handleResolveRequest(request, env, id, ctx) {
     : null;
   /** @type {Record<string, [string, string]>} ver carimba() em rota-projetos.js */
   const revs = {};
+  /** @type {Omit<Feito, 'motivo'>} */
+  let feito = {};
   if (desfecho) {
     try {
-      const motivo = await aplicaDesfechoDaFoto(env, req, desfecho, revs);
+      const { motivo, ...resto } = await aplicaDesfechoDaFoto(env, req, desfecho, revs);
       if (motivo) return jsonErr(motivo, 409);
+      feito = resto;
     } catch (e) {
       if (e instanceof MudouNoMeio) throw e; // nada saiu ainda: o roteador refaz o pedido
       noteKvFailure('escrita', e, 'decisão sobre a foto de um pedido da galeria');
@@ -610,7 +656,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
       : 'Nenhum e-mail de confirmação foi enviado.';
     return jsonErr(`O pedido não foi marcado como resolvido: o banco de dados do site não respondeu. ${email} Tente de novo em alguns minutos.`, 503);
   }
-  return jsonOk({ ...resolvido, revs });
+  return jsonOk({ ...resolvido, revs, ...feito });
 }
 
 /**
@@ -618,54 +664,92 @@ export async function handleResolveRequest(request, env, id, ctx) {
  */
 
 /**
+ * O que aconteceu com a foto.
+ * @typedef {object} Feito
+ * @property {string} [motivo] por que não deu para cumprir; aí nada foi gravado
+ * @property {string[]} [tambem] os outros projetos em que uma cópia dela foi ocultada junto
+ * @property {string[]} [semVaga] os que têm uma cópia, mas já estão no teto de fotos ocultas
+ * @property {boolean} [semConferirCopias] não deu para procurar as cópias (D1 fora do ar)
+ */
+
+/**
  * O que o dono decidiu sobre a foto de um pedido da galeria.
- *  - 'removida' (e o antigo 'mantida'): a foto termina OCULTA (sai da galeria).
- *  - 'mantida_na_galeria' (e o antigo 'devolvida'): a foto termina VISÍVEL: sai
- *    de `fotosOcultas`.
+ *  - 'removida' (e o antigo 'mantida'): a foto termina OCULTA, ela e as cópias do
+ *    mesmo arquivo em outros projetos (6.20.0, #496, src/mesma-foto.js).
+ *  - 'mantida_na_galeria' (e o antigo 'devolvida'): a foto termina VISÍVEL no
+ *    projeto do pedido: sai de `fotosOcultas`.
  * Nos dois casos a foto deixa `ocultasPendentes` (campo só de pedidos abertos
- * antes de 3.1.0; o fluxo novo não o preenche). Uma escrita do evento, e só se
- * algo mudou. Devolve '' ou, sem gravar nada, por que não dá para cumprir: o
- * pedido fica aberto e ninguém recebe e-mail dizendo o que não aconteceu.
+ * antes de 3.1.0; o fluxo novo não o preenche). Uma escrita da lista, e só se
+ * algo mudou. Com `motivo`, nada foi gravado: o pedido fica aberto e ninguém
+ * recebe e-mail dizendo o que não aconteceu.
  * @param {Env} env
  * @param {Pedido} req
  * @param {Desfecho} desfecho
  * @param {Record<string, [string, string]>} revs recebe o `updatedAt` de antes e de depois
- * @returns {Promise<string>}
+ * @returns {Promise<Feito>}
  */
 async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
-  const foto = typeof req.fotoId === 'string' ? req.fotoId : '';
+  const foto = typeof req.fotoId === 'string' && idDriveValido(req.fotoId) ? req.fotoId : '';
+  // Antes de ler os projetos: quanto menor o tempo entre ler e gravar a lista,
+  // menos o pedido precisa ser refeito (src/gravacao.js).
+  const achadas = foto ? await copiasDasFotos(env, [foto]) : null;
+  const copias = (achadas && achadas.get(foto)) || [];
   const events = await getEvents(env, true);
   const idx = indiceDoProjeto(events, req);
+  const tirar = desfecho === 'removida' || desfecho === 'mantida';
   // Projeto excluído: a foto já não está no site, e "Remover" fecha o pedido.
   // Pedido sem id pode ser só troca de endereço; endereço em uso, um projeto
   // recriado com a mesma pasta: nos dois a foto pode continuar no ar.
-  if (idx === -1 && req.eventId && !events.some(e => e.slug === req.eventSlug) && (desfecho === 'removida' || desfecho === 'mantida')) return '';
-  if (!foto || !idDriveValido(foto) || idx === -1) {
-    return 'Nada mudou na galeria: não encontrei o projeto ou a foto deste pedido (o projeto foi excluído?). O pedido continua aberto.';
+  if (idx === -1 && req.eventId && !events.some(e => e.slug === req.eventSlug) && tirar) return {};
+  if (!foto || idx === -1) {
+    return { motivo: 'Nada mudou na galeria: não encontrei o projeto ou a foto deste pedido (o projeto foi excluído?). O pedido continua aberto.' };
   }
-  const ocultasAntes = normalizaOcultas(events[idx].fotosOcultas);
-  let ocultas = ocultasAntes;
-  if (desfecho === 'devolvida' || desfecho === 'mantida_na_galeria') {
-    // Manter nunca reexpõe o que outro pedido já mandou remover.
-    if (ocultasAntes.includes(foto) && (await listaPedidos(env)).some(r => r.id !== req.id && r.fotoId === foto && mandouRemover(r))) {
-      return 'Esta foto já foi removida por outro pedido e continua fora da galeria. Para fechar este, use "Remover da galeria".';
+  // Manter nunca reexpõe o que outro pedido já mandou remover, nem pela cópia.
+  if (!tirar && normalizaOcultas(events[idx].fotosOcultas).includes(foto)
+    && (await listaPedidos(env)).some(r => r.id !== req.id && mandouRemover(r) && (r.fotoId === foto || copias.some(c => c.id === r.fotoId)))) {
+    return { motivo: 'Esta foto já foi removida por outro pedido e continua fora da galeria. Para fechar este, use "Remover da galeria".' };
+  }
+
+  /** @type {Map<number, string[]>} posição do projeto na lista → as fotos dele que mudam */
+  const porProjeto = new Map([[idx, [foto]]]);
+  if (tirar) for (const c of copias) {
+    const i = events.findIndex(e => e.slug === c.slug);
+    if (i !== -1) porProjeto.set(i, [...(porProjeto.get(i) || []), c.id]);
+  }
+  /** @type {string[]} */
+  const tambem = [];
+  /** @type {string[]} */
+  const semVaga = [];
+  /** @type {[string[], string[]][]} as ocultas de antes e de depois, por projeto que mudou */
+  const mudou = [];
+  for (const [i, ids] of porProjeto) {
+    const e = events[i];
+    const antes = normalizaOcultas(e.fotosOcultas);
+    const ocultas = tirar ? [...new Set([...antes, ...ids])] : antes.filter(x => !ids.includes(x));
+    if (tirar && ocultas.length > GALERIA_MAX_OCULTAS) {
+      if (i === idx) return { motivo: `A foto não pôde ser ocultada: o projeto já tem ${GALERIA_MAX_OCULTAS} fotos ocultas (o teto). Devolva alguma à galeria e tente de novo.` };
+      semVaga.push(String(e.title || e.slug));
+      continue;
     }
-    ocultas = ocultasAntes.filter(id => id !== foto);
-  } else if (!ocultasAntes.includes(foto)) {
-    if (ocultasAntes.length >= GALERIA_MAX_OCULTAS) return `A foto não pôde ser ocultada: o projeto já tem ${GALERIA_MAX_OCULTAS} fotos ocultas (o teto). Devolva alguma à galeria e tente de novo.`;
-    ocultas = [...ocultasAntes, foto];
+    const pendentesAntes = normalizaPendentes(e.ocultasPendentes);
+    const pendentes = normalizaPendentes(pendentesAntes.filter(p => !ids.includes(p.id)), ocultas);
+    if (ocultas.length === antes.length && pendentes.length === pendentesAntes.length) continue;
+    const updatedAt = new Date().toISOString();
+    revs[String(e.id)] = [String(e.updatedAt || ''), updatedAt];
+    events[i] = { ...e, fotosOcultas: ocultas, ocultasPendentes: pendentes, updatedAt };
+    mudou.push([antes, ocultas]);
+    if (i !== idx) tambem.push(String(e.title || e.slug));
   }
-  const pendentesAntes = normalizaPendentes(events[idx].ocultasPendentes);
-  const pendentes = normalizaPendentes(pendentesAntes.filter(p => p.id !== foto), ocultas);
-  if (ocultas.length === ocultasAntes.length && pendentes.length === pendentesAntes.length) return '';
-  const antes = String(events[idx].updatedAt || '');
-  const updatedAt = new Date().toISOString();
-  events[idx] = { ...events[idx], fotosOcultas: ocultas, ocultasPendentes: pendentes, updatedAt };
-  await saveEvents(env, events);
-  revs[String(events[idx].id)] = [antes, updatedAt];
-  // "Remover da galeria": além de sair das páginas, as cópias da foto saem do R2.
-  await apagaCopiasDasOcultadas(env, ocultasAntes, ocultas);
-  return '';
+  if (mudou.length) {
+    await saveEvents(env, events);
+    // "Remover da galeria": além de sair das páginas, as cópias da foto saem do R2.
+    for (const [antes, depois] of mudou) await apagaCopiasDasOcultadas(env, antes, depois);
+  }
+  return {
+    ...(tambem.length ? { tambem } : {}),
+    ...(semVaga.length ? { semVaga } : {}),
+    ...(tirar && !achadas ? { semConferirCopias: true } : {}),
+  };
 }
 
 /**

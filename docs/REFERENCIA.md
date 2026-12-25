@@ -739,6 +739,7 @@ fotos/
     ├── nomes.js            ← nomes amigáveis nos downloads
     ├── data-download.js    ← a foto baixada entra no rolo do celular no dia do download
     ├── foto-rota.js        ← /f/<id>/<largura>: as miniaturas pelo próprio site, com cópia no R2
+    ├── mesma-foto.js       ← onde mais está o mesmo arquivo: a remoção a pedido vale para as cópias
     ├── r2-limite.js        ← o teto de espaço do R2 que o site se impõe
     ├── video-leve.js       ← escolhe a versão leve de cada vídeo
     ├── controle.js         ← senha, código por e-mail e pedido por projeto (#136), validade (#441)
@@ -1075,6 +1076,7 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | POST | `/api/backup/restore` | Merge de backup (v1, v2 ou v3) com o KV atual (por id, mais recente vence); aceites do registro só entram se faltarem |
 | GET | `/api/removal-requests` | Lista solicitações ordenadas por data desc |
 | PUT | `/api/removal-requests/<id>/resolve` | Marca resolvida e envia e-mail "Solicitação atendida" ao requerente |
+| POST | `/api/removal-requests/<id>/foto` | `{ocultar}`: uma foto removida a pedido que ainda aparece (`noAr`) sai de onde estiver (`true`) ou fica (`false`). 404 se o pedido não foi resolvido como removido |
 
 ### Erros
 
@@ -1371,7 +1373,7 @@ Uma folha por cima da página (`#overlay`/`#sheet`) com os campos em **oito abas
 
 #### Seção Pedidos
 
-Pedidos de remoção (LGPD) **agrupados por evento**: cada grupo é um bloco, com os pendentes em cima e os resolvidos recolhidos ("▶ N resolvidas"). Cada pedido mostra tipo (número, link ou arquivo), identificação, e-mail, telefone, mensagem, data e o estado dos três e-mails (aviso ao dono, confirmação e resolução). **"Marcar como resolvido e avisar por e-mail"** (`PUT /api/removal-requests/<id>/resolve`), depois de uma confirmação, envia o e-mail de resolução ao solicitante — depois de a foto ter sido removida do Drive — e o selo da navegação atualiza sozinho (a contagem é carregada na abertura da página).
+Pedidos de remoção (LGPD) **agrupados por evento**: cada grupo é um bloco, com os pendentes em cima e os resolvidos recolhidos ("▶ N resolvidas"). Uma foto removida a pedido que ainda aparece em algum projeto fica entre os pendentes, com o selo "Ainda no ar". Cada pedido mostra tipo (número, link ou arquivo), identificação, e-mail, telefone, mensagem, data e o estado dos três e-mails (aviso ao dono, confirmação e resolução). **"Marcar como resolvido e avisar por e-mail"** (`PUT /api/removal-requests/<id>/resolve`), depois de uma confirmação, envia o e-mail de resolução ao solicitante — depois de a foto ter sido removida do Drive — e o selo da navegação atualiza sozinho (a contagem é carregada na abertura da página).
 
 #### Seção Métricas
 
@@ -2274,8 +2276,8 @@ lançamento, do destaque, da abertura do álbum, do `og:image`, do JSON-LD e do
 relatório para o cliente. A próxima capa assume; sem nenhuma, o projeto aparece
 como um sem capa. O registro não muda: mostrar a foto de novo devolve a capa. A
 regra é uma só, `comCapasVisiveis()` em `src/drive.js`. A ocultação é por
-projeto: a mesma foto usada em outro projeto precisa ser ocultada lá também.
-Teste: `tests/oculta-na-capa.test.js`.
+projeto (pode ser só curadoria); a decisão de um pedido de remoção vale para as
+cópias também (abaixo). Teste: `tests/oculta-na-capa.test.js`.
 
 ### Pedir remoção de uma foto (visitante)
 
@@ -2314,7 +2316,25 @@ avisa quem pediu e o autor. `PUT /api/removal-requests/<id>/resolve` aceita
 409, o pedido fica aberto e ninguém é avisado. **Manter** nunca reexpõe uma foto
 que outro pedido já mandou remover (409; o cartão diz que ela já foi removida).
 O campo `ocultasPendentes` não é mais gravado (um
-backup antigo com ele ainda restaura). Custo: ver `TODO.md`. Testes:
+backup antigo com ele ainda restaura).
+
+**A mesma foto em outro projeto (6.20.0, #496).** Um evento pode estar publicado
+no fotos e no álbum da turma, cada um com a sua pasta no Drive: o arquivo é o
+mesmo, o identificador não. **Remover da galeria** oculta a foto e as cópias, em
+todos os projetos, numa gravação só; a resposta traz `tambem` (de onde mais ela
+saiu), `semVaga` (projeto no teto de fotos ocultas) ou `semConferirCopias` (o D1
+não respondeu: vale só no projeto do pedido). Cópia é o mesmo nome, a mesma medida
+e o mesmo tamanho em bytes (`src/mesma-foto.js`, sobre as listas de
+`galeria_snapshot`); só o nome não serve, porque a câmera o repete, e uma versão
+reexportada não é achada. `GET /api/removal-requests` devolve `noAr` nos pedidos
+removidos cuja foto ainda aparece em algum lugar, inclusive os decididos antes
+disto, e o painel os mostra como pendentes. `POST /api/removal-requests/<id>/foto`
+`{ocultar}` resolve: `true` oculta; `false` registra que ela fica (a pessoa voltou
+atrás). Nenhum dos dois manda e-mail. **Ocultar pela galeria** segue valendo só
+naquele projeto, e o dono é avisado de onde mais a foto está (`aindaEm`). Testes:
+`tests/mesma-foto.test.js` e, no D1 de verdade, `tests/workers/mesma-foto.workers.test.js`.
+
+Custo: ver `TODO.md`. Testes:
 `tests/galeria-remocao.test.js`; `verifica:galeria` e `verifica:painel`
 ("Pedidos da galeria").
 

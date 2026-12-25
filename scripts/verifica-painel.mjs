@@ -42,6 +42,7 @@ import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 import { metricasDeExemplo } from '../src/previa.js';
 import { hojeEmSaoPaulo } from '../src/utils.js';
+import { d1Sqlite } from '../tests/helpers/d1.js';
 
 function chromiumLocal() {
   if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
@@ -1271,6 +1272,72 @@ for (const [rotulo, viewport, dpr, toque, comEmail] of /** @type {const} */ ([
       await print(page, `${id}-pedidos-galeria-resolvidos`);
       // (O e-mail de "atendido" não é conferido aqui: este worker local não tem chave do Resend; o teste unitário cobre.)
       registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: Pedidos da galeria sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    } finally {
+      await ctx.close();
+      await w.fecha();
+    }
+  });
+}
+
+// ---- Fotos removidas a pedido que ainda aparecem (6.20.0, #496) ---------------
+// O mesmo arquivo em dois projetos, com identificadores diferentes: três pedidos
+// já resolvidos como "removida", cada um com uma cópia no ar no outro projeto.
+const COPIAS = [[FA, 'COPIA_NO_OUTRO_A1'], [FB, 'COPIA_NO_OUTRO_B2'], [FC, 'COPIA_NO_OUTRO_C3']];
+const PEDIDOS_NO_AR = COPIAS.map(([foto], i) => pedidoGaleria('123'[i].repeat(32), foto, { resolved: true, desfecho: 'removida', resolvedEmailStatus: 'sent', resolvedAt: new Date(agora - 300e3).toISOString() }));
+const SEMENTE_NO_AR = {
+  events: JSON.stringify([{ ...EVENTOS[0], fotosOcultas: COPIAS.map(c => c[0]) }, ...EVENTOS.slice(1)]),
+  categories: JSON.stringify(['Formatura']),
+  ...Object.fromEntries(PEDIDOS_NO_AR.map(p => [`removal_request:${p.id}`, JSON.stringify(p)])),
+};
+function listasNoD1() {
+  const db = d1Sqlite();
+  for (const [chave, slug, qual] of /** @type {[string, string, number][]} */ ([['p1', EVENTOS[0].slug, 0], ['p3', EVENTOS[2].slug, 1]])) {
+    db.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run(chave, slug, 'x', 'h', new Date(agora).toISOString(),
+      JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: COPIAS.map((c, i) => [c[qual], 6000, 4000, `LFC-${i}.jpg`, 9_000_000 + i]) }] }));
+  }
+  return db;
+}
+for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
+  ['iPhone 390@3', { width: 390, height: 844 }, 3, true],
+  ['Computador 1440@1', { width: 1440, height: 900 }, 1, false],
+])) {
+  await cenario(`Fotos removidas ainda no ar, ${rotulo}`, async () => {
+    const { w, ctx, page, estado } = await abre(viewport, dpr, toque, SEMENTE_NO_AR, { CONSENT_DB: listasNoD1() });
+    try {
+      const id = rotulo.startsWith('iPhone') ? 'iphone' : 'desktop';
+      const ocultas = () => JSON.parse(/** @type {string} */ (w.kv.get('events'))).find((/** @type {any} */ e) => e.slug === EVENTOS[2].slug).fotosOcultas || [];
+      const botao = (/** @type {number} */ i, /** @type {number} */ sim) => page.locator(`[data-action="fotoNoAr"][data-ocultar="${sim}"][data-id="${PEDIDOS_NO_AR[i].id}"]`);
+      registra(await page.locator('#requests-badge').textContent() === '3', `${rotulo}: foto removida que ainda aparece conta no selo de Pedidos`, await page.locator('#requests-badge').textContent());
+      await aciona(page.locator('nav.nav [data-tab="requests"]'), toque);
+      await page.waitForSelector('#tab-requests.active');
+      await espera(page, 500);
+      await print(page, `${id}-pedidos-no-ar`);
+      const textos = await page.locator('#requests-body').innerText();
+      registra(textos.includes('3 fotos removidas a pedido ainda aparecem no site') && textos.split('ainda aparece em: PiauiFut+ 2026').length === 4 && !textos.includes('foto removida da galeria'),
+        `${rotulo}: a aba diz quantas são e onde cada uma ainda está`, textos.slice(0, 400));
+      if (toque) {
+        const pequenos = await alvosPequenos(page, '#tab-requests');
+        registra(pequenos.length === 0, `${rotulo}: os botões das fotos no ar têm 44 px`, pequenos.slice(0, 6));
+      }
+
+      // A pessoa voltou atrás numa delas: pergunta antes, registra, e a foto fica.
+      await aciona(botao(0, 0), toque);
+      await page.waitForSelector('.confirm-ok', { timeout: 3000 });
+      await aciona(page.locator('.confirm-ok'), toque);
+      await aviso(page);
+      await espera(page, 500);
+      registra(ocultas().length === 0 && JSON.parse(/** @type {string} */ (w.kv.get(`removal_request:${PEDIDOS_NO_AR[0].id}`))).desfecho === 'mantida_na_galeria' && await botao(0, 1).count() === 0,
+        `${rotulo}: "Deixar na galeria" registra a decisão e tira o aviso, sem ocultar`, ocultas());
+      await someAviso(page);
+
+      // As que sobraram, de uma vez.
+      await aciona(page.locator('[data-action="ocultaTodasNoAr"]'), toque);
+      const m = await aviso(page);
+      await espera(page, 500);
+      registra(/^2 fotos ocultas/.test(m) && ocultas().sort().join() === [COPIAS[1][1], COPIAS[2][1]].sort().join(), `${rotulo}: "Ocultar todas" esconde as cópias no outro projeto`, { aviso: m, ocultas: ocultas() });
+      registra(!(await page.locator('#requests-badge').isVisible()), `${rotulo}: nada mais no ar, o selo some`);
+      await print(page, `${id}-pedidos-no-ar-depois`);
+      registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: fotos no ar sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
     } finally {
       await ctx.close();
       await w.fecha();

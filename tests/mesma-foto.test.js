@@ -1,0 +1,290 @@
+// A remoção a pedido vale para as cópias da foto em outros projetos (6.20.0,
+// #496). Um evento pode estar publicado no fotos e no álbum da turma, cada um com
+// a sua pasta: o arquivo é o mesmo, o identificador não. Ver src/mesma-foto.js.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import worker, { aplicaSenhaEditora } from '../src/index.js';
+import { copiasDasFotos, ondeAparecem } from '../src/mesma-foto.js';
+import { resetDegraded, degradedHealth, sessionRecord } from '../src/utils.js';
+import { withDurableObjects } from './helpers/do.js';
+import { d1Sqlite } from './helpers/d1.js';
+import { painel } from './helpers/painel-dom.js';
+
+const SITE = 'https://fotos.lucafchala.com', T = 'a'.repeat(64);
+const id = (/** @type {string} */ n) => '1' + n.padEnd(32, 'x');
+const NO_FNUSC = id('Fnusc'), NO_ALBUM = id('Album'), REPETIDA = id('AlbumDeNovo'), OUTRA = id('Outra'), HOMONIMA = id('Homonima');
+/** Uma foto como a lista do Drive a guarda: id, medidas, nome, bytes. */
+const f = (/** @type {string} */ i, nome = 'FNUSC-222 "ção".jpg', bytes = 12_875_810, w = 5707, h = 3804) => [i, w, h, nome, bytes];
+const eventos = () => [
+  { id: '1', slug: 'fnusc', title: 'FNUSC', accessType: 'public', visible: true, driveUrl: 'https://drive.google.com/drive/folders/PASTA_FNUSC_01', updatedAt: 'a1' },
+  { id: '2', slug: 'entrenos2026', title: 'Entre Nós', accessType: 'public', visible: true, galeriaCapitulos: true, driveUrl: 'https://drive.google.com/drive/folders/PASTA_ALBUM_01', updatedAt: 'a2' },
+  { id: '3', slug: 'carros', title: 'Carros', accessType: 'public', visible: true, driveUrl: 'https://drive.google.com/drive/folders/PASTA_CARROS_1', updatedAt: 'a3' },
+];
+
+function ambiente({ banco = true } = {}) {
+  /** @type {Map<string, { v: string, m: any }>} */
+  const m = new Map([['events', { v: JSON.stringify(eventos()), m: { rev: 1 } }], ['admin_session:' + T, { v: sessionRecord(new Request(SITE, { headers: { 'User-Agent': 'x' } })), m: null }]]);
+  const apagadas = /** @type {string[]} */ ([]);
+  const env = withDurableObjects({
+    SIGNING_SECRET: 's'.repeat(48),
+    FOTOS: {
+      async get(/** @type {any} */ k) { return Array.isArray(k) ? new Map(k.map(x => [x, m.get(x)?.v ?? null])) : (m.get(k)?.v ?? null); },
+      async getWithMetadata(/** @type {string} */ k) { const x = m.get(k); return { value: x?.v ?? null, metadata: x?.m ?? null }; },
+      async put(/** @type {string} */ k, /** @type {string} */ v, /** @type {any} */ o) { m.set(k, { v, m: o?.metadata ?? null }); },
+      async delete(/** @type {string} */ k) { m.delete(k); },
+      async list({ prefix = '' } = {}) { return { keys: [...m.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true, cursor: null }; },
+    },
+    ...(banco ? { CONSENT_DB: d1Sqlite() } : {}),
+  });
+  if (banco) {
+    const guarda = (/** @type {string} */ chave, /** @type {string} */ slug, /** @type {any} */ dados) => env.CONSENT_DB.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run(chave, slug, 'x', 'h', 'e', JSON.stringify(dados));
+    guarda('p1', 'fnusc', { v: 3, secoes: [{ nome: '', fotos: [f(NO_FNUSC), f(OUTRA, 'FNUSC-223.jpg', 15_499_420)] }] });
+    guarda('c:raiz', 'entrenos2026', { v: 1, caps: [{ id: 'capA', nome: 'Fórum' }, { id: 'capB', nome: 'Melhores' }] });
+    guarda('capA', 'entrenos2026', { v: 3, secoes: [{ nome: 'Dia 1', fotos: [f(NO_ALBUM)] }] });
+    guarda('capB', 'entrenos2026', { v: 3, secoes: [{ nome: '', fotos: [f(REPETIDA)] }] });
+    guarda('p3', 'carros', { v: 3, secoes: [{ nome: '', fotos: [f(HOMONIMA, 'FNUSC-222 "ção".jpg', 9_005_240)] }] });
+  }
+  return { env, m, apagadas, lista: () => JSON.parse(String(m.get('events')?.v)), pedido: (/** @type {any} */ p) => m.set(`removal_request:${p.id}`, { v: JSON.stringify(p), m: null }), gravado: (/** @type {string} */ i) => JSON.parse(String(m.get(`removal_request:${i}`)?.v)) };
+}
+const pedido = (/** @type {any} */ extra = {}) => ({ id: 'c'.repeat(16), origem: 'galeria', method: 'galeria', eventId: '1', eventSlug: 'fnusc', eventTitle: 'FNUSC', fotoId: NO_FNUSC, fotoNome: 'x', motivo: 'eu', email: '', createdAt: '2026-12-01T00:00:00.000Z', resolved: false, ...extra });
+const pede = async (/** @type {any} */ a, /** @type {string} */ caminho, metodo = 'GET', /** @type {any} */ corpo = undefined, cookie = '__Host-session=' + T) => {
+  const r = await worker.fetch(new Request(SITE + caminho, { method: metodo, headers: { Cookie: cookie, 'User-Agent': 'x', Origin: SITE, 'Content-Type': 'application/json' }, body: corpo && JSON.stringify(corpo) }), a.env, /** @type {any} */ ({ waitUntil() {} }));
+  return { status: r.status, json: await r.json() };
+};
+const decide = (/** @type {any} */ a, /** @type {string} */ desfecho, i = 'c'.repeat(16)) => pede(a, `/api/removal-requests/${i}/resolve`, 'PUT', { desfecho });
+
+beforeEach(() => { resetDegraded(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
+afterEach(() => vi.restoreAllMocks());
+
+describe('achar as cópias', () => {
+  it('mesmo nome, medida e bytes: é cópia, com o evento do álbum; só o nome igual não é', async () => {
+    const { env } = ambiente();
+    const c = await copiasDasFotos(env, [NO_FNUSC, OUTRA, 'não é id']);
+    expect([...(c?.keys() || [])]).toEqual([NO_FNUSC]);
+    expect(c?.get(NO_FNUSC)).toHaveLength(2);
+    expect(c?.get(NO_FNUSC)).toEqual(expect.arrayContaining([
+      { slug: 'entrenos2026', id: NO_ALBUM, evento: 'Fórum' }, { slug: 'entrenos2026', id: REPETIDA, evento: 'Melhores' },
+    ]));
+  });
+
+  it('a mesma pasta em dois projetos: o identificador é igual, e ainda assim é outro lugar', async () => {
+    const { env } = ambiente();
+    env.CONSENT_DB.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run('p9', 'carros', 'x', 'h', 'e', JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: [f(OUTRA, 'FNUSC-223.jpg', 15_499_420)] }] }));
+    // Sem saber de qual dos dois se partiu, os dois são lugares dela.
+    expect((await copiasDasFotos(env, [OUTRA]))?.get(OUTRA)?.map(c => c.slug).sort()).toEqual(['carros', 'fnusc']);
+  });
+
+  it('mesma medida e mesmos bytes com outro nome é coincidência: entre milhares de fotos acontece', async () => {
+    const { env } = ambiente();
+    env.CONSENT_DB.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run('p7', 'carros', 'x', 'h', 'e', JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: [f(id('Coincide'), 'LFC-900.jpg', 15_499_420)] }] }));
+    expect((await copiasDasFotos(env, [OUTRA]))?.size).toBe(0);
+  });
+
+  it('sem banco, ou com ele fora do ar: diz que não sabe, e deixa registrado', async () => {
+    expect(await copiasDasFotos({}, [NO_FNUSC])).toBeNull();
+    expect(await copiasDasFotos(/** @type {any} */ ({ CONSENT_DB: { prepare() { throw new Error('D1 fora'); } } }), [NO_FNUSC])).toBeNull();
+    expect(JSON.stringify(degradedHealth())).toContain('cópias de uma foto');
+    expect((await copiasDasFotos({}, []))?.size).toBe(0);
+  });
+
+  it('lista ilegível ou de tamanho desconhecido não vira cópia de todo mundo', async () => {
+    const { env } = ambiente();
+    const semTamanho = [id('SemA'), id('SemB')];
+    env.CONSENT_DB.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run('p8', 'carros', 'x', 'h', 'e', JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: semTamanho.map(i => f(i, 'a.jpg', 0)) }] }));
+    expect((await copiasDasFotos(env, semTamanho))?.size).toBe(0);
+  });
+
+  it('ondeAparecem: só projeto que existe e foto que não está oculta, sem repetir', () => {
+    const evs = /** @type {any[]} */ (eventos());
+    evs[2].fotosOcultas = [OUTRA];
+    expect(ondeAparecem(evs, [
+      { slug: 'entrenos2026', id: NO_ALBUM, evento: 'Fórum' }, { slug: 'entrenos2026', id: REPETIDA, evento: 'Fórum' },
+      { slug: 'carros', id: OUTRA }, { slug: 'sumiu', id: OUTRA }, { slug: 'fnusc', id: NO_FNUSC },
+    ])).toEqual(['Entre Nós · Fórum', 'FNUSC']);
+  });
+});
+
+describe('decidir o pedido', () => {
+  it('"Remover" oculta a foto e as cópias, numa gravação só, e conta onde', async () => {
+    const a = ambiente();
+    a.pedido(pedido());
+    const grava = vi.spyOn(a.env.FOTOS, 'put');
+    const { status, json } = await decide(a, 'removida');
+    expect(status).toBe(200);
+    expect(json.tambem).toEqual(['Entre Nós']);
+    expect(json.revs).toEqual({ 1: ['a1', expect.any(String)], 2: ['a2', expect.any(String)] });
+    const [fnusc, album, carros] = a.lista();
+    expect(fnusc.fotosOcultas).toEqual([NO_FNUSC]);
+    expect([...album.fotosOcultas].sort()).toEqual([NO_ALBUM, REPETIDA].sort());
+    expect(carros.fotosOcultas).toBeUndefined();
+    expect(grava.mock.calls.filter(c => c[0] === 'events')).toHaveLength(1);
+    // O registro do pedido não ganha campo: onde ela está é calculado na hora.
+    expect(Object.keys(a.gravado('c'.repeat(16)))).not.toContain('tambem');
+  });
+
+  it('"Manter" não mexe nos outros projetos, nem traz de volta a cópia removida por outro pedido', async () => {
+    const a = ambiente();
+    a.pedido(pedido());
+    expect((await decide(a, 'mantida_na_galeria')).status).toBe(200);
+    expect(a.lista().every((/** @type {any} */ e) => !(e.fotosOcultas || []).length)).toBe(true);
+
+    const b = ambiente();
+    b.pedido(pedido());
+    b.pedido(pedido({ id: 'd'.repeat(16), eventId: '2', eventSlug: 'entrenos2026', fotoId: NO_ALBUM }));
+    expect((await decide(b, 'removida')).status).toBe(200);
+    expect((await pede(b, '/api/removal-requests')).json.find((/** @type {any} */ r) => r.id === 'd'.repeat(16)).removidaPorOutro).toBe(true);
+    const r = await decide(b, 'mantida_na_galeria', 'd'.repeat(16));
+    expect(r.status).toBe(409);
+    expect(b.lista()[1].fotosOcultas).toContain(NO_ALBUM);
+  });
+
+  it('"Manter" devolve a foto só no projeto do pedido: a cópia que o dono escondeu noutro fica escondida', async () => {
+    const a = ambiente();
+    const evs = /** @type {any[]} */ (eventos());
+    evs[0].fotosOcultas = [NO_FNUSC];
+    evs[1].fotosOcultas = [NO_ALBUM];
+    a.m.set('events', { v: JSON.stringify(evs), m: { rev: 1 } });
+    a.pedido(pedido());
+    expect((await decide(a, 'mantida_na_galeria')).status).toBe(200);
+    expect(a.lista().slice(0, 2).map((/** @type {any} */ e) => e.fotosOcultas)).toEqual([[], [NO_ALBUM]]);
+  });
+
+  it('sem poder procurar as cópias, remove no projeto do pedido e avisa', async () => {
+    const a = ambiente({ banco: false });
+    a.pedido(pedido());
+    const { status, json } = await decide(a, 'removida');
+    expect(status).toBe(200);
+    expect(json.semConferirCopias).toBe(true);
+    expect(a.lista()[0].fotosOcultas).toEqual([NO_FNUSC]);
+  });
+
+  it('o outro projeto no teto de fotos ocultas: a do pedido sai, e o aviso diz onde ela ficou', async () => {
+    const a = ambiente();
+    const evs = eventos();
+    /** @type {any} */ (evs[1]).fotosOcultas = Array.from({ length: 499 }, (_, i) => id('Velha' + i));
+    a.m.set('events', { v: JSON.stringify(evs), m: { rev: 1 } });
+    a.pedido(pedido());
+    const { json } = await decide(a, 'removida');
+    expect(json.semVaga).toEqual(['Entre Nós']);
+    expect(a.lista()[0].fotosOcultas).toEqual([NO_FNUSC]);
+    expect(a.lista()[1].fotosOcultas).toHaveLength(499);
+  });
+});
+
+describe('fotos removidas a pedido que ainda aparecem', () => {
+  const resolvido = { resolved: true, desfecho: 'removida' };
+
+  it('o que foi decidido antes: a lista diz onde a foto ainda está; ocultada, para de dizer', async () => {
+    const a = ambiente();
+    const evs = eventos();
+    /** @type {any} */ (evs[0]).fotosOcultas = [NO_FNUSC];
+    a.m.set('events', { v: JSON.stringify(evs), m: { rev: 1 } });
+    a.pedido(pedido({ ...resolvido, resolvedEmailStatus: 'sent' }));
+    a.pedido(pedido({ id: 'd'.repeat(16), resolved: true, desfecho: 'mantida_na_galeria', fotoId: OUTRA }));
+    const antes = (await pede(a, '/api/removal-requests')).json;
+    expect(antes.map((/** @type {any} */ r) => r.noAr)).toEqual([['Entre Nós · Fórum', 'Entre Nós · Melhores'], undefined]);
+
+    const r = await pede(a, `/api/removal-requests/${'c'.repeat(16)}/foto`, 'POST', { ocultar: true });
+    expect(r).toMatchObject({ status: 200, json: { tambem: ['Entre Nós'] } });
+    expect((await pede(a, '/api/removal-requests')).json[0].noAr).toBeUndefined();
+    expect(a.gravado('c'.repeat(16)).resolvedEmailStatus).toBe('sent');
+  });
+
+  it('a própria foto mostrada de novo na galeria também aparece, com o evento do pedido', async () => {
+    const a = ambiente();
+    a.pedido(pedido({ ...resolvido, fotoId: OUTRA, capitulo: 'Sábado' }));
+    expect((await pede(a, '/api/removal-requests')).json[0].noAr).toEqual(['FNUSC · Sábado']);
+  });
+
+  it('a pessoa voltou atrás: "Deixar" registra e para de avisar, sem mexer na foto', async () => {
+    const a = ambiente();
+    a.pedido(pedido(resolvido));
+    expect((await pede(a, `/api/removal-requests/${'c'.repeat(16)}/foto`, 'POST', { ocultar: false })).status).toBe(200);
+    expect(a.gravado('c'.repeat(16)).desfecho).toBe('mantida_na_galeria');
+    expect((await pede(a, '/api/removal-requests')).json[0].noAr).toBeUndefined();
+    expect(a.lista()[0].fotosOcultas).toBeUndefined();
+  });
+
+  it('só o dono, só pedido resolvido como removido, e só com sim ou não', async () => {
+    const a = ambiente();
+    const url = `/api/removal-requests/${'c'.repeat(16)}/foto`;
+    a.pedido(pedido());
+    expect((await pede(a, url, 'POST', { ocultar: true }, '')).status).toBe(401);
+    expect((await pede(a, url, 'POST', { ocultar: true })).status).toBe(404);
+    expect((await pede(a, url, 'POST', { ocultar: 'sim' })).status).toBe(400);
+    expect(a.lista()[0].fotosOcultas).toBeUndefined();
+  });
+
+  it('projetos ilegíveis não derrubam a lista de pedidos', async () => {
+    const a = ambiente();
+    a.pedido(pedido(resolvido));
+    a.m.set('events', { v: '{quebrado', m: { rev: 1 } });
+    const r = await pede(a, '/api/removal-requests');
+    expect(r.status).toBe(200);
+    expect(r.json).toHaveLength(1);
+  });
+});
+
+describe('ocultar pela galeria', () => {
+  it('vale só para aquele projeto, e o dono fica sabendo onde mais ela está', async () => {
+    const a = ambiente();
+    const r = await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'fnusc', foto: NO_FNUSC, oculta: true });
+    expect(r.json.aindaEm).toEqual(['Entre Nós · Fórum', 'Entre Nós · Melhores']);
+    expect(a.lista()[1].fotosOcultas).toBeUndefined();
+    expect((await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'fnusc', foto: NO_FNUSC, oculta: false })).json.aindaEm).toBeUndefined();
+    expect((await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'fnusc', foto: OUTRA, oculta: true })).json.aindaEm).toBeUndefined();
+  });
+});
+
+describe('ocultar pela galeria, como editora', () => {
+  it('ela cuida só do álbum dela: não recebe o nome dos outros projetos', async () => {
+    const a = ambiente();
+    const evs = /** @type {any[]} */ (eventos());
+    expect(await aplicaSenhaEditora({ editoraSenhaNova: 'mag-edita-2026' }, evs[1])).toBe('');
+    a.m.set('events', { v: JSON.stringify(evs), m: { rev: 1 } });
+    // O cache do isolate ainda tem a lista do teste anterior: o healthz o renova.
+    await worker.fetch(new Request(SITE + '/api/healthz'), a.env, /** @type {any} */ ({ waitUntil() {} }));
+    const entrou = await worker.fetch(new Request('https://entrenos2026.com/api/editora/entrar', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': '203.0.113.9' }, body: 'slug=entrenos2026&senha=mag-edita-2026',
+    }), a.env, /** @type {any} */ ({ waitUntil() {} }));
+    const cookie = String(entrou.headers.get('Set-Cookie')).split(';')[0];
+    expect(cookie).toMatch(/^editora_/);
+    const r = await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'entrenos2026', cap: 'forum', foto: NO_ALBUM, oculta: true }, cookie);
+    expect(r).toMatchObject({ status: 200, json: { ocultas: [NO_ALBUM] } });
+    expect(r.json.aindaEm).toBeUndefined();
+  });
+});
+
+describe('a aba Pedidos', () => {
+  const abre = async (/** @type {any[]} */ dados, /** @type {any} */ api = undefined) => {
+    const p = painel(eventos(), (metodo, url, corpo) => (url === '/api/removal-requests' ? [200, dados] : api ? api(metodo, url, corpo) : [200, {}]), ['loadRequests', 'fotoRemovidaNoAr', 'ocultaTodasNoAr', 'pedidosNoAr', 'textoDasCopias']);
+    await p.g.loadRequests();
+    return p;
+  };
+  const noAr = (/** @type {string} */ i) => pedido({ id: i.repeat(16), resolved: true, desfecho: 'removida', noAr: ['Entre Nós <b>'] });
+
+  it('a foto que ainda aparece conta como pendente, fica à vista e tem os dois botões', async () => {
+    const p = await abre([noAr('c'), pedido({ id: 'd'.repeat(16), resolved: true, desfecho: 'removida' })]);
+    expect(p.el('requests-badge').textContent).toBe('1');
+    const html = p.el('requests-body').innerHTML;
+    expect(html).toContain('Ainda no ar');
+    expect(html).toContain('ainda aparece em: Entre Nós &lt;b&gt;<');
+    expect(html.split('foto removida da galeria')).toHaveLength(2); // só no outro, que saiu mesmo
+    expect(html.match(/data-action="fotoNoAr"/g)).toHaveLength(2);
+    expect(html).toContain('1 resolvida<');
+    expect(html).not.toContain('ocultaTodasNoAr');
+  });
+
+  it('com duas ou mais, um botão oculta todas, uma de cada vez', async () => {
+    const p = await abre([noAr('c'), noAr('d')]);
+    expect(p.el('requests-body').innerHTML).toContain('2 fotos removidas a pedido ainda aparecem no site');
+    await p.g.ocultaTodasNoAr({ disabled: false, textContent: '' });
+    expect(p.pedidos.filter(x => x.metodo === 'POST').map(x => [x.url, x.corpo])).toEqual(['c', 'd'].map(i => [`/api/removal-requests/${i.repeat(16)}/foto`, { ocultar: true }]));
+  });
+
+  it('o texto diz o que saiu junto e o que não deu para fazer', async () => {
+    const p = await abre([]);
+    expect(p.g.textoDasCopias({})).toBe('');
+    expect(p.g.textoDasCopias({ tambem: ['Entre Nós'] })).toMatch(/saiu também de: Entre Nós\./);
+    expect(p.g.textoDasCopias({ semVaga: ['Entre Nós'], semConferirCopias: true })).toMatch(/Em Entre Nós ela continua.*Não deu para conferir/);
+  });
+});

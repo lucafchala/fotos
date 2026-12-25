@@ -2,7 +2,7 @@
 // fotos ocultas.
 
 import { idDriveValido, normalizaFaixa, normalizaOcultas, normalizaPendentes } from './drive.js';
-import { getEvents, saveEvents } from './utils.js';
+import { getEvents, saveEvents, verifySession } from './utils.js';
 import { readJsonBody, jsonOk, jsonErr, checkAuth } from './respostas.js';
 import { CAP_SLUG_RE } from './galeria-acesso.js';
 import { autorizaNoAlbum } from './rota-previa.js';
@@ -10,6 +10,7 @@ import { FAIXA_MAX_FOTOS, GALERIA_MAX_OCULTAS } from './config.js';
 import { DATA_DO_EVENTO_RE } from './ui/album.js';
 import { avisaAutor } from './avisoautor.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
+import { copiasDasFotos, ondeAparecem } from './mesma-foto.js';
 
 /**
  * @typedef {import('./utils.js').Env} Env
@@ -177,5 +178,10 @@ export async function handleOcultarFoto(request, env, ctx) {
   // O autor da foto (se tem e-mail nos créditos) é avisado; sem esperar e sem
   // poder falhar a ação.
   ctx?.waitUntil(avisaAutor(env, events[idx], { fotoId: foto, tipo: body.oculta ? 'oculta' : 'restaurada', capitulo: capOcultar }));
-  return jsonOk({ ocultas, pendentes: pendentes.map(p => p.id) });
+  // Ocultar aqui vale só para este projeto (pode ser só curadoria). O dono fica
+  // sabendo onde mais a mesma foto está; a editora cuida só do álbum dela.
+  const aindaEm = body.oculta && await verifySession(env, request).catch(() => false)
+    ? ondeAparecem(events, (await copiasDasFotos(env, [foto]))?.get(foto) || [])
+    : [];
+  return jsonOk({ ocultas, pendentes: pendentes.map(p => p.id), ...(aindaEm.length ? { aindaEm } : {}) });
 }

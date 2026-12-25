@@ -788,9 +788,10 @@ decidir", ou "a foto está oculta da galeria" se você já a tinha escondido). E
 vez de só "Marcar como resolvido", os botões decidem a foto:
 
 - **Remover da galeria**: a foto vai para `fotosOcultas` (sai do site em até
-  2 minutos), o pedido é resolvido e **quem pediu** recebe o e-mail de
-  atendido; o **autor** da foto (se tem e-mail nos créditos) é avisado.
-  Apague também a foto no Drive. Se o projeto já está no teto de fotos
+  2 minutos), aqui e nos outros projetos em que o mesmo arquivo está (6.20.0,
+  #496); o pedido é resolvido e **quem pediu** recebe o e-mail de atendido; o
+  **autor** da foto (se tem e-mail nos créditos) é avisado. O aviso na tela diz de
+  onde mais ela saiu. Apague também a foto no Drive, nas duas pastas. Se o projeto já está no teto de fotos
   ocultas, o painel responde 409 em português.
 - **Manter na galeria**: a foto fica (ou volta, se estava oculta), o pedido é
   resolvido, e quem pediu recebe um e-mail explicando que a foto foi mantida;
@@ -803,6 +804,15 @@ galeria do dono, a foto oculta a pedido leva o selo **"Oculta a pedido"**.
 Custo no KV: 1 escrita do evento (se o desfecho a muda) mais 1 do pedido.
 Cobertura: `tests/galeria-remocao.test.js` e o cenário "Pedidos da galeria" do
 `verifica:painel`.
+
+**"Ainda no ar" (6.20.0, #496).** Um pedido já resolvido como removido volta para
+os pendentes, e conta no selo, se a foto ou uma cópia dela ainda aparece em algum
+projeto: decidido antes de a remoção valer para as cópias, uma pasta copiada
+depois, ou alguém a mostrou de novo na galeria. O cartão diz onde. **Ocultar agora**
+tira de todos os lugares; **Deixar na galeria** pergunta antes e registra que a
+pessoa voltou atrás. Com duas ou mais, **Ocultar todas** faz uma de cada vez.
+Nenhum manda e-mail: a pessoa já recebeu a resposta. Cenário "Fotos removidas ainda
+no ar" do `verifica:painel`.
 
 Os pedidos são carregados na abertura da página (para o selo) e recarregados a
 cada resolução. Falha ao carregar: "Erro ao carregar solicitações." na seção.
@@ -1099,7 +1109,8 @@ tempo", se em 9 s não houve vez; é só tentar de novo.
 | Planilha de métricas (`exportMetricsCSV`) | `GET /api/metrics` (se ainda não carregou) | — | CSV montado no navegador: `metricas-AAAA-MM-DD.csv` |
 | Planilha da série por dia (`exportSerieCSV`) | `GET /api/metrics/diario?dias=180` (se ainda não carregou) | — | CSV montado no navegador: `metricas-por-dia-AAAA-MM-DD.csv` |
 | Carregar pedidos (`loadRequests`) | `GET /api/removal-requests` | — | lista, mais recente primeiro |
-| Resolver pedido (`resolveRequest`) | `PUT /api/removal-requests/<id>/resolve` | `{ desfecho }` (pedido da galeria) | o pedido atualizado e o e-mail ao solicitante |
+| Resolver pedido (`resolveRequest`) | `PUT /api/removal-requests/<id>/resolve` | `{ desfecho }` (pedido da galeria) | o pedido atualizado, o e-mail ao solicitante e, se for o caso, `tambem`, `semVaga` ou `semConferirCopias` |
+| Foto removida que ainda aparece (`fotoRemovidaNoAr`) | `POST /api/removal-requests/<id>/foto` | `{ ocultar }` | `{ id, tambem?, semVaga?, semConferirCopias?, revs }`; 404 se o pedido não foi resolvido como removido |
 | Rosto | `GET /api/rosto/progresso` e `/saidas`; `POST /api/rosto/indexar` e `/desfazer` | — | progresso do indexador e quem saiu da busca |
 | Faixa e fotos | `POST /api/galeria/faixa`, `GET /api/galeria/apagadas`, `GET /api/pasta-fotos` | — | faixa de fotos escolhidas, apagadas e a grade do "Escolher do Drive" |
 | Controle de acesso | `GET /api/controle/lista`, `POST /api/controle/encerrar` | — | quem entrou; encerrar acessos |

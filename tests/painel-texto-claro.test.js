@@ -48,7 +48,7 @@ describe('painel: texto de gente', () => {
 
   it('a ajuda dos pedidos de remoção vem em passos, não num bloco só', () => {
     expect(dashboard).toContain('<ul class="secao-sub secao-passos">');
-    expect(dashboard).toContain('<li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos.');
+    expect(dashboard).toContain('<li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos, aqui e nos outros projetos em que ela estiver.');
     expect(dashboard).not.toContain('Pedidos de outros tipos:');
   });
 
