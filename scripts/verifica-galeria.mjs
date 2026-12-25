@@ -778,6 +778,17 @@ await cenario('Visualizador no desktop', async () => {
   await espera(page, 1500);
   registra(!(await page.locator('.pswp--open').count()) && new URL(page.url()).pathname === '/galeria/formatura' && !page.url().includes('foto='),
     'Desktop: voltar logo ao abrir a foto (na animação) também fecha a foto', page.url());
+  // 6.19.3: o × e o Esc na mesma hora. O teclado do PhotoSwipe só liga com a foto já aberta.
+  for (const [como, fecha] of /** @type {[string, () => Promise<unknown>][]} */ ([
+    ['×', () => page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.pswp__button--close')).click())],
+    ['Esc', () => page.keyboard.press('Escape')],
+  ])) {
+    await page.locator('.g-t').nth(4).click();
+    await page.waitForSelector('.pswp--open');
+    await fecha();
+    await espera(page, 1500);
+    registra(!(await page.locator('.pswp--open').count()) && !page.url().includes('foto='), `Desktop: ${como} logo ao abrir a foto (na animação) fecha a foto`, page.url());
+  }
   // 01/12/2026: clique duplo na foto favorita (sem ampliar); clique simples amplia.
   {
     await espera(page, 500);

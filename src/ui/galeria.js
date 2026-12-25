@@ -3050,6 +3050,11 @@ const SCRIPT = `
       // trocar de foto só reescreve a entrada, senão o voltar andaria foto
       // por foto.
       lightbox.on('afterInit', function () {
+        // Fechar (×, Esc, Voltar) durante a animação de abertura: o PhotoSwipe ignora
+        // o pedido, e era preciso repetir. Aqui ele espera a abertura acabar.
+        const p = lightbox.pswp;
+        const fecha = p.close.bind(p);
+        p.close = function () { if (p.opener.isOpening) p.on('openingAnimationEnd', fecha); else fecha(); };
         vendo = true;
         document.body.classList.add('g-vendo');
         const f = vistas[lightbox.pswp.currIndex];
@@ -3715,28 +3720,20 @@ const SCRIPT = `
   // F favorita a foto aberta no visualizador.
   window.addEventListener('keydown', function (e) {
     if (!vendo || (folha && !folha.hidden)) return;
+    const pswp = lightbox && lightbox.pswp;
+    // O visor só escuta o teclado depois de aberto: o Esc de antes disso é nosso.
+    if (e.key === 'Escape' && pswp && pswp.opener.isOpening) pswp.close();
     if ((e.key !== 'f' && e.key !== 'F') || e.metaKey || e.ctrlKey || e.altKey) return;
-    const f = lightbox && lightbox.pswp ? vistas[lightbox.pswp.currIndex] : null;
+    const f = pswp ? vistas[pswp.currIndex] : null;
     if (f) { e.preventDefault(); alternaFav(f); sincronizaFavUi(); }
   });
   // Voltar: fecha a camada de cima (ver noTopo). A folha antes da foto.
   window.addEventListener('popstate', function () {
     if (folha && !folha.hidden && !noTopo('folha') && dl) dl.fechaFolha(true);
     if (rem && rem.open && !noTopo('rem')) fechaRemocao(true);
-    if (lightbox && lightbox.pswp && !noTopo('foto') && !noTopo('folha') && !noTopo('rem')) fechaVisualizador(lightbox.pswp);
+    if (lightbox && lightbox.pswp && !noTopo('foto') && !noTopo('folha') && !noTopo('rem')) lightbox.pswp.close();
     if (!(history.state && history.state.g) && 'scrollRestoration' in history) history.scrollRestoration = 'auto';
   });
-  // Durante a animação de abertura, close() do PhotoSwipe marca o visualizador
-  // como "fechando" mas o opener recusa fechar (isOpening): um Voltar dado logo
-  // depois de abrir a foto deixava o visualizador aberto e travado. Espera a
-  // abertura terminar e fecha.
-  function fechaVisualizador(pswp) {
-    if (pswp.opener && pswp.opener.isOpening) {
-      pswp.on('openingAnimationEnd', function () { if (!noTopo('foto')) pswp.close(); });
-      return;
-    }
-    pswp.close();
-  }
 
   // ---- Início ----
   detectaWebp(function () {
