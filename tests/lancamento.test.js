@@ -92,7 +92,7 @@ describe('surpresa: nada aparece antes da hora', () => {
   });
 
   it('a data marcada não sai em página nem API pública', async () => {
-    for (const url of ['https://fotos.lucafchala.com/', 'https://fotos.lucafchala.com/api/recentes', 'https://fotos.lucafchala.com/api/destaque', 'https://entrenos2026.com/', 'https://fotos.lucafchala.com/sitemap.xml']) {
+    for (const url of ['https://fotos.lucafchala.com/', 'https://fotos.lucafchala.com/api/recentes', 'https://fotos.lucafchala.com/api/destaque', 'https://fotos.lucafchala.com/destaque.js', 'https://entrenos2026.com/', 'https://fotos.lucafchala.com/sitemap.xml']) {
       const t = await (await pede([marcado, OUTRO], url)).text();
       expect(t, url).not.toContain('2099');
       expect(t, url).not.toContain('lancarEm');

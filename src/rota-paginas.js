@@ -13,7 +13,7 @@ import { temApresentacao } from './sitemap.js';
 import { temPrevia, temEditora } from './rota-previa.js';
 import { indexadorAutorizado } from './busca-regras.js';
 import { eventHTML } from './ui/event.js';
-import { albumEmDestaque, destaqueParaApi, DESTAQUE_EMBED_JS } from './ui/destaque.js';
+import { albumEmDestaque, destaqueParaApi, destaqueEmbedJs } from './ui/destaque.js';
 import { controleLigado, validadeDaGaleria } from './controle.js';
 import { respondeControle, comFaixaDeValidade } from './rota-entrada.js';
 import { assinadorDeCapas, assinaturasDasCapas } from './foto-copias.js';
@@ -242,13 +242,23 @@ export async function handleEventPage(request, env, slug, ctx, nonce, headOnly =
  * @param {'json' | 'js'} tipo
  */
 export async function handleDestaque(env, tipo) {
-  const corpo = tipo === 'js' ? DESTAQUE_EMBED_JS : JSON.stringify(destaqueParaApi(albumEmDestaque(await getEvents(env))));
-  return new Response(corpo, {
+  /** @type {ReturnType<typeof destaqueParaApi> | null} */
+  let dados = null;
+  try {
+    dados = destaqueParaApi(albumEmDestaque(await getEvents(env)));
+  } catch (e) {
+    // Em JSON o erro segue como erro: quem pergunta é um servidor, que sabe
+    // tentar de novo. O script, não: um 500 apareceria no console de todos os
+    // outros sites, então ele sai sem dados (não desenha nada) e por 1 min só.
+    if (tipo !== 'js') throw e;
+    console.error('destaque.js sem a lista de projetos', e);
+  }
+  return new Response(tipo === 'js' ? destaqueEmbedJs(dados) : JSON.stringify(dados), {
     headers: {
       ...dataSecurityHeaders(tipo === 'js' ? 'text/javascript; charset=utf-8' : 'application/json; charset=utf-8', { store: true }),
       'Access-Control-Allow-Origin': '*',
       'Cross-Origin-Resource-Policy': 'cross-origin',
-      'Cache-Control': 'public, max-age=300',
+      'Cache-Control': dados ? 'public, max-age=300' : 'public, max-age=60',
     },
   });
 }

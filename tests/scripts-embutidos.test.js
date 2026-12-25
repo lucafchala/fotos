@@ -26,7 +26,7 @@ import { SCRIPT_ENVIO_PAGINA } from '../src/ui/album.js';
 import { SCRIPT_ESPERA } from '../src/ui/aguarde.js';
 import { SCRIPT_EMBUTIDO } from '../src/ui/navegador-embutido.js';
 import { SCRIPT_ENVIAR } from '../src/ui/enviar.js';
-import { SCRIPT_DESTAQUE_CONTA, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
+import { SCRIPT_DESTAQUE_CONTA, destaqueEmbedJs } from '../src/ui/destaque.js';
 import { SCRIPT_FUSO, SCRIPT_CONTAGEM, SCRIPT_PREVIA } from '../src/ui/em-breve.js';
 import { SCRIPT_NOVAS, SCRIPT_ROSTO, SCRIPT_VISOR, SCRIPT_AVISO, SCRIPT_BUSCA } from '../src/ui/indice-comum.js';
 
@@ -82,7 +82,7 @@ const linter = new Linter();
 const CONSTANTES = {
   GALERIA_JS: GALERIA_JS.texto, GALERIA_EXTRA_JS: GALERIA_EXTRA_JS.texto,
   SCRIPT_ENVIO_PAGINA, SCRIPT_ESPERA, SCRIPT_EMBUTIDO, SCRIPT_ENVIAR,
-  SCRIPT_DESTAQUE_CONTA, DESTAQUE_EMBED_JS, SCRIPT_FUSO, SCRIPT_CONTAGEM, SCRIPT_PREVIA,
+  SCRIPT_DESTAQUE_CONTA, DESTAQUE_EMBED_JS: destaqueEmbedJs({ ativo: true, slug: 'album', titulo: 'Álbum', linha: 'Selo', url: 'https://site.test/' }), SCRIPT_FUSO, SCRIPT_CONTAGEM, SCRIPT_PREVIA,
   SCRIPT_NOVAS: SCRIPT_NOVAS('album'), SCRIPT_ROSTO, SCRIPT_VISOR, SCRIPT_AVISO, SCRIPT_BUSCA,
 };
 const emitidos = () => ({

@@ -132,7 +132,7 @@ Formulário em `/suporte`; handler `handleSupportRequest()` (`src/rota-pedidos.j
 | **Finalidade** | Conter força bruta e abuso; alertar o controlador. |
 | **Base legal** | **Art. 7º, IX** + **art. 16, I** (guarda para exercício regular de direito). |
 | **Retenção** | Curta. Janela fixa: de 10 min a 24 h, apagada pelo alarme do objeto. Balde de fichas (portão do Drive, código por e-mail): apagado assim que enche de novo — minutos a poucas horas. Nenhum registro de segurança sobrevive além disso. O limite por endereço do código por e-mail usa o **hash SHA-256** do e-mail como nome do objeto, nunca o e-mail. |
-| **Cookies da Cloudflare** | `cf_clearance` (1 ano, `HttpOnly`, `Secure`) e `__cf_ob` (sessão), gravados pela Cloudflare ao entregar as páginas. O primeiro registra que o navegador passou na verificação contra robôs; o segundo ela não documenta. O site não lê nenhum dos dois. |
+| **Cookies da Cloudflare** | `cf_clearance` (1 ano, `HttpOnly`, `Secure`) e `__cf_ob` (sessão), gravados pela Cloudflare quando ela confere se o visitante é um robô. O primeiro registra que o navegador passou; o segundo ela não documenta. O site não lê nenhum dos dois. Até 24/12/2026 a conferência rodava em toda visita, por um script que ela punha nas páginas; a 6.18.3 o deixou de fora (`Cache-Control: no-transform`), e resta a conferência que ela faz por conta própria diante de um acesso suspeito. |
 | **Nota** | O alerta de login e o de varredura pelo caminho sem Turnstile incluem, por e-mail ao controlador, o IP de origem — é o que permite agir (bloqueio no firewall, consulta ao registro). Os alertas de erro (`sendErrorAlert`) **nunca** incluem IP, cabeçalhos ou corpo de requisição — só mensagem, stack truncada e rota. |
 
 ---

@@ -24,7 +24,7 @@ import { credAws } from './rosto.js';
 import { ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
 import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
-import { generateNonce, dataSecurityHeaders, isCrossSiteRequest } from './security.js';
+import { generateNonce, dataSecurityHeaders, isCrossSiteRequest, htmlSemTransformacao } from './security.js';
 import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, serverError, errorPage } from './respostas.js';
 import { handleConsentExport, pruneOldConsent } from './consentimento.js';
 import {
@@ -554,13 +554,15 @@ export default {
   async fetch(request, env, ctxReal) {
     const { ctx, depoisDeTudo } = coletaTarefas(ctxReal);
     try {
-      if (!ehPrevia(env)) return await worker.fetch(request, env, ctx);
-      return await fetchDaPrevia(request, env, ctx, {
-        rotear: (r, e, c) => worker.fetch(r, e, c),
-        // As ações da faixa (gerar métricas, zerar limites) pedem a sessão do
-        // painel — a mesma checagem das rotas /api/ de admin.
-        autenticado: async (r, e) => (await checkAuth(r, e)) === null,
-      });
+      // Por fora de tudo: a prévia ainda mexe no HTML, e todo HTML passa por aqui.
+      return htmlSemTransformacao(request, !ehPrevia(env)
+        ? await worker.fetch(request, env, ctx)
+        : await fetchDaPrevia(request, env, ctx, {
+          rotear: (r, e, c) => worker.fetch(r, e, c),
+          // As ações da faixa (gerar métricas, zerar limites) pedem a sessão do
+          // painel — a mesma checagem das rotas /api/ de admin.
+          autenticado: async (r, e) => (await checkAuth(r, e)) === null,
+        }));
     } finally {
       // O que degradou neste pedido vai para o Durable Object (v3.11.0), para
       // o healthz de outro isolate ver. Sem nada novo, nenhuma chamada.

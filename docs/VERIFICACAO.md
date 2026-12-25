@@ -680,7 +680,8 @@ OLHA_PRINTS=/tmp/prints npm run olha:producao  # e guarda os prints
 
 Abre a home, `/suporte` e um projeto público (o primeiro de `/api/recentes`) no
 celular e no computador e reprova por erro de script, mensagem de CSP, imagem
-quebrada na primeira tela ou página que rola para o lado. O workflow **Olha a
+quebrada na primeira tela, página que rola para o lado, página que chega sem
+compressão ou com o script de robôs da Cloudflare de volta (6.18.3). O workflow **Olha a
 produção** faz isso sozinho depois de cada Deploy verde e guarda os prints por 7
 dias (#135). Ele **não reverte** nada: quem reverte é o smoke. As fotos saem
 borradas nos prints, porque o repositório é público, e a visita não entra na

@@ -580,6 +580,12 @@ O que já mordeu, ou morderia:
   que os Termos prometem. Quem "simplificar" de volta para `urlLh3()` não vê erro
   nenhum. `tests/foto-assinada.test.js` (seção 7) prende, e o `/f/` tem de
   continuar aberto no `robots.txt`.
+- **Quem comprime o HTML é o Worker (6.18.3).** `htmlSemTransformacao()`
+  (`src/security.js`) manda `no-transform` para a Cloudflare não injetar o script
+  de robôs dela, e com isso ela também não comprime. Tirar só o
+  `Content-Encoding` deixa a página cinco vezes mais pesada sem erro nenhum; e o
+  que o navegador aceita está em `cf.clientAcceptEncoding`, nunca no
+  `Accept-Encoding` do pedido (esse é o da Cloudflare).
 - **O nome do dono só assina o que é dele (6.18.2).** Título e descrição da
   galeria perguntam a `projetoDoAutorPadrao()` (`src/drive.js`): num projeto com
   a linha `* = Turma 2026` nos créditos, ele não entra.

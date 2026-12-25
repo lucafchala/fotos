@@ -94,6 +94,11 @@ async function olha(browser, p, [nome, viewport, dpr, toque]) {
   try {
     const res = await page.goto(p.url, { waitUntil: 'load', timeout: PRAZO_MS });
     registra(!!res && res.status() === 200, `${rotulo}: responde 200`, res ? String(res.status()) : 'sem resposta');
+    // As duas metades do `no-transform` (src/security.js). Falham caladas: com o
+    // script de volta a página só fica lenta, e sem compressão só fica pesada.
+    registra(!/challenge-platform\/scripts\//.test(res ? await res.text() : ''), `${rotulo}: a Cloudflare não pôs o script de robôs dela`);
+    const codificacao = (res && res.headers()['content-encoding']) || 'nenhuma';
+    registra(codificacao !== 'nenhuma', `${rotulo}: a página chega comprimida`, codificacao);
     await page.waitForTimeout(1500);
     const m = await page.evaluate(() => ({
       titulo: !!document.title.trim(),

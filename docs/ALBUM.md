@@ -200,14 +200,15 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 **1. O script do fotos** (sites sem dado sensível e com CSP que aceita). Cada página inclui:
 
 ```html
-<script src="https://fotos.lucafchala.com/destaque.js" async></script>
+<script src="https://fotos.lucafchala.com/destaque.js" async fetchpriority="high"></script>
 ```
 
-- O script pergunta a `GET /api/destaque` (CORS aberto). Se houver álbum lançado, desenha a faixa num shadow root fechado, sem `innerHTML` e sem cookie.
+- O script já vem com os dados do álbum dentro (6.18.3) e não pede mais nada. Desenha a faixa num shadow root fechado, sem `innerHTML` e sem cookie. Sem álbum em destaque, ele é só um comentário.
+- O `fetchpriority="high"` faz a faixa sair junto com o primeiro desenho da página. Sem ele, no celular lento, ela chega logo depois e empurra tudo 44 px para baixo (medido em 24/12/2026 na home de lucafchala.com: antes do primeiro desenho em 5 de 5 aberturas com ele, em 0 de 5 sem).
 - O × esconde a faixa por 3 dias (`localStorage`, chave `lfc-destaque-fechado:<slug>`).
 - Até 480 px a faixa é **uma linha só**, título e botão (6.18.1): some o selo e o "o álbum está no ar". Na contagem, a data e o relógio ficam. A regra se repete nas três cópias da faixa (`DESTAQUE_CSS` e `DESTAQUE_EMBED_JS` em `src/ui/destaque.js`, o `destaque.css` de keys, pays, proof e rg, e o `app.css` do status): mudou numa, mude em todas.
 - Onde a página é uma coluna com margem, a faixa vira um cartão arredondado, com 16 px embaixo.
-- Se o site tiver CSP, `https://fotos.lucafchala.com` entra em `script-src` e em `connect-src`. O `style-src` precisa de `'unsafe-inline'`, porque o estilo vai num `<style>` dentro do shadow root.
+- Se o site tiver CSP, `https://fotos.lucafchala.com` entra em `script-src` (em `connect-src`, não mais: o script deixou de fazer pedido na 6.18.3). O `style-src` precisa de `'unsafe-inline'`, porque o estilo vai num `<style>` dentro do shadow root.
 - No próprio fotos e nos domínios de álbum, o script não faz nada (a página já tem a faixa dela).
 
 **2. Posto pelo servidor, sem script na página** (sites de CSP rígida ou com dado sensível):
@@ -221,7 +222,7 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 | Site | Jeito | PR | Observação |
 |---|---|---|---|
 | fotos.lucafchala.com | Próprio (faixa e cartão) | #277, no ar | `src/ui/destaque.js` |
-| lucafchala.com | Script | lucafchala/lucafchala.com#44 | `connect-src https://*.lucafchala.com` já cobre a API |
+| lucafchala.com | Script | lucafchala/lucafchala.com#44 | |
 | paste.lucafchala.com | Script | lucafchala/paste.lucafchala.com#16 | Páginas **geradas pelo dash** |
 | url.lucafchala.com | Script | lucafchala/url.lucafchala.com#16 | Páginas **geradas pelo dash** (índice e `404.html`) |
 | dash.lucafchala.com | Geradores do paste e do url | lucafchala/dash.lucafchala.com#37 | O painel em si **não** mostra o aviso: guarda o token do GitHub |
@@ -240,7 +241,7 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 - `Edificio-maison-blanche` não está no ar em nenhum endereço conhecido.
 - Os repositórios sem site (hangman, a-calculadora, Alemanha-2026, OMG.LOL_transfer) ficam de fora.
 
-**Ordem de merge:** qualquer uma. Antes do lançamento, o fotos responde `{"ativo":false}` e nenhum site mostra nada; `/destaque.js` e `/api/destaque` já estão no ar desde o #277.
+**Ordem de merge:** qualquer uma. Antes do lançamento, o fotos responde `{"ativo":false}` (e o `/destaque.js` é só um comentário), então nenhum site mostra nada; os dois endereços estão no ar desde o #277.
 
 **Para conferir depois do lançamento:**
 - **Sites com o script:** abrir a página; a faixa aparece no topo.
