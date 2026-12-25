@@ -372,18 +372,25 @@ function cargaDeReferencia() {
   }
   return n;
 }
-/** Menor razão (CPU de `fn` / CPU da referência) em `n` rodadas, e as medidas da melhor. */
-async function razaoDeCpu(fn, n = 15) {
+// O relógio de CPU do Linux só anda a cada "tick" do kernel (até 4 ms), e uma página custa menos que
+// isso. Medida uma de cada vez, ela dava 0 ou 4 ms: a menor razão virava 0,00 e o teste passava sem
+// medir nada, ou falhava quando nenhuma das amostras caía em 0 (24/12/2026, na rodada com cobertura).
+// Por isso cada amostra repete o trabalho até somar dezenas de ms, e o tick vira erro pequeno.
+const VEZES = 12;
+const VEZES_REFERENCIA = 4;
+/** Menor razão (CPU de `fn` / CPU da referência) em `n` amostras, e as medidas da melhor. */
+async function razaoDeCpu(fn, n = 5) {
   let melhor = { razao: Infinity, ms: 0, refMs: 0 };
   const todas = [];
   for (let i = 0; i < n; i++) {
     const r0 = cpuAgora();
-    cargaDeReferencia();
-    const refMs = cpuMs(r0);
+    for (let k = 0; k < VEZES_REFERENCIA; k++) cargaDeReferencia();
+    const refMs = cpuMs(r0) / VEZES_REFERENCIA;
+    const feitos = [];
     const c0 = cpuAgora();
-    const ret = await fn();
-    const ms = cpuMs(c0);
-    if (ret && ret.depois) await ret.depois();
+    for (let k = 0; k < VEZES; k++) feitos.push(await fn());
+    const ms = cpuMs(c0) / VEZES;
+    for (const f of feitos) if (f && f.depois) await f.depois();
     const razao = ms / Math.max(refMs, 0.01);
     todas.push(razao);
     if (razao < melhor.razao) melhor = { razao, ms, refMs };
@@ -393,9 +400,10 @@ async function razaoDeCpu(fn, n = 15) {
 }
 
 describe('CPU: página de capítulo com 6000 itens', () => {
-  // Medido sozinho: 0,11 a 0,15 (página) e 0,14 a 0,22 (requisição). O teto dá ~2x de folga.
-  const RAZAO_MAX_PAGINA = 0.35;
-  const RAZAO_MAX_REQUISICAO = 0.5;
+  // Medido sozinho: 0,20 a 0,23 (página) e 0,33 a 0,34 (requisição); com cobertura, até 0,31 e 0,41.
+  // O teto dá ~2x de folga sobre a medida sem cobertura.
+  const RAZAO_MAX_PAGINA = 0.45;
+  const RAZAO_MAX_REQUISICAO = 0.65;
   const N = 6000;
   const foto = i => [`F${String(i).padStart(13, '0')}`, 6000, 4000, `IMG_${String(i).padStart(5, '0')}.JPG`, 1000, i % 4, 20261105143000 + i];
   const listagem = {

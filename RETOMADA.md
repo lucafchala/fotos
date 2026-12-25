@@ -832,8 +832,8 @@ imprimir nada, e uma mutação "escapava" só porque o processo morria.
 
 ### 5.19. Pico de acessos na galeria: o que cada visitante custa (item 1g)
 
-Medido por `tests/galeria-pico.test.js` (rode `MEDE_CPU=1 npx vitest run tests/galeria-pico.test.js` para ver
-os números de CPU). Os números abaixo foram medidos contra o plano gratuito
+Medido por `tests/galeria-pico.test.js` (rode `MEDE_CPU=1 npx vitest run --silent=false tests/galeria-pico.test.js`
+para ver os números de CPU; sem o `--silent=false` o Vitest não mostra o que um teste aprovado imprime). Os números abaixo foram medidos contra o plano gratuito
 (**100 mil requisições/dia** ao Worker, **100 mil linhas escritas/dia** aos
 Durable Objects e ~1000 escritas de KV/dia na conta). Desde 07/11/2026 o site
 está no Workers Paid, e o estouro vira cobrança, não parada: a conta por
@@ -865,8 +865,10 @@ quente):
 | Download de 1 foto | 0 | 2 (limite + contagem) | 0 | 0 (só o arquivo; com o original no R2, nenhuma ida ao Google — nem a sonda `?p=1`, v3.11.0) | 0 |
 | Lista vencida | 0 | 1 (lease, só quem relê) | 0 ou 1 (snapshot) | 1 listagem no mundo todo | 1 escrita |
 
-CPU da página de capítulo com 6.000 itens, memória quente: ~3,5 ms para montar
-o HTML e ~6,4 ms na requisição inteira (meta: <= 10 ms).
+CPU da página de capítulo com 6.000 itens, memória quente: ~3 ms para montar
+o HTML e ~4 ms na requisição inteira (meta: <= 10 ms). O relógio de CPU do
+Linux anda em passos de até 4 ms, então o teste soma 12 repetições por amostra:
+medida uma a uma, a página dava 0 ms e o teste passava sem medir nada.
 
 **Por que a lista não "estoura" quando vence:** o site serve a lista vencida
 (memória, depois Cache API, depois snapshot no D1) e **uma única** requisição
