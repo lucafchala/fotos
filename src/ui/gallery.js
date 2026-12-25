@@ -383,8 +383,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     .card-soon:hover .soon-hint,.card-soon:focus-visible .soon-hint{opacity:1;transform:translate(-50%,0)}
     .info{padding:1rem 1rem 1.25rem;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
     .meta-line{display:flex;flex-direction:column;align-items:flex-start;gap:.125rem}
-    .date{font-size:.8125rem;font-weight:400;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text-dim)}
-    .info h2{font-size:1.0625rem;font-weight:500;margin:0;line-height:1.3}
+    .date{font-size:.8125rem;font-weight:400;letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--text-dim)}
+    .info h2{overflow-wrap:anywhere;font-size:1.0625rem;font-weight:500;margin:0;line-height:1.3}
     .cat-tag{display:inline-block;font-size:.8125rem;font-weight:400;letter-spacing:0;color:var(--text-muted)}
     .card-featured{grid-column:1/-1}
     .card-featured .thumb{aspect-ratio:3/2}
@@ -436,8 +436,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     .cookie-notice.show{display:flex}
     .cookie-notice a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
     .cookie-notice a:hover{text-decoration:underline}
-    .cookie-notice button{flex-shrink:0;min-height:44px;background:var(--cta-bg);color:var(--cta-text);border:none;padding:0 1rem;border-radius:8px;font-size:.8125rem;font-weight:500;cursor:pointer;transition:opacity .16s var(--ease)}
-    .cookie-notice button:hover{opacity:.85}
+    .cookie-notice button{flex-shrink:0;min-height:44px;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;padding:0 1rem;border-radius:8px;font-size:.8125rem;font-weight:500;cursor:pointer;transition:background-color .16s var(--ease)}
+    .cookie-notice button:hover{background:color-mix(in srgb,var(--cta-bg) 88%,var(--text))}
   </style>
   <!-- A capa só aparece quando o script tira a classe "loading" (é ele que sabe
        que a foto assentou). Sem JS ninguém tira, e a galeria inteira ficava

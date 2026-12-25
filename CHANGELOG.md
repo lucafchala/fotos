@@ -21,6 +21,26 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.0] — 25/12/2026
+
+**Galeria**
+
+- **Sobra mais tela para as fotos no celular.** O cabeçalho inteiro ficava preso no topo e tomava de um quarto a um terço da tela. Agora, rolando, ficam só os botões e os filtros. Com o celular deitado, nada fica preso.
+- **O nome do evento aparece inteiro.** Nos nomes compridos ele terminava em reticências, no título e nos links para o evento anterior e o próximo.
+- **A lista de eventos abre no lugar certo.** No celular, a barra que se toca para abrir (e para fechar) sumia embaixo do cabeçalho.
+- No iPhone com iOS 15 o cabeçalho não tinha fundo, e as fotos passavam por trás dos botões.
+
+**Páginas de projeto**
+
+- **"As fotos virão em breve" não parece mais um botão de baixar.** Ele tinha a cor do botão principal, e o texto sumia depois do toque ou com o mouse em cima.
+
+**Acessibilidade**
+
+- **Os botões continuam legíveis com o mouse em cima.** No tema claro eles clareavam junto com a letra e ficavam abaixo do contraste mínimo.
+- **Quem usa o alto contraste do Windows vê as barras de [/numeros](https://entrenos2026.com/numeros) e de [/contas](https://entrenos2026.com/contas)** e o contorno dos botões. O navegador apagava os fundos, e com eles as barras.
+- **Com o texto ampliado no celular** (o "aA" do iPhone, a letra grande do Android), os valores de /contas, os cartões de /numeros e as datas da página inicial não saem mais da tela nem são cortados. A lista de eventos do álbum mostra até quatro linhas do nome.
+- Em /numeros, a palavra "fotografaram" saía do cartão no celular, mesmo no tamanho normal.
+
 ## [6.18.4] — 24/12/2026
 
 **Documentos legais**

@@ -88,8 +88,8 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
     input::placeholder,textarea::placeholder{color:var(--text-ph)}
     input:focus,textarea:focus{border-color:var(--text-dim-2)}
     textarea{min-height:120px}
-    .submit-btn{background:var(--cta-bg);color:var(--cta-text);border:none;border-radius:8px;padding:.8rem 1.5rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:opacity .18s;align-self:flex-start;min-height:44px}
-    .submit-btn:hover:not(:disabled){opacity:.88}
+    .submit-btn{background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;border-radius:8px;padding:.8rem 1.5rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:background-color .18s;align-self:flex-start;min-height:44px}
+    .submit-btn:hover:not(:disabled){background:color-mix(in srgb,var(--cta-bg) 88%,var(--text))}
     /* O botão nasce desabilitado até o Turnstile passar. Com fundo e cor próprios,
        o navegador não o acinzenta sozinho: parecia ativo e não fazia nada.
        #383: o estado desabilitado usa cores sólidas próprias (--cta-off-*), que

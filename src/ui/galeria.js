@@ -545,12 +545,18 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-dono .g-dica-sec{flex-basis:100%;max-width:60ch;color:var(--text-2);font-size:.8125rem;line-height:1.5}
     .g-dono .g-ano{display:inline-flex;align-items:center;gap:.4rem}
     .g-dono select{min-height:36px;padding:0 .4rem;border-radius:6px;border:1px solid var(--border);background:var(--bg-page);color:var(--text);font:inherit}
-    .g-top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg-page) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+    /* Preso ao rolar fica só o que se usa rolando. O bloco inteiro ocupava de um quarto a um terço da
+       tela do celular o tempo todo; agora sobe --recua, a altura do que vem antes dos botões (medeTopo()).
+       Sem script, fica tudo preso, como era. O foco do teclado no que subiu traz o bloco de volta. */
+    .g-top{position:sticky;top:calc(-1 * var(--recua,0px));z-index:5;background:var(--bg-page);background:color-mix(in srgb,var(--bg-page) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+    .g-top:has(.g-tit :focus-visible){top:0}
+    @media (max-height:480px){ .g-top:has(:focus-visible){top:0} }
     .g-top-l{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.25rem;padding:.8rem var(--pad)}
     .g-tit{flex:1 1 14rem;min-width:0}
-    .g-tit h1{font-size:clamp(1.05rem,2.4vw,1.5rem);font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .g-tit h1{font-size:clamp(1.05rem,2.4vw,1.5rem);font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance}
     .g-cap-nav{display:flex;flex-wrap:wrap;gap:.1rem .9rem;padding:.3rem var(--pad);font-size:.82rem;border-bottom:1px solid var(--border)}
-    .g-evs{position:relative;display:flex;align-items:center;gap:.5rem;padding:.5rem var(--pad);border-bottom:1px solid var(--border)}
+    /* Aberta, a lista leva esta barra ao alto da tela (SCRIPT): a margem a deixa abaixo do que está preso. */
+    .g-evs{position:relative;display:flex;align-items:center;gap:.5rem;padding:.5rem var(--pad);border-bottom:1px solid var(--border);scroll-margin-top:var(--topo)}
     .g-ev-seta{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);color:var(--text);font-size:1.5rem;line-height:1;text-decoration:none}
     span.g-ev-seta{border-color:transparent}
     .g-ev-menu{flex:1;min-width:0}
@@ -560,7 +566,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-ev-menu[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
     .g-ev-nome{font-weight:600;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
     .g-ev-n{flex:none;font-size:.78rem;color:var(--text-muted)}
-    .g-ev-lista{position:absolute;left:var(--pad);right:var(--pad);top:calc(100% - .2rem);z-index:30;max-width:32rem;margin:0 auto;max-height:min(30rem,calc(100vh - 5.5rem));max-height:min(30rem,calc(100svh - 5.5rem));overflow-y:auto;padding:.4rem;border-radius:16px;border:1px solid var(--border);background:var(--bg-card);box-shadow:0 18px 40px rgba(0,0,0,.35);display:flex;flex-direction:column}
+    .g-ev-lista{position:absolute;left:var(--pad);right:var(--pad);top:calc(100% - .2rem);z-index:30;max-width:32rem;margin:0 auto;max-height:min(30rem,calc(100vh - 5.5rem - var(--topo)));max-height:min(30rem,calc(100svh - 5.5rem - var(--topo)));overflow-y:auto;padding:.4rem;border-radius:16px;border:1px solid var(--border);background:var(--bg-card);box-shadow:0 18px 40px rgba(0,0,0,.35);display:flex;flex-direction:column}
     .g-ev{display:flex;align-items:center;min-height:44px;padding:0 .9rem;border-radius:10px;color:var(--text-2);font-size:.92rem;text-decoration:none}
     .g-ev[aria-current="page"]{background:var(--accent);color:var(--accent-text);font-weight:600}
     .g-ev-todos{color:var(--text);font-weight:600;border-bottom:1px solid var(--border);border-radius:10px 10px 0 0;margin-bottom:.2rem}
@@ -569,8 +575,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-cap-nav.g-cap-fim{border-bottom:0;border-top:1px solid var(--border);margin-top:1.5rem;padding:.6rem var(--pad) 1.5rem}
     .g-cap-a{display:inline-flex;align-items:center;gap:.3rem;min-height:44px;min-width:44px;max-width:100%;color:var(--text-2);text-decoration:none}
     .g-cap-a:hover{color:var(--text);text-decoration:underline}
-    .g-cap-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(60vw,22rem)}
-    .g-cap-p{margin-left:auto}
+    .g-cap-t{overflow-wrap:anywhere;text-wrap:balance;max-width:min(60vw,22rem)}
+    .g-cap-p{margin-left:auto;text-align:right}
     .g-meta{font-size:.8rem;color:var(--text-muted);margin-top:.15rem}
     .g-autores{font-size:1.0625rem;font-weight:600;color:var(--text);margin-top:.5rem;line-height:1.35}
     .g-top .g-prim{background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:600}
@@ -764,7 +770,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
        inerte e prende o foco sozinho. */
     .g-rem{border:0;padding:0;background:transparent;color:var(--text);width:min(30rem,100%);max-width:100%;max-height:100dvh;margin:auto auto 0}
     .g-rem::backdrop{background:rgba(0,0,0,.6)}
-    .g-rem-c{background:var(--bg-card-2);border-radius:16px 16px 0 0;padding:1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+    .g-rem-c{background:var(--bg-card-2);border:1px solid transparent;border-radius:16px 16px 0 0;padding:1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
     @media (min-width:700px){ .g-rem{margin:auto} .g-rem-c{border-radius:16px} }
     .g-rem-foto{display:flex;align-items:center;gap:.8rem;margin-bottom:.8rem}
     .g-rem-foto img{width:72px;height:72px;object-fit:cover;border-radius:8px;background:var(--esqueleto);flex:none}
@@ -2334,8 +2340,24 @@ const SCRIPT = `
   }
 
   // ---- Faixa de chips: seções (com a contagem) e favoritas ----
+  // --recua: quanto o cabeçalho sobe ao rolar. No celular os botões caem para
+  // baixo do título, e só eles (e os filtros) ficam; lado a lado, o título fica.
+  // Celular deitado, ou zoom alto no computador: não sobra altura, sobe inteiro.
+  // Decidido aqui, e não num @media com position:static: ao girar, o Chrome do
+  // Android segura o elemento do alto da tela, que é este cabeçalho, e solto ele
+  // levava a página de volta ao começo do álbum.
+  // --topo: a altura que continua presa, para as seções pararem abaixo dela.
   function medeTopo() {
-    if (cab) document.documentElement.style.setProperty('--topo', cab.offsetHeight + 'px');
+    if (!cab) return;
+    const y0 = cab.getBoundingClientRect().top;
+    const h1 = document.getElementById('g-h1');
+    const acoes = /** @type {HTMLElement | null} */ (cab.querySelector('.g-acoes'));
+    const t = h1 ? h1.getBoundingClientRect() : null;
+    const a = acoes && acoes.offsetHeight ? acoes.getBoundingClientRect() : null;
+    const fica = !t ? y0 : !a ? t.top : a.top >= t.bottom ? a.top : Math.min(a.top, t.top);
+    const recua = window.innerHeight <= 480 ? cab.offsetHeight : Math.max(0, Math.round(fica - y0) - 8);
+    document.documentElement.style.setProperty('--recua', recua + 'px');
+    document.documentElement.style.setProperty('--topo', (cab.offsetHeight - recua) + 'px');
   }
   function botaoChip(nome, n) {
     const b = document.createElement('button');

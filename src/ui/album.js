@@ -938,10 +938,11 @@ body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
 @media (hover:hover){.al-anos a:hover{border-color:var(--sol);color:var(--sol)}}
 .al-ano{font-family:'Open Sans',sans-serif;font-size:.9375rem;font-weight:600;color:var(--sol);margin:1.5rem 0 .75rem;scroll-margin-top:1rem}
 .al-grade{list-style:none;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
-.al-mini{margin-top:0}
+.al-card.al-mini{margin-top:0}
 .al-mini img,.al-mini .al-vazio{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--esqueleto)}
 .al-mini .al-nm{flex-direction:column;gap:.125rem;padding:.5rem .75rem .75rem}
-.al-mini .al-nm b{font-size:.9375rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Quatro linhas, não duas: com o texto ampliado ou mais espaçado o nome do evento perdia o fim. */
+.al-mini .al-nm b{font-size:.9375rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .al-mini .al-nm .ix-sub{font-size:.75rem}
 .al-vazio-msg{color:var(--mudo)}
 .al-vazio{display:block;width:100%;aspect-ratio:16/9;background:#161616 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='11' r='1.5'/%3E%3Cpath d='m21 16-5-5-8 8'/%3E%3C/svg%3E") center/2rem no-repeat}

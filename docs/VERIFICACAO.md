@@ -385,6 +385,10 @@ Cobre:
 - **cabeçalho** — chips por seção (com contagem, a atual marcada, tocar leva
   até a seção), filtro "Favoritas", "Baixar tudo" e "voltar ao topo" (foco
   no título);
+- **cabeçalho que sobe** — rolando, em 390, 320 e 1280 px ficam presos só os
+  botões e os filtros, e em 844 × 390 (deitado) nada; o nome do evento
+  aparece inteiro; o foco do teclado em "Todos os eventos" traz o bloco de
+  volta; a lista de eventos abre com a barra à vista;
 - **ocultar do dono** — logado, o botão do olho grava e alterna: a foto
   oculta aparece apagada, com o selo "Oculta", a faixa do dono conta
   quantas estão ocultas, no celular (360 px) a barra do visualizador cabe
