@@ -430,6 +430,8 @@ Cobre:
   arquivo que a `<img>` (um pedido só);
 - **alt das fotos** — na grade e no visualizador, "<evento> — foto i de n"
   (SEO e leitor de tela), em todos os aparelhos;
+- **tocar na seção** — o título para logo abaixo da barra, perto e longe do
+  começo, e também depois de girar o celular (6.19.1);
 - **sem a chave** — a página mostra o passo a passo, sem erro de JS nem CSP;
 - **CSP** — os cenários principais (grade, visualizador, link direto, downloads,
   "Salvar na galeria", seleção, a página de erro) conferem que nenhuma mensagem

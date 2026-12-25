@@ -596,6 +596,12 @@ O que já mordeu, ou morderia:
   no cabeçalho antes dos botões rola para fora; depois deles, fica. Com menos
   de 480 px de altura sobe tudo, mas ele **continua `sticky`**: solto por
   `@media`, girar o celular no Chrome do Android voltava ao começo do álbum.
+- **Sem `content-visibility` nas seções da galeria (6.19.1).** Com `auto`, o
+  navegador supõe a altura da seção que não desenhou e guarda a última que
+  desenhou, mesmo com outra em `contain-intrinsic-size`: tocar num chip parava
+  longe do título, e depois de girar o celular errava por milhares de pixels.
+  Quem poupa trabalho são os blocos de altura fixa (`enche`/`esvazia`); medido
+  com a CPU 6× mais lenta, abrir e rolar custam praticamente o mesmo.
 - **Carga da galeria no celular (30/10/2026).** O CSS do PhotoSwipe não vai no
   `<head>` (bloqueava a pintura): `preparaLightbox()` o insere ANTES do
   `<style>` da página — depois dele, as regras `.pswp` da página perderiam a

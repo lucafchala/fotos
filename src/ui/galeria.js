@@ -613,8 +613,10 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     main{padding:1.25rem 0 6rem}
     /* 4.1.2: até o script montar a grade, ela ocupa ao menos uma tela; senão a navegação do fim e o rodapé aparecem na primeira tela e são empurrados para baixo. */
     .g-reserva{min-height:100vh;min-height:100svh}
-    .g-sec{margin-bottom:2rem;content-visibility:auto;contain-intrinsic-size:auto 900px}
-    .g-sec{scroll-margin-top:calc(var(--topo) + 8px)}
+    /* Sem content-visibility: os blocos longe da tela já são caixas vazias (enche/esvazia). Com ele o
+       navegador supõe a altura das seções, e tocar num chip parava com o título atrás da barra; depois
+       de girar o celular, milhares de px adiante. */
+    .g-sec{margin-bottom:2rem;scroll-margin-top:calc(var(--topo) + 8px)}
     .g-sec[hidden]{display:none}
     .g-sec-cab{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:0 var(--pad);margin-bottom:.7rem}
     .g-sec-cab.sem-titulo{display:none}
@@ -1757,7 +1759,6 @@ const SCRIPT = `
     };
     let linha = [];
     let soma = 0;
-    let altura = 0;
     const fecha = function (ultima) {
       const livre = W - gap * (linha.length - 1);
       let h = livre / soma;
@@ -1774,7 +1775,6 @@ const SCRIPT = `
       linhasBloco.push({ h: h, topo: pos ? pos.y : Infinity, primeira: !!pos && pos.primeira, itens: itens });
       alturaBloco += h + gap;
       nBloco += itens.length;
-      altura += h + gap;
       if (pos) { pos.y += h + gap; pos.primeira = false; }
       if (alturaBloco >= ALTURA_BLOCO) fechaBloco();
       linha = [];
@@ -1806,7 +1806,6 @@ const SCRIPT = `
       agendaResto();
     }
     g.grade.replaceChildren(frag);
-    g.sec.style.containIntrinsicSize = 'auto ' + Math.ceil(altura + 60) + 'px';
     // O que cai na primeira tela enche já (sem esperar o vigia): é o LCP.
     novos.forEach(function (el) {
       const b = blocos.get(el);
