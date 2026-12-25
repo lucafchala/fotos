@@ -18,7 +18,7 @@ function ambiente(extra = {}) {
         if (k === extra.quebrada) throw new Error('KV fora');
         return Array.isArray(k) ? new Map(k.map(x => [x, m.get(x) ?? null])) : (m.get(k) ?? null);
       },
-      async getWithMetadata(k) { return { value: m.get(k) ?? null, metadata: meta.get(k) ?? null }; },
+      async getWithMetadata(k) { return { value: await this.get(k), metadata: meta.get(k) ?? null }; },
       async put(k, v, o) { m.set(k, v); if (o?.metadata) meta.set(k, o.metadata); }, async delete(k) { m.delete(k); },
       async list({ prefix = '' } = {}) { return { keys: [...m.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name, metadata: meta.get(name) })), list_complete: true }; },
     },

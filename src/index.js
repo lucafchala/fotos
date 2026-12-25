@@ -19,6 +19,7 @@ import { ehPrevia, fetchDaPrevia } from './previa.js';
 import { retomaSumidas } from './sumiram.js';
 import { handleContasPagina, handleContasAPI } from './rota-contas.js';
 import { getEvents, getAgenda, CorpoGrandeDemais, EventosIlegiveis, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
+import { insiste, MudouNoMeio } from './gravacao.js';
 import { disparoDoCron } from './disparo.js';
 import { credAws } from './rosto.js';
 import { ICONE_ALBUM_SVG } from './ui/em-breve.js';
@@ -290,14 +291,18 @@ const worker = {
       if (path === '/dashboard/logout' && method === 'POST') return await handleLogout(request, env, ctx);
 
       // API routes (require auth)
-      if (path === '/api/events' && method === 'POST') return await handleCreateEvent(request, env);
-      if (path === '/api/events/bulk-category' && method === 'POST') return await handleBulkCategory(request, env);
-      if (path === '/api/events/bulk-access' && method === 'POST') return await handleBulkAccessType(request, env);
-      if (path.startsWith('/api/events/') && method === 'PUT') return await handleUpdateEvent(request, env, path);
-      if (path === '/api/galeria/ocultar' && method === 'POST') return await handleOcultarFoto(request, env, ctx);
-      if (path === '/api/galeria/capa' && method === 'POST') return await handleCapaDoEvento(request, env);
-      if (path === '/api/galeria/faixa' && method === 'POST') return await handleFaixaDoProjeto(request, env);
-      if (path === '/api/galeria/data' && method === 'POST') return await handleDataDoEvento(request, env);
+      // `insiste`: as rotas que regravam a lista de projetos ou as contas. Se
+      // outra gravação passar na frente, o pedido é refeito do começo em cima da
+      // versão nova (src/gravacao.js). Rota nova que chame saveEvents ou
+      // gravaContas entra por aqui também (tests/gravacao.test.js confere).
+      if (path === '/api/events' && method === 'POST') return await insiste(ctx, () => handleCreateEvent(request, env));
+      if (path === '/api/events/bulk-category' && method === 'POST') return await insiste(ctx, () => handleBulkCategory(request, env));
+      if (path === '/api/events/bulk-access' && method === 'POST') return await insiste(ctx, () => handleBulkAccessType(request, env));
+      if (path.startsWith('/api/events/') && method === 'PUT') return await insiste(ctx, () => handleUpdateEvent(request, env, path));
+      if (path === '/api/galeria/ocultar' && method === 'POST') return await insiste(ctx, () => handleOcultarFoto(request, env, ctx));
+      if (path === '/api/galeria/capa' && method === 'POST') return await insiste(ctx, () => handleCapaDoEvento(request, env));
+      if (path === '/api/galeria/faixa' && method === 'POST') return await insiste(ctx, () => handleFaixaDoProjeto(request, env));
+      if (path === '/api/galeria/data' && method === 'POST') return await insiste(ctx, () => handleDataDoEvento(request, env));
       if (path === '/api/editora/entrar' && method === 'POST') return await handleEditoraEntrar(request, env);
       if (path === '/api/galeria/remocao' && method === 'POST') return await handleGaleriaRemocao(request, env, ctx);
       if (path === '/api/rosto/buscar' && method === 'POST') return await handleRosto(request, env, 'buscar', ctx);
@@ -328,10 +333,10 @@ const worker = {
       if (path === '/api/qr' && method === 'GET') return await handleQr(request, env, url);
       if (path === '/api/pastas' && method === 'GET') return await handlePastas(request, env, url);
       if (path === '/api/pasta-fotos' && method === 'GET') return await handlePastaFotos(request, env, url, ctx);
-      if (path.startsWith('/api/events/') && method === 'DELETE') return await handleDeleteEvent(request, env, path);
+      if (path.startsWith('/api/events/') && method === 'DELETE') return await insiste(ctx, () => handleDeleteEvent(request, env, path));
       if (path === '/api/categories' && method === 'GET') return await handleGetCategories(request, env);
       if (path === '/api/categories' && method === 'POST') return await handleCreateCategory(request, env);
-      if (path === '/api/categories/delete' && method === 'POST') return await handleDeleteCategory(request, env);
+      if (path === '/api/categories/delete' && method === 'POST') return await insiste(ctx, () => handleDeleteCategory(request, env));
       if (path === '/api/metrics' && method === 'GET') return await handleMetrics(request, env);
       if (path === '/api/metrics/desempenho' && method === 'GET') return await handleMetricsDesempenho(request, env);
       if (path === '/api/metrics/fotos' && method === 'GET') return await handleMetricsFotos(request, env, url);
@@ -339,11 +344,11 @@ const worker = {
       if (path === '/api/settings/password' && method === 'PUT') return await handleChangePassword(request, env, ctx);
       if (path === '/api/sessions/revoke-others' && method === 'POST') return await handleRevokeOtherSessions(request, env);
       if (path === '/api/settings/agenda' && method === 'PUT') return await handleSaveAgenda(request, env);
-      if (path === '/api/contas' && (method === 'GET' || method === 'POST')) return await handleContasAPI(request, env);
+      if (path === '/api/contas' && (method === 'GET' || method === 'POST')) return await insiste(ctx, () => handleContasAPI(request, env));
       // HEAD chega aqui como GET (ver o topo do fetch): ele não baixa nada, então
       // não pode marcar um backup como feito.
       if (path === '/api/backup' && method === 'GET') return await handleGetBackup(request, env, ctx, interno.headOnly === true);
-      if (path === '/api/backup/restore' && method === 'POST') return await handleRestoreBackup(request, env);
+      if (path === '/api/backup/restore' && method === 'POST') return await insiste(ctx, () => handleRestoreBackup(request, env));
       if (path === '/api/consent/export' && method === 'GET') return await handleConsentExport(request, env);
 
       // Health check — tests Worker startup, KV connectivity, and hashing performance
@@ -405,13 +410,13 @@ const worker = {
       if (path === '/api/entrada/codigo' && method === 'POST') return await handleEntradaCodigo(request, env, ctx);
       if (path === '/api/entrada/confirmar' && method === 'POST') return await handleEntradaConfirmar(request, env);
       if (path === '/api/controle/lista' && method === 'GET') return await handleControleLista(request, env, url);
-      if (path === '/api/controle/encerrar' && method === 'POST') return await handleControleEncerrar(request, env);
+      if (path === '/api/controle/encerrar' && method === 'POST') return await insiste(ctx, () => handleControleEncerrar(request, env));
       if (path === '/api/csp-report' && method === 'POST') return await handleCspReport(request, env);
 
       // Admin API — removal requests
       if (path === '/api/removal-requests' && method === 'GET') return await handleGetRemovalRequests(request, env);
       const resolveMatch = path.match(RESOLVE_REQUEST_PATH_RE);
-      if (resolveMatch && method === 'PUT') return await handleResolveRequest(request, env, resolveMatch[1], ctx);
+      if (resolveMatch && method === 'PUT') return await insiste(ctx, () => handleResolveRequest(request, env, resolveMatch[1], ctx));
 
       // Evento só para aprovados (v6.3.0): o pedido com a selfie (público) e o
       // que o dono e a editora fazem com ele.
@@ -423,8 +428,8 @@ const worker = {
       if (path === '/api/acesso/liberar' && method === 'POST') return await handleAcessoLiberar(request, env);
       if (path === '/api/acesso/cancelar' && method === 'POST') return await handleAcessoCancelar(request, env);
       if (path === '/api/acesso/lista' && method === 'POST') return await handleAcessoLista(request, env);
-      if (path === '/api/acesso/fechar-todos' && method === 'POST') return await handleAcessoFecharTodos(request, env);
-      if (path === '/api/acesso/religar' && method === 'POST') return await handleAcessoReligar(request, env);
+      if (path === '/api/acesso/fechar-todos' && method === 'POST') return await insiste(ctx, () => handleAcessoFecharTodos(request, env));
+      if (path === '/api/acesso/religar' && method === 'POST') return await insiste(ctx, () => handleAcessoReligar(request, env));
       const selfieMatch = path.match(ACESSO_SELFIE_RE);
       if (selfieMatch && method === 'GET') return await handleAcessoSelfie(request, env, selfieMatch[1], selfieMatch[2]);
       const acessoMatch = path.match(ACESSO_PAGINA_RE);
@@ -462,6 +467,9 @@ const worker = {
       // Corpo acima do teto (lerCorpo, v5.2.2): é o visitante mandando demais,
       // não o site quebrando — 413, sem log de erro nem e-mail ao dono.
       if (err instanceof CorpoGrandeDemais) return jsonErr('Pedido grande demais.', 413);
+      // Outra gravação passou na frente e `insiste` não conseguiu refazer: nada
+      // foi salvo, e quem pediu fica sabendo. Também não é o site quebrando.
+      if (err instanceof MudouNoMeio) return jsonErr(err.message, 409);
       console.error(err);
       // Best-effort admin alert — never lets an alerting failure affect the
       // response the visitor actually gets (fire-and-forget, own try/catch

@@ -101,6 +101,7 @@ src/
                   index.js porque o módulo de entrada só pode exportar função ou classe — um
                   `export const` lá derruba o workerd na inicialização.
   counters.js   ← Durable Objects: Counter (todos os contadores num objeto) e RateLimiter
+  gravacao.js   ← a vez de gravar a lista de projetos e as contas (§5.2-b)
                   (janela fixa `check()` e balde de fichas `take()`)
   drive.js      ← galeria própria: Drive API (lista a pasta, mapeia erros), URLs do
                   lh3 e do original. A chave só existe aqui e no proxy de download.
@@ -217,6 +218,32 @@ lista e o selo de agenda) pedem `cacheTtl: 30`, o mínimo aceito: somado aos
 1 min** — é o que o toast de salvar promete. Tirar o `cacheTtl` volta o pior
 caso para 90 s e faz o aviso mentir para quem está longe de quem salvou;
 `tests/kv.test.js` prende os dois pedidos.
+
+### 5.2-b. Gravar a lista de projetos: a vez, e o que não pode vir antes dela
+
+`events` é um texto só, e duas mudanças quase juntas se apagavam em silêncio
+(#494): uma foto ocultada por um pedido de remoção podia voltar ao ar porque
+alguém salvou outro projeto em seguida. Desde a 6.19.10, `saveEvents()` lança
+`MudouNoMeio` quando outra gravação passou na frente, e o roteador refaz o
+pedido do começo. O mecanismo está em `src/gravacao.js`, e o passo a passo em
+`docs/REFERENCIA.md` ("Duas mudanças ao mesmo tempo"). Quem escreve uma rota
+nova que muda projeto precisa de quatro coisas:
+
+- **Mexa na lista que `getEvents(env, true)` devolveu** e grave essa mesma. É por
+  ela que se sabe de que versão a mudança partiu. Montou outra lista? Passe
+  `{ base }`, como o restore.
+- **Nada que fique antes de `saveEvents()`.** O pedido pode rodar de novo desde o
+  começo: um e-mail, uma linha no D1 ou uma chave gravada antes aconteceriam
+  duas vezes. O que precisa ir antes entra em `{ antes }`, que roda com a vez já
+  garantida. A lista de e-mails do controle de acesso é assim: refeita, ela não
+  veria mais quem saiu, e o cookie dessa pessoa seguiria valendo.
+- **Um `catch` em volta de `saveEvents()` devolve `MudouNoMeio` para cima**, ou o
+  pedido vira "o banco não respondeu" em vez de ser refeito.
+- **A rota passa por `insiste` em `src/index.js`.** `tests/gravacao.test.js`
+  reprova a que faltar.
+
+Para corrigir `events` à mão no painel da Cloudflare, basta gravar: o texto sem
+número vale como está, e a próxima gravação do painel volta a numerar.
 
 ### 5.3. KV é o armazenamento mais caro de escrever — e os contadores saíram dele
 

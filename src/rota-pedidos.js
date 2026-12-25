@@ -11,6 +11,7 @@ import {
   FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, FORM_LIMIT_PER_HOUR, EMAIL_RE, CORPO_FORMULARIO_MAX, CORPO_REMOCAO_MAX, GALERIA_MAX_OCULTAS,
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
 } from './config.js';
+import { MudouNoMeio } from './gravacao.js';
 import { signingSecret, mintFormToken, verifyTurnstile, readJsonBody, html, jsonErr, jsonOk, checkAuth, notFound } from './respostas.js';
 import { shortHash } from './consentimento.js';
 import { gravaPedido, regravaPedido, migraLegado, podaResolvidos, listaPedidos, porCriacaoDesc, lePedido, DESFECHOS_DA_FOTO } from './pedidos.js';
@@ -558,6 +559,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
       const motivo = await aplicaDesfechoDaFoto(env, req, desfecho, revs);
       if (motivo) return jsonErr(motivo, 409);
     } catch (e) {
+      if (e instanceof MudouNoMeio) throw e; // nada saiu ainda: o roteador refaz o pedido
       noteKvFailure('escrita', e, 'decisão sobre a foto de um pedido da galeria');
       return jsonErr('A foto não foi atualizada: o banco de dados do site não respondeu. O pedido continua aberto — tente de novo em alguns minutos.', 503);
     }

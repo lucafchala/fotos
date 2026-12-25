@@ -727,9 +727,10 @@ fotos/
     ├── consentimento.js    ← registro de consentimento no D1: colunas, hash dos Termos, CSV e retenção
     ├── projeto-regras.js / senha-previa.js ← regras de campo do projeto; formato e conferência da senha da prévia
     ├── utils.js            ← getEvents/saveEvents, hash, sessão, rate-limit, e-mails, TERMS_VERSION
+    ├── gravacao.js         ← gravar a lista de projetos e as contas sem apagar o que o outro gravou (a versão, a vez e a nova tentativa)
     ├── security.js         ← cabeçalhos, CSP, CSRF, tokens HMAC, política de senha, honeypot
     ├── drive.js            ← cliente da Drive API da galeria própria: lista a pasta, mapeia erros, URLs do lh3 e do original
-    ├── counters.js         ← Durable Objects: Counter (totais + série por dia, poda) e RateLimiter (janela fixa e balde de fichas)
+    ├── counters.js         ← Durable Objects: Counter (totais + série por dia, poda) e RateLimiter (janela fixa, balde de fichas e a vez de gravar)
     ├── indexnow.js         ← aviso ao IndexNow (Bing, Yandex…): manda só o que entrou ou saiu, chave pública em /<chave>.txt, só com INDEXNOW = "ligado"
     ├── previa.js           ← a camada da prévia de PR (faixa, noindex, menu "Testes": simulações e ações) — só com AMBIENTE = "previa"
     ├── config.js           ← constantes compartilhadas, limites e VERSAO
@@ -801,7 +802,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 
 | Chave | Conteúdo | Quem escreve |
 | --- | --- | --- |
-| `events` | JSON: array com **todos** os eventos | `handleCreateEvent`, `handleUpdateEvent`, `handleDeleteEvent`, `handleRestoreBackup` |
+| `events` | JSON: array com **todos** os eventos. O número da versão vai no metadata (`{rev}`, v6.19.10) | só `saveEvents()`, chamada pelas rotas que mudam um projeto (o painel, a galeria do dono e da editora, a decisão de um pedido de remoção, o restore) |
 | `admin_password` | String no formato `pbkdf2:<iter>:<saltHex>:<hashHex>` (ou SHA-256 legado, migrado no próximo login) | `handleLogin` (primeiro login com `ADMIN_PASSWORD`), `handleChangePassword` |
 | `admin_session:<token>` | JSON `{v, createdAt, lastSeen, fp}` com `expirationTtl` ≤ 24 h (o valor legado `"valid"` é recusado e apagado desde o #197) | `handleLogin` ao sucesso; `verifySession` renova `lastSeen` a cada 10 min; deletada no logout |
 | `admin_sessions_corte` | ISO do instante do "Sair dos outros aparelhos": derruba toda sessão criada antes dele, com `expirationTtl` de 25 h (passadas as 24 h do teto, não há mais o que cortar) | `handleRevokeOtherSessions` (antes da varredura) |
@@ -809,7 +810,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 | `removal_requests` | **Legado, some sozinho.** O array único de antes da v2.0. Lido junto com as chaves próprias até o cron diário copiar cada pedido para a sua chave — só então é apagado | ninguém (desde a v2.0); apagado por `migraLegado()` |
 | `categories` | JSON: array de nomes de categorias gerenciáveis | `handleCreateCategory`, `handleDeleteCategory` |
 | `agenda` | Texto do selo de agenda (até 80 caracteres, uma linha); ausente = sem selo. Lido com cache de 30 s por isolate, mais até 30 s para o KV chegar aos outros locais da Cloudflare (`cacheTtl: 30`): até 1 min. Uma falha de leitura só omite o selo. **Fora do backup** — é uma frase, redigitada em segundos | `handleSaveAgenda` |
-| `contas` | A prestação de contas (v6.11.0), um JSON só: `{rev, publicado, nota, onde, atualizadoEm, lancamentos[], historico[], apagados[]}` (`apagados`: ids que saíram, até 2000, para um backup antigo não os trazer de volta). Valores em centavos; até 1000 lançamentos e as 1500 últimas mudanças (cabe uma importação que troca tudo). **Não guarda nome de doador.** `rev` sobe a cada gravação e evita que uma aba apague o que a outra salvou (409). No backup, seção `contas` | `handleContasAPI`, `handleRestoreBackup` |
+| `contas` | A prestação de contas (v6.11.0), um JSON só, com o número da gravação também no metadata: `{rev, publicado, nota, onde, atualizadoEm, lancamentos[], historico[], apagados[]}` (`apagados`: ids que saíram, até 2000, para um backup antigo não os trazer de volta). Valores em centavos; até 1000 lançamentos e as 1500 últimas mudanças (cabe uma importação que troca tudo). **Não guarda nome de doador.** `rev` sobe a cada gravação e evita que uma aba apague o que a outra salvou (409). No backup, seção `contas` | `handleContasAPI`, `handleRestoreBackup` |
 | `cron:last` | ISO da última execução do cron diário | `scheduled()` |
 | `backup:ultimo` | ISO do último backup baixado — alimenta o lembrete "Último backup" em Ajustes → Dados | `handleGetBackup` (via `registraUltimoBackup`, só depois do arquivo pronto e fora do caminho da resposta) |
 | `support-dup:<ip>:<hash>` | `"1"`, TTL 1 h — supressão de mensagem de suporte repetida | `handleSupportRequest` (só depois do envio dar certo) |
@@ -817,6 +818,14 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 | `views:<slug>`, `drive_clicks:<slug>` | **Legado, só leitura.** Contadores da era do KV; hoje moram no Durable Object `Counter` e estas chaves só são lidas uma vez, para assentar o valor antigo | ninguém (desde a migração para Durable Objects) |
 
 > O log de consentimento **não** fica no KV — vive no D1 (`image_use_consent`, ver abaixo). Contadores e rate limit também não: são Durable Objects (`Counter`, `RateLimiter` — ver [Métricas](#métricas) e `src/counters.js`).
+
+**Duas mudanças ao mesmo tempo (v6.19.10, #494).** `events` e `contas` são um texto só cada: mudar qualquer coisa é ler tudo, mexer e gravar tudo. O KV não compara antes de gravar, e cada local da Cloudflare guarda uma cópia por até 30 s. Antes, a segunda de duas mudanças quase juntas levava a primeira embora, e as duas telas diziam "salvo". Agora `src/gravacao.js` confere, com um objeto por chave (`RateLimiter`, `versao:events` e `versao:contas`) que sabe o número da última gravação e guarda uma cópia dela:
+
+1. `getEvents(env, true)` lê o KV e o objeto juntos e fica com o mais novo.
+2. `saveEvents()` pede a vez dizendo de que versão partiu. Se partiu de uma velha, ou se há alguém gravando, lança `MudouNoMeio` sem gravar nada.
+3. O roteador (`insiste`) refaz o pedido do começo em cima da versão nova, por até 9 s. Só se não der, a resposta é 409 dizendo que nada foi salvo.
+
+A gravação recusada por ser a segunda no mesmo segundo (o limite do KV por chave, 429) espera e tenta de novo. O site público segue lendo só o KV. Sem o objeto, grava-se como antes, com registro em `problems` do healthz. Texto gravado à mão no painel da Cloudflare não tem número e vale como está.
 
 ### Schema de um evento
 
@@ -1877,7 +1886,7 @@ O JSON do token é escapado com `.replace(/</g, '\\u003c')` para evitar quebrar 
 
 1. **Sem rate-limit** (de propósito): o `checkRateLimit` faria um *write* no KV por chamada, e o monitor de status bate aqui de forma agendada — o write por chamada não compensava o teto de 10/min (o trabalho do healthz é limitado e fica atrás da borda/DDoS da Cloudflare). Resultado: o healthz **só lê** o KV, nunca grava.
    - **Memória de 10 s por isolate (#195).** Os passos 2–6 abaixo (duas leituras de KV, o D1, o PBKDF2, o autoteste) são medidos no máximo uma vez a cada 10 s por isolate; os pedidos dentro da janela reaproveitam a medição e só `colo`, `country`, `now` e `config` são do próprio pedido. O cabeçalho `X-Healthz-Cache: hit|miss` diz qual foi o caso (cabeçalho e não campo, porque o corpo é contrato). **Só resposta `ok` é guardada:** com `ok:false` cada pedido mede de novo, para o conserto aparecer no pedido seguinte. Sem isso, ~50k pedidos anônimos esgotavam as 100k leituras de KV/dia da conta, das quais a galeria depende. O monitor (a cada 10 min) e o smoke (isolate novo a cada deploy) não veem diferença.
-2. **Leitura 1/2 (KV):** `getEvents(env, true)` — uma única leitura de `events` confirma que o binding KV responde **e** que a chave principal ainda é um array válido. Reporta a contagem em `events` e o tempo em `kvLatencyMs`. (Substituiu a antiga sonda descartável `__healthz__`: a mesma leitura agora faz trabalho útil.) Se `events` existe mas não é uma lista JSON, a leitura fresca **lança**: o healthz responde `ok:false` (`kv:true`, `events:null`), toda gravação e o backup recusam com 503, e nada é regravado por cima. Para recuperar, corrigir a chave `events` no KV (ou apagá-la e restaurar um backup). As páginas públicas seguem de pé, sem projetos.
+2. **Leitura 1/2 (KV):** `getEvents(env, true, { soKv: true })` (só o KV, sem a conferência de versão, para o tempo medido ser o dele) — uma única leitura de `events` confirma que o binding KV responde **e** que a chave principal ainda é um array válido. Reporta a contagem em `events` e o tempo em `kvLatencyMs`. (Substituiu a antiga sonda descartável `__healthz__`: a mesma leitura agora faz trabalho útil.) Se `events` existe mas não é uma lista JSON, a leitura fresca **lança**: o healthz responde `ok:false` (`kv:true`, `events:null`), toda gravação e o backup recusam com 503, e nada é regravado por cima. Para recuperar, corrigir a chave `events` no KV (ou apagá-la e restaurar um backup). As páginas públicas seguem de pé, sem projetos.
 3. Se o binding `CONSENT_DB` existir, um `SELECT 1` checa o D1 (log de consentimento) e cronometra em `d1LatencyMs` — não é KV. É **best-effort**: `d1` vira `"down"` mas isso *não* derruba o `ok` (um D1 ausente/sem escopo nunca pode reprovar o deploy — ver `deploy.yml`).
 4. `await hashPassword('healthcheck')` — canário do budget de CPU do Worker (não é KV). **Não cronometrado**: o Workers congela `Date.now()` durante execução síncrona, então o antigo `hashMs` era zero por construção (RETOMADA §5.9). O que prova o orçamento é o hash *completar*: se não couber, a requisição morre e o endpoint devolve 5xx.
 5. **Leitura 2/2 (KV):** `cron` `{ lastRunAt, ageHours, stale }` — heartbeat gravado pelo `scheduled` em `cron:last`, que detecta um cron *silenciosamente morto*.

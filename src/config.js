@@ -646,7 +646,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.19.9';
+export const VERSAO = '6.19.10';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -1043,3 +1043,14 @@ export const PALETA_ALBUM = Object.freeze({
   bgRgb: '10,10,10',
 });
 
+// Gravar sem apagar o que o outro gravou (src/gravacao.js, #494).
+/** Quanto tempo a vez de gravar fica com quem a pediu. Gravar leva menos de 1 s (até ~3 s com a espera do KV); quem some no meio prende os outros por isto. */
+export const VEZ_DE_GRAVAR_MS = 8_000;
+/** Depois de uma vez que ninguém confirmou, por quanto tempo só grava quem leu a versão dela: é o prazo em que a cópia do KV noutro local ainda pode ser a velha. */
+export const VEZ_SUMIDA_MS = 120_000;
+/** Por quanto tempo o Worker refaz sozinho um pedido que perdeu a vez. Passa de VEZ_DE_GRAVAR_MS de propósito: cobre quem sumiu. */
+export const INSISTE_MS = 9_000;
+/** O KV aceita uma gravação por segundo em cada chave. */
+export const KV_MESMA_CHAVE_MS = 1_100;
+/** Texto maior que isto não é copiado no Durable Object (o teto dele é 2 MB por valor, e o texto pode ocupar 2 bytes por letra): sobra só o número da versão. */
+export const COPIA_VERSAO_MAX = 900_000;

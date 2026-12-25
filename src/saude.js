@@ -242,7 +242,7 @@ async function medirSaude(env) {
   // `fresh: true`: nunca cai para a cópia de sobrevivência, então `kv` reflete
   // o estado real do binding, não estado compartilhado com outras requisições.
   try {
-    eventsList = await getEvents(env, true);
+    eventsList = await getEvents(env, true, { soKv: true });
     kv = true;
     events = Array.isArray(eventsList) ? eventsList.length : null;
   } catch (e) {

@@ -7,7 +7,8 @@ import {
 import { contasHTML } from './ui/contas.js';
 import { CORPO_JSON_MAX, DOMINIOS_DE_ALBUM } from './config.js';
 import { checkAuth, readJsonBody, jsonErr, jsonSemCache, html, adminHtml, notFound, errorPage } from './respostas.js';
-import { csvResponse, generateId, hojeEmSaoPaulo, noteKvFailure, verifySession } from './utils.js';
+import { csvResponse, generateId, hojeEmSaoPaulo, noteDegraded, noteKvFailure, verifySession } from './utils.js';
+import { leVersionado, gravaVersionado, MudouNoMeio } from './gravacao.js';
 
 /** @typedef {import('./utils.js').Env} Env */
 /** @typedef {import('./contas.js').Contas} Contas */
@@ -17,6 +18,8 @@ const CACHE_MS = 30_000;
 /** @type {Contas | null} */
 let _contas = null;
 let _contasAt = 0;
+/** De que versão gravada saiu cada livro lido com `fresh` (ver src/gravacao.js). @type {WeakMap<object, import('./gravacao.js').Versao>} */
+const _versaoDoLivro = new WeakMap();
 
 /**
  * Lança se o KV não responder: aqui um "sem contas" falso seria uma informação
@@ -27,10 +30,16 @@ let _contasAt = 0;
 export async function getContas(env, fresh = false) {
   const agora = Date.now();
   if (!fresh && _contas && agora - _contasAt < CACHE_MS) return _contas;
-  const cru = await env.FOTOS.get(CHAVE, fresh ? undefined : { cacheTtl: 30 });
-  const c = normalizaContas(cru ? JSON.parse(cru) : null);
-  if (!fresh) { _contas = c; _contasAt = agora; }
-  return c;
+  if (fresh) {
+    const { texto, versao } = await leVersionado(env, CHAVE, { nota: noteDegraded });
+    const c = normalizaContas(texto ? JSON.parse(texto) : null);
+    _versaoDoLivro.set(c, versao);
+    return c;
+  }
+  const cru = await env.FOTOS.get(CHAVE, { cacheTtl: 30 });
+  _contas = normalizaContas(cru ? JSON.parse(cru) : null);
+  _contasAt = agora;
+  return _contas;
 }
 
 /** O link "Prestação de contas" aparece? Nunca lança. @param {Env} env */
@@ -38,9 +47,13 @@ export async function contasPublicadas(env) {
   try { return (await getContas(env)).publicado; } catch (e) { console.error('contas: leitura falhou; link omitido', e); return false; }
 }
 
-/** @param {Env} env @param {Contas} c */
+/**
+ * Lança MudouNoMeio, sem gravar, se o livro mudou depois que `c` foi lido.
+ * @param {Env} env @param {Contas} c o que getContas(env, true) devolveu, mudado
+ */
 export async function gravaContas(env, c) {
-  await env.FOTOS.put(CHAVE, JSON.stringify(c));
+  const { versao } = await gravaVersionado(env, CHAVE, _versaoDoLivro.get(c), () => JSON.stringify(c), noteDegraded);
+  _versaoDoLivro.set(c, versao);
   _contas = c;
   _contasAt = Date.now();
 }
@@ -84,7 +97,8 @@ const paraOPainel = (c, extra) => jsonSemCache({ ...c, totais: totais(c), duraca
  *
  * `rev` é a versão que o painel tinha na tela: se outra aba gravou no meio, a
  * resposta é 409 e nada muda. Sem isso, a segunda gravação apagaria a primeira
- * calada, e o livro é um JSON só.
+ * calada, e o livro é um JSON só. A gravação confere de novo, com o KV de cada
+ * local podendo estar atrasado (src/gravacao.js).
  * @param {Request} request @param {Env} env
  */
 export async function handleContasAPI(request, env) {
@@ -153,6 +167,7 @@ export async function handleContasAPI(request, env) {
 
   anotaApagados(c, idsDeAntes);
   try { await gravaContas(env, c); } catch (e) {
+    if (e instanceof MudouNoMeio) throw e; // o roteador refaz o pedido; o `rev` diz se ainda dá
     noteKvFailure('escrita', e, 'prestação de contas');
     return jsonErr('Não foi possível salvar agora (banco de dados). Tente de novo mais tarde.', 503);
   }

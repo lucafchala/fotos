@@ -1071,6 +1071,13 @@ Nenhum endpoint mudou no redesenho; a v2.0 acrescentou o da série por dia
 (`checkAuth`) e, para escrita, passa pelo portão de CSRF do roteador (README,
 "Rotas HTTP").
 
+**Duas pessoas mexendo ao mesmo tempo (v6.19.10, #494).** Mudanças em projetos
+diferentes ficam as duas, mesmo com segundos de diferença: o servidor refaz a
+segunda em cima da primeira (`src/gravacao.js`). No **mesmo** projeto, quem salva o
+formulário por último recebe o 409 da linha "Salvar edição". Qualquer escrita daqui
+pode responder 409 com "Nada foi salvo: outra mudança estava sendo gravada ao mesmo
+tempo", se em 9 s não houve vez; é só tentar de novo.
+
 | Ação (função) | Método e caminho | Corpo | Resposta e observações |
 | --- | --- | --- | --- |
 | Salvar evento novo (`submitForm`) | `POST /api/events` | o payload do formulário (§6.2) | 201 com o evento; 400 (slug, título ou Drive), 409 (slug repetido) |

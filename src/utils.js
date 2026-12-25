@@ -1,6 +1,7 @@
 import { dataSecurityHeaders, sanitizeFilename } from './security.js';
 import { NOSCRIPT_SWEEP_ALERT_COOLDOWN_SECS, DOMINIOS_DE_ALBUM, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from './config.js';
 import { FONTS } from './content/fonts.js';
+import { leVersionado, gravaVersionado } from './gravacao.js';
 
 /**
  * Um projeto como ele vive no KV. Índice aberto de propósito: a forma real é
@@ -264,21 +265,29 @@ function parseEvents(data, estrito = false) {
   return [];
 }
 
+/** De que versão gravada saiu cada lista lida com `fresh` (ver src/gravacao.js). @type {WeakMap<object, import('./gravacao.js').Versao>} */
+const _versaoDaLista = new WeakMap();
+
 // fresh=true bypasses the isolate-local cache — required on admin reads and
 // any read-modify-write, where 30 s of staleness could clobber another
-// isolate's recent save.
+// isolate's recent save. O cache do KV em cada local também atrasa até 30 s:
+// por isso a leitura `fresh` confere a versão num Durable Object.
 /**
  * @param {Env} env
  * @param {boolean} [fresh]
+ * @param {{ soKv?: boolean }} [o] `soKv`: só o KV, sem a conferência de versão. É do healthz, que mede o KV e não grava nada
  * @returns {Promise<Evento[]>}
  */
-export async function getEvents(env, fresh = false) {
+export async function getEvents(env, fresh = false, o = {}) {
   const now = Date.now();
   if (!fresh && _cache && now - _cacheAt < CACHE_TTL) return comLancamentos(_cache, now);
 
   let data;
+  /** @type {import('./gravacao.js').Versao | null} */
+  let versao = null;
   try {
-    data = await env.FOTOS.get('events', { cacheTtl: KV_CACHE_TTL_S });
+    if (fresh && !o.soKv) ({ texto: data, versao } = await leVersionado(env, 'events', { cacheTtl: KV_CACHE_TTL_S, nota: noteDegraded }));
+    else data = await env.FOTOS.get('events', { cacheTtl: KV_CACHE_TTL_S });
   } catch (e) {
     // `fresh` NUNCA cai para a cópia: quem pede fresh é admin ou
     // read-modify-write, onde dado velho não degrada com elegância — o
@@ -320,16 +329,38 @@ export async function getEvents(env, fresh = false) {
   // acontecer de novo na leitura da cópia também.
   if (typeof data === 'string') await mirrorEvents(data);
   // Lançamento marcado que já venceu: ver comLancamentos.
-  return comLancamentos(_cache, now);
+  if (!fresh) return comLancamentos(_cache, now);
+  // Quem pede `fresh` mexe na lista antes de gravar. Ela é dele, não a do cache:
+  // com a mesma, uma gravação recusada deixava os visitantes deste isolate vendo
+  // por até 30 s uma mudança que nunca foi salva.
+  const sua = comLancamentos(parseEvents(data, true), now);
+  if (versao) _versaoDaLista.set(sua, versao);
+  return sua;
 }
 
 /**
+ * Grava a lista inteira. Lança MudouNoMeio, sem gravar nada, se outra mudança
+ * foi gravada depois que `events` foi lida (ver src/gravacao.js): o roteador
+ * refaz o pedido.
  * @param {Env} env
- * @param {Evento[]} events
+ * @param {Evento[]} events a lista que getEvents(env, true) devolveu, mudada
+ * @param {object} [o]
+ * @param {Evento[]} [o.base] de que lista `events` partiu, quando é outra (o restore monta uma nova)
+ * @param {() => Promise<Response | null>} [o.antes] o que precisa ir para o banco antes da lista, com a vez de gravar já garantida. Devolvendo uma resposta, a lista não é gravada
+ * @returns {Promise<Response | null>} a resposta de `antes`, ou null com a lista gravada
  */
-export async function saveEvents(env, events) {
-  const raw = JSON.stringify(events);
-  await env.FOTOS.put('events', raw);
+export async function saveEvents(env, events, { base = events, antes } = {}) {
+  let raw = '';
+  /** @type {Response | null} */
+  let parou = null;
+  const { gravou, versao } = await gravaVersionado(env, 'events', _versaoDaLista.get(base), async () => {
+    parou = antes ? await antes() : null;
+    if (parou) return null;
+    raw = JSON.stringify(events);
+    return raw;
+  }, noteDegraded);
+  if (!gravou) return parou;
+  _versaoDaLista.set(events, versao);
   // Cache do isolate e cópia só DEPOIS do KV aceitar, e pelo mesmo motivo: um
   // valor que não chegou a ser gravado não pode ser servido como se fosse a
   // lista. O cache era atualizado antes do `put` — com a escrita recusada (cota
@@ -340,6 +371,7 @@ export async function saveEvents(env, events) {
   _cacheAt = Date.now();
   lembraFilhos(events);
   await mirrorEvents(raw);
+  return null;
 }
 
 // Categories are user-managed (created/deleted from the dashboard) and stored
