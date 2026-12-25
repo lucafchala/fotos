@@ -863,6 +863,8 @@ describe('galeriaHTML — cabeçalho de galeria', () => {
   it('rolando, o cabeçalho sobe até os botões; o nome do evento aparece inteiro', () => {
     const css = bruto(fotos37);
     expect(css).toMatch(/\.g-top\{position:sticky;top:calc\(-1 \* var\(--recua,0px\)\);[^}]*background:var\(--bg-page\);background:color-mix/);
+    // Com content-visibility o navegador supõe a altura das seções, e tocar num chip erra o destino.
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('content-visibility');
     expect(css).toContain('.g-top:has(.g-tit :focus-visible){top:0}');
     expect(css).toContain('@media (max-height:480px){ .g-top:has(:focus-visible){top:0} }');
     // Deitado ele sobe inteiro, mas continua sticky: solto, girar o celular

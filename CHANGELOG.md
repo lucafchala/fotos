@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.1] — 25/12/2026
+
+- **Tocar numa seção da galeria leva ao lugar certo.** O título parava escondido atrás da barra, mais alto a cada seção pulada. E, depois de girar o celular, a página ia parar milhares de pixels adiante.
+
 ## [6.19.0] — 25/12/2026
 
 **Galeria**

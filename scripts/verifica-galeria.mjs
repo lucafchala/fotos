@@ -2816,6 +2816,51 @@ await cenario('Girar e trocar no meio', async () => {
   await ctx.close();
 });
 
+// ---- 6z. Tocar num chip leva até o título da seção -------------------------
+// A altura das seções que ainda não passaram pela tela já foi um palpite do
+// navegador (content-visibility): o título parava atrás da barra e, depois de
+// girar o celular, a página ia parar milhares de pixels adiante.
+await cenario('Tocar na seção', async () => {
+  const secoes = Array.from({ length: 6 }, (_, s) => ({
+    nome: 'Seção ' + (s + 1), caminho: 'Seção ' + (s + 1),
+    fotos: Array.from({ length: 40 }, (_v, i) => /** @type {any} */ ([`SECAOFOTO${s}_${String(i).padStart(6, '0')}`, 6000, 4000, `s${s}-${i}.jpg`, 1000])),
+  }));
+  secoes.forEach(s => s.fotos.forEach(f => POR_ID.set(f[0], f)));
+  const pagina = await paginaAssinada({
+    event: EVENTO, erro: null, nonce: NONCE, dono: false, redes: REDES, formToken: 'token-de-teste',
+    listagem: /** @type {any} */ ({ ...LISTAGEM, total: 240, videos: 0, aut: [], secoes }),
+  });
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, toque: true, pagina });
+  // Quanto falta entre a barra presa e o título, com a rolagem já parada.
+  const folga = async (/** @type {number} */ k) => {
+    await page.evaluate(n => { window.scrollTo(0, 0); /** @type {HTMLElement} */ (document.querySelector(`[data-acao="ir-sec"][data-sec="${n}"]`)).click(); }, k);
+    return page.evaluate(n => new Promise(ok => {
+      let y = -1, parada = 0;
+      const t = setInterval(() => {
+        parada = window.scrollY === y ? parada + 1 : 0;
+        y = window.scrollY;
+        if (parada < 5) return;
+        clearInterval(t);
+        const h2 = /** @type {HTMLElement} */ (document.querySelectorAll('.g-sec h2')[n]);
+        ok(Math.round(h2.getBoundingClientRect().top - /** @type {HTMLElement} */ (document.querySelector('.g-top')).getBoundingClientRect().bottom));
+      }, 60);
+    }), k);
+  };
+  const certa = (/** @type {number[]} */ v) => v.every(x => x >= 0 && x <= 16);
+  const direto = [];
+  for (const k of [5, 3, 1]) direto.push(await folga(k));
+  registra(certa(direto), 'Tocar na seção: o título para logo abaixo da barra, também na última', direto);
+  // Passa por todas em pé, e só então deita: as alturas de antes não podem valer.
+  for (let y = 0; y < 40; y++) { await page.evaluate(() => window.scrollBy(0, 700)); await espera(page, 30); }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await espera(page, 500);
+  const deitado = [];
+  for (const k of [4, 2]) deitado.push(await folga(k));
+  registra(certa(deitado), 'Tocar na seção: depois de girar o celular também', deitado);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Tocar na seção: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
 // ---- 7. Página de erro (chave ausente) ------------------------------------
 await cenario('Página de erro', async () => {
   const { ctx, page, estado } = await abre({ pagina: PAGINA_ERRO });
