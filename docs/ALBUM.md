@@ -204,7 +204,7 @@ O aviso aparece em **todos os sites do ecossistema**, de dois jeitos.
 ```
 
 - O script já vem com os dados do álbum dentro (6.18.3) e não pede mais nada. Desenha a faixa num shadow root fechado, sem `innerHTML` e sem cookie. Sem álbum em destaque, ele é só um comentário.
-- O `fetchpriority="high"` faz a faixa sair junto com o primeiro desenho da página. Sem ele, no celular lento, ela chega logo depois e empurra tudo 44 px para baixo (medido em 24/12/2026 na home de lucafchala.com: antes do primeiro desenho em 5 de 5 aberturas com ele, em 0 de 5 sem).
+- O `fetchpriority="high"` faz a faixa sair junto com o primeiro desenho da página em lucafchala.com, url e nas páginas dos pastes. Sem ele, no celular lento, ela chega logo depois e empurra tudo 44 px para baixo (medido em 24/12/2026 na home de lucafchala.com: antes do primeiro desenho em 5 de 5 aberturas com ele, em 0 de 5 sem). Em radio, treino, restricted e spectral-drift o atributo não muda nada (medido em 24/12/2026): a página é desenhada antes, e a faixa entra logo depois do primeiro desenho com ou sem ele. O empurrão ali é de 0,03 a 0,07, abaixo do 0,1 que o Google aceita.
 - O × esconde a faixa por 3 dias (`localStorage`, chave `lfc-destaque-fechado:<slug>`).
 - Até 480 px a faixa é **uma linha só**, título e botão (6.18.1): some o selo e o "o álbum está no ar". Na contagem, a data e o relógio ficam. A regra se repete nas três cópias da faixa (`DESTAQUE_CSS` e `DESTAQUE_EMBED_JS` em `src/ui/destaque.js`, o `destaque.css` de keys, pays, proof e rg, e o `app.css` do status): mudou numa, mude em todas.
 - Onde a página é uma coluna com margem, a faixa vira um cartão arredondado, com 16 px embaixo.

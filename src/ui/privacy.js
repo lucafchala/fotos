@@ -1,4 +1,4 @@
-import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { footerLegalLinksHTML, FOOTER_CSS, PRIVACY_UPDATED, formatDatePT, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
 
 export function privacyHTML() {
   return `<!DOCTYPE html>
@@ -73,12 +73,12 @@ export function privacyHTML() {
   </header>
   <main>
     <h1>Política de Privacidade</h1>
-    <p class="updated">Atualizada em 24 de dezembro de 2026</p>
+    <p class="updated">Atualizada em ${formatDatePT(PRIVACY_UPDATED)}</p>
 
     <p class="intro">Esta política explica como os dados pessoais são tratados no site <strong>fotos.lucafchala.com</strong>, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).</p>
 
     <h2>1. Quem é o responsável</h2>
-    <p>O controlador dos dados é <strong>Luca F. Chala</strong> (pessoa física), responsável pela fotografia e pela operação deste site.</p>
+    <p>O controlador dos dados é <strong>Luca Ferriani Chala</strong> (pessoa física), responsável pela fotografia e pela operação deste site.</p>
     <p>Encarregado pelo tratamento de dados (DPO) e canal para exercer direitos: <a href="mailto:privacidade@lucafchala.com">privacidade@lucafchala.com</a>.</p>
 
     <h2>2. Quais dados são coletados</h2>

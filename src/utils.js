@@ -91,6 +91,11 @@ let ultimoAlertaDeErro = null;
 // accepted, so old acceptances stay tied to the exact text they agreed to.
 export const TERMS_VERSION = '2026-12-23';
 
+// A data da Política de Privacidade (AAAA-MM-DD): mudou o texto dela, mude aqui.
+// Um lugar só: escrita em privacy.js e de novo em legal.js, a Central dizia
+// "23 de dezembro" com a política já em 24 (6.18.4).
+export const PRIVACY_UPDATED = '2026-12-24';
+
 // Exact wording of the consent the visitor ticks before Drive access. Stored verbatim
 // with each consent record (the client echoes it back) for non-repudiation.
 export const CONSENT_LABEL = 'Li e aceito os Termos de Uso e autorizo o uso da minha imagem conforme descrito neles.';

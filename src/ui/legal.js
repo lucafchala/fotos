@@ -1,4 +1,4 @@
-import { footerLegalLinksHTML, FOOTER_CSS, TERMS_VERSION, formatDatePT, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { footerLegalLinksHTML, FOOTER_CSS, TERMS_VERSION, PRIVACY_UPDATED, formatDatePT, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
 import { LEGAL_DOCS } from '../content/legal-docs.js';
 
 // Central de Transparência — hub que reúne privacidade, termos, segurança e
@@ -8,7 +8,9 @@ import { LEGAL_DOCS } from '../content/legal-docs.js';
 // para escapar aqui. As interpolações vêm de constantes do próprio código.
 
 const SITE_URL = 'https://fotos.lucafchala.com';
-const UPDATED = '2026-12-23';
+// A Central muda quando muda um dos documentos que ela apresenta: a data dela é
+// a do mais novo dos dois, e não uma terceira para alguém esquecer.
+const UPDATED = PRIVACY_UPDATED > TERMS_VERSION ? PRIVACY_UPDATED : TERMS_VERSION;
 
 // Mesma lista que gera as rotas e o sitemap, pra não divergir. slice(1) tira
 // a Política de Segurança, que já aparece em destaque nos documentos principais.
@@ -235,7 +237,7 @@ export function legalHTML() {
           <span class="card-icon">${iconShield()}</span>
           <span class="card-title">Política de Privacidade ${iconArrow()}</span>
           <span class="card-desc">Quais dados são coletados, com que base legal, com quem são compartilhados e por quanto tempo ficam.</span>
-          <span class="card-foot">ATUALIZADA EM ${updatedPT.toUpperCase()}</span>
+          <span class="card-foot">ATUALIZADA EM ${formatDatePT(PRIVACY_UPDATED).toUpperCase()}</span>
         </a>
         <a class="card" href="/termos">
           <span class="card-icon">${iconScale()}</span>

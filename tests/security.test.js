@@ -1023,6 +1023,18 @@ describe('Central de Transparência (/legal)', () => {
     expect(body).toContain(TERMS_VERSION);
   });
 
+  it('dates the privacy policy exactly as the policy dates itself', async () => {
+    // As duas datas eram escritas à mão, uma em cada página, e já divergiram
+    // no ar: a Central com 23 de dezembro, a política com 24 (6.18.4).
+    const data = /<p class="updated">Atualizada em (\d{1,2} de \S+ de \d{4})<\/p>/.exec(await (await get('/privacidade')).text())?.[1] ?? '';
+    expect(data).toMatch(/\d{4}$/);
+    const central = await (await get('/legal')).text();
+    expect(central).toContain(`<span class="card-foot">ATUALIZADA EM ${data.toUpperCase()}</span>`);
+    // E a da própria Central nunca é mais velha que a dos documentos dela.
+    const termos = /<p class="updated">Atualizados em (\d{1,2} de \S+ de \d{4})<\/p>/.exec(await (await get('/termos')).text())?.[1];
+    expect([data, termos].map(d => `<span class="chip">Atualizada em ${d}</span>`).some(c => central.includes(c))).toBe(true);
+  });
+
   it('is reachable from the footer of every public page', async () => {
     for (const p of ['/', '/privacidade', '/termos', '/sobre', '/suporte', '/equipamentos', '/legal']) {
       const body = await (await get(p)).text();
@@ -1182,7 +1194,7 @@ describe('markdown dos documentos legais', () => {
     expect(html).toContain('<table>');
     expect(html).toContain('<li>item</li>');
     expect(html).toContain('<blockquote>');
-    expect(html).toContain('<pre><code>npm run build</code></pre>');
+    expect(html).toContain('<pre tabindex="0"><code>npm run build</code></pre>');
     expect(toc).toEqual([{ id: 'uma-secao', level: 2, title: 'Uma seção' }]);
   });
 
@@ -1211,6 +1223,94 @@ describe('páginas dos documentos legais', () => {
       expect(body, doc.slug).toContain(doc.title);
       expect(body, doc.slug).not.toContain('${');
       expect(body, doc.slug).not.toContain('undefined');
+    }
+  });
+
+  it('lets the keyboard reach every box that scrolls, each table with its own name', () => {
+    // Sem foco, quem usa teclado não via as últimas colunas; com o mesmo nome,
+    // o leitor de tela não separa uma tabela da outra (6.18.4).
+    const { html } = renderMarkdown([
+      '## Prazos', '', '| | Foto |', '| --- | --- |', '| Dia | 1 |', '',
+      '| A | B |', '| --- | --- |', '| 1 | 2 |', '',
+      '> | C | D |', '> | --- | --- |', '> | 3 | 4 |', '',
+      '```', 'comando comprido', '```',
+    ].join('\n'));
+    const nomes = [...html.matchAll(/<div class="table-wrap" tabindex="0" role="region" aria-label="([^"]+)">/g)].map(m => m[1]);
+    expect(nomes).toEqual([1, 2, 3].map(n => `Tabela ${n}: Prazos (role para o lado)`));
+    expect(html.match(/<table>/g)).toHaveLength(3);
+    expect(html).toContain('<pre tabindex="0"><code>comando comprido</code></pre>');
+    // Canto vazio do cabeçalho: <td>, e não um cabeçalho sem nome.
+    expect(html).toContain('<thead><tr><td></td><th scope="col">Foto</th></tr></thead>');
+  });
+
+  it('keeps a list, or a command, inside the item it belongs to', () => {
+    // Achatada, a lista de dentro fechava a de fora, e os passos seguintes do
+    // plano de incidentes recomeçavam do 1 (6.18.4).
+    const { html } = renderMarkdown([
+      '1. Um', '2. Dois:', '   - a, que', '     continua', '   - b', '3. Três:', '   ```bash', '   npx x', '   ```', '4. Quatro',
+    ].join('\n'));
+    expect(html).toBe(
+      '<ol><li>Um</li><li>Dois:<ul><li>a, que continua</li><li>b</li></ul></li>' +
+      '<li>Três:<pre tabindex="0"><code>npx x</code></pre></li><li>Quatro</li></ol>'
+    );
+    // Uma linha em branco separa em duas listas; a numeração é a do documento.
+    expect(renderMarkdown('1. Um\n\n2. Dois').html).toBe('<ol><li>Um</li></ol>\n<ol start="2"><li>Dois</li></ol>');
+    // Cerca que não fecha: vai até o fim do texto, sem laço infinito.
+    expect(renderMarkdown('- a\n  ```\n  b').html).toBe('<ul><li>a<pre tabindex="0"><code>b</code></pre></li></ul>');
+  });
+
+  it('drops the backslash that only escapes a markdown sign', () => {
+    // A linha de assinatura dos modelos saía como "\\_\\_\\_".
+    expect(renderMarkdown('Nome: \\_\\_\\_ e \\*sem itálico\\*').html).toBe('<p>Nome: ___ e *sem itálico*</p>');
+    // No código a barra é do texto; e a barra não abre caminho para HTML.
+    expect(renderMarkdown('`\\_` \\<b>').html).toBe('<p><code>\\_</code> \\&lt;b&gt;</p>');
+    for (const doc of LEGAL_DOCS) expect(renderMarkdown(doc.markdown).html, doc.slug).not.toMatch(/\\_/);
+  });
+
+  it('drops a header row with nothing in it', () => {
+    const { html } = renderMarkdown('| | |\n|---|---|\n| **Prazo** | 3 dias |');
+    expect(html).not.toContain('<thead>');
+    expect(html).toContain('<table><tbody><tr><td><strong>Prazo</strong></td><td>3 dias</td></tr></tbody></table>');
+  });
+
+  it('turns a bare address into a link, under the same rules as a labelled one', async () => {
+    const de = (/** @type {string} */ md) => renderMarkdown(md).html;
+    expect(de('Canal: <https://www.gov.br/anpd/>.'))
+      .toBe('<p>Canal: <a href="https://www.gov.br/anpd/" target="_blank" rel="noopener noreferrer">www.gov.br/anpd</a>.</p>');
+    expect(de('<https://exemplo.com/?a=1&b=2>')).toContain('href="https://exemplo.com/?a=1&amp;b=2"');
+    // As negações continuam valendo: GitHub e o que não é https viram texto.
+    expect(de('<https://support.github.com>')).toBe('<p>support.github.com</p>');
+    for (const ruim of ['<javascript:alert(1)>', '<http://exemplo.com>', '<https://exemplo.com" onmouseover="x>', '<img src=x>']) {
+      expect(de(ruim), ruim).not.toMatch(/<(?!\/?p>)/);
+    }
+    // Nenhum documento publicado mostra o endereço entre sinais de menor e maior.
+    for (const doc of LEGAL_DOCS) expect(renderMarkdown(doc.markdown).html, doc.slug).not.toContain('&lt;https://');
+    expect(await (await get('/legal/direitos-do-titular')).text()).toContain('<a href="https://www.gov.br/anpd/" target="_blank"');
+  });
+
+  it('underlines the links inside the text of the documents', async () => {
+    expect(await (await get('/legal/relatorio-de-impacto')).text()).toMatch(/\.doc a\{text-decoration:underline/);
+  });
+
+  it('wraps words wider than the phone, so the page never scrolls sideways', async () => {
+    // A linha de assinatura dos modelos e os endereços compridos do ECA Digital
+    // alargavam a página inteira no celular (6.18.4). A tabela, que rola na
+    // própria caixa, tem de continuar com as colunas na largura dela.
+    const body = await (await get('/legal/autorizacao-de-imagem')).text();
+    expect(body).toContain('.doc{overflow-wrap:break-word}');
+    expect(body).not.toContain('overflow-wrap:anywhere');
+  });
+
+  // O título curto do menu e o do documento saíam um embaixo do outro, em dois
+  // <h1> (6.18.4). Fica o do documento, no topo, com a âncora que ele já tinha.
+  it('gives every document a single title, its own, at the top of the page', async () => {
+    for (const doc of LEGAL_DOCS) {
+      const body = await (await get('/legal/' + doc.slug)).text();
+      const titulos = [...body.matchAll(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/g)];
+      expect(titulos.length, doc.slug).toBe(1);
+      expect(titulos[0][2], doc.slug).toBe(/^# (.+)$/m.exec(doc.markdown)?.[1]);
+      expect(titulos[0][1], doc.slug).toMatch(/^ class="doc-title" id="[a-z0-9-]+"$/);
+      expect(body.indexOf('<h1'), doc.slug).toBeLessThan(body.indexOf('<article class="doc">'));
     }
   });
 

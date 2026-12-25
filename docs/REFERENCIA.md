@@ -831,7 +831,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
   driveUrl: "https://drive.google.com/drive/folders/...", // string ≤ 2000
   driveUrlInstagram: "https://drive.google.com/drive/folders/...", // opcional — pasta já redimensionada p/ Instagram — string ≤ 2000
   driveUrlVideos: "https://drive.google.com/drive/folders/...", // opcional — só os vídeos (atalho de quem já baixou as fotos; os vídeos seguem também na pasta principal). Liga a opção "Só os vídeos" no portão e o selo "Vídeos" na galeria — string ≤ 2000
-  youtubeId: "dQw4w9WgXcQ",       // opcional — só o ID (11 chars), extraído do link que o painel manda (youtubeIdFrom). Toca no topo da página no lugar das fotos de capa; o player (youtube-nocookie) só carrega no clique
+  youtubeId: "dQw4w9WgXcQ",       // opcional — só o ID (11 chars), extraído do link que o painel manda (youtubeIdFrom). Toca no topo da página no lugar das fotos de capa; o player (youtube-nocookie) só carrega no clique. A capa pede a miniatura de 1280 px e volta para a de 480 se o vídeo não tiver a grande (conferirCapaDeVideo, em ui/event.js)
   date: "YYYY-MM-DD",             // ou "" — validado contra regex
   eventCredits: "string ≤ 200",   // exibido como "Em colaboração com: <valor>" (instituição, fotógrafo colaborador ou projeto)
   projectUrl: "string ≤ 2000",
@@ -1650,9 +1650,16 @@ formatar e depois tentar limpar — é exatamente como sanitizadores de markdown
 costumam falhar.
 
 Suporta: títulos (com âncora e índice automático), parágrafos, listas
-ordenadas e não ordenadas, tabelas, blocos de código cercados, citações
+ordenadas e não ordenadas (com lista ou bloco de código dentro da entrada, e a
+numeração do documento), tabelas, blocos de código cercados, citações
 (recursivas — os avisos e os modelos de termo são citações com títulos e
-tabelas dentro), `**negrito**`, `*itálico*`, `` `código` `` e links.
+tabelas dentro), `**negrito**`, `*itálico*`, `` `código` ``, links, endereço
+solto (`<https://…>`) e o escape com barra (`\_`).
+
+Tabela e bloco de código rolam na própria caixa, então saem com `tabindex="0"`:
+sem isso, quem usa teclado não vê as últimas colunas. A tabela leva também um
+nome (número e título da seção), e o cabeçalho todo vazio das fichas de duas
+colunas não vira linha.
 
 #### O que ele faz com cada link
 
@@ -1705,8 +1712,13 @@ de ficar contido.
 - **Índice lateral** gerado dos `##`/`###`, mostrado a partir de 3 seções.
 - **Navegação anterior/próximo** na ordem da Central — ler conformidade é
   navegação sequencial mais vezes do que se imagina.
+- **Um título só**: o `#` do próprio documento vai para o topo da página, no
+  lugar do nome curto do menu.
 - Tabelas rolam dentro do próprio contêiner (`overflow-x`), então documento com
-  tabela larga não empurra a página no celular.
+  tabela larga não empurra a página no celular. Endereço ou linha de assinatura
+  comprida quebra (`overflow-wrap: break-word`, e não `anywhere`, que espremeria
+  as colunas das tabelas).
+- Link no meio do texto é sublinhado: só a cor dava 1,7:1 com o texto ao lado.
 - `.doc a code{color:inherit}`: vários links têm o nome do arquivo como rótulo,
   e o rótulo é código inline. Sem essa regra a cor de `<code>` vence a do link
   e ele fica com cara de texto morto.

@@ -2,7 +2,7 @@ import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTE
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY } from '../config.js';
-import { pastaDoDrive, idDaCapa, comCapasVisiveis } from '../drive.js';
+import { pastaDoDrive, idDaCapa, comCapasVisiveis, projetoDoAutorPadrao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 
 // Larguras das fotos do carrossel/hero, da menor para a maior. A última é a
@@ -134,13 +134,18 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   // 01/12/2026 (pedido do dono) o botão não leva ao Drive; o modo `drive` do
   // portão só sobra para quando o passe da galeria não vem.
   const temGaleria = !event.comingSoon && !!pastaDoDrive(event.driveUrl);
+  // Projeto sem texto próprio ficava só com a data ("7 de setembro de 2024"),
+  // curto demais para o buscador, que então monta um trecho qualquer. Entra a
+  // assinatura, com o nome completo e o @: é por eles que procuram o fotógrafo.
+  const textoDoCartao = event.longDescription
+    || (projetoDoAutorPadrao(event.galeriaCreditos) ? 'Fotos de Luca Ferriani Chala (@lucafchala).' : '');
   const ogDescription = previewDescription([
     event.comingSoon ? 'Em breve' : '',
     event.date ? formatDatePT(event.date) : '',
     event.eventCredits ? `Em colaboração com ${event.eventCredits}` : '',
     event.category || '',
     restrictedAccess ? 'Acesso restrito' : '',
-  ], event.longDescription || '') || 'Fotografias de Luca F. Chala.';
+  ], textoDoCartao) || 'Fotografias de Luca F. Chala.';
 
   // Banner de novas fotos
   //
@@ -176,11 +181,15 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   // botão de play; o iframe (youtube-nocookie) entra no clique. Assim quem só
   // abre a página não fala com o Google, e a página não paga o peso do
   // player antes de alguém querer assistir. Sem JS, o link abre no YouTube.
+  // A miniatura de 480 px ocupava a largura toda e saía borrada (6.18.4): o
+  // navegador escolhe a de 1280 px (WebP, metade do peso do JPEG) quando a tela
+  // pede. Ela só existe em vídeo HD; sem ela, conferirCapaDeVideo (no script da
+  // página) volta para a do `src`.
   const ytId = /^[A-Za-z0-9_-]{11}$/.test(event.youtubeId || '') ? event.youtubeId : '';
   const videoHeroHTML = ytId
     ? `<div class="hero hero-video" id="yt-hero">
         <a class="yt-facade" href="https://www.youtube.com/watch?v=${escape(ytId)}" target="_blank" rel="noopener" data-action="playVideo" data-yt="${escape(ytId)}" aria-label="Assistir ao vídeo de ${escape(event.title)}">
-          <img src="https://i.ytimg.com/vi/${escape(ytId)}/hqdefault.jpg" alt="" fetchpriority="high" decoding="async" data-onerror="heroImgError">
+          <img src="https://i.ytimg.com/vi/${escape(ytId)}/hqdefault.jpg" srcset="https://i.ytimg.com/vi/${escape(ytId)}/hqdefault.jpg 480w, https://i.ytimg.com/vi_webp/${escape(ytId)}/maxresdefault.webp 1280w" sizes="100vw" alt="" fetchpriority="high" decoding="async" data-onerror="heroImgError" data-onload="conferirCapaDeVideo">
           <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
         </a>
       </div>`
@@ -1114,6 +1123,15 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       img.src = u;
       return true;
     }
+    // Vídeo sem a miniatura grande: o YouTube responde 404 com uma imagem cinza
+    // de 120×90, que o navegador desenha como se fosse boa. A proporção entrega
+    // (a grande é 16:9). Sem o srcset, vale a pequena do src.
+    function conferirCapaDeVideo(img, falhou) {
+      if (!img.hasAttribute('srcset') || img.currentSrc.indexOf('/maxresdefault.') < 0) return false;
+      if (!falhou && img.naturalWidth >= img.naturalHeight * 1.5) return false;
+      img.removeAttribute('srcset');
+      return true;
+    }
     // Troca a miniatura pelo player. O ID sai do data-yt, que o servidor só
     // escreve depois de validar o formato.
     function playVideo(el) {
@@ -1136,6 +1154,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       var t = e.target;
       if (!t || !t.dataset) return;
       if (voltaCapa(t)) return;
+      if (t.dataset.onload === 'conferirCapaDeVideo' && conferirCapaDeVideo(t, true)) return;
       if (t.dataset.onerror === 'heroImgError') heroImgError(t);
       else if (t.dataset.onerror === 'cImgError') cImgError(t);
     }, true);
@@ -1143,11 +1162,15 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       var t = e.target;
       if (!t || !t.dataset) return;
       if (t.dataset.onload === 'cImgLoad') cImgLoad(t);
+      else if (t.dataset.onload === 'conferirCapaDeVideo') conferirCapaDeVideo(t, false);
     }, true);
     // A capa pode ter falhado antes de este script existir: a rota é do próprio
     // site, e um 404 volta mais rápido que o resto da página.
     document.querySelectorAll('.hero-foto img, #c-img').forEach(function(img) {
       if (img.complete && !img.naturalWidth) voltaCapa(img);
+    });
+    document.querySelectorAll('#yt-hero img').forEach(function(img) {
+      if (img.complete) conferirCapaDeVideo(img, !img.naturalWidth);
     });
     document.addEventListener('click', function(e) {
       var t = e.target;
