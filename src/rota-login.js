@@ -96,7 +96,7 @@ const PAINEL_NOUTRO_ENDERECO_HTML = paginaDeAviso(`O painel não abre por este e
 function paginaDeAviso(conteudo) {
   return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Painel</title></head>'
-    + `<body><p style="font-family:monospace;padding:40px 24px;max-width:640px;line-height:1.6">${conteudo}</p></body></html>`;
+    + `<body><main><p style="font-family:monospace;padding:40px 24px;max-width:640px;line-height:1.6">${conteudo}</p></main></body></html>`;
 }
 
 // ---------------------------------------------------------------------------

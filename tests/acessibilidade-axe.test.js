@@ -11,7 +11,7 @@
 // O contraste dos verdes de "ok" está em tests/contraste-publico.test.js.
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { paginas } from './helpers/paginas.js';
 
 const fonte = (/** @type {string} */ nome) => readFileSync(new URL(`../src/ui/${nome}.js`, import.meta.url), 'utf8');
@@ -21,6 +21,14 @@ describe('acessibilidade: o que o axe acusou', () => {
     const js = fonte('galeria');
     const registra = js.slice(js.indexOf('function registraUi()'), js.indexOf("name: 'g-fav'"));
     expect(registra).toContain("pswp.element.setAttribute('aria-label', 'Fotos em tela cheia')");
+  });
+
+  it('toda página que o site monta tem <main>', () => {
+    const src = new URL('../src/', import.meta.url);
+    const paginas = readdirSync(src, { recursive: true }).map(String)
+      .filter(f => f.endsWith('.js') && !f.startsWith('content') && readFileSync(new URL(f, src), 'utf8').includes('<!DOCTYPE html>'));
+    expect(paginas.length).toBeGreaterThan(15);
+    for (const f of paginas) expect(readFileSync(new URL(f, src), 'utf8'), f).toMatch(/<main\b/);
   });
 
   it('o login do painel tem <main>', () => {

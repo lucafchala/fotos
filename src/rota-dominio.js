@@ -140,13 +140,13 @@ function paginaDaEditora(album, erro) {
 <meta name="robots" content="noindex"><meta name="theme-color" content="${PALETA_ALBUM.bg}"><title>Entrar · ${escape(album.titulo)}</title>
 <link rel="icon" type="image/svg+xml" href="/icon-entrenos.svg">
 <style>*{box-sizing:border-box;margin:0}body{min-height:100vh;display:grid;place-items:center;padding:24px;background:${PALETA_ALBUM.bg};color:${PALETA_ALBUM.txt};font:16px/1.5 system-ui,sans-serif}
-form{width:min(22rem,100%);display:flex;flex-direction:column;gap:.8rem}h1{font-size:1.4rem}p{color:${PALETA_ALBUM.txt2};font-size:.92rem}
+main{width:min(22rem,100%)}form{display:flex;flex-direction:column;gap:.8rem}h1{font-size:1.4rem}p{color:${PALETA_ALBUM.txt2};font-size:.92rem}
 input{width:100%;min-height:48px;padding:0 1rem;border-radius:12px;border:1px solid ${PALETA_ALBUM.borda};background:${PALETA_ALBUM.card};color:${PALETA_ALBUM.txt};font:inherit;font-size:16px}
 button{min-height:48px;border:0;border-radius:999px;background:${PALETA_ALBUM.sol};color:#141a33;font:inherit;font-weight:700;cursor:pointer}
 .erro{color:#f0b46a}.ver{display:flex;align-items:center;justify-content:center;min-height:48px;margin-bottom:1.2rem;border:1px solid ${PALETA_ALBUM.borda};border-radius:999px;color:${PALETA_ALBUM.txt};font-weight:700;text-decoration:none}</style></head><body>
-<form method="post" action="/api/editora/entrar"><h1>${escape(album.titulo)}</h1><p>Para ver as fotos você não precisa de senha.</p><a class="ver" href="/">Ver o álbum</a>
+<main><form method="post" action="/api/editora/entrar"><h1>${escape(album.titulo)}</h1><p>Para ver as fotos você não precisa de senha.</p><a class="ver" href="/">Ver o álbum</a>
 <p>Esta entrada é só de quem cuida do álbum.</p>
 <input type="hidden" name="slug" value="${escape(album.slug)}">
 <label><span class="sr" style="position:absolute;left:-9999px">Senha</span><input type="password" name="senha" autocomplete="current-password" required minlength="8" maxlength="100" placeholder="Senha" aria-label="Senha"></label>
-${msg ? `<p class="erro" role="alert">${msg}</p>` : ''}<button type="submit">Entrar</button><p>${escape(quemFazOAlbum(album))}</p></form></body></html>`;
+${msg ? `<p class="erro" role="alert">${msg}</p>` : ''}<button type="submit">Entrar</button><p>${escape(quemFazOAlbum(album))}</p></form></main></body></html>`;
 }
