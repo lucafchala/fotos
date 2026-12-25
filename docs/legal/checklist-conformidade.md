@@ -2,7 +2,7 @@
 
 > Redigido com auxílio de IA, sem revisão jurídica — decisão do responsável (29/10/2026). Ver [`README.md`](./README.md).
 >
-> **Última revisão:** 2026-12-24
+> **Última revisão:** 2026-12-25
 
 Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fora do site
 
@@ -32,7 +32,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | Publicação editorial | Art. 7º, I (consentimento) | 🟡 Só quem aceitou Termos ≥ 2026-06-18 |
 | **Imagem de menor** | **Art. 14, §1º** | 🟡👤 O controlador informou em 14/11/2026 que a autorização foi coletada (#119; arquivada fora do repositório). Conferir o texto assinado, inclusive a finalidade da busca pelo rosto |
 | Log de consentimento | Art. 7º, II + VI | ✅ |
-| Pedidos de remoção | Art. 7º, II + I | ✅ O pedido pela galeria não esconde a foto: o controlador decide no painel; menor tem prioridade; o autor é avisado sem os dados de contato |
+| Pedidos de remoção | Art. 7º, II + I | ✅ O pedido pela galeria não esconde a foto: o controlador decide no painel; menor tem prioridade; o autor é avisado sem os dados de contato. A remoção vale para as cópias do mesmo arquivo em outros projetos, e o painel acusa a que ainda aparecer (6.20.0) |
 | Cópia da lista de fotos e fotos apagadas (D1) | Art. 7º, IX | ✅ [ROPA §11](./ROPA.md) — sem e-mail, GPS ou dado de visitante; apagadas por 30 dias |
 | Suporte | Art. 7º, I + V | ✅ |
 | Código de acesso por e-mail (último recurso do gate) | Art. 7º, V | ✅ [ROPA §9](./ROPA.md) — e-mail não armazenado |

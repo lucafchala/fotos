@@ -3148,7 +3148,8 @@ const SCRIPT = `
       const n = document.getElementById('g-n-ocultas');
       if (n) n.textContent = textoOcultas();
       sincronizaOcultaUi();
-      avisa(querOculta ? 'Oculta para os visitantes (some para todos em até 2 min)' : 'Visível de novo para os visitantes');
+      const outras = Array.isArray(j.aindaEm) && j.aindaEm.length ? '. A mesma foto segue em: ' + j.aindaEm.join(', ') + '.' : '';
+      avisa(querOculta ? 'Oculta para os visitantes (some para todos em até 2 min)' + outras : 'Visível de novo para os visitantes');
     }).catch(function (e) {
       avisa(e && e.message ? e.message : 'Não deu para gravar. Tente de novo.');
     }).then(function () { ocultando = false; });

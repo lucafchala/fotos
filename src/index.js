@@ -51,7 +51,7 @@ import {
   handleBuscaIndexar,
 } from './rota-busca.js';
 import {
-  handleSupportRequest, handleRemovalRequest, pruneResolvedRemovalRequests, handleGetRemovalRequests, handleResolveRequest, handleGaleriaRemocao,
+  handleSupportRequest, handleRemovalRequest, pruneResolvedRemovalRequests, handleGetRemovalRequests, handleResolveRequest, handleFotoRemovidaNoAr, handleGaleriaRemocao,
 } from './rota-pedidos.js';
 import { handleDashboardPage, handleLogin, handleLogout, handleChangePassword, handleRevokeOtherSessions } from './rota-login.js';
 import {
@@ -138,6 +138,7 @@ export { toCount };
 // `fetch()` roda para todo request que chega no Worker.
 const LEGAL_DOC_PATH_RE = /^\/legal\/([a-z0-9-]+)$/;
 const RESOLVE_REQUEST_PATH_RE = /^\/api\/removal-requests\/([a-f0-9]+)\/resolve$/;
+const FOTO_REMOVIDA_PATH_RE = /^\/api\/removal-requests\/([a-f0-9]+)\/foto$/;
 const SLUG_PATH_RE = /^\/([a-z0-9][a-z0-9-]*)$/;
 const GALERIA_PATH_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)$/;
 // Evento só para aprovados (v6.3.0): a página de quem aprova e a selfie.
@@ -417,6 +418,8 @@ const worker = {
       if (path === '/api/removal-requests' && method === 'GET') return await handleGetRemovalRequests(request, env);
       const resolveMatch = path.match(RESOLVE_REQUEST_PATH_RE);
       if (resolveMatch && method === 'PUT') return await insiste(ctx, () => handleResolveRequest(request, env, resolveMatch[1], ctx));
+      const fotoRemovidaMatch = path.match(FOTO_REMOVIDA_PATH_RE);
+      if (fotoRemovidaMatch && method === 'POST') return await insiste(ctx, () => handleFotoRemovidaNoAr(request, env, fotoRemovidaMatch[1]));
 
       // Evento só para aprovados (v6.3.0): o pedido com a selfie (público) e o
       // que o dono e a editora fazem com ele.

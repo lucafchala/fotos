@@ -1187,9 +1187,10 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <!-- Recolhida: aberta, empurrava o primeiro pedido para fora da tela do celular. -->
         <details class="secao-ajuda"><summary>O que cada botão faz</summary>
         <ul class="secao-sub secao-passos">
-          <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos. Depois, apague também a foto no Drive.</li>
+          <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos, aqui e nos outros projetos em que ela estiver. Depois, apague também a foto no Drive.</li>
           <li><strong>Manter na galeria</strong> deixa a foto visível.</li>
           <li>Nos dois casos, a pessoa recebe a resposta por e-mail.</li>
+          <li><strong>Ainda no ar</strong> marca uma foto removida a pedido que segue aparecendo em algum projeto.</li>
           <li>Pedido que não veio pela galeria: esconda a foto pelo olho (“Ocultar dos visitantes”) na galeria do projeto e marque como resolvido.</li>
         </ul>
         </details>
@@ -2205,6 +2206,8 @@ const PAINEL_SCRIPT = `
     const DRAFT_KEY = 'fotos:draft';
     const DRAFT_MAX_AGE_MS = 3600000; // 1 h — rascunho velho demais confunde mais do que ajuda
     let requestsLoaded = false;
+    /** Pedidos já resolvidos cuja foto ainda aparece no site (ver loadRequests). */
+    let pedidosNoAr = [];
     let lastFocused = null;
     let formSnapshot = '';
     // Cópia em andamento: a pasta e as fotos ocultas da origem (ver duplicateEvent).
@@ -2293,6 +2296,10 @@ const PAINEL_SCRIPT = `
       // Pedido feito pela galeria: o botão diz o que fazer com a foto.
       const fotoBtn = ev.target.closest('[data-action="decidirFoto"]');
       if (fotoBtn) { resolveRequest(fotoBtn.dataset.id, fotoBtn, fotoBtn.dataset.desfecho); return; }
+      const noArBtn = ev.target.closest('[data-action="fotoNoAr"]');
+      if (noArBtn) { fotoRemovidaNoAr(noArBtn.dataset.id, noArBtn.dataset.ocultar === '1', noArBtn); return; }
+      const todasBtn = ev.target.closest('[data-action="ocultaTodasNoAr"]');
+      if (todasBtn) { ocultaTodasNoAr(todasBtn); return; }
       const toggleBtn = ev.target.closest('[data-action="toggleResolved"]');
       if (toggleBtn) toggleResolved(parseInt(toggleBtn.dataset.gi, 10));
     });
@@ -4354,7 +4361,12 @@ const PAINEL_SCRIPT = `
       try {
         const data = await api('GET', '/api/removal-requests');
         requestsLoaded = true;
-        const pending = data.filter(r => !r.resolved).length;
+        // Resolvido, mas a foto ainda aparece em algum lugar (noAr, do servidor):
+        // conta e fica à vista como um pendente, porque a promessa não se cumpriu.
+        const noAr = r => Array.isArray(r.noAr) && r.noAr.length > 0;
+        const aberto = r => !r.resolved || noAr(r);
+        pedidosNoAr = data.filter(noAr).map(r => r.id);
+        const pending = data.filter(aberto).length;
         const badge = document.getElementById('requests-badge');
         if (badge) { badge.textContent = pending > 0 ? String(pending) : ''; badge.hidden = !(pending > 0); }
         if (!data.length) { container.innerHTML = '<div class="bloco"><p class="empty">Nenhum pedido de remoção ainda.</p></div>'; return; }
@@ -4376,11 +4388,16 @@ const PAINEL_SCRIPT = `
         const statusGaleriaHTML = r => r.origem !== 'galeria' ? '' : \`
           \${r.prioridade ? '<span class="req-prio">Prioridade: menor de idade</span>' : ''}
           \${r.removidaPorOutro ? '<span class="req-mail ok">já foi removida por outro pedido</span>' : ''}
-          <span class="req-mail \${r.desfecho || r.ocultada ? 'ok' : ''}">\${r.desfecho ? esc(DESFECHO_LABEL[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>\`;
+          <span class="req-mail \${noAr(r) ? 'falhou' : r.desfecho || r.ocultada ? 'ok' : ''}">\${noAr(r) ? 'removida a pedido, mas ainda aparece em: ' + esc(r.noAr.join(', ')) : r.desfecho ? esc(DESFECHO_LABEL[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>\`;
         const botoesGaleriaHTML = r => \`
             <div class="req-acoes">
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="removida" data-id="\${esc(r.id)}">Remover da galeria</button>
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="mantida_na_galeria" data-id="\${esc(r.id)}">Manter na galeria</button>
+            </div>\`;
+        const noArHTML = r => !noAr(r) ? '' : \`
+            <div class="req-acoes">
+              <button class="btn-resolve" data-action="fotoNoAr" data-ocultar="1" data-id="\${esc(r.id)}">Ocultar agora</button>
+              <button class="btn-resolve" data-action="fotoNoAr" data-ocultar="0" data-id="\${esc(r.id)}">Deixar na galeria</button>
             </div>\`;
 
         // esc() no id como em todo o resto do arquivo. Hoje ele é hexadecimal
@@ -4389,9 +4406,9 @@ const PAINEL_SCRIPT = `
         // aqui — e a de baixo cai dentro de uma string JS dentro de um atributo
         // HTML, o pior contexto para depender de validação feita noutro arquivo.
         const renderReq = r => \`
-          <div class="req-item \${r.resolved ? 'resolved' : ''}" id="req-\${esc(r.id)}">
+          <div class="req-item \${aberto(r) ? '' : 'resolved'}" id="req-\${esc(r.id)}">
             <div class="req-header">
-              <span class="req-badge \${r.resolved ? '' : 'pending'}">\${r.resolved ? 'Resolvido' : 'Pendente'}</span>
+              <span class="req-badge \${aberto(r) ? 'pending' : ''}">\${noAr(r) ? 'Ainda no ar' : r.resolved ? 'Resolvido' : 'Pendente'}</span>
               \${r.origem === 'galeria' && r.prioridade && !r.resolved ? '<span class="req-badge prio">Prioridade</span>' : ''}
               <span class="req-date">\${r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR') : '—'}</span>
             </div>
@@ -4409,7 +4426,7 @@ const PAINEL_SCRIPT = `
               \${r.confirmEmailStatus === 'sent' ? '<span class="req-mail ok">✉️ confirmação enviada</span>' : r.confirmEmailStatus ? \`<span class="req-mail falhou">✉️ \${esc(r.confirmEmailStatus)}</span>\` : ''}
               \${r.resolvedEmailStatus === 'sent' ? '<span class="req-mail ok">✅ aviso de resolução enviado</span>' : r.resolvedEmailStatus ? \`<span class="req-mail falhou">✅ \${esc(r.resolvedEmailStatus)}</span>\` : ''}
             </div>
-            \${!r.resolved ? (r.origem === 'galeria' && r.fotoId ? botoesGaleriaHTML(r) : \`<button class="btn-resolve" data-action="resolveRequest" data-id="\${esc(r.id)}">✓ Marcar como resolvido e avisar por e-mail</button>\`) : ''}
+            \${!r.resolved ? (r.origem === 'galeria' && r.fotoId ? botoesGaleriaHTML(r) : \`<button class="btn-resolve" data-action="resolveRequest" data-id="\${esc(r.id)}">✓ Marcar como resolvido e avisar por e-mail</button>\`) : noArHTML(r)}
           </div>\`;
 
         // Group by project, sorted by most recent first within each group.
@@ -4424,10 +4441,15 @@ const PAINEL_SCRIPT = `
             byProject[r.eventSlug] = { title: r.eventTitle, slug: r.eventSlug, pending: [], resolved: [] };
             projectOrder.push(r.eventSlug);
           }
-          (r.resolved ? byProject[r.eventSlug].resolved : byProject[r.eventSlug].pending).push(r);
+          (aberto(r) ? byProject[r.eventSlug].pending : byProject[r.eventSlug].resolved).push(r);
         });
 
-        container.innerHTML = projectOrder.map((slug, gi) => {
+        const todasHTML = pedidosNoAr.length < 2 ? '' : \`<div class="bloco" id="req-todas-no-ar">
+            <h3>\${pedidosNoAr.length} fotos removidas a pedido ainda aparecem no site</h3>
+            <p class="bloco-desc">A mesma foto está em outro projeto, ou voltou à galeria. Quem pediu já recebeu a resposta de que ela saiu.</p>
+            <div class="req-acoes" style="margin-top:.75rem"><button type="button" class="btn-sm" data-action="ocultaTodasNoAr">Ocultar todas</button></div>
+          </div>\`;
+        container.innerHTML = todasHTML + projectOrder.map((slug, gi) => {
           const g = byProject[slug];
           const resolvedHTML = g.resolved.length > 0 ? \`
             <button class="req-resolved-toggle" data-action="toggleResolved" data-gi="\${gi}" id="rtoggle-\${gi}">▶ \${g.resolved.length} resolvida\${g.resolved.length !== 1 ? 's' : ''}</button>
@@ -4459,6 +4481,51 @@ const PAINEL_SCRIPT = `
       toggle.textContent = (open ? '▶' : '▼') + ' ' + txt;
     }
 
+    // O que dizer das cópias da foto em outros projetos, depois de ocultar.
+    function textoDasCopias(r) {
+      return (r && r.tambem ? ' A mesma foto saiu também de: ' + r.tambem.join(', ') + '.' : '')
+        + (r && r.semVaga ? ' Em ' + r.semVaga.join(', ') + ' ela continua: o projeto está no teto de fotos ocultas.' : '')
+        + (r && r.semConferirCopias ? ' Não deu para conferir se há cópias dela em outros projetos: abra esta aba de novo daqui a pouco.' : '');
+    }
+
+    // Uma foto removida a pedido que ainda aparece: a cópia noutro projeto, ou
+    // alguém a mostrou de novo na galeria.
+    async function fotoRemovidaNoAr(id, ocultar, btn) {
+      if (!ocultar && !await confirmDialog({
+        title: 'Deixar a foto na galeria?',
+        message: 'Quem pediu já recebeu a resposta de que a foto saiu. Deixe só se a pessoa voltou atrás.',
+        confirmLabel: 'Deixar na galeria',
+      })) return;
+      if (btn) btn.disabled = true;
+      try {
+        const r = await api('POST', '/api/removal-requests/' + id + '/foto', { ocultar: ocultar });
+        acompanhaRevs(r && r.revs);
+        await loadRequests();
+        toast(ocultar ? 'Foto oculta (some para todos em até 2 min).' + textoDasCopias(r) : 'A foto fica na galeria.', r && (r.semVaga || r.semConferirCopias) ? 'err' : 'ok');
+      } catch(err) {
+        toast(err.message || 'Erro.', 'err');
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // Uma de cada vez: cada uma regrava a lista de projetos, e o banco aceita uma
+    // gravação por segundo.
+    async function ocultaTodasNoAr(btn) {
+      const ids = pedidosNoAr.slice();
+      btn.disabled = true;
+      let feitas = 0, erro = '';
+      for (const id of ids) {
+        btn.textContent = 'Ocultando ' + (feitas + 1) + ' de ' + ids.length + '…';
+        try {
+          const r = await api('POST', '/api/removal-requests/' + id + '/foto', { ocultar: true });
+          acompanhaRevs(r && r.revs);
+          feitas++;
+        } catch(err) { erro = err.message || 'Erro.'; break; }
+      }
+      await loadRequests();
+      toast(feitas + (feitas === 1 ? ' foto oculta' : ' fotos ocultas') + ' (some para todos em até 2 min).' + (erro ? ' Parou aqui: ' + erro : ''), erro ? 'err' : 'ok');
+    }
+
     async function resolveRequest(id, btn, desfecho) {
       // Desabilitado enquanto a requisição corre: um duplo clique mandava dois
       // PUT simultâneos, os dois liam o pedido ainda em aberto e a pessoa
@@ -4488,8 +4555,8 @@ const PAINEL_SCRIPT = `
           return;
         }
         const avisada = !!pedido && pedido.resolvedEmailStatus === 'sent';
-        toast((desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria.' : desfecho === 'removida' ? 'Foto removida da galeria.' : 'Solicitação marcada como resolvida.')
-          + (avisada ? ' A pessoa foi avisada por e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.'), avisada ? 'ok' : 'err');
+        toast((desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria.' : desfecho === 'removida' ? 'Foto removida da galeria.' + textoDasCopias(pedido) : 'Solicitação marcada como resolvida.')
+          + (avisada ? ' A pessoa foi avisada por e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.'), avisada && !pedido.semVaga && !pedido.semConferirCopias ? 'ok' : 'err');
       } catch(err) {
         toast(err.message || 'Erro.', 'err');
         if (btn) btn.disabled = false;

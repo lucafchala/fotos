@@ -21,6 +21,13 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.20.0] — 25/12/2026
+
+- **Remover uma foto a pedido vale para as cópias dela (#496).** Vários eventos estão publicados duas vezes, no fotos e no Entre Nós, cada um com a sua pasta. "Remover da galeria" tirava a foto de um e a cópia seguia no outro. Agora ela sai de todos, e o painel diz de onde.
+- **Pedidos mostra o que ainda está no ar.** Uma foto já removida a pedido que ainda aparece em algum projeto volta para os pendentes, com o selo "Ainda no ar" e um botão para ocultar. Vale também para os pedidos decididos antes desta versão.
+- **Ao ocultar uma foto pela galeria,** o aviso diz se a mesma foto está em outro projeto. Ocultar ali continua valendo só para aquele projeto.
+- **Privacidade:** a política diz que a foto removida sai de todos os projetos em que o mesmo arquivo aparece.
+
 ## [6.19.10] — 25/12/2026
 
 - **Duas mudanças ao mesmo tempo não se apagam mais (#494).** Se alguém salvasse um projeto segundos depois de outra pessoa ocultar uma foto, a foto podia voltar ao ar, e as duas telas diziam "salvo". Agora o site confere antes de gravar e refaz a segunda mudança em cima da primeira. Vale para os projetos, para os pedidos de remoção e para a prestação de contas.
