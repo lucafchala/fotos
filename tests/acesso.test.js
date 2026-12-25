@@ -265,6 +265,17 @@ describe('o pedido', () => {
     expect(selfies()).toEqual([]);
   });
 
+  it('o desafio da câmera vence em 2 h (os outros formulários valem dias)', async () => {
+    const form_token = await mintFormToken(env, `acesso:${FESTA.slug}:${DESAFIO}`, { preAged: true });
+    const agora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(agora + 125 * 60_000);
+    const tarde = await pedir({ form_token });
+    expect(tarde.status).toBe(400);
+    expect((await tarde.json()).error).toContain('ficou aberta muito tempo');
+    vi.spyOn(Date, 'now').mockReturnValue(agora + 110 * 60_000);
+    expect((await pedir({ form_token })).status).toBe(200);
+  });
+
   it('a isca: robô leva "ok" e nada é gravado', async () => {
     const r = await pedir({ company_website: 'http://spam.example' });
     expect(r.status).toBe(200);

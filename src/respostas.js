@@ -4,7 +4,7 @@
 // Mora fora do index.js (#255) para os módulos de rota poderem usá-las sem
 // importar o index.js de volta, o que seria um ciclo.
 
-import { SIGNING_SECRET_MIN_LENGTH, DRIVE_NONCE_TTL_SECS, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, CORPO_JSON_MAX } from './config.js';
+import { SIGNING_SECRET_MIN_LENGTH, DRIVE_NONCE_TTL_SECS, FORM_TOKEN_TTL_SECS, ACESSO_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, CORPO_JSON_MAX } from './config.js';
 import { signToken, htmlSecurityHeaders, adminHtmlSecurityHeaders, dataSecurityHeaders } from './security.js';
 import { noteDegraded, verifySession, noteKvFailure, CorpoGrandeDemais, lerTexto } from './utils.js';
 import { paginaDeErroHTML } from './ui/erro.js';
@@ -101,10 +101,11 @@ export async function mintDriveNonce(env, slug) {
 export async function mintFormToken(env, form, { preAged = false } = {}) {
   const secret = signingSecret(env);
   if (!secret) return '';
+  const ttlSecs = form.startsWith('acesso:') ? ACESSO_TOKEN_TTL_SECS : FORM_TOKEN_TTL_SECS;
   return signToken(secret, {
     purpose: 'form',
     scope: form,
-    ttlSecs: preAged ? FORM_TOKEN_TTL_SECS - FORM_TOKEN_MIN_AGE_SECS : FORM_TOKEN_TTL_SECS,
+    ttlSecs: preAged ? ttlSecs - FORM_TOKEN_MIN_AGE_SECS : ttlSecs,
   });
 }
 

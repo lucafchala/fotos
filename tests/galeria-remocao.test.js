@@ -252,6 +252,15 @@ describe('defesas: sem elas o pedido nem é registrado', () => {
     expect(pedidosGravados(env.FOTOS._store)).toHaveLength(0);
   });
 
+  it('galeria aberta há 3 dias: o pedido ainda vale; há 8 dias, 410', async () => {
+    const token = await mintFormToken(env, 'galeria-remocao', { preAged: true });
+    const agora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(agora + 3 * 86_400_000);
+    expect((await pede({ form_token: token })).status).toBe(200);
+    vi.spyOn(Date, 'now').mockReturnValue(agora + 8 * 86_400_000);
+    expect((await pede({ form_token: token })).status).toBe(410);
+  });
+
   it('honeypot preenchido: responde 200 comum, sem registrar nem mandar e-mail', async () => {
     const res = await pede({ company_website: 'http://spam.example' });
     expect(res.status).toBe(200);

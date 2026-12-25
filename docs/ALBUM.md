@@ -411,7 +411,7 @@ A confirmação do rosto é como a do app do banco: a câmera da frente abre **n
 própria página** (não há campo de arquivo: nada de foto da galeria) e pede
 três quadros, um por passo, cada um depois de uns 2 s de contagem: **de
 frente** e **os dois desafios**, virar o rosto e sorrir, na ordem que o
-servidor sorteia e prende ao token do formulário (`acesso:<slug>:<desafio>`;
+servidor sorteia e prende ao token do formulário (`acesso:<slug>:<desafio>`, 2 h;
 trocar o desafio é recusado). Uma foto ou um vídeo pronto não sabem a ordem.
 ("Abrir a boca" saiu em 13/12/2026, a pedido do dono; pedido antigo com ele
 ainda aparece a quem aprova.) A câmera desliga sozinha no último quadro ou ao sair da

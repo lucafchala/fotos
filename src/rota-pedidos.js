@@ -105,13 +105,13 @@ export async function handleSupportRequest(request, env, nonce, ctx) {
       // rápido cairia aqui também — daí a mensagem pedir só para reenviar.
       const msg = t.reason === 'too-fast'
         ? 'Envio rápido demais. Tente novamente.'
-        : 'O formulário expirou. Recarregue a página e envie novamente.';
+        : 'A página ficou aberta tempo demais. É só enviar de novo.';
       return page(false, msg, values, 403);
     }
   }
 
   const tsOk = await verifyTurnstile(tsToken, env);
-  if (!tsOk) return page(false, 'Verificação de segurança falhou. Recarregue a página e tente novamente.', values, 403);
+  if (!tsOk) return page(false, 'A verificação de segurança não passou. Envie de novo.', values, 403);
 
   if (consent !== '1') {
     return page(false, 'É necessário concordar com a política de privacidade.', values, 400);
@@ -222,13 +222,13 @@ export async function handleRemovalRequest(request, env) {
     });
     if (!t.ok) {
       return t.reason === 'expired'
-        ? jsonErr('O formulário expirou. Recarregue a página e envie novamente.', 410)
+        ? jsonErr('A página ficou aberta tempo demais. Recarregue e envie de novo.', 410)
         : jsonErr('Não foi possível validar o envio. Recarregue a página e tente novamente.', 403);
     }
   }
 
   const tsOk = await verifyTurnstile(body.turnstileToken, env);
-  if (!tsOk) return jsonErr('Verificação de segurança falhou. Recarregue e tente novamente.', 403);
+  if (!tsOk) return jsonErr('A verificação de segurança não passou. Tente de novo.', 403);
 
   if (body.consent !== true) return jsonErr('É necessário concordar com a política de privacidade.', 400);
 
@@ -722,7 +722,7 @@ export async function handleGaleriaRemocao(request, env, ctx) {
     });
     if (!t.ok) {
       return t.reason === 'expired'
-        ? jsonErr('O formulário expirou. Recarregue a página e envie novamente.', 410)
+        ? jsonErr('A página ficou aberta tempo demais. Recarregue e envie de novo.', 410)
         : jsonErr('Não foi possível validar o envio. Recarregue a página e tente novamente.', 403);
     }
   }
@@ -742,7 +742,7 @@ export async function handleGaleriaRemocao(request, env, ctx) {
     semPainel = !planoPago(env);
   }
   if (!(await verifyTurnstile(body.turnstileToken, env))) {
-    return jsonErr('Verificação de segurança falhou. Recarregue e tente novamente.', 403);
+    return jsonErr('A verificação de segurança não passou. Tente de novo.', 403);
   }
 
   const { slug, foto } = body;
