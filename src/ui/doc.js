@@ -14,6 +14,17 @@ const SITE_URL = 'https://fotos.lucafchala.com';
 export function docHTML(doc) {
   const { html, toc } = renderMarkdown(doc.markdown);
 
+  // O título do próprio documento é o da página. O curto de LEGAL_DOCS (menu,
+  // aba e "Anterior/Próximo") saía no topo e o completo logo abaixo: a mesma
+  // coisa duas vezes, em dois <h1>, e o leitor de tela anunciava as duas. Fica
+  // o completo, que traz a sigla pela qual os outros documentos o citam (ROPA,
+  // RIPD, LIA) e mantém a âncora dele.
+  const proprio = /^\s*<h1 id="([^"]*)">([\s\S]*?)<\/h1>/.exec(html);
+  const tituloHTML = proprio
+    ? `<h1 class="doc-title" id="${proprio[1]}">${proprio[2]}</h1>`
+    : `<h1 class="doc-title">${escape(doc.title)}</h1>`;
+  const corpo = proprio ? html.slice(proprio[0].length) : html;
+
   // Documento anterior/próximo, na ordem da Central — evita voltar ao índice
   // a cada documento.
   const idx = LEGAL_DOCS.findIndex(d => d.slug === doc.slug);
@@ -51,7 +62,7 @@ export function docHTML(doc) {
     :root{
       --bg-page:#0a0a0a; --text:#f0ebe5; --text-2:#b0a89e; --text-heading:#e0d8d0; --text-strong:#d0c8be;
       --text-muted:#999; --text-dim:#8c8c8c; --text-dim-2:#888888; --border-dim:#1e1e1e; --border-hair:#141414;
-      --footer-link:#888; --accent:#c0a060; --accent-soft:rgba(192,160,96,.12);
+      --footer-link:#888; --accent:#c0a060;
       --card-bg:#111; --card-bg-hover:#161616; --card-border:#212121; --card-border-hover:#3a3a3a;
       --chip-bg:#141414; --chip-border:#242424; --chip-text:#8a8a8a; --code-bg:#141414;
       --quote-bar:#2a2620;
@@ -60,7 +71,7 @@ export function docHTML(doc) {
       :root{
         --bg-page:#f0ece8; --text:#1a1715; --text-2:#4a4744; --text-heading:#2a2521; --text-strong:#332d28;
         --text-muted:#6b6460; --text-dim:#66605b; --text-dim-2:#6b6560; --border-dim:#ddd9d4; --border-hair:#e5e1db;
-        --footer-link:#6b6460; --accent:#8a6428; --accent-soft:rgba(138,100,40,.10);
+        --footer-link:#6b6460; --accent:#8a6428;
         --card-bg:#fff; --card-bg-hover:#faf8f5; --card-border:#e2ded8; --card-border-hover:#c4bdb3;
         --chip-bg:#f6f3ef; --chip-border:#e2ded8; --chip-text:#6b6460; --code-bg:#f2eee9;
         --quote-bar:#e0d3b8;
@@ -95,27 +106,40 @@ export function docHTML(doc) {
     .doc h2{font-size:1.15rem;font-weight:600;margin:2.5rem 0 .75rem;color:var(--text-heading);line-height:1.35;scroll-margin-top:1.5rem}
     .doc h3{font-size:1rem;font-weight:600;margin:1.9rem 0 .6rem;color:var(--text-heading);scroll-margin-top:1.5rem}
     .doc h4{font-size:.9rem;font-weight:600;margin:1.5rem 0 .5rem;color:var(--text-strong)}
+    /* Palavra mais larga que a tela (a linha de assinatura dos modelos, um
+       endereço comprido) quebra: sem isto a página inteira rolava para o lado
+       no celular. É break-word, e não anywhere: as tabelas, que rolam na
+       própria caixa, não encolhem as colunas por causa dela. */
+    .doc{overflow-wrap:break-word}
     .doc p{font-size:.9rem;line-height:1.75;color:var(--text-2);margin-bottom:.9rem}
     .doc ul,.doc ol{margin:.4rem 0 1.1rem;padding-left:1.35rem}
+    .doc li > :is(ul,ol,pre){margin:.45rem 0 .3rem}
     .doc li{font-size:.9rem;line-height:1.7;color:var(--text-2);margin-bottom:.45rem}
     .doc strong{color:var(--text-strong);font-weight:600}
     .doc em{font-style:italic}
     .doc hr{border:0;border-top:1px solid var(--border-hair);margin:2.5rem 0}
     .doc code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82em;background:var(--code-bg);padding:.15rem .38rem;border-radius:5px;color:var(--text-strong);word-break:break-word}
+    /* Link no meio do texto é sublinhado, como nas outras páginas legais: a cor
+       sozinha dava 1,7:1 com o texto ao lado (6.18.4). */
+    .doc a{text-decoration:underline;text-underline-offset:.15em;text-decoration-thickness:1px}
+    .doc a:hover{text-decoration-thickness:2px}
     /* Vários links destes documentos têm o nome do arquivo como rótulo, e o
        rótulo é código inline. Sem isto, a cor de <code> vence a do link e o
-       item fica com cara de texto morto: é um link que ninguém clica. */
-    .doc a code{color:inherit;background:var(--accent-soft)}
+       item fica com cara de texto morto: é um link que ninguém clica. Sem fundo:
+       no tema claro o tom dele baixava o contraste para 4:1. */
+    .doc a code{color:inherit;background:none;padding:0}
     .doc pre{background:var(--code-bg);border:1px solid var(--card-border);border-radius:10px;padding:.9rem 1rem;overflow-x:auto;margin:0 0 1.1rem}
     .doc pre code{background:none;padding:0;font-size:.78rem;line-height:1.6;color:var(--text-2);white-space:pre}
     .doc blockquote{border-left:3px solid var(--quote-bar);background:var(--card-bg);border-radius:0 10px 10px 0;padding:1rem 1.15rem;margin:1.4rem 0}
     .doc blockquote > *:last-child{margin-bottom:0}
     .doc blockquote h2,.doc blockquote h3{margin-top:.25rem;font-size:.95rem}
     .doc .table-wrap{overflow-x:auto;border:1px solid var(--card-border);border-radius:12px;background:var(--card-bg);margin:0 0 1.4rem}
+    .doc :is(.table-wrap,pre):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     .doc table{width:100%;border-collapse:collapse;font-size:.82rem;min-width:520px}
     .doc th{text-align:left;font-weight:600;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);padding:.8rem 1rem;border-bottom:1px solid var(--card-border);white-space:nowrap}
     .doc td{padding:.8rem 1rem;border-bottom:1px solid var(--border-hair);color:var(--text-2);line-height:1.55;vertical-align:top}
     .doc tr:last-child td{border-bottom:0}
+    .doc thead tr:last-child td{border-bottom:1px solid var(--card-border)}
 
     /* Navegação entre documentos */
     .doc-nav{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:3rem;padding-top:2rem;border-top:1px solid var(--border-hair)}
@@ -145,13 +169,13 @@ export function docHTML(doc) {
   <main>
     <div class="doc-head">
       <span class="doc-tag">${escape(doc.tag)}</span>
-      <h1 class="doc-title">${escape(doc.title)}</h1>
+      ${tituloHTML}
       <p class="doc-summary">${escape(doc.summary)}</p>
     </div>
 
     ${tocHTML}
 
-    <article class="doc">${html}</article>
+    <article class="doc">${corpo}</article>
 
     <nav class="doc-nav">
       ${prev ? `<a href="/legal/${escape(prev.slug)}"><span class="dn-dir">← Anterior</span><span class="dn-title">${escape(prev.title)}</span></a>` : '<span></span>'}

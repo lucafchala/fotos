@@ -80,6 +80,37 @@ describe('página do projeto com vídeo', () => {
     expect(html).toContain('class="video-chip"');
   });
 
+  it('a capa oferece a miniatura grande, e quem não tem volta para a pequena', () => {
+    const html = eventHTML({ ...base, youtubeId: ID }, '2026', null, 'NONCE');
+    expect(html).toContain(`srcset="https://i.ytimg.com/vi/${ID}/hqdefault.jpg 480w, https://i.ytimg.com/vi_webp/${ID}/maxresdefault.webp 1280w" sizes="100vw"`);
+    const ini = html.indexOf('function conferirCapaDeVideo(');
+    const fim = html.indexOf('// Troca a miniatura pelo player', ini);
+    expect(ini).toBeGreaterThan(0);
+    expect(fim).toBeGreaterThan(ini);
+    const conferir = /** @type {(img: unknown, falhou: boolean) => boolean} */ (new Function(`${html.slice(ini, fim)}; return conferirCapaDeVideo;`)());
+    /** @param {string} atual @param {number} l @param {number} a */
+    const img = (atual, l, a) => ({
+      srcset: true, currentSrc: atual, naturalWidth: l, naturalHeight: a,
+      hasAttribute() { return this.srcset; }, removeAttribute() { this.srcset = false; },
+    });
+    const grande = `https://i.ytimg.com/vi_webp/${ID}/maxresdefault.webp`;
+    const pequena = `https://i.ytimg.com/vi/${ID}/hqdefault.jpg`;
+    // Vídeo HD: a grande chegou e fica.
+    const boa = img(grande, 1280, 720);
+    expect(conferir(boa, false)).toBe(false);
+    expect(boa.srcset).toBe(true);
+    // Sem versão grande, o YouTube manda uma imagem cinza de 120×90 com 404, e
+    // o navegador a desenha como se fosse boa. Também quando nem isso vem.
+    for (const [l, a, falhou] of /** @type {const} */ ([[120, 90, false], [36.6, 27.4, false], [0, 0, true]])) {
+      const cinza = img(grande, l, a);
+      expect(conferir(cinza, falhou)).toBe(true);
+      expect(cinza.srcset).toBe(false);
+      expect(conferir(cinza, falhou), 'depois de voltar, não volta de novo').toBe(false);
+    }
+    // A pequena é 4:3 de nascença: não é sinal de falha.
+    expect(conferir(img(pequena, 480, 360), false)).toBe(false);
+  });
+
   it('projeto "em breve" continua mostrando o em breve, não o vídeo', () => {
     const html = eventHTML({ ...base, youtubeId: ID, comingSoon: true }, '2026', null, 'NONCE');
     expect(html).not.toContain('id="yt-hero"');

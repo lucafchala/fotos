@@ -21,6 +21,27 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.18.4] — 24/12/2026
+
+**Documentos legais**
+
+- **O título aparece uma vez só.** Em doze documentos saíam dois, um embaixo do outro: o curto do menu e o completo.
+- **A lista dentro de um passo fica dentro dele.** No plano de incidentes ela saía solta, e a numeração voltava para o 1 no meio do passo a passo.
+- **Os endereços abrem.** O da ANPD, para onde a pessoa pode reclamar, aparecia como texto entre `<` e `>`.
+- **Nada passa da largura da tela no celular.** A autorização de imagem e a avaliação do ECA Digital empurravam a página para o lado, e a linha de assinatura saía cheia de barras.
+- **A Central mostra a data certa da Política de Privacidade.** Dizia 23/12; a política é de 24/12. As duas agora leem a mesma data.
+- A política dá o nome completo de quem responde pelos dados, Luca Ferriani Chala.
+
+**Páginas de projeto**
+
+- **A capa do vídeo ficou nítida.** O site usava a miniatura de 480 px do YouTube em tela cheia; agora usa a de 1280, quando o vídeo tem.
+- **O projeto sem texto se apresenta melhor na busca e no link do WhatsApp.** A descrição era só a data; agora diz também de quem são as fotos, com o nome completo e o @.
+
+**Acessibilidade**
+
+- **Dá para rolar as tabelas e os comandos dos documentos pelo teclado**, e o leitor de tela diz o nome de cada tabela.
+- Os links no meio do texto dos documentos são sublinhados, como já eram nas outras páginas legais. A cor sozinha quase não se distinguia do texto.
+
 ## [6.18.3] — 24/12/2026
 
 **Velocidade**

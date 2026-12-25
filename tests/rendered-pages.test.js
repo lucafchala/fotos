@@ -487,6 +487,17 @@ describe('cartão de pré-visualização do link', () => {
     );
   });
 
+  it('projeto sem texto próprio assina com o nome completo e o @', () => {
+    const descricao = (/** @type {object} */ extra) =>
+      metas(eventHTML({ ...EVENTO, longDescription: '', ...extra }, '2026', null, 'N', 'nd', 'ft')).description;
+    // Só a data era curto demais para o buscador, que montava outro trecho.
+    expect(descricao({})).toBe('15 de janeiro de 2026 · Casamento — Fotos de Luca Ferriani Chala (@lucafchala).');
+    // Com texto próprio, fica o texto.
+    expect(descricao({ longDescription: 'Colação de grau.' })).toBe('15 de janeiro de 2026 · Casamento — Colação de grau.');
+    // Fotos de outra pessoa (a turma): o nome dele não assina.
+    expect(descricao({ galeriaCreditos: '* = Turma 2026' })).toBe('15 de janeiro de 2026 · Casamento');
+  });
+
   it('a página do projeto anuncia acesso restrito', () => {
     const m = metas(eventHTML({ ...EVENTO, accessType: 'family' }, '2026', null, 'N', 'nd', 'ft'));
     expect(m['og:description']).toContain('Acesso restrito');
