@@ -759,7 +759,7 @@ export const SCRIPT_ENVIAR = `
     // passou): o problema é de TODOS os arquivos, e a frase do servidor diz o
     // que fazer. Antes cada arquivo virava "não pôde
     // ser aceito", sem motivo nenhum (achado pelo verifica:envio).
-    if (e && e.passe && st >= 400 && st < 500 && st !== 429) { para(texto || 'A verificação de segurança não passou. Recarregue a página e tente de novo.', it.destino); it.estado = 'fila'; return false; }
+    if (e && e.passe && st >= 400 && st < 500 && st !== 429) { para(texto || 'A verificação de segurança não passou. Toque em "Tentar de novo".', it.destino); it.estado = 'fila'; return false; }
     if (st === 401 && cod === 'passe') {
       if (!e.passeUsado || e.passeUsado === passe) passe = '';
       it.reinicios++;

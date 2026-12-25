@@ -247,7 +247,7 @@ export async function handleEnvioPasse(request, env, ctx) {
   if (!c.ok) return c.status === 503 ? erroDeEnvio('O Google Drive não respondeu agora. Tente de novo em instantes.', 'ocupado', 503) : jsonErr('Não encontrado.', 404);
   if (assinatura && !assinaturaLivre(c.event, assinatura)) return erroDeEnvio('Esse nome já é o de um crédito do álbum. Use o seu nome, ou deixe em branco.', 'nome', 400);
   if (!(await verifyTurnstile(body.turnstileToken, env))) {
-    return jsonErr('A verificação de segurança falhou. Recarregue a página e tente de novo.', 400);
+    return jsonErr('A verificação de segurança não passou. Toque em "Tentar de novo".', 400);
   }
   registraAceite(request, env, ctx, c.event, { alvo: 'envio', texto: CONSENT_LABEL, declaracao: ENVIO_DECLARACAO, nome: assinatura || null, termos: true });
   const passe = await signToken(secret, { purpose: 'envio', scope: c.event.slug, ttlSecs: ENVIO_PASSE_TTL_SECS });

@@ -175,7 +175,7 @@ export async function handleAcessoPedir(request, env, ctx) {
   if (!t.ok) return jsonErr(t.reason === 'too-fast' ? 'Envio rápido demais. Espere um instante e tente de novo.' : 'A página ficou aberta muito tempo. Recarregue e tente de novo.', 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   if (!await checkRateLimit(env, ip, 'acesso-pedir', ACESSO_PEDIDOS_IP_HORA, 3600)) return jsonErr('Muitos pedidos daqui agora. Tente de novo daqui a pouco.', 429);
-  if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança falhou. Tente de novo.', 403);
+  if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança não passou. Tente de novo.', 403);
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event || !aprovacaoLigada(event)) return jsonErr('Não encontrado.', 404);
   if (body.aceite !== true) return jsonErr('Marque a autorização das fotos.', 400);

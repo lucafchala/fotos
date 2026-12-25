@@ -151,7 +151,7 @@ export async function handleDriveLink(request, env, ctx) {
     }
     verificacao = 2;
   } else {
-    if (!await verifyTurnstile(body.turnstileToken, env)) return jsonErr('Verificação de segurança falhou. Recarregue a página e tente novamente.', 403);
+    if (!await verifyTurnstile(body.turnstileToken, env)) return jsonErr('A verificação de segurança não passou. Tente de novo.', 403);
     verificacao = 1;
   }
 

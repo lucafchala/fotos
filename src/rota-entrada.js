@@ -253,7 +253,7 @@ export async function handleEntradaSenha(request, env) {
   if (conhecido && !await peekRateLimit(env, conhecido, 'entrada-senha-aparelho', CONTROLE_SENHA_ERROS_APARELHO_HORA, 3600)) return jsonErr('Muitas tentativas. Tente de novo mais tarde.', 429);
   if (!await peekRateLimit(env, ip, 'entrada-senha-ip', CONTROLE_SENHA_ERROS_IP_HORA, 3600)) return jsonErr('Muitas tentativas. Tente de novo mais tarde.', 429);
   if (!await peekRateLimit(env, `global:${slug}`, 'entrada-senha-dia', CONTROLE_SENHA_ERROS_DIA, 86400)) return jsonErr('Muitas tentativas hoje. Tente amanhã.', 429);
-  if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança falhou. Recarregue e tente de novo.', 403);
+  if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança não passou. Tente de novo.', 403);
   const evento = (await getEvents(env)).find(e => e.slug === slug);
   const senha = typeof body.senha === 'string' ? body.senha.normalize('NFC').trim().slice(0, 100) : '';
   const certa = !!evento && metodosDoControle(evento).senha && !!senha && await senhaPreviaConfere(evento.controleSenha, senha);
@@ -308,7 +308,7 @@ export async function handleEntradaCodigo(request, env, ctx) {
     return res;
   };
   if (honeypotTripped(body[HONEYPOT_FIELD])) return await resposta(codigoAleatorio());
-  if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança falhou. Recarregue e tente de novo.', 403);
+  if (!await verifyTurnstile(String(body.turnstileToken || ''), env)) return jsonErr('A verificação de segurança não passou. Tente de novo.', 403);
   // Do mais barato ao mais caro: IP, endereço, teto do dia (só olhado aqui:
   // quem gasta é o envio de verdade, mas a recusa é igual para todo mundo).
   const porIp = await takeToken(env, ip, 'entrada-code', EMAIL_CODE_SEND_BUCKET);
