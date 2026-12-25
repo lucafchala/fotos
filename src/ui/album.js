@@ -539,6 +539,7 @@ export function albumHTML(p) {
     ${recado ? `<p class="al-recado">${recado.split('\n').map(l => escape(l.trim())).join('<br>')}</p>` : ''}
     ${marca ? `<div class="aj-rodape">${botaoDeAjudaHTML(pai ? baseDoPai : base)}</div>` : ''}
     <span class="al-kick">${escape(titulo)}</span>
+    ${marca && marca.aviso ? `<p class="al-aviso">${escape(marca.aviso)}</p>` : ''}
     <div class="al-legal">${footerLegalLinksHTML(marca ? 'https://fotos.lucafchala.com' : '')}</div>
   </footer>
   ${p.scripts}
@@ -991,6 +992,7 @@ body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
 .al-fim .al-kick{color:var(--sol);font-size:.875rem;font-weight:600}
 ${BOTAO_AJUDA_CSS}
 .al-recado{max-width:40rem;margin:0 auto 1.5rem;font-family:'Open Sans',sans-serif;font-style:normal;font-weight:400;font-size:clamp(1.125rem,3vw,1.375rem);line-height:1.5;color:var(--txt2)}
+.al-aviso{margin-top:.35rem;font-size:.8125rem;color:var(--mudo)}
 .al-legal{margin-top:1.5rem;font-size:.8125rem;color:var(--mudo)}
 .al-legal .footer-actions-legal{display:flex;flex-wrap:wrap;justify-content:center;gap:0 .5rem}
 .al-legal a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 .75rem;color:var(--mudo);text-decoration:none}

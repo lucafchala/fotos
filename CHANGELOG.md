@@ -21,6 +21,12 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.6] — 25/12/2026
+
+- **As páginas do Entre Nós que pedem alguma coisa dizem quem está pedindo.** O pedido de acesso à festa (nome e fotos do rosto) e a entrada de quem cuida do álbum agora dizem quem faz o site, que ele não é do colégio e o que nunca é pedido, com a privacidade e o contato à mão.
+- A entrada de quem cuida do álbum avisa que ninguém precisa de senha para ver as fotos, e leva ao álbum.
+- O rodapé do álbum diz que ele não é um site do Colégio Santa Cruz.
+
 ## [6.19.5] — 25/12/2026
 
 - **Galeria de família ou privada: voltar no dia seguinte não dá mais "página não encontrada".** O acesso vale 12 horas; depois disso, ou ao abrir o link da galeria que alguém mandou, a pessoa cai na página do projeto, de onde entra de novo.

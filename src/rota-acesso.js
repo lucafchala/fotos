@@ -3,7 +3,7 @@
 
 import {
   paiDoAlbum, getEvents, validateSlug, aprovacaoLigada, noteDegraded, exigeAprovacao, marcaDoAlbum, checkRateLimit, sendPedidosDeAcessoAlert,
-  saveEvents,
+  saveEvents, quemFazOAlbum,
 } from './utils.js';
 import {
   DOMINIOS_DE_ALBUM, TURNSTILE_SITE_KEY, ACESSO_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX,
@@ -93,7 +93,8 @@ export async function respondeCadeado(request, env, event, url, nonce) {
   // "turma", e o "voltar" leva às outras formas de entrar (a mesma página).
   const generico = !exigeAprovacao(event);
   const base = {
-    slug, titulo: String(event.title || slug), linha: album ? album.linha : '', nonce, generico,
+    slug, titulo: String(event.title || slug), linha: album ? album.titulo : '', nonce, generico,
+    quem: album ? quemFazOAlbum(album) : 'Site de Luca Ferriani Chala.',
     voltar: generico ? url.pathname : naRaizDoAlbum ? '/' : album ? `https://${album.dominio}/` : '/',
     marca: album ? marcaDoAlbum(album.slug) : null,
   };

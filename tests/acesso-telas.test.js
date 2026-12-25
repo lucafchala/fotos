@@ -18,6 +18,24 @@ function no(/** @type {string} */ id = '') {
   });
 }
 
+describe('quem pede o nome e o rosto diz quem é', () => {
+  // Uma página que pede nome completo e câmera, sem dizer de quem é e comparando com
+  // banco, parece golpe: para a pessoa e para a proteção do navegador.
+  const texto = (/** @type {Record<string, unknown>} */ extra) => paginaDoCadeadoHTML(/** @type {any} */ ({ slug: 'f', titulo: 'Festa', linha: 'Entre Nós', voltar: '/', nonce: 'N', estado: 'pedir', formToken: 't', siteKey: 'k', quem: 'Feito por Fulana.', ...extra }))
+    .replace(/<(style|script)[\s\S]*?<\/\1>/g, ' ').replace(/<!--[\s\S]*?-->/g, ' ');
+
+  it('em todas as telas: quem faz, o que não é pedido, privacidade e contato', () => {
+    for (const estado of ['pedir', 'recusado', 'aguardando', 'aprovado-em-breve', 'indisponivel']) {
+      const t = texto({ estado });
+      for (const s of ['Feito por Fulana.', 'ninguém pede senha, documento nem pagamento', 'href="/privacidade#acesso-aprovacao"', 'fotos.lucafchala.com/suporte']) expect(t, `${estado}: ${s}`).toContain(s);
+    }
+  });
+
+  it('não se compara com banco', () => {
+    for (const generico of [false, true]) expect(texto({ generico })).not.toMatch(/banco/i);
+  });
+});
+
 /** A página sem as folhas de estilo e sem os comentários do script. @param {string} html */
 const soOTexto = html => html.split('</style>').map(p => p.split('<style')[0]).join('').replace(/^\s*\/\/.*$/gm, '');
 

@@ -71,9 +71,11 @@ export const GALERIA_RECADO_MAX = 600;
 // Chave = domínio sem www.; `slug` = o do projeto no painel.
 // ⚠️ O Turnstile só vale nos domínios cadastrados no widget: adicione o
 // domínio lá também, ou todo formulário desta origem é recusado.
-/** @type {Readonly<Record<string, { slug: string, titulo: string, linha: string, assinatura?: string }>>} */
+/** @type {Readonly<Record<string, { slug: string, titulo: string, linha: string, assinatura?: string, autoria?: string, aviso?: string }>>} */
 export const DOMINIOS_DE_ALBUM = Object.freeze({
-  'entrenos2026.com': Object.freeze({ slug: 'entrenos2026', titulo: 'Entre Nós', linha: 'Turma 2026 · Colégio Santa Cruz', assinatura: 'Fotos de Luca F. Chala e Mag' }),
+  // `autoria` e `aviso`: as páginas que pedem alguma coisa (nome, câmera, senha) dizem
+  // quem está pedindo. Sem isso, com o nome do colégio no alto, pareciam golpe.
+  'entrenos2026.com': Object.freeze({ slug: 'entrenos2026', titulo: 'Entre Nós', linha: 'Turma 2026 · Colégio Santa Cruz', assinatura: 'Fotos de Luca F. Chala e Mag', autoria: 'Feito por Luca Ferriani Chala e Mag, para a turma.', aviso: 'Não é um site do Colégio Santa Cruz.' }),
 });
 // Texto de abertura do índice da galeria por capítulos (campo do projeto
 // `galeriaAbertura`): parágrafos separados por linha em branco, sem marcação.
@@ -644,7 +646,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.19.5';
+export const VERSAO = '6.19.6';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)

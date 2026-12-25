@@ -407,7 +407,13 @@ com o "namorada do Fulano"); a **confirmação do rosto**; e, por fim, conferir
 (uma polaroide com a foto de frente e o nome escrito à mão) e enviar, com a
 caixa de autorização.
 
-A confirmação do rosto é como a do app do banco: a câmera da frente abre **na
+**O texto diz quem pede.** Esta página pede nome e rosto num site que a pessoa mal
+conhece: ela diz quem faz o álbum, que não é do colégio e o que nunca é pedido
+(`autoria` e `aviso`, em `DOMINIOS_DE_ALBUM`), e não se compara com banco. Sem isso
+parece golpe, para a pessoa e para a proteção do navegador. Vale para qualquer página
+nova que peça dado, câmera ou senha.
+
+Na confirmação do rosto, a câmera da frente abre **na
 própria página** (não há campo de arquivo: nada de foto da galeria) e pede
 três quadros, um por passo, cada um depois de uns 2 s de contagem: **de
 frente** e **os dois desafios**, virar o rosto e sorrir, na ordem que o

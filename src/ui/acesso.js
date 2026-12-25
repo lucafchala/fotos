@@ -70,7 +70,7 @@ input:focus,textarea:focus{border-color:${P.sol};outline:none}
 /**
  * @param {{ titulo: string, rotulo: string, nonce: string, corpo: string, scripts?: string, marca?: Marca, estilo?: string, descricao?: string }} p
  */
-export function pagina({ titulo, rotulo, nonce, corpo, scripts = '', marca = null, estilo = '', descricao = 'Só para a turma: peça acesso com o seu nome e a confirmação do rosto.' }) {
+export function pagina({ titulo, rotulo, nonce, corpo, scripts = '', marca = null, estilo = '', descricao = 'As fotos desta festa são só para a turma. Peça acesso.' }) {
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -98,7 +98,7 @@ ${scripts}
 
 // A tela do cadeado em etapas (6.3.0, pedido do dono: "uma coisa de cada
 // vez"). O que é a festa; o nome; quem é você; a confirmação do rosto pela
-// câmera; conferir e enviar. A confirmação é como a do app do banco: a câmera
+// câmera; conferir e enviar. Na confirmação, a câmera
 // abre na própria página (sem foto da galeria) e pede três quadros, de frente
 // e os dois desafios que o servidor sorteou (src/acesso-prova.js). Na última
 // etapa, o quadro de frente vira uma polaroide com o nome escrito à mão, como
@@ -196,6 +196,8 @@ main{width:min(30rem,100%);min-height:100vh;min-height:100svh;display:flex;flex-
 .ac-nota{font-size:.88rem;color:${P.mudo}}
 .rodape{margin-top:auto;padding-top:1.7rem}
 .rodape .volta{margin:0}
+.ac-links{display:flex;flex-wrap:wrap;gap:0 1.1rem;font-size:.88rem}
+.ac-links a{display:inline-flex;align-items:center;min-height:44px;color:${P.txt2}}
 @media (prefers-reduced-motion:reduce){.passo.entra,.passo.entra-tras,.bio.tem .bio-oval img,.bio-flash.vai,.ac-icone.espera::after,.bio-tempo.corre::after{animation:none!important}.ac-check circle,.ac-check path{animation:none!important;stroke-dashoffset:0}}
 `;
 
@@ -220,14 +222,17 @@ export const ROTULO_DO_DESAFIO = Object.freeze({ frente: 'De frente', virar: 'Vi
  * @param {{
  *   slug: string, titulo: string, linha: string, voltar: string, nonce: string,
  *   estado: EstadoDoCadeado, nome?: string, emBreve?: boolean,
- *   formToken?: string, desafio?: string, siteKey?: string, marca?: Marca, generico?: boolean,
+ *   formToken?: string, desafio?: string, siteKey?: string, marca?: Marca, generico?: boolean, quem?: string,
  * }} p
  * `generico`: o método "Aprovação" de um projeto comum (#136), com os textos
  * sem "turma", "festa" e "álbum". O evento só para aprovados segue como era.
+ * `quem`: quem faz o site. Uma página que pede nome e rosto diz quem está pedindo.
  */
-export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado, nome = '', emBreve = false, formToken = '', desafio = 'virar-sorrir', siteKey = '', marca = null, generico = false }) {
+export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado, nome = '', emBreve = false, formToken = '', desafio = 'virar-sorrir', siteKey = '', marca = null, generico = false, quem = '' }) {
   const cabeca = `<span class="selo">${ICONE_CADEADO}${generico ? 'Acesso por aprovação' : 'Só para a turma'}</span>${linha ? `<span class="k">${escape(linha)}</span>` : ''}<h1>${escape(titulo)}</h1>`;
-  const rodape = `<div class="rodape"><a class="volta" href="${escape(voltar)}">${generico ? '← Outras formas de entrar' : '← Voltar ao álbum'}</a></div>`;
+  const rodape = `<div class="rodape"><a class="volta" href="${escape(voltar)}">${generico ? '← Outras formas de entrar' : '← Voltar ao álbum'}</a>
+<p class="ac-nota">${quem ? `${escape(quem)} ` : ''}Aqui ninguém pede senha, documento nem pagamento.</p>
+<p class="ac-links"><a href="/privacidade#acesso-aprovacao">Privacidade</a><a href="https://fotos.lucafchala.com/suporte">Fale com a gente</a></p></div>`;
   /** Uma tela de estado: o título da festa, um ícone e o que está acontecendo. @param {string} icone @param {string} miolo */
   const estadoHTML = (icone, miolo) => `<div class="passo">${cabeca}${icone}${miolo}</div>${rodape}`;
   if (estado === 'aguardando') {
@@ -260,7 +265,7 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
 <section class="passo" data-p="0">
   ${cabeca}
   <p>${generico ? 'As fotos deste projeto têm o acesso controlado. Para entrar, peça acesso:' : 'As fotos desta festa são só para quem estava lá. Para entrar, peça acesso:'}</p>
-  <ol class="ac-como"><li>Seu nome</li><li>Quem é você</li><li>A confirmação do rosto, pela câmera</li></ol>
+  <ol class="ac-como"><li>Seu nome</li><li>Quem é você</li><li>Três fotos do seu rosto, pela câmera</li></ol>
   <p class="dica">${generico ? 'Quem organiza o projeto confere e libera.' : 'Quem organiza o álbum confere e libera.'}${emBreve ? ' As fotos ainda estão chegando, mas você já pode pedir.' : ''}</p>
   ${aviso}
   <button type="button" class="btn b1 grande" id="ac-comecar">Pedir acesso</button>
@@ -285,8 +290,8 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
   </div>
 </section>
 <section class="passo" data-p="3" hidden>
-  <h2 id="ac-t3" tabindex="-1">Confirmação do rosto</h2>
-  <p class="dica">A câmera abre aqui e você segue três passos rápidos, como no app do banco. Só quem aprova vê as fotos.</p>
+  <h2 id="ac-t3" tabindex="-1">Fotos do seu rosto</h2>
+  <p class="dica">A câmera abre aqui para três fotos rápidas. Elas servem para confirmar que é você, e só quem aprova vê.</p>
   <div class="bio" id="ac-bio">
     <div class="bio-oval"><video id="ac-video" playsinline muted autoplay aria-hidden="true"></video>${GUIA_DO_ROSTO}<img id="ac-previa" alt="A sua foto de frente"><span class="bio-flash" id="ac-flash"></span></div>
   </div>
@@ -326,7 +331,7 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
 ${rodape}`;
   return pagina({
     titulo, rotulo: titulo, nonce, marca, corpo, estilo: CSS_CADEADO,
-    ...(generico ? { descricao: 'Peça acesso com o seu nome e a confirmação do rosto.' } : {}),
+    ...(generico ? { descricao: 'As fotos deste projeto têm o acesso controlado. Peça acesso.' } : {}),
     scripts: `<script nonce="${escape(nonce)}">${generico ? semFesta(SCRIPT_PEDIDO).replace("'Da turma'", "'Na lista'") : SCRIPT_PEDIDO}</script>`,
   });
 }
@@ -467,7 +472,7 @@ const SCRIPT_PEDIDO = `(function () {
     if (n === 1 && !/[A-Za-zÀ-ÿ]{2,}.* +.*[A-Za-zÀ-ÿ]{2,}/.test(nomeEl.value.trim())) { msg('Escreva o nome e o sobrenome.'); nomeEl.focus(); return false; }
     if (n === 2 && !quem) { msg('Escolha uma das opções.'); return false; }
     if (n === 2 && quem === 'outro' && recadoEl.value.trim().length < 2) { msg('Conte quem você é: por exemplo, namorada do Fulano.'); recadoEl.focus(); return false; }
-    if (n === 3 && quadros.length !== SEQUENCIA.length) { msg('Falta a confirmação do rosto.'); return false; }
+    if (n === 3 && quadros.length !== SEQUENCIA.length) { msg('Faltam as fotos do seu rosto.'); return false; }
     return true;
   }
   function vai(n) {
@@ -684,7 +689,7 @@ const SCRIPT_PEDIDO = `(function () {
   f.addEventListener('submit', function (ev) {
     ev.preventDefault();
     if (atual !== 4 || enviando) return;
-    if (quadros.length !== SEQUENCIA.length) { mostra(3, true); msg('Falta a confirmação do rosto.'); return; }
+    if (quadros.length !== SEQUENCIA.length) { mostra(3, true); msg('Faltam as fotos do seu rosto.'); return; }
     if (!document.getElementById('ac-aceite').checked) { msg('Marque a autorização das fotos.'); return; }
     if (tsFalhou) { msg('A verificação de segurança não carregou (um bloqueador pode estar impedindo).'); return; }
     msg('');
