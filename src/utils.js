@@ -3775,13 +3775,19 @@ export function filhosDoAlbum(eventos, slugDoAlbum) {
  * ícone da tela inicial, nome no cartão de link. Sem domínio próprio: null (as
  * páginas seguem com a marca do fotos e o manifest dele).
  * @param {string} slug
- * @returns {{ icone: string, apple: string, siteName: string, nome: string } | null}
+ * @returns {{ icone: string, apple: string, siteName: string, nome: string, aviso?: string } | null}
  */
 export function marcaDoAlbum(slug) {
   const dono = paiDoAlbum(slug) || slug;
   const a = Object.values(DOMINIOS_DE_ALBUM).find(x => x.slug === dono);
-  return a ? { icone: '/icon-entrenos.svg', apple: '/apple-touch-entrenos.png', siteName: `${a.titulo} · ${a.linha}`, nome: a.titulo } : null;
+  return a ? { icone: '/icon-entrenos.svg', apple: '/apple-touch-entrenos.png', siteName: `${a.titulo} · ${a.linha}`, nome: a.titulo, aviso: a.aviso } : null;
 }
+
+/**
+ * Quem faz o álbum, numa frase: para as páginas que pedem alguma coisa a quem entra.
+ * @param {{ autoria?: string, aviso?: string }} album
+ */
+export const quemFazOAlbum = album => [album.autoria, album.aviso].filter(Boolean).join(' ');
 
 /**
  * O começo dos links da galeria NESTA página (v3.8.3): no domínio do próprio
