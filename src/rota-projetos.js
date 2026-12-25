@@ -354,10 +354,9 @@ export async function handleCreateEvent(request, env) {
   const erroAprovacao = erroDoEventoSoParaAprovados(event, events);
   if (erroAprovacao) return jsonErr(erroAprovacao, 400);
   if (await pastaDentroDoAlbum(env, event, events)) return jsonErr(ERRO_PASTA_DENTRO_DO_ALBUM, 400);
-  const erroLista = await salvaListaDoControle(env, body, event, null);
-  if (erroLista) return erroLista;
   events.push(event);
-  await saveEvents(env, events);
+  const erroLista = await saveEvents(env, events, { antes: () => salvaListaDoControle(env, body, event, null) });
+  if (erroLista) return erroLista;
   // O endereço pode ter sido de um projeto excluído: a marca de apagar dele
   // não pode atingir o índice deste.
   if (/** @type {any} */ (event).buscaRosto === true) {
@@ -452,11 +451,13 @@ export async function handleUpdateEvent(request, env, path) {
   const erroAprovacao = erroDoEventoSoParaAprovados(updated, events);
   if (erroAprovacao) return jsonErr(erroAprovacao, 400);
   if (await pastaDentroDoAlbum(env, updated, events)) return jsonErr(ERRO_PASTA_DENTRO_DO_ALBUM, 400);
-  const erroLista = await salvaListaDoControle(env, body, updated, existing);
-  if (erroLista) return erroLista;
   await poeProporcoes(env, updated);
   events[idx] = updated;
-  await saveEvents(env, events);
+  // A lista de e-mails do controle vai antes, com a vez de gravar já garantida:
+  // refeita do começo, ela não veria mais quem saiu, e o cookie dessa pessoa
+  // seguiria valendo.
+  const erroLista = await saveEvents(env, events, { antes: () => salvaListaDoControle(env, body, updated, existing) });
+  if (erroLista) return erroLista;
   // Foto ocultada pelo formulário do painel: as cópias dela saem do R2.
   await apagaCopiasDasOcultadas(env, existing.fotosOcultas, updated.fotosOcultas);
   await acertaAsPastas(env, existing, updated);
@@ -658,10 +659,9 @@ export async function handleDeleteCategory(request, env) {
   const cats = await getCategories(env);
   if (!cats.includes(name)) return jsonErr('Categoria não encontrada.', 404);
 
-  const remaining = cats.filter(c => c !== name);
-  await saveCategories(env, remaining);
-
-  // Clear the deleted category from any event that referenced it.
+  // Clear the deleted category from any event that referenced it. Antes de a
+  // categoria sair: refeito do começo (outra gravação no meio), o pedido não a
+  // acharia mais, e os projetos ficariam apontando para ela.
   const events = await getEvents(env, true);
   /** @type {Revs} */
   const revs = {};
@@ -670,6 +670,8 @@ export async function handleDeleteCategory(request, env) {
     if (e.category === name) { e.category = ''; carimba(e, revs); cleared++; }
   }
   if (cleared > 0) await saveEvents(env, events);
+  const remaining = cats.filter(c => c !== name);
+  await saveCategories(env, remaining);
 
   return jsonOk({ categories: remaining, cleared, revs });
 }

@@ -21,6 +21,12 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.10] — 25/12/2026
+
+- **Duas mudanças ao mesmo tempo não se apagam mais (#494).** Se alguém salvasse um projeto segundos depois de outra pessoa ocultar uma foto, a foto podia voltar ao ar, e as duas telas diziam "salvo". Agora o site confere antes de gravar e refaz a segunda mudança em cima da primeira. Vale para os projetos, para os pedidos de remoção e para a prestação de contas.
+- **Documentos legais:** os links para o documento anterior e o próximo têm nome para o leitor de tela.
+- **Por dentro:** um pedido que oculta uma foto termina mesmo se a aba for fechada no meio. Excluir uma categoria tira a categoria dos projetos antes de apagá-la da lista.
+
 ## [6.19.9] — 25/12/2026
 
 - **Leitor de tela:** a entrada de quem cuida do álbum e a página de erro do login não diziam onde começa o conteúdo principal. Eram as duas últimas páginas do site sem isso.

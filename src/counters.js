@@ -621,6 +621,65 @@ export class RateLimiter extends DurableObject {
     return String(valor);
   }
 
+  // -- A vez de gravar uma chave do KV (6.19.10, src/gravacao.js) --------------
+  // `v`: { rev, vez? } — o número da última versão gravada e quem está gravando
+  // agora ({ rev, ate }). `t`: o texto dessa versão ('' = grande demais para
+  // copiar). Sem alarme: o objeto não é recolhido.
+
+  /** A última versão gravada (`rev` 0: nenhuma ainda). */
+  async leVersao() {
+    /** @type {{ rev: number } | undefined} */
+    const v = await this.ctx.storage.get('v');
+    const t = await this.ctx.storage.get('t');
+    return { rev: v && Number.isSafeInteger(v.rev) ? v.rev : 0, texto: typeof t === 'string' ? t : '' };
+  }
+
+  /**
+   * Pede a vez de gravar. Atômico como `check()`: nenhum `await` entre a leitura
+   * e a gravação.
+   * @param {{ rev: number | null, visto: number | null }} de a versão de onde o texto novo partiu (ver Versao, em gravacao.js)
+   * @param {number} prazoMs quanto dura a vez
+   * @param {number} sumidaMs por quanto tempo uma vez que ninguém confirmou ainda conta
+   * @returns {Promise<{ ok: true, rev: number } | { ok: false, rev: number, motivo: 'ocupada' | 'velha' }>}
+   */
+  async reservaVersao(de, prazoMs, sumidaMs) {
+    const agora = Date.now();
+    /** @type {{ rev: number, vez?: { rev: number, ate: number } } | undefined} */
+    const v = await this.ctx.storage.get('v');
+    const rev = v && Number.isSafeInteger(v.rev) ? v.rev : 0;
+    const vez = v && v.vez && Number.isSafeInteger(v.vez.rev) && Number.isFinite(v.vez.ate) ? v.vez : null;
+    if (vez && vez.ate > agora) return { ok: false, rev, motivo: 'ocupada' };
+    // Alguém pediu a vez e sumiu: a gravação dele pode ter chegado ao KV. Até a
+    // cópia velha vencer em todo lugar, só passa quem já leu a dele.
+    const piso = vez && vez.ate + sumidaMs > agora ? vez.rev : rev;
+    // Texto sem número não se compara: basta ninguém ter gravado desde a leitura.
+    const velha = typeof de.rev === 'number' ? de.rev < piso : typeof de.visto === 'number' && de.visto < rev;
+    if (velha) return { ok: false, rev, motivo: 'velha' };
+    const nova = Math.max(rev, vez ? vez.rev : 0, de.rev || 0) + 1;
+    await this.ctx.storage.put('v', { rev, vez: { rev: nova, ate: agora + prazoMs } });
+    return { ok: true, rev: nova };
+  }
+
+  /**
+   * O KV aceitou a versão `rev`: ela passa a ser a última. Vez que já é de outro
+   * não muda nada.
+   * @param {number} rev @param {string} texto
+   */
+  async confirmaVersao(rev, texto) {
+    /** @type {{ vez?: { rev: number } } | undefined} */
+    const v = await this.ctx.storage.get('v');
+    if (!v || !v.vez || v.vez.rev !== rev) return false;
+    await this.ctx.storage.put({ v: { rev }, t: String(texto) });
+    return true;
+  }
+
+  /** A gravação não aconteceu: devolve a vez. @param {number} rev */
+  async soltaVersao(rev) {
+    /** @type {{ rev: number, vez?: { rev: number } } | undefined} */
+    const v = await this.ctx.storage.get('v');
+    if (v && v.vez && v.vez.rev === rev) await this.ctx.storage.put('v', { rev: v.rev });
+  }
+
   // Zera o objeto: janela, balde e alarme. Só a PRÉVIA chama (a ação "Zerar
   // os limites deste aparelho", src/previa.js), e cada prévia tem os Durable
   // Objects dela — em produção nenhuma rota chega aqui. Objeto vazio é

@@ -177,7 +177,7 @@ export function docHTML(doc) {
 
     <article class="doc">${corpo}</article>
 
-    <nav class="doc-nav">
+    <nav class="doc-nav" aria-label="Outros documentos">
       ${prev ? `<a href="/legal/${escape(prev.slug)}"><span class="dn-dir">← Anterior</span><span class="dn-title">${escape(prev.title)}</span></a>` : '<span></span>'}
       ${next ? `<a href="/legal/${escape(next.slug)}" class="dn-next"><span class="dn-dir">Próximo →</span><span class="dn-title">${escape(next.title)}</span></a>` : ''}
     </nav>

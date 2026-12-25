@@ -233,6 +233,9 @@ export async function checkAuth(request, env) {
   return null;
 }
 
+/** @type {WeakMap<Request, string>} */
+const _corpos = new WeakMap();
+
 // Corpo JSON que os handlers podem indexar sem medo, ou `null`.
 //
 // `request.json()` só LANÇA quando o texto não é JSON. `null`, `42` e `"oi"`
@@ -255,12 +258,17 @@ export async function checkAuth(request, env) {
  * @returns {Promise<Record<string, any>|null>}
  */
 export async function readJsonBody(request, max = CORPO_JSON_MAX) {
-  let texto;
-  try {
-    texto = await lerTexto(request, max);
-  } catch (e) {
-    if (e instanceof CorpoGrandeDemais) throw e;
-    return null;
+  // O corpo só se lê uma vez, e um pedido pode ser refeito do começo (`insiste`,
+  // em gravacao.js). Guarda o texto, não o objeto: o tratador mexe nele.
+  let texto = _corpos.get(request);
+  if (texto === undefined) {
+    try {
+      texto = await lerTexto(request, max);
+    } catch (e) {
+      if (e instanceof CorpoGrandeDemais) throw e;
+      return null;
+    }
+    _corpos.set(request, texto);
   }
   try {
     const body = JSON.parse(texto);

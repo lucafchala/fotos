@@ -534,6 +534,19 @@ staged data loss: the `saveEvents` that follows would write the old list back
 over the new one, deleting every project changed since the copy was taken.
 Failing costs the owner an error message; the alternative costs the projects.
 
+**Two writes at once (v6.19.10, #494).** The whole project list is one KV value,
+so every change is read-all, edit, write-all, and KV has no compare-and-swap.
+Each Cloudflare location also keeps its own copy for up to 30 s. Two changes a
+few seconds apart, from two people or two devices, used to end with only the
+second one stored and "saved" on both screens. The case that matters here: a
+photo hidden to honour a removal request could come back because someone saved
+another project right after. `saveEvents()` now asks a Durable Object for its
+turn, naming the version it started from (`src/gravacao.js`). A write that
+started from an old version is refused before anything is stored, and the Worker
+runs the request again on top of the new one. The ledger (`contas`) goes through
+the same path. If the object is unreachable the write goes ahead unchecked, as
+before, and healthz says so: a panel that can't hide a photo is the worse failure.
+
 ### The panel and the support form in a KV outage — opposite answers on purpose
 
 Outside the photo path, two routes still answered a KV outage with the generic

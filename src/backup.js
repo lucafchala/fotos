@@ -564,7 +564,7 @@ export async function handleRestoreBackup(request, env) {
   const current = await getEvents(env, true);
   const doBackup = ehPrevia(env) ? neutralizaLinksRestritosNaPrevia(body.events) : body.events;
   const { events: merged, added, updated, skipped, slugsRepetidos } = mergeRestore(current, doBackup);
-  await saveEvents(env, merged);
+  await saveEvents(env, merged, { base: current });
   // `categories` e `removalRequestsAdded` entram depois, só quando o backup
   // traz essas seções (v2). A forma inferida do literal não as inclui.
   // `skipped` é dito sempre: um evento do backup que não entrou (sem id ou
