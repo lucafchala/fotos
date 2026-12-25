@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.3] — 25/12/2026
+
+- **Fechar a foto logo depois de abrir funciona de primeira.** O × e a tecla Esc eram ignorados no quase meio segundo da abertura, e era preciso tocar de novo.
+
 ## [6.19.2] — 25/12/2026
 
 - **Impressas ou salvas em PDF, as páginas de texto saem em preto.** Com o tema escuro, a prestação de contas, os números do álbum, a ajuda e os documentos legais saíam em cinza-claro, porque o navegador não imprime o fundo.
