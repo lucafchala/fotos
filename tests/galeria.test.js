@@ -273,19 +273,21 @@ describe('listaPasta — a pasta lida pela Drive API', () => {
 
 // ---------------------------------------------------------------------------
 describe('/galeria/<slug> — só o dono', () => {
-  it('álbum de família, sem sessão: o 404 de rota inexistente, sem chamar o Google nem ler sessão no KV', async () => {
+  it('álbum de família, sem sessão: volta à página do projeto, sem chamar o Google nem ler sessão no KV', async () => {
     await virarFamilia();
     const res = await get('/galeria/formatura', { logado: false });
-    expect(res.status).toBe(404);
-    expect(await res.text()).toContain('Página não encontrada');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('/formatura');
+    expect(res.headers.get('X-Robots-Tag')).toMatch(/noindex/);
+    expect(await res.text()).toBe('');
     expect(chamadas).toHaveLength(0);
     expect(env.FOTOS._leituras.some(k => k.startsWith('admin_session:'))).toBe(false);
   });
 
-  it('álbum de família, cookie de sessão inválido também é 404', async () => {
+  it('álbum de família, cookie de sessão inválido também volta à página do projeto', async () => {
     await virarFamilia();
     const res = await worker.fetch(new Request(SITE + '/galeria/formatura', { headers: { Cookie: `__Host-session=${'f'.repeat(64)}` } }), env, ctx);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(302);
     expect(chamadas).toHaveLength(0);
   });
 
@@ -340,10 +342,10 @@ describe('/galeria/<slug> — só o dono', () => {
 
 // ---------------------------------------------------------------------------
 describe('/galeria/<slug>/baixar/<id> — downloads', () => {
-  it('álbum de família, sem sessão: 404, sem chamar o Google', async () => {
+  it('álbum de família, sem sessão: 403, sem chamar o Google', async () => {
     await virarFamilia();
     const res = await get('/galeria/formatura/baixar/FOTO_DEZ_00010?v=max', { logado: false });
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
     expect(chamadas).toHaveLength(0);
   });
 
@@ -969,13 +971,32 @@ describe('galeria aberta ao visitante', () => {
     expect((await visita('/galeria/formatura/baixar/FOTO_DEZ_00010?v=redes')).status).toBe(200);
   });
 
-  it('álbum de família sem passe, com passe de outro álbum, de outro propósito ou forjado: 404', async () => {
+  it('álbum de família sem passe, com passe vencido, de outro álbum, de outro propósito ou forjado: volta ao portão', async () => {
     await comFamilia();
-    expect((await visita('/galeria/formatura')).status).toBe(404);
-    expect((await visita('/galeria/formatura/baixar/FOTO_DEZ_00010?v=redes')).status).toBe(404);
-    expect((await visita('/galeria/formatura', await passe('outro-album'))).status).toBe(404);
-    expect((await visita('/galeria/formatura', await passe('formatura', 'drive'))).status).toBe(404);
-    expect((await visita('/galeria/formatura', 'zzz.forjado')).status).toBe(404);
+    const vencido = await assinaPasse(SEGREDO, { purpose: 'galeria', scope: 'formatura', ttlSecs: -60 });
+    for (const token of ['', vencido, await passe('outro-album'), await passe('formatura', 'drive'), 'zzz.forjado']) {
+      const r = await visita('/galeria/formatura', token);
+      expect(r.status, token).toBe(302);
+      expect(r.headers.get('Location'), token).toBe('/formatura');
+      // O arquivo não redireciona: num link com "download", o navegador salvaria a página como foto.
+      const d = await visita('/galeria/formatura/baixar/FOTO_DEZ_00010?v=redes', token);
+      expect(d.status, token).toBe(403);
+      expect(await d.text(), token).toContain('href="/formatura"');
+    }
+  });
+
+  it('galeria de família aberta além das 12 h: o script diz que o acesso venceu, e não que a foto sumiu', async () => {
+    await comFamilia();
+    const r = await worker.fetch(new Request(`${SITE}/galeria/formatura/baixar/FOTO_DEZ_00010?v=max&p=1`, { headers: { Accept: '*/*' } }), env, ctx);
+    expect(r.status).toBe(403);
+    expect((await r.json()).error).toContain('acesso a esta galeria venceu');
+  });
+
+  it('a página do projeto de família não devolve à galeria (nem com apresentação): sem laço', async () => {
+    const eventos = structuredClone(EVENTOS);
+    Object.assign(eventos[0], { accessType: 'family', galeriaCapitulos: true, galeriaAbertura: 'Bem-vindos' });
+    await saveEvents(env, eventos);
+    expect((await visita('/formatura')).status).toBe(200);
   });
 
   it('álbum de família com o passe do álbum: abre', async () => {
@@ -1209,8 +1230,8 @@ describe('galeria pública no Google', () => {
       expect(res.headers.get('X-Robots-Tag'), tipo).toMatch(/noindex/);
       expect(res.headers.get('Cache-Control'), tipo).toMatch(/no-store/);
       expect(metaRobots(await res.text()), tipo).toBe('noindex,nofollow');
-      // E sem o passe, o 404 de sempre.
-      expect((await visitante('/galeria/formatura')).status, tipo).toBe(404);
+      // E sem o passe, a galeria não abre.
+      expect((await visitante('/galeria/formatura')).status, tipo).toBe(302);
     }
   });
 

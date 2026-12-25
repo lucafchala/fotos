@@ -10,7 +10,7 @@ import {
 } from './drive.js';
 import { getEvents, baseDaGaleria, verifySession, albumLancado, isRestrictedAccess, exigeAprovacao, filhosDoAlbum, bumpCounter, takeToken, escape } from './utils.js';
 import { html, notFound, signingSecret, mintFormToken, adminHtml, redirect, tooManyRequests, contentDisposition, jsonOk, errorPage, jsonErr } from './respostas.js';
-import { podeVerGaleria } from './galeria-acesso.js';
+import { podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
 import { ajudaHTML } from './ui/ajuda.js';
 import { contasPublicadas } from './rota-contas.js';
 import { comFaixaDeValidade, respondeControle } from './rota-entrada.js';
@@ -54,13 +54,28 @@ async function eventosFechadosDe(env, event) {
 }
 
 /**
+ * A resposta para quem `podeVerGaleria` recusou: família/privado volta à página do
+ * projeto; o resto é o mesmo 404 de uma rota inexistente. Arquivo não redireciona:
+ * num link com `download`, o navegador salvaria a página no lugar da foto.
+ * @param {Request} request @param {Env} env @param {string} slug @param {{ arquivo?: boolean }} [o]
+ */
+async function semAcesso(request, env, slug, { arquivo = false } = {}) {
+  if (!await faltaSoOPasse(request, env, slug)) return notFound();
+  const res = !arquivo ? redirect(`/${slug}`)
+    : (request.headers.get('Accept') || '').includes('text/html') ? errorPage('Entre de novo', `Esta galeria é só para convidados, e o acesso vale 12 horas. Entre pela <a href="/${slug}">página do projeto</a>.`, 403)
+    : jsonErr(MSG_PASSE_VENCIDO, 403);
+  res.headers.set('X-Robots-Tag', 'noindex');
+  return res;
+}
+
+/**
  * "Turma em números" (v3.9.1, src/ui/numeros.js): a retrospectiva do álbum,
  * do resumo que já existe (sem ler o Drive de novo além da lista de eventos,
  * que tem cache). Mesmo portão da galeria; só álbum com eventos (capítulos).
  * @param {Request} request @param {Env} env @param {string} slug @param {string} nonce @param {ExecutionContext} [ctx]
  */
 export async function handleNumeros(request, env, slug, nonce, ctx) {
-  if (!await podeVerGaleria(request, env, slug)) return notFound();
+  if (!await podeVerGaleria(request, env, slug)) return await semAcesso(request, env, slug);
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event) return notFound();
   const alvo = await alvoDaGaleria(env, event, '', false, ctx);
@@ -79,7 +94,7 @@ export async function handleNumeros(request, env, slug, nonce, ctx) {
  * @param {Request} request @param {Env} env @param {string} slug @param {string} tema @param {string} nonce
  */
 export async function handleAjuda(request, env, slug, tema, nonce) {
-  if (!await podeVerGaleria(request, env, slug)) return notFound();
+  if (!await podeVerGaleria(request, env, slug)) return await semAcesso(request, env, slug);
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event) return notFound();
   const pagina = ajudaHTML({ event, tema, base: baseDaGaleria(slug, new URL(request.url).hostname), nonce, contas: !!event.pixChave && await contasPublicadas(env) });
@@ -118,7 +133,7 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
     // Evento só para aprovados (v6.3.0): no lugar do 404, a tela do cadeado —
     // o pedido de acesso, sem nada do evento além do título.
     const fechado = (await getEvents(env)).find(e => e.slug === slug);
-    return fechado && exigeAprovacao(fechado) ? await respondeCadeado(request, env, fechado, url, nonce) : notFound();
+    return fechado && exigeAprovacao(fechado) ? await respondeCadeado(request, env, fechado, url, nonce) : await semAcesso(request, env, slug);
   }
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event) return notFound();
@@ -496,7 +511,7 @@ async function linkAntigoDeDownload(request, env, event, fileId, url, ctx) {
  * @param {string} [capSlug]
  */
 async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = '') {
-  if (!await podeVerGaleria(request, env, slug)) return notFound();
+  if (!await podeVerGaleria(request, env, slug)) return await semAcesso(request, env, slug, { arquivo: true });
   if (!idDriveValido(fileId)) return notFound();
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event || !pastaDoDrive(event.driveUrl)) return notFound();
@@ -717,7 +732,7 @@ async function videoDaGaleria(request, env, slug, fileId, ctx, capSlug = '') {
     res.headers.set('Server-Timing', `checagem;dur=${tChecagem - t0}, ${fonte};dur=${tFonte - tChecagem}`);
     return res;
   };
-  if (!await podeVerGaleria(request, env, slug)) return notFound();
+  if (!await podeVerGaleria(request, env, slug)) return await semAcesso(request, env, slug, { arquivo: true });
   if (!idDriveValido(fileId)) return notFound();
   const event = (await getEvents(env)).find(e => e.slug === slug);
   if (!event || !pastaDoDrive(event.driveUrl)) return notFound();

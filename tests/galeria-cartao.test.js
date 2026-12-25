@@ -191,16 +191,17 @@ describe('álbum família/privado não vaza capa nem capítulo no cartão', () =
     await saveEvents(env, [{ ...EVENTO, accessType: 'family', thumbnailUrl: COVER }]);
   });
 
-  it('um robô (sem o passe) recebe 404, sem nada do álbum', async () => {
+  it('um robô (sem o passe) é levado à página do projeto, que não conta capítulo nem foto da galeria', async () => {
     for (const caminho of ['/galeria/formatura', '/galeria/formatura/abertura']) {
       const res = await get(caminho);
-      expect(res.status, caminho).toBe(404);
-      const corpo = await res.text();
-      expect(corpo, caminho).not.toContain('og:image');
-      expect(corpo, caminho).not.toContain('Abertura');
-      expect(corpo, caminho).not.toContain('FOTO_A1_000001');
-      expect(corpo, caminho).not.toContain('CAPA_PROJETO_0001');
+      expect(res.status, caminho).toBe(302);
+      expect(res.headers.get('Location'), caminho).toBe('/formatura');
+      expect(await res.text(), caminho).toBe('');
     }
+    const projeto = await (await get('/formatura')).text();
+    expect(projeto).toContain('Acesso restrito');
+    expect(projeto).not.toContain('Abertura');
+    expect(projeto).not.toContain('FOTO_A1_000001');
   });
 
   it('quem tem acesso (o dono) recebe um cartão genérico: sem capa, sem capítulo, sem contagem', async () => {

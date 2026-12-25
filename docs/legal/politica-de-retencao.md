@@ -47,11 +47,14 @@ exceções nomeadas na própria tabela (cópias de backup, prévia, fotografias)
 | **As três fotos do rosto do pedido de acesso** (R2 `acesso/<slug>/<id>.jpg`, `<id>-2.jpg`, `<id>-3.jpg`, v6.3.0) | **Até a decisão; na liberação automática, até a conferência; no máximo 7 dias** (`ACESSO_PEDIDO_VALIDADE_DIAS`) | Pedido | Apagadas quando quem aprova aprova ou recusa; as de quem entrou sozinho (6.6.0), no "Está certo" (`confereLiberado`). O cron diário (`podaPedidos`) recusa o pedido parado há 6 dias (`ACESSO_CORTE_DIAS`), e uma varredura diária apaga o que passar do prazo; apagadas com o projeto (`apagaAcessoDoProjeto`). Na Amazon, nada fica: a comparação (ao enviar ou a pedido de quem aprova) nunca usa `IndexFaces` | Minimização (art. 6º, III); menores (art. 14) |
 | **Pedido de acesso decidido** (D1 `acesso_pedido`) — nome digitado, recado, aparelho, datas, o desafio sorteado e, se houve a comparação do rosto, em quantas fotos da festa o rosto aparece; sem foto nenhuma | **30 dias** depois da decisão | `decidido_em` | `podaPedidos`, cron diário | Comprovar a decisão por um tempo curto |
 | **Quem foi aprovado, aparelhos, lista da turma, cancelamentos** (D1 `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`; o cancelamento é a data na própria linha) | Enquanto o projeto existir, **sem prazo fixo** (decisão do controlador, 12/12/2026) | — | Apagados com o projeto (`apagaAcessoDoProjeto`) | A finalidade (o acesso ao evento) dura o que dura o evento: enquanto as fotos estiverem no ar, quem foi aprovado continua entrando. O controlador apaga o projeto quando o evento não precisar mais ficar no ar, e tudo sai junto. Quem quiser sair antes pede ao controlador: "Cancelar acesso" tira o acesso na hora, e o registro fica marcado como cancelado até o projeto ser apagado |
+| **Passe da galeria de família ou privada** (cookie `galeria`) | 12 horas | Aceite dos Termos e da declaração, no portão | `Max-Age` no navegador, e o prazo conferido pelo servidor | Assinado; não identifica |
+| **Cookies de prévia e de edição do álbum** (`previa_<slug>`, `editora_<slug>`) | até 30 dias | Entrada com a senha | `Max-Age` no navegador | Assinados; não identificam |
+| **Cookie de quem errou a senha de um projeto** (`entrada_ap`) | 1 hora | Senha errada | `Max-Age` no navegador | Número sorteado; separa quem erra de quem está na mesma rede |
 | **Cookies do evento só para a turma** (`pedido_<slug>`, `acesso_<slug>`) | 30 dias / 1 ano | Emissão | `Max-Age` no navegador; deixam de valer na hora com "Fechar todos" | Identificadores aleatórios, assinados |
 | **Inscrição no aviso de fotos novas** (KV `aviso:sub:<slug>:<hash>`, v3.8.4) — endereço de entrega e chaves do navegador | **400 dias sem aviso entregue**; cada aviso entregue renova | Última renovação | `expirationTtl` do KV (`AVISO_INSCRICAO_TTL_S`); apagada ao desligar, quando o serviço recusa (404/410, ou 403 três vezes seguidas) e com o projeto (`apagaInscricoes`) | Consentimento (art. 7º, I); finalidade encerrada |
 | **Última visita à galeria** (`localStorage` do visitante, v3.1) | Até o visitante limpar os dados do site | Visita | Só no aparelho; não vai ao servidor | Não é tratado pelo site |
 | **Ambiente de prévia** (KV e D1 de teste, v2.0) | **Sem prazo automático** — limpeza manual | — | `npx wrangler preview delete` (a prévia); KV e D1 de prévia pelo painel da Cloudflare | Dados de teste do próprio controlador; pedidos de remoção nunca entram (ROPA §10). Exceção registrada: o cron não alcança prévias |
-| **Cookie de contagem de visualização** (`fv_*`) | 1 hora | Visita | `Max-Age` no browser | Não identifica |
+| **Cookies de contagem de visualização** (`fv_*`, e `gv_*` na galeria) | 1 hora | Visita | `Max-Age` no browser | Não identifica |
 | **Telemetria de desempenho** | Log: retenção do Cloudflare Logs. Analytics Engine: três meses. Contagem por dia: 90 dias | Envio | A Cloudflare apaga sozinha; a contagem é podada na primeira amostra de cada dia | Não é dado pessoal |
 | **Fotografias dos eventos** (Drive) | **Sem prazo automático** | — | Remoção manual, a pedido ou por decisão do controlador | Ver observação abaixo |
 
@@ -150,7 +153,8 @@ Independe dos prazos acima. Procedimento em
 | Sessão (absoluta) | `SESSION_TTL_SECS` | `src/utils.js` |
 | Sessão (inatividade) | `SESSION_IDLE_SECS` | `src/utils.js` |
 | Nonce de página do Drive | `DRIVE_NONCE_TTL_SECS` | `src/config.js` |
-| Token de formulário | `FORM_TOKEN_TTL_SECS` | `src/config.js` |
+| Token de formulário | `FORM_TOKEN_TTL_SECS` e, no pedido de acesso com câmera, `ACESSO_TOKEN_TTL_SECS` | `src/config.js` |
+| Passe da galeria de família ou privada | `GALERIA_PASSE_SECS` | `src/galeria-acesso.js` |
 
 Ao alterar qualquer um deles, **atualize a tabela acima e a política pública**
 (`src/ui/privacy.js`, item 5). Um prazo publicado que não corresponde ao código

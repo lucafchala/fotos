@@ -54,7 +54,7 @@ export async function podeVerGaleria(request, env, slug) {
   // Álbum público: aberto a todos, sem portão (decisão do dono, 29/10/2026).
   if (!isRestrictedAccess(event)) return true;
   // Família/privado: só com o passe que o portão do Drive emite depois da
-  // declaração de acesso. Sem passe, o mesmo 404 de rota inexistente.
+  // declaração de acesso. Sem passe, de volta ao portão (faltaSoOPasse).
   const secret = signingSecret(env);
   if (!secret) return false;
   const m = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)galeria=([^;]+)/);
@@ -62,6 +62,24 @@ export async function podeVerGaleria(request, env, slug) {
   const chk = await verifyToken(secret, m[1], { purpose: 'galeria', scope: slug });
   return chk.ok;
 }
+
+/**
+ * Quem não pôde ver (`podeVerGaleria`) porque o projeto é de família ou privado e
+ * falta o passe: nunca passou pelo portão, ou as 12 h acabaram. O caminho é a página
+ * do projeto, onde o portão está. Dizer isso não revela nada: `/<slug>` já responde a
+ * qualquer um. Com o 404, voltar no dia seguinte, ou abrir o link que alguém da
+ * família mandou, dava "página não encontrada".
+ * @param {Request} request
+ * @param {Env} env
+ * @param {string} slug
+ */
+export async function faltaSoOPasse(request, env, slug) {
+  const event = (await getEvents(env)).find(e => e.slug === slug);
+  return !!event && isRestrictedAccess(event) && albumAbertoAoPublico(event) && await portaoDoProjeto(request, env, event) === 'ok';
+}
+
+/** A frase para o script da galeria que ficou aberta além do passe. */
+export const MSG_PASSE_VENCIDO = 'O seu acesso a esta galeria venceu (ele vale 12 horas). Recarregue a página para entrar de novo.';
 
 /**
  * Passe da galeria própria, emitido pelo portão do Drive depois do aceite.

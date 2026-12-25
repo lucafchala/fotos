@@ -486,8 +486,11 @@ Quem vê é decidido por `podeVerGaleria()`, UMA função em `src/galeria-acesso
 de espalhar `if` de acesso pelas rotas: álbum **público** abre para qualquer
 visitante, sem login e sem o portão do Drive; **família e privado** só com o
 passe "galeria" (cookie assinado de 12 h, preso ao caminho `/galeria/<slug>`)
-que o portão do Drive emite depois da declaração de acesso; **"Em breve"**
-segue fechado — o mesmo 404 de rota inexistente (desde a v3.8.8 a pergunta é
+que o portão do Drive emite depois da declaração de acesso, e sem ele a pessoa
+volta à página do projeto, que já é aberta a quem tem o link (6.19.5; era 404, e
+quem voltava no dia seguinte achava que as fotos tinham sumido). Arquivo não
+redireciona: num link com `download`, o navegador salvaria a página no lugar da
+foto (403). **"Em breve"** segue fechado — o mesmo 404 de rota inexistente (desde a v3.8.8 a pergunta é
 `albumAbertoAoPublico()`, §5.21: o álbum com domínio próprio também fecha
 quando está oculto). O dono logado sempre vê. Não
 há liberação gradual por porcentagem: isso foi substituído pela abertura

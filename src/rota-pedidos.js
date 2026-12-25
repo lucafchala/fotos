@@ -18,7 +18,7 @@ import { avisaAutor } from './avisoautor.js';
 import { idDriveValido, normalizaOcultas, normalizaPendentes, pastaDoDrive, listaPasta, achaFoto, DriveError, alvoDaGaleria, planoPago } from './drive.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
 import { opcoesDaLista } from './sumiram.js';
-import { CAP_SLUG_RE, podeVerGaleria } from './galeria-acesso.js';
+import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
 
 /**
  * @typedef {import('./utils.js').Env} Env
@@ -754,8 +754,8 @@ export async function handleGaleriaRemocao(request, env, ctx) {
   if (!email || email.length > 200 || !EMAIL_RE.test(email)) return jsonErr('E-mail inválido.', 400);
   const mensagem = String(body.mensagem || '').slice(0, 1000);
 
-  // As regras da galeria, as mesmas de quem abre a página: sem passe, 404.
-  if (!await podeVerGaleria(request, env, slug)) return notFound();
+  // As regras da galeria, as mesmas de quem abre a página.
+  if (!await podeVerGaleria(request, env, slug)) return await faltaSoOPasse(request, env, slug) ? jsonErr(MSG_PASSE_VENCIDO, 403) : notFound();
   const evento = (await getEvents(env)).find(e => e.slug === slug);
   if (!evento) return notFound();
   if (!pastaDoDrive(evento.driveUrl)) return notFound();

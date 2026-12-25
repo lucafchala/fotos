@@ -225,9 +225,9 @@ describe('a rota de vídeo', () => {
     expect((await req(V)).status).toBe(404);
   });
 
-  it('galeria privada (sem acesso) é 404', async () => {
+  it('galeria privada (sem acesso) é 403', async () => {
     await saveEvents(env, [evento({ accessType: 'private' })]);
-    expect((await req(V)).status).toBe(404);
+    expect((await req(V)).status).toBe(403);
   });
 });
 
