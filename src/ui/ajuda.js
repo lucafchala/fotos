@@ -7,7 +7,7 @@
 // (nomes de botão iguais aos da tela); mudou o comportamento, muda aqui.
 
 import { escape, fontFaceAlbumCSS, marcaDoAlbum } from '../utils.js';
-import { CORES_DO_ALBUM } from './album.js';
+import { CORES_DO_ALBUM, PAPEL_DO_ALBUM } from './album.js';
 import { PALETA_ALBUM as P } from '../config.js';
 
 /**
@@ -224,7 +224,7 @@ export function ajudaHTML({ event, tema, base, nonce, contas = false }) {
   <title>${escape(tituloPagina)}</title>
   <meta name="description" content="${escape(atual ? atual.resumo : `Como usar o álbum ${titulo}: busca pelo rosto, baixar, mandar fotos, tirar uma foto e mais.`)}">
   <link rel="icon" type="image/svg+xml" href="${marca ? marca.icone : '/icon.svg'}">
-  <style>${fontFaceAlbumCSS()}${CORES_DO_ALBUM}${CSS}</style>
+  <style>${fontFaceAlbumCSS()}${CORES_DO_ALBUM}${CSS}${PAPEL_DO_ALBUM}</style>
 </head>
 <body>
   <main class="aj">

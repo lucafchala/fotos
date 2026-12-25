@@ -29,7 +29,7 @@ export function gearHTML() {
       --text-muted:#999; --text-dim:#8c8c8c; --text-dim-2:#888888; --border-dim:#1e1e1e; --border-hair:#141414;
       --footer-link:#888; --accent:#c0a060; --ease:cubic-bezier(.22,1,.36,1);
     }
-    @media (prefers-color-scheme: light) {
+    @media print, (prefers-color-scheme: light) {
       :root{
         --bg-page:#f0ece8; --text:#1a1715; --text-2:#4a4744; --text-heading:#2a2521; --text-strong:#332d28;
         --text-muted:#6b6460; --text-dim:#66605b; --text-dim-2:#6b6560; --border-dim:#ddd9d4; --border-hair:#e5e1db;

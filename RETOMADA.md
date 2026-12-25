@@ -596,6 +596,11 @@ O que já mordeu, ou morderia:
   no cabeçalho antes dos botões rola para fora; depois deles, fica. Com menos
   de 480 px de altura sobe tudo, mas ele **continua `sticky`**: solto por
   `@media`, girar o celular no Chrome do Android voltava ao começo do álbum.
+- **No papel, a paleta é a clara (6.19.2).** O navegador não imprime o fundo, e a
+  letra clara do tema escuro saía cinza. Nas páginas de texto a regra é
+  `@media print, (prefers-color-scheme: light)`; nas do álbum, que são sempre
+  escuras, `PAPEL_DO_ALBUM` (`src/ui/album.js`) entra por último no `<style>`.
+  Página de texto nova segue uma das duas (`tests/papel.test.js`).
 - **Sem `content-visibility` nas seções da galeria (6.19.1).** Com `auto`, o
   navegador supõe a altura da seção que não desenhou e guarda a última que
   desenhou, mesmo com outra em `contain-intrinsic-size`: tocar num chip parava
