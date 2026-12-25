@@ -1098,8 +1098,11 @@ export const FOLHA_CSS = `/* Folha de download: por cima do visualizador (o Phot
 .g-folha-msg{font-size:.8rem;color:var(--text-muted);min-height:1.2em;margin:.2rem 0 .6rem}
 .g-folha-rod{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
 .g-folha-rod a{font-size:.78rem;color:var(--text-muted)}
-.g-aviso-flut{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100020;background:#111;color:#f0ebe5;font-size:.82rem;padding:.55rem .9rem;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateX(-50%) translateY(8px);transition:opacity .2s var(--sai),transform .2s var(--sai)}
-.g-aviso-flut.on{opacity:1;transform:translateX(-50%)}`;
+.g-aviso-flut{position:fixed;left:16px;right:16px;width:fit-content;max-width:26rem;margin-inline:auto;text-align:center;text-wrap:balance;bottom:calc(84px + env(safe-area-inset-bottom));z-index:100020;background:#111;color:#f0ebe5;font-size:.82rem;padding:.55rem .9rem;border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .2s var(--sai),transform .2s var(--sai)}
+.g-aviso-flut.on{opacity:1;transform:none}`;
+
+/** Quanto o aviso flutuante fica na tela: cresce com o texto, porque 2,6 s não dão para ler uma frase. */
+export const JS_TEMPO_DO_AVISO = 'function tempoDoAviso(t) { return 2600 + Math.max(0, String(t).length - 35) * 60; }';
 
 /** A folha de baixar (a que a galeria-extra preenche) e o aviso flutuante. */
 export const FOLHA_HTML = `<div class="g-folha" id="g-folha" hidden role="dialog" aria-modal="true" aria-labelledby="g-folha-t">
