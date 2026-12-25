@@ -869,6 +869,9 @@ export const SCRIPT_ENVIO_PAGINA = `(function () {
 // As cores do álbum num lugar só: a página do álbum e as de ajuda (v3.9.0).
 export const CORES_DO_ALBUM = `:root{--bg:${P.bg};--card:${P.card};--borda:${P.borda};--txt:${P.txt};--txt2:${P.txt2};--mudo:${P.mudo};--sol:${P.sol};--azul:${P.azul};--pad:clamp(16px,4vw,48px);
   --bg-page:var(--bg);--bg-card:var(--card);--border:var(--borda);--text:var(--txt);--text-2:var(--txt2);--text-muted:var(--mudo);--accent:var(--sol);--warn-text:#f0b46a;--esqueleto:${P.esqueleto};color-scheme:dark}`;
+// Impressa ou salva em PDF, a página perde o fundo escuro e as letras claras saíam cinza.
+// Só nas páginas de texto: na apresentação do álbum elas ficam por cima das fotos.
+export const PAPEL_DO_ALBUM = `@media print{:root:root{--bg:#fff;--card:#fff;--borda:#bbb;--txt:#141414;--txt2:#333;--mudo:#555;--sol:#6b5500;color-scheme:light}}`;
 const CSS_BASE = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 ${CORES_DO_ALBUM}

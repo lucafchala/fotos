@@ -5,7 +5,7 @@
 // nenhuma leitura nova do Drive, nenhum dado de visitante.
 
 import { escape, fontFaceAlbumCSS, marcaDoAlbum } from '../utils.js';
-import { CORES_DO_ALBUM, mesDoEvento } from './album.js';
+import { CORES_DO_ALBUM, PAPEL_DO_ALBUM, mesDoEvento } from './album.js';
 import { PALETA_ALBUM as P } from '../config.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 
@@ -95,6 +95,8 @@ h1::after,.nu-sec h2::after{content:"";display:block;width:3rem;height:2px;margi
 .nu-nota{margin-top:2rem;color:var(--mudo);font-size:.8125rem}
 .nu-fim{padding:0 var(--pad) 3rem}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* As barras são fundo, e o navegador tira o fundo da impressão. */
+@media print{.nu-volta,.nu-acoes,.nu-msg{display:none}.nu-barra{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 `;
 
 const SCRIPT = `(function () {
@@ -158,7 +160,7 @@ export function numerosHTML({ event, numeros: n, base, nonce, fechados = 0 }) {
   <title>Turma em números · ${escape(titulo)}</title>
   <meta name="description" content="${escape(`${num(n.fotos)} fotos em ${num(n.eventos)} eventos${periodo ? `, de ${periodo}` : ''}.`)}">
   <link rel="icon" type="image/svg+xml" href="${marca ? marca.icone : '/icon.svg'}">
-  <style>${fontFaceAlbumCSS()}${CORES_DO_ALBUM}${CSS}${BOTAO_AJUDA_CSS}</style>
+  <style>${fontFaceAlbumCSS()}${CORES_DO_ALBUM}${CSS}${BOTAO_AJUDA_CSS}${PAPEL_DO_ALBUM}</style>
 </head>
 <body>
   <main class="nu">

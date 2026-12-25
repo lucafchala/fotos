@@ -3,7 +3,7 @@
 // (src/contas.js): aqui não chega doação individual nem nome de ninguém.
 
 import { escape, fontFaceAlbumCSS } from '../utils.js';
-import { CORES_DO_ALBUM } from './album.js';
+import { CORES_DO_ALBUM, PAPEL_DO_ALBUM } from './album.js';
 import { PALETA_ALBUM as P, DOMINIOS_DE_ALBUM } from '../config.js';
 import { CATEGORIAS, REPETE, dataBR, reais, reaisCheios } from '../contas.js';
 
@@ -64,6 +64,12 @@ details h2{margin-top:1rem}
   .ct-grade{grid-template-columns:1fr 1fr;align-items:start}
   .ct-larga,.ct-grade>section:first-child{grid-column:1/-1}
   .ct-lista{columns:2;column-gap:2.5rem}
+}
+/* No papel não há como abrir a lista: os gastos saem mesmo fechada. */
+@media print{
+  .ct-volta,.ct-bt,summary::after{display:none}
+  .ct-prazo progress{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  details:not([open])::details-content{content-visibility:visible;block-size:auto}
 }
 `;
 
@@ -143,7 +149,7 @@ export function contasHTML({ v, previa, noAlbum }) {
   <title>Prestação de contas · ${escape(album.titulo)}</title>
   <meta name="description" content="Até quando as doações pagam o álbum e em que elas foram gastas.">
   <link rel="icon" type="image/svg+xml" href="${noAlbum ? '/icon-entrenos.svg' : '/icon.svg'}">
-  <style>${fontFaceAlbumCSS()}${CORES_DO_ALBUM}${CSS}</style>
+  <style>${fontFaceAlbumCSS()}${CORES_DO_ALBUM}${CSS}${PAPEL_DO_ALBUM}</style>
 </head>
 <body>
   <main class="ct">

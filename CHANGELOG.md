@@ -21,6 +21,12 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.2] — 25/12/2026
+
+- **Impressas ou salvas em PDF, as páginas de texto saem em preto.** Com o tema escuro, a prestação de contas, os números do álbum, a ajuda e os documentos legais saíam em cinza-claro, porque o navegador não imprime o fundo.
+- **A prestação de contas impressa traz cada gasto**, mesmo com a lista fechada na tela.
+- A faixa do álbum não sai mais no papel, aqui nem nos outros sites.
+
 ## [6.19.1] — 25/12/2026
 
 - **Tocar numa seção da galeria leva ao lugar certo.** O título parava escondido atrás da barra, mais alto a cada seção pulada. E, depois de girar o celular, a página ia parar milhares de pixels adiante.

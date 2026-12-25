@@ -28,7 +28,7 @@ export function termsHTML() {
       --footer-link:#888; --accent:#c0a060;
       --warn-bg:#0f0d08; --warn-border:#3a3320; --warn-text-strong:#d8c89a;
     }
-    @media (prefers-color-scheme: light) {
+    @media print, (prefers-color-scheme: light) {
       :root{
         --bg-page:#f0ece8; --text:#1a1715; --text-2:#4a4744; --text-heading:#2a2521; --text-strong:#332d28;
         --text-muted:#6b6460; --text-dim:#66605b; --text-dim-2:#6b6560; --border-dim:#ddd9d4; --border-hair:#e5e1db;

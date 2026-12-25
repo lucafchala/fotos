@@ -168,6 +168,7 @@ export function cartaoDestaqueHTML(e, assina = null) {
 /** O CSS das peças (paleta própria, independente do tema da página). */
 export const DESTAQUE_CSS = `
 .dq-faixa{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem .8rem;min-height:44px;padding:.55rem 16px;background:#243580;color:#fff;text-decoration:none;font-size:.88rem;line-height:1.35;text-align:center}
+@media print{.dq-faixa{display:none}}
 .dq-faixa:hover .dq-f-cta{text-decoration:underline}
 .dq-f-k{font-size:.68rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#f9de4b}
 .dq-f-t b{font-weight:700}
@@ -231,7 +232,7 @@ export const DESTAQUE_EMBED_JS = `(function (d) {
     host.setAttribute('data-lfc-destaque', '');
     var raiz = host.attachShadow({ mode: 'closed' });
     var css = document.createElement('style');
-    css.textContent = ':host{all:initial;display:block}.f{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem .8rem;min-height:44px;padding:.5rem 52px .5rem 16px;background:#243580;color:#fff;font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;position:relative;box-sizing:border-box}a{color:inherit;text-decoration:none;display:contents}.k{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#f9de4b}b{font-weight:700}.c{font-weight:600;color:#f9de4b;white-space:nowrap}a:hover .c{text-decoration:underline}@media (max-width:480px){.f{padding:.5rem 44px .5rem 12px}.k,.r{display:none}}button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:#aab3d6;font-size:20px;cursor:pointer}button:focus-visible,a:focus-visible .c{outline:2px solid #f9de4b;outline-offset:2px}';
+    css.textContent = ':host{all:initial;display:block}@media print{:host{display:none}}.f{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.2rem .8rem;min-height:44px;padding:.5rem 52px .5rem 16px;background:#243580;color:#fff;font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;position:relative;box-sizing:border-box}a{color:inherit;text-decoration:none;display:contents}.k{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#f9de4b}b{font-weight:700}.c{font-weight:600;color:#f9de4b;white-space:nowrap}a:hover .c{text-decoration:underline}@media (max-width:480px){.f{padding:.5rem 44px .5rem 12px}.k,.r{display:none}}button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;color:#aab3d6;font-size:20px;cursor:pointer}button:focus-visible,a:focus-visible .c{outline:2px solid #f9de4b;outline-offset:2px}';
     var f = document.createElement('div'); f.className = 'f'; f.setAttribute('role', 'region'); f.setAttribute('aria-label', 'Aviso');
     var a = document.createElement('a'); a.href = d.url;
     var s1 = document.createElement('span'); s1.className = 'k'; s1.textContent = d.linha || 'Novo álbum';
