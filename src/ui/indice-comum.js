@@ -6,7 +6,7 @@
 import { honeypotFieldHTML } from '../security.js';
 import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../config.js';
 import { EMBUTIDO_FONTE } from './navegador-embutido.js';
-import { FOLHA_HTML, FOLHA_CSS, BTN_CSS } from './galeria-extra.js';
+import { FOLHA_HTML, FOLHA_CSS, BTN_CSS, JS_TEMPO_DO_AVISO } from './galeria-extra.js';
 
 /** O CSS do diálogo e do resultado da busca pelo rosto (usa as variáveis de cor da página). */
 export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;font-size:.7rem;opacity:.75}
@@ -754,6 +754,7 @@ export const SCRIPT_ROSTO = `(function () {
   // toque. Cada foto passa pelo mesmo /baixar/ de sempre (mesmo portão, mesma
   // contagem). Aqui só fica a ponte e os botões.
   var dlRs = null, dlPedido = null, folhaMinha = false;
+  ${JS_TEMPO_DO_AVISO}
   function ponteDoRosto() {
     var folha = document.getElementById('g-folha');
     var flut = document.getElementById('g-aviso-flut'), flutT = 0;
@@ -769,7 +770,7 @@ export const SCRIPT_ROSTO = `(function () {
       avisa: function (t) {
         if (!flut) return;
         flut.textContent = t; flut.classList.add('on');
-        clearTimeout(flutT); flutT = setTimeout(function () { flut.classList.remove('on'); }, 2600);
+        clearTimeout(flutT); flutT = setTimeout(function () { flut.classList.remove('on'); }, tempoDoAviso(t));
       },
       dl: null
     };
@@ -821,7 +822,7 @@ export const SCRIPT_ROSTO = `(function () {
     }, function () {
       botao.disabled = false;
       var f = document.getElementById('g-aviso-flut');
-      if (f) { f.textContent = 'Sem conexão para baixar agora. Tente de novo.'; f.classList.add('on'); setTimeout(function () { f.classList.remove('on'); }, 2600); }
+      if (f) { f.textContent = 'Sem conexão para baixar agora. Tente de novo.'; f.classList.add('on'); setTimeout(function () { f.classList.remove('on'); }, tempoDoAviso(f.textContent)); }
     });
   }
   // Um botão por conjunto: sem "Talvez", "Baixar todas (N)"; com ele, as certas

@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.19.7] — 25/12/2026
+
+- **Os avisos que aparecem embaixo da tela dão tempo de ler.** Uma frase longa ficava espremida em metade da largura do celular e sumia em 2,6 segundos. Agora usa a largura toda, e o tempo cresce com o texto.
+
 ## [6.19.6] — 25/12/2026
 
 - **As páginas do Entre Nós que pedem alguma coisa dizem quem está pedindo.** O pedido de acesso à festa (nome e fotos do rosto) e a entrada de quem cuida do álbum agora dizem quem faz o site, que ele não é do colégio e o que nunca é pedido, com a privacidade e o contato à mão.

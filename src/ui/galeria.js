@@ -34,7 +34,7 @@ import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, 
 import { VENDOR } from '../content/vendor.js';
 import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../config.js';
 import { ehVideo, ordemDosAutores, ehOAutorPadrao, projetoDoAutorPadrao } from '../drive.js';
-import { GALERIA_EXTRA_JS, FOLHA_HTML, FOLHA_CSS, BTN_CSS } from './galeria-extra.js';
+import { GALERIA_EXTRA_JS, FOLHA_HTML, FOLHA_CSS, BTN_CSS, JS_TEMPO_DO_AVISO } from './galeria-extra.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { honeypotFieldHTML, HONEYPOT_CSS, ASSINATURA_CURTA_LEN } from '../security.js';
 import { urlLh3, comCapasVisiveis, descreveRenovacao } from '../drive.js';
@@ -804,7 +804,6 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
       .g-reel.espera::after{animation-duration:2.4s}
       .g-topo,.g-folha-c,.g-aviso-flut{transition:opacity .1s linear;transform:none}
       .g-topo.on{transform:none}
-      .g-aviso-flut{transform:translateX(-50%)}
       .g-folha,.g-folha[hidden]{transition:opacity .1s linear,display .1s allow-discrete,overlay .1s allow-discrete}
       .g-folha[hidden] .g-folha-c{transform:none}
       @starting-style{ .g-folha-c{transform:none} }
@@ -3438,12 +3437,13 @@ const SCRIPT = `
   // ---- Aviso flutuante ----
   const flut = document.getElementById('g-aviso-flut');
   let flutT = 0;
+  ${JS_TEMPO_DO_AVISO}
   function avisa(txt) {
     if (!flut) return;
     flut.textContent = txt;
     flut.classList.add('on');
     clearTimeout(flutT);
-    flutT = setTimeout(function () { flut.classList.remove('on'); }, 2600);
+    flutT = setTimeout(function () { flut.classList.remove('on'); }, tempoDoAviso(txt));
   }
 
   // Compartilhar manda o endereço desta galeria.
