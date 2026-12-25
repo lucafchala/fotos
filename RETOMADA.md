@@ -589,6 +589,13 @@ O que já mordeu, ou morderia:
 - **O nome do dono só assina o que é dele (6.18.2).** Título e descrição da
   galeria perguntam a `projetoDoAutorPadrao()` (`src/drive.js`): num projeto com
   a linha `* = Turma 2026` nos créditos, ele não entra.
+- **O que fica preso na galeria é medido, não fixo (6.19.0).** `medeTopo()`
+  escreve no `<html>` o `--recua` (quanto o cabeçalho sobe ao rolar: tudo o que
+  vem antes de `.g-acoes`) e o `--topo` (a altura que sobra presa). Seção, barra
+  de eventos e lista usam o `--topo` para não parar embaixo dela. O que entrar
+  no cabeçalho antes dos botões rola para fora; depois deles, fica. Com menos
+  de 480 px de altura sobe tudo, mas ele **continua `sticky`**: solto por
+  `@media`, girar o celular no Chrome do Android voltava ao começo do álbum.
 - **Carga da galeria no celular (30/10/2026).** O CSS do PhotoSwipe não vai no
   `<head>` (bloqueava a pintura): `preparaLightbox()` o insere ANTES do
   `<style>` da página — depois dele, as regras `.pswp` da página perderiam a

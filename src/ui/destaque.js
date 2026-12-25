@@ -186,7 +186,7 @@ export const DESTAQUE_CSS = `
 .dq-k{display:block;font-size:.7rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#f9de4b}
 .dq-cartao h2{font-size:clamp(1.9rem,5vw,3rem);font-weight:800;line-height:1;letter-spacing:-.02em;margin:.4rem 0 .6rem;overflow-wrap:anywhere}
 .dq-cartao p{color:#d6dbef;line-height:1.55;max-width:34rem}
-.dq-btn{display:inline-flex;align-items:center;min-height:46px;margin-top:1rem;padding:0 1.3rem;border-radius:999px;background:#f9de4b;color:#141a33;font-weight:700;text-decoration:none}
+.dq-btn{display:inline-flex;align-items:center;min-height:46px;margin-top:1rem;padding:0 1.3rem;border:1px solid transparent;border-radius:999px;background:#f9de4b;color:#141a33;font-weight:700;text-decoration:none}
 .dq-btn:hover{filter:brightness(1.05)}
 .dq-quando{margin-top:.2rem;font-weight:600;color:#fff}
 .dq-relogio{display:flex;gap:.5rem;margin-top:.8rem}

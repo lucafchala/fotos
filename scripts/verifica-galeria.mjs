@@ -1624,6 +1624,52 @@ await cenario('Cabeçalho e favoritas', async () => {
   await ctx.close();
 });
 
+// Cabeçalho que sobe: rolando, ficam presos só os botões e os filtros. O bloco
+// inteiro ocupava um terço da tela do celular (revisão de 16/11, U1).
+for (const [nome, viewport, toque, teto] of /** @type {const} */ ([
+  ['celular 390', { width: 390, height: 780 }, true, 135], ['celular 320', { width: 320, height: 568 }, true, 135],
+  ['computador 1280', { width: 1280, height: 720 }, false, 190], ['deitado 844', { width: 844, height: 390 }, true, 0]])) {
+  await cenario(`Cabeçalho que sobe ${nome}`, async () => {
+    const eventos = Array.from({ length: 12 }, (_, i) => ({ slug: `ev-${i}`, nome: i === 5 ? 'Fantasia do terceiro 2025 + Colônia' : `Evento ${i}` }));
+    const pagina = await paginaAssinada({ event: EVENTO, listagem: LISTAGEM, erro: null, nonce: NONCE,
+      capitulo: { slug: 'ev-5', nome: eventos[5].nome, anterior: eventos[4], proximo: eventos[6], eventos } });
+    const { ctx, page, estado } = await abre({ pagina, viewport, toque, dpr: 2 });
+    const mede = () => page.evaluate(() => {
+      const q = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)).getBoundingClientRect();
+      const h1 = /** @type {HTMLElement} */ (document.getElementById('g-h1'));
+      const [cab, tit, acoes, chips, voltar, faixa] = [q('.g-top'), q('#g-h1'), q('.g-acoes'), q('#g-chips'), q('.g-voltar'), q('.g-evs')];
+      return { preso: Math.max(0, Math.round(cab.bottom)), titulo: Math.round(tit.top), acoes: Math.round(acoes.top), chips: Math.round(chips.bottom), voltar: Math.round(voltar.top),
+        faixa: Math.round(faixa.top), cortado: h1.scrollWidth > h1.clientWidth + 1, larg: document.documentElement.scrollWidth, topo: getComputedStyle(document.documentElement).getPropertyValue('--topo') };
+    });
+    const inicio = await mede();
+    registra(inicio.voltar >= 0 && inicio.titulo >= 0 && !inicio.cortado && inicio.larg <= viewport.width, `Cabeçalho ${nome}: no começo da página aparece inteiro, com o nome do evento sem corte`, inicio);
+    if (PRINTS) await page.screenshot({ path: join(PRINTS, `cabecalho-${nome.replace(/\W+/g, '-')}-inicio.png`) });
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await espera(page, 400);
+    const rolando = await mede();
+    registra(teto === 0 ? rolando.preso === 0 : rolando.preso <= teto && rolando.acoes >= 4 && rolando.chips > rolando.acoes && rolando.topo === `${rolando.preso}px`,
+      `Cabeçalho ${nome}: rolando, ${teto === 0 ? 'nada fica preso' : `ficam só os botões e os filtros (até ${teto} px)`}`, rolando);
+    if (PRINTS) await page.screenshot({ path: join(PRINTS, `cabecalho-${nome.replace(/\W+/g, '-')}-rolando.png`) });
+    // Pelo teclado, o link lá de cima não pode receber o foco fora da tela.
+    await page.keyboard.press('Shift');
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.g-voltar')).focus({ preventScroll: true }));
+    const foco = await mede();
+    registra(foco.voltar >= 0, `Cabeçalho ${nome}: com o foco do teclado em "Todos os eventos", ele volta inteiro`, foco);
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
+    // Aberta, a lista de eventos encosta abaixo do que está preso: antes a barra tocada sumia embaixo.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await espera(page, 200);
+    await page.locator('#g-ev-menu > summary').click();
+    await espera(page, 400);
+    const aberta = await mede();
+    const lista = await page.evaluate(() => { const r = /** @type {HTMLElement} */ (document.querySelector('.g-ev-lista')).getBoundingClientRect(); return { base: Math.round(r.bottom), alto: window.innerHeight }; });
+    registra(aberta.faixa >= aberta.preso - 1 && lista.base <= lista.alto, `Cabeçalho ${nome}: a lista de eventos abre com a barra à vista e cabe na tela`, { ...aberta, ...lista });
+    if (PRINTS) await page.screenshot({ path: join(PRINTS, `cabecalho-${nome.replace(/\W+/g, '-')}-lista.png`) });
+    registra(estado.erros.length === 0 && estado.csp.length === 0, `Cabeçalho ${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    await ctx.close();
+  });
+}
+
 // ---- 6c. Centenas de fotos: carga preguiçosa e custo do layout -------------
 await cenario('Centenas de fotos', async () => {
   const N = 800;
@@ -2559,8 +2605,11 @@ await cenario('Chips do servidor: galeria simples', async () => {
       if (PRINTS) await page.screenshot({ path: join(PRINTS, `faixa-contagem-${nome.replace(/\W+/g, '-')}.png`) });
       await page.evaluate(() => window.scrollTo(0, 600));
       await espera(page, 300);
-      const topo = await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.g-top')).getBoundingClientRect().top);
-      registra(topo === 0, `Faixa em contagem ${nome}: ao rolar, o cabeçalho gruda no topo e a faixa sai`, topo);
+      const rolou = await page.evaluate(() => {
+        const q = (/** @type {string} */ s) => /** @type {HTMLElement} */ (document.querySelector(s)).getBoundingClientRect();
+        return { faixa: q('.dq-faixa').bottom, acoes: q('.g-acoes').top, cab: q('.g-top').top + parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--recua')) };
+      });
+      registra(Math.abs(rolou.cab) < 1 && rolou.acoes >= 0 && rolou.faixa <= 0, `Faixa em contagem ${nome}: ao rolar, os botões grudam no topo e a faixa sai`, rolou);
       await ctx.close();
     });
   }

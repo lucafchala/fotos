@@ -60,11 +60,13 @@ a{color:inherit}
 h1{font-weight:600;letter-spacing:-.025em;line-height:1.08;font-size:clamp(2.25rem,9vw,3.5rem);margin-top:.5rem;overflow-wrap:anywhere;text-wrap:balance}
 h1::after,.nu-sec h2::after{content:"";display:block;width:3rem;height:2px;margin-top:.75rem;background:var(--sol)}
 .nu-sub{color:var(--txt2);margin-top:1rem}
-.nu-grandes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-top:2rem}
-.nu-grande{padding:1rem;border-radius:16px;background:var(--card);border:1px solid var(--borda)}
+/* Flex, e não três colunas iguais: a maior palavra ("fotografaram") manda na largura do cartão dela;
+   em coluna igual ela saía do cartão. Sem lugar para os três, o último desce e ocupa a linha. */
+.nu-grandes{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2rem}
+.nu-grande{flex:1 1 5.5rem;padding:1rem;border-radius:16px;background:var(--card);border:1px solid var(--borda)}
 .nu-grande b{display:block;font-size:clamp(1.5rem,7vw,2rem);font-weight:600;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
 .nu-grande span{display:block;margin-top:.5rem;color:var(--txt2);font-size:.875rem;line-height:1.3}
-.nu-grande.nu-1{grid-column:1/-1;padding:1.5rem 1.25rem}
+.nu-grande.nu-1{flex-basis:100%;min-width:0;padding:1.5rem 1.25rem}
 .nu-grande.nu-1 b{font-size:clamp(3rem,16vw,5rem);letter-spacing:-.03em;color:var(--sol)}
 .nu-grande.nu-1 span{font-size:1rem}
 .nu-sec{position:relative;margin-top:3rem}
@@ -73,7 +75,8 @@ h1::after,.nu-sec h2::after{content:"";display:block;width:3rem;height:2px;margi
 .nu-barras{list-style:none;display:grid;gap:.75rem;margin-top:1.5rem}
 .nu-barras li{display:grid;grid-template-columns:4.25rem 1fr auto;align-items:center;gap:.75rem}
 .nu-barras .nu-rot{font-weight:600;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nu-barra{height:12px;border-radius:999px;background:var(--azul);transition:width .4s cubic-bezier(.22,1,.36,1)}
+/* A barra é só cor de fundo: em cores forçadas (alto contraste) o navegador a apagaria. */
+.nu-barra{height:12px;border-radius:999px;forced-color-adjust:none;background:var(--azul);transition:width .4s cubic-bezier(.22,1,.36,1)}
 .nu-barras li:last-child .nu-barra{background:var(--sol)}
 .nu-barras .nu-n{color:var(--txt2);font-variant-numeric:tabular-nums;font-size:.875rem}
 .nu-lista{list-style:none;margin-top:1rem;border-top:1px solid var(--borda)}

@@ -857,6 +857,23 @@ describe('galeriaHTML — cabeçalho de galeria', () => {
     expect(cab).not.toContain('← Painel');
   });
 
+  // A altura que fica presa é medida pelo script (medeTopo); o comportamento é conferido
+  // no navegador (verifica:galeria, "Cabeçalho que sobe"). Aqui, o que falha calado:
+  // sem o fundo liso, no iOS 15 (sem color-mix) as fotos passavam por trás dos botões.
+  it('rolando, o cabeçalho sobe até os botões; o nome do evento aparece inteiro', () => {
+    const css = bruto(fotos37);
+    expect(css).toMatch(/\.g-top\{position:sticky;top:calc\(-1 \* var\(--recua,0px\)\);[^}]*background:var\(--bg-page\);background:color-mix/);
+    expect(css).toContain('.g-top:has(.g-tit :focus-visible){top:0}');
+    expect(css).toContain('@media (max-height:480px){ .g-top:has(:focus-visible){top:0} }');
+    // Deitado ele sobe inteiro, mas continua sticky: solto, girar o celular
+    // levava a página ao começo (verifica:galeria, "Girar").
+    expect(GALERIA_JS.texto).toMatch(/innerHeight ?<= ?480 ?\? ?cab\.offsetHeight ?:/);
+    expect(css).not.toMatch(/\.g-top\{[^}]*position:(?:static|relative|fixed)/);
+    const h1 = css.match(/\.g-tit h1\{([^}]*)\}/)?.[1] ?? '';
+    expect(h1).toContain('overflow-wrap:anywhere');
+    expect(h1).not.toMatch(/nowrap|ellipsis/);
+  });
+
   it('a ação do convidado é "Baixar tudo"; não há mais "Selecionar" (v4.4.0: juntou-se às favoritas)', () => {
     const html = render(fotos37);
     expect(html).not.toContain('id="g-sel"');

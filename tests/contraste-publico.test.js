@@ -65,3 +65,66 @@ describe('link dentro de texto corrido', () => {
     });
   }
 });
+
+// O axe mede a página parada. No hover, opacity clareia a letra junto com o fundo,
+// e uma regra que perde a cascata troca só metade do par: o botão "As fotos virão em
+// breve" ficava creme sobre branco (1,07) ao passar o mouse, e depois do toque no celular.
+describe('botão cheio no hover', () => {
+  for (const pagina of ['event', 'gallery', 'support']) {
+    it(`${pagina}: o hover muda o fundo, nunca a opacidade`, () => {
+      const css = readFileSync(new URL(`../src/ui/${pagina}.js`, import.meta.url), 'utf8');
+      const cheios = [...css.matchAll(/^ *(\.[\w-]+(?: button)?)\{[^}]*background:var\(--cta-bg\)/gm)].map(m => m[1]);
+      expect(cheios.length).toBeGreaterThan(0);
+      for (const seletor of cheios) {
+        const hover = [...css.matchAll(/^ *([^\n{}]*:hover[^\n{}]*)\{([^}]*)\}/gm)].filter(m => m[1].split(',').some(s => s.trim().replace(/:[\w-]+(\([^)]*\))?/g, '') === seletor));
+        for (const [, regra, corpo] of hover) expect(corpo, regra).not.toMatch(/opacity/);
+      }
+    });
+  }
+
+  it('"As fotos virão em breve" é apagado, parado e no hover: as duas classes ganham de .btn-drive', () => {
+    const css = readFileSync(new URL('../src/ui/event.js', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.btn-drive\.btn-soon\{background:var\(--bg-card\);color:var\(--text-muted\)/);
+    expect(css).toMatch(/\.btn-drive\.btn-soon:hover,\.btn-drive\.btn-soon:active\{background:var\(--bg-card\)/);
+    expect(css).not.toMatch(/^ *\.btn-soon/m);
+  });
+});
+
+// Cores forçadas (alto contraste do Windows): o navegador apaga fundos. Barra
+// feita só de fundo some, e botão cheio sem borda vira texto solto.
+describe('cores forçadas', () => {
+  it('as barras de /numeros e de /contas ficam com as próprias cores', () => {
+    for (const [arquivo, seletor] of [['numeros', '.nu-barra'], ['contas', '.ct-prazo progress']]) {
+      const css = readFileSync(new URL(`../src/ui/${arquivo}.js`, import.meta.url), 'utf8');
+      const regra = css.split('\n').find(l => l.startsWith(`${seletor}{`)) ?? '';
+      expect(regra, seletor).toContain('forced-color-adjust:none');
+    }
+  });
+
+  it('o botão cheio tem borda, transparente', () => {
+    for (const arquivo of ['event', 'gallery', 'support', 'contas', 'destaque']) {
+      const css = readFileSync(new URL(`../src/ui/${arquivo}.js`, import.meta.url), 'utf8');
+      const cheios = css.split('\n').filter(l => /^ *(\.btn-drive|\.btn-drive-go|\.btn-rem-submit|\.sticky-cta|\.cookie-notice button|\.submit-btn|\.ct-bt|\.dq-btn)\{display|^ *(\.btn-rem-submit|\.cookie-notice button|\.submit-btn)\{/.test(l) && /background:/.test(l));
+      expect(cheios.length, arquivo).toBeGreaterThan(0);
+      for (const l of cheios) expect(l, l.trim().slice(0, 40)).toContain('border:1px solid transparent');
+    }
+  });
+});
+
+// No celular com o texto ampliado (o "aA" do iPhone, a letra grande do
+// Android) o que não quebra linha sai da tela. "fotografaram" saía do cartão
+// até no tamanho normal, em 390 px.
+describe('texto ampliado', () => {
+  const regra = (/** @type {string} */ arquivo, /** @type {string} */ seletor) =>
+    readFileSync(new URL(`../src/ui/${arquivo}.js`, import.meta.url), 'utf8').split('\n').map(l => l.trim()).filter(l => l.startsWith(`${seletor}{`)).join('');
+  it('os cartões de /numeros e os valores de /contas descem de linha', () => {
+    expect(regra('numeros', '.nu-grandes')).toContain('display:flex;flex-wrap:wrap');
+    expect(regra('contas', '.ct-conta div')).toContain('display:flex;flex-wrap:wrap');
+    expect(regra('contas', '.ct-conta dt')).toContain('flex:1 1 8em');
+    expect(regra('contas', '.ct-conta dd')).not.toMatch(/^$|nowrap/);
+  });
+  it('a data e o título dos cartões da página inicial não são cortados', () => {
+    expect(regra('gallery', '.date')).not.toMatch(/^$|nowrap/);
+    expect(regra('gallery', '.info h2')).toContain('overflow-wrap:anywhere');
+  });
+});

@@ -404,10 +404,11 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .hero-ph{height:260px;display:flex;align-items:center;justify-content:center;color:var(--text-dim)}
     .hero-soon{flex-direction:column;gap:1rem;color:var(--text-dim);height:320px}
     .hero-soon span{font-size:.875rem;font-weight:500;letter-spacing:0;color:var(--text-dim)}
-    .btn-soon{background:var(--bg-card);color:var(--text-muted);border:1px solid var(--bg-card-border);cursor:pointer}
-    /* Reseta o hover genérico de .btn-drive: no touch, o opacity:.9 do hover
-       ficava "preso" sem mouseleave, escurecendo o botão à toa. */
-    .btn-soon:hover,.btn-soon:active{background:var(--bg-card);opacity:1;transform:none}
+    /* Duas classes: com uma só, .btn-drive vem depois e ganha. O botão ficava dourado como o de baixar
+       e, no hover, creme sobre branco (1,07 de contraste). */
+    .btn-drive.btn-soon{background:var(--bg-card);color:var(--text-muted);border:1px solid var(--bg-card-border)}
+    /* Desfaz o hover de .btn-drive: no toque ele fica "preso", sem mouseleave. */
+    .btn-drive.btn-soon:hover,.btn-drive.btn-soon:active{background:var(--bg-card);transform:none}
     /* carousel */
     .carousel{position:relative;width:100%;max-height:72vh;overflow:hidden;background:var(--thumb-bg);user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
     .carousel img{display:block;transition:opacity .25s ease;cursor:zoom-in}
@@ -436,16 +437,19 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     h1{font-size:clamp(1.5rem,6vw,2.25rem);font-weight:500;line-height:1.15;margin:.25rem 0 2rem}
     .desc{font-size:.95rem;line-height:1.85;color:var(--text-2);white-space:pre-wrap;word-break:break-word;margin-bottom:2.75rem}
     .drive-wrap{margin-bottom:3rem}
-    .btn-drive{display:inline-flex;align-items:center;gap:.5rem;min-height:48px;background:var(--cta-bg);color:var(--cta-text);border:none;padding:.75rem 1.5rem;border-radius:10px;font-size:.9375rem;font-weight:500;letter-spacing:0;text-decoration:none;cursor:pointer;transition:opacity .16s var(--ease),transform .16s var(--ease);width:100%;justify-content:center}
+    /* Borda transparente: em cores forçadas (alto contraste) o fundo some, e é ela que mostra o botão. */
+    .btn-drive{display:inline-flex;align-items:center;gap:.5rem;min-height:48px;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;padding:.75rem 1.5rem;border-radius:10px;font-size:.9375rem;font-weight:500;letter-spacing:0;text-decoration:none;cursor:pointer;transition:background-color .16s var(--ease),transform .16s var(--ease);width:100%;justify-content:center}
     @media(min-width:400px){.btn-drive{width:auto}}
-    .btn-drive:hover{opacity:.92;transform:translateY(-1px);text-decoration:none}
+    /* O hover puxa o fundo para a cor do texto da página: com opacity, a letra clareava junto e o
+       contraste caía abaixo de 4,5 no tema claro. Igual nos outros botões cheios. */
+    .btn-drive:hover{background:color-mix(in srgb,var(--cta-bg) 88%,var(--text));transform:translateY(-1px);text-decoration:none}
     .btn-drive-alt{margin-top:.5rem;min-height:44px;background:none;border:none;color:var(--text-2);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font:inherit;font-size:.875rem;padding:0}
     .btn-drive svg{width:16px;height:16px;flex-shrink:0}
     /* sticky mobile CTA */
     .sticky-cta{display:none}
     .sticky-cta svg{width:16px;height:16px;flex-shrink:0}
     @media(max-width:559px){
-      .sticky-cta{display:flex;align-items:center;justify-content:center;gap:.5rem;position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:40;background:var(--cta-bg);color:var(--cta-text);border:none;min-height:48px;padding:.75rem;border-radius:10px;font-size:.9375rem;font-weight:500;text-decoration:none;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);transform:translateY(160%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+      .sticky-cta{display:flex;align-items:center;justify-content:center;gap:.5rem;position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:40;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;min-height:48px;padding:.75rem;border-radius:10px;font-size:.9375rem;font-weight:500;text-decoration:none;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);transform:translateY(160%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
       /* Fora da tela, também fora do Tab: só com o transform, o foco ia para um
          botão que ninguém vê. Aparece na hora e some depois da descida. */
       .sticky-cta.show{transform:translateY(0);visibility:visible;transition:transform .25s ease}
@@ -573,8 +577,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .drive-locked .btn-drive-opt svg{color:var(--text-dim)}
     .drive-locked .drive-opt-text strong{color:var(--disabled-text-2)}
     .drive-locked .drive-opt-text span{color:var(--text-dim)}
-    .btn-drive-go{display:flex;align-items:center;justify-content:center;gap:.65rem;background:var(--cta-bg);color:var(--cta-text);border:none;padding:.875rem 1.5rem;border-radius:9px;font-size:.875rem;font-weight:600;cursor:pointer;margin-top:1rem;width:100%;text-decoration:none;transition:background .18s,transform .15s,box-shadow .3s}
-    .btn-drive-go:hover{opacity:.9;transform:translateY(-1px)}
+    .btn-drive-go{display:flex;align-items:center;justify-content:center;gap:.65rem;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;padding:.875rem 1.5rem;border-radius:9px;font-size:.875rem;font-weight:600;cursor:pointer;margin-top:1rem;width:100%;text-decoration:none;transition:background .18s,transform .15s,box-shadow .3s}
+    .btn-drive-go:hover{background:color-mix(in srgb,var(--cta-bg) 88%,var(--text));transform:translateY(-1px)}
     .btn-drive-go svg{width:18px;height:18px;flex-shrink:0}
     .drive-opts{display:flex;flex-direction:column;gap:.5rem;margin-top:1rem}
     .btn-drive-opt{display:flex;align-items:center;gap:.875rem;background:var(--bg-card-2);border:1px solid var(--bg-card-border);color:var(--text);padding:.9rem 1.1rem;border-radius:10px;text-decoration:none;transition:border-color .18s,background .18s,box-shadow .3s;width:100%}
@@ -619,10 +623,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .rem-sheet-foot{display:flex;gap:.75rem;margin-top:1.25rem;position:sticky;bottom:0;background:var(--bg-card);padding:.875rem 0 .25rem;border-top:1px solid var(--border-dim)}
     .btn-rem-cancel{flex:1;background:none;border:1px solid var(--border-dim);color:var(--text-muted);padding:.8rem;border-radius:8px;font-size:.875rem;font-weight:500;cursor:pointer;transition:border-color .2s}
     .btn-rem-cancel:hover{border-color:var(--bg-card-border)}
-    .btn-rem-submit{flex:2;background:var(--cta-bg);color:var(--cta-text);border:none;padding:.8rem;border-radius:8px;font-size:.875rem;font-weight:600;cursor:pointer;transition:opacity .18s}
+    .btn-rem-submit{flex:2;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;padding:.8rem;border-radius:8px;font-size:.875rem;font-weight:600;cursor:pointer;transition:background-color .18s}
     .btn-rem-submit:disabled{opacity:.5;cursor:not-allowed}
     .rem-espera{font-size:.78rem;color:var(--text-muted);line-height:1.5;margin-top:.75rem}
-    .btn-rem-submit:not(:disabled):hover{opacity:.88}
+    .btn-rem-submit:not(:disabled):hover{background:color-mix(in srgb,var(--cta-bg) 88%,var(--text))}
     .rem-success{text-align:center;padding:2rem 0;color:var(--ok-text);font-size:.9rem;line-height:1.7}
     .rem-success svg{margin-bottom:.75rem;color:var(--ok-dot)}
     /* cookie notice */
@@ -632,8 +636,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .cookie-notice.show{display:flex}
     .cookie-notice a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
     .cookie-notice a:hover{text-decoration:underline}
-    .cookie-notice button{flex-shrink:0;min-height:44px;background:var(--cta-bg);color:var(--cta-text);border:none;padding:0 1rem;border-radius:8px;font-size:.8125rem;font-weight:500;cursor:pointer;transition:opacity .16s var(--ease)}
-    .cookie-notice button:hover{opacity:.85}
+    .cookie-notice button{flex-shrink:0;min-height:44px;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;padding:0 1rem;border-radius:8px;font-size:.8125rem;font-weight:500;cursor:pointer;transition:background-color .16s var(--ease)}
+    .cookie-notice button:hover{background:color-mix(in srgb,var(--cta-bg) 88%,var(--text))}
     /* lightbox — chrome sits on a full-bleed dark scrim, same "always dark,
        contrast against the photo not the page" rule as the carousel controls. */
     .lightbox-ov{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:90;display:none;align-items:center;justify-content:center}
@@ -988,7 +992,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     <button class="c-btn lb-prev" data-action="cGoPrev" aria-label="Anterior" style="display:none">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
     </button>
-    <img id="lb-img" src="" alt="">
+    <img id="lb-img" alt="">
     <button class="c-btn lb-next" data-action="cGoNext" aria-label="Próxima" style="display:none">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
     </button>
