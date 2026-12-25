@@ -6,7 +6,7 @@ import {
   saveEvents,
 } from './utils.js';
 import {
-  DOMINIOS_DE_ALBUM, TURNSTILE_SITE_KEY, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX,
+  DOMINIOS_DE_ALBUM, TURNSTILE_SITE_KEY, ACESSO_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX,
   ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, ACESSO_CORTE_DIAS,
 } from './config.js';
 import { jsonErr, signingSecret, mintFormToken, redirect, verifyTurnstile, jsonSemCache, readJsonBody, jsonOk, SITE_URL, notFound, checkAuth } from './respostas.js';
@@ -169,7 +169,7 @@ export async function handleAcessoPedir(request, env, ctx) {
   const desafio = body.desafio;
   if (!desafioValido(desafio)) return jsonErr('A página ficou aberta muito tempo. Recarregue e tente de novo.', 400);
   const t = await verifyToken(secret, String(body.form_token || ''), {
-    purpose: 'form', scope: `acesso:${slug}:${desafio}`, ttlSecs: FORM_TOKEN_TTL_SECS, minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
+    purpose: 'form', scope: `acesso:${slug}:${desafio}`, ttlSecs: ACESSO_TOKEN_TTL_SECS, minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
   });
   if (!t.ok) return jsonErr(t.reason === 'too-fast' ? 'Envio rápido demais. Espere um instante e tente de novo.' : 'A página ficou aberta muito tempo. Recarregue e tente de novo.', 400);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';

@@ -280,8 +280,16 @@ await cenario('2', 'controle de acesso', async () => {
 
   // Aprovação: o visitante pede (3 quadros da câmera), o dono aprova, o aparelho entra.
   const c = await aparelho();
+  await c.page.addInitScript(() => { const agora = Date.now; let mais = 0; Date.now = () => agora() + mais; /** @type {any} */ (window).__adianta = (/** @type {number} */ ms) => { mais = ms; document.dispatchEvent(new window.Event('visibilitychange')); }; });
   await c.page.goto(`${url}?entrar=pedido`);
   await foto1(c.page, '2-pedido-390');
+  // Aba aberta há 3 h, sem ninguém ter começado: a página se renova sozinha (o
+  // desafio da câmera vence em 2 h, e a recusa vinha só no fim).
+  await Promise.all([
+    c.page.waitForNavigation({ timeout: 8000 }).catch(() => {}),
+    c.page.evaluate(() => { /** @type {any} */ (window).__velha = 1; /** @type {any} */ (window).__adianta(3 * 3600_000); }),
+  ]);
+  registra(await c.page.evaluate(() => !(/** @type {any} */ (window).__velha)) && await c.page.locator('#ac-comecar:visible').count() === 1, '2. Pedido de acesso aberto há 3 h: a página se renova antes de começar', c.page.url());
   await c.page.click('#ac-comecar');
   await c.page.fill('#ac-nome', 'Beatriz Souza');
   await c.page.click('[data-vai="2"]');

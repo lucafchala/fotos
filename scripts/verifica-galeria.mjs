@@ -1949,7 +1949,7 @@ await cenario('Pedir remoção', async () => {
   await ctx.close();
 
   // O servidor recusa (Turnstile, limite…): a mensagem aparece, a foto fica e dá para tentar de novo.
-  const rec = await abre({ pagina: PAG, remocao: () => ({ status: 403, json: { error: 'Verificação de segurança falhou. Recarregue e tente novamente.' } }) });
+  const rec = await abre({ pagina: PAG, remocao: () => ({ status: 403, json: { error: 'A verificação de segurança não passou. Tente de novo.' } }) });
   await rec.page.locator('.g-t').first().click();
   await rec.page.waitForSelector('.pswp--open', { timeout: 5000 });
   await rec.page.locator('.g-rem-link').click();
@@ -1964,7 +1964,7 @@ await cenario('Pedir remoção', async () => {
     fotos: [...document.querySelectorAll('.g-bloco')].reduce((n, b) => n + Number(/** @type {HTMLElement} */ (b).dataset.n || 0), 0),
     habilitado: !(/** @type {HTMLButtonElement} */ (document.getElementById('g-rem-enviar'))).disabled,
   }));
-  registra(recusa.erro.includes('Verificação') && recusa.formVisivel && recusa.fotos === total0 && recusa.habilitado,
+  registra(recusa.erro.includes('verificação') && recusa.formVisivel && recusa.fotos === total0 && recusa.habilitado,
     'Pedir remoção: servidor recusa — mostra o motivo, mantém a foto e deixa tentar de novo (com novo token)', recusa);
   registra(rec.estado.erros.length === 0 && rec.estado.csp.length === 0, 'Pedir remoção (recusa): sem erro de JS nem CSP', [...rec.estado.erros, ...rec.estado.csp]);
   await rec.ctx.close();

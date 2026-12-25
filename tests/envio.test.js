@@ -704,7 +704,7 @@ describe('POST /api/envio/passe', () => {
     expect((await pedePasse({ form_token: await mintFormToken(env, 'envio') })).status).toBe(400);
     const velho = await mintFormToken(env, 'envio', { preAged: true });
     const agora = Date.now();
-    vi.spyOn(Date, 'now').mockReturnValue(agora + 3 * 86_400_000);
+    vi.spyOn(Date, 'now').mockReturnValue(agora + 8 * 86_400_000);
     const r = await pedePasse({ form_token: velho });
     expect(r.status).toBe(400);
     expect((await r.json()).error).toContain('tempo demais');

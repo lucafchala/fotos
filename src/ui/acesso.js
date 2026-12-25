@@ -485,7 +485,16 @@ const SCRIPT_PEDIDO = `(function () {
   });
   window.addEventListener('pagehide', paraCamera);
   document.getElementById('ac-voltar').addEventListener('click', function () { history.back(); });
-  document.getElementById('ac-comecar').addEventListener('click', function () { vai(1); });
+  // O desafio da câmera vence em 2 h (ACESSO_TOKEN_TTL_SECS). Quem volta a uma aba
+  // antiga sem ter começado ganha a página nova agora, e não uma recusa no fim.
+  var aberta = Date.now();
+  function renova() {
+    if (atual !== 0 || Date.now() - aberta < 90 * 60000 || navigator.onLine === false) return false;
+    location.reload();
+    return true;
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) renova(); });
+  document.getElementById('ac-comecar').addEventListener('click', function () { if (!renova()) vai(1); });
   f.querySelectorAll('[data-vai]').forEach(function (b) {
     b.addEventListener('click', function () { vai(Number(b.getAttribute('data-vai'))); });
   });

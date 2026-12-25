@@ -752,7 +752,7 @@ que o código, a cada push. Duas consequências:
   prévia que já o recebeu (`npx wrangler preview secret delete`);
 - sem `PREVIA_SIGNING_SECRET`, o build **gera** um a cada publicação (64
   caracteres aleatórios, nunca impressos). O que foi assinado antes de um push
-  (nonce do Drive, token de formulário — 2 h) deixa de valer depois dele. Só
+  (nonce do Drive, token de formulário) deixa de valer depois dele. Só
   na prévia, e é o preço de não exigir do dono um segredo que ele teria de
   inventar.
 
@@ -1444,7 +1444,8 @@ O que vence sozinho, e onde o prazo está escrito. Mudou o número no código, m
 | --- | --- | --- |
 | Sessão do painel | 24 h | `SESSION_TTL_SECS` (`src/utils.js`) |
 | Código por e-mail do portão | 15 min | `EMAIL_CODE_TTL_SECS` (`src/config.js`) |
-| Nonce do Drive e token de formulário | 2 h | `DRIVE_NONCE_TTL_SECS`, `FORM_TOKEN_TTL_SECS` |
+| Nonce do Drive | 2 h (a página recarrega sozinha) | `DRIVE_NONCE_TTL_SECS` |
+| Token de formulário | 7 dias; 2 h no pedido de acesso com câmera, que leva o desafio | `FORM_TOKEN_TTL_SECS`, `ACESSO_TOKEN_TTL_SECS` |
 | Listagem da galeria própria (cache) | 10 min | `GALERIA_LISTA_TTL_S` |
 | Foto em `/f/` no navegador e no cache da Cloudflare | 4 h | `FOTO_CACHE_S` (`src/foto-rota.js`) |
 | Miniatura no R2 | 7 dias sem uso | `R2_PREVIA_VALIDADE_MS` (`src/foto-rota.js`) |

@@ -13,10 +13,16 @@ export const SIGNING_SECRET_MIN_LENGTH = 32;
 // o token inútil como ferramenta de varredura no dia seguinte.
 export const DRIVE_NONCE_TTL_SECS = 7200;
 
-// Formulários públicos: janela longa (escrever devagar) com piso de 3s contra
-// automação — nenhum humano preenche e envia mais rápido que isso.
-export const FORM_TOKEN_TTL_SECS = 7200;
+// Formulários públicos: 7 dias, porque a galeria fica aberta no celular e a pessoa
+// volta depois. Com 2 h, a selfie da busca e o pedido de remoção eram recusados e o
+// que ela preencheu se perdia. O prazo não segura robô (é só pedir a página de novo);
+// quem segura é o Turnstile de cada envio e os limites por IP. Piso de 3 s contra
+// automação: nenhum humano preenche e envia mais rápido que isso.
+export const FORM_TOKEN_TTL_SECS = 7 * 86400;
 export const FORM_TOKEN_MIN_AGE_SECS = 3;
+// O pedido de acesso com câmera é a exceção: o token carrega o desafio sorteado, e um
+// desafio que valesse dias daria tempo de preparar o vídeo certo.
+export const ACESSO_TOKEN_TTL_SECS = 7200;
 
 // Valores de partida de um projeto novo, e de qualquer campo que falte num
 // projeto antigo. A criação passa isto como base; a edição passa o projeto
@@ -638,7 +644,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.19.3';
+export const VERSAO = '6.19.4';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
