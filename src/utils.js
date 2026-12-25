@@ -1653,11 +1653,13 @@ export const PERSON_LD = {
  * A mesma pessoa com os outros nomes e as redes, para as páginas que falam dela
  * (a home e /sobre): partes do nome e o @ são o que as pessoas digitam na
  * busca. Fica fora do PERSON_LD porque a galeria o repete em cada foto.
+ * O GitHub não entra: a CI só aceita no site o link de código-fonte do rodapé.
+ * lucafchala.com já o declara, com este mesmo `@id`.
  */
 export const PERSON_LD_COMPLETO = {
   ...PERSON_LD,
   alternateName: ['Luca F. Chala', 'Luca Chala', 'Luca Ferriani', 'lucafchala', '@lucafchala'],
-  sameAs: ['https://lucafchala.com/', 'https://www.instagram.com/lucafchala', 'https://github.com/lucafchala', 'https://www.linkedin.com/in/lucafchala'],
+  sameAs: ['https://lucafchala.com/', 'https://www.instagram.com/lucafchala', 'https://www.linkedin.com/in/lucafchala'],
 };
 
 // 1200×630 (proporção 1.91:1) é o formato que Facebook, WhatsApp, LinkedIn e

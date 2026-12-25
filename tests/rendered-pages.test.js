@@ -656,7 +656,7 @@ describe('JSON-LD da página de projeto', () => {
       expect(pessoa['@id']).toBe('https://lucafchala.com/#person');
       expect(pessoa.name).toBe('Luca Ferriani Chala');
       expect(pessoa.alternateName).toEqual(['Luca F. Chala', 'Luca Chala', 'Luca Ferriani', 'lucafchala', '@lucafchala']);
-      for (const rede of ['www.instagram.com', 'github.com', 'www.linkedin.com/in']) expect(pessoa.sameAs).toContain(`https://${rede}/lucafchala`);
+      for (const rede of ['www.instagram.com', 'www.linkedin.com/in']) expect(pessoa.sameAs).toContain(`https://${rede}/lucafchala`);
     }
     expect(sobre).toContain('<h1>Luca Ferriani Chala</h1>');
     for (const h of [home, sobre]) expect((h.match(/<meta name="description" content="([^"]*)"/) || [])[1]).toMatch(/Luca Ferriani Chala.*@lucafchala/);

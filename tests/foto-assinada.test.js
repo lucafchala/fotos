@@ -554,7 +554,7 @@ describe('7. o que o buscador e o cartão de link recebem (6.18.2)', () => {
     for (const [pagina, id] of [['/galeria/formatura/evento-a', F1], ['/galeria/formatura', F1], [`/galeria/formatura/evento-a?foto=${F3}`, F3]]) {
       const h = await (await pede(pagina)).text();
       const og = metaOg(h);
-      expect(og, pagina).toMatch(new RegExp(`^${SITE}/f/${id}/og\\?k=formatura\\.[\\w-]{${ASSINATURA_CURTA_LEN}}$`));
+      expect(og, pagina).toMatch(new RegExp(`^https://fotos\\.lucafchala\\.com/f/${id}/og\\?k=formatura\\.[\\w-]{${ASSINATURA_CURTA_LEN}}$`));
       expect(h).toContain('<meta property="og:image:width" content="1200">');
       expect((await pede(caminho(og))).status, pagina).toBe(200);
       expect(r2.gravadas).toContain(`w/${id}/og.jpg`);

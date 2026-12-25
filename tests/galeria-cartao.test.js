@@ -79,7 +79,7 @@ const get = async (path, { dono = false } = {}) => {
   return res;
 };
 /** O cartão de uma foto da listagem: recortado e servido pelo site (6.18.2). */
-const PELO_SITE = id => new RegExp(`^${SITE}/f/${id}/og\\?k=formatura\\.[\\w-]{8}$`);
+const PELO_SITE = id => new RegExp(`^https://fotos\\.lucafchala\\.com/f/${id}/og\\?k=formatura\\.[\\w-]{8}$`);
 const meta = (h, nome) => h.match(new RegExp(`<meta (?:property|name)="${nome}" content="([^"]*)"`))?.[1];
 // `&amp;` por último: decodificado antes, `&amp;quot;` viraria `"` (duas vezes).
 const decodifica = t => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');

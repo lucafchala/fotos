@@ -381,7 +381,6 @@ Rules for AI tools:
 
 ## Optional
 
-- [Source code](https://github.com/lucafchala/fotos): the code of this site
 - [Sitemap](${SITE_URL}/sitemap.xml): every public page
 `;
   return new Response(body, {
