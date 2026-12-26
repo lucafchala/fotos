@@ -1354,6 +1354,12 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       registra(/1 resolvida · 1 com arquivo no Drive/.test(await recolhidas.innerText()), `${rotulo}: a lista recolhida diz que ainda há arquivo no Drive`, await recolhidas.innerText());
       await aciona(recolhidas, toque);
       registra(await page.locator(`#req-${PEDIDOS_NO_AR[3].id} a[href^="https://drive.google.com/file/d/"]`).count() === 2, `${rotulo}: o cartão resolvido guarda os dois links`);
+      await aciona(page.locator(`#req-${PEDIDOS_NO_AR[3].id} [data-fora="1"]`), toque);
+      await page.waitForSelector('.confirm-ok', { timeout: 3000 }).catch(() => {});
+      const voltou = await page.locator('.confirm-body').innerText().catch(() => '');
+      registra(/A pessoa voltou atrás\?/.test(voltou) && /continua oculta/.test(voltou), `${rotulo}: "A pessoa voltou atrás" pergunta antes, e diz que a foto segue oculta`, voltou.slice(0, 200));
+      await page.keyboard.press('Escape');
+      await espera(page, 250);
       const cores = await page.locator(`#req-${PEDIDOS_NO_AR[3].id} a[href^="https://drive.google.com/file/d/"]`).first().evaluate(a => [getComputedStyle(a).color, getComputedStyle(/** @type {HTMLElement} */ (a.parentElement)).color]);
       registra(cores[0] === cores[1], `${rotulo}: os links do Drive têm a cor do texto, e não o azul do navegador`, cores);
       await print(page, `${id}-pedidos-cartao-no-drive`);

@@ -755,6 +755,8 @@ mesmo, o identificador do Drive não. O que não pode voltar atrás:
   copiada depois não apareceria.
 - **Os dois formulários fazem o mesmo pedido:** o da galeria e o da página do evento,
   que reconhece a foto pelo link. Motivos num lugar só (`src/ui/motivos-remocao.js`).
+- **O que saiu a pedido não volta pelo olho da galeria** (`saiuAPedido`, #513): só
+  depois de o dono registrar, em Pedidos, que a pessoa voltou atrás.
 - **Foto oculta que some do Drive não é sumiço** (`src/sumiram.js`, #511): é o dono
   terminando a remoção. Avisar o autor o convidaria a mandar a foto de novo.
 - **Ocultar pelo olho vale só para aquele projeto,** porque pode ser só escolha. O que

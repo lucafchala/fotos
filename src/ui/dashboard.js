@@ -2316,7 +2316,7 @@ const PAINEL_SCRIPT = `
       const fotoBtn = ev.target.closest('[data-action="decidirFoto"]');
       if (fotoBtn) { resolveRequest(fotoBtn.dataset.id, fotoBtn, fotoBtn.dataset.desfecho); return; }
       const noArBtn = ev.target.closest('[data-action="fotoNoAr"]');
-      if (noArBtn) { fotoRemovidaNoAr(noArBtn.dataset.id, noArBtn.dataset.ocultar === '1', noArBtn); return; }
+      if (noArBtn) { fotoRemovidaNoAr(noArBtn.dataset.id, noArBtn.dataset.ocultar === '1', noArBtn, noArBtn.dataset.fora === '1'); return; }
       const todasBtn = ev.target.closest('[data-action="ocultaTodasNoAr"]');
       if (todasBtn) { ocultaTodasNoAr(todasBtn); return; }
       const toggleBtn = ev.target.closest('[data-action="toggleResolved"]');
@@ -4434,11 +4434,12 @@ const PAINEL_SCRIPT = `
           const dia = ate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
           return '<br><span class="req-prazo' + (faltam <= 3 ? ' perto' : '') + '">' + (faltam < 0 ? 'prazo vencido em ' : 'responder até ') + dia + '</span>';
         };
-        const noArHTML = r => !noAr(r) ? '' : \`
+        const noArHTML = r => noAr(r) ? \`
             <div class="req-acoes">
               <button class="btn-resolve" data-action="fotoNoAr" data-ocultar="1" data-id="\${esc(r.id)}">Ocultar agora</button>
               <button class="btn-resolve" data-action="fotoNoAr" data-ocultar="0" data-id="\${esc(r.id)}">Deixar na galeria</button>
-            </div>\`;
+            </div>\` : r.fotoId && (r.desfecho === 'removida' || r.desfecho === 'mantida') ? \`
+            <div class="req-acoes"><button class="btn-resolve" data-action="fotoNoAr" data-ocultar="0" data-fora="1" data-id="\${esc(r.id)}">A pessoa voltou atrás</button></div>\` : '';
 
         // esc() no id como em todo o resto do arquivo. Hoje ele é hexadecimal
         // (generateId, e sanitizeRestoredRequest recusa o que não casar com
@@ -4549,8 +4550,14 @@ const PAINEL_SCRIPT = `
 
     // Uma foto removida a pedido que ainda aparece: a cópia noutro projeto, ou
     // alguém a mostrou de novo na galeria.
-    async function fotoRemovidaNoAr(id, ocultar, btn) {
-      if (!ocultar && !await confirmDialog({
+    async function fotoRemovidaNoAr(id, ocultar, btn, fora) {
+      // \`fora\`: a foto está oculta em todo lugar, e a galeria recusa mostrar de novo o
+      // que saiu a pedido (#513). Registrar que a pessoa voltou atrás libera.
+      if (!ocultar && !await confirmDialog(fora ? {
+        title: 'A pessoa voltou atrás?',
+        message: 'Quem pediu já recebeu a resposta de que a foto saiu. Confirme só se a própria pessoa mudou de ideia. A foto continua oculta até você mostrá-la pelo olho, na galeria.',
+        confirmLabel: 'Ela voltou atrás',
+      } : {
         title: 'Deixar a foto na galeria?',
         message: 'Quem pediu já recebeu a resposta de que a foto saiu. Deixe só se a pessoa voltou atrás.',
         confirmLabel: 'Deixar na galeria',
@@ -4560,7 +4567,7 @@ const PAINEL_SCRIPT = `
         const r = await api('POST', '/api/removal-requests/' + id + '/foto', { ocultar: ocultar });
         acompanhaRevs(r && r.revs);
         await loadRequests();
-        const texto = ocultar ? 'Foto oculta (some para todos em até 2 min).' + textoDasCopias(r) : 'A foto fica na galeria.';
+        const texto = ocultar ? 'Foto oculta (some para todos em até 2 min).' + textoDasCopias(r) : fora ? 'Registrado. Para mostrar a foto de novo, use o olho dela na galeria.' : 'A foto fica na galeria.';
         const atencao = !!r && !!(r.semVaga || r.semConferirCopias);
         if (r && r.noDrive) mostraNoDrive(texto, r.noDrive, atencao);
         else toast(texto, atencao ? 'err' : 'ok');

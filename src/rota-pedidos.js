@@ -865,6 +865,19 @@ function indiceDoProjeto(events, req) {
   return events.findIndex(e => (req.eventId ? e.id === req.eventId : e.slug === req.eventSlug));
 }
 
+/**
+ * Algum pedido em vigor mandou remover esta foto, ela mesma ou uma cópia dela?
+ * (Quem voltou atrás tem o pedido marcado como mantido e não conta.)
+ * @param {Env} env
+ * @param {string} foto
+ */
+export async function saiuAPedido(env, foto) {
+  const pedidos = (await listaPedidos(env)).filter(r => r.fotoId && mandouRemover(r));
+  if (pedidos.some(r => r.fotoId === foto)) return true;
+  const lugares = pedidos.length ? await lugaresDasFotos(env, pedidos.map(fotoDoPedido)) : null;
+  return !!lugares && pedidos.some(r => (lugares.get(r.fotoId) || []).some(c => c.id === foto));
+}
+
 /** A foto do pedido, com o que ele guardou para achar as cópias. @param {Pedido} r */
 const fotoDoPedido = r => ({ id: r.fotoId, nome: r.fotoNome, medidas: r.fotoMedidas });
 

@@ -320,6 +320,46 @@ describe('ocultar pela galeria', () => {
   });
 });
 
+describe('mostrar de novo pela galeria o que saiu a pedido (6.26.0, #513)', () => {
+  const mostra = (/** @type {any} */ a, /** @type {string} */ slug, /** @type {string} */ foto) => pede(a, '/api/galeria/ocultar', 'POST', { slug, foto, oculta: false });
+
+  it('recusa, para a foto do pedido e para a cópia; quando a pessoa volta atrás, libera', async () => {
+    const a = ambiente();
+    a.pedido(pedido());
+    await decide(a, 'removida');
+    for (const [slug, foto] of /** @type {const} */ ([['fnusc', NO_FNUSC], ['entrenos2026', NO_ALBUM]])) {
+      const r = await mostra(a, slug, foto);
+      expect(r.status, slug).toBe(409);
+      expect(r.json.error).toMatch(/removida a pedido.*Se a pessoa voltou atrás, registre no pedido dela, em Pedidos/);
+    }
+    expect(a.lista()[0].fotosOcultas).toEqual([NO_FNUSC]);
+    expect((await pede(a, `/api/removal-requests/${'c'.repeat(16)}/foto`, 'POST', { ocultar: false })).status).toBe(200);
+    expect((await mostra(a, 'fnusc', NO_FNUSC)).json.ocultas).toEqual([]);
+    expect((await mostra(a, 'entrenos2026', NO_ALBUM)).json.ocultas).toEqual([REPETIDA]);
+  });
+
+  it('ocultar pelo olho continua valendo, mesmo a que saiu a pedido e voltou a aparecer', async () => {
+    const a = ambiente();
+    a.pedido(pedido({ resolved: true, desfecho: 'removida' }));
+    expect((await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'fnusc', foto: NO_FNUSC, oculta: true })).json.ocultas).toEqual([NO_FNUSC]);
+  });
+
+  it('pedido em aberto, ou de outra foto, não prende: mostrar e ocultar seguem livres', async () => {
+    const a = ambiente();
+    a.pedido(pedido({ resolved: false }));
+    a.pedido(pedido({ id: 'd'.repeat(16), resolved: true, desfecho: 'removida', fotoId: OUTRA }));
+    await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'fnusc', foto: NO_FNUSC, oculta: true });
+    expect((await mostra(a, 'fnusc', NO_FNUSC)).status).toBe(200);
+  });
+
+  it('com o banco fora, a foto do próprio pedido continua presa', async () => {
+    const a = ambiente({ banco: false });
+    a.pedido(pedido());
+    await decide(a, 'removida');
+    expect((await mostra(a, 'fnusc', NO_FNUSC)).status).toBe(409);
+  });
+});
+
 describe('ocultar pela galeria, como editora', () => {
   it('ela cuida só do álbum dela: não recebe o nome dos outros projetos', async () => {
     const a = ambiente();
@@ -336,6 +376,11 @@ describe('ocultar pela galeria, como editora', () => {
     const r = await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'entrenos2026', cap: 'forum', foto: NO_ALBUM, oculta: true }, cookie);
     expect(r).toMatchObject({ status: 200, json: { ocultas: [NO_ALBUM] } });
     expect(r.json.aindaEm).toBeUndefined();
+    // Saiu a pedido: ela não mostra de novo, e a mensagem não fala no painel, que ela não tem.
+    a.pedido(pedido({ resolved: true, desfecho: 'removida' }));
+    const volta = await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'entrenos2026', cap: 'forum', foto: NO_ALBUM, oculta: false }, cookie);
+    expect(volta.status).toBe(409);
+    expect(volta.json.error).toBe('Esta foto foi removida a pedido, e por isso não volta por aqui. Fale com o Luca.');
   });
 });
 
@@ -354,7 +399,9 @@ describe('a aba Pedidos', () => {
     expect(html).toContain('Ainda no ar');
     expect(html).toContain('ainda aparece em: Entre Nós &lt;b&gt;<');
     expect(html.split('foto removida da galeria')).toHaveLength(2); // só no outro, que saiu mesmo
-    expect(html.match(/data-action="fotoNoAr"/g)).toHaveLength(2);
+    // Os dois do que ainda aparece, e o "voltou atrás" do que saiu mesmo (#513).
+    expect(html.match(/data-action="fotoNoAr" data-ocultar="[01]" data-id/g)).toHaveLength(2);
+    expect(html.match(/data-ocultar="0" data-fora="1"[^>]*>A pessoa voltou atrás</g)).toHaveLength(1);
     expect(html).toContain('1 resolvida<');
     expect(html).not.toContain('ocultaTodasNoAr');
   });
