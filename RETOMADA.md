@@ -90,7 +90,7 @@ src/
                   Reexporta os handlers, então teste e script continuam importando dele. Rota nova
                   vai num módulo, e módulo nenhum importa o index.js de volta (ciclo).
   rota-*.js     ← os handlers, por assunto: paginas, galeria, galeria-dono, foto, drive, entrada,
-                  previa, acesso, busca, envio, aviso, dominio, pedidos, login, projetos, pastas,
+                  previa, acesso, busca, envio, aviso, dominio, pedidos, ocultas, login, projetos, pastas,
                   metricas, contas. O que duas rotas usam mora fora delas (galeria-acesso, busca-regras,
                   foto-copias, aceite, projeto-regras).
   respostas.js  ← html/JSON/erros, corpo do pedido, sessão do painel, Turnstile, tokens assinados.
@@ -101,8 +101,11 @@ src/
                   index.js porque o módulo de entrada só pode exportar função ou classe — um
                   `export const` lá derruba o workerd na inicialização.
   counters.js   ← Durable Objects: Counter (todos os contadores num objeto) e RateLimiter
-  gravacao.js   ← a vez de gravar a lista de projetos e as contas (§5.2-b)
                   (janela fixa `check()` e balde de fichas `take()`)
+  gravacao.js   ← a vez de gravar a lista de projetos e as contas (§5.2-b)
+  copia-diaria.js ← a cópia automática por dia dos projetos, categorias e contas (KV, 30 dias)
+  mesma-foto.js ← em que pastas uma foto está: ela, as cópias em outros projetos, e a foto de um
+                  link colado. É o que faz uma remoção valer em todo lugar (§5.15)
   drive.js      ← galeria própria: Drive API (lista a pasta, mapeia erros), URLs do
                   lh3 e do original. A chave só existe aqui e no proxy de download.
   pedidos.js    ← pedidos de remoção, um por chave no KV (#198): lista em lote, regravação
@@ -737,6 +740,25 @@ não gasta escrita): copia o que falta, nunca sobrescreve registro próprio (que
 a lista lê os dois juntos. A poda dos resolvidos (180 dias) também é só do
 cron — a verificação que vinha de carona em cada envio dependia de regravar a
 lista inteira e saiu com ela.
+
+**Uma remoção vale em todo lugar (6.20.0 a 6.25.0).** O mesmo evento pode estar
+publicado no fotos e no álbum da turma, cada um com a sua pasta: o arquivo é o
+mesmo, o identificador do Drive não. O que não pode voltar atrás:
+
+- **Quem decide passa por `aplicaDesfechoDaFoto()`** (`src/rota-pedidos.js`): ela
+  oculta a foto e as cópias numa gravação só. Ocultar à mão, projeto por projeto,
+  é como a cópia ficava no ar.
+- **Cópia é nome, medida e bytes iguais** (`src/mesma-foto.js`), nunca só o nome (a
+  câmera o repete) nem só o tamanho. O pedido guarda as medidas, para achar a cópia
+  mesmo depois de a foto sair da pasta dela.
+- **`noAr` e `noDrive` são calculados na hora, nunca gravados.** Gravados, uma pasta
+  copiada depois não apareceria.
+- **Os dois formulários fazem o mesmo pedido:** o da galeria e o da página do evento,
+  que reconhece a foto pelo link. Motivos num lugar só (`src/ui/motivos-remocao.js`).
+- **Ocultar pelo olho vale só para aquele projeto,** porque pode ser só escolha. O que
+  ficar no ar em outro aparece ao dono em Pedidos (`src/rota-ocultas.js`).
+- **O prazo é promessa pública** (15 dias; 48 h com menor). Mudou o número, muda a
+  política, os formulários e o guia dos direitos: um teste confere.
 
 ### 5.16. Prévia de PR: a faixa vem antes da página — e as simulações trocam o `env`, não o código
 
@@ -1498,6 +1520,8 @@ O que vence sozinho, e onde o prazo está escrito. Mudou o número no código, m
 | Registro de consentimento (D1) | 1825 dias (~5 anos), poda às 03:00 UTC | `CONSENT_RETENTION_DAYS` |
 | Aviso de "novas fotos" | 24 h por padrão | `photosAlert.expiresAfterHours` (`src/config.js`) |
 | Lembrete de backup | `backup:ultimo` no KV | painel, Ajustes |
+| Cópia automática do dia | 30 dias, validade do KV | `COPIA_DIAS` (`src/config.js`) |
+| Resposta a um pedido de remoção | 15 dias; com menor, 48 h. Lembrete às 9h | `PEDIDO_PRAZO_DIAS`, `PEDIDO_PRAZO_MENOR_DIAS`, `PEDIDO_LEMBRETE_DIAS` |
 | Cópias de backup com o registro de consentimento (JSON v3 e `wrangler d1 export`) | 1825 dias por aceite, **apagadas à mão** | `docs/legal/politica-de-retencao.md` |
 | Revisão anual dos documentos legais | 12 meses | `docs/legal/README.md` |
 
