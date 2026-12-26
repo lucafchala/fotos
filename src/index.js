@@ -30,6 +30,7 @@ import { generateNonce, dataSecurityHeaders, isCrossSiteRequest, htmlSemTransfor
 import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, serverError, errorPage } from './respostas.js';
 import { handleConsentExport, pruneOldConsent } from './consentimento.js';
 import { handleTitular } from './titular.js';
+import { handleRegistraPedido, handleIndicaFoto } from './pedido-de-fora.js';
 import {
   handleManifest, ICONES_PNG, handleIconePng, handleIcon, handleComingSoonOgImage, FONT_BY_PATH, handleFont, VENDOR_BY_PATH, handleVendor,
   handleManifestDoAlbum,
@@ -144,6 +145,7 @@ export { toCount };
 const LEGAL_DOC_PATH_RE = /^\/legal\/([a-z0-9-]+)$/;
 const RESOLVE_REQUEST_PATH_RE = /^\/api\/removal-requests\/([a-f0-9]+)\/resolve$/;
 const FOTO_REMOVIDA_PATH_RE = /^\/api\/removal-requests\/([a-f0-9]+)\/foto$/;
+const QUAL_FOTO_PATH_RE = /^\/api\/removal-requests\/([a-f0-9]+)\/qual$/;
 const SLUG_PATH_RE = /^\/([a-z0-9][a-z0-9-]*)$/;
 const GALERIA_PATH_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)$/;
 // Evento só para aprovados (v6.3.0): a página de quem aprova e a selfie.
@@ -426,6 +428,9 @@ const worker = {
 
       // Admin API — removal requests
       if (path === '/api/removal-requests' && method === 'GET') return await handleGetRemovalRequests(request, env);
+      if (path === '/api/removal-requests' && method === 'POST') return await handleRegistraPedido(request, env);
+      const qualFotoMatch = path.match(QUAL_FOTO_PATH_RE);
+      if (qualFotoMatch && method === 'PUT') return await handleIndicaFoto(request, env, qualFotoMatch[1]);
       const resolveMatch = path.match(RESOLVE_REQUEST_PATH_RE);
       if (resolveMatch && method === 'PUT') return await insiste(ctx, () => handleResolveRequest(request, env, resolveMatch[1], ctx));
       const fotoRemovidaMatch = path.match(FOTO_REMOVIDA_PATH_RE);

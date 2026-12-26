@@ -755,6 +755,7 @@ fotos/
     ├── aws.js              ← chamada assinada (SigV4) à Rekognition
     ├── disparo.js          ← o Worker dispara o indexador no GitHub Actions
     ├── envio.js            ← envio de fotos pelo site até a pasta do Drive (docs/ENVIO.md)
+    ├── pedido-de-fora.js   ← o pedido que chegou sem a foto: o dono registra o de WhatsApp ou indica qual é
     ├── pedidos.js          ← pedidos de remoção, um por chave no KV (#198)
     ├── avisoautor.js       ← aviso por e-mail ao autor de uma foto
     ├── aviso.js            ← aviso de fotos novas no celular (Web Push)
@@ -1108,6 +1109,8 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | GET | `/api/backup/copias/<AAAA-MM-DD>` | A cópia automática daquele dia, um arquivo de backup; 404 se não existe mais |
 | POST | `/api/backup/restore` | Merge de backup (v1, v2 ou v3) com o KV atual (por id, mais recente vence); aceites do registro só entram se faltarem |
 | GET | `/api/removal-requests` | Lista solicitações ordenadas por data desc. `?pastas=1` lê também a pasta do Instagram e a de vídeos dos projetos (Drive, mais lento) e as soma ao `noDrive` (6.29.0) |
+| POST | `/api/removal-requests` | "Registrar pedido" (6.34.0, #535): o que chegou por WhatsApp, e-mail ou pessoalmente. `{link, motivo, recebidoEm, email, telefone, mensagem}`; o link tem de ser de uma foto que está numa galeria, o dia vai de hoje a 90 dias atrás (o prazo conta dele) e o contato é opcional. Nenhum e-mail sai. Devolve o pedido, com `method: 'fora'` |
+| PUT | `/api/removal-requests/<id>/qual` | "Indicar a foto" (6.34.0): `{link}`, num pedido aberto que veio só com o número ou um arquivo. 400 se a foto não está em galeria nenhuma, 409 se o pedido já tem foto ou já foi resolvido |
 | PUT | `/api/removal-requests/<id>/resolve` | Marca resolvida e envia e-mail "Solicitação atendida" ao requerente |
 | POST | `/api/removal-requests/<id>/foto` | `{ocultar}`: uma foto removida a pedido que ainda aparece (`noAr`) sai de onde estiver (`true`) ou fica (`false`). 404 se o pedido não foi resolvido como removido |
 | GET | `/api/galeria/ocultas-fora` | Fotos ocultas num projeto que ainda aparecem em outro: `[{ slug, id, oculta, aparece }]`; as de um pedido de remoção ficam de fora; 503 sem o D1 |

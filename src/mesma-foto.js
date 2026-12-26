@@ -128,6 +128,21 @@ export async function fotoDoLink(env, eventos, link, slug) {
 }
 
 /**
+ * A foto dentro de um pedido de remoção. Com estes campos, o pedido vale o mesmo que o
+ * feito com a foto aberta: miniatura, "Remover da galeria", as cópias, o Drive e o Google.
+ * @param {FotoDoLink} foto
+ * @param {boolean} ocultada
+ */
+export const fotoNoPedido = (foto, ocultada) => ({
+  origem: 'galeria',
+  fotoId: foto.id,
+  fotoNome: foto.nome.slice(0, 200),
+  ...(foto.medidas ? { fotoMedidas: foto.medidas } : {}),
+  ...(foto.capSlug ? { capSlug: foto.capSlug, capitulo: foto.capitulo.slice(0, 80) } : {}),
+  ocultada,
+});
+
+/**
  * [largura, altura, bytes] de uma foto da listagem, para guardar no pedido. Sem
  * tamanho conhecido não há como reconhecer uma cópia: undefined.
  * @param {unknown} w @param {unknown} h @param {unknown} bytes
