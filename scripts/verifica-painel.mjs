@@ -31,7 +31,7 @@
 // Precisa do gancho de `cloudflare:workers` (o script do package.json já
 // passa): node --import ./scripts/node-com-workers.mjs scripts/verifica-painel.mjs
 
-/* global document, window, getComputedStyle, navigator */
+/* global document, window, getComputedStyle, navigator, location, localStorage, sessionStorage */
 import { existsSync, readdirSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -966,7 +966,12 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       registra(true, `${rotulo}: recarregar a página volta para a mesma seção`, '');
       // Sai; a senha antiga não entra mais (a troca valeu no servidor) e a
       // nova entra.
-      await Promise.all([page.waitForNavigation(), aciona(page.locator('form[action="/dashboard/logout"] button'), toque)]);
+      // O "Sair" passa por uma página que limpa o navegador e segue para o login.
+      await page.evaluate(() => { localStorage.setItem('sobra', '1'); sessionStorage.setItem('sobra', '1'); });
+      await aciona(page.locator('form[action="/dashboard/logout"] button'), toque);
+      await page.waitForSelector('form[action="/dashboard/login"]', { timeout: 10000 });
+      const guardado = await page.evaluate(() => [location.pathname, localStorage.getItem('sobra'), sessionStorage.length]);
+      registra(JSON.stringify(guardado) === '["/dashboard",null,0]', `${rotulo}: sair leva ao login e não deixa nada guardado no navegador`, guardado);
       const tentaEntrar = (/** @type {string} */ senha) => entraNoPainel(page, w.url, senha).then(() => 'entrou', e => String(e instanceof Error ? e.message : e));
       const comAntiga = await tentaEntrar(SENHA_DE_TESTE);
       registra(/login recusado/.test(comAntiga), `${rotulo}: a senha antiga não entra mais`, comAntiga);

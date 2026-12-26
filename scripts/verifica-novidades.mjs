@@ -344,7 +344,9 @@ await cenario('2', 'controle de acesso', async () => {
   const larga = await c.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   registra(toques.length === 2 && toques.every(h => h >= 44) && larga <= 0, '2. Sair deste aparelho: toques de 44 px, sem vazar para o lado', { toques, larga });
   await foto1(c.page, '2-sair-390');
-  await Promise.all([c.page.waitForNavigation({ timeout: 15000 }).catch(() => {}), c.page.click('.vd-aviso button')]);
+  // Passa por uma página que limpa o navegador: o destino é o que diz "Você saiu".
+  await c.page.click('.vd-aviso button');
+  await c.page.waitForURL(/[?]saiu=1/, { timeout: 15000 }).catch(() => {});
   const sobrou = { url: c.page.url(), aviso: await txt(c.page, '.ac-aviso'), cookies: (await c.ctx.cookies()).map(k => k.name).filter(k => /^(?:acesso|pedido|ctrl)_/.test(k)), guardado: await c.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('gal-')).length), aparelhos: `${antesDeSair} → ${dentroDela()}` };
   registra(/Você saiu deste aparelho/.test(sobrou.aviso) && await c.page.locator('#en-senha-form').count() === 1 && !sobrou.cookies.length && sobrou.guardado === 0 && antesDeSair === 1 && dentroDela() === 0,
     '2. Sair deste aparelho: volta à entrada, sem cookie, sem nada guardado e com a vaga livre', sobrou);

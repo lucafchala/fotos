@@ -183,8 +183,9 @@ describe('"Sair deste aparelho"', () => {
   it('sair apaga os cookies e o que ficou no navegador, e a tela de entrada diz', async () => {
     const cookie = await porSenha();
     const r = await sai(cookie);
-    expect(r.status).toBe(303);
-    expect(r.headers.get('Location')).toBe(`/galeria/${PROJ.slug}?saiu=1`);
+    // 200, e não 303: o Safari ignora a ordem de limpar num redirecionamento.
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain(`<a id="segue" href="/galeria/${PROJ.slug}?saiu=1">`);
     expect(r.headers.get('Clear-Site-Data')).toBe('"cache", "storage"');
     for (const nome of ['ctrl', 'acesso', 'pedido']) expect(linhaDoCookie(r, `${nome}_${PROJ.slug}`), nome).toMatch(/=; Path=\/; Max-Age=0; HttpOnly; Secure; SameSite=Lax$/);
     const depois = await abre(`/galeria/${PROJ.slug}?saiu=1`);
@@ -206,7 +207,7 @@ describe('"Sair deste aparelho"', () => {
     const cookie = await porSenha();
     expect((await sai(cookie, PROJ.slug, 'cross-site')).status).toBe(403);
     for (const slug of [OUTRO.slug, 'nao-existe', '../x', '']) expect((await sai(cookie, slug)).status, slug).toBe(404);
-    expect((await pede(`${SITE}/api/acesso/sair`, { cookie })).status).not.toBe(303);
+    expect((await pede(`${SITE}/api/acesso/sair`, { cookie })).headers.get('Clear-Site-Data')).toBeNull();
   });
 
   it('nos últimos dias da validade, a faixa é uma só, com o prazo e a saída', async () => {

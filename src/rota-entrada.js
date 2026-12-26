@@ -19,9 +19,10 @@ import {
 import { jsonErr, signingSecret, mintFormToken, html, readJsonBody, verifyTurnstile, jsonOk, tooManyRequests, jsonSemCache, checkAuth } from './respostas.js';
 import { temAcesso, pedidoDoAparelho, novoId, leAcesso, liberaAparelho, apagaCookieDeAcesso, apagaCookieDoPedido } from './acesso.js';
 import { temEditora } from './rota-previa.js';
-import { adminHtmlSecurityHeaders, dataSecurityHeaders, verifyToken, HONEYPOT_FIELD, honeypotTripped, signToken } from './security.js';
+import { adminHtmlSecurityHeaders, verifyToken, HONEYPOT_FIELD, honeypotTripped, signToken } from './security.js';
 import { paginaDeEntradaHTML, paginaVencidaHTML, comFaixaNaPagina } from './ui/entrada.js';
 import { respondeCadeado } from './rota-acesso.js';
+import { respondeLimpando } from './limpa-navegador.js';
 
 /**
  * @typedef {import('./utils.js').Env} Env
@@ -234,11 +235,7 @@ export async function handleSair(request, env, url) {
   // Sem o banco, o aparelho sai assim mesmo: o cookie dele é apagado aqui. O que não
   // acontece é a vaga voltar, e quem aprova pode liberá-la.
   if (acesso) await liberaAparelho(env, slug, acesso.aparelho).catch(e => noteDegraded('acesso: a vaga de quem saiu não foi liberada', slug, e));
-  const res = new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: `${baseDaGaleria(slug, url.hostname)}?saiu=1`, 'Cache-Control': 'no-store' } });
-  for (const c of [apagaCookieDeAcesso(slug), apagaCookieDoPedido(slug), apagaCookieDeControle(slug)]) res.headers.append('Set-Cookie', c);
-  // Como no sair do painel: sem isto, o botão voltar ainda mostraria as fotos.
-  res.headers.set('Clear-Site-Data', '"cache", "storage"');
-  return res;
+  return respondeLimpando(`${baseDaGaleria(slug, url.hostname)}?saiu=1`, [apagaCookieDeAcesso(slug), apagaCookieDoPedido(slug), apagaCookieDeControle(slug)]);
 }
 
 /**
