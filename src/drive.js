@@ -167,7 +167,7 @@ export function chavePasta(nome) {
  * @param {string} resto o que vem depois do "="
  * @returns {{ nome: string, email: string }}
  */
-function nomeEEmail(resto) {
+export function nomeEEmail(resto) {
   const limpa = (/** @type {string} */ t) => t.replace(CONTROLE_RE, ' ').replace(/\s+/g, ' ').trim();
   const m = resto.match(/^([^<]*)<([^<>]*)>\s*$/);
   const nome = limpa(m ? m[1] : resto).replace(/[<>]/g, '').trim().slice(0, GALERIA_CREDITOS_NOME_MAX);

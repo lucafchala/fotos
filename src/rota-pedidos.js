@@ -31,7 +31,7 @@ import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from '.
  * @typedef {import('./utils.js').Pedido} Pedido
  */
 
-const REMOVAL_RETENTION_DAYS = 180; // dos dados de quem pediu; a foto removida não tem prazo (soAFoto, src/pedidos.js)
+export const REMOVAL_RETENTION_DAYS = 180; // dos dados de quem pediu; a foto removida não tem prazo (soAFoto, src/pedidos.js)
 
 // ---------------------------------------------------------------------------
 // Support page form submission (public)

@@ -29,6 +29,7 @@ import { ICONE_ENTRENOS_PNG_B64 } from './content/icone-entrenos-png.js';
 import { generateNonce, dataSecurityHeaders, isCrossSiteRequest, htmlSemTransformacao } from './security.js';
 import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, serverError, errorPage } from './respostas.js';
 import { handleConsentExport, pruneOldConsent } from './consentimento.js';
+import { handleTitular } from './titular.js';
 import {
   handleManifest, ICONES_PNG, handleIconePng, handleIcon, handleComingSoonOgImage, FONT_BY_PATH, handleFont, VENDOR_BY_PATH, handleVendor,
   handleManifestDoAlbum,
@@ -359,6 +360,7 @@ const worker = {
       if (path.startsWith('/api/backup/copias/') && method === 'GET') return await handleBaixaCopia(request, env, path.slice('/api/backup/copias/'.length));
       if (path === '/api/backup/restore' && method === 'POST') return await insiste(ctx, () => handleRestoreBackup(request, env));
       if (path === '/api/consent/export' && method === 'GET') return await handleConsentExport(request, env);
+      if (path === '/api/titular' && method === 'POST') return await handleTitular(request, env);
 
       // Health check — tests Worker startup, KV connectivity, and hashing performance
       if (path === '/api/healthz' && method === 'GET') return await handleHealthz(request, env);

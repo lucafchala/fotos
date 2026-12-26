@@ -1021,6 +1021,7 @@ site (`VERSAO`, `src/config.js`) e a lista do que ela trouxe.
 | | Categorias | chips com × (`data-cat-del`), campo `#cat-new` (≤ 40; Enter cria) e **Adicionar** | `POST /api/categories` · `POST /api/categories/delete` | excluir pede **digitar o nome**; avisa em quantos eventos a categoria está |
 | **Dados** | Backup dos dados | **⬇ Baixar backup JSON** e a linha `#backup-ultimo` ("Último backup: …") | `GET /api/backup` | — |
 | | Exportar planilhas | **Consentimentos**, **Pedidos de remoção**, **Métricas: totais** e **Métricas por dia** (CSV) | `GET /api/consent/export` · `GET /api/removal-requests` · `GET /api/metrics` · `GET /api/metrics/diario?dias=180` | — |
+| | Dados de uma pessoa | `#ti-nome`, `#ti-email`, `#ti-telefone` (o que souber; Enter procura) e **Procurar**. A folha lista o que achou, com o igual marcado e o parecido não; **Preparar resposta** dá o texto, para copiar ou baixar | `POST /api/titular` | — |
 | | **Cópias automáticas** *(sensível)* | escolha do dia (`#copia-dia`), **⬇ Baixar** e **↩ Restaurar esta cópia** | `GET /api/backup/copias`, `GET /api/backup/copias/<dia>` e `POST /api/backup/restore` | restaurar: digitar `RESTAURAR` |
 | | **Restaurar backup** *(sensível)* | arquivo `#restore-file` (`.json`) e **↩ Restaurar backup** | `POST /api/backup/restore` | digitar `RESTAURAR` |
 | **Conta** | **Trocar a senha do painel** *(sensível)* | `#cur-pass` (senha atual, desde a 5.2.3), `#new-pass`, `#new-pass2` e **Salvar nova senha** | `PUT /api/settings/password` `{ atual, password }` | digitar `TROCAR` |
@@ -1150,6 +1151,7 @@ tempo", se em 9 s não houve vez; é só tentar de novo.
 | Baixar backup | `GET /api/backup` | — | arquivo `.json`, por `fetch` e blob; grava `backup:ultimo` (o lembrete de Ajustes → Dados; o `HEAD` não conta); 401 leva ao login (`vaiParaOLogin()`) |
 | Restaurar backup | `POST /api/backup/restore` | o JSON do backup | `{ ok, added, updated, skipped, total, slugsRepetidos?, removidas?, contasAdded?, saidasAdded?, removalRequestsLeft? }`; no backup v2, também `categories` (a contagem gravada, não a lista), `categoriesDropped` (se passou de 30) e `removalRequestsAdded` — na prévia de PR, `removalRequestsSkipped` no lugar dos pedidos |
 | Planilha de consentimentos | `GET /api/consent/export` | — | CSV (`fetch` e blob); 503 sem D1 |
+| Dados de uma pessoa (`procuraPessoa`, `mostraPessoa`) | `POST /api/titular` | `{ nome, email, telefone, escolhidos? }` | `{ grupos, falhas }`; com `escolhidos`, `{ texto }`. Lugar que não respondeu aparece na folha, e a resposta não é oferecida |
 | Planilha de pedidos | `GET /api/removal-requests` | — | CSV montado no navegador |
 | Planilha de métricas (`exportMetricsCSV`) | `GET /api/metrics` (se ainda não carregou) | — | CSV montado no navegador: `metricas-AAAA-MM-DD.csv` |
 | Planilha da série por dia (`exportSerieCSV`) | `GET /api/metrics/diario?dias=180` (se ainda não carregou) | — | CSV montado no navegador: `metricas-por-dia-AAAA-MM-DD.csv` |
