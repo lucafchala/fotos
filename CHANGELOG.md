@@ -21,6 +21,11 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.24.0] — 25/12/2026
+
+- **Cópia automática por dia (#505).** À meia-noite, o site guarda sozinho os projetos, as categorias e a prestação de contas, por 30 dias. Em Ajustes → Dados dá para escolher o dia e baixar, ou restaurar o que foi excluído. Antes, a volta de um erro dependia do último arquivo baixado.
+- Os pedidos de remoção e os aceites não entram na cópia: são dados de terceiros, com prazo próprio. Continuam no backup que você baixa.
+
 ## [6.23.0] — 25/12/2026
 
 - **O pedido de remoção pela página do evento vale o mesmo que o da galeria (#503).** Quem cola o link da foto faz um pedido que chega ao painel com a miniatura e o "Remover da galeria", tira as cópias do ar e leva ao arquivo no Drive. Antes chegava só o texto do link.

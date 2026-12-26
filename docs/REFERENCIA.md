@@ -175,7 +175,7 @@ migrations_dir = "migrations"
 [triggers]
 # A cada 5 min: batimento do Kuma, medição do R2, avisos de fotos novas, disparo do
 # indexador de rostos, fila de fotos sumidas e IndexNow. Só às 03:00 UTC: cron:last,
-# podas, varredura do R2, índices vencidos e faxina das ocultas. Às 12:00 UTC (9h em
+# podas, varredura do R2, índices vencidos, faxina das ocultas e a cópia do dia. Às 12:00 UTC (9h em
 # São Paulo): o lembrete dos pedidos de remoção parados.
 crons = ["*/5 * * * *"]
 ```
@@ -705,6 +705,7 @@ fotos/
     ├── rota-galeria-dono.js ← capa, faixa, data e fotos ocultas, mudadas de dentro da galeria
     ├── galeria-acesso.js   ← `podeVerGaleria` e o passe de 12 h do portão do Drive
     ├── rota-foto.js        ← a rota /f/<id>/<largura> (cache e R2 em foto-rota.js)
+    ├── copia-diaria.js     ← a cópia automática dos projetos, categorias e contas, e as rotas dela
     ├── foto-copias.js      ← endereço assinado da foto, cópias da oculta no R2 e a faxina diária
     ├── rota-drive.js       ← o portão do Drive: link com aceite, código por e-mail, cliques
     ├── rota-entrada.js     ← controle por projeto (senha, código, lista) e `portaoDoProjeto`
@@ -816,6 +817,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 | `contas` | A prestação de contas (v6.11.0), um JSON só, com o número da gravação também no metadata: `{rev, publicado, nota, onde, atualizadoEm, lancamentos[], historico[], apagados[]}` (`apagados`: ids que saíram, até 2000, para um backup antigo não os trazer de volta). Valores em centavos; até 1000 lançamentos e as 1500 últimas mudanças (cabe uma importação que troca tudo). **Não guarda nome de doador.** `rev` sobe a cada gravação e evita que uma aba apague o que a outra salvou (409). No backup, seção `contas` | `handleContasAPI`, `handleRestoreBackup` |
 | `cron:last` | ISO da última execução do cron diário | `scheduled()` |
 | `backup:ultimo` | ISO do último backup baixado — alimenta o lembrete "Último backup" em Ajustes → Dados | `handleGetBackup` (via `registraUltimoBackup`, só depois do arquivo pronto e fora do caminho da resposta) |
+| `copia:<AAAA-MM-DD>` | A cópia automática do dia (6.24.0): JSON no formato do backup v3, só com projetos, categorias e contas; metadado `{ projetos }`; **validade de 30 dias** (`COPIA_DIAS`) | `guardaCopiaDoDia` (`src/copia-diaria.js`), no cron das 03:00 UTC; nunca com a lista de projetos vazia |
 | `support-dup:<ip>:<hash>` | `"1"`, TTL 1 h — supressão de mensagem de suporte repetida | `handleSupportRequest` (só depois do envio dar certo) |
 | `error-alert:cooldown`, `login-alert:cooldown`, `noscript-sweep-alert:cooldown` | `"1"` com TTL — cooldown dos e-mails de alerta | `sendErrorAlert`, `sendLoginAlert`, `sendNoscriptSweepAlert` |
 | `views:<slug>`, `drive_clicks:<slug>` | **Legado, só leitura.** Contadores da era do KV; hoje moram no Durable Object `Counter` e estas chaves só são lidas uma vez, para assentar o valor antigo | ninguém (desde a migração para Durable Objects) |
@@ -1088,6 +1090,8 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | PUT | `/api/settings/agenda` | Selo de agenda da galeria e da /sobre (`{texto}`; vazio apaga) — #211 |
 | GET, POST | `/api/contas` | Prestação de contas (v6.11.0). GET: o livro inteiro e os totais. POST `{acao, rev, …}`: `salvar`, `apagar`, `importar` (CSV; com `substituir`, sai o que não está no arquivo), `devolvido` (o dono tirou o que tinha adiantado) ou `ajustar` (publicar e textos). As respostas trazem `totais`, `duracao` (`{ate, alem, meses, semSaldo}`) e `meta` (`{ate, custo, falta, meses, porMes}`, 6.13.0); as duas últimas são `null` sem custo que se repete. `rev` velha → 409 |
 | GET | `/api/backup` | Download JSON **v3** (eventos + categorias + solicitações + registro de consentimento) |
+| GET | `/api/backup/copias` | Os dias que têm cópia automática: `[{ dia, projetos }]`, do mais novo para o mais velho |
+| GET | `/api/backup/copias/<AAAA-MM-DD>` | A cópia automática daquele dia, um arquivo de backup; 404 se não existe mais |
 | POST | `/api/backup/restore` | Merge de backup (v1, v2 ou v3) com o KV atual (por id, mais recente vence); aceites do registro só entram se faltarem |
 | GET | `/api/removal-requests` | Lista solicitações ordenadas por data desc |
 | PUT | `/api/removal-requests/<id>/resolve` | Marca resolvida e envia e-mail "Solicitação atendida" ao requerente |
@@ -1405,6 +1409,7 @@ Cinco grupos de blocos. Os três da tabela mudam alguma coisa; **Links** (as pá
 | | Categorias | `POST /api/categories` (`{name}`) e `POST /api/categories/delete` (`{name}`; pede digitar o nome da categoria, que é removida de todos os eventos que a usavam). Alimentam os filtros da galeria e do painel e o select do formulário; guardadas na chave KV `categories` — até a primeira alteração valem Formatura / Casamento / Ensaio / Evento / Outro |
 | **Dados** | Backup dos dados | `GET /api/backup` retorna `fotos-backup-YYYY-MM-DD.json` (v3: eventos + categorias + solicitações + registro de consentimento, com IP). Não-destrutivo |
 | | Exportar planilhas | CSV de consentimentos (do D1, via `/api/consent/export`), de pedidos de remoção e de métricas |
+| | **Cópias automáticas** *(sensível)* | `GET /api/backup/copias` (ao abrir Ajustes) e `/copias/<dia>`: baixar, ou restaurar pelo mesmo `POST /api/backup/restore`, com a mesma confirmação |
 | | **Restaurar backup** *(sensível)* | `POST /api/backup/restore` — pede digitar `RESTAURAR`. Merge inteligente: mesmo `id` é atualizado só se o `updatedAt`/`createdAt` do backup for mais recente. Nada é deletado |
 | **Conta** | **Trocar a senha do painel** *(sensível)* | `PUT /api/settings/password` — campos "Nova senha" + "Confirmar senha"; pede digitar `TROCAR`; as outras sessões são revogadas |
 

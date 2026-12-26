@@ -54,6 +54,7 @@ import {
   handleSupportRequest, handleRemovalRequest, pruneResolvedRemovalRequests, handleGetRemovalRequests, handleResolveRequest, handleFotoRemovidaNoAr, handleGaleriaRemocao,
   lembraPedidosParados,
 } from './rota-pedidos.js';
+import { guardaCopiaDoDia, handleListaCopias, handleBaixaCopia } from './copia-diaria.js';
 import { handleDashboardPage, handleLogin, handleLogout, handleChangePassword, handleRevokeOtherSessions } from './rota-login.js';
 import {
   handleCreateEvent, handleUpdateEvent, handleDeleteEvent, handleSaveAgenda, handleGetCategories, handleCreateCategory, handleDeleteCategory,
@@ -350,6 +351,8 @@ const worker = {
       // HEAD chega aqui como GET (ver o topo do fetch): ele não baixa nada, então
       // não pode marcar um backup como feito.
       if (path === '/api/backup' && method === 'GET') return await handleGetBackup(request, env, ctx, interno.headOnly === true);
+      if (path === '/api/backup/copias' && method === 'GET') return await handleListaCopias(request, env);
+      if (path.startsWith('/api/backup/copias/') && method === 'GET') return await handleBaixaCopia(request, env, path.slice('/api/backup/copias/'.length));
       if (path === '/api/backup/restore' && method === 'POST') return await insiste(ctx, () => handleRestoreBackup(request, env));
       if (path === '/api/consent/export' && method === 'GET') return await handleConsentExport(request, env);
 
@@ -522,6 +525,11 @@ const worker = {
     // Carimbo do último disparo diário: o /api/healthz (e o painel de status)
     // detectam um agendamento morto em silêncio — um job parado não emite erro.
     ctx.waitUntil(env.FOTOS.put('cron:last', new Date().toISOString()).catch(e => console.error('cron heartbeat failed', e)));
+    // A cópia do dia dos projetos, categorias e contas (6.24.0, #505).
+    ctx.waitUntil(guardaCopiaDoDia(env).catch(e => {
+      console.error('cópia automática falhou', e);
+      return sendErrorAlert(env, e, { path: 'cron:guardaCopiaDoDia' }).catch(() => {});
+    }));
     ctx.waitUntil(pruneResolvedRemovalRequests(env).catch(e => {
       console.error('retention prune failed', e);
       return sendErrorAlert(env, e, { path: 'cron:pruneResolvedRemovalRequests' }).catch(() => {});

@@ -9,7 +9,7 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
 
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (lançado).
-- Versão atual: **6.23.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.24.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -230,7 +230,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   quando o dono decide e quando oculta ou devolve a foto. O aviso nunca leva o
   e-mail nem a mensagem de quem pediu; é um por foto e tipo a cada 24 h, com
   teto de 20 por dia.
-- **Backup e restauração.** Backup JSON v3 com eventos, categorias, pedidos,
+- **Backup e restauração.** Uma cópia por dia dos projetos, das categorias e da
+  prestação de contas, guardada por 30 dias e restaurável em Ajustes. Backup JSON v3 com eventos, categorias, pedidos,
   registro de consentimento e a prestação de contas (6.11.0). A restauração só acrescenta, valida cada linha e é
   pulada na prévia. Há lembrete de backup e exportação CSV de consentimentos,
   pedidos e métricas.
@@ -458,7 +459,7 @@ npm run build:min
 | --- | --- |
 | [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
 | [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.23. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.24. |
 | [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
 | [docs/PLANO-PAGO.md](./docs/PLANO-PAGO.md) | O Workers Paid: o que mudou, o que não desfazer. |

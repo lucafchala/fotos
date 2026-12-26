@@ -2,7 +2,7 @@ import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, saf
 import { scriptAsset } from './script-asset.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
 import { TIPOS as TIPOS_CONTAS, REPETE as REPETE_CONTAS, CATEGORIAS as CATEGORIAS_CONTAS, COLUNAS_CSV } from '../contas.js';
-import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX, PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS } from '../config.js';
+import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX, PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS, COPIA_DIAS } from '../config.js';
 import { semHashes } from '../projeto-regras.js';
 
 const BASE = `
@@ -1497,7 +1497,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="grade-blocos">
         <div class="bloco">
           <h3>Backup dos dados</h3>
-          ${ajuda('dica-backup', `É dado pessoal de terceiros: guarde o arquivo protegido, de preferência criptografado, e apague as cópias antigas no mesmo prazo do registro. Não há backup automático: baixe depois de mudanças importantes.`,
+          ${ajuda('dica-backup', `É dado pessoal de terceiros: guarde o arquivo protegido, de preferência criptografado, e apague as cópias antigas no mesmo prazo do registro. As cópias automáticas não trazem tudo e moram na mesma conta do site: baixe este arquivo depois de mudanças importantes.`,
             `Entram: projetos, categorias, pedidos de remoção (com e-mail e telefone de quem pediu), o registro de consentimento (com o IP e o aparelho de cada aceite), a prestação de contas e quem saiu da busca pelo rosto. Não entram: a agenda, as fotos, os pedidos, pessoas e aparelhos do acesso só para aprovados, a lista de formandos, a lista de e-mails do controle de acesso, os ajustes do indexador, as inscrições de aviso e os contadores.`, { classe: 'bloco-desc' })}
           <p class="backup-ultimo" id="backup-ultimo"></p>
           <button class="btn-sm" style="margin-top:1rem" data-onclick="downloadBackup">⬇ Baixar backup JSON</button>
@@ -1507,6 +1507,20 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <p class="bloco-desc">Planilha CSV (abre no Excel e no Google Sheets) do registro de consentimento. Os pedidos de remoção exportam em Pedidos; as métricas, em Métricas.</p>
           <div class="export-grid" style="margin-top:1rem">
             <button class="btn-sm" data-onclick="exportConsentCSV">⬇ Consentimentos (CSV)</button>
+          </div>
+        </div>
+        <div class="bloco sensivel">
+          <span class="sensivel-aviso">Restaurar pede confirmação digitada</span>
+          <h3>Cópias automáticas</h3>
+          <p class="bloco-desc">Todo dia, à meia-noite, o site guarda sozinho os projetos, as categorias e a prestação de contas. Cada cópia dura ${COPIA_DIAS} dias. Restaurar traz de volta o que foi excluído; o que foi editado depois da cópia continua como está.</p>
+          <div class="field" style="margin-top:1rem">
+            <label for="copia-dia">Cópia de</label>
+            <select id="copia-dia" disabled></select>
+            <p class="bloco-desc" id="copia-nota" role="status">Procurando as cópias…</p>
+          </div>
+          <div class="export-grid" style="margin-top:.75rem">
+            <button class="btn-sm" id="copia-baixa" data-onclick="baixaCopia" disabled>⬇ Baixar</button>
+            <button class="btn-danger" id="copia-restaura" data-onclick="restauraCopia" disabled>↩ Restaurar esta cópia</button>
           </div>
         </div>
         <div class="bloco sensivel">
@@ -2433,6 +2447,8 @@ const PAINEL_SCRIPT = `
         case 'contasVirouGasto': contasVirouGasto(el.dataset.id); break;
         case 'contasApagar': contasApagar(); break;
         case 'downloadBackup': downloadBackup(); break;
+        case 'baixaCopia': baixaCopia(); break;
+        case 'restauraCopia': restauraCopia(); break;
         case 'exportConsentCSV': exportConsentCSV(); break;
         case 'exportRemovalCSV': exportRemovalCSV(); break;
         case 'changePassword': changePassword(); break;
@@ -2502,6 +2518,7 @@ const PAINEL_SCRIPT = `
       if (name === 'metrics') loadMetrics();
       if (name === 'requests' && !requestsLoaded) loadRequests();
       if (name === 'contas') abreContas();
+      if (name === 'settings') loadCopias();
     }
     (function voltaParaSecao() {
       let salva = null;
@@ -5650,11 +5667,7 @@ const PAINEL_SCRIPT = `
       if (!res.ok) { const data = await res.json().catch(() => ({})); toast(data.error || 'Erro ' + res.status + ' ao baixar o backup.', 'err'); return; }
       let blob;
       try { blob = await res.blob(); } catch { toast('A conexão caiu no meio — o backup não foi baixado.', 'err'); return; }
-      const nome = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'fotos-backup.json';
-      const u = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(u), 1000);
+      salvaArquivo(blob, (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'fotos-backup.json');
       const aviso = avisoDoBackup(res.headers.get('X-Backup-Consentimento'), res.headers.get('X-Backup-Contas'), res.headers.get('X-Backup-Saidas'));
       toast(aviso.texto, aviso.tipo);
       // O servidor já marcou a entrega; aqui a linha de Ajustes muda no lugar,
@@ -5662,6 +5675,40 @@ const PAINEL_SCRIPT = `
       backupUltimo = new Date().toISOString();
       mostraUltimoBackup();
     }
+    function salvaArquivo(blob, nome) {
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 1000);
+    }
+
+    // As cópias que o site faz sozinho, uma por dia (src/copia-diaria.js).
+    async function loadCopias() {
+      const sel = document.getElementById('copia-dia');
+      let lista = [], nota = '';
+      try {
+        lista = await api('GET', '/api/backup/copias');
+        if (!lista.length) nota = 'Ainda não há nenhuma: a primeira sai na próxima meia-noite.';
+      } catch(err) { nota = 'As cópias não apareceram: ' + (err.message || 'erro.'); }
+      sel.innerHTML = lista.map(c => '<option value="' + esc(c.dia) + '">' + esc(c.dia.split('-').reverse().join('/')) + (c.projetos ? ' · ' + esc(c.projetos) + (c.projetos === 1 ? ' projeto' : ' projetos') : '') + '</option>').join('');
+      ['copia-dia', 'copia-baixa', 'copia-restaura'].forEach(id => { document.getElementById(id).disabled = !lista.length; });
+      document.getElementById('copia-nota').textContent = nota;
+    }
+
+    async function pegaCopia() {
+      const dia = document.getElementById('copia-dia').value;
+      try { return { dia: dia, backup: await api('GET', '/api/backup/copias/' + dia) }; }
+      catch(err) { toast(err.message || 'Erro.', 'err'); return null; }
+    }
+    async function baixaCopia() {
+      const c = await pegaCopia();
+      if (c) salvaArquivo(new Blob([JSON.stringify(c.backup)], { type: 'application/json' }), 'fotos-copia-' + c.dia + '.json');
+    }
+    async function restauraCopia() {
+      const c = await pegaCopia();
+      if (c) await restauraDe(c.backup);
+    }
+
     async function restoreBackup() {
       const fileInput = document.getElementById('restore-file');
       const file = fileInput.files[0];
@@ -5669,6 +5716,12 @@ const PAINEL_SCRIPT = `
       let backup;
       try { backup = JSON.parse(await file.text()); } catch { toast('Arquivo inválido.', 'err'); return; }
       if (!Array.isArray(backup.events)) { toast('Backup inválido: sem campo "events".', 'err'); return; }
+      // Arquivo já usado sai do campo: com ele escolhido, o recarregamento do fim
+      // perguntaria "Sair do site?" (ajustesSujos()).
+      await restauraDe(backup, () => { fileInput.value = ''; });
+    }
+
+    async function restauraDe(backup, feito) {
       const n = backup.events.length;
       const date = backup.backupAt ? new Date(backup.backupAt).toLocaleDateString('pt-BR') : 'data desconhecida';
       // Backup v3 traz o registro de consentimento; v1 e v2, não.
@@ -5698,9 +5751,7 @@ const PAINEL_SCRIPT = `
         // Uma seção que falhou não esconde as outras: cada erro vem na frase.
         const falhas = (res.categoriesError ? ' ' + res.categoriesError : '') + (res.removalRequestsError ? ' ' + res.removalRequestsError : '') + (res.contasError ? ' ' + res.contasError : '') + (res.saidasError ? ' ' + res.saidasError : '');
         toast('Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + contas + restam + faltaSair + semPedidos + textoConsentRestaurado(res) + falhas, res.consentError || falhas || restam || faltaSair ? 'err' : 'ok');
-        // Arquivo já usado sai do campo: com ele escolhido, o recarregamento abaixo
-        // perguntaria "Sair do site?" (ajustesSujos()).
-        fileInput.value = '';
+        if (feito) feito();
         // O relatório do que ficou de fora só existe aqui: com ressalva, a página
         // não recarrega sozinha.
         if (res.skipped || res.removalRequestsSkipped || res.consentSkipped || res.consentRejected || res.consentError || falhas || restam || faltaSair) {

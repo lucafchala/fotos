@@ -908,6 +908,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       }
 
       // ---- 7. Trocar a senha (e entrar de novo com ela) --------------------
+      // Uma cópia automática no KV, para a escolha do dia ter o que mostrar.
+      w.kv.set('copia:2026-12-24', JSON.stringify({ version: 3, backupAt: '2026-12-24T03:00:02.000Z', automatica: true, eventCount: 1, events: [EVENTOS[0]], categories: ['Formatura'] }));
       await aciona(page.locator('nav.nav [data-tab="settings"]'), toque);
       await page.waitForSelector('#tab-settings.active');
       const grupos = await page.locator('#tab-settings .grupo-titulo').allTextContents();
@@ -920,6 +922,19 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       registra(semBackup.texto === 'Nenhum backup baixado ainda.' && semBackup.aviso && semBackup.fundo === 'rgb(26, 20, 8)',
         `${rotulo}: sem backup baixado, a linha de Ajustes avisa "Nenhum backup baixado ainda." em âmbar`, semBackup);
       await print(page, `${id}-ajustes`);
+      // As cópias automáticas (6.24.0, #505): o dia aparece, e restaurar pede a
+      // mesma confirmação digitada do arquivo.
+      await page.waitForSelector('#copia-dia:not([disabled])', { timeout: 4000 }).catch(() => {});
+      const copias = await page.locator('#copia-dia').innerText();
+      await page.locator('#copia-restaura').scrollIntoViewIfNeeded();
+      await print(page, `${id}-ajustes-copias`);
+      await aciona(page.locator('#copia-restaura'), toque);
+      await page.waitForSelector('.confirm-type-input', { timeout: 4000 }).catch(() => {});
+      const pergunta = await page.locator('.confirm-body').innerText().catch(() => '');
+      registra(/^24\/12\/2026/.test(copias) && /24\/12\/2026 com 1 projeto/.test(pergunta) && await page.locator('.confirm-type-input').count() === 1,
+        `${rotulo}: a cópia automática aparece pelo dia, e restaurar pede a confirmação digitada`, { copias, pergunta: pergunta.slice(0, 200) });
+      await page.keyboard.press('Escape');
+      await espera(page, 250);
       if (toque) {
         const emAjustes = await alvosPequenos(page, '#tab-settings');
         registra(emAjustes.length === 0, `${rotulo}: todo alvo de toque de Ajustes tem pelo menos 44 px`, emAjustes.slice(0, 6));

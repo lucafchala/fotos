@@ -646,7 +646,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.23.0';
+export const VERSAO = '6.24.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -1042,6 +1042,9 @@ export const PALETA_ALBUM = Object.freeze({
   /** O fundo com transparência (botão de vidro, sombra da capa): "r,g,b". */
   bgRgb: '10,10,10',
 });
+
+/** Por quantos dias fica a cópia automática dos projetos, categorias e contas (src/copia-diaria.js, 6.24.0). */
+export const COPIA_DIAS = 30;
 
 // Pedidos de remoção (LGPD) e o prazo (6.21.0, #499).
 /** Em quantos dias o site promete responder (/privacidade e o formulário da página do evento dizem o mesmo número). */
