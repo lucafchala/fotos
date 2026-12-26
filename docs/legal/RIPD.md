@@ -94,9 +94,10 @@ publicação se apoia em legítimo interesse.
 - Direito de oposição **facilitado ao extremo**: botão no rodapé de cada evento e
   em cada foto da galeria, sem cadastro, sem login, resposta prometida em 15 dias.
   O pedido parado gera lembrete por e-mail ao controlador.
-- **A remoção vale em todo lugar** (6.20.0 a 6.27.0): a foto e as cópias do mesmo
+- **A remoção vale em todo lugar** (6.20.0 a 6.29.0): a foto e as cópias do mesmo
   arquivo saem de todos os projetos de uma vez; o painel leva o controlador ao
-  arquivo de cada pasta do Drive, para apagar lá; acusa a que voltar a aparecer; e a
+  arquivo de cada pasta do Drive, inclusive a do Instagram e a de vídeos, para
+  apagar lá, e um e-mail semanal lembra do que faltar; acusa a que voltar a aparecer; e a
   galeria recusa mostrar de novo uma foto que saiu a pedido. O mesmo arquivo enviado
   outra vez é recusado pelo site e, se vier pela pasta do Drive, ocultado na leitura
   seguinte, com aviso ao controlador.

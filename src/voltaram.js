@@ -62,8 +62,13 @@ export async function ocultaAsQueVoltaram(env, { evento, capitulo }, anterior, n
     const antes = new Set(fotosDaListagem(anterior).map(x => x.f[0]));
     const entraram = fotosDaListagem(nova).filter(x => !antes.has(x.f[0]));
     if (!entraram.length) return;
+    // O vídeo de um Live Photo vira item sozinho quando a foto dele sai da pasta. Se
+    // ela estava oculta, ele também fica (6.29.0, #522); não é volta, e não há aviso.
+    const ocultasAntes = new Set(normalizaOcultas(evento.fotosOcultas));
+    const doLive = new Set(fotosDaListagem(anterior).filter(x => Array.isArray(x.f[7]) && ocultasAntes.has(x.f[0])).map(x => x.f[7][0]));
     const fora = await removidos(env);
-    const voltaram = entraram.filter(x => fora.has(chave(x.f[3], x.f[4]))).map(x => ({ id: String(x.f[0]), nome: String(x.f[3]) }));
+    const voltaram = entraram.filter(x => doLive.has(x.f[0]) || fora.has(chave(x.f[3], x.f[4])))
+      .map(x => ({ id: String(x.f[0]), nome: String(x.f[3]) }));
     if (!voltaram.length) return;
     /** @type {typeof voltaram} */
     let ocultadas = [];
@@ -80,8 +85,9 @@ export async function ocultaAsQueVoltaram(env, { evento, capitulo }, anterior, n
       // A página que pediu a leitura usa este objeto logo depois.
       evento.fotosOcultas = fotosOcultas;
     });
-    if (!ocultadas.length || !await checkRateLimit(env, 'conta', 'voltaram-aviso-dia', VOLTARAM_AVISO_DIA, 86400)) return;
-    if (!await sendVoltaramAlert(env, { projeto: String(evento.title || slug), capitulo, itens: ocultadas })) noteDegraded('aviso de foto removida que voltou não saiu', `${slug}: ${ocultadas.length} oculta(s) de novo, falta apagar do Drive`);
+    const itens = ocultadas.filter(x => !doLive.has(x.id));
+    if (!itens.length || !await checkRateLimit(env, 'conta', 'voltaram-aviso-dia', VOLTARAM_AVISO_DIA, 86400)) return;
+    if (!await sendVoltaramAlert(env, { projeto: String(evento.title || slug), capitulo, itens })) noteDegraded('aviso de foto removida que voltou não saiu', `${slug}: ${itens.length} oculta(s) de novo, falta apagar do Drive`);
   } catch (e) {
     noteDegraded('foto removida a pedido voltou à pasta e não foi ocultada', `${slug}: ela aparece em "Ainda no ar", em Pedidos`, e);
   }

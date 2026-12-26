@@ -740,6 +740,7 @@ fotos/
     ├── snapshot.js         ← foto durável da última listagem do Drive (D1)
     ├── sumiram.js          ← compara cada releitura da pasta com a anterior: fotos que sumiram
     ├── voltaram.js         ← o arquivo removido a pedido que alguém manda de novo: o envio recusa, a releitura oculta
+    ├── ao-lado.js          ← a versão da foto nas pastas "Para o Instagram" e "Só os vídeos" do projeto
     ├── nomes.js            ← nomes amigáveis nos downloads
     ├── data-download.js    ← a foto baixada entra no rolo do celular no dia do download
     ├── foto-rota.js        ← /f/<id>/<largura>: as miniaturas pelo próprio site, com cópia no R2
@@ -927,6 +928,8 @@ no próprio registro, e nada regrava o que não é seu. Detalhes que valem saber
   15) e, passado o prazo, a cada 5. Não guarda estado: conta os dias de calendário
   em São Paulo e roda uma vez por dia. O mesmo e-mail acusa a foto removida a
   pedido que ainda aparece em algum projeto, e aí sai todo dia até alguém resolver.
+  Às segundas, lista também as que saíram do site e ainda têm arquivo no Drive, com
+  os links (6.29.0, #522): quem tem a pasta ainda vê, e a remoção só termina ali.
   Nada de quem pediu vai nele: só o projeto e as datas.
 - **Restore**: até 500 pedidos novos por arquivo (uma escrita cada, contra a
   cota de 1000/dia da conta), pendentes primeiro; id que já existe é pulado, e
@@ -1100,7 +1103,7 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | GET | `/api/backup/copias` | Os dias que têm cópia automática: `[{ dia, projetos }]`, do mais novo para o mais velho |
 | GET | `/api/backup/copias/<AAAA-MM-DD>` | A cópia automática daquele dia, um arquivo de backup; 404 se não existe mais |
 | POST | `/api/backup/restore` | Merge de backup (v1, v2 ou v3) com o KV atual (por id, mais recente vence); aceites do registro só entram se faltarem |
-| GET | `/api/removal-requests` | Lista solicitações ordenadas por data desc |
+| GET | `/api/removal-requests` | Lista solicitações ordenadas por data desc. `?pastas=1` lê também a pasta do Instagram e a de vídeos dos projetos (Drive, mais lento) e as soma ao `noDrive` (6.29.0) |
 | PUT | `/api/removal-requests/<id>/resolve` | Marca resolvida e envia e-mail "Solicitação atendida" ao requerente |
 | POST | `/api/removal-requests/<id>/foto` | `{ocultar}`: uma foto removida a pedido que ainda aparece (`noAr`) sai de onde estiver (`true`) ou fica (`false`). 404 se o pedido não foi resolvido como removido |
 | GET | `/api/galeria/ocultas-fora` | Fotos ocultas num projeto que ainda aparecem em outro: `[{ slug, id, oculta, aparece }]`; as de um pedido de remoção ficam de fora; 503 sem o D1 |
@@ -1773,7 +1776,7 @@ Os templates inline em `utils.js`, todos com `<div style="...">` (CSS inline por
 | Função | Quando | Destinatário | Assunto |
 | --- | --- | --- | --- |
 | `sendRemovalEmail` | Nova solicitação de remoção | `env.ADMIN_EMAIL` | `🗑 Remoção solicitada — <título>` |
-| `sendPedidosParadosAlert` | Pedido de remoção parado, ou foto removida que ainda aparece (cron das 12:00 UTC, no máximo um por dia) | `env.ADMIN_EMAIL` | `<n> pedidos de remoção esperando resposta`, `Prazo vencido · …` ou `Foto removida a pedido ainda aparece no site` |
+| `sendPedidosParadosAlert` | Pedido de remoção parado, ou foto removida que ainda aparece (cron das 12:00 UTC, no máximo um por dia) | `env.ADMIN_EMAIL` | `<n> pedidos de remoção esperando resposta`, `Prazo vencido · …`, `Foto removida a pedido ainda aparece no site` ou, só às segundas, `Foto removida a pedido ainda está no Drive` |
 | `sendVoltaramAlert` | O arquivo de uma foto removida a pedido voltou a uma pasta do Drive e foi ocultado (6.27.0; no máximo 5 por dia, `VOLTARAM_AVISO_DIA`) | `env.ADMIN_EMAIL` | `Foto removida a pedido voltou à pasta do Drive` |
 | `sendConfirmationEmail` | Mesma solicitação, confirmação automática | `req.email` (do requerente) | `Solicitação recebida — <título>` |
 | `sendResolvedEmail` | Admin marca como resolvido | `req.email` (do requerente) | `Solicitação atendida — <título>` |
@@ -2377,7 +2380,17 @@ ar, e quem tem o link da pasta continua vendo o arquivo. `resolve`, `/foto` e a
 lista devolvem `noDrive: [{ id, onde }]`, os arquivos dela que ainda estão em
 alguma pasta (a do pedido primeiro); o painel mostra o link de cada um até a lista
 da pasta ser relida sem ele. O pedido guarda `fotoMedidas`: quem apaga a foto do
-Drive antes de decidir ainda tira as cópias do ar.
+Drive antes de decidir ainda tira as cópias do ar. No Live Photo, o vídeo é outro
+arquivo e entra na lista; apagada só a foto, ele viraria item da galeria, e a
+releitura o oculta (`src/voltaram.js`).
+
+**As pastas ao lado (6.29.0, #522, `src/ao-lado.js`).** A página do evento oferece
+"Para o Instagram" e "Só os vídeos", e a versão da foto que está ali é outro arquivo.
+Ela é achada pela regra do "para redes" (`casaRedes`, pelo nome) e a cópia do vídeo,
+por nome e bytes, em todo projeto em que a foto está; o que já foi para a lixeira sai
+(`consultaArquivo`). Como lê o Drive, `resolve` e `/foto` esperam no máximo
+`AO_LADO_ESPERA_MS`, e a lista só avisa que há pasta ao lado (`pastasAoLado`): o painel
+desenha os cartões e pede `?pastas=1` em seguida. Testes: `tests/ao-lado.test.js`.
 
 **Ocultar pela galeria** segue valendo só
 naquele projeto, e o dono é avisado de onde mais a foto está (`aindaEm`). A editora,

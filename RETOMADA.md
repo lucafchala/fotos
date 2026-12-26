@@ -741,7 +741,7 @@ a lista lê os dois juntos. A poda dos resolvidos (180 dias) também é só do
 cron — a verificação que vinha de carona em cada envio dependia de regravar a
 lista inteira e saiu com ela.
 
-**Uma remoção vale em todo lugar, para sempre (6.20.0 a 6.28.0).** O mesmo evento pode estar
+**Uma remoção vale em todo lugar, para sempre (6.20.0 a 6.29.0).** O mesmo evento pode estar
 publicado no fotos e no álbum da turma, cada um com a sua pasta: o arquivo é o
 mesmo, o identificador do Drive não. O que não pode voltar atrás:
 
@@ -753,6 +753,9 @@ mesmo, o identificador do Drive não. O que não pode voltar atrás:
   mesmo depois de a foto sair da pasta dela.
 - **`noAr` e `noDrive` são calculados na hora, nunca gravados.** Gravados, uma pasta
   copiada depois não apareceria.
+- **A foto mora em mais de uma pasta** (`src/ao-lado.js`, #522): a do Instagram e a de
+  vídeos são oferecidas pela página do evento, e a versão de lá tem outro nome e outro
+  tamanho. Campo novo de pasta no projeto entra em `PASTAS`.
 - **Os dois formulários fazem o mesmo pedido:** o da galeria e o da página do evento,
   que reconhece a foto pelo link. Motivos num lugar só (`src/ui/motivos-remocao.js`).
 - **O que saiu a pedido não volta pelo olho da galeria** (`saiuAPedido`, #513): só

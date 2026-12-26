@@ -827,7 +827,10 @@ Drive (a do pedido primeiro, depois as cópias), junto do que seria o aviso comu
 site não tem como apagar lá. Os mesmos links ficam no cartão resolvido, que só fica
 apagado quando não falta nada, e a lista recolhida diz quantos faltam ("▶ 3
 resolvidas · 1 com arquivo no Drive"). O link some quando a lista da pasta é relida
-sem o arquivo: na próxima atualização da galeria.
+sem o arquivo: na próxima atualização da galeria. Se o projeto tem a pasta "Para o
+Instagram" ou a de vídeos, a versão que está lá entra na mesma lista (6.29.0, #522);
+no cartão, ela chega um instante depois dos outros links. Às segundas, o lembrete das
+9h traz os links do que ainda não foi apagado.
 
 **"A pessoa voltou atrás" (6.26.0, #513).** O olho da galeria recusa mostrar de novo
 uma foto que saiu a pedido, ela ou uma cópia, para o dono e para a editora: na
@@ -1145,6 +1148,7 @@ tempo", se em 9 s não houve vez; é só tentar de novo.
 | Planilha de métricas (`exportMetricsCSV`) | `GET /api/metrics` (se ainda não carregou) | — | CSV montado no navegador: `metricas-AAAA-MM-DD.csv` |
 | Planilha da série por dia (`exportSerieCSV`) | `GET /api/metrics/diario?dias=180` (se ainda não carregou) | — | CSV montado no navegador: `metricas-por-dia-AAAA-MM-DD.csv` |
 | Carregar pedidos (`loadRequests`) | `GET /api/removal-requests` | — | lista, mais recente primeiro |
+| O que resta nas pastas ao lado (`completaPedidos`) | `GET /api/removal-requests?pastas=1` | — | a mesma lista, com a pasta do Instagram e a de vídeos no `noDrive`; só se algum pedido tem `pastasAoLado` |
 | Resolver pedido (`resolveRequest`) | `PUT /api/removal-requests/<id>/resolve` | `{ desfecho }` (pedido da galeria) | o pedido atualizado, o e-mail ao solicitante e, se for o caso, `tambem`, `noDrive`, `semVaga` ou `semConferirCopias` |
 | Foto removida que ainda aparece (`fotoRemovidaNoAr`) | `POST /api/removal-requests/<id>/foto` | `{ ocultar }` | `{ id, tambem?, noDrive?, semVaga?, semConferirCopias?, revs }`; 404 se o pedido não foi resolvido como removido |
 | Rosto | `GET /api/rosto/progresso` e `/saidas`; `POST /api/rosto/indexar` e `/desfazer` | — | progresso do indexador e quem saiu da busca |

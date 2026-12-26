@@ -31,6 +31,12 @@ describe('lugaresDasFotos no D1', () => {
     expect(ordem(r?.get(id('C', 1)))).toEqual([doAlbum(507, 2), doProjeto(207, 2)]);
     expect(r?.size).toBe(4);
 
+    // Live Photo e vídeo: o índice 7 é uma lista num, um número no outro.
+    await poe.bind('live', 'projeto-live', 'x', 'h', 'e', JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: [[id('L', 1), 1, 1, 'a.heic', 5, 0, 0, [id('L', 2), 'a.mov', 3]], [id('L', 3), 1, 1, 'b.mp4', 6, 0, 0, 42]] }] })).run();
+    const l = await lugaresDasFotos(env, [{ id: id('L', 1) }, { id: id('L', 3) }]);
+    expect(l?.get(id('L', 1))).toEqual([{ slug: 'projeto-live', id: id('L', 1), evento: '', live: id('L', 2) }]);
+    expect(l?.get(id('L', 3))).toEqual([{ slug: 'projeto-live', id: id('L', 3), evento: '' }]);
+
     // As medidas, para completar o pedido antigo (6.27.0, #518); a que não está em pasta nenhuma fica de fora.
     const m = await medidasNoBanco(env, [id('A', 9_999), id('B', 105), id('C', 1)]);
     expect([...m].sort()).toEqual([

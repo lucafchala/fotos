@@ -16,14 +16,14 @@ import { idDriveValido, normalizaOcultas } from './drive.js';
 import { noteDegraded } from './utils.js';
 
 /** @typedef {import('./utils.js').Evento} Evento */
-/** @typedef {{ slug: string, id: string, evento?: string }} Copia de que projeto, o identificador dela lá, e o evento do álbum em que está */
+/** @typedef {{ slug: string, id: string, evento?: string, live?: string }} Copia de que projeto, o identificador dela lá, o evento do álbum em que está e, no Live Photo, o do vídeo */
 
 /** @typedef {{ id: string, nome?: string, medidas?: number[] }} Procurada a foto; com o nome e [largura, altura, bytes], quando quem procura os guardou */
 
 const SQL_LUGARES = `
 WITH todas AS MATERIALIZED (
   SELECT s.slug AS slug, s.chave AS pasta, json_extract(f.value, '$[0]') AS id, json_extract(f.value, '$[1]') AS w, json_extract(f.value, '$[2]') AS h,
-         json_extract(f.value, '$[3]') AS nome, json_extract(f.value, '$[4]') AS bytes
+         json_extract(f.value, '$[3]') AS nome, json_extract(f.value, '$[4]') AS bytes, json_extract(f.value, '$[7][0]') AS live
   FROM galeria_snapshot s, json_each(s.dados, '$.secoes') c, json_each(c.value, '$.fotos') f
 ), eventos AS (
   SELECT json_extract(k.value, '$.id') AS pasta, json_extract(k.value, '$.nome') AS nome
@@ -36,12 +36,12 @@ WITH todas AS MATERIALIZED (
   SELECT id, w, h, nome, bytes FROM todas WHERE id IN (SELECT id FROM pedidas)
   UNION SELECT id, w, h, nome, bytes FROM pedidas
 ), lugares AS (
-  SELECT id AS foto, slug, id, pasta FROM todas WHERE id IN (SELECT id FROM pedidas)
-  UNION SELECT a.id, t.slug, t.id, t.pasta
+  SELECT id AS foto, slug, id, pasta, live FROM todas WHERE id IN (SELECT id FROM pedidas)
+  UNION SELECT a.id, t.slug, t.id, t.pasta, t.live
   FROM medidas a JOIN todas t ON t.bytes = a.bytes AND t.nome = a.nome AND t.w = a.w AND t.h = a.h
   WHERE a.bytes > 0
 )
-SELECT DISTINCT l.foto AS foto, l.slug AS slug, l.id AS id, e.nome AS evento
+SELECT DISTINCT l.foto AS foto, l.slug AS slug, l.id AS id, l.live AS live, e.nome AS evento
 FROM lugares l LEFT JOIN eventos e ON e.pasta = l.pasta
 ORDER BY l.id <> l.foto, l.slug, e.nome`;
 
@@ -65,9 +65,9 @@ export async function lugaresDasFotos(env, fotos) {
   try {
     const pedidas = validas.map(f => [f.id, ...(f.nome && f.medidas ? [f.medidas[0], f.medidas[1], f.nome, f.medidas[2]] : [])]);
     const { results } = await env.CONSENT_DB.prepare(SQL_LUGARES).bind(JSON.stringify(pedidas)).all();
-    for (const r of /** @type {{ foto: string, slug: string, id: string, evento: string | null }[]} */ (/** @type {unknown} */ (results))) {
+    for (const r of /** @type {{ foto: string, slug: string, id: string, live: string | null, evento: string | null }[]} */ (/** @type {unknown} */ (results))) {
       if (!idDriveValido(r.id)) continue;
-      const c = { slug: String(r.slug), id: r.id, evento: String(r.evento || '') };
+      const c = { slug: String(r.slug), id: r.id, evento: String(r.evento || ''), ...(r.live && idDriveValido(r.live) ? { live: r.live } : {}) };
       const lista = mapa.get(r.foto);
       if (lista) lista.push(c); else mapa.set(r.foto, [c]);
     }
@@ -166,7 +166,8 @@ export const nomeDoLugar = (e, c) => String(e.title || c.slug) + (c.evento ? ` �
 
 /**
  * Os arquivos que ainda estão em alguma pasta do Drive, com o nome de onde. Um
- * arquivo só (a mesma pasta em dois projetos) aparece uma vez, com os dois nomes.
+ * arquivo só (a mesma pasta em dois projetos) aparece uma vez, com os dois nomes. O
+ * vídeo do Live Photo é outro arquivo: sozinho na pasta, ele viraria item da galeria.
  * @param {Evento[]} eventos
  * @param {Copia[]} lugares
  * @returns {{ id: string, onde: string }[]}
@@ -176,7 +177,9 @@ export function arquivosNoDrive(eventos, lugares) {
   const porArquivo = new Map();
   for (const c of lugares) {
     const e = eventos.find(x => x.slug === c.slug);
-    if (e) porArquivo.set(c.id, (porArquivo.get(c.id) || new Set()).add(nomeDoLugar(e, c)));
+    if (!e) continue;
+    porArquivo.set(c.id, (porArquivo.get(c.id) || new Set()).add(nomeDoLugar(e, c)));
+    if (c.live) porArquivo.set(c.live, (porArquivo.get(c.live) || new Set()).add(nomeDoLugar(e, c) + ' (vídeo do Live Photo)'));
   }
   return [...porArquivo].map(([id, onde]) => ({ id, onde: [...onde].join(' e ') }));
 }

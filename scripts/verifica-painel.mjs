@@ -132,11 +132,14 @@ const CONTADORES = contadoresSinteticos();
 // pasta do projeto com capítulos tem três subpastas: sem elas a lista do QR vem
 // vazia e o seletor de capítulo nunca é conferido.
 const CAPITULOS = ['Abertura', 'Cerimonia', 'Festa'];
+const PASTA_IG = 'PASTA_INSTAGRAM_1', IG_DA_ULTIMA = 'VERSAO_INSTAGRAM_D4';
 /** @param {URL} url */
 function driveFalso(url) {
   if (url.host === 'lh3.googleusercontent.com') return new Response(PIXEL, { headers: { 'Content-Type': 'image/png' } });
   if (url.host !== 'www.googleapis.com' || url.pathname !== '/drive/v3/files') return null;
   const q = url.searchParams.get('q') || '';
+  // A pasta "Para o Instagram" da Formatura: a versão reduzida da foto por decidir, e outra.
+  if (q.startsWith(`'${PASTA_IG}' in parents`)) return Response.json({ files: [[IG_DA_ULTIMA, 'FOTO_PEDIDO_D_04_lowres.jpg'], ['IG_DE_OUTRA_0001', 'FOTO_PEDIDO_D_05_lowres.jpg']].map(([id, name]) => ({ id, name, mimeType: 'image/jpeg', size: '500', imageMediaMetadata: { width: 1080, height: 1350 } })) });
   const subpastas = q.startsWith("'PASTA_0000000001' in parents")
     ? CAPITULOS.map(name => ({ id: `CAPITULO_${name.toUpperCase()}`, name, mimeType: 'application/vnd.google-apps.folder' })) : [];
   const files = q.includes("mimeType = 'application/vnd.google-apps.folder'") ? subpastas : [
@@ -1301,7 +1304,7 @@ for (const [rotulo, viewport, dpr, toque, comEmail] of /** @type {const} */ ([
 const COPIAS = [[FA, 'COPIA_NO_OUTRO_A1'], [FB, 'COPIA_NO_OUTRO_B2'], [FC, 'COPIA_NO_OUTRO_C3'], ['FOTO_PEDIDO_D_04', 'COPIA_NO_OUTRO_D4']];
 const PEDIDOS_NO_AR = COPIAS.map(([foto], i) => pedidoGaleria('1234'[i].repeat(32), foto, i === 3 ? {} : { resolved: true, desfecho: 'removida', resolvedEmailStatus: 'sent', resolvedAt: new Date(agora - 300e3).toISOString() }));
 const SEMENTE_NO_AR = {
-  events: JSON.stringify([{ ...EVENTOS[0], fotosOcultas: COPIAS.slice(0, 3).map(c => c[0]) }, ...EVENTOS.slice(1)]),
+  events: JSON.stringify([{ ...EVENTOS[0], fotosOcultas: COPIAS.slice(0, 3).map(c => c[0]), driveUrlInstagram: `https://drive.google.com/drive/folders/${PASTA_IG}` }, ...EVENTOS.slice(1)]),
   categories: JSON.stringify(['Formatura']),
   ...Object.fromEntries(PEDIDOS_NO_AR.map(p => [`removal_request:${p.id}`, JSON.stringify(p)])),
 };
@@ -1344,8 +1347,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       const folha = await page.locator('.pa-sheet').innerText();
       const links = await page.$$eval('.pa-sheet .pa-drive a', as => as.map(a => ({ texto: a.textContent, href: /** @type {HTMLAnchorElement} */ (a).href, h: Math.round(a.getBoundingClientRect().height) })));
       registra(/Falta apagar do Drive/.test(folha) && /saiu também de: PiauiFut\+ 2026/.test(folha) && /mail/.test(folha), `${rotulo}: remover diz o que saiu do ar e que falta o Drive`, folha.slice(0, 400));
-      registra(links.length === 2 && COPIAS[3].every((foto, i) => links[i].href === `https://drive.google.com/file/d/${foto}/view`) && links[1].texto === EVENTOS[2].title,
-        `${rotulo}: um link para cada pasta, o do pedido primeiro`, links);
+      registra(links.length === 3 && [...COPIAS[3], IG_DA_ULTIMA].every((foto, i) => links[i].href === `https://drive.google.com/file/d/${foto}/view`) && links[1].texto === EVENTOS[2].title && links[2].texto === `${EVENTOS[0].title} · Para o Instagram`,
+        `${rotulo}: um link para cada pasta, o do pedido primeiro, e a do Instagram também (#522)`, links);
       if (toque) registra(links.every(l => l.h >= 44), `${rotulo}: os links do Drive têm 44 px`, links);
       await page.keyboard.press('Escape');
       await espera(page, 200);
@@ -1353,7 +1356,10 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       const recolhidas = page.locator('.req-resolved-toggle').first();
       registra(/1 resolvida · 1 com arquivo no Drive/.test(await recolhidas.innerText()), `${rotulo}: a lista recolhida diz que ainda há arquivo no Drive`, await recolhidas.innerText());
       await aciona(recolhidas, toque);
-      registra(await page.locator(`#req-${PEDIDOS_NO_AR[3].id} a[href^="https://drive.google.com/file/d/"]`).count() === 2, `${rotulo}: o cartão resolvido guarda os dois links`);
+      registra(await page.locator(`#req-${PEDIDOS_NO_AR[3].id} a[href^="https://drive.google.com/file/d/"]`).count() === 3, `${rotulo}: o cartão resolvido guarda os três links`);
+      // A segunda leitura (a das pastas ao lado) redesenha a aba: a lista aberta não fecha na mão do dono.
+      await page.evaluate('completaPedidos(leituraDosPedidos, [])');
+      registra(await page.locator(`#req-${PEDIDOS_NO_AR[3].id}`).isVisible() && /^▼/.test(await recolhidas.innerText()), `${rotulo}: completar os cartões deixa aberta a lista que estava aberta`, await recolhidas.innerText());
       await aciona(page.locator(`#req-${PEDIDOS_NO_AR[3].id} [data-fora="1"]`), toque);
       await page.waitForSelector('.confirm-ok', { timeout: 3000 }).catch(() => {});
       const voltou = await page.locator('.confirm-body').innerText().catch(() => '');
