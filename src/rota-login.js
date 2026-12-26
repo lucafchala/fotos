@@ -9,6 +9,7 @@ import {
 import { adminHtml, PAINEL_INDISPONIVEL_MSG, checkTurnstile, redirect, checkAuth, readJsonBody, jsonOk, jsonErr, SITE_URL } from './respostas.js';
 import { dataSecurityHeaders, validatePassword } from './security.js';
 import { CORPO_FORMULARIO_MAX } from './config.js';
+import { respondeLimpando } from './limpa-navegador.js';
 
 /**
  * @typedef {import('./utils.js').Env} Env
@@ -300,20 +301,11 @@ export async function handleLogout(request, env, ctx) {
     });
   }
 
-  const headers = new Headers(dataSecurityHeaders('text/plain; charset=utf-8'));
-  headers.set('Location', '/dashboard');
-  // Os dois nomes: o `__Host-` atual e o `session` legado, senão um cookie
-  // antigo sobreviveria ao logout e continuaria sendo enviado.
-  headers.append('Set-Cookie', sessionCookie('', { clear: true }));
-  headers.append('Set-Cookie', 'session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');
-  // Limpa também o que ficou no browser: cache de páginas do painel,
-  // localStorage e o resto. Sem isto, "sair" num computador emprestado deixa
-  // a última tela do painel recuperável pelo botão voltar. Sem "cookies": ele
-  // vale para o domínio inteiro (lucafchala.com) e derrubaria a sessão dos
-  // sites irmãos; os do painel já saem nos Set-Cookie acima.
-  headers.set('Clear-Site-Data', '"cache", "storage"');
-
-  return new Response(null, { status: 302, headers });
+  // Limpa também o que ficou no browser (cache, rascunho, a seção aberta): sem isto,
+  // "sair" num computador emprestado deixa a última tela do painel recuperável pelo
+  // botão voltar. Os dois nomes do cookie: o `__Host-` atual e o `session` legado,
+  // senão um antigo sobreviveria ao logout e continuaria sendo enviado.
+  return respondeLimpando('/dashboard', [sessionCookie('', { clear: true }), 'session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
 }
 
 // ---------------------------------------------------------------------------

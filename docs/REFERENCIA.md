@@ -739,6 +739,7 @@ fotos/
     ├── config.js           ← constantes compartilhadas, limites e VERSAO
     ├── snapshot.js         ← foto durável da última listagem do Drive (D1)
     ├── sumiram.js          ← compara cada releitura da pasta com a anterior: fotos que sumiram
+    ├── limpa-navegador.js  ← a resposta de quem sai (painel, festa, projeto fechado): uma página que limpa o navegador e segue, nunca um redirecionamento
     ├── sem-posicao.js      ← tira a posição do GPS da foto baixada (EXIF e XMP; JPEG, HEIC, AVIF e formatos TIFF)
     ├── titular.js          ← o que o site guarda sobre uma pessoa, por nome, e-mail ou telefone, e a resposta pronta (LGPD, art. 18)
     ├── voltaram.js         ← o arquivo removido a pedido que alguém manda de novo: o envio recusa, a releitura oculta
@@ -1042,7 +1043,7 @@ Guia em [`docs/ALBUM.md`](./ALBUM.md), "Evento só para a turma"; código em `sr
 | GET | `/<slug>` no domínio do álbum (no site principal, `/galeria/<slug>` leva até lá) | qualquer um | Sem o cookie de acesso, a tela do cadeado (`respondeCadeado`): o pedido em etapas, "aguardando", "recusado" ou "fora do ar"; `no-store`, `noindex`, e só ela com `Permissions-Policy: camera=(self)`. Com o cookie, a galeria. O aparelho aprovado que volta com o cookie do pedido recebe o de acesso (303), de novo se a primeira resposta se perdeu |
 | POST | `/api/acesso/pedir` | qualquer um | `{slug, nome, recado, quadros: [3 JPEG base64], desafio, aceite, form_token, turnstileToken, company_website}`. Isca, desafio no escopo do token do formulário (`acesso:<slug>:<desafio>`), 300/h por IP, Turnstile, aceite, nome, três quadros JPEG de até 400 KB, teto de 500 pendentes por projeto. Grava os quadros no R2 e o pedido no D1, o aceite em `image_use_consent` (`drive_target = 'acesso'`, **sem IP nem dado da conexão**) e o cookie `pedido_<slug>`. Com `busca: true`, procura o rosto na coleção da festa (Rekognition) e, se achar, aprova na hora: devolve `{ok, aprovado, fotos, minhas}` e o cookie de acesso. Sem `busca`, não chama a AWS |
 | POST | `/api/acesso/desistir` | quem pediu | Formulário comum com `slug`, sem script; o aparelho é reconhecido pelo cookie do pedido. Apaga os três quadros e o pedido que ainda espera (6.31.0, #528) e volta (303) à página do evento com `?pedido=cancelado`, ou `falhou` se o R2 recusou (aí nada some). Já decidido: volta sem mexer em nada, e a página mostra a decisão |
-| POST | `/api/acesso/sair` | quem entrou | "Sair deste aparelho" (6.33.0, #533), do evento da turma e dos projetos com senha, código ou aprovação. Formulário comum com `slug`, sem script. Apaga os cookies `acesso_`, `pedido_` e `ctrl_` do projeto, manda `Clear-Site-Data: "cache", "storage"`, libera a vaga do aparelho aprovado e volta (303) com `?saiu=1` |
+| POST | `/api/acesso/sair` | quem entrou | "Sair deste aparelho" (6.33.0, #533), do evento da turma e dos projetos com senha, código ou aprovação. Formulário comum com `slug`. Apaga os cookies `acesso_`, `pedido_` e `ctrl_` do projeto, libera a vaga do aparelho aprovado e responde com a página que limpa o navegador (`respondeLimpando`: 200 com `Clear-Site-Data: "cache", "storage"` e script; o Safari ignora o cabeçalho num 303, 6.35.2) e segue para a página do evento com `?saiu=1` |
 | GET | `/acesso` (domínio do álbum) e `/acesso/<slug>` | quem aprova | A página dos pedidos (sem login, no domínio do álbum leva a `/entrar`; no site, ao `/dashboard`). Os dados vêm de `/api/acesso/painel` |
 | GET | `/api/acesso/painel?slug=` | quem aprova | `{limite, busca, pendentes (até 500, com conferencia, desafio e podeProcurar), pessoas, lista, naoPediram}`; `no-store` |
 | GET | `/api/acesso/selfie/<slug>/<id>[?q=2\|3]` | quem aprova | Um quadro de um pedido pendente (1 sem `q`). `no-store, private`, CORP `same-origin` |
@@ -1529,7 +1530,9 @@ Web Crypto puro: `importKey('PBKDF2')` + `deriveBits({ name:'PBKDF2', hash:'SHA-
   `Clear-Site-Data: "cache", "storage"` (sem `"cookies"`, que valeria para o
   domínio inteiro e derrubaria a sessão dos sites irmãos) — sem isso, "sair" num
   computador emprestado deixa a última tela do painel recuperável pelo botão
-  voltar.
+  voltar. A resposta é uma página 200 que segue sozinha para `/dashboard`
+  (`respondeLimpando`, a mesma de "Sair deste aparelho"), e não um 302: o Safari
+  ignora esse cabeçalho num redirecionamento (6.35.2).
 - Trocar a senha revoga todas as **outras** sessões, mantendo a de quem trocou.
 
 ### Comparação em tempo constante

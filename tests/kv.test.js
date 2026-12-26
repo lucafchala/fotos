@@ -509,15 +509,15 @@ describe('logout quando o KV recusa o delete', () => {
     expect(problemas[0].label).toMatch(/logout/i);
   });
 
-  it('mesmo assim limpa os cookies e redireciona: falhar aqui não pode prender o admin logado no browser', async () => {
+  it('mesmo assim limpa os cookies e segue para o login: falhar aqui não pode prender o admin logado no browser', async () => {
     const kv = fakeKV({ [`admin_session:${TOKEN}`]: JSON.stringify({ createdAt: Date.now() }) });
     kv.delete = async () => { throw new Error('KV DELETE failed: 429 Too Many Requests'); };
     const { handleLogout } = await carregar();
 
     const res = await handleLogout(logoutRequest(), { FOTOS: kv });
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('Location')).toBe('/dashboard');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('<a id="segue" href="/dashboard">');
     const cookies = res.headers.getSetCookie().join(' | ');
     expect(cookies).toMatch(/__Host-session=;/);
     expect(cookies).toMatch(/(^|\| )session=;/);

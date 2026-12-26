@@ -436,8 +436,8 @@ describe('"Sair deste aparelho", no evento da turma', () => {
     expect(pagina).toContain('Para voltar, peça acesso de novo.');
     expect(aparelhos()).toBe(1);
     const r = await sai(`${acesso}; ${pedido}`);
-    expect(r.status).toBe(303);
-    expect(r.headers.get('Location')).toBe(`/${FESTA.slug}?saiu=1`);
+    expect(r.status).toBe(200);
+    expect(await r.text()).toContain(`<a id="segue" href="/${FESTA.slug}?saiu=1">`);
     expect(cookieDe(r, nomeDoCookie(FESTA.slug))).toBe(`${nomeDoCookie(FESTA.slug)}=`);
     expect(cookieDe(r, `pedido_${FESTA.slug}`)).toBe(`pedido_${FESTA.slug}=`);
     expect(aparelhos()).toBe(0);
@@ -462,7 +462,7 @@ describe('"Sair deste aparelho", no evento da turma', () => {
     const { acesso } = await entra();
     env.CONSENT_DB = { prepare() { throw new Error('D1 fora'); }, batch() { throw new Error('D1 fora'); } };
     const r = await sai(acesso);
-    expect(r.status).toBe(303);
+    expect(r.status).toBe(200);
     expect(cookieDe(r, nomeDoCookie(FESTA.slug))).toBe(`${nomeDoCookie(FESTA.slug)}=`);
     expect(JSON.stringify(degradedHealth())).toContain('a vaga de quem saiu não foi liberada');
   });

@@ -33,6 +33,7 @@ describe('sair do painel', () => {
   it('limpa cache e storage, sem "cookies" (valeria para o domínio inteiro)', async () => {
     const res = await worker.fetch(new Request('https://fotos.lucafchala.com/dashboard/logout', { method: 'POST' }),
       /** @type {any} */ ({ FOTOS: { get: async () => null, put: async () => {}, delete: async () => {} } }), /** @type {any} */ ({ waitUntil() {} }));
+    expect(res.status).toBe(200);
     expect(res.headers.get('Clear-Site-Data')).toBe('"cache", "storage"');
     expect(res.headers.getSetCookie().join('\n')).toContain('__Host-session=;');
   });

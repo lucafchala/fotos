@@ -236,9 +236,10 @@ barra de baixo do celular é `fixed` de verdade.
 ela. Recarregar a página — ou o reload automático de 1,8 s depois de restaurar
 um backup — não manda mais o dono de volta para Projetos. É `sessionStorage` e
 não `localStorage` de propósito: morre com a aba, e "Sair" o apaga junto (a
-resposta do logout leva `Clear-Site-Data: "cache", "storage"`;
-conferido no Chromium: depois do "Sair", o `sessionStorage` está vazio — a
-seção, o período das Métricas e o rascunho já não existem).
+resposta do logout leva `Clear-Site-Data: "cache", "storage"`, numa página 200,
+porque o Safari o ignora num redirecionamento, 6.35.2; conferido no Chromium:
+depois do "Sair", o `sessionStorage` está vazio — a seção, o período das
+Métricas e o rascunho já não existem).
 
 **O selo de Pedidos.** `#requests-badge` fica dentro do botão de Pedidos. O
 script só troca o número — `loadRequests()` roda na abertura da página e depois
@@ -1174,7 +1175,7 @@ tempo", se em 9 s não houve vez; é só tentar de novo.
 | Contas | `GET /api/contas`, `POST /api/contas` | — | prestação de contas |
 | Carregar métricas (`loadMetrics`) | `GET /api/metrics` e `GET /api/metrics/diario?dias=180`, em paralelo | — | os totais: `[{ slug, title, views, driveClicks, galeriaViews, baixarRedes, baixarMax }]`; a série: `{ hoje, dias, primeiroDia, projetos, gate, gateTotal }` (§8). Cada uma com o seu erro |
 | Entrar | `POST /dashboard/login` (formulário) | senha e token do Turnstile | 302 para `/dashboard` |
-| Sair | `POST /dashboard/logout` (formulário) | — | 302 e `Clear-Site-Data` |
+| Sair | `POST /dashboard/logout` (formulário) | — | página que limpa o navegador (`Clear-Site-Data` e script) e segue para `/dashboard` |
 
 `GET /api/categories` existe no servidor, mas a página não a usa: as categorias
 chegam no HTML e nas respostas das mutações. O link "Galeria" do card

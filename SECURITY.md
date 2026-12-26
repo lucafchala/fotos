@@ -400,7 +400,7 @@ runs out. Anyone holding a copy taken before the logout keeps the panel.
 The timing is the sharp part: a KV **delete spends write quota** like a `put`
 does, so the day of heavy traffic — the day the 1000/day account ceiling is
 actually reached — is the day logging out can quietly stop revoking. And the
-`Clear-Site-Data` header two lines below names the scenario the handler has in
+`Clear-Site-Data` header it answers with names the scenario the handler has in
 mind: a borrowed computer.
 
 Failing here must not interrupt the logout (leaving the admin signed in *in the
