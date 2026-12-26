@@ -7,6 +7,7 @@ import {
 } from './utils.js';
 import { jsonOk, jsonErr, mintFormToken, html, errorPage, notFound, signingSecret, verifyTurnstile, tooManyRequests, readJsonBody } from './respostas.js';
 import { podeVerGaleria, CAP_SLUG_RE } from './galeria-acesso.js';
+import { foiRemovido } from './voltaram.js';
 import {
   envioLigado, EnvioError, limpaAssinatura, criaSessao, procuraDuplicata, cabeNoDrive, selaSessao, nomeDeArquivo, tipoDoArquivo, fpValido,
   dataModificada, descricaoDoEnvio, enviaParte, consultaSessao, cancelaSessao, abreSessao, bytesConferem,
@@ -324,7 +325,11 @@ export async function handleEnvioInicia(request, env, ctx) {
   }
 
   try {
-    if (await procuraDuplicata(env, destino.id, destino.rk, body.fp)) {
+    const [removido, repetido] = await Promise.all([foiRemovido(env, nome, tamanho), procuraDuplicata(env, destino.id, destino.rk, body.fp)]);
+    // Apagada do Drive depois da remoção, a foto não é mais "repetida": sem isto, quem
+    // reenvia o lote inteiro a punha de volta no ar (6.27.0, #518).
+    if (removido) return erroDeEnvio('Este arquivo saiu do álbum a pedido de alguém, e por isso não entra de novo.', 'removido', 403);
+    if (repetido) {
       await devolveToken(env, ip, 'envio', ENVIO_IP_BUCKET);
       return jsonOk({ ok: true, duplicada: true });
     }

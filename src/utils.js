@@ -3356,6 +3356,41 @@ export async function sendPedidosParadosAlert(env, { abertos, noAr }) {
   }
 }
 
+// Arquivo removido a pedido que alguém pôs de volta na pasta do Drive (6.27.0,
+// #518). A foto já está oculta quando o e-mail sai; falta o dono apagar o arquivo.
+/**
+ * @param {Env} env
+ * @param {{ projeto: string, capitulo?: string, itens: { id: string, nome: string }[] }} d
+ */
+export async function sendVoltaramAlert(env, { projeto, capitulo, itens }) {
+  const apiKey = env.RESEND_API_KEY;
+  if (!apiKey || !env.ADMIN_EMAIL) return false;
+  if (!(await cotaDeEmail(env, 'alerta'))) return false;
+  const esc = escape, uma = itens.length === 1;
+  const subject = uma ? 'Foto removida a pedido voltou à pasta do Drive' : `${itens.length} fotos removidas a pedido voltaram à pasta do Drive`;
+  const p = 'style="font-size:14px;line-height:1.6;margin:0 0 12px"';
+  const html = `
+<div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1a1a1a">
+  <h2 style="font-size:18px;margin-bottom:4px">${subject}</h2>
+  <p style="color:#888;font-size:13px;margin-bottom:20px">fotos.lucafchala.com</p>
+  <p ${p}>Alguém pôs ${uma ? 'o arquivo' : 'os arquivos'} de volta em <strong>${[projeto, capitulo].filter(Boolean).map(esc).join(' · ')}</strong>. No site, ${uma ? 'a foto já está oculta' : 'as fotos já estão ocultas'}. Falta apagar do Drive:</p>
+  <ul style="font-size:14px;line-height:1.6;padding-left:18px">${itens.map(i => `<li><a href="https://drive.google.com/file/d/${esc(i.id)}/view">${esc(i.nome)}</a></li>`).join('')}</ul>
+  <p ${p}>Se quem pediu voltou atrás, registre isso no pedido, em Pedidos, no <a href="https://fotos.lucafchala.com/dashboard">painel</a>. Depois, mostre a foto pelo olho, na galeria.</p>
+  <p style="margin-top:20px;font-size:12px;color:#bbb">${dataHoraBR()}</p>
+</div>`;
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: corpoResend(env, { from: 'Fotos <noreply@lucafchala.com>', to: [env.ADMIN_EMAIL], subject, html }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 // Alerta de tentativas de login falhas — sem isso, um ataque de força bruta a
 // /dashboard/login é silencioso: o rate limit segura o volume, mas ninguém
 // fica sabendo que houve tentativa.

@@ -10,9 +10,9 @@
 
 import { idDriveValido, normalizaOcultas } from './drive.js';
 import { getEvents } from './utils.js';
-import { listaPedidos } from './pedidos.js';
+import { listaPedidos, mandouRemover } from './pedidos.js';
 import { aindaVisiveis, lugaresDasFotos, nomeDoLugar, ondeAparecem } from './mesma-foto.js';
-import { aplicaDesfechoDaFoto, mandouRemover } from './rota-pedidos.js';
+import { aplicaDesfechoDaFoto } from './rota-pedidos.js';
 import { checkAuth, jsonOk, jsonErr, readJsonBody } from './respostas.js';
 
 /** @typedef {import('./utils.js').Env} Env */

@@ -29,10 +29,11 @@ import { consultaArquivo, emailDoAutor, normalizaOcultas, opcoesBasicasDaLista }
 import { checkRateLimit, dataHoraBR, errMessage, noteDegraded, sendSumiramEmail } from './utils.js';
 import { apagaCopiasDaFoto, apagaMiniaturasDaFoto } from './foto-rota.js';
 import { fotosDaListagem, insereSumida } from './snapshot.js';
+import { ocultaAsQueVoltaram } from './voltaram.js';
 
 /**
  * As opções de `listaPasta` para a galeria de um projeto, já com a detecção de
- * fotos sumidas ligada.
+ * fotos sumidas e a do arquivo removido a pedido que voltou (voltaram.js) ligadas.
  * @param {Record<string, any>} event
  * @param {number} maxChamadas
  * @param {{ nome: string } | null} [capitulo] o capítulo que está sendo lido (nome, para o e-mail e o painel)
@@ -40,8 +41,11 @@ import { fotosDaListagem, insereSumida } from './snapshot.js';
 export function opcoesDaLista(event, maxChamadas, capitulo = null) {
   return {
     ...opcoesBasicasDaLista(event, maxChamadas),
-    aoMudar: (/** @type {any} */ env, /** @type {any} */ anterior, /** @type {any} */ nova) =>
-      detectaSumidas(env, { evento: event, capitulo: capitulo ? String(capitulo.nome || '') : '', maxChamadas }, anterior, nova),
+    aoMudar: async (/** @type {any} */ env, /** @type {any} */ anterior, /** @type {any} */ nova) => {
+      const info = { evento: event, capitulo: capitulo ? String(capitulo.nome || '') : '', maxChamadas };
+      await ocultaAsQueVoltaram(env, info, anterior, nova);
+      await detectaSumidas(env, info, anterior, nova);
+    },
   };
 }
 

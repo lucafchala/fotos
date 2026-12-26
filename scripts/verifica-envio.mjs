@@ -432,6 +432,29 @@ await cenario('Duplicata', async () => {
 });
 
 // ---------------------------------------------------------------------------
+// 2b. O arquivo de uma foto removida a pedido não entra de novo (#518)
+// ---------------------------------------------------------------------------
+await cenario('Removida a pedido', async () => {
+  const foto = { name: 'IMG_0040.jpg', mimeType: 'image/jpeg', buffer: jpeg(150 * 1024, '2025:12:12 21:30:00', 40) };
+  const outra = { name: 'IMG_0041.jpg', mimeType: 'image/jpeg', buffer: jpeg(151 * 1024, '2025:12:12 21:31:00', 41) };
+  w.kv.set(`removal_request:${'c'.repeat(16)}`, JSON.stringify({
+    id: 'c'.repeat(16), origem: 'galeria', eventId: '1', eventSlug: 'entrenos2026', fotoId: 'FOTO_REMOVIDA_01', fotoNome: foto.name, fotoMedidas: [4032, 3024, foto.buffer.length],
+    resolved: true, desfecho: 'removida', createdAt: '2026-12-20T12:00:00.000Z',
+  }));
+  const { ctx, page, estado } = await aparelho();
+  await page.goto(PAGINA);
+  await escolhe(page, [foto, outra]);
+  await envia(page);
+  await esperaEstado(page, /Pronto/);
+  const dito = { estado: await textoDe(page, '#ev-estado'), problemas: await textoDe(page, '#ev-problemas') };
+  registra(noDrive(foto.name).length === 0 && noDrive(outra.name).length === 1, 'Removida a pedido: não entra de novo, e a outra do mesmo lote entra', { foto: noDrive(foto.name).length, outra: noDrive(outra.name).length });
+  registra(/1 arquivo não pôde ser aceito/.test(dito.estado) && dito.problemas.includes(foto.name) && /saiu do álbum a pedido de alguém/.test(dito.problemas), 'Removida a pedido: a página diz qual arquivo e por quê', dito);
+  await verificaAxe(page, registra, 'Página de envio: arquivo recusado');
+  semErros('Removida a pedido', estado);
+  await ctx.close();
+});
+
+// ---------------------------------------------------------------------------
 // 3. Queda de rede no meio
 // ---------------------------------------------------------------------------
 await cenario('Queda de rede', async () => {

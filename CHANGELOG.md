@@ -21,6 +21,11 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.27.0] — 25/12/2026
+
+- **Uma foto removida a pedido não volta se alguém a mandar de novo (#518).** Depois de apagado do Drive, o arquivo não contava mais como repetido: quem reenviava o lote inteiro o punha de volta no ar. O envio pelo site passa a recusar só aquele arquivo e a dizer por quê. O que voltar direto pela pasta do Drive é ocultado na leitura seguinte, e o dono recebe o link para apagar.
+- **Pedidos antigos também são reconhecidos.** Os de antes da 6.22.0 não guardavam as medidas da foto. A tarefa da madrugada completa os que ainda têm a foto em alguma pasta.
+
 ## [6.26.1] — 25/12/2026
 
 - **Restaurar uma cópia de antes de uma remoção não põe mais a foto de volta no ar (#516).** O projeto voltava sem a foto na lista de ocultas. Agora ela continua oculta, com as cópias conhecidas, e o painel diz quantas foram.
