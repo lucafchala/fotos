@@ -741,7 +741,7 @@ a lista lê os dois juntos. A poda dos resolvidos (180 dias) também é só do
 cron — a verificação que vinha de carona em cada envio dependia de regravar a
 lista inteira e saiu com ela.
 
-**Uma remoção vale em todo lugar (6.20.0 a 6.25.0).** O mesmo evento pode estar
+**Uma remoção vale em todo lugar (6.20.0 a 6.27.0).** O mesmo evento pode estar
 publicado no fotos e no álbum da turma, cada um com a sua pasta: o arquivo é o
 mesmo, o identificador do Drive não. O que não pode voltar atrás:
 
@@ -761,6 +761,9 @@ mesmo, o identificador do Drive não. O que não pode voltar atrás:
   oculta, ou que troque a lista de projetos, passa por uma das duas.
 - **Foto oculta que some do Drive não é sumiço** (`src/sumiram.js`, #511): é o dono
   terminando a remoção. Avisar o autor o convidaria a mandar a foto de novo.
+- **O arquivo removido que alguém manda de novo não aparece** (`src/voltaram.js`,
+  #518): o envio recusa, e a releitura oculta só o que ENTROU na pasta. O que já
+  estava lá é o "Ainda no ar", que espera o dono.
 - **Ocultar pelo olho vale só para aquele projeto,** porque pode ser só escolha. O que
   ficar no ar em outro aparece ao dono em Pedidos (`src/rota-ocultas.js`).
 - **O prazo é promessa pública** (15 dias; 48 h com menor). Mudou o número, muda a

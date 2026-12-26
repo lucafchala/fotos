@@ -91,6 +91,7 @@ describe('cada envio do site conta no teto', () => {
     sendErrorAlert: (u, env) => u.sendErrorAlert(env, new Error('y'), { path: '/y' }),
     sendSaidasAlert: (u, env) => u.sendSaidasAlert(env, { titulo: 'X', teto: 10 }),
     sendPedidosParadosAlert: (u, env) => u.sendPedidosParadosAlert(env, { abertos: [{ titulo: 'X', menor: false, faltam: 3, ate: '2027-01-20' }], noAr: [] }),
+    sendVoltaramAlert: (u, env) => u.sendVoltaramAlert(env, { projeto: 'X', itens: [{ id: 'FOTO_AAAAAAAA01', nome: 'a.jpg' }] }),
     sendPedidosDeAcessoAlert: (u, env) => u.sendPedidosDeAcessoAlert(env, [{ titulo: 'X', novos: 1, pendentes: 1, link: 'https://site.test' }]),
     sendLoginAlert: (u, env) => u.sendLoginAlert(env, { ip: '203.0.113.1', attempts: 5, windowMins: 15 }),
     sendNoscriptSweepAlert: (u, env) => u.sendNoscriptSweepAlert(env, { ip: '203.0.113.1', slugs: 9, restritos: 0, total: 9, janelaHoras: 1 }),

@@ -233,6 +233,10 @@ export const AUTOR_AVISO_DIA = 20;
 // sem folga nenhuma o healthz registra. Por construção a soma nunca passa do
 // teto da listagem, então a conta de 49/48 acima vale.
 export const SUMIRAM_AVISO_DIA = 10;
+// Arquivo removido a pedido que alguém pôs de volta na pasta (src/voltaram.js,
+// 6.27.0): um e-mail ao dono por leitura. Quem insiste não enche a caixa dele; a
+// foto é ocultada do mesmo jeito.
+export const VOLTARAM_AVISO_DIA = 5;
 // Quantas fotos sumidas uma releitura confere uma a uma no Drive (`files.get`,
 // uma subrequisição cada). Mais que isso fica na fila para as passadas
 // seguintes (a releitura que vê mudança e o cron de 5 em 5 minutos).
@@ -646,7 +650,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.26.1';
+export const VERSAO = '6.27.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)

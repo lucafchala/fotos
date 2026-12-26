@@ -2,7 +2,7 @@
 // SQL no SQLite do Node, que pode ser mais novo e ter outros tetos.
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
-import { lugaresDasFotos } from '../../src/mesma-foto.js';
+import { lugaresDasFotos, medidasNoBanco } from '../../src/mesma-foto.js';
 
 const id = (/** @type {string} */ p, /** @type {number} */ i) => '1' + p + String(i).padStart(6, '0') + 'QtZVvK9cUxMkLsYwT0aBq';
 
@@ -30,5 +30,12 @@ describe('lugaresDasFotos no D1', () => {
     expect(ordem(r?.get(id('B', 1_900)))).toEqual([doProjeto(1_900, 19)]);
     expect(ordem(r?.get(id('C', 1)))).toEqual([doAlbum(507, 2), doProjeto(207, 2)]);
     expect(r?.size).toBe(4);
+
+    // As medidas, para completar o pedido antigo (6.27.0, #518); a que não está em pasta nenhuma fica de fora.
+    const m = await medidasNoBanco(env, [id('A', 9_999), id('B', 105), id('C', 1)]);
+    expect([...m].sort()).toEqual([
+      [id('A', 9_999), { nome: 'EV39 "ção"-249.jpg', medidas: [6192, 4128, 10_000_000 + 249 * 37] }],
+      [id('B', 105), { nome: 'EV1 "ção"-5.jpg', medidas: [6192, 4128, 10_000_000 + 5 * 37] }],
+    ]);
   }, 20_000);
 });

@@ -16,7 +16,7 @@ import {
 import { MudouNoMeio } from './gravacao.js';
 import { signingSecret, mintFormToken, verifyTurnstile, readJsonBody, html, jsonErr, jsonOk, checkAuth, notFound } from './respostas.js';
 import { shortHash } from './consentimento.js';
-import { gravaPedido, regravaPedido, migraLegado, podaResolvidos, listaPedidos, porCriacaoDesc, lePedido, DESFECHOS_DA_FOTO } from './pedidos.js';
+import { gravaPedido, regravaPedido, migraLegado, podaResolvidos, listaPedidos, porCriacaoDesc, lePedido, mandouRemover, DESFECHOS_DA_FOTO } from './pedidos.js';
 import { avisaAutor } from './avisoautor.js';
 import { idDriveValido, normalizaOcultas, normalizaPendentes, pastaDoDrive, listaPasta, achaFoto, DriveError, alvoDaGaleria, planoPago } from './drive.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
@@ -906,9 +906,6 @@ export async function reaplicaRemocoes(env, events) {
 
 /** A foto do pedido, com o que ele guardou para achar as cópias. @param {Pedido} r */
 const fotoDoPedido = r => ({ id: r.fotoId, nome: r.fotoNome, medidas: r.fotoMedidas });
-
-/** @param {Record<string, any>} r */
-export const mandouRemover = r => r.resolved === true && (r.desfecho === 'removida' || r.desfecho === 'mantida');
 
 
 /**

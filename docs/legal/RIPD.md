@@ -94,10 +94,12 @@ publicação se apoia em legítimo interesse.
 - Direito de oposição **facilitado ao extremo**: botão no rodapé de cada evento e
   em cada foto da galeria, sem cadastro, sem login, resposta prometida em 15 dias.
   O pedido parado gera lembrete por e-mail ao controlador.
-- **A remoção vale em todo lugar** (6.20.0 a 6.26.0): a foto e as cópias do mesmo
+- **A remoção vale em todo lugar** (6.20.0 a 6.27.0): a foto e as cópias do mesmo
   arquivo saem de todos os projetos de uma vez; o painel leva o controlador ao
   arquivo de cada pasta do Drive, para apagar lá; acusa a que voltar a aparecer; e a
-  galeria recusa mostrar de novo uma foto que saiu a pedido.
+  galeria recusa mostrar de novo uma foto que saiu a pedido. O mesmo arquivo enviado
+  outra vez é recusado pelo site e, se vier pela pasta do Drive, ocultado na leitura
+  seguinte, com aviso ao controlador.
 - O portão cobre o link do Drive e as galerias de família e privado; **não** as dos álbuns públicos.
 - Projetos `family` ficam sob art. 4º, I (uso doméstico) e não vão para portfólio.
 - Projeto pode ser marcado como não listado (fora da galeria, do sitemap e

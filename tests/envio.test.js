@@ -789,6 +789,47 @@ describe('POST /api/envio/inicia', () => {
     expect(env.RATELIMIT._calls()).toContain('devolve');
   });
 
+  describe('arquivo de uma foto removida a pedido (6.27.0, #518)', () => {
+    const removida = (/** @type {Record<string, any>} */ extra = {}) => env.FOTOS.put('removal_requests', JSON.stringify([{
+      id: 'c'.repeat(16), origem: 'galeria', eventId: '1', eventSlug: 'entrenos2026', fotoId: 'FOTO_REMOVIDA_01', fotoNome: 'IMG_0001.JPG', fotoMedidas: [4032, 3024, 300_000],
+      resolved: true, desfecho: 'removida', createdAt: '2026-12-20T12:00:00.000Z', ...extra,
+    }]));
+
+    it('recusa e diz por quê, sem abrir sessão; com o "(1)" de quem baixou de novo também', async () => {
+      await removida();
+      for (const nome of ['IMG_0001.JPG', 'img_0001.jpg', 'IMG_0001 (1).JPG', 'IMG_0001(2).JPG']) {
+        const r = await inicia({ nome });
+        expect(r.status, nome).toBe(403);
+        expect(await r.json()).toMatchObject({ codigo: 'removido', error: 'Este arquivo saiu do álbum a pedido de alguém, e por isso não entra de novo.' });
+      }
+      expect(G.aberturas).toHaveLength(0);
+    });
+
+    it('ainda na pasta (oculta): a resposta é a mesma, não "já estava no álbum"', async () => {
+      await removida();
+      G.duplicadas.set(FP, 'FOTO_REMOVIDA_01');
+      expect((await inicia()).status).toBe(403);
+    });
+
+    it('outra foto com o mesmo nome, pedido em aberto ou de quem voltou atrás: entra', async () => {
+      await removida();
+      expect((await inicia({ tamanho: 300_001 })).status).toBe(200);
+      expect((await inicia({ nome: 'IMG_0002.JPG' })).status).toBe(200);
+      for (const x of [{ resolved: false, desfecho: undefined }, { desfecho: 'mantida_na_galeria' }, { fotoMedidas: undefined }]) {
+        await removida(x);
+        expect((await inicia()).status, JSON.stringify(x)).toBe(200);
+      }
+    });
+
+    it('os pedidos não puderam ser lidos: o envio segue, e a saúde do site registra', async () => {
+      const get = env.FOTOS.get;
+      env.FOTOS.get = async (/** @type {string} */ k) => { if (k === 'removal_requests') throw new Error('KV fora'); return get(k); };
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect((await inicia()).status).toBe(200);
+      expect(JSON.stringify(degradedHealth())).toContain('tinha sido removido a pedido');
+    });
+  });
+
   it('passe: sem, de outro álbum, de outro propósito ou vencido → 401 "passe"', async () => {
     const passes = [
       '',

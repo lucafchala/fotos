@@ -303,3 +303,6 @@ export function porCriacaoDesc(a, b) {
   return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
 }
 export const DESFECHOS_DA_FOTO = ['removida', 'mantida_na_galeria', 'mantida', 'devolvida'];
+
+/** O pedido foi atendido e segue valendo: a foto tem de estar fora do ar. @param {Record<string, any>} r */
+export const mandouRemover = r => r.resolved === true && (r.desfecho === 'removida' || r.desfecho === 'mantida');

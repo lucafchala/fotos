@@ -138,6 +138,29 @@ export function medidasDaFoto(w, h, bytes) {
   return m.every(n => Number.isSafeInteger(n) && Number(n) >= 0) && Number(bytes) > 0 ? /** @type {number[]} */ (m) : undefined;
 }
 
+const SQL_DAS_MEDIDAS = `
+SELECT DISTINCT json_extract(f.value, '$[0]') AS id, json_extract(f.value, '$[1]') AS w, json_extract(f.value, '$[2]') AS h,
+       json_extract(f.value, '$[3]') AS nome, json_extract(f.value, '$[4]') AS bytes
+FROM galeria_snapshot s, json_each(s.dados, '$.secoes') c, json_each(c.value, '$.fotos') f
+WHERE json_extract(f.value, '$[0]') IN (SELECT value FROM json_each(?1))`;
+
+/**
+ * O nome e as medidas de cada foto que ainda está em alguma pasta.
+ * @param {{ CONSENT_DB?: D1Database }} env
+ * @param {string[]} ids
+ * @returns {Promise<Map<string, { nome: string, medidas: number[] }>>}
+ */
+export async function medidasNoBanco(env, ids) {
+  const mapa = new Map();
+  if (!env.CONSENT_DB || !ids.length) return mapa;
+  const { results } = await env.CONSENT_DB.prepare(SQL_DAS_MEDIDAS).bind(JSON.stringify(ids)).all();
+  for (const r of /** @type {Record<string, any>[]} */ (results)) {
+    const medidas = medidasDaFoto(r.w, r.h, r.bytes);
+    if (medidas) mapa.set(r.id, { nome: String(r.nome || ''), medidas });
+  }
+  return mapa;
+}
+
 /** O nome do lugar por extenso: "Entre Nós · Festa Junina". @param {Evento} e @param {Copia} c */
 export const nomeDoLugar = (e, c) => String(e.title || c.slug) + (c.evento ? ` · ${c.evento}` : '');
 

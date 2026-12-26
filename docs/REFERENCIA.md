@@ -739,6 +739,7 @@ fotos/
     ├── config.js           ← constantes compartilhadas, limites e VERSAO
     ├── snapshot.js         ← foto durável da última listagem do Drive (D1)
     ├── sumiram.js          ← compara cada releitura da pasta com a anterior: fotos que sumiram
+    ├── voltaram.js         ← o arquivo removido a pedido que alguém manda de novo: o envio recusa, a releitura oculta
     ├── nomes.js            ← nomes amigáveis nos downloads
     ├── data-download.js    ← a foto baixada entra no rolo do celular no dia do download
     ├── foto-rota.js        ← /f/<id>/<largura>: as miniaturas pelo próprio site, com cópia no R2
@@ -1085,7 +1086,7 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | POST | `/api/galeria/remocao` | "Pedir remoção desta foto" da galeria (visitante; `{slug, foto, email, motivo, mensagem, cf-turnstile-response, token, ts, company_website}`): confere honeypot, token do formulário, Turnstile e as regras de acesso do álbum (família/privado exigem o passe; "Em breve" é 404), exige a foto na listagem (404) e registra o pedido no painel e por e-mail; **não oculta a foto** (o dono decide). Devolve `{ok}`; acima de 30 pedidos/IP/dia: no plano pago o pedido vai ao painel e por e-mail (no gratuito, só por e-mail) até mais 200; depois, 429 |
 | GET | `/galeria/<slug>/enviar` (no domínio do álbum, `/enviar`) | Página "Mandar suas fotos" (v4.0.0, [`docs/ENVIO.md`](./ENVIO.md)): só com o envio ligado, álbum público por capítulos que o visitante pode ver e pasta de envio nos créditos; senão 404 (503 com o Drive fora). `?evento=<cap>` pré-escolhe o evento. `private, no-store`, `noindex` |
 | POST | `/api/envio/passe` | `{slug, form_token, turnstileToken, aceite, nome, company_website}` → `{passe}` (HMAC, 12 h, preso ao álbum). Turnstile + declaração; o aceite vai para `image_use_consent` com `drive_target = 'envio'`. 400 com a frase do motivo; 404 com o envio desligado |
-| POST | `/api/envio/inicia` | `{slug, passe, pasta, nome, tamanho, modificado, fp, assinatura}` → `{sessao, pos: 0}` (o selo) ou `{duplicada: true}`. 401 `passe`, 415 `tipo`, 413/400 `tamanho`, 400 pasta fora da lista do servidor, 400 `nome` (crédito recusado), 429 `teto`, 507 `cheio`, 503 `ocupado`/`credencial`/`pasta` |
+| POST | `/api/envio/inicia` | `{slug, passe, pasta, nome, tamanho, modificado, fp, assinatura}` → `{sessao, pos: 0}` (o selo) ou `{duplicada: true}`. 401 `passe`, 415 `tipo`, 413/400 `tamanho`, 400 pasta fora da lista do servidor, 400 `nome` (crédito recusado), 403 `removido` (o arquivo de uma foto removida a pedido, 6.27.0), 429 `teto`, 507 `cheio`, 503 `ocupado`/`credencial`/`pasta` |
 | PUT | `/api/envio/parte?pos=<n>` | Cabeçalho `X-Envio-Sessao` (o selo), corpo = os bytes → `{pos}` (até onde o Google recebeu) ou `{feito: true}`. 409 `pos` com a posição do Google, 410 `sessao`, 415 `tipo` (primeiros bytes), 413 `parte`, 507, 503 |
 | POST | `/api/envio/estado` | `{sessao}` → `{pos}` ou `{feito: true}`: onde o Google parou (a pergunta de quem volta). 410 `sessao` |
 | PUT | `/api/settings/password` | Trocar senha do admin |
@@ -1769,6 +1770,7 @@ Os templates inline em `utils.js`, todos com `<div style="...">` (CSS inline por
 | --- | --- | --- | --- |
 | `sendRemovalEmail` | Nova solicitação de remoção | `env.ADMIN_EMAIL` | `🗑 Remoção solicitada — <título>` |
 | `sendPedidosParadosAlert` | Pedido de remoção parado, ou foto removida que ainda aparece (cron das 12:00 UTC, no máximo um por dia) | `env.ADMIN_EMAIL` | `<n> pedidos de remoção esperando resposta`, `Prazo vencido · …` ou `Foto removida a pedido ainda aparece no site` |
+| `sendVoltaramAlert` | O arquivo de uma foto removida a pedido voltou a uma pasta do Drive e foi ocultado (6.27.0; no máximo 5 por dia, `VOLTARAM_AVISO_DIA`) | `env.ADMIN_EMAIL` | `Foto removida a pedido voltou à pasta do Drive` |
 | `sendConfirmationEmail` | Mesma solicitação, confirmação automática | `req.email` (do requerente) | `Solicitação recebida — <título>` |
 | `sendResolvedEmail` | Admin marca como resolvido | `req.email` (do requerente) | `Solicitação atendida — <título>` |
 | `sendSupportEmail` | Formulário de `/suporte` enviado | `env.ADMIN_EMAIL` (com `reply_to` do remetente) | `📬 Suporte[ — <nome>]` |
@@ -2379,8 +2381,20 @@ que cuida só do álbum dela, não é: o que ficar oculto num projeto e no ar em
 aparece ao dono no fim de Pedidos (6.25.0, #507, `src/rota-ocultas.js`), que oculta
 também lá ou deixa assim. Mostrar de novo pelo olho uma foto que saiu a pedido, ou
 uma cópia dela, é recusado (409, `saiuAPedido`, 6.26.0, #513) até o dono registrar que
-a pessoa voltou atrás (`/foto` com `ocultar: false`). Testes:
-`tests/mesma-foto.test.js` e, no D1 de verdade, `tests/workers/mesma-foto.workers.test.js`.
+a pessoa voltou atrás (`/foto` com `ocultar: false`).
+
+**O arquivo que volta (6.27.0, #518, `src/voltaram.js`).** Apagado do Drive, o
+arquivo removido deixa de ser "repetido" para o envio, e quem tem o link da pasta
+pode pô-lo lá de novo. O envio recusa (403 `removido`) o que tem o mesmo nome e os
+mesmos bytes; a releitura da pasta oculta o que ENTROU nela e bate do mesmo jeito,
+antes de guardar a lista, e o dono recebe o link por e-mail. Sem largura e altura na
+conta: quem envia não as manda, e o Drive demora a dizê-las de um arquivo
+recém-chegado. O que já estava na pasta quando o pedido foi decidido não é mexido
+(é o "Ainda no ar"), nem o que está numa pasta lida pela primeira vez. O cron das
+03:00 UTC completa as medidas dos pedidos de antes da 6.22.0 (`completaMedidas`).
+Testes: `tests/galeria-sumiram.test.js`, `tests/envio.test.js`, `verifica:envio`.
+
+Testes da remoção: `tests/mesma-foto.test.js` e, no D1 de verdade, `tests/workers/mesma-foto.workers.test.js`.
 
 Custo: ver `TODO.md`. Testes:
 `tests/galeria-remocao.test.js`; `verifica:galeria` e `verifica:painel`

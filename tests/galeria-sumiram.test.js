@@ -10,16 +10,18 @@
 //  7. retenção de 30 dias: linhas mais velhas somem na leitura e na detecção;
 //  8. o painel lista (só o dono) e apagar o projeto apaga as linhas;
 //  9. o e-mail do autor não vaza para o e-mail do dono nem para o painel;
-// 10. foto OCULTA que some da pasta não é sumiço: é o fim de uma remoção (#511).
+// 10. foto OCULTA que some da pasta não é sumiço: é o fim de uma remoção (#511);
+// 11. arquivo removido a pedido que VOLTA à pasta é oculto na mesma leitura (#518).
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
 import { saveEvents, getEvents, degradedHealth, resetDegraded } from '../src/utils.js';
-import { SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_RETENCAO_DIAS, SUMIRAM_TENTATIVAS_MAX, SUMIRAM_RETENTA_MIN } from '../src/config.js';
+import { GALERIA_MAX_OCULTAS, VOLTARAM_AVISO_DIA, SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_RETENCAO_DIAS, SUMIRAM_TENTATIVAS_MAX, SUMIRAM_RETENTA_MIN } from '../src/config.js';
 import { ctxColetor } from './helpers/ctx.js';
 import { r2Falso } from './helpers/r2.js';
-import { retomaSumidas, detectaSumidas, apagaApagadasDoProjeto } from '../src/sumiram.js';
+import { retomaSumidas, detectaSumidas, apagaApagadasDoProjeto, opcoesDaLista } from '../src/sumiram.js';
+import { completaMedidas } from '../src/voltaram.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
 import { limpaMemoDoAlbum } from '../src/snapshot.js';
 import { withDurableObjects } from './helpers/do.js';
@@ -200,6 +202,146 @@ describe('foto oculta (#511)', () => {
     expect(doDono()).toHaveLength(1);
     for (const e of emails) { expect(e.html).toContain('m2.jpg'); expect(e.html).not.toContain('m1.jpg'); }
     expect(linhas().map((/** @type {any} */ l) => l.nome)).toEqual(['m2.jpg']);
+  });
+});
+
+describe('arquivo removido a pedido que volta à pasta (6.27.0, #518)', () => {
+  const VOLTOU = 'FOTO_VOLTOU_0001';
+  const pedido = (extra = {}) => ({
+    id: 'c'.repeat(16), origem: 'galeria', eventId: '1', eventSlug: 'festa', eventTitle: 'Festa', fotoId: idFoto(1), fotoNome: 'um.jpg', fotoMedidas: [3000, 2000, 1000],
+    email: 'quem.pediu@example.com', resolved: true, desfecho: 'removida', createdAt: '2026-11-01T12:00:00.000Z', ...extra,
+  });
+  const poe = (...pedidos) => env.FOTOS.put('removal_requests', JSON.stringify(pedidos));
+  const ocultas = async () => (await getEvents(env, true))[0].fotosOcultas || [];
+  /** A foto saiu a pedido e o dono apagou o arquivo; depois, alguém o põe de volta. */
+  const volta = async (arquivo = arq(VOLTOU, 'um.jpg')) => {
+    await saveEvents(env, [{ ...structuredClone(EVENTO), fotosOcultas: [idFoto(1)] }]);
+    arvore[RAIZ] = arvore[RAIZ].filter(f => f.id !== idFoto(1));
+    await abre();
+    arvore[RAIZ].push(arquivo);
+    await relê();
+  };
+  const daGaleria = async () => (await worker.fetch(new Request(SITE + '/galeria/festa', { headers: { 'CF-Connecting-IP': '203.0.113.9' } }), env, ctxColetor())).text();
+
+  it('fica oculta na mesma leitura, e o dono recebe o link para apagar', async () => {
+    await poe(pedido());
+    await volta();
+    expect(await ocultas()).toEqual([idFoto(1), VOLTOU]);
+    // A data anda: a aba do painel aberta antes não salva por cima sem avisar.
+    expect((await getEvents(env, true))[0].updatedAt).toBe(new Date().toISOString());
+    const pagina = await daGaleria();
+    expect(pagina).toContain(idFoto(2));
+    expect(pagina).not.toContain(VOLTOU);
+    expect(emails).toHaveLength(1);
+    expect(emails[0]).toMatchObject({ to: ['dono@example.com'], subject: 'Foto removida a pedido voltou à pasta do Drive' });
+    expect(emails[0].html).toContain(`<a href="https://drive.google.com/file/d/${VOLTOU}/view">um.jpg</a>`);
+    expect(emails[0].html).toContain('<strong>Festa</strong>');
+    // Nada de quem pediu.
+    expect(emails[0].html).not.toContain('quem.pediu');
+    // A leitura seguinte não avisa de novo.
+    await relê();
+    expect(emails).toHaveLength(1);
+  });
+
+  it('quem pediu a leitura já conta sem ela (o resumo e a capa do índice saem da mesma lista)', async () => {
+    await poe(pedido());
+    const evento = structuredClone(EVENTO);
+    const lista = (...fotos) => ({ v: 3, em: new Date().toISOString(), ch: 1, secoes: [{ nome: '', fotos }] });
+    await opcoesDaLista(evento, 40).aoMudar(env, lista([idFoto(2), 1, 1, 'dois.jpg', 1000]), lista([idFoto(2), 1, 1, 'dois.jpg', 1000], [VOLTOU, 0, 0, 'um.jpg', 1000]));
+    expect(evento.fotosOcultas).toEqual([VOLTOU]);
+    // Projeto excluído enquanto a pasta era lida: não há o que ocultar, nem defeito a registrar.
+    await opcoesDaLista({ ...evento, slug: 'outro' }, 40).aoMudar(env, lista(), lista([VOLTOU, 0, 0, 'um.jpg', 1000]));
+    expect(degradedHealth()).toEqual([]);
+  });
+
+  it('a mesma foto, já oculta, sai da pasta e volta: nada a gravar nem a avisar', async () => {
+    await poe(pedido());
+    await volta(arq(idFoto(1), 'um.jpg'));
+    expect(await ocultas()).toEqual([idFoto(1)]);
+    expect((await getEvents(env, true))[0].updatedAt).toBeUndefined();
+    expect(emails).toEqual([]);
+  });
+
+  it('o arquivo recém-chegado ainda não tem largura e altura no Drive: é reconhecido do mesmo jeito', async () => {
+    await poe(pedido());
+    await volta({ ...arq(VOLTOU, 'um (1).jpg'), imageMediaMetadata: undefined });
+    expect(await ocultas()).toContain(VOLTOU);
+  });
+
+  it('o que não é: outra foto, pedido em aberto, quem voltou atrás, pedido sem medidas', async () => {
+    for (const [p, arquivo] of [
+      [pedido(), { ...arq(VOLTOU, 'um.jpg'), size: '1001' }],
+      [pedido(), arq(VOLTOU, 'outra.jpg')],
+      [pedido({ resolved: false, desfecho: undefined }), undefined],
+      [pedido({ desfecho: 'mantida_na_galeria' }), undefined],
+      [pedido({ fotoMedidas: undefined }), undefined],
+    ]) {
+      await poe(p);
+      arvore[RAIZ] = [arq(idFoto(1), 'um.jpg'), arq(idFoto(2), 'dois.jpg')];
+      await volta(arquivo);
+      expect(await ocultas(), JSON.stringify(p)).toEqual([idFoto(1)]);
+    }
+    expect(emails).toEqual([]);
+  });
+
+  it('a que já estava na pasta quando o pedido foi decidido não é mexida: é o "Ainda no ar", e quem decide é o dono', async () => {
+    await abre();
+    await poe(pedido());
+    arvore[RAIZ].push(arq(idFoto(4), 'quatro.jpg'));
+    await relê();
+    expect(await ocultas()).toEqual([]);
+    expect(emails).toEqual([]);
+  });
+
+  it('quem insiste não enche a caixa do dono: a foto continua sendo oculta', async () => {
+    await poe(pedido());
+    await volta();
+    for (let i = 0; i < VOLTARAM_AVISO_DIA + 2; i++) {
+      arvore[RAIZ].push(arq(`FOTO_DE_NOVO_${i}0`, 'um.jpg'));
+      await relê();
+    }
+    expect(emails).toHaveLength(VOLTARAM_AVISO_DIA);
+    expect(await ocultas()).toHaveLength(VOLTARAM_AVISO_DIA + 4);
+  });
+
+  it('no teto de fotos ocultas ou sem gravar: a página abre, e nada é dito como feito', async () => {
+    await poe(pedido());
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await saveEvents(env, [{ ...structuredClone(EVENTO), fotosOcultas: Array.from({ length: GALERIA_MAX_OCULTAS }, (_, i) => idFoto(1000 + i)) }]);
+    await abre();
+    arvore[RAIZ].push(arq(VOLTOU, 'um.jpg'));
+    await relê();
+    expect(await ocultas()).toHaveLength(GALERIA_MAX_OCULTAS);
+    expect(emails).toEqual([]);
+
+    await saveEvents(env, [structuredClone(EVENTO)]);
+    const put = env.FOTOS.put;
+    env.FOTOS.put = async (k, v) => { if (k === 'events') throw new Error('KV fora'); return put(k, v); };
+    arvore[RAIZ].push(arq('FOTO_VOLTOU_0002', 'um.jpg'));
+    expect((await relê()).status).toBe(200);
+    expect(emails).toEqual([]);
+    expect(degradedHealth().map(d => d.label)).toContain('foto removida a pedido voltou à pasta e não foi ocultada');
+  });
+
+  it('pedido antigo, sem as medidas da foto: o cron completa enquanto ela está em alguma pasta', async () => {
+    await abre();
+    const kv = new Map();
+    env.FOTOS = {
+      async get(k) { return Array.isArray(k) ? new Map(k.map(x => [x, kv.get(x) ?? null])) : (kv.get(k) ?? null); },
+      put: vi.fn(async (k, v) => { kv.set(k, v); }), async delete(k) { kv.delete(k); },
+      async list({ prefix = '' } = {}) { return { keys: [...kv.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; },
+    };
+    const guarda = p => kv.set(`removal_request:${p.id}`, JSON.stringify(p));
+    guarda(pedido({ fotoMedidas: undefined }));
+    guarda(pedido({ id: 'd'.repeat(16), fotoId: 'FOTO_JA_SUMIU_01', fotoMedidas: undefined }));
+    guarda(pedido({ id: 'e'.repeat(16), resolved: false, desfecho: undefined, fotoMedidas: undefined }));
+    guarda(pedido({ id: 'f'.repeat(16) }));
+    expect(await completaMedidas(env)).toBe(1);
+    expect(env.FOTOS.put).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(kv.get(`removal_request:${'c'.repeat(16)}`))).toEqual(pedido());
+    // De novo: nada a completar, nada gravado.
+    expect(await completaMedidas(env)).toBe(0);
+    expect(env.FOTOS.put).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -17,6 +17,7 @@ import { usoAtualizado } from './r2-limite.js';
 import { handleVideoLeve } from './video-leve.js';
 import { ehPrevia, fetchDaPrevia } from './previa.js';
 import { retomaSumidas } from './sumiram.js';
+import { completaMedidas } from './voltaram.js';
 import { handleContasPagina, handleContasAPI } from './rota-contas.js';
 import { getEvents, getAgenda, CorpoGrandeDemais, EventosIlegiveis, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
 import { insiste, MudouNoMeio } from './gravacao.js';
@@ -533,6 +534,7 @@ const worker = {
       console.error('cópia automática falhou', e);
       return sendErrorAlert(env, e, { path: 'cron:guardaCopiaDoDia' }).catch(() => {});
     }));
+    ctx.waitUntil(completaMedidas(env).catch(e => noteDegraded('pedidos de remoção antigos: as medidas da foto não foram completadas', 'a próxima passada diária tenta de novo', e)));
     ctx.waitUntil(pruneResolvedRemovalRequests(env).catch(e => {
       console.error('retention prune failed', e);
       return sendErrorAlert(env, e, { path: 'cron:pruneResolvedRemovalRequests' }).catch(() => {});

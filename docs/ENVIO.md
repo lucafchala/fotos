@@ -27,7 +27,8 @@ celular --(partes, PUT /api/envio/parte)--> Worker --(envio retomável da Drive 
    O servidor confere o arquivo (nome, extensão, tamanho), a pasta (tem de
    estar na lista que o **servidor** montou, `pastasDeEnvio`), pergunta ao
    Drive se já existe arquivo com aquele `fp` na pasta (se sim:
-   `{ duplicada: true }`), confere o espaço livre e os tetos do dia, e abre a
+   `{ duplicada: true }`), recusa o arquivo de uma foto removida a pedido (403
+   `removido`), confere o espaço livre e os tetos do dia, e abre a
    **sessão de envio retomável** no Google. Devolve a sessão **selada**
    (AES-GCM com chave derivada do `SIGNING_SECRET`): o endereço da sessão é
    uma credencial e nunca vai em claro à página.
@@ -50,6 +51,13 @@ Google vale uma semana; o selo, 6 dias (`ENVIO_SESSAO_TTL_SECS`).
 impressão digital do conteúdo (`fp`: SHA-256 do tamanho e de três amostras de
 64 KiB), e o Drive responde se ela já está na pasta. Vale entre aparelhos e
 entre pessoas.
+
+**O removido a pedido não entra de novo** (6.27.0, #518). Depois de o dono apagar o
+arquivo do Drive, ele não é mais repetido: quem reenviasse o lote inteiro o punha de
+volta no ar. O envio compara nome e tamanho com os pedidos em vigor
+(`src/voltaram.js`), a página diz qual arquivo ficou de fora e por quê, e o resto do
+lote segue. Quem manda direto pela pasta do Drive não passa por aqui: a releitura da
+pasta oculta o arquivo.
 
 **Crédito assinado**: a assinatura vai na **descrição** do arquivo
 ("Crédito: Nome"). A listagem (`src/drive.js`, `percorre`) só a aceita dentro

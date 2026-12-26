@@ -833,6 +833,12 @@ galeria nada diz por que ela está oculta, e um toque por engano a punha de volt
 ar. Se quem pediu mudou de ideia, o dono registra no cartão resolvido, com
 confirmação; o pedido passa a "mantida na galeria" e o olho volta a funcionar.
 
+**O arquivo que alguém manda de novo (6.27.0, #518).** Nada a fazer no painel: o
+envio pelo site recusa, e o que voltar direto pela pasta do Drive é ocultado na
+leitura seguinte dela. O dono recebe um e-mail com o link, e o cartão resolvido volta
+a dizer que falta apagar do Drive. Vale para o mesmo arquivo (nome e tamanho):
+renomeado ou exportado de novo, ele passa.
+
 **"Fotos ocultas num projeto aparecem em outro" (6.25.0, #507).** No fim da aba, um
 bloco recolhido que só existe quando há alguma. Ocultar pelo olho vale só para
 aquele projeto, e a editora do álbum não fica sabendo que a mesma foto está no
