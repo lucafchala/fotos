@@ -4,7 +4,7 @@
 
 - **Controlador:** Luca Ferriani Chala
 - **Sistema avaliado:** `fotos.lucafchala.com`
-- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13) · **2026-12-23** (fatos conferidos no código: galeria pública, índice, moderação, entrada automática, fornecedores) · **2026-12-24** (remoção urgente no buscador, risco R12)
+- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13) · **2026-12-23** (fatos conferidos no código: galeria pública, índice, moderação, entrada automática, fornecedores) · **2026-12-24** (remoção urgente no buscador, risco R12) · **2026-12-25** (remoção: cópias, arquivo no Drive, prazos e proteção contra a volta, riscos R2 e R3)
 - **Revisão:** anual, ou a cada mudança nas categorias de dados / operadores.
 
 ## Por que este relatório existe
@@ -91,8 +91,13 @@ publicação se apoia em legítimo interesse.
 
 **Mitigações**
 - LIA documentado ([`LIA.md`](./LIA.md)) com o teste em três etapas.
-- Direito de oposição **facilitado ao extremo**: botão no rodapé de cada evento,
-  sem cadastro, sem login, resposta prometida em 15 dias.
+- Direito de oposição **facilitado ao extremo**: botão no rodapé de cada evento e
+  em cada foto da galeria, sem cadastro, sem login, resposta prometida em 15 dias.
+  O pedido parado gera lembrete por e-mail ao controlador.
+- **A remoção vale em todo lugar** (6.20.0 a 6.26.0): a foto e as cópias do mesmo
+  arquivo saem de todos os projetos de uma vez; o painel leva o controlador ao
+  arquivo de cada pasta do Drive, para apagar lá; acusa a que voltar a aparecer; e a
+  galeria recusa mostrar de novo uma foto que saiu a pedido.
 - O portão cobre o link do Drive e as galerias de família e privado; **não** as dos álbuns públicos.
 - Projetos `family` ficam sob art. 4º, I (uso doméstico) e não vão para portfólio.
 - Projeto pode ser marcado como não listado (fora da galeria, do sitemap e
@@ -117,7 +122,9 @@ o tratamento deve atender ao **melhor interesse** da criança.
 - Os Termos declaram que o aceite, quando referente a menor, é dado pelo
   responsável legal.
 - A política de privacidade tem seção própria sobre menores (item 8).
-- Pedidos de remoção envolvendo menores têm **prioridade** declarada.
+- Pedidos de remoção envolvendo menores têm **prioridade** declarada: os dois
+  formulários perguntam se quem pede é responsável por um menor, e o prazo próprio é
+  de 48 h, com lembrete ao controlador desde o dia seguinte.
 - Nenhuma coleta de dado de menor pelo próprio site: o site não pede idade,
   cadastro, nem qualquer dado de criança.
 
