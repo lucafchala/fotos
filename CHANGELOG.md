@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.35.3] — 26/12/2026
+
+- **Sair ficou imediato.** Apagar o cache fazia o navegador percorrer tudo o que tem guardado, de todos os sites, com a pessoa esperando: de 1 a 2 segundos num computador, mais num celular cheio. Agora ela sai na hora, e o cache é apagado em seguida, sozinho. Vale para "Sair deste aparelho" e para o painel.
+
 ## [6.35.2] — 26/12/2026
 
 - **"Sair deste aparelho" também limpa o iPhone.** O Safari ignorava a ordem de apagar o que o site guardou (as fotos achadas pelo rosto, as marcadas), porque ela ia junto com um redirecionamento. O acesso já era fechado; agora o que estava guardado também sai, inclusive em iPhones antigos. Vale também para o "Sair" do painel.

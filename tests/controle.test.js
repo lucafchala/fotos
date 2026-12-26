@@ -186,7 +186,7 @@ describe('"Sair deste aparelho"', () => {
     // 200, e não 303: o Safari ignora a ordem de limpar num redirecionamento.
     expect(r.status).toBe(200);
     expect(await r.text()).toContain(`<a id="segue" href="/galeria/${PROJ.slug}?saiu=1">`);
-    expect(r.headers.get('Clear-Site-Data')).toBe('"cache", "storage"');
+    expect(r.headers.get('Clear-Site-Data')).toBe('"storage"');
     for (const nome of ['ctrl', 'acesso', 'pedido']) expect(linhaDoCookie(r, `${nome}_${PROJ.slug}`), nome).toMatch(/=; Path=\/; Max-Age=0; HttpOnly; Secure; SameSite=Lax$/);
     const depois = await abre(`/galeria/${PROJ.slug}?saiu=1`);
     expect(depois.entrada).toBe(true);

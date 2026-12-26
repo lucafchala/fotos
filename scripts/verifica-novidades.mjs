@@ -338,6 +338,9 @@ await cenario('2', 'controle de acesso', async () => {
   // devolve a vaga (#533).
   const dentroDela = () => db.sqlite.prepare("SELECT COUNT(*) AS n FROM acesso_aparelho WHERE cancelado_em = ''").get()?.n;
   await c.page.evaluate(() => { localStorage.setItem('gal-ultima:controlada', '{}'); });
+  // O cache sai em segundo plano: o pedido tem de sobreviver à troca de página. (Com a
+  // rede interceptada, como aqui, o Chromium não usa cache: não dá para ver o arquivo sumir.)
+  const pediuCache = c.page.waitForRequest(r => new URL(r.url()).pathname === '/api/limpa-cache' && r.method() === 'POST', { timeout: 15000 }).then(() => true, () => false);
   const antesDeSair = dentroDela();
   await c.page.click('.vd-aviso summary');
   const toques = await c.page.$$eval('.vd-aviso summary, .vd-aviso button', els => els.map(x => Math.round(x.getBoundingClientRect().height)));
@@ -351,6 +354,7 @@ await cenario('2', 'controle de acesso', async () => {
   registra(/Você saiu deste aparelho/.test(sobrou.aviso) && await c.page.locator('#en-senha-form').count() === 1 && !sobrou.cookies.length && sobrou.guardado === 0 && antesDeSair === 1 && dentroDela() === 0,
     '2. Sair deste aparelho: volta à entrada, sem cookie, sem nada guardado e com a vaga livre', sobrou);
   await foto1(c.page, '2-saiu-390');
+  registra(await pediuCache, '2. Sair deste aparelho: o pedido para apagar o cache sai junto');
   await c.page.goBack().catch(() => {});
   await c.page.waitForTimeout(800);
   registra(await c.page.locator('.vd-aviso details').count() === 0 && await c.page.locator('a[data-pswp-width], .g-foto, [data-foto]').count() === 0, '2. Sair deste aparelho: o botão voltar não mostra as fotos', c.page.url());
