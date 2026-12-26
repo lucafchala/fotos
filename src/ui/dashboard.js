@@ -4411,7 +4411,7 @@ const PAINEL_SCRIPT = `
             <div>
               <span><strong>Álbum:</strong> <a href="/galeria/\${esc(r.eventSlug)}\${r.capSlug ? '/' + esc(r.capSlug) : ''}" target="_blank" rel="noopener">\${esc(r.eventTitle || r.eventSlug)}\${r.capitulo ? ' · ' + esc(r.capitulo) : ''}</a></span>
               \${r.fotoNome ? \`<span><strong>Arquivo:</strong> \${esc(r.fotoNome)}</span>\` : ''}
-              <span><strong>Motivo:</strong> \${esc(motivoLabel[r.motivo] || r.motivo || '—')}</span>
+              \${r.soFoto ? '' : \`<span><strong>Motivo:</strong> \${esc(motivoLabel[r.motivo] || r.motivo || '—')}</span>\`}
             </div>
           </div>\`;
         const statusGaleriaHTML = r => r.origem !== 'galeria' ? '' : \`
@@ -4457,7 +4457,7 @@ const PAINEL_SCRIPT = `
             <div class="req-body">
               \${r.prioridade ? '<span class="req-prio">Prioridade: menor de idade</span>' : ''}
               \${statusGaleriaHTML(r)}
-              <span><strong>Tipo:</strong> \${esc(methodLabel[r.method] || r.method)}</span>
+              \${r.soFoto ? '<span>Os dados de quem pediu foram apagados 180 dias depois da resposta.</span>' : \`<span><strong>Tipo:</strong> \${esc(methodLabel[r.method] || r.method)}</span>\`}
               \${r.motivo && !r.fotoId ? \`<span><strong>Motivo:</strong> \${esc(motivoLabel[r.motivo] || r.motivo)}</span>\` : ''}
               \${r.value && r.method !== 'galeria' ? \`<span><strong>Identificação:</strong> \${esc(r.value)}</span>\` : ''}
               \${r.method === 'upload' ? \`<span><strong>Arquivo:</strong> \${esc(r.fileName || '—')} (por e-mail)</span>\` : ''}

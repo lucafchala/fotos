@@ -5,8 +5,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker, { aplicaSenhaEditora } from '../src/index.js';
 import { arquivosNoDrive, lugaresDasFotos, medidasDaFoto, ondeAparecem } from '../src/mesma-foto.js';
 import { sanitizeRestoredRequest } from '../src/backup.js';
+import { podaResolvidos } from '../src/pedidos.js';
+import { foiRemovido } from '../src/voltaram.js';
 import { GALERIA_MAX_OCULTAS } from '../src/config.js';
-import { resetDegraded, degradedHealth, sessionRecord } from '../src/utils.js';
+import { resetDegraded, degradedHealth, getEvents, saveEvents, sessionRecord } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { painel } from './helpers/painel-dom.js';
@@ -388,6 +390,44 @@ describe('restaurar um backup de antes da remoção (6.26.1, #516)', () => {
   });
 });
 
+describe('180 dias depois da resposta (6.28.0, #519)', () => {
+  const passaram180Dias = async () => {
+    const a = ambiente();
+    a.pedido(pedido({ email: 'mae@exemplo.com', message: 'É a minha filha.', fotoNome: 'FNUSC-222 "ção".jpg', fotoMedidas: [5707, 3804, 12_875_810] }));
+    await decide(a, 'removida');
+    expect(await podaResolvidos(a.env, Date.now() + 1000)).toBe(1);
+    return a;
+  };
+
+  it('o pedido sai do painel, e a foto continua sem poder voltar', async () => {
+    const a = await passaram180Dias();
+    expect((await pede(a, '/api/removal-requests')).json).toEqual([]);
+    expect((await pede(a, '/api/galeria/ocultar', 'POST', { slug: 'entrenos2026', foto: NO_ALBUM, oculta: false })).status).toBe(409);
+    expect(await foiRemovido(a.env, 'FNUSC-222 "ção".jpg', 12_875_810)).toBe(true);
+  });
+
+  it('se ela reaparece, volta ao painel como "Ainda no ar", sem nada de quem pediu', async () => {
+    const a = await passaram180Dias();
+    const lista = await getEvents(a.env, true);
+    lista.forEach((/** @type {any} */ e, /** @type {number} */ i) => { lista[i] = { ...e, fotosOcultas: [] }; });
+    await saveEvents(a.env, lista);
+    const { json } = await pede(a, '/api/removal-requests');
+    expect(json).toHaveLength(1);
+    expect(json[0].noAr).toEqual(['FNUSC', 'Entre Nós · Fórum', 'Entre Nós · Melhores']);
+    expect(JSON.stringify(json)).not.toMatch(/mae@|minha filha/);
+    // Registrado que a pessoa voltou atrás, o que restava sai na poda seguinte.
+    expect((await pede(a, `/api/removal-requests/${'c'.repeat(16)}/foto`, 'POST', { ocultar: false })).status).toBe(200);
+    expect(await podaResolvidos(a.env, Date.now() + 1000)).toBe(1);
+    expect([...a.m.keys()].filter(k => k.startsWith('removal_request'))).toEqual([]);
+  });
+
+  it('um backup não traz de volta os dados que já tinham saído', () => {
+    const limpo = sanitizeRestoredRequest({ ...pedido({ email: 'mae@exemplo.com' }), resolved: true, desfecho: 'removida', soFoto: true });
+    expect(limpo).toMatchObject({ fotoId: NO_FNUSC, soFoto: true, resolved: true });
+    expect(JSON.stringify(limpo)).not.toContain('mae@');
+  });
+});
+
 describe('ocultar pela galeria, como editora', () => {
   it('ela cuida só do álbum dela: não recebe o nome dos outros projetos', async () => {
     const a = ambiente();
@@ -445,6 +485,14 @@ describe('a aba Pedidos', () => {
     expect(p.el('requests-badge').hidden).toBe(true);
     // Sem cor própria, o link sai no azul do navegador, ilegível no fundo escuro.
     expect(paginas().dashboard).toContain('.req-foto a,.req-body a{color:inherit}');
+  });
+
+  it('passados os 180 dias, o cartão diz que os dados saíram, e não mostra campo vazio', async () => {
+    const p = await abre([{ id: 'c'.repeat(16), origem: 'galeria', eventId: '1', eventSlug: 'fnusc', eventTitle: 'FNUSC', fotoId: NO_FNUSC, resolved: true, desfecho: 'removida', createdAt: '2026-01-10T12:00:00Z', soFoto: true, noAr: ['FNUSC'] }]);
+    const html = p.el('requests-body').innerHTML;
+    expect(html).toContain('Os dados de quem pediu foram apagados 180 dias depois da resposta.');
+    expect(html).toContain('Ocultar agora');
+    expect(html).not.toMatch(/undefined|Tipo:|Motivo:|E-mail:/);
   });
 
   it('ainda no ar vem antes: enquanto não sai do site, o cartão não fala em Drive', async () => {

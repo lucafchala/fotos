@@ -23,6 +23,7 @@ exceções nomeadas na própria tabela (cópias de backup, prévia, fotografias)
 | **Arquivo de backup do painel** (`fotos-backup-*.json`, v3) e **export do D1** (`wrangler d1 export`) — contêm o log de consentimento com IP, o resto da linha de cada aceite e os pedidos de remoção | **O mesmo do registro: 1825 dias** para cada aceite dentro dele | `created_at` do aceite mais antigo da cópia | **Manual** (exceção abaixo): o controlador guarda as cópias só no próprio computador, protegidas (disco ou arquivo criptografado), e apaga a que tiver aceite vencido — na prática, guardar só as mais recentes. O restore recusa aceites vencidos, então uma cópia velha não ressuscita o que a poda apagou | Os mesmos do log de consentimento e dos pedidos de remoção |
 | **Cópia automática do dia** (KV `copia:<dia>`): projetos, categorias e prestação de contas. Pode trazer o nome e o e-mail de quem assina as fotos de um projeto (`galeriaCreditos`); das doações, só data e valor. **Sem** pedidos de remoção e **sem** aceites | **30 dias** | o dia da cópia | validade do próprio KV (`expirationTtl`), sem depender do cron | Art. 46 — segurança do dado; prazo curto pela necessidade |
 | **Pedidos de remoção resolvidos** (KV, um registro por pedido) | **180 dias** | `resolvedAt` | `pruneResolvedRemovalRequests()` → `podaResolvidos()` (`src/pedidos.js`), cron diário; parada do cron é acusada pelo `/api/healthz` em até 26 h | Art. 16, I — comprovar o atendimento ao direito exercido |
+| **Foto removida a pedido, passado esse prazo** (no mesmo registro) | Sem prazo | — | A mesma poda apaga tudo o que é de quem pediu (contato, motivo, mensagem) e guarda o código, o nome, a medida e o tamanho do arquivo, o projeto e as datas (`soAFoto()`, desde a 6.28.0) | Não é dado de quem pediu. É o que impede a foto de voltar ao ar: pelo painel, por um backup antigo ou por um novo envio |
 | **Pedidos de remoção não resolvidos** | Indefinido | — | Nenhum. **Nunca apagados automaticamente** | A finalidade não terminou: o pedido está pendente |
 | **Mensagens de suporte** | **Não armazenadas** | — | Nunca gravadas em KV nem D1 | Minimização (art. 6º, III) |
 | **Hash de deduplicação de suporte** | 1 hora | Envio | TTL do KV | Não é dado pessoal (hash truncado irreversível) |
@@ -139,7 +140,7 @@ Independe dos prazos acima. Procedimento em
 
 | Pedido | O que é apagado |
 | --- | --- |
-| Remoção de foto | O arquivo sai da pasta do Drive. O pedido em si é mantido 180 dias após a resolução, como prova do atendimento (art. 16, I) |
+| Remoção de foto | O arquivo sai da pasta do Drive. O pedido em si é mantido 180 dias após a resolução, como prova do atendimento (art. 16, I); depois fica só a identificação do arquivo, para a foto não voltar ao ar |
 | Eliminação do registro de consentimento | ⚠️ Avaliar caso a caso: é a prova de que a autorização foi dada. Art. 16, I permite a guarda. Se a foto for removida, o registro perde a utilidade e pode ser apagado — no D1 **e nas cópias de backup** (seção acima) |
 | Eliminação de dados de contato | Apagados do pedido de remoção após a resolução, no prazo normal |
 

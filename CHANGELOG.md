@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.28.0] — 25/12/2026
+
+- **A remoção de uma foto não vence mais com o pedido (#519).** O pedido resolvido era apagado depois de 180 dias, por causa dos dados de quem pediu, e com ele iam as proteções que impedem a foto de voltar. Agora saem os dados da pessoa e fica só a identificação da foto. Se ela reaparecer, mesmo anos depois, o painel acusa. A política de privacidade e a de retenção dizem isso.
+
 ## [6.27.0] — 25/12/2026
 
 - **Uma foto removida a pedido não volta se alguém a mandar de novo (#518).** Depois de apagado do Drive, o arquivo não contava mais como repetido: quem reenviava o lote inteiro o punha de volta no ar. O envio pelo site passa a recusar só aquele arquivo e a dizer por quê. O que voltar direto pela pasta do Drive é ocultado na leitura seguinte, e o dono recebe o link para apagar.

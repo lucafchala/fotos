@@ -911,7 +911,11 @@ no próprio registro, e nada regrava o que não é seu. Detalhes que valem saber
   **uma escrita por segundo na mesma chave** (a segunda volta 429). O envio
   espera o resto dessa janela antes de carimbar — a resposta do formulário
   demora até ~1 s a mais, e o registro do painel diz se o aviso saiu.
-- **Poda**: o cron diário apaga os **resolvidos** há mais de 180 dias. Pendente
+- **Poda**: o cron diário apaga os **resolvidos** há mais de 180 dias. Do que removeu
+  uma foto fica `soAFoto()` (6.28.0, #519): a foto, o projeto e as datas, com
+  `soFoto: true` e sem nada de quem pediu. É o que todas as travas consultam (o olho,
+  o backup, o envio, a pasta e o "Ainda no ar"), e não aparece em Pedidos a não ser
+  que a foto volte ao ar. Pendente
   nunca sai, e registro ilegível também não (não se apaga dado de titular que
   não se conseguiu ler).
 - **Lembrete (6.21.0, #499)**: o site promete responder em até 15 dias
@@ -2391,7 +2395,7 @@ antes de guardar a lista, e o dono recebe o link por e-mail. Sem largura e altur
 conta: quem envia não as manda, e o Drive demora a dizê-las de um arquivo
 recém-chegado. O que já estava na pasta quando o pedido foi decidido não é mexido
 (é o "Ainda no ar"), nem o que está numa pasta lida pela primeira vez. O cron das
-03:00 UTC completa as medidas dos pedidos de antes da 6.22.0 (`completaMedidas`).
+12:00 UTC completa as medidas dos pedidos de antes da 6.22.0 (`completaMedidas`).
 Testes: `tests/galeria-sumiram.test.js`, `tests/envio.test.js`, `verifica:envio`.
 
 Testes da remoção: `tests/mesma-foto.test.js` e, no D1 de verdade, `tests/workers/mesma-foto.workers.test.js`.

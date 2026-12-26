@@ -123,7 +123,8 @@ Export completo do log: painel → **Exportar consentimentos (CSV)**.
 
 Marcar como resolvido no painel — isso dispara automaticamente o e-mail de
 conclusão ao titular (`sendResolvedEmail`) e inicia a contagem dos 180 dias de
-retenção do pedido.
+retenção do pedido. Depois deles fica só a identificação da foto removida, para ela
+não voltar ao ar.
 
 Para pedidos por e-mail, responder manualmente informando: o que foi feito, o
 que **não** foi feito e por quê, e o direito de reclamar à ANPD.

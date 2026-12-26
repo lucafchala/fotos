@@ -29,7 +29,7 @@ import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from '.
  * @typedef {import('./utils.js').Pedido} Pedido
  */
 
-const REMOVAL_RETENTION_DAYS = 180; // resolved removal requests are purged after this
+const REMOVAL_RETENTION_DAYS = 180; // dos dados de quem pediu; a foto removida não tem prazo (soAFoto, src/pedidos.js)
 
 // ---------------------------------------------------------------------------
 // Support page form submission (public)
@@ -546,7 +546,9 @@ export async function pruneResolvedRemovalRequests(env) {
 export async function handleGetRemovalRequests(request, env) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
-  return jsonOk((await comOndeAparecem(env, await listaPedidos(env))).sort(porCriacaoDesc));
+  // O que passou dos 180 dias guarda só a foto (6.28.0, #519): não há mais pedido para
+  // mostrar, a não ser que ela volte ao ar.
+  return jsonOk((await comOndeAparecem(env, await listaPedidos(env))).filter(r => !r.soFoto || r.noAr).sort(porCriacaoDesc));
 }
 
 /**

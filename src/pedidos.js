@@ -242,13 +242,29 @@ export async function migraLegado(env) {
   return { migrados, apagouLegado: true };
 }
 
+// O que fica de uma remoção passado o prazo do pedido. A lista é do que FICA, e não
+// do que sai: um campo novo no pedido some junto sem ninguém lembrar dele.
+const CAMPOS_DA_FOTO = ['id', 'origem', 'eventId', 'eventSlug', 'eventTitle', 'capSlug', 'capitulo', 'fotoId', 'fotoNome', 'fotoMedidas', 'resolved', 'desfecho', 'createdAt', 'resolvedAt'];
+
+/**
+ * O pedido sem nada de quem pediu (contato, motivo, mensagem): só a foto e onde ela
+ * estava. É o que a impede de voltar ao ar: o olho da galeria, o envio, a pasta do
+ * Drive e o "Ainda no ar" consultam os pedidos em vigor (6.28.0, #519).
+ * @param {Pedido} r
+ * @returns {Pedido}
+ */
+export function soAFoto(r) {
+  return { ...Object.fromEntries(CAMPOS_DA_FOTO.filter(k => r[k] !== undefined).map(k => [k, r[k]])), soFoto: true };
+}
+
 /**
  * Poda dos pedidos RESOLVIDOS há mais de `limiteMs` (prazo da política de
- * retenção). Pendente nunca é apagado; registro ilegível também não — não se
- * apaga dado de titular que não se conseguiu ler.
+ * retenção). Do que removeu uma foto fica `soAFoto()`: a remoção não tem prazo.
+ * Pendente nunca é apagado; registro ilegível também não — não se apaga dado de
+ * titular que não se conseguiu ler.
  * @param {{ FOTOS: KVNamespace }} env
  * @param {number} limiteMs epoch em ms: resolvido antes disto sai
- * @returns {Promise<number>} quantos foram apagados
+ * @returns {Promise<number>} de quantos os dados de quem pediu foram apagados
  */
 export async function podaResolvidos(env, limiteMs) {
   const nomes = await nomesDePedidos(env);
@@ -261,10 +277,14 @@ export async function podaResolvidos(env, limiteMs) {
     // telefone para sempre: vale a de criação.
     let quando = new Date(r.resolvedAt || r.createdAt || 0).getTime();
     if (Number.isNaN(quando)) quando = new Date(r.createdAt || 0).getTime();
-    if (quando < limiteMs) {
+    if (!(quando < limiteMs)) continue;
+    if (r.fotoId && mandouRemover(r)) {
+      if (r.soFoto) continue;
+      await env.FOTOS.put(nomes[i], JSON.stringify(soAFoto(r)));
+    } else {
       await env.FOTOS.delete(nomes[i]);
-      apagados++;
     }
+    apagados++;
   }
   return apagados;
 }
