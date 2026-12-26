@@ -45,6 +45,7 @@ import {
   handleAcessoPedir, handleAcessoDesistir, handleAcessoPainel, handleAcessoSelfie, handleAcessoDecidir, handleAcessoConferir, handleAcessoConferido, handleAcessoLiberar,
   handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoReligar, handleAcessoPagina, acessoDoCron,
 } from './rota-acesso.js';
+import { respondeCacheLimpo } from './limpa-navegador.js';
 import { handleSair, handleEntradaSenha, handleEntradaCodigo, handleEntradaConfirmar, handleControleLista, handleControleEncerrar } from './rota-entrada.js';
 import { handleFoto } from './rota-foto.js';
 import { handleTrackDrive, handleDriveLink, handleDriveCode } from './rota-drive.js';
@@ -441,6 +442,7 @@ const worker = {
       if (path === '/api/acesso/pedir' && method === 'POST') return await handleAcessoPedir(request, env, ctx);
       if (path === '/api/acesso/desistir' && method === 'POST') return await handleAcessoDesistir(request, env, url);
       if (path === '/api/acesso/sair' && method === 'POST') return await handleSair(request, env, url);
+      if (path === '/api/limpa-cache' && method === 'POST') return respondeCacheLimpo();
       if (path === '/api/acesso/painel' && method === 'GET') return await handleAcessoPainel(request, env, url);
       if (path === '/api/acesso/decidir' && method === 'POST') return await handleAcessoDecidir(request, env);
       if (path === '/api/acesso/conferir' && method === 'POST') return await handleAcessoConferir(request, env);

@@ -5,15 +5,20 @@
 // de uma página comum e o ignora no 302/303: num iPhone emprestado, sair fechava as fotos
 // e deixava no aparelho as achadas pelo rosto e as marcadas (medido no WebKit 2.52). O
 // Safari até o 16 nem conhece o cabeçalho, e para ele o script limpa o que alcança.
+//
+// O cache sai à parte, em segundo plano (6.35.3). Para apagar o deste site, o navegador
+// percorre tudo o que tem guardado, de todos os sites, e a página espera: 1,6 s com 24 mil
+// arquivos num computador rápido, bem mais num celular. Quem sai não fica olhando.
 
 import { escape } from './utils.js';
-import { adminHtmlSecurityHeaders, generateNonce } from './security.js';
+import { adminHtmlSecurityHeaders, dataSecurityHeaders, generateNonce } from './security.js';
 
 // `envio-fotos` é a fila da página de envio (src/ui/enviar.js). O banco pode demorar a
 // responder com a página de envio aberta em outra aba: ninguém fica preso aqui por isso.
 export const SCRIPT_LIMPA = `(function () {
   var destino = document.getElementById('segue').href, foi = false;
   function segue() { if (foi) return; foi = true; location.replace(destino); }
+  try { fetch('/api/limpa-cache', { method: 'POST', keepalive: true }).catch(function () {}); } catch (e) { /* sem fetch: o cache vence sozinho */ }
   try { localStorage.clear(); sessionStorage.clear(); } catch (e) { /* sem armazenamento: nada a limpar */ }
   try { navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }, function () {}); } catch (e) { /* navegador sem avisos */ }
   try {
@@ -47,6 +52,11 @@ export function respondeLimpando(destino, cookies) {
 </body>
 </html>`, { status: 200, headers: adminHtmlSecurityHeaders(nonce) });
   for (const c of cookies) res.headers.append('Set-Cookie', c);
-  res.headers.set('Clear-Site-Data', '"cache", "storage"');
+  res.headers.set('Clear-Site-Data', '"storage"');
   return res;
+}
+
+/** POST /api/limpa-cache — o cache deste site no navegador de quem acabou de sair. */
+export function respondeCacheLimpo() {
+  return new Response(null, { status: 204, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), 'Cache-Control': 'no-store', 'Clear-Site-Data': '"cache"' } });
 }
