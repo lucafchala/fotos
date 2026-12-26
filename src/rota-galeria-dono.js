@@ -11,6 +11,7 @@ import { DATA_DO_EVENTO_RE } from './ui/album.js';
 import { avisaAutor } from './avisoautor.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
 import { lugaresDasFotos, ondeAparecem } from './mesma-foto.js';
+import { saiuAPedido } from './rota-pedidos.js';
 
 /**
  * @typedef {import('./utils.js').Env} Env
@@ -157,6 +158,13 @@ export async function handleOcultarFoto(request, env, ctx) {
   const capOcultar = typeof body.cap === 'string' && CAP_SLUG_RE.test(body.cap) ? body.cap : '';
   if (typeof body.oculta !== 'boolean') return jsonErr('Diga se a foto fica oculta (true) ou visível (false).', 400);
 
+  const ehDono = await verifySession(env, request).catch(() => false);
+  // Na galeria nada diz por que uma foto está oculta: mostrar de novo a que saiu a
+  // pedido seria um toque por engano (6.26.0, #513).
+  if (!body.oculta && await saiuAPedido(env, foto)) {
+    return jsonErr('Esta foto foi removida a pedido, e por isso não volta por aqui. ' + (ehDono ? 'Se a pessoa voltou atrás, registre no pedido dela, em Pedidos, no painel.' : 'Fale com o Luca.'), 409);
+  }
+
   const events = await getEvents(env, true);
   const idx = events.findIndex(e => e.slug === slug);
   if (idx === -1) return jsonErr('Projeto não encontrado.', 404);
@@ -180,7 +188,7 @@ export async function handleOcultarFoto(request, env, ctx) {
   ctx?.waitUntil(avisaAutor(env, events[idx], { fotoId: foto, tipo: body.oculta ? 'oculta' : 'restaurada', capitulo: capOcultar }));
   // Ocultar aqui vale só para este projeto (pode ser só curadoria). O dono fica
   // sabendo onde mais a mesma foto está; a editora cuida só do álbum dela.
-  const aindaEm = body.oculta && await verifySession(env, request).catch(() => false)
+  const aindaEm = body.oculta && ehDono
     ? ondeAparecem(events, (await lugaresDasFotos(env, [{ id: foto }]))?.get(foto) || [])
     : [];
   return jsonOk({ ocultas, pendentes: pendentes.map(p => p.id), ...(aindaEm.length ? { aindaEm } : {}) });

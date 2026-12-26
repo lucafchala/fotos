@@ -827,6 +827,12 @@ apagado quando não falta nada, e a lista recolhida diz quantos faltam ("▶ 3
 resolvidas · 1 com arquivo no Drive"). O link some quando a lista da pasta é relida
 sem o arquivo: na próxima atualização da galeria.
 
+**"A pessoa voltou atrás" (6.26.0, #513).** O olho da galeria recusa mostrar de novo
+uma foto que saiu a pedido, ela ou uma cópia, para o dono e para a editora: na
+galeria nada diz por que ela está oculta, e um toque por engano a punha de volta no
+ar. Se quem pediu mudou de ideia, o dono registra no cartão resolvido, com
+confirmação; o pedido passa a "mantida na galeria" e o olho volta a funcionar.
+
 **"Fotos ocultas num projeto aparecem em outro" (6.25.0, #507).** No fim da aba, um
 bloco recolhido que só existe quando há alguma. Ocultar pelo olho vale só para
 aquele projeto, e a editora do álbum não fica sabendo que a mesma foto está no
