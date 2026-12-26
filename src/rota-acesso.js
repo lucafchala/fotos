@@ -3,18 +3,18 @@
 
 import {
   paiDoAlbum, getEvents, validateSlug, aprovacaoLigada, noteDegraded, exigeAprovacao, marcaDoAlbum, checkRateLimit, sendPedidosDeAcessoAlert,
-  saveEvents, quemFazOAlbum,
+  saveEvents, quemFazOAlbum, lerFormulario, baseDaGaleria,
 } from './utils.js';
 import {
   DOMINIOS_DE_ALBUM, TURNSTILE_SITE_KEY, ACESSO_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX,
-  ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, ACESSO_CORTE_DIAS,
+  ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, ACESSO_CORTE_DIAS, CORPO_FORMULARIO_MAX,
 } from './config.js';
 import { jsonErr, signingSecret, mintFormToken, redirect, verifyTurnstile, jsonSemCache, readJsonBody, jsonOk, SITE_URL, notFound, checkAuth } from './respostas.js';
 import { autorizaNoAlbum } from './rota-previa.js';
 import {
   leAcesso, cookieDeAcesso, pedidoDoAparelho, apagaCookieDoPedido, lePedido as lePedidoDeAcesso, entregaAcesso, cookieDoPedido, nomeLimpo,
   recadoLimpo, descreveAparelho, quadrosDoPedido, pedeAcesso, contaPendentes, gravaConferencia, aprova, painelDoAcesso, chaveDaSelfie, idValido,
-  recusa, quadroDeFrente, confereLiberado, liberaAparelho, cancelaPessoa, normalizaLista, gravaLista, fechaTodosNoD1, nomeDaPessoa, podaPedidos,
+  recusa, desiste, quadroDeFrente, confereLiberado, liberaAparelho, cancelaPessoa, normalizaLista, gravaLista, fechaTodosNoD1, nomeDaPessoa, podaPedidos,
   resumoDoDia,
 } from './acesso.js';
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
@@ -119,13 +119,15 @@ export async function respondeCadeado(request, env, event, url, nonce) {
     const desafio = sorteiaDesafio();
     return { formToken: await mintFormToken(env, `acesso:${slug}:${desafio}`), desafio, siteKey: TURNSTILE_SITE_KEY, emBreve: event.comingSoon === true };
   };
+  // O que handleAcessoDesistir deixou dito no endereço.
+  const dito = url.searchParams.get('pedido') || '';
   const pedidoId = await pedidoDoAparelho(request, secret, slug);
-  if (!pedidoId) return responde('pedir', await formulario());
+  if (!pedidoId) return responde('pedir', { ...await formulario(), dito });
   /** @type {import('./acesso.js').PedidoDeAcesso | null} */
   let pedido;
   try {
     pedido = await lePedidoDeAcesso(db, slug, pedidoId);
-    if (pedido && pedido.status === 'pendente') return responde('aguardando', { nome: pedido.nome });
+    if (pedido && pedido.status === 'pendente') return responde('aguardando', { nome: pedido.nome, dito });
     // Entregue antes também: a resposta com o cookie pode ter se perdido (entregaAcesso).
     if (pedido && pedido.status === 'aprovado') {
       const acesso = await entregaAcesso(db, slug, pedidoId);
@@ -204,6 +206,40 @@ export async function handleAcessoPedir(request, env, ctx) {
   if (auto) res.headers.append('Set-Cookie', auto.cookie);
   // Ficou para quem aprova: o dono fica sabendo (no máximo um e-mail a cada 15 min).
   else ctx?.waitUntil(avisaPedidoEsperando(env, event).catch(e => console.error('acesso: aviso do pedido falhou', e)));
+  return res;
+}
+
+/**
+ * POST /api/acesso/desistir (formulário comum: slug) — quem pediu cancela o pedido
+ * que ainda espera, e as três fotos do rosto são apagadas na hora: voltar atrás tem
+ * de ser tão fácil quanto autorizar (LGPD, art. 8º, §5º; 6.31.0, #528). Funciona sem
+ * script; só o aparelho que pediu tem o cookie. Volta à página do evento, que diz o
+ * que houve: cancelado, ou a decisão, se ela chegou antes.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {URL} url
+ */
+export async function handleAcessoDesistir(request, env, url) {
+  const dados = await lerFormulario(request, CORPO_FORMULARIO_MAX).catch(() => null);
+  const slug = String((dados && dados.get('slug')) || '');
+  const event = validateSlug(slug) ? (await getEvents(env)).find(e => e.slug === slug) : undefined;
+  if (!event || !aprovacaoLigada(event)) return jsonErr('Não encontrado.', 404);
+  const id = await pedidoDoAparelho(request, signingSecret(env), slug);
+  let dito = '';
+  /** @type {string[]} */
+  const cookies = [];
+  try {
+    if (id && await desiste(env, slug, id)) {
+      dito = 'cancelado';
+      cookies.push(apagaCookieDoPedido(slug));
+    }
+  } catch (e) {
+    noteDegraded('acesso: quem pediu não conseguiu cancelar', `${slug}: a página pede para tentar de novo`, e);
+    dito = 'falhou';
+  }
+  const q = new URLSearchParams({ ...(exigeAprovacao(event) ? {} : { entrar: 'pedido' }), ...(dito ? { pedido: dito } : {}) }).toString();
+  const res = new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: `${baseDaGaleria(slug, url.hostname)}${q ? `?${q}` : ''}`, 'Cache-Control': 'no-store' } });
+  for (const c of cookies) res.headers.append('Set-Cookie', c);
   return res;
 }
 

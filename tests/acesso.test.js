@@ -312,6 +312,101 @@ describe('o pedido', () => {
   });
 });
 
+describe('quem pediu cancela o próprio pedido (6.31.0, #528)', () => {
+  const pagina = async (/** @type {string} */ q = '', cookie = '') => (await pede(`${DOMINIO}/${FESTA.slug}${q}`, { cookie })).text();
+  /** O formulário da página, como o navegador manda: sem script. */
+  const cancela = (/** @type {string} */ cookie, { slug = FESTA.slug, origem = 'same-origin', host = DOMINIO } = {}) => worker.fetch(new Request(`${host}/api/acesso/desistir`, {
+    method: 'POST', redirect: 'manual', body: new URLSearchParams({ slug }).toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': ip(), 'Sec-Fetch-Site': origem, ...(cookie ? { Cookie: cookie } : {}) },
+  }), env, ctx);
+  const quadros = () => [...r2.objetos.keys()].filter(k => k.startsWith('acesso/'));
+  const fez = async () => cookieDe(await pedir(), `pedido_${FESTA.slug}`);
+
+  it('o pedido e as três fotos saem na hora, a página diz, e dá para pedir de novo', async () => {
+    const cookie = await fez();
+    expect(quadros()).toHaveLength(3);
+    const espera = await pagina('', cookie);
+    expect(espera).toContain('<summary>Cancelar o pedido</summary>');
+    expect(espera).toContain(`<form id="ac-desiste" method="post" action="/api/acesso/desistir"><input type="hidden" name="slug" value="${FESTA.slug}"></form>`);
+    const r = await cancela(cookie);
+    expect(r.status).toBe(303);
+    expect(r.headers.get('Location')).toBe(`/${FESTA.slug}?pedido=cancelado`);
+    expect(cookieDe(r, `pedido_${FESTA.slug}`)).toBe(`pedido_${FESTA.slug}=`);
+    expect(pedidos()).toEqual([]);
+    expect(quadros()).toEqual([]);
+    const depois = await pagina('?pedido=cancelado');
+    expect(depois).toContain('<p class="ac-aviso" role="status">Pedido cancelado. As fotos do seu rosto foram apagadas.</p>');
+    expect(depois).toContain('id="ac-form"');
+    expect(await fez()).toBeTruthy();
+    expect(pedidos()).toHaveLength(1);
+  });
+
+  it('a tela logo depois de enviar tem o mesmo botão, ligado ao formulário de fora', async () => {
+    const html = await pagina();
+    const doPedido = html.slice(html.indexOf('<form id="ac-form"'), html.indexOf('</form>'));
+    expect(doPedido).toContain('<button type="submit" form="ac-desiste"');
+    expect(doPedido).not.toContain('<form id="ac-desiste"');
+    expect(html).toContain('</form>\n<form id="ac-desiste"');
+    expect(html).not.toContain('Pedido cancelado');
+  });
+
+  it('só o aparelho que pediu: sem o cookie, com um adulterado ou vindo de outro site, nada sai', async () => {
+    const cookie = await fez();
+    for (const [c, origem, status] of /** @type {[string, string, number][]} */ ([['', 'same-origin', 303], [cookie.slice(0, -3) + 'xyz', 'same-origin', 303], [cookie, 'cross-site', 403]])) {
+      const r = await cancela(c, { origem });
+      expect(r.status, origem + c).toBe(status);
+      if (status === 303) expect(r.headers.get('Location')).toBe(`/${FESTA.slug}`);
+    }
+    expect(pedidos()).toHaveLength(1);
+    expect(quadros()).toHaveLength(3);
+    for (const slug of [ALBUM.slug, 'nao-existe', '../x']) expect((await cancela(cookie, { slug })).status, slug).toBe(404);
+  });
+
+  it('decidido antes: vale a decisão, e a página a mostra', async () => {
+    const cookie = await fez();
+    expect((await decide(pedidos()[0].id, 'aprovar')).status).toBe(200);
+    const r = await cancela(cookie);
+    expect(r.headers.get('Location')).toBe(`/${FESTA.slug}`);
+    expect(cookieDe(r, `pedido_${FESTA.slug}`)).toBe('');
+    expect(pedidos()[0].status).toBe('aprovado');
+    // A volta à página troca o pedido pelo acesso, como sempre.
+    expect(cookieDe(await pede(`${DOMINIO}/${FESTA.slug}`, { cookie }), nomeDoCookie(FESTA.slug))).toBeTruthy();
+  });
+
+  it('quem entrou na hora não apaga as fotos antes de quem aprova conferir', async () => {
+    const cookie = await fez();
+    db.sqlite.prepare("UPDATE acesso_pedido SET status = 'aprovado', auto = 1").run();
+    expect((await cancela(cookie)).headers.get('Location')).toBe(`/${FESTA.slug}`);
+    expect(quadros()).toHaveLength(3);
+    expect(pedidos()).toHaveLength(1);
+  });
+
+  it('o R2 não apagou: nada é dito como apagado, e dá para tentar de novo', async () => {
+    const cookie = await fez();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const apaga = r2.delete;
+    r2.delete = async () => { throw new Error('R2 fora'); };
+    const r = await cancela(cookie);
+    expect(r.headers.get('Location')).toBe(`/${FESTA.slug}?pedido=falhou`);
+    expect(pedidos()).toHaveLength(1);
+    const html = await pagina('?pedido=falhou', cookie);
+    expect(html).toContain('Não deu para cancelar agora. Tente de novo daqui a pouco.');
+    expect(html).toContain('Cancelar o pedido');
+    expect(JSON.stringify(degradedHealth())).toContain('não conseguiu cancelar');
+    r2.delete = apaga;
+    expect((await cancela(cookie)).headers.get('Location')).toBe(`/${FESTA.slug}?pedido=cancelado`);
+    expect(quadros()).toEqual([]);
+  });
+
+  it('num projeto comum com aprovação, volta para a tela do pedido, e não para a das outras entradas', async () => {
+    const projeto = { ...ALBUM, id: '3', slug: 'ensaio', title: 'Ensaio', galeriaCapitulos: false, controleAprovacao: true, controleAcesso: true, driveUrl: 'https://drive.google.com/drive/folders/PASTA_DO_ENSAIO_1' };
+    await saveEvents(env, [structuredClone(ALBUM), structuredClone(FESTA), projeto]);
+    const r = await cancela('', { slug: 'ensaio', host: SITE });
+    expect(r.status).toBe(303);
+    expect(r.headers.get('Location')).toBe('/galeria/ensaio?entrar=pedido');
+  });
+});
+
 describe('a selfie', () => {
   it('os outros dois quadros (?q=2, ?q=3) também só para o dono; o painel traz o desafio e nenhuma conferência', async () => {
     await pedir();

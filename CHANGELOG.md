@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.31.0] — 26/12/2026
+
+- **Quem pediu para entrar no evento da turma pode cancelar o pedido (#528).** A tela "Pedido enviado" ganhou "Cancelar o pedido": o pedido e as três fotos do rosto são apagados na hora, e dá para pedir de novo. Antes, quem mudasse de ideia, errasse o nome ou saísse mal na foto tinha de esperar a decisão, por até 7 dias. Vale também para os projetos com o método "Aprovação".
+
 ## [6.30.1] — 26/12/2026
 
 - **"Falta apagar do Drive" não repete o mesmo arquivo.** Quando a pasta "Só os vídeos" fica dentro da principal, o link aparecia duas vezes.

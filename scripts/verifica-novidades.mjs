@@ -333,6 +333,36 @@ await cenario('2', 'controle de acesso', async () => {
   registra(await c.page.locator('#en').count() === 0 && (await c.ctx.cookies()).some(k => k.name === 'acesso_controlada'), '2. Aparelho aprovado entra na galeria (cookie acesso_controlada)', { url: c.page.url(), cookies: (await c.ctx.cookies()).map(k => k.name) });
   await foto1(c.page, '2-aprovado-entrou-390');
 
+  // Quem pediu muda de ideia: cancela na tela "Pedido enviado", e as fotos do rosto
+  // somem do armazenamento na hora (#528).
+  const doRosto = () => [...r2.objetos.keys()].filter(k => k.startsWith('acesso/controlada/')).length;
+  const antesDela = doRosto();
+  const e = await aparelho();
+  await e.page.goto(`${url}?entrar=pedido`);
+  await e.page.click('#ac-comecar');
+  await e.page.fill('#ac-nome', 'Carla Lima');
+  await e.page.click('[data-vai="2"]');
+  await e.page.click('#ac-turma');
+  await e.page.click('#ac-tirar', { timeout: 8000 });
+  await e.page.waitForSelector('#ac-usar:not([hidden])', { timeout: 25000 });
+  await e.page.click('#ac-usar');
+  await e.page.check('#ac-aceite');
+  await e.page.waitForTimeout(3300);
+  await e.page.click('#ac-enviar');
+  await e.page.waitForSelector('[data-p="5"]:not([hidden])', { timeout: 15000 });
+  registra(doRosto() === antesDela + 3, '2. Cancelar o pedido: antes, as três fotos do rosto estão guardadas', { antes: antesDela, agora: doRosto() });
+  await e.page.click('[data-p="5"] .ac-desiste summary');
+  const altos = await e.page.$$eval('[data-p="5"] .ac-desiste summary, [data-p="5"] .ac-desiste button', els => els.map(x => Math.round(x.getBoundingClientRect().height)));
+  registra(altos.length === 2 && altos.every(h => h >= 44), '2. Cancelar o pedido: os dois toques têm 44 px', altos);
+  await foto1(e.page, '2-cancelar-pedido-390');
+  await Promise.all([e.page.waitForNavigation({ timeout: 10000 }).catch(() => {}), e.page.click('[data-p="5"] .ac-desiste button')]);
+  registra(/Pedido cancelado\. As fotos do seu rosto foram apagadas\./.test(await txt(e.page, '.ac-aviso')) && await e.page.locator('#ac-comecar:visible').count() === 1,
+    '2. Cancelar o pedido: a página confirma, e dá para pedir de novo', { url: e.page.url(), aviso: await txt(e.page, '.ac-aviso') });
+  registra(doRosto() === antesDela, '2. Cancelar o pedido: as três fotos do rosto saíram do armazenamento', { antes: antesDela, agora: doRosto() });
+  await foto1(e.page, '2-pedido-cancelado-390');
+  limpo(e, '2. Cancelar o pedido');
+  await e.ctx.close();
+
   // "Encerrar as entradas" no painel derruba senha e e-mail (a aprovação é à parte).
   const painel = await aparelho();
   await entraNoPainel(painel.page, w.url);

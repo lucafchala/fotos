@@ -40,7 +40,7 @@ Pendente de avaliação jurídica: o art. 19, I, fala em resposta simplificada
 | VI | Eliminação de dado tratado com consentimento | Remover a foto e o registro de aceite ⚠️ ver ressalva abaixo |
 | VII | Informação sobre compartilhamento | Responder com a lista de operadores ([`ROPA.md`](./ROPA.md)) |
 | VIII | Informação sobre a possibilidade de não consentir | Explicar que a recusa impede o acesso ao Drive (e a busca pelo rosto ou o pedido de acesso, quando for o caso), mas **não** impede o pedido de remoção |
-| IX | **Revogação do consentimento** | Remover a foto e registrar a revogação |
+| IX | **Revogação do consentimento** | Remover a foto e registrar a revogação. No pedido de acesso com as fotos do rosto, a própria pessoa cancela na página, enquanto ele espera |
 | — (art. 18, §2º) | **Oposição** a tratamento por legítimo interesse | Mesmo fluxo da remoção. É o direito mais usado aqui: vale para quem **nunca** consentiu |
 
 **Ressalva sobre o inciso VI:** o registro de consentimento é a prova de que a

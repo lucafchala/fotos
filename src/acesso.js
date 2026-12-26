@@ -681,6 +681,21 @@ export async function recusa(env, slug, id) {
 }
 
 /**
+ * Quem pediu desiste (6.31.0, #528): as fotos do rosto e o pedido saem na hora. As
+ * fotos primeiro: se o R2 recusar, lança, e o pedido continua lá para tentar de novo
+ * (dizer "apagadas" sem estarem seria pior). Já decidido, nada muda.
+ * @param {any} env @param {string} slug @param {string} id
+ * @returns {Promise<boolean>} true se havia um pedido esperando
+ */
+export async function desiste(env, slug, id) {
+  const pedido = await lePedido(env.CONSENT_DB, slug, id);
+  if (!pedido || pedido.status !== 'pendente') return false;
+  for (let n = 1; n <= ACESSO_QUADROS; n++) await env.FOTOS_R2.delete(chaveDaSelfie(slug, id, n));
+  const r = await env.CONSENT_DB.prepare("DELETE FROM acesso_pedido WHERE slug = ? AND id = ? AND status = 'pendente'").bind(slug, id).run();
+  return !!(r.meta && r.meta.changes);
+}
+
+/**
  * O aparelho que pediu volta depois da aprovação: troca o pedido pelo acesso.
  * Entrega de novo enquanto o aparelho aprovado valer: a resposta com o cookie
  * pode se perder (rede fraca, dois toques em "Já fui aprovado?"), e o pedido
