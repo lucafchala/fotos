@@ -934,7 +934,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .req-foto{display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.5rem;font-size:.8rem;color:var(--text2);line-height:1.55}
     .req-foto img{width:80px;height:80px;object-fit:cover;border-radius:6px;background:var(--bg3);flex:none}
     .req-foto>div{display:flex;flex-direction:column;gap:.2rem;min-width:0;overflow-wrap:anywhere}
-    .req-foto a{color:inherit}
+    .req-foto a,.req-body a{color:inherit}
     .req-prio{font-weight:600;color:var(--red-texto)}
     .req-acoes{display:flex;flex-wrap:wrap;gap:.5rem}
     .req-badge.prio{margin-left:.3rem;background:#2a0d0d;color:var(--red-texto);border:1px solid #4a1a1a}

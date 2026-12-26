@@ -9,6 +9,7 @@ import { resetDegraded, degradedHealth, sessionRecord } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { painel } from './helpers/painel-dom.js';
+import { paginas } from './helpers/paginas.js';
 
 const SITE = 'https://fotos.lucafchala.com', T = 'a'.repeat(64);
 const id = (/** @type {string} */ n) => '1' + n.padEnd(32, 'x');
@@ -367,6 +368,8 @@ describe('a aba Pedidos', () => {
     expect(html).toMatch(/class="req-item " id="req-c/);
     expect(html).toMatch(/class="req-item resolved" id="req-d/);
     expect(p.el('requests-badge').hidden).toBe(true);
+    // Sem cor própria, o link sai no azul do navegador, ilegível no fundo escuro.
+    expect(paginas().dashboard).toContain('.req-foto a,.req-body a{color:inherit}');
   });
 
   it('ainda no ar vem antes: enquanto não sai do site, o cartão não fala em Drive', async () => {
