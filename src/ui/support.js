@@ -1,4 +1,4 @@
-import { escape, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { escape, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY } from '../config.js';
 
@@ -112,6 +112,7 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
     footer a{color:var(--footer-link);font-size:.8rem;text-decoration:none;letter-spacing:.12em;transition:color .2s;display:inline-flex;align-items:center;min-height:44px}
     footer a:hover{color:var(--text-2)}
     ${FOOTER_CSS}
+    ${CAMPOS_CSS}
   </style>
 </head>
 <body>

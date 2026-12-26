@@ -2,7 +2,7 @@ import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, saf
 import { scriptAsset } from './script-asset.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
 import { TIPOS as TIPOS_CONTAS, REPETE as REPETE_CONTAS, CATEGORIAS as CATEGORIAS_CONTAS, COLUNAS_CSV } from '../contas.js';
-import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX, PEDIDO_PRAZO_DIAS } from '../config.js';
+import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX, PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS } from '../config.js';
 import { semHashes } from '../projeto-regras.js';
 
 const BASE = `
@@ -1194,7 +1194,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <li><strong>Manter na galeria</strong> deixa a foto visível.</li>
           <li>Nos dois casos, a pessoa recebe a resposta por e-mail.</li>
           <li><strong>Ainda no ar</strong> marca uma foto removida a pedido que segue aparecendo em algum projeto.</li>
-          <li>Pedido que não veio pela galeria: esconda a foto pelo olho (“Ocultar dos visitantes”) na galeria do projeto e marque como resolvido.</li>
+          <li>Pedido sem a miniatura da foto (veio só com um número ou um arquivo): ache a foto na galeria do projeto, esconda pelo olho (“Ocultar dos visitantes”) e marque como resolvido.</li>
         </ul>
         </details>
       </div>
@@ -4391,7 +4391,6 @@ const PAINEL_SCRIPT = `
             </div>
           </div>\`;
         const statusGaleriaHTML = r => r.origem !== 'galeria' ? '' : \`
-          \${r.prioridade ? '<span class="req-prio">Prioridade: menor de idade</span>' : ''}
           \${r.removidaPorOutro ? '<span class="req-mail ok">já foi removida por outro pedido</span>' : ''}
           <span class="req-mail \${noAr(r) ? 'falhou' : r.desfecho || r.ocultada ? 'ok' : ''}">\${noAr(r) ? 'removida a pedido, mas ainda aparece em: ' + esc(r.noAr.join(', ')) : r.desfecho ? esc(DESFECHO_LABEL[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>
           \${temNoDrive(r) ? '<span>O arquivo continua no Drive: ' + linksDoDrive(r.noDrive).join(' · ') + '</span>' : ''}\`;
@@ -4400,11 +4399,12 @@ const PAINEL_SCRIPT = `
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="removida" data-id="\${esc(r.id)}">Remover da galeria</button>
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="mantida_na_galeria" data-id="\${esc(r.id)}">Manter na galeria</button>
             </div>\`;
-        // O site promete responder em ${PEDIDO_PRAZO_DIAS} dias: o cartão pendente diz até quando.
+        // O site promete responder em ${PEDIDO_PRAZO_DIAS} dias (de menor de idade, em ${PEDIDO_PRAZO_MENOR_DIAS}): o
+        // cartão pendente diz até quando.
         const prazoHTML = r => {
           const pedido = new Date(r.createdAt || NaN);
           if (r.resolved || isNaN(pedido.getTime())) return '';
-          const ate = new Date(pedido.getFullYear(), pedido.getMonth(), pedido.getDate() + ${PEDIDO_PRAZO_DIAS});
+          const ate = new Date(pedido.getFullYear(), pedido.getMonth(), pedido.getDate() + (r.prioridade ? ${PEDIDO_PRAZO_MENOR_DIAS} : ${PEDIDO_PRAZO_DIAS}));
           const hoje = new Date();
           const faltam = Math.round((ate.getTime() - new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime()) / 864e5);
           const dia = ate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
@@ -4425,14 +4425,16 @@ const PAINEL_SCRIPT = `
           <div class="req-item \${aberto(r) || temNoDrive(r) ? '' : 'resolved'}" id="req-\${esc(r.id)}">
             <div class="req-header">
               <span class="req-badge \${aberto(r) ? 'pending' : ''}">\${noAr(r) ? 'Ainda no ar' : r.resolved ? 'Resolvido' : 'Pendente'}</span>
-              \${r.origem === 'galeria' && r.prioridade && !r.resolved ? '<span class="req-badge prio">Prioridade</span>' : ''}
+              \${r.prioridade && !r.resolved ? '<span class="req-badge prio">Prioridade</span>' : ''}
               <span class="req-date">\${r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR') : '—'}\${prazoHTML(r)}</span>
             </div>
             \${fotoGaleriaHTML(r)}
             <div class="req-body">
+              \${r.prioridade ? '<span class="req-prio">Prioridade: menor de idade</span>' : ''}
               \${statusGaleriaHTML(r)}
               <span><strong>Tipo:</strong> \${esc(methodLabel[r.method] || r.method)}</span>
-              \${r.value && r.origem !== 'galeria' ? \`<span><strong>Identificação:</strong> \${esc(r.value)}</span>\` : ''}
+              \${r.motivo && !r.fotoId ? \`<span><strong>Motivo:</strong> \${esc(motivoLabel[r.motivo] || r.motivo)}</span>\` : ''}
+              \${r.value && r.method !== 'galeria' ? \`<span><strong>Identificação:</strong> \${esc(r.value)}</span>\` : ''}
               \${r.method === 'upload' ? \`<span><strong>Arquivo:</strong> \${esc(r.fileName || '—')} (por e-mail)</span>\` : ''}
               \${r.email ? \`<span><strong>E-mail:</strong> \${esc(r.email)}</span>\` : ''}
               \${r.phone ? \`<span><strong>Telefone:</strong> \${esc(r.phone)}</span>\` : ''}

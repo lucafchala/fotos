@@ -32,7 +32,7 @@
 
 import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, enderecoDoAlbum, safeUrl, formatDatePT, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, origemDoAlbum, previewDescription, isRestrictedAccess, PERSON_LD } from '../utils.js';
 import { VENDOR } from '../content/vendor.js';
-import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO } from '../config.js';
+import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO, PEDIDO_PRAZO_DIAS } from '../config.js';
 import { ehVideo, ordemDosAutores, ehOAutorPadrao, projetoDoAutorPadrao } from '../drive.js';
 import { GALERIA_EXTRA_JS, FOLHA_HTML, FOLHA_CSS, BTN_CSS, JS_TEMPO_DO_AVISO } from './galeria-extra.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
@@ -44,6 +44,7 @@ import { rotuloDoPeriodo } from './album.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { scriptAsset } from './script-asset.js';
+import { MOTIVOS_HTML } from './motivos-remocao.js';
 import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 
 // Álbum com domínio próprio (Entre Nós): a página do evento usa a paleta da
@@ -867,16 +868,11 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
   ${dados && !dono ? `<dialog class="g-rem" id="g-rem" aria-labelledby="g-rem-t">
     <div class="g-rem-c">
       <form id="g-rem-f" novalidate>
-        <p class="g-folha-t" id="g-rem-t">Pedir remoção desta foto</p>
+        <p class="g-folha-t" id="g-rem-t" data-video="Pedir remoção deste vídeo">Pedir remoção desta foto</p>
         <div class="g-rem-foto"><img id="g-rem-img" alt="" width="72" height="72"><span id="g-rem-nome"></span></div>
-        <p class="g-rem-aviso">O fotógrafo analisa cada pedido e responde no e-mail que você deixar aqui. A foto continua no álbum enquanto isso.</p>
+        <p class="g-rem-aviso">O fotógrafo analisa cada pedido e responde em até ${PEDIDO_PRAZO_DIAS} dias, no e-mail que você deixar aqui. <span data-video="O vídeo">A foto</span> continua no álbum enquanto isso.</p>
         <label for="g-rem-motivo">Motivo</label>
-        <select id="g-rem-motivo" required>
-          <option value="" disabled selected>Escolha um motivo</option>
-          <option value="eu">Sou eu na foto</option>
-          <option value="menor">Sou responsável por um menor na foto</option>
-          <option value="outro">Outro motivo</option>
-        </select>
+        <select id="g-rem-motivo" required>${MOTIVOS_HTML}</select>
         <label for="g-rem-email">Seu e-mail</label>
         <input type="email" id="g-rem-email" autocomplete="email" maxlength="200" required>
         <label for="g-rem-msg">Mensagem (opcional)</label>
@@ -3555,6 +3551,11 @@ const SCRIPT = `
     if (img) img.src = lh3(f.id, 160);
     const nome = document.getElementById('g-rem-nome');
     if (nome) nome.textContent = semExt(f.nome);
+    // A mesma folha serve ao vídeo: o texto dele mora em data-video.
+    rem.querySelectorAll('[data-video]').forEach(function (/** @type {HTMLElement} */ el) {
+      if (el.dataset.foto === undefined) el.dataset.foto = el.textContent || '';
+      el.textContent = (f.video ? el.dataset.video : el.dataset.foto) || '';
+    });
     remAtualizaBotao();
     empilha({ g: 'rem' }, location.href);
     rem.showModal();
@@ -3629,7 +3630,7 @@ const SCRIPT = `
       if (vez !== remVez) { avisa('O pedido da outra foto foi enviado'); return; }
       const txt = document.getElementById('g-rem-ok-txt');
       if (txt) {
-        txt.textContent = 'Recebemos o pedido. O fotógrafo vai analisar e você recebe a resposta no e-mail ' + email + '.';
+        txt.textContent = 'Recebemos o pedido. O fotógrafo vai analisar e você recebe a resposta em até ${PEDIDO_PRAZO_DIAS} dias, no e-mail ' + email + '.';
       }
       if (remF) remF.hidden = true;
       if (remOk) remOk.hidden = false;

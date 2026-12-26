@@ -806,7 +806,7 @@ Cobertura: `tests/galeria-remocao.test.js` e o cenário "Pedidos da galeria" do
 `verifica:painel`.
 
 **O prazo (6.21.0, #499).** O cartão pendente diz até quando responder (15 dias
-depois do pedido, o que o site promete), em vermelho nos últimos 3 dias e quando
+depois do pedido, ou 48 h quando envolve menor, o que o site promete), em vermelho nos últimos 3 dias e quando
 venceu. Um lembrete por e-mail sai às 9h nos dias 3, 7, 10, 13 e 15 (de menor de
 idade, desde o dia seguinte ao pedido), e a cada 5 dias depois do prazo.
 

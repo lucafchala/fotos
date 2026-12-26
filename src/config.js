@@ -646,7 +646,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.22.0';
+export const VERSAO = '6.23.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -1046,6 +1046,8 @@ export const PALETA_ALBUM = Object.freeze({
 // Pedidos de remoção (LGPD) e o prazo (6.21.0, #499).
 /** Em quantos dias o site promete responder (/privacidade e o formulário da página do evento dizem o mesmo número). */
 export const PEDIDO_PRAZO_DIAS = 15;
+/** E o de responsável por um menor: 48 h (docs/legal/direitos-do-titular.md, público em /legal). */
+export const PEDIDO_PRAZO_MENOR_DIAS = 2;
 /** Com quantos dias de espera o dono recebe um lembrete. Passado o prazo, a cada PEDIDO_LEMBRETE_ATRASO_DIAS. */
 export const PEDIDO_LEMBRETE_DIAS = Object.freeze([3, 7, 10, 13, 15]);
 /** De responsável por um menor: tem prioridade, e o lembrete começa no dia seguinte. */

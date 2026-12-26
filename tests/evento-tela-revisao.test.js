@@ -181,12 +181,17 @@ describe('o pedido de remoção', () => {
     t.dom.el('rem-phone').value = '11999999999';
     t.dom.el('rem-consent').checked = true;
     t.dom.el('rem-submit').textContent = 'Enviar solicitação';
+    // Sem motivo, não envia: é ele que dá prioridade a quem responde por um menor.
+    await t.toca('#rem-submit');
+    await t.passa(500);
+    expect(t.pedidos).not.toContain('/api/removal-request');
+    t.dom.el('rem-motivo').value = 'menor';
     await t.toca('#rem-submit');
     await t.passa(500);
     expect(t.pedidos).toContain('/api/removal-request');
     expect(t.dom.el('rem-submit').textContent).toBe('Enviar solicitação');
     expect(t.dom.el('rem-consent').checked).toBe(false);
-    for (const id of ['rem-url', 'rem-email', 'rem-phone']) expect(t.dom.el(id).value, id).toBe('');
+    for (const id of ['rem-url', 'rem-motivo', 'rem-email', 'rem-phone']) expect(t.dom.el(id).value, id).toBe('');
   });
 });
 

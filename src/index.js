@@ -401,7 +401,7 @@ const worker = {
       if (path === '/equipamentos' && method === 'GET') return html(gearHTML(), 200, nonce);
 
       // Public API
-      if (path === '/api/removal-request' && method === 'POST') return await handleRemovalRequest(request, env);
+      if (path === '/api/removal-request' && method === 'POST') return await handleRemovalRequest(request, env, ctx);
       if (path === '/api/track-drive' && method === 'POST') return await handleTrackDrive(request, env, ctx);
       if (path === '/api/perf' && method === 'POST') return await handlePerfBeacon(request, env);
       if (path === '/api/drive-link' && method === 'POST') return await handleDriveLink(request, env, ctx);

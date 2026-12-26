@@ -167,7 +167,7 @@ describe('pedido válido', () => {
   it('a confirmação a quem pediu promete análise, nunca remoção imediata', async () => {
     await pede();
     const conf = emails.find(e => [].concat(e.to).includes('ana@example.com'));
-    expect(conf.html).toContain('Recebemos o pedido. O fotógrafo vai analisar e você recebe a resposta por e-mail.');
+    expect(conf.html).toContain('Recebemos o pedido. O fotógrafo vai analisar, e a resposta chega neste e-mail em até 15 dias.');
     for (const e of emails) {
       expect(e.html).not.toMatch(/sai na hora|até 2 minutos|foi ocultada/i);
     }

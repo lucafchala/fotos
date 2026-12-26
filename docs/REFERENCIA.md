@@ -780,6 +780,7 @@ fotos/
         ├── numeros.js / ajuda.js / botao-ajuda.js ← "a turma em números" e a ajuda do álbum
         ├── contas.js       ← HTML da prestação de contas pública /contas
         ├── destaque.js     ← a faixa e o cartão grande do álbum lançado
+        ├── motivos-remocao.js ← os motivos de um pedido de remoção, iguais nos dois formulários
         ├── navegador-embutido.js ← aviso para quem abre dentro do Instagram e afins
         ├── relatorio.js    ← relatório do projeto para o cliente (#439)
         ├── erro.js         ← páginas de erro
@@ -909,7 +910,8 @@ no próprio registro, e nada regrava o que não é seu. Detalhes que valem saber
   nunca sai, e registro ilegível também não (não se apaga dado de titular que
   não se conseguiu ler).
 - **Lembrete (6.21.0, #499)**: o site promete responder em até 15 dias
-  (`PEDIDO_PRAZO_DIAS`; a política e o formulário dizem o mesmo número, e
+  (`PEDIDO_PRAZO_DIAS`; de menor de idade, em 48 h, `PEDIDO_PRAZO_MENOR_DIAS`; a
+  política, os formulários e o guia dos direitos dizem o mesmo, e
   `tests/pedidos-lembrete.test.js` confere). Às 12:00 UTC (9h em São Paulo),
   `lembraPedidosParados()` manda ao dono no máximo um e-mail por dia quando algum
   pedido faz 3, 7, 10, 13 ou 15 dias (de menor de idade: 1, 2, 3, 5, 7, 10, 13 e
@@ -1226,6 +1228,7 @@ Arquivo grande (~40 KB) porque inclui HTML + CSS + JS inline. Componentes:
 - **Modal de remoção**: formulário com:
   - Radio: identificar foto por número, link direto ou upload (até 2 MB).
   - E-mail (obrigatório, regex), telefone (obrigatório, 10–13 dígitos).
+  - Motivo (obrigatório): os mesmos três da galeria. "Sou responsável por um menor" dá prioridade ao pedido.
   - Mensagem opcional.
   - Aviso LGPD curto: "Seus dados (e-mail e telefone) são usados exclusivamente para processar esta solicitação."
   - **Turnstile** obrigatório; como o token é de uso único, o widget é **resetado automaticamente** após uma falha de envio (evita o loop de 403 ao tentar de novo com token gasto). A leitura do arquivo de upload é protegida (erro amigável em vez de falha silenciosa).
@@ -1429,7 +1432,7 @@ Os blocos que mudam dados globais ou a credencial têm borda vermelha e o selo "
 Fluxo completo:
 
 1. Visitante abre página do projeto, clica "Solicitar remoção de foto" no footer.
-2. Modal abre. Visitante escolhe identificação (link da foto na galeria, número da foto ou upload de até 2 MB), preenche e-mail + telefone (com DDD, 10–13 dígitos), motivo opcional. Submete.
+2. Modal abre. Visitante escolhe identificação (link da foto na galeria, número da foto ou upload de até 2 MB), escolhe o motivo (sou eu, responsável por um menor, outro: os mesmos da galeria, `src/ui/motivos-remocao.js`), preenche e-mail + telefone (com DDD, 10–13 dígitos) e, se quiser, uma mensagem. Submete.
 3. Frontend valida tudo client-side (`/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/` para e-mail, `.replace(/\D/g,'')` para telefone) e faz POST `/api/removal-request` com `fileBase64` se upload.
 4. Worker faz rate-limit (20/h por IP), valida tudo de novo server-side, monta o registro, salva no KV **sem** o `fileBase64` (binário só vai no e-mail), e:
    - **E-mail para admin** (`sendRemovalEmail`): tabela com projeto, tipo, identificação, e-mail/telefone, mensagem, data. Se upload, anexa o arquivo.
@@ -2312,6 +2315,13 @@ mandar os e-mails) é compartilhado (`registraPedidoPublico`). A ordem é
 honeypot, token, teto de pedidos por IP, Turnstile, validação, acesso ao
 álbum, foto na listagem e então registrar o pedido (nada é ocultado nesse
 caminho); o pedido segue ao painel e por e-mail ao dono.
+
+**O pedido pelo formulário com o link da foto (6.23.0, #503)** vale o mesmo que
+este: `fotoDoLink()` (`src/mesma-foto.js`) reconhece o `?foto=` da galeria (curto
+ou inteiro), `/f/<id>/…`, o download e o link do Drive, acha a foto nas listas do
+D1 e grava `origem: 'galeria'` e os campos da foto, no projeto em que ela está.
+Link que não é de foto, código que serve a duas ou banco fora do ar: o pedido segue
+só com o link, como antes. Teste: `tests/remocao-pelo-link.test.js`.
 
 **Limites** (`src/config.js`): `GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA` = 30 pedidos
 por IP e dia; depois, até `GALERIA_REMOCAO_EMAIL_POR_IP_DIA` = 200 a mais (no

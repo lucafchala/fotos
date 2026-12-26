@@ -16,7 +16,7 @@ const formulario = () => {
 };
 
 describe('remoção na página do evento: diálogo acessível', () => {
-  it.each(['rem-number', 'rem-url', 'rem-file', 'rem-email', 'rem-phone', 'rem-message'])('o campo %s tem <label for>', id => {
+  it.each(['rem-number', 'rem-url', 'rem-file', 'rem-motivo', 'rem-email', 'rem-phone', 'rem-message'])('o campo %s tem <label for>', id => {
     expect(formulario()).toContain(`<label for="${id}"`);
   });
 
