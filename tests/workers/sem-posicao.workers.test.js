@@ -1,8 +1,9 @@
-/* global atob, TransformStream */
+/* global atob, TransformStream, ReadableStream */
 // A limpeza da posição usa TransformStream e um fluxo feito em JS: aqui ela roda no
 // workerd de verdade, com o Content-Length que o download manda (6.35.0).
 import { describe, it, expect } from 'vitest';
 import { semPosicao } from '../../src/sem-posicao.js';
+import { comTamanho } from '../../src/data-download.js';
 
 // O mesmo HEIC de tests/sem-posicao.test.js, com uma posição inventada.
 const HEIC = Uint8Array.from(atob(
@@ -34,5 +35,13 @@ describe('no workerd', () => {
       expect(texto(b)).not.toContain('12,34.9463S');
       expect(texto(b)).toContain('Celular de Teste');
     }
+  });
+
+  // Sem o tamanho declarado, um arquivo cortado no meio chegava como se fosse inteiro.
+  it('com o tamanho declarado, o arquivo inteiro passa e o cortado vira erro', async () => {
+    const corpo = (/** @type {number} */ n) => new ReadableStream({ start(c) { c.enqueue(HEIC.slice(0, n)); c.close(); } });
+    expect((await new Response(comTamanho(corpo(HEIC.length), HEIC.length)).arrayBuffer()).byteLength).toBe(HEIC.length);
+    await expect(new Response(comTamanho(corpo(400), HEIC.length)).arrayBuffer()).rejects.toThrow();
+    expect((await new Response(comTamanho(corpo(400), 0)).arrayBuffer()).byteLength).toBe(400);
   });
 });

@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.35.1] — 26/12/2026
+
+- **O download das fotos volta a mostrar o progresso.** Desde a troca da data (02/12), a foto saía sem dizer o tamanho: o navegador não mostrava quanto faltava, e uma foto cortada no meio do caminho era salva como se estivesse inteira. Agora o corte aparece como erro, e dá para baixar de novo.
+
 ## [6.35.0] — 26/12/2026
 
 - **A foto baixada sai sem a localização.** O celular grava no arquivo a posição de onde a foto foi tirada, e o download do "tamanho máximo" a entregava junto. Agora ela é apagada na entrega (JPEG, HEIC, AVIF e formatos RAW), sem mexer na imagem, na câmera nem no tamanho do arquivo. O arquivo na pasta do Drive continua como está.

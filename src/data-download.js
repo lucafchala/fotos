@@ -1,4 +1,4 @@
-/* global ReadableStream */
+/* global ReadableStream, FixedLengthStream */
 // A foto baixada entra no rolo do celular no DIA DO DOWNLOAD (02/12/2026,
 // pedido do dono). O Fotos do iPhone e o Google Fotos põem a foto na data de
 // captura que vem no EXIF: uma foto de 2023 baixada hoje ia parar lá atrás,
@@ -294,6 +294,23 @@ export async function comDataDoDownload(corpo, agora = new Date()) {
     },
   });
   return { corpo: saida, extra };
+}
+
+/**
+ * O corpo com o tamanho declarado (6.35.1). O Workers manda um fluxo feito em JS sem
+ * Content-Length, mesmo com o cabeçalho posto: o navegador não mostrava quanto falta, e
+ * um arquivo cortado no meio era salvo como se estivesse inteiro. Com o tamanho, o corte
+ * vira erro de download.
+ * @param {ReadableStream<Uint8Array>} corpo
+ * @param {number} bytes o tamanho exato; 0 se não se sabe
+ * @returns {ReadableStream<Uint8Array>}
+ */
+export function comTamanho(corpo, bytes) {
+  if (!(bytes > 0) || typeof FixedLengthStream === 'undefined') return corpo;
+  const { readable, writable } = new FixedLengthStream(bytes);
+  // O erro chega a quem lê pelo próprio fluxo; aqui só não pode ficar solto.
+  corpo.pipeTo(writable).catch(() => {});
+  return readable;
 }
 
 /**
