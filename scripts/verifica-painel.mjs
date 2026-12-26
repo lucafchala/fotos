@@ -1354,6 +1354,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       registra(/1 resolvida · 1 com arquivo no Drive/.test(await recolhidas.innerText()), `${rotulo}: a lista recolhida diz que ainda há arquivo no Drive`, await recolhidas.innerText());
       await aciona(recolhidas, toque);
       registra(await page.locator(`#req-${PEDIDOS_NO_AR[3].id} a[href^="https://drive.google.com/file/d/"]`).count() === 2, `${rotulo}: o cartão resolvido guarda os dois links`);
+      const cores = await page.locator(`#req-${PEDIDOS_NO_AR[3].id} a[href^="https://drive.google.com/file/d/"]`).first().evaluate(a => [getComputedStyle(a).color, getComputedStyle(/** @type {HTMLElement} */ (a.parentElement)).color]);
+      registra(cores[0] === cores[1], `${rotulo}: os links do Drive têm a cor do texto, e não o azul do navegador`, cores);
       await print(page, `${id}-pedidos-cartao-no-drive`);
 
       // A pessoa voltou atrás numa delas: pergunta antes, registra, e a foto fica.

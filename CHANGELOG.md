@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.25.1] — 25/12/2026
+
+- **Links do Drive legíveis no pedido já resolvido.** Saíam no azul do navegador, quase invisível no fundo escuro do painel.
+
 ## [6.25.0] — 25/12/2026
 
 - **Fotos ocultas num projeto que ainda aparecem em outro, à vista do dono (#507).** Ocultar pelo olho vale só para aquele projeto, e a editora do álbum não tinha como saber que a mesma foto estava no projeto do evento. Agora elas aparecem no fim de Pedidos, com "Ocultar também" e "Deixar assim". O bloco só existe quando há alguma, e não manda e-mail.
