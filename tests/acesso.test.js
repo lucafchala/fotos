@@ -418,6 +418,61 @@ describe('quem pediu cancela o próprio pedido (6.31.0, #528)', () => {
   });
 });
 
+// Num celular emprestado, a festa ficava aberta ali por até um ano (6.33.0, #533).
+describe('"Sair deste aparelho", no evento da turma', () => {
+  const sai = (/** @type {string} */ cookie) => worker.fetch(new Request(`${DOMINIO}/api/acesso/sair`, {
+    method: 'POST', redirect: 'manual', body: new URLSearchParams({ slug: FESTA.slug }).toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': ip(), 'Sec-Fetch-Site': 'same-origin', Cookie: cookie },
+  }), env, ctx);
+  const aparelhos = () => db.sqlite.prepare("SELECT COUNT(*) AS n FROM acesso_aparelho WHERE cancelado_em = ''").get()?.n;
+
+  it('o aparelho perde o acesso e a vaga, e uma cópia do cookie não entra mais', async () => {
+    const { acesso, pedido } = await entra();
+    const dentro = await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: acesso });
+    // A faixa não pode afrouxar isto: a festa não fica guardada no aparelho.
+    expect(dentro.headers.get('Cache-Control')).toContain('no-store');
+    const pagina = await dentro.text();
+    expect(pagina).toContain('<summary>Sair deste aparelho</summary>');
+    expect(pagina).toContain('Para voltar, peça acesso de novo.');
+    expect(aparelhos()).toBe(1);
+    const r = await sai(`${acesso}; ${pedido}`);
+    expect(r.status).toBe(303);
+    expect(r.headers.get('Location')).toBe(`/${FESTA.slug}?saiu=1`);
+    expect(cookieDe(r, nomeDoCookie(FESTA.slug))).toBe(`${nomeDoCookie(FESTA.slug)}=`);
+    expect(cookieDe(r, `pedido_${FESTA.slug}`)).toBe(`pedido_${FESTA.slug}=`);
+    expect(aparelhos()).toBe(0);
+    expect(await vePagina(acesso)).toBe(false);
+    // O pedido antigo também não devolve o acesso.
+    expect((await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: pedido })).status).toBe(200);
+    const depois = await (await pede(`${DOMINIO}/${FESTA.slug}?saiu=1`)).text();
+    expect(depois).toContain('<p class="ac-aviso" role="status">Você saiu deste aparelho.</p>');
+    expect(depois).toContain('id="ac-form"');
+  });
+
+  it('só este aparelho: o outro da mesma pessoa continua dentro', async () => {
+    const um = await entra(), dois = await entra();
+    await sai(um.acesso);
+    expect(await vePagina(um.acesso)).toBe(false);
+    expect(await vePagina(dois.acesso)).toBe(true);
+    expect(aparelhos()).toBe(1);
+  });
+
+  it('com o banco fora, o aparelho sai assim mesmo, e o dono fica sabendo da vaga', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { acesso } = await entra();
+    env.CONSENT_DB = { prepare() { throw new Error('D1 fora'); }, batch() { throw new Error('D1 fora'); } };
+    const r = await sai(acesso);
+    expect(r.status).toBe(303);
+    expect(cookieDe(r, nomeDoCookie(FESTA.slug))).toBe(`${nomeDoCookie(FESTA.slug)}=`);
+    expect(JSON.stringify(degradedHealth())).toContain('a vaga de quem saiu não foi liberada');
+  });
+
+  it('a editora e o dono não veem a saída: eles entram por outra porta', async () => {
+    const { acesso } = await entra();
+    expect(await (await pede(`${DOMINIO}/${FESTA.slug}`, { cookie: `${DONO}; ${acesso}` })).text()).not.toContain('Sair deste aparelho');
+  });
+});
+
 describe('a selfie', () => {
   it('os outros dois quadros (?q=2, ?q=3) também só para o dono; o painel traz o desafio e nenhuma conferência', async () => {
     await pedir();

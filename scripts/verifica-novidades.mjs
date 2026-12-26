@@ -154,7 +154,8 @@ async function aparelho(o = {}) {
   await ctx.addInitScript(() => { localStorage.setItem('cookies-ok', '1'); });
   const page = await ctx.newPage();
   const estado = { erros: /** @type {string[]} */ ([]), csp: /** @type {string[]} */ ([]) };
-  page.on('pageerror', e => estado.erros.push(String(e).slice(0, 200)));
+  // A saída da galeria para uma página sem a transição: o Chrome avisa como erro, sem efeito na tela.
+  page.on('pageerror', e => { if (!/Transition was aborted because of invalid state/.test(String(e))) estado.erros.push(String(e).slice(0, 200)); });
   vigiaCsp(page, estado.csp);
   await page.route(/^https:\/\/challenges\.cloudflare\.com\//, r => r.fulfill({ contentType: 'text/javascript', body: TURNSTILE_FALSO }));
   return { ctx, page, estado };
@@ -332,6 +333,26 @@ await cenario('2', 'controle de acesso', async () => {
   await c.page.waitForTimeout(1500);
   registra(await c.page.locator('#en').count() === 0 && (await c.ctx.cookies()).some(k => k.name === 'acesso_controlada'), '2. Aparelho aprovado entra na galeria (cookie acesso_controlada)', { url: c.page.url(), cookies: (await c.ctx.cookies()).map(k => k.name) });
   await foto1(c.page, '2-aprovado-entrou-390');
+
+  // Era um celular emprestado: sair fecha a galeria aqui, apaga o que o site guardou e
+  // devolve a vaga (#533).
+  const dentroDela = () => db.sqlite.prepare("SELECT COUNT(*) AS n FROM acesso_aparelho WHERE cancelado_em = ''").get()?.n;
+  await c.page.evaluate(() => { localStorage.setItem('gal-ultima:controlada', '{}'); });
+  const antesDeSair = dentroDela();
+  await c.page.click('.vd-aviso summary');
+  const toques = await c.page.$$eval('.vd-aviso summary, .vd-aviso button', els => els.map(x => Math.round(x.getBoundingClientRect().height)));
+  const larga = await c.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  registra(toques.length === 2 && toques.every(h => h >= 44) && larga <= 0, '2. Sair deste aparelho: toques de 44 px, sem vazar para o lado', { toques, larga });
+  await foto1(c.page, '2-sair-390');
+  await Promise.all([c.page.waitForNavigation({ timeout: 15000 }).catch(() => {}), c.page.click('.vd-aviso button')]);
+  const sobrou = { url: c.page.url(), aviso: await txt(c.page, '.ac-aviso'), cookies: (await c.ctx.cookies()).map(k => k.name).filter(k => /^(?:acesso|pedido|ctrl)_/.test(k)), guardado: await c.page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('gal-')).length), aparelhos: `${antesDeSair} → ${dentroDela()}` };
+  registra(/Você saiu deste aparelho/.test(sobrou.aviso) && await c.page.locator('#en-senha-form').count() === 1 && !sobrou.cookies.length && sobrou.guardado === 0 && antesDeSair === 1 && dentroDela() === 0,
+    '2. Sair deste aparelho: volta à entrada, sem cookie, sem nada guardado e com a vaga livre', sobrou);
+  await foto1(c.page, '2-saiu-390');
+  await c.page.goBack().catch(() => {});
+  await c.page.waitForTimeout(800);
+  registra(await c.page.locator('.vd-aviso details').count() === 0 && await c.page.locator('a[data-pswp-width], .g-foto, [data-foto]').count() === 0, '2. Sair deste aparelho: o botão voltar não mostra as fotos', c.page.url());
+  limpo(c, '2. Sair deste aparelho');
 
   // Quem pediu muda de ideia: cancela na tela "Pedido enviado", e as fotos do rosto
   // somem do armazenamento na hora (#528).

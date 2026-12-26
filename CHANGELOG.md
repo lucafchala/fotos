@@ -21,6 +21,12 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.33.0] — 26/12/2026
+
+- **"Sair deste aparelho" no evento da turma e nos projetos fechados (#533).** Quem entrava num celular emprestado deixava as fotos abertas ali por até um ano, e só quem aprova podia fechar. Agora a própria pessoa sai, no alto da página: o acesso acaba naquele aparelho, o que o site guardou no navegador é apagado e a vaga volta. Vale para a aprovação, a senha e o código por e-mail.
+- **A festa não fica guardada no aparelho nos últimos dias da validade.** A faixa "Disponível até" trocava a ordem de não guardar a página por uma mais fraca.
+- **Métricas: a lista de erros mostra só erros de verdade.** O Chrome avisa como erro a animação que não acontece ao sair da galeria para outra página, e isso entrava na conta.
+
 ## [6.32.0] — 26/12/2026
 
 - **Painel: o que o site guarda sobre uma pessoa, numa busca só (#531).** Em Ajustes → Dados, "Dados de uma pessoa" procura por nome, e-mail ou telefone nos oito lugares que guardam dado de alguém e prepara a resposta que a LGPD pede: o que há, para que serve, de onde veio e até quando fica. Vem marcado só o que é igual ao que foi escrito; o que só se parece, o dono confere. Se algum lugar não respondeu, a resposta não sai.

@@ -3812,7 +3812,7 @@ ${enabled ? `  if(Math.random()>=${PERF_SAMPLE_RATE})return;
     seen['$'+t]=1;errs.push({k:k,m:t});
   }
   window.addEventListener('error',function(e){if(e&&e.message)report('error',e.message);});
-  window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;report('rejection',r&&r.message?r.message:r);});
+  window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,t=r&&r.message?r.message:r;if(!/^Transition was /.test(t))report('rejection',t);});
   var sent=false;
   function flush(){
     if(sent)return;sent=true;

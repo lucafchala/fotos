@@ -13,7 +13,7 @@ import { html, notFound, signingSecret, mintFormToken, adminHtml, redirect, tooM
 import { podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
 import { ajudaHTML } from './ui/ajuda.js';
 import { contasPublicadas } from './rota-contas.js';
-import { comFaixaDeValidade, respondeControle } from './rota-entrada.js';
+import { comFaixaDoProjeto, respondeControle } from './rota-entrada.js';
 import { assinadorDeFotos, fotoDeCapaDoEvento, originalDoR2, originalNoR2, copiaOriginalParaR2, intervaloPedido, videoDoR2 } from './foto-rota.js';
 import { galeriaHTML } from './ui/galeria.js';
 import { ehPrevia } from './previa.js';
@@ -116,9 +116,9 @@ export async function handleAjuda(request, env, slug, tema, nonce) {
  */
 export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, capSlug = '') {
   const res = await galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlug);
-  // Nos últimos dias da validade (#441): a faixa "Disponível até DD/MM".
+  // Os últimos dias da validade (#441) e a saída de quem entrou (#533).
   const evento = (await getEvents(env)).find(e => e.slug === slug);
-  return evento ? await comFaixaDeValidade(res, evento) : res;
+  return evento ? await comFaixaDoProjeto(res, request, env, evento) : res;
 }
 
 /** @param {Request} request @param {Env} env @param {string} slug @param {URL} url @param {string} nonce @param {ExecutionContext} [ctx] @param {string} [capSlug] */

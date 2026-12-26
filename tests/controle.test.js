@@ -20,6 +20,7 @@ import { saveEvents, getEvents } from '../src/utils.js';
 import { esqueceCancelados, nomeDoCookie } from '../src/acesso.js';
 import {
   normalizaListaDeEmails, emailNaLista, chaveDoEmail, validadeDaGaleria, dataCurta, normalizaDisponivelAte, controleLigado, metodosDoControle,
+  gravaListaDeEmails,
 } from '../src/controle.js';
 import { assinadorDeFotos, urlFoto } from '../src/foto-rota.js';
 import { EMAIL_CODE_DAILY_CAP, ENTRADA_CODE_DAILY_CAP, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from '../src/config.js';
@@ -151,6 +152,71 @@ describe('a tela de entrada', () => {
   it('os scripts dela levam o nonce do cabeçalho', async () => {
     await grava([{ ...PROJ, controleEmail: true }, OUTRO]);
     await confereNonceDaPagina(await pede(`${SITE}/${PROJ.slug}`));
+  });
+});
+
+// Num celular emprestado, o projeto ficava aberto ali até o cookie vencer (6.33.0, #533).
+describe('"Sair deste aparelho"', () => {
+  const sai = (/** @type {string} */ cookie, slug = PROJ.slug, origem = 'same-origin') => worker.fetch(new Request(`${SITE}/api/acesso/sair`, {
+    method: 'POST', redirect: 'manual', body: new URLSearchParams({ slug }).toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': ip(), 'Sec-Fetch-Site': origem, ...(cookie ? { Cookie: cookie } : {}) },
+  }), env, ctx);
+  const porSenha = async () => {
+    await grava([await projeto({ senha: SENHA }), OUTRO]);
+    return cookieDe(await entraPorSenha(SENHA), `ctrl_${PROJ.slug}`);
+  };
+
+  it('quem entrou vê a saída na página do projeto e na galeria; quem não entrou, o dono e o projeto aberto, não', async () => {
+    const cookie = await porSenha();
+    for (const caminho of [`/${PROJ.slug}`, `/galeria/${PROJ.slug}`]) {
+      const r = await pede(`${SITE}${caminho}`, { cookie });
+      const corpo = await r.text();
+      expect(corpo, caminho).toContain('<summary>Sair deste aparelho</summary>');
+      expect(corpo, caminho).toContain('Para voltar, use a senha de novo.');
+      expect(corpo, caminho).toContain(`<form method="post" action="/api/acesso/sair"><input type="hidden" name="slug" value="${PROJ.slug}">`);
+      expect(r.headers.get('Cache-Control'), caminho).toMatch(/private|no-store/);
+      for (const outro of ['', DONO, `${DONO}; ${cookie}`]) expect((await abre(caminho, outro)).corpo, caminho + outro).not.toContain('Sair deste aparelho');
+    }
+    expect((await abre(`/${OUTRO.slug}`, cookie)).corpo).not.toContain('Sair deste aparelho');
+  });
+
+  it('sair apaga os cookies e o que ficou no navegador, e a tela de entrada diz', async () => {
+    const cookie = await porSenha();
+    const r = await sai(cookie);
+    expect(r.status).toBe(303);
+    expect(r.headers.get('Location')).toBe(`/galeria/${PROJ.slug}?saiu=1`);
+    expect(r.headers.get('Clear-Site-Data')).toBe('"cache", "storage"');
+    for (const nome of ['ctrl', 'acesso', 'pedido']) expect(linhaDoCookie(r, `${nome}_${PROJ.slug}`), nome).toMatch(/=; Path=\/; Max-Age=0; HttpOnly; Secure; SameSite=Lax$/);
+    const depois = await abre(`/galeria/${PROJ.slug}?saiu=1`);
+    expect(depois.entrada).toBe(true);
+    expect(depois.corpo).toContain('<p class="ac-aviso" role="status">Você saiu deste aparelho.</p>');
+    expect((await abre(`/galeria/${PROJ.slug}`)).corpo).not.toContain('Você saiu');
+  });
+
+  it('por código de e-mail, a volta é outro código', async () => {
+    await grava([{ ...PROJ, controleEmail: true }, OUTRO]);
+    await gravaListaDeEmails(db, PROJ.slug, [{ k: 'e:ana@example.com', t: 'ana@example.com' }]);
+    const { token } = await (await pedeCodigo('ana@example.com')).json();
+    await assenta();
+    const cookie = cookieDe(await confirma({ email: 'ana@example.com', code: codigoDoEmail(), token }), `ctrl_${PROJ.slug}`);
+    expect((await abre(`/galeria/${PROJ.slug}`, cookie)).corpo).toContain('Para voltar, peça outro código.');
+  });
+
+  it('de outro site, 403; num projeto aberto ou que não existe, 404: ninguém é posto para fora por um link', async () => {
+    const cookie = await porSenha();
+    expect((await sai(cookie, PROJ.slug, 'cross-site')).status).toBe(403);
+    for (const slug of [OUTRO.slug, 'nao-existe', '../x', '']) expect((await sai(cookie, slug)).status, slug).toBe(404);
+    expect((await pede(`${SITE}/api/acesso/sair`, { cookie })).status).not.toBe(303);
+  });
+
+  it('nos últimos dias da validade, a faixa é uma só, com o prazo e a saída', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-10T15:00:00Z'), toFake: ['Date'] });
+    const p = await projeto({ senha: SENHA });
+    await grava([{ ...p, disponivelAte: '2026-12-20T13:00:00.000Z' }, OUTRO]);
+    const cookie = cookieDe(await entraPorSenha(SENHA), `ctrl_${PROJ.slug}`);
+    const { corpo } = await abre(`/galeria/${PROJ.slug}`, cookie);
+    expect(corpo.match(/<div class="vd-aviso"/g)).toHaveLength(1);
+    expect(corpo).toMatch(/<div class="vd-aviso"><span>Disponível até 20\/12<\/span><details><summary>Sair deste aparelho/);
   });
 });
 
