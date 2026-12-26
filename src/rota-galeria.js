@@ -34,6 +34,7 @@ import { albumRecebeEnvio } from './rota-envio.js';
 import { pastasComArquivo } from './snapshot.js';
 import { nomeAmigavel } from './nomes.js';
 import { comDataDoDownload, ehJpeg } from './data-download.js';
+import { formatoComPosicao, semPosicao } from './sem-posicao.js';
 import { dataSecurityHeaders } from './security.js';
 import { qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
 
@@ -684,7 +685,9 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
     if (tamanho && extra) h.set('Content-Length', String(Number(tamanho) + extra));
     return new Response(corpo, { status: 200, headers: h });
   }
-  return new Response(up.body, { status: 200, headers: h });
+  // HEIC e RAW de celular: a data fica, a posição de onde a foto foi tirada sai.
+  const formato = up.body && !achado.live && !ehVideo(foto) ? formatoComPosicao(tipo, alvoFoto[3]) : '';
+  return new Response(formato && up.body ? await semPosicao(up.body, formato) : up.body, { status: 200, headers: h });
 }
 
 /**

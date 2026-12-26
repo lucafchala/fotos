@@ -183,10 +183,10 @@ nem de pasta).
   sistema entrega do seletor de fotos — o iPhone pode converter HEIC em JPEG e
   manda só a foto parada de um Live Photo.
 - **Localização**: o arquivo sobe como está, com os metadados que o aparelho
-  gravou (inclusive a localização, se houver). A galeria não lê a localização,
-  mas quem baixa no "tamanho máximo" recebe o arquivo original. É o mesmo de
-  quem envia pela pasta do Drive; a Política de Privacidade diz isso a quem
-  envia.
+  gravou (inclusive a localização, se houver). Quem baixa pelo site recebe a
+  foto sem ela (6.35.0, `src/sem-posicao.js`), mas o arquivo na pasta do Drive
+  continua com a localização, para quem tem o link da pasta. É o mesmo de quem
+  envia pelo Drive; a Política de Privacidade diz isso a quem envia.
 
 ## Healthz
 

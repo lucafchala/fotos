@@ -90,7 +90,7 @@ let ultimoAlertaDeErro = null;
 // Terms of Service version (the "Atualizada em" date, YYYY-MM-DD). Bump whenever the
 // Terms text changes — every image-use consent record pins the version the visitor
 // accepted, so old acceptances stay tied to the exact text they agreed to.
-export const TERMS_VERSION = '2026-12-23';
+export const TERMS_VERSION = '2026-12-26';
 
 // A data da Política de Privacidade (AAAA-MM-DD): mudou o texto dela, mude aqui.
 // Um lugar só: escrita em privacy.js e de novo em legal.js, a Central dizia
@@ -2330,7 +2330,7 @@ const HEIF_META_ITEM_TYPES = new Set([
 // faz um leitor que pede o EXIF *explicitamente* receber lixo: o Pillow, por
 // exemplo, levanta "not a TIFF file". Em vez de um buraco, deixamos um EXIF
 // VÁLIDO E VAZIO — cabeçalho TIFF com zero entradas — e o resto zerado.
-const EXIF_VAZIO = [
+export const EXIF_VAZIO = [
   0x00, 0x00, 0x00, 0x00, // exif_tiff_header_offset: o TIFF começa logo em seguida
   0x4D, 0x4D, 0x00, 0x2A, // 'MM\0*' — TIFF big-endian
   0x00, 0x00, 0x00, 0x08, // IFD0 fica no byte 8
@@ -2406,7 +2406,47 @@ function stripHeif(bytes) {
   if (top.some(b => b.type === 'moov')) return null;
 
   const meta = top.find(b => b.type === 'meta');
-  if (!meta) return null;
+  const faixas = meta && faixasDeMetadado(bytes, view, meta, bytes.length);
+  if (!faixas) return null;
+  const { redact, iinf } = faixas;
+
+  // Caixa `uuid` no topo é o outro lugar onde XMP/EXIF costuma aparecer, fora
+  // da tabela de itens. Zerar o conteúdo mantém a caixa (e o tamanho) válida.
+  for (const b of top) if (b.type === 'uuid') redact.push([b.dataStart + 16, b.end, 'uuid']);
+
+  const out = new Uint8Array(bytes);
+  for (const [from, to, tipo] of redact) {
+    out.fill(0, from, to);
+    if (tipo === 'Exif' && to - from >= EXIF_VAZIO.length) out.set(EXIF_VAZIO, from);
+  }
+
+  // Varredura final: se uma assinatura de metadado sobreviveu, havia cópia que
+  // as tabelas não declaravam. Recusar é a resposta certa — o portão do
+  // chamador existe justamente para o caso de não termos certeza.
+  //
+  // Fora da varredura fica o `iinf`, e só ele: ali moram os NOMES dos itens, e
+  // um item de EXIF se chama literalmente "Exif". O `\0` que termina o nome
+  // seguido do primeiro byte do tamanho da próxima caixa forma "Exif\0\0" sem
+  // haver EXIF algum — e a limpeza inteira era recusada por causa disso. Só um
+  // arquivo escrito por um codificador de verdade mostrou isso; a fixture
+  // sintética batia com o parser porque fomos nós que escrevemos as duas.
+  const varrer = [[0, iinf.dataStart], [iinf.end, out.length]];
+  for (const sig of METADATA_SIGNATURES) {
+    for (const [from, to] of varrer) if (indexOfAscii(out.subarray(from, to), sig) >= 0) return null;
+  }
+  return out;
+}
+
+/**
+ * Onde moram os itens de metadado (EXIF e XMP) de um HEIF, pelas tabelas da caixa
+ * `meta`. Null a qualquer coisa que não dê para ler por completo.
+ * @param {Uint8Array} bytes o arquivo, ou só o começo dele, até o fim da `meta`
+ * @param {DataView} view
+ * @param {{ dataStart: number, end: number }} meta
+ * @param {number} total o tamanho do arquivo (Infinity quando só se tem o começo)
+ * @returns {{ redact: [number, number, string][], iinf: { dataStart: number, end: number } } | null}
+ */
+function faixasDeMetadado(bytes, view, meta, total) {
   const metaChildren = isoBoxes(bytes, view, meta.dataStart + 4, meta.end); // FullBox: 4 bytes de version+flags
   if (!metaChildren) return null;
 
@@ -2488,37 +2528,32 @@ function stripHeif(bytes) {
         if (base === null) return null;
         const from = base + baseOffset + off;
         const to = from + len;
-        if (from < 0 || to > bytes.length || to < from) return null;
+        if (from < 0 || to > total || to < from) return null;
         redact.push([from, to, itemType]);
       }
     }
   }
+  return { redact, iinf };
+}
 
-  // Caixa `uuid` no topo é o outro lugar onde XMP/EXIF costuma aparecer, fora
-  // da tabela de itens. Zerar o conteúdo mantém a caixa (e o tamanho) válida.
-  for (const b of top) if (b.type === 'uuid') redact.push([b.dataStart + 16, b.end, 'uuid']);
-
-  const out = new Uint8Array(bytes);
-  for (const [from, to, tipo] of redact) {
-    out.fill(0, from, to);
-    if (tipo === 'Exif' && to - from >= EXIF_VAZIO.length) out.set(EXIF_VAZIO, from);
+/**
+ * Os mesmos itens, lendo só o COMEÇO do arquivo (o download passa em fluxo).
+ * @param {Uint8Array} bytes o que já chegou
+ * @returns {[number, number, string][] | 'falta' | 'nao'} 'falta': a `meta` ainda não chegou inteira
+ */
+export function metadadoNoComecoDoHeif(bytes) {
+  const n = bytes.length, view = new DataView(bytes.buffer, bytes.byteOffset, n);
+  let i = 0;
+  while (i + 16 <= n) {
+    const type = String.fromCharCode(bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]);
+    if (i === 0 && type !== 'ftyp') return 'nao';
+    const curto = view.getUint32(i), head = curto === 1 ? 16 : 8;
+    const size = curto === 1 ? view.getUint32(i + 8) * 2 ** 32 + view.getUint32(i + 12) : curto;
+    if (size < head) return 'nao';
+    if (type === 'meta') return i + size > n ? 'falta' : faixasDeMetadado(bytes, view, { dataStart: i + head, end: i + size }, Infinity)?.redact || 'nao';
+    i += size;
   }
-
-  // Varredura final: se uma assinatura de metadado sobreviveu, havia cópia que
-  // as tabelas não declaravam. Recusar é a resposta certa — o portão do
-  // chamador existe justamente para o caso de não termos certeza.
-  //
-  // Fora da varredura fica o `iinf`, e só ele: ali moram os NOMES dos itens, e
-  // um item de EXIF se chama literalmente "Exif". O `\0` que termina o nome
-  // seguido do primeiro byte do tamanho da próxima caixa forma "Exif\0\0" sem
-  // haver EXIF algum — e a limpeza inteira era recusada por causa disso. Só um
-  // arquivo escrito por um codificador de verdade mostrou isso; a fixture
-  // sintética batia com o parser porque fomos nós que escrevemos as duas.
-  const varrer = [[0, iinf.dataStart], [iinf.end, out.length]];
-  for (const sig of METADATA_SIGNATURES) {
-    for (const [from, to] of varrer) if (indexOfAscii(out.subarray(from, to), sig) >= 0) return null;
-  }
-  return out;
+  return 'falta';
 }
 
 /**
