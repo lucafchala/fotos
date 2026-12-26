@@ -3313,10 +3313,10 @@ export async function sendPedidosDeAcessoAlert(env, itens, { imediato = false } 
 // datas; o resto está no painel.
 /**
  * @param {Env} env
- * @param {{ abertos: { titulo: string, menor: boolean, faltam?: number, ate?: string }[], noAr: { titulo: string, onde: string[] }[] }} o
+ * @param {{ abertos: { titulo: string, menor: boolean, faltam?: number, ate?: string }[], noAr: { titulo: string, onde: string[] }[], noDrive?: { titulo: string, arquivos: { id: string, onde: string }[] }[] }} o
  *   `faltam`: dias até o prazo (negativo = venceu); `ate`: o último dia, 'AAAA-MM-DD'
  */
-export async function sendPedidosParadosAlert(env, { abertos, noAr }) {
+export async function sendPedidosParadosAlert(env, { abertos, noAr, noDrive = [] }) {
   const apiKey = env.RESEND_API_KEY;
   if (!apiKey || !env.ADMIN_EMAIL) return false;
   if (!(await cotaDeEmail(env, 'alerta'))) return false;
@@ -3332,17 +3332,19 @@ export async function sendPedidosParadosAlert(env, { abertos, noAr }) {
   const li = 'style="margin-bottom:8px"';
   const listaAbertos = abertos.map(p => `<li ${li}><strong>${esc(p.titulo)}</strong>: ${prazo(p)}.${p.menor ? ' <strong style="color:#b00020">Prioridade: menor de idade.</strong>' : ''}</li>`).join('');
   const listaNoAr = noAr.map(p => `<li ${li}>A do pedido de <strong>${esc(p.titulo)}</strong> ainda aparece em: ${esc(p.onde.join(', '))}.</li>`).join('');
+  const listaNoDrive = noDrive.map(p => `<li ${li}>A do pedido de <strong>${esc(p.titulo)}</strong>: ${p.arquivos.map(a => `<a href="https://drive.google.com/file/d/${esc(a.id)}/view">${esc(a.onde)}</a>`).join(', ')}.</li>`).join('');
   const html = `
 <div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1a1a1a">
-  <h2 style="font-size:18px;margin-bottom:4px">Pedidos de remoção esperando você</h2>
+  <h2 style="font-size:18px;margin-bottom:4px">${abertos.length || noAr.length ? 'Pedidos de remoção esperando você' : 'Falta apagar do Drive'}</h2>
   <p style="color:#888;font-size:13px;margin-bottom:20px">fotos.lucafchala.com</p>
   ${listaAbertos ? `<ul style="font-size:14px;line-height:1.6;padding-left:18px">${listaAbertos}</ul>` : ''}
   ${listaNoAr ? `<p style="font-size:14px;line-height:1.6;margin-bottom:4px"><strong>Fotos removidas a pedido que ainda aparecem no site:</strong></p><ul style="font-size:14px;line-height:1.6;padding-left:18px">${listaNoAr}</ul>` : ''}
+  ${listaNoDrive ? `<p style="font-size:14px;line-height:1.6;margin-bottom:4px"><strong>Fotos removidas a pedido que saíram do site, mas ainda estão no Drive.</strong> Quem tem o link da pasta ainda vê. Abra cada uma e mova para a lixeira:</p><ul style="font-size:14px;line-height:1.6;padding-left:18px">${listaNoDrive}</ul>` : ''}
   <p style="font-size:14px;line-height:1.6"><a href="https://fotos.lucafchala.com/dashboard">Abra o painel</a> e vá em Pedidos.</p>
   <p style="margin-top:20px;font-size:12px;color:#bbb">${dataHoraBR()} · o site promete responder em até ${PEDIDO_PRAZO_DIAS} dias, e em ${PEDIDO_PRAZO_MENOR_DIAS * 24} h quando envolve menor · no máximo um e-mail destes por dia.</p>
 </div>`;
   const quantos = abertos.length === 1 ? 'Pedido de remoção esperando resposta' : `${abertos.length} pedidos de remoção esperando resposta`;
-  const subject = !abertos.length ? 'Foto removida a pedido ainda aparece no site' : vencido ? `Prazo vencido · ${quantos}` : quantos;
+  const subject = !abertos.length ? (noAr.length ? 'Foto removida a pedido ainda aparece no site' : 'Foto removida a pedido ainda está no Drive') : vencido ? `Prazo vencido · ${quantos}` : quantos;
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',

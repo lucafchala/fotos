@@ -2225,6 +2225,8 @@ const PAINEL_SCRIPT = `
     const DRAFT_KEY = 'fotos:draft';
     const DRAFT_MAX_AGE_MS = 3600000; // 1 h — rascunho velho demais confunde mais do que ajuda
     let requestsLoaded = false;
+    /** Qual leitura dos pedidos é a mais nova: a segunda, das pastas do Drive, pode chegar atrasada. */
+    let leituraDosPedidos = 0;
     /** Pedidos já resolvidos cuja foto ainda aparece no site (ver loadRequests). */
     let pedidosNoAr = [];
     let lastFocused = null;
@@ -4384,10 +4386,34 @@ const PAINEL_SCRIPT = `
 
     // ---- Requests ----
     async function loadRequests() {
-      const container = document.getElementById('requests-body');
+      const vez = ++leituraDosPedidos;
       try {
         const data = await api('GET', '/api/removal-requests');
         requestsLoaded = true;
+        desenhaPedidos(data);
+        if (data.some(r => r.pastasAoLado)) completaPedidos(vez, data);
+      } catch(err) {
+        // O motivo e a saída: antes era só "Erro ao carregar", e recarregar a
+        // página inteira era o único jeito (perdendo o que estivesse aberto).
+        document.getElementById('requests-body').innerHTML = '<div class="bloco"><p class="empty">' + esc(err.message || 'Os pedidos não abriram.') + '</p><button type="button" class="btn-sm" data-onclick="loadRequests">Tentar de novo</button></div>';
+      }
+    }
+
+    // O que resta de cada foto na pasta do Instagram e na de vídeos (6.29.0, #522). O
+    // servidor lê o Drive para saber, e demora: os cartões já estão na tela. Só
+    // redesenha se apareceu algo, e deixa abertas as listas que estavam abertas.
+    async function completaPedidos(vez, antes) {
+      let data;
+      try { data = await api('GET', '/api/removal-requests?pastas=1'); } catch(err) { return; }
+      const quantos = lista => lista.reduce((n, r) => n + (r.noDrive ? r.noDrive.length : 0), 0);
+      if (vez !== leituraDosPedidos || quantos(data) === quantos(antes)) return;
+      const abertas = [...document.querySelectorAll('[id^="ritems-"]')].filter(x => x.style.display !== 'none').map(x => x.id.slice(7));
+      desenhaPedidos(data);
+      abertas.forEach(toggleResolved);
+    }
+
+    function desenhaPedidos(data) {
+        const container = document.getElementById('requests-body');
         // Resolvido, mas a foto ainda aparece em algum lugar (noAr, do servidor):
         // conta e fica à vista como um pendente, porque a promessa não se cumpriu.
         const noAr = r => Array.isArray(r.noAr) && r.noAr.length > 0;
@@ -4508,11 +4534,6 @@ const PAINEL_SCRIPT = `
             \${resolvedHTML}
           </div>\`;
         }).join('');
-      } catch(err) {
-        // O motivo e a saída: antes era só "Erro ao carregar", e recarregar a
-        // página inteira era o único jeito (perdendo o que estivesse aberto).
-        container.innerHTML = '<div class="bloco"><p class="empty">' + esc(err.message || 'Os pedidos não abriram.') + '</p><button type="button" class="btn-sm" data-onclick="loadRequests">Tentar de novo</button></div>';
-      }
     }
 
     function toggleResolved(gi) {

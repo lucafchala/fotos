@@ -427,7 +427,7 @@ const worker = {
       const resolveMatch = path.match(RESOLVE_REQUEST_PATH_RE);
       if (resolveMatch && method === 'PUT') return await insiste(ctx, () => handleResolveRequest(request, env, resolveMatch[1], ctx));
       const fotoRemovidaMatch = path.match(FOTO_REMOVIDA_PATH_RE);
-      if (fotoRemovidaMatch && method === 'POST') return await insiste(ctx, () => handleFotoRemovidaNoAr(request, env, fotoRemovidaMatch[1]));
+      if (fotoRemovidaMatch && method === 'POST') return await insiste(ctx, () => handleFotoRemovidaNoAr(request, env, fotoRemovidaMatch[1], ctx));
 
       // Evento só para aprovados (v6.3.0): o pedido com a selfie (público) e o
       // que o dono e a editora fazem com ele.

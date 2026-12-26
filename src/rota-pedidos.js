@@ -11,7 +11,7 @@ import { verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
 import {
   FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, FORM_LIMIT_PER_HOUR, EMAIL_RE, CORPO_FORMULARIO_MAX, CORPO_REMOCAO_MAX, GALERIA_MAX_OCULTAS,
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
-  PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS, PEDIDO_LEMBRETE_DIAS, PEDIDO_LEMBRETE_MENOR_DIAS, PEDIDO_LEMBRETE_ATRASO_DIAS,
+  PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS, PEDIDO_LEMBRETE_DIAS, PEDIDO_LEMBRETE_MENOR_DIAS, PEDIDO_LEMBRETE_ATRASO_DIAS, AO_LADO_ESPERA_MS,
 } from './config.js';
 import { MudouNoMeio } from './gravacao.js';
 import { signingSecret, mintFormToken, verifyTurnstile, readJsonBody, html, jsonErr, jsonOk, checkAuth, notFound } from './respostas.js';
@@ -22,6 +22,7 @@ import { idDriveValido, normalizaOcultas, normalizaPendentes, pastaDoDrive, list
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
 import { arquivosNoDrive, fotoDoLink, lugaresDasFotos, medidasDaFoto, ondeAparecem } from './mesma-foto.js';
 import { opcoesDaLista } from './sumiram.js';
+import { arquivosAoLado, temPastaAoLado } from './ao-lado.js';
 import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
 
 /**
@@ -548,7 +549,75 @@ export async function handleGetRemovalRequests(request, env) {
   if (authErr) return authErr;
   // O que passou dos 180 dias guarda só a foto (6.28.0, #519): não há mais pedido para
   // mostrar, a não ser que ela volte ao ar.
-  return jsonOk((await comOndeAparecem(env, await listaPedidos(env))).filter(r => !r.soFoto || r.noAr).sort(porCriacaoDesc));
+  const pedidos = (await comOndeAparecem(env, await listaPedidos(env))).filter(r => !r.soFoto || r.noAr).sort(porCriacaoDesc);
+  // `pastas=1`: também o que resta na pasta do Instagram e na de vídeos. Lê o Drive, e
+  // por isso o painel pede numa segunda vez, com os cartões já na tela.
+  return jsonOk(new URL(request.url).searchParams.get('pastas') === '1' ? await comPastasAoLado(env, pedidos) : pedidos);
+}
+
+/**
+ * Soma ao `noDrive` de cada foto removida o que as pastas ao lado ainda têm dela
+ * (6.29.0, #522, src/ao-lado.js). Olha as de todo projeto em que a foto está, e não
+ * só as do projeto do pedido. Nunca lança: sem conseguir, devolve os pedidos como estão.
+ * @param {Env} env
+ * @param {Pedido[]} pedidos
+ * @returns {Promise<Pedido[]>}
+ */
+async function comPastasAoLado(env, pedidos) {
+  try {
+    const mandados = pedidos.filter(r => r.fotoId && mandouRemover(r));
+    if (!mandados.length) return pedidos;
+    const [events, lugares] = await Promise.all([getEvents(env, true), lugaresDasFotos(env, mandados.map(fotoDoPedido))]);
+    /** @type {Map<import('./utils.js').Evento, Pedido[]>} */
+    const porProjeto = new Map();
+    for (const r of mandados) {
+      for (const e of projetosDaFoto(events, r, (lugares && lugares.get(r.fotoId)) || [])) {
+        if (temPastaAoLado(e)) porProjeto.set(e, [...(porProjeto.get(e) || []), r]);
+      }
+    }
+    /** @type {Map<string, { id: string, onde: string }[]>} */
+    const achados = new Map();
+    await Promise.all([...porProjeto].map(async ([e, rs]) => {
+      const porFoto = await arquivosAoLado(env, e, rs.map(fotoDoPedido));
+      for (const r of rs) if (porFoto.has(r.fotoId)) achados.set(r.id, [...(achados.get(r.id) || []), .../** @type {any[]} */ (porFoto.get(r.fotoId))]);
+    }));
+    return pedidos.map(r => (achados.has(r.id) ? { ...r, noDrive: [...(r.noDrive || []), .../** @type {any[]} */ (achados.get(r.id))] } : r));
+  } catch (e) {
+    noteDegraded('foto removida: as pastas ao lado não foram conferidas', 'confira a do Instagram e a de vídeos no Drive', e);
+    return pedidos;
+  }
+}
+
+/**
+ * O projeto do pedido e os outros em que há cópia da foto.
+ * @param {import('./utils.js').Evento[]} events
+ * @param {Pedido} r
+ * @param {import('./mesma-foto.js').Copia[]} lugares
+ */
+const projetosDaFoto = (events, r, lugares) => {
+  const doPedido = indiceDoProjeto(events, r);
+  return events.filter((e, i) => i === doPedido || lugares.some(c => c.slug === e.slug));
+};
+
+/**
+ * O mesmo, para a resposta de quem acabou de remover. A pasta pode ser grande e
+ * ainda não ter sido lida: passou do tempo, os links aparecem depois, no cartão.
+ * @template {Partial<Feito>} T
+ * @param {Env} env
+ * @param {Pedido} req
+ * @param {T} feito
+ * @param {ExecutionContext} [ctx]
+ * @returns {Promise<T>}
+ */
+async function somaPastasAoLado(env, req, feito, ctx) {
+  const tudo = comPastasAoLado(env, [{ ...req, resolved: true, desfecho: 'removida', noDrive: feito.noDrive }]);
+  ctx?.waitUntil(tudo);
+  /** @type {(v: null) => void} */
+  let desiste = () => {};
+  const relogio = setTimeout(() => desiste(null), AO_LADO_ESPERA_MS);
+  const prontos = await Promise.race([tudo, /** @type {Promise<null>} */ (new Promise(ok => { desiste = ok; }))]);
+  clearTimeout(relogio);
+  return prontos && prontos[0].noDrive ? { ...feito, noDrive: prontos[0].noDrive } : feito;
 }
 
 /**
@@ -584,7 +653,8 @@ async function comOndeAparecem(env, requests) {
     // Fora do site, mas ainda na pasta (6.22.0, #501): quem tem o link da pasta
     // do Drive continua vendo o arquivo.
     const noDrive = arquivosNoDrive(events, dela);
-    return { ...r, ...(noAr.length ? { noAr } : {}), ...(noDrive.length ? { noDrive } : {}) };
+    const pastasAoLado = projetosDaFoto(events, r, dela).some(temPastaAoLado);
+    return { ...r, ...(noAr.length ? { noAr } : {}), ...(noDrive.length ? { noDrive } : {}), ...(pastasAoLado ? { pastasAoLado } : {}) };
   };
   return requests.map(comOndeEsta);
 }
@@ -619,7 +689,9 @@ function diaDeLembrar(r, dias) {
  * O lembrete ao dono (6.21.0, #499): os pedidos de remoção que esperam resposta,
  * com o prazo de cada um, e as fotos removidas a pedido que ainda aparecem em
  * algum projeto. Sai quando algum pedido chega a um dos dias de lembrar, ou
- * enquanto houver foto no ar. Roda uma vez por dia, e por isso não guarda nada.
+ * enquanto houver foto no ar. Às segundas, também as que saíram do site e ainda têm
+ * arquivo no Drive (6.29.0, #522): a remoção só termina quando ele for apagado.
+ * Roda uma vez por dia, e por isso não guarda nada.
  * @param {Env} env
  * @param {Date} [agora]
  * @returns {Promise<boolean>} true se o e-mail saiu
@@ -628,7 +700,9 @@ export async function lembraPedidosParados(env, agora = new Date()) {
   const pedidos = await comOndeAparecem(env, await listaPedidos(env));
   const abertos = pedidos.filter(r => !r.resolved).map(r => ({ r, dias: diasDeEspera(r, agora) }));
   const noAr = pedidos.filter(r => Array.isArray(r.noAr));
-  if (!noAr.length && !abertos.some(x => diaDeLembrar(x.r, x.dias))) return false;
+  const segunda = new Date(hojeEmSaoPaulo(agora) + 'T12:00:00Z').getUTCDay() === 1;
+  const noDrive = segunda ? (await comPastasAoLado(env, pedidos.filter(r => !r.noAr && !r.soFoto))).filter(r => mandouRemover(r) && Array.isArray(r.noDrive)) : [];
+  if (!noAr.length && !noDrive.length && !abertos.some(x => diaDeLembrar(x.r, x.dias))) return false;
   const saiu = await sendPedidosParadosAlert(env, {
     // O de prazo mais curto primeiro; sem data, no fim.
     abertos: abertos.map(({ r, dias }) => ({
@@ -637,8 +711,9 @@ export async function lembraPedidosParados(env, agora = new Date()) {
       ...(dias === null ? {} : { faltam: prazoDoPedido(r) - dias, ate: diaMenos(hojeEmSaoPaulo(new Date(r.createdAt)), -prazoDoPedido(r)) }),
     })).sort((a, b) => (a.faltam ?? Infinity) - (b.faltam ?? Infinity)),
     noAr: noAr.map(r => ({ titulo: tituloDoPedido(r), onde: r.noAr })),
+    noDrive: noDrive.map(r => ({ titulo: tituloDoPedido(r), arquivos: r.noDrive })),
   });
-  if (!saiu) noteDegraded('lembrete de pedidos de remoção não saiu', `${abertos.length} esperando, ${noAr.length} foto(s) removida(s) ainda no ar`);
+  if (!saiu) noteDegraded('lembrete de pedidos de remoção não saiu', `${abertos.length} esperando, ${noAr.length} foto(s) removida(s) ainda no ar, ${noDrive.length} ainda no Drive`);
   return saiu;
 }
 
@@ -650,8 +725,9 @@ export async function lembraPedidosParados(env, agora = new Date()) {
  * @param {Request} request
  * @param {Env} env
  * @param {string} id
+ * @param {ExecutionContext} [ctx]
  */
-export async function handleFotoRemovidaNoAr(request, env, id) {
+export async function handleFotoRemovidaNoAr(request, env, id, ctx) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
   const body = await readJsonBody(request);
@@ -665,7 +741,7 @@ export async function handleFotoRemovidaNoAr(request, env, id) {
   /** @type {Record<string, [string, string]>} */
   const revs = {};
   const { motivo, ...feito } = await aplicaDesfechoDaFoto(env, req, 'removida', revs);
-  return motivo ? jsonErr(motivo, 409) : jsonOk({ id, ...feito, revs });
+  return motivo ? jsonErr(motivo, 409) : jsonOk({ id, ...await somaPastasAoLado(env, req, feito, ctx), revs });
 }
 
 /**
@@ -758,7 +834,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
       : 'Nenhum e-mail de confirmação foi enviado.';
     return jsonErr(`O pedido não foi marcado como resolvido: o banco de dados do site não respondeu. ${email} Tente de novo em alguns minutos.`, 503);
   }
-  return jsonOk({ ...resolvido, revs, ...feito });
+  return jsonOk({ ...resolvido, revs, ...(mandouRemover(resolvido) && req.fotoId ? await somaPastasAoLado(env, req, feito, ctx) : feito) });
 }
 
 /**

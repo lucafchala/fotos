@@ -21,6 +21,12 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.29.0] — 26/12/2026
+
+- **Depois de remover uma foto a pedido, o painel mostra também o arquivo da pasta "Para o Instagram" e o da pasta de vídeos (#522).** A página do evento oferece essas pastas, e a versão que está nelas continuava à vista sem ninguém avisar. O link aparece logo depois de remover e no cartão resolvido.
+- **Lembrete do que ficou no Drive.** Às segundas, o e-mail das 9h lista as fotos removidas a pedido que ainda têm arquivo no Drive, com os links.
+- **Live Photo:** o vídeo dele entra na lista do que apagar, e não vira item da galeria quando só a foto é apagada.
+
 ## [6.28.0] — 25/12/2026
 
 - **A remoção de uma foto não vence mais com o pedido (#519).** O pedido resolvido era apagado depois de 180 dias, por causa dos dados de quem pediu, e com ele iam as proteções que impedem a foto de voltar. Agora saem os dados da pessoa e fica só a identificação da foto. Se ela reaparecer, mesmo anos depois, o painel acusa. A política de privacidade e a de retenção dizem isso.
