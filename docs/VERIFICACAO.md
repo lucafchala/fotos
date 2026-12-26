@@ -677,6 +677,22 @@ Duas coisas que confundem na primeira vez:
 
 ---
 
+### O navegador dos roteiros vem com limites desligados
+
+O Playwright abre o Chromium com proteções a menos, e um defeito que só aparece com elas
+passa no roteiro e chega a quem usa. Três já custaram caro (26/12/2026):
+
+| Desligado por padrão | O que ficava escondido | Onde está ligado |
+| --- | --- | --- |
+| `--disable-ipc-flooding-protection` (200 trocas de endereço em 10 s; no Safari, 100, com erro) | o visor trocava o endereço a cada foto e travava com a seta apertada (6.35.4) | `verifica-galeria.mjs` |
+| `--disable-back-forward-cache` (a página anterior guardada na memória) | o botão voltar reabrir a tela de quem já saiu (no dash, reabria) | `verifica-painel.mjs`, `verifica-novidades.mjs` |
+| `--disable-popup-blocking` | `window.open` depois de um `await`, que o navegador de verdade barra | em nenhum: o site não usa `window.open` |
+
+Roteiro novo que mexa com histórico, com a volta ou com janela: ligue a proteção dele com
+`ignoreDefaultArgs`.
+
+---
+
 ## 5b. Olhar a produção depois do deploy
 
 ```bash

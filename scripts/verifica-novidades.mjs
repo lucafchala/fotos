@@ -141,6 +141,9 @@ await gravaListaDeEmails(db, 'controlada', normalizaListaDeEmails('aluna@exemplo
 const browser = await chromium.launch({
   executablePath: chromiumLocal(),
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  // A memória de páginas ligada, como para quem usa: é dela que o botão voltar tira a tela
+  // anterior, e o Playwright a desliga.
+  ignoreDefaultArgs: ['--disable-back-forward-cache'],
 });
 // Antes de tudo: "sem violação de CSP" só vale com o vigia provado.
 await provaOVigia(browser, registra);

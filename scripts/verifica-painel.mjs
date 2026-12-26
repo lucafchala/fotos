@@ -157,7 +157,9 @@ function driveFalso(url) {
 // O pixel que vale por toda capa do lh3 (vermelho — por isso as miniaturas das capturas são quadrados vermelhos).
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
-const browser = await chromium.launch({ executablePath: chromiumLocal() });
+// Com a memória de páginas ligada, como para quem usa (o Playwright a desliga): é dela que
+// o botão voltar tira a tela anterior depois de sair.
+const browser = await chromium.launch({ executablePath: chromiumLocal(), ignoreDefaultArgs: ['--disable-back-forward-cache'] });
 // O vigia de CSP enxerga e a política barra o que não tem nonce (scripts/vigia-csp.mjs).
 await provaOVigia(browser, registra);
 
@@ -972,6 +974,8 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await page.waitForSelector('form[action="/dashboard/login"]', { timeout: 10000 });
       const guardado = await page.evaluate(() => [location.pathname, localStorage.getItem('sobra'), sessionStorage.length]);
       registra(JSON.stringify(guardado) === '["/dashboard",null,0]', `${rotulo}: sair leva ao login e não deixa nada guardado no navegador`, guardado);
+      await page.goBack({ waitUntil: 'load' }).catch(() => {});
+      registra(await page.locator('nav.nav').count() === 0 && await page.locator('form[action="/dashboard/login"]').count() === 1, `${rotulo}: depois de sair, o botão voltar não reabre o painel`, page.url());
       const tentaEntrar = (/** @type {string} */ senha) => entraNoPainel(page, w.url, senha).then(() => 'entrou', e => String(e instanceof Error ? e.message : e));
       const comAntiga = await tentaEntrar(SENHA_DE_TESTE);
       registra(/login recusado/.test(comAntiga), `${rotulo}: a senha antiga não entra mais`, comAntiga);
