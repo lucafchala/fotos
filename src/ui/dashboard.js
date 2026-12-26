@@ -1033,6 +1033,14 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .pa-filhas a{font-size:.8rem;color:var(--text2)}
     .pa-nota{font-size:.75rem;color:var(--text3);margin-top:.35rem}
     .pa-falta{margin:.9rem 0 .35rem}
+    .pa-google{margin-top:1rem;border-top:1px solid var(--border);padding-top:.35rem}
+    .pa-google summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.85rem;color:var(--text)}
+    .pa-google summary::before{content:'▸';width:1.1rem;color:var(--text3)}
+    .pa-google[open] summary::before{content:'▾'}
+    .pa-google .pa-falta{margin-top:0;font-size:.8rem;line-height:1.55;color:var(--text2)}
+    .pa-google .pa-falta a{font-size:inherit;display:inline;padding:0}
+    .pa-endereco{display:flex;align-items:center;gap:.6rem}
+    .pa-endereco code{flex:1;min-width:0;font-size:.72rem;overflow-wrap:anywhere;color:var(--text2)}
     .pa-alerta{font-size:.8rem;line-height:1.5;color:var(--red-texto);border:1px solid var(--red);border-radius:8px;padding:.6rem .75rem;margin:.5rem 0 0}
     /* confirm dialog */
     .confirm-sheet{background:var(--bg);width:100%;max-width:400px;border-radius:14px;border:1px solid var(--border);overflow:hidden;margin:0 1rem}
@@ -4561,12 +4569,40 @@ const PAINEL_SCRIPT = `
 
     // Logo depois de remover. O texto do aviso vem junto: por cima do aviso comum,
     // a folha o esconderia. \`atencao\`: algo dele não saiu como devia.
-    function mostraNoDrive(texto, arquivos, atencao) {
-      const folha = abreFolha('', 'Falta apagar do Drive', texto, document.getElementById('h-pedidos'));
+    function mostraOQueFalta(texto, r, atencao) {
+      const arquivos = r.noDrive || [];
+      const folha = abreFolha('', arquivos.length ? 'Falta apagar do Drive' : 'Falta tirar do Google', texto, document.getElementById('h-pedidos'));
       folha.q('#pa-aviso').textContent = texto;
       if (atencao) folha.q('#pa-aviso').classList.add('pa-alerta');
-      folha.q('#pa-corpo').innerHTML = '<p class="pa-falta">Quem tem o link da pasta ainda vê o arquivo. ' + (arquivos.length === 1 ? 'Abra e mova' : 'Abra cada um e mova') + ' para a lixeira:</p><ul class="pa-lista pa-drive">'
-        + linksDoDrive(arquivos).map(l => '<li>' + l + '</li>').join('') + '</ul>';
+      folha.q('#pa-corpo').innerHTML = (arquivos.length ? '<p class="pa-falta">Quem tem o link da pasta ainda vê o arquivo. ' + (arquivos.length === 1 ? 'Abra e mova' : 'Abra cada um e mova') + ' para a lixeira:</p><ul class="pa-lista pa-drive">'
+        + linksDoDrive(arquivos).map(l => '<li>' + l + '</li>').join('') + '</ul>' : '') + tiraDoGoogle(r);
+      folha.q('#pa-corpo').addEventListener('click', ev => {
+        const btn = ev.target.closest('[data-endereco]');
+        if (btn) copiaEndereco(btn);
+      });
+    }
+    /** Há algo a fazer fora do site? No pedido que envolve menor, o Google conta. */
+    const faltaAlgo = r => !!r && !!(r.noDrive || (r.noGoogle && r.prioridade));
+
+    // O Google só esquece a foto quando passar de novo, e isso pode levar semanas
+    // (6.30.0, #525). Aberto já no pedido que envolve menor: o guia dos direitos
+    // manda pedir sempre.
+    function tiraDoGoogle(r) {
+      if (!r.noGoogle) return '';
+      const dominios = new Set(r.noGoogle.map(u => u.split('/')[2])).size;
+      return '<details class="pa-google"' + (r.prioridade ? ' open' : '') + '><summary>' + (r.prioridade ? 'Envolve menor: tire também do Google' : 'A foto já aparece no Google?') + '</summary>'
+        + '<p class="pa-falta">Ele só esquece a foto quando passar de novo pelo site, e isso pode levar semanas. Para tirar logo, abra <a href="https://search.google.com/search-console/removals" target="_blank" rel="noopener noreferrer">Remoções, no Search Console</a>, toque em "Nova solicitação", marque "Remover todos os URLs com este prefixo" e cole ' + (dominios > 1 ? 'cada endereço (antes, escolha o site dele no alto da página)' : r.noGoogle.length > 1 ? 'cada endereço' : 'o endereço') + ':</p>'
+        + '<ul class="pa-lista">' + r.noGoogle.map(u => '<li class="pa-endereco"><code>' + esc(u) + '</code><button type="button" class="btn-sm" data-endereco="' + esc(u) + '">Copiar</button></li>').join('') + '</ul></details>';
+    }
+    async function copiaEndereco(btn) {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.endereco);
+        btn.textContent = 'Copiado';
+      } catch (e) {
+        // Sem permissão para copiar: deixa o endereço selecionado, pronto para o Ctrl+C.
+        window.getSelection().selectAllChildren(btn.previousElementSibling);
+        btn.textContent = 'Copie à mão';
+      }
     }
 
     // Uma foto removida a pedido que ainda aparece: a cópia noutro projeto, ou
@@ -4590,7 +4626,7 @@ const PAINEL_SCRIPT = `
         await loadRequests();
         const texto = ocultar ? 'Foto oculta (some para todos em até 2 min).' + textoDasCopias(r) : fora ? 'Registrado. Para mostrar a foto de novo, use o olho dela na galeria.' : 'A foto fica na galeria.';
         const atencao = !!r && !!(r.semVaga || r.semConferirCopias);
-        if (r && r.noDrive) mostraNoDrive(texto, r.noDrive, atencao);
+        if (faltaAlgo(r)) mostraOQueFalta(texto, r, atencao);
         else toast(texto, atencao ? 'err' : 'ok');
       } catch(err) {
         toast(err.message || 'Erro.', 'err');
@@ -4679,7 +4715,7 @@ const PAINEL_SCRIPT = `
         const texto = (desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria.' : desfecho === 'removida' ? 'Foto removida da galeria.' + textoDasCopias(pedido) : 'Solicitação marcada como resolvida.')
           + (avisada ? ' A pessoa foi avisada por e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.');
         const atencao = !avisada || !!(pedido.semVaga || pedido.semConferirCopias);
-        if (pedido && pedido.noDrive) mostraNoDrive(texto, pedido.noDrive, atencao);
+        if (faltaAlgo(pedido)) mostraOQueFalta(texto, pedido, atencao);
         else toast(texto, atencao ? 'err' : 'ok');
       } catch(err) {
         toast(err.message || 'Erro.', 'err');

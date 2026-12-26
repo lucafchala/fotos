@@ -5,7 +5,7 @@ import { supportHTML } from './ui/support.js';
 import {
   lerFormulario, checkRateLimit, noteKvFailure, noteDegraded, sendSupportEmail, sendErrorAlert, getEvents, validateSlug, generateId, isLikelyImage,
   stripImageMetadata, errMessage, CorpoGrandeDemais, sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, saveEvents,
-  hojeEmSaoPaulo, diaMenos, sendPedidosParadosAlert,
+  hojeEmSaoPaulo, diaMenos, sendPedidosParadosAlert, origemDoAlbum,
 } from './utils.js';
 import { verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
 import {
@@ -23,6 +23,7 @@ import { apagaCopiasDasOcultadas } from './foto-copias.js';
 import { arquivosNoDrive, fotoDoLink, lugaresDasFotos, medidasDaFoto, ondeAparecem } from './mesma-foto.js';
 import { opcoesDaLista } from './sumiram.js';
 import { arquivosAoLado, temPastaAoLado } from './ao-lado.js';
+import { galeriaIndexavel } from './sitemap.js';
 import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
 
 /**
@@ -741,7 +742,7 @@ export async function handleFotoRemovidaNoAr(request, env, id, ctx) {
   /** @type {Record<string, [string, string]>} */
   const revs = {};
   const { motivo, ...feito } = await aplicaDesfechoDaFoto(env, req, 'removida', revs);
-  return motivo ? jsonErr(motivo, 409) : jsonOk({ id, ...await somaPastasAoLado(env, req, feito, ctx), revs });
+  return motivo ? jsonErr(motivo, 409) : jsonOk({ id, ...(req.prioridade ? { prioridade: true } : {}), ...await somaPastasAoLado(env, req, feito, ctx), revs });
 }
 
 /**
@@ -847,9 +848,22 @@ export async function handleResolveRequest(request, env, id, ctx) {
  * @property {string} [motivo] por que não deu para cumprir; aí nada foi gravado
  * @property {string[]} [tambem] os outros projetos em que uma cópia dela foi ocultada junto
  * @property {{ id: string, onde: string }[]} [noDrive] os arquivos dela que continuam em alguma pasta do Drive
+ * @property {string[]} [noGoogle] os endereços dela que o Google pode ter guardado, para pedir a retirada
  * @property {string[]} [semVaga] os que têm uma cópia, mas já estão no teto de fotos ocultas
  * @property {boolean} [semConferirCopias] não deu para procurar as cópias (D1 fora do ar)
  */
+
+/**
+ * O começo do endereço da foto e das cópias, para o dono pedir a retirada no Search
+ * Console (6.30.0, #525; passo a passo em docs/RELEASE.md): vale para todos os
+ * tamanhos dela. Só de galeria que o Google pode ler, cada uma no seu domínio.
+ * @param {import('./utils.js').Evento[]} events
+ * @param {import('./mesma-foto.js').Copia[]} lugares
+ */
+const enderecosNoGoogle = (events, lugares) => [...new Set(lugares.flatMap(c => {
+  const e = events.find(x => x.slug === c.slug);
+  return e && galeriaIndexavel(e) ? [`${origemDoAlbum(c.slug)}/f/${c.id}/`] : [];
+}))];
 
 /**
  * O que o dono decidiu sobre a foto de um pedido da galeria.
@@ -925,9 +939,11 @@ export async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
     for (const [antes, depois] of mudou) await apagaCopiasDasOcultadas(env, antes, depois);
   }
   const noDrive = tirar ? arquivosNoDrive(events, lugares) : [];
+  const noGoogle = tirar ? enderecosNoGoogle(events, [{ slug: String(events[idx].slug), id: foto }, ...lugares]) : [];
   return {
     ...(tambem.length ? { tambem } : {}),
     ...(noDrive.length ? { noDrive } : {}),
+    ...(noGoogle.length ? { noGoogle } : {}),
     ...(semVaga.length ? { semVaga } : {}),
     ...(tirar && !achadas ? { semConferirCopias: true } : {}),
   };

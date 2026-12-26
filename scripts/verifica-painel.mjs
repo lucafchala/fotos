@@ -1252,8 +1252,10 @@ for (const [rotulo, viewport, dpr, toque, comEmail] of /** @type {const} */ ([
 
       // "Remover da galeria" no pedido do menor: esconde a foto e resolve.
       await aciona(page.locator(`[data-action="decidirFoto"][data-desfecho="removida"][data-id="${PEDIDOS_GALERIA[0].id}"]`), toque);
-      const m1 = await aviso(page);
-      await espera(page, 600);
+      // Envolve menor: em vez do aviso curto, a folha com o passo do Google (#525).
+      await page.waitForSelector('.pa-sheet .pa-google[open]', { timeout: 6000 });
+      const m1 = (await page.locator('.pa-sheet #pa-aviso').textContent()) || '';
+      registra(/Falta tirar do Google/.test(await page.locator('.pa-sheet').innerText()), `${rotulo}: no pedido do menor, a folha diz que falta tirar do Google`);
       const e1 = evento();
       registra(e1.fotosOcultas.includes(FA) && e1.fotosOcultas.includes(FC) && e1.fotosOcultas.includes(FD) && !e1.fotosOcultas.includes(FB)
         && pedidoNoKv(PEDIDOS_GALERIA[0].id).resolved === true && pedidoNoKv(PEDIDOS_GALERIA[0].id).desfecho === 'removida',
@@ -1266,7 +1268,8 @@ for (const [rotulo, viewport, dpr, toque, comEmail] of /** @type {const} */ ([
         registra(/removida da galeria/i.test(m1) && /e-mail de aviso não saiu/.test(m1) && !/foi avisada/.test(m1) && paraAPessoa === 0,
           `${rotulo}: sem chave do Resend, o aviso diz que o e-mail não saiu`, { aviso: m1, paraAPessoa });
       }
-      await someAviso(page);
+      await page.keyboard.press('Escape');
+      await espera(page, 250);
 
       // "Manter na galeria": a foto segue visível, nada é escondido.
       await aciona(page.locator(`[data-action="decidirFoto"][data-desfecho="mantida_na_galeria"][data-id="${PEDIDOS_GALERIA[1].id}"]`), toque);
@@ -1302,7 +1305,7 @@ for (const [rotulo, viewport, dpr, toque, comEmail] of /** @type {const} */ ([
 // já resolvidos como "removida", cada um com uma cópia no ar no outro projeto, e
 // um quarto por decidir (6.22.0, #501: remover leva aos arquivos no Drive).
 const COPIAS = [[FA, 'COPIA_NO_OUTRO_A1'], [FB, 'COPIA_NO_OUTRO_B2'], [FC, 'COPIA_NO_OUTRO_C3'], ['FOTO_PEDIDO_D_04', 'COPIA_NO_OUTRO_D4']];
-const PEDIDOS_NO_AR = COPIAS.map(([foto], i) => pedidoGaleria('1234'[i].repeat(32), foto, i === 3 ? {} : { resolved: true, desfecho: 'removida', resolvedEmailStatus: 'sent', resolvedAt: new Date(agora - 300e3).toISOString() }));
+const PEDIDOS_NO_AR = COPIAS.map(([foto], i) => pedidoGaleria('1234'[i].repeat(32), foto, i === 3 ? { motivo: 'menor', prioridade: true } : { resolved: true, desfecho: 'removida', resolvedEmailStatus: 'sent', resolvedAt: new Date(agora - 300e3).toISOString() }));
 const SEMENTE_NO_AR = {
   events: JSON.stringify([{ ...EVENTOS[0], fotosOcultas: COPIAS.slice(0, 3).map(c => c[0]), driveUrlInstagram: `https://drive.google.com/drive/folders/${PASTA_IG}` }, ...EVENTOS.slice(1)]),
   categories: JSON.stringify(['Formatura']),
@@ -1350,6 +1353,15 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       registra(links.length === 3 && [...COPIAS[3], IG_DA_ULTIMA].every((foto, i) => links[i].href === `https://drive.google.com/file/d/${foto}/view`) && links[1].texto === EVENTOS[2].title && links[2].texto === `${EVENTOS[0].title} · Para o Instagram`,
         `${rotulo}: um link para cada pasta, o do pedido primeiro, e a do Instagram também (#522)`, links);
       if (toque) registra(links.every(l => l.h >= 44), `${rotulo}: os links do Drive têm 44 px`, links);
+      // Envolve menor: o passo do Google já vem aberto, com o endereço pronto para copiar (#525).
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: w.url });
+      const doGoogle = page.locator('.pa-google[open] [data-endereco]').first();
+      const alturaCopiar = Math.round((await doGoogle.boundingBox())?.height || 0);
+      await aciona(doGoogle, toque);
+      await espera(page, 200);
+      const copiado = await page.evaluate(() => window.navigator.clipboard.readText()).catch(e => String(e));
+      registra(copiado === `https://fotos.lucafchala.com/f/${COPIAS[3][0]}/` && await doGoogle.innerText() === 'Copiado' && (!toque || alturaCopiar >= 44), `${rotulo}: envolve menor, e o endereço para tirar do Google se copia com um toque`, { copiado, alturaCopiar });
+      await print(page, `${id}-pedidos-falta-o-google`);
       await page.keyboard.press('Escape');
       await espera(page, 200);
       registra(await page.locator('.pa-sheet').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'h-pedidos', `${rotulo}: fechar a folha devolve o foco à aba`, await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));

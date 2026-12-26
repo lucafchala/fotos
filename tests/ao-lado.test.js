@@ -147,6 +147,74 @@ describe('logo depois de remover', () => {
   });
 });
 
+describe('no Google (6.30.0, #525)', () => {
+  const endereco = (/** @type {any} */ x = {}) => remove(ambiente([pedido()], /** @type {any} */ (eventos().map(e => ({ ...e, ...x })))).env).then(r => r.json.noGoogle);
+
+  it('a resposta traz o começo do endereço da foto e o da cópia, cada um no seu domínio', async () => {
+    const { env, guarda } = ambiente([pedido()]);
+    guarda('capA', 'entrenos2026', [[COPIA, 6000, 4000, 'FNUSC-222.jpg', 9_000_000]]);
+    expect((await remove(env)).json.noGoogle).toEqual([`https://fotos.lucafchala.com/f/${FOTO}/`, `https://entrenos2026.com/f/${COPIA}/`]);
+    // O arquivo já tinha saído da pasta: o Google pode ter a foto do mesmo jeito.
+    const semLista = ambiente([pedido()]);
+    semLista.env.CONSENT_DB.sqlite.prepare('DELETE FROM galeria_snapshot').run();
+    expect((await remove(semLista.env)).json.noGoogle).toEqual([`https://fotos.lucafchala.com/f/${FOTO}/`]);
+  });
+
+  it('galeria que o Google não lê (família, oculta, em breve): nada a pedir', async () => {
+    expect(await endereco()).toHaveLength(1);
+    for (const x of [{ accessType: 'family' }, { accessType: 'private' }, { visible: false }, { comingSoon: true }]) expect(await endereco(x), JSON.stringify(x)).toBeUndefined();
+  });
+
+  it('manter a foto não fala em Google; "Ocultar agora" fala, e diz se envolve menor', async () => {
+    const { env } = ambiente([pedido()]);
+    expect((await pede(env, `/api/removal-requests/${PEDIDO}/resolve`, 'PUT', { desfecho: 'mantida_na_galeria' })).json.noGoogle).toBeUndefined();
+    const oculta = async (/** @type {any} */ x) => (await pede(ambiente([removido(x)]).env, `/api/removal-requests/${PEDIDO}/foto`, 'POST', { ocultar: true })).json;
+    expect(await oculta({ prioridade: true })).toMatchObject({ prioridade: true, noGoogle: [`https://fotos.lucafchala.com/f/${FOTO}/`] });
+    expect((await oculta({ prioridade: false })).prioridade).toBeUndefined();
+  });
+
+  describe('na folha que aparece depois de remover', () => {
+    const corpo = async (/** @type {any} */ r) => {
+      const p = painel(eventos(), (m, url) => (m === 'PUT' ? [200, { ...removido(), resolvedEmailStatus: 'sent', ...r }] : url.startsWith('/api/removal-requests') ? [200, []] : [200, {}]), ['resolveRequest', 'abreFolha', 'toast', 'copiaEndereco']);
+      /** @type {{ titulo?: string, avisos: string[], el: Record<string, any> }} */
+      const visto = { avisos: [], el: {} };
+      p.g.toast = (/** @type {string} */ m) => visto.avisos.push(m);
+      p.g.abreFolha = (/** @type {string} */ _c, /** @type {string} */ titulo) => {
+        visto.titulo = titulo;
+        return { q: (/** @type {string} */ s) => (visto.el[s] ||= { classList: { add() {} }, addEventListener() {} }) };
+      };
+      await p.g.resolveRequest(PEDIDO, null, 'removida');
+      return { ...visto, p, html: String(visto.el['#pa-corpo']?.innerHTML || '') };
+    };
+    const u = `https://fotos.lucafchala.com/f/${FOTO}/`;
+
+    it('envolve menor: a folha abre mesmo sem nada no Drive, com o passo a passo à vista', async () => {
+      const { titulo, html } = await corpo({ prioridade: true, noGoogle: [u] });
+      expect(titulo).toBe('Falta tirar do Google');
+      expect(html).toContain('<details class="pa-google" open><summary>Envolve menor: tire também do Google</summary>');
+      expect(html).toContain(`<code>${u}</code><button type="button" class="btn-sm" data-endereco="${u}">Copiar</button>`);
+      expect(html).toContain('https://search.google.com/search-console/removals');
+      expect(html).not.toContain('Quem tem o link da pasta');
+      expect(html).toContain('e cole o endereço:</p>');
+      // A cópia no álbum é de outra propriedade do Search Console: escolher o site vem antes.
+      const doAlbum = `https://entrenos2026.com/f/${COPIA}/`;
+      expect((await corpo({ prioridade: true, noGoogle: [u, u + 'x/'] })).html).toContain('e cole cada endereço:</p>');
+      expect((await corpo({ prioridade: true, noGoogle: [u, doAlbum] })).html).toContain('e cole cada endereço (antes, escolha o site dele no alto da página):</p>');
+    });
+
+    it('nos outros pedidos, recolhido; e sem nada no Drive, só o aviso de sempre', async () => {
+      const comDrive = await corpo({ noDrive: [{ id: FOTO, onde: 'FNUSC' }], noGoogle: [u] });
+      expect(comDrive.titulo).toBe('Falta apagar do Drive');
+      expect(comDrive.html).toContain('<details class="pa-google"><summary>A foto já aparece no Google?</summary>');
+      const so = await corpo({ noGoogle: [u] });
+      expect(so.titulo).toBeUndefined();
+      expect(so.avisos).toEqual(['Foto removida da galeria. A pessoa foi avisada por e-mail.']);
+      // Galeria fechada: a folha do Drive não fala em Google.
+      expect((await corpo({ noDrive: [{ id: FOTO, onde: 'FNUSC' }], prioridade: true })).html).not.toMatch(/pa-google|Google/);
+    });
+  });
+});
+
 describe('no cartão resolvido', () => {
   it('a lista de sempre não lê o Drive: só avisa que há pasta ao lado; com pastas=1, traz o que resta lá', async () => {
     const { env } = ambiente([removido(), pedido({ id: 'd'.repeat(16) })]);
