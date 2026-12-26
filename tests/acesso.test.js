@@ -341,6 +341,17 @@ describe('quem pediu cancela o próprio pedido (6.31.0, #528)', () => {
     expect(pedidos()).toHaveLength(1);
   });
 
+  it('quem aprova, com a tela aberta desde antes, lê o que houve', async () => {
+    const cookie = await fez(), { id } = pedidos()[0];
+    await cancela(cookie);
+    for (const decisao of ['aprovar', 'recusar']) {
+      const r = await decide(id, decisao);
+      expect(r.status).toBe(404);
+      expect((await r.json()).error).toBe('Este pedido não está mais aqui: quem pediu cancelou.');
+    }
+    expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM acesso_pessoa').get()).toEqual({ n: 0 });
+  });
+
   it('a tela logo depois de enviar tem o mesmo botão, ligado ao formulário de fora', async () => {
     const html = await pagina();
     const doPedido = html.slice(html.indexOf('<form id="ac-form"'), html.indexOf('</form>'));

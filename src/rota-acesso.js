@@ -14,7 +14,7 @@ import { autorizaNoAlbum } from './rota-previa.js';
 import {
   leAcesso, cookieDeAcesso, pedidoDoAparelho, apagaCookieDoPedido, lePedido as lePedidoDeAcesso, entregaAcesso, cookieDoPedido, nomeLimpo,
   recadoLimpo, descreveAparelho, quadrosDoPedido, pedeAcesso, contaPendentes, gravaConferencia, aprova, painelDoAcesso, chaveDaSelfie, idValido,
-  recusa, desiste, quadroDeFrente, confereLiberado, liberaAparelho, cancelaPessoa, normalizaLista, gravaLista, fechaTodosNoD1, nomeDaPessoa, podaPedidos,
+  recusa, desiste, PEDIDO_SUMIU, quadroDeFrente, confereLiberado, liberaAparelho, cancelaPessoa, normalizaLista, gravaLista, fechaTodosNoD1, nomeDaPessoa, podaPedidos,
   resumoDoDia,
 } from './acesso.js';
 import { sorteiaDesafio, desafioValido, conferePresenca, leConferencia, podeConferirDeNovo } from './acesso-prova.js';
@@ -410,7 +410,7 @@ export async function handleAcessoConferir(request, env) {
   if (!idValido(body.id)) return jsonErr('Pedido inválido.', 400);
   const slug = String(a.event.slug);
   const pedido = await lePedidoDeAcesso(/** @type {D1Database} */ (env.CONSENT_DB), slug, body.id);
-  if (!pedido || pedido.status !== 'pendente') return jsonErr('Pedido não encontrado.', 404);
+  if (!pedido || pedido.status !== 'pendente') return jsonErr(pedido ? 'Este pedido já foi decidido.' : PEDIDO_SUMIU, 404);
   const antes = leConferencia(pedido.conferencia);
   if (!podeConferirDeNovo(antes)) return jsonSemCache({ conferencia: antes });
   if (a.event.buscaRosto !== true) return jsonErr('A busca pelo rosto está desligada neste projeto. Ligue no painel para procurar nas fotos.', 409);
