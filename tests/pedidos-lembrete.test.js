@@ -43,7 +43,7 @@ async function diasComEmail(/** @type {any} */ env, ate = 31) {
 beforeEach(() => {
   resetDegraded(); emails = []; respostaDoResend = 200;
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.stubGlobal('fetch', vi.fn(async (/** @type {string} */ url, /** @type {any} */ o) => { if (String(url).includes('api.resend.com')) { if (respostaDoResend === 200) emails.push(JSON.parse(o.body)); return new Response('{}', { status: respostaDoResend }); } throw new Error('fora do teste: ' + url); }));
+  vi.stubGlobal('fetch', vi.fn(async (/** @type {string} */ url, /** @type {any} */ o) => { if (url === 'https://api.resend.com/emails') { if (respostaDoResend === 200) emails.push(JSON.parse(o.body)); return new Response('{}', { status: respostaDoResend }); } throw new Error('fora do teste: ' + url); }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
