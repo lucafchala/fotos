@@ -380,6 +380,7 @@ caminho — decisão do controlador.
 | A lista dos formandos **nunca** entra no repositório: é colada na página dos pedidos e fica no D1; os testes usam nomes fictícios | `acesso_lista`, `RETOMADA.md` §5 |
 | Quem aprova vê as três fotos (cada uma com o que foi pedido), o nome digitado, "na lista/fora da lista" e quantos aparelhos o nome já tem: o pedido de um pai com o nome do filho aparece como "este nome já tem 1 aparelho" | `painelDoAcesso`, `src/ui/acesso.js` |
 | Limite de aparelhos por nome (padrão 2); liberar aparelho, cancelar pessoa e "Fechar todos" valem em até 1 min | `aprova`, `cancela`, `acessoGeracao` |
+| Quem entrou num celular emprestado sai sozinho: "Sair deste aparelho" fecha o evento ali, apaga o que ficou no navegador e devolve a vaga (6.33.0) | `handleSair`, `comFaixaDoProjeto` |
 | O que a aprovação **não** protege está escrito no painel, nos Termos (seção 3) e na Privacidade (seção 3.4) | `src/ui/dashboard.js`, `src/ui/terms.js`, `src/ui/privacy.js` |
 | Sem IP no pedido; o aparelho é descrito em poucas palavras; o e-mail-resumo diário ao controlador não leva nome | `descreveAparelho`, `sendPedidosDeAcessoAlert` |
 | O evento nunca é público: fora da home, dos sitemaps, do IndexNow, dos buscadores e do portfólio; sem link do Drive, e a pasta dele fica **fora** da pasta do álbum (o painel recusa salvar se ela for um evento do álbum) | `albumAbertoAoPublico`, `pastaDentroDoAlbum` |

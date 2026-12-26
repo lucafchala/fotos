@@ -119,8 +119,8 @@ export async function respondeCadeado(request, env, event, url, nonce) {
     const desafio = sorteiaDesafio();
     return { formToken: await mintFormToken(env, `acesso:${slug}:${desafio}`), desafio, siteKey: TURNSTILE_SITE_KEY, emBreve: event.comingSoon === true };
   };
-  // O que handleAcessoDesistir deixou dito no endereço.
-  const dito = url.searchParams.get('pedido') || '';
+  // O que handleAcessoDesistir e handleSair deixaram dito no endereço.
+  const dito = url.searchParams.has('saiu') ? 'saiu' : url.searchParams.get('pedido') || '';
   const pedidoId = await pedidoDoAparelho(request, secret, slug);
   if (!pedidoId) return responde('pedir', { ...await formulario(), dito });
   /** @type {import('./acesso.js').PedidoDeAcesso | null} */

@@ -9,8 +9,9 @@
 //     Turnstile só carrega quando há senha ou e-mail na tela.
 //   paginaVencidaHTML — "Esta galeria ficou disponível até DD/MM. Fale com o
 //     fotógrafo." Nada foi apagado: o dono mudou a data e a galeria reabre.
-//   avisoDeValidadeHTML — a faixa discreta "Disponível até DD/MM" dos últimos
-//     14 dias, inserida na página da galeria e na do projeto.
+//   faixaDoProjetoHTML — a faixa discreta "Disponível até DD/MM" dos últimos
+//     14 dias e "Sair deste aparelho", inserida na página da galeria e na do
+//     projeto.
 //
 // O que a pessoa digita nunca entra na página como HTML: tudo é textContent.
 // JS dentro de template literal: sem crase, dollar-chave e barra invertida.
@@ -49,10 +50,10 @@ const CSS_ENTRADA = `
  * @param {{
  *   slug: string, titulo: string, nonce: string,
  *   metodos: { senha: boolean, email: boolean, aprovacao: boolean },
- *   formToken: string, siteKey: string, temPedido?: boolean, emailIndisponivel?: boolean,
- * }} p
+ *   formToken: string, siteKey: string, temPedido?: boolean, emailIndisponivel?: boolean, saiu?: boolean,
+ * }} p `saiu`: a pessoa acabou de tocar em "Sair deste aparelho"
  */
-export function paginaDeEntradaHTML({ slug, titulo, nonce, metodos, formToken, siteKey, temPedido = false, emailIndisponivel = false }) {
+export function paginaDeEntradaHTML({ slug, titulo, nonce, metodos, formToken, siteKey, temPedido = false, emailIndisponivel = false, saiu = false }) {
   const { senha, email, aprovacao } = metodos;
   /** @type {string[]} */
   const blocos = [];
@@ -97,6 +98,7 @@ export function paginaDeEntradaHTML({ slug, titulo, nonce, metodos, formToken, s
   const corpo = `<div class="passo" id="en" data-slug="${escape(slug)}" data-ts="${escape(siteKey)}" data-token="${escape(formToken)}">
   <span class="selo">${ICONE_CADEADO}Acesso restrito</span>
   <h1>${escape(titulo)}</h1>
+  ${saiu ? '<p class="ac-aviso" role="status">Você saiu deste aparelho.</p>' : ''}
   <p>${blocos.length > 1 ? 'Escolha uma forma de entrar. Qualquer uma serve.' : 'Para ver as fotos, entre por aqui.'}</p>
   <div class="en-lista">
 ${lista}
@@ -132,18 +134,34 @@ export function paginaVencidaHTML({ titulo, dia, nonce }) {
   });
 }
 
-const CSS_AVISO = '<style>.vd-aviso{margin:0;padding:.35rem .9rem;text-align:center;font:600 .78rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#d8d2c4;background:#1b1a17;border-bottom:1px solid #35322b}</style>';
+const CSS_AVISO = '<style>.vd-aviso{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 1.1rem;margin:0;padding:.35rem .9rem;text-align:center;font:600 .78rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#d8d2c4;background:#1b1a17;border-bottom:1px solid #35322b}'
+  + '.vd-aviso details[open]{flex:1 0 100%;padding-bottom:.7rem}.vd-aviso summary{display:inline-flex;align-items:center;min-height:44px;margin:-.35rem 0;cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:3px}.vd-aviso summary::-webkit-details-marker{display:none}'
+  + '.vd-aviso p{max-width:34rem;margin:.2rem auto .8rem;font-weight:400;font-size:.86rem;line-height:1.5}.vd-aviso button{min-height:44px;padding:0 1.6rem;border:0;border-radius:999px;background:#f1e9d8;color:#161512;font:inherit;font-size:.88rem;cursor:pointer}</style>';
 
-/** A faixa discreta dos últimos dias. @param {string} dia "25/12" */
-export const avisoDeValidadeHTML = dia => `${CSS_AVISO}<div class="vd-aviso" role="note">Disponível até ${escape(dia)}</div>`;
+/** Como volta quem saiu, conforme a porta por onde entrou. */
+const VOLTA = Object.freeze({ a: 'peça acesso de novo', s: 'use a senha de novo', e: 'peça outro código' });
+
+/**
+ * A faixa no alto das páginas de um projeto fechado: os últimos dias da validade e a
+ * saída de quem entrou, para o aparelho emprestado (6.33.0, #533). Pede confirmação,
+ * porque voltar dá trabalho, e funciona sem script.
+ * @param {{ dia?: string, porta?: 'a' | 's' | 'e' | '', slug: string }} p `dia`: "25/12"
+ */
+export function faixaDoProjetoHTML({ dia = '', porta = '', slug }) {
+  const prazo = dia ? `<span>Disponível até ${escape(dia)}</span>` : '';
+  const saida = porta ? `<details><summary>Sair deste aparelho</summary>
+<p>Este aparelho deixa de ver as fotos, e o que o site guardou nele (as suas fotos achadas pelo rosto, as marcadas) é apagado. Para voltar, ${VOLTA[porta]}.</p>
+<form method="post" action="/api/acesso/sair"><input type="hidden" name="slug" value="${escape(slug)}"><button type="submit">Sair</button></form></details>` : '';
+  return prazo || saida ? `${CSS_AVISO}<div class="vd-aviso"${saida ? '' : ' role="note"'}>${prazo}${saida}</div>` : '';
+}
 
 /**
  * Põe a faixa logo depois da abertura do `<body>`. Sem `<body>`, devolve igual.
- * @param {string} pagina @param {string} dia
+ * @param {string} pagina @param {Parameters<typeof faixaDoProjetoHTML>[0]} p
  */
-export function comAvisoDeValidade(pagina, dia) {
-  if (!dia) return pagina;
-  return pagina.replace(/<body[^>]*>/i, m => `${m}${avisoDeValidadeHTML(dia)}`);
+export function comFaixaNaPagina(pagina, p) {
+  const faixa = faixaDoProjetoHTML(p);
+  return faixa ? pagina.replace(/<body[^>]*>/i, m => `${m}${faixa}`) : pagina;
 }
 
 // O script da tela de entrada. Um token do Turnstile vale para UM envio: depois

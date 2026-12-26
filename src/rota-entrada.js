@@ -5,22 +5,22 @@
 import {
   CONTROLE_SENHA_MIN, TURNSTILE_SITE_KEY, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, CONTROLE_SENHA_ERROS_IP_HORA, CONTROLE_SENHA_ERROS_DIA, CONTROLE_SENHA_ERROS_APARELHO_HORA,
   EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, ENTRADA_CODE_DAILY_CAP, EMAIL_RE, CONTROLE_CODIGO_TTL_SECS, EMAIL_CODE_VERIFY_BUCKET,
-  CONTROLE_CODIGO_TENTATIVAS, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA,
+  CONTROLE_CODIGO_TENTATIVAS, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, CORPO_FORMULARIO_MAX,
 } from './config.js';
 import { hashSenhaPrevia, senhaPreviaConfere } from './senha-previa.js';
 import {
   noteDegraded, verifySession, validateSlug, getEvents, checkRateLimit, peekRateLimit, sha256Hex, takeToken, sendDriveCodeEmail, sendErrorAlert,
-  cotaDeEmail, haCotaDeEmail, saveEvents,
+  cotaDeEmail, haCotaDeEmail, saveEvents, aprovacaoLigada, lerFormulario, baseDaGaleria,
 } from './utils.js';
 import {
   normalizaListaDeEmails, leListaDeEmails, gravaListaDeEmails, metodosDoControle, leControle, controleLigado, validadeDaGaleria, cookieDeControle,
-  emailNaLista, chaveDoEmail,
+  emailNaLista, chaveDoEmail, apagaCookieDeControle,
 } from './controle.js';
 import { jsonErr, signingSecret, mintFormToken, html, readJsonBody, verifyTurnstile, jsonOk, tooManyRequests, jsonSemCache, checkAuth } from './respostas.js';
-import { temAcesso, pedidoDoAparelho, novoId } from './acesso.js';
+import { temAcesso, pedidoDoAparelho, novoId, leAcesso, liberaAparelho, apagaCookieDeAcesso, apagaCookieDoPedido } from './acesso.js';
 import { temEditora } from './rota-previa.js';
-import { adminHtmlSecurityHeaders, verifyToken, HONEYPOT_FIELD, honeypotTripped, signToken } from './security.js';
-import { paginaDeEntradaHTML, paginaVencidaHTML, comAvisoDeValidade } from './ui/entrada.js';
+import { adminHtmlSecurityHeaders, dataSecurityHeaders, verifyToken, HONEYPOT_FIELD, honeypotTripped, signToken } from './security.js';
+import { paginaDeEntradaHTML, paginaVencidaHTML, comFaixaNaPagina } from './ui/entrada.js';
 import { respondeCadeado } from './rota-acesso.js';
 
 /**
@@ -179,6 +179,7 @@ export async function respondeControle(request, env, evento, url, nonce) {
   const res = new Response(paginaDeEntradaHTML({
     slug: String(evento.slug), titulo, nonce, metodos,
     formToken: await mintFormToken(env, `entrada:${evento.slug}`), siteKey: TURNSTILE_SITE_KEY,
+    saiu: url.searchParams.has('saiu'),
     temPedido, emailIndisponivel: metodos.email && (!secret || !env.RESEND_API_KEY || !env.CONSENT_DB),
   }), { status: 200, headers: adminHtmlSecurityHeaders(nonce) });
   res.headers.set('Cache-Control', 'no-store');
@@ -187,16 +188,57 @@ export async function respondeControle(request, env, evento, url, nonce) {
 }
 
 /**
- * Os últimos dias da validade: a faixa "Disponível até DD/MM" na página.
- * @param {Response} res @param {Evento} evento
+ * A faixa no alto das páginas do projeto: "Disponível até DD/MM" nos últimos dias da
+ * validade, e "Sair deste aparelho" para quem entrou (6.33.0, #533).
+ * @param {Response} res @param {Request} request @param {Env} env @param {Evento} evento
  * @returns {Promise<Response>}
  */
-export async function comFaixaDeValidade(res, evento) {
-  const v = validadeDaGaleria(evento);
-  if (v.estado !== 'aviso' || res.status !== 200 || !/text\/html/.test(res.headers.get('Content-Type') || '')) return res;
+export async function comFaixaDoProjeto(res, request, env, evento) {
+  if (res.status !== 200 || !/text\/html/.test(res.headers.get('Content-Type') || '')) return res;
+  const v = validadeDaGaleria(evento), dia = v.estado === 'aviso' ? v.dia : '';
+  const porta = await portaDaVisita(request, env, evento);
+  if (!dia && !porta) return res;
   const headers = new Headers(res.headers);
-  headers.set('Cache-Control', 'private, no-cache');
-  return new Response(comAvisoDeValidade(await res.text(), v.dia), { status: res.status, headers });
+  // A página que não pode ficar no aparelho continua sem poder.
+  if (!/no-store/.test(headers.get('Cache-Control') || '')) headers.set('Cache-Control', 'private, no-cache');
+  return new Response(comFaixaNaPagina(await res.text(), { dia, porta, slug: String(evento.slug) }), { status: res.status, headers });
+}
+
+/**
+ * Por onde esta visita entrou: 'a' (aprovação), 's' (senha), 'e' (código por e-mail)
+ * ou '' (projeto aberto, quem ainda não entrou, o dono e a editora).
+ * @param {Request} request @param {Env} env @param {Evento} evento
+ * @returns {Promise<'a' | 's' | 'e' | ''>}
+ */
+async function portaDaVisita(request, env, evento) {
+  if (!aprovacaoLigada(evento) && !controleLigado(evento)) return '';
+  if (await verifySession(env, request) || await temEditora(request, env, evento)) return '';
+  const secret = signingSecret(env);
+  if (aprovacaoLigada(evento) && await temAcesso(request, env, evento, secret)) return 'a';
+  return await leControle(request, secret, evento) || '';
+}
+
+/**
+ * POST /api/acesso/sair (formulário comum: slug) — "Sair deste aparelho" (6.33.0,
+ * #533): num celular emprestado, a festa ficava aberta por até um ano, e só quem
+ * aprova fechava. Saem os cookies e o que o site guardou no navegador; o aparelho
+ * aprovado deixa a vaga, e um cookie copiado dele para de valer.
+ * @param {Request} request @param {Env} env @param {URL} url
+ */
+export async function handleSair(request, env, url) {
+  const dados = await lerFormulario(request, CORPO_FORMULARIO_MAX).catch(() => null);
+  const slug = String((dados && dados.get('slug')) || '');
+  const evento = validateSlug(slug) ? (await getEvents(env)).find(e => e.slug === slug) : undefined;
+  if (!evento || (!aprovacaoLigada(evento) && !controleLigado(evento))) return jsonErr('Não encontrado.', 404);
+  const acesso = aprovacaoLigada(evento) ? await leAcesso(request, signingSecret(env), evento) : null;
+  // Sem o banco, o aparelho sai assim mesmo: o cookie dele é apagado aqui. O que não
+  // acontece é a vaga voltar, e quem aprova pode liberá-la.
+  if (acesso) await liberaAparelho(env, slug, acesso.aparelho).catch(e => noteDegraded('acesso: a vaga de quem saiu não foi liberada', slug, e));
+  const res = new Response(null, { status: 303, headers: { ...dataSecurityHeaders('text/plain; charset=utf-8'), Location: `${baseDaGaleria(slug, url.hostname)}?saiu=1`, 'Cache-Control': 'no-store' } });
+  for (const c of [apagaCookieDeAcesso(slug), apagaCookieDoPedido(slug), apagaCookieDeControle(slug)]) res.headers.append('Set-Cookie', c);
+  // Como no sair do painel: sem isto, o botão voltar ainda mostraria as fotos.
+  res.headers.set('Clear-Site-Data', '"cache", "storage"');
+  return res;
 }
 
 /**

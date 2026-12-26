@@ -438,7 +438,8 @@ lista chegar, e o cartão aprovado ou recusado sai de vista na hora (volta se
 der erro). Testes: `tests/espera.test.js`.
 
 Depois de enviar, a tela diz "Pedido enviado"; aprovado, o próximo acesso daquele aparelho troca o pedido
-pelo acesso e a página mostra "Você entrou como Fulano". **Só o aparelho que
+pelo acesso e a página mostra "Você entrou como Fulano". No alto, "Sair deste
+aparelho" serve ao celular emprestado (6.33.0): fecha a festa ali e devolve a vaga. **Só o aparelho que
 pediu entra**: em outro celular, a pessoa pede de novo.
 
 ### Como o dono e a editora aprovam

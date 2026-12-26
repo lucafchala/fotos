@@ -229,7 +229,7 @@ export const ROTULO_DO_DESAFIO = Object.freeze({ frente: 'De frente', virar: 'Vi
  * }} p
  * `generico`: o método "Aprovação" de um projeto comum (#136), com os textos
  * sem "turma", "festa" e "álbum". O evento só para aprovados segue como era.
- * `dito`: o que houve com quem quis cancelar ('cancelado' ou 'falhou').
+ * `dito`: o que houve com quem quis cancelar ('cancelado' ou 'falhou'), ou 'saiu' do aparelho.
  * `quem`: quem faz o site. Uma página que pede nome e rosto diz quem está pedindo.
  */
 export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado, nome = '', emBreve = false, formToken = '', desafio = 'virar-sorrir', siteKey = '', marca = null, generico = false, quem = '', dito = '' }) {
@@ -264,7 +264,8 @@ ${dito === 'falhou' ? '<p class="ac-aviso" role="alert">Não deu para cancelar a
   }
   const aviso = estado === 'recusado'
     ? '<p class="ac-aviso" role="alert">O seu último pedido não foi aprovado. Se foi engano, peça de novo, com o rosto bem visível na câmera.</p>'
-    : dito === 'cancelado' ? '<p class="ac-aviso" role="status">Pedido cancelado. As fotos do seu rosto foram apagadas.</p>' : '';
+    : dito === 'cancelado' ? '<p class="ac-aviso" role="status">Pedido cancelado. As fotos do seu rosto foram apagadas.</p>'
+    : dito === 'saiu' ? '<p class="ac-aviso" role="status">Você saiu deste aparelho.</p>' : '';
   const [d1, d2] = desafio.split('-');
   const rotulo = (/** @type {string} */ d) => escape(ROTULO_DO_DESAFIO[/** @type {keyof typeof ROTULO_DO_DESAFIO} */ (d)] || d);
   const corpo = `<div class="ac-topo" id="ac-topo" hidden>

@@ -457,6 +457,20 @@ describe('perfBootScript — beacon com INP, CLS e erros', () => {
     expect(js).toContain("window.addEventListener('unhandledrejection'");
   });
 
+  it('a transição entre páginas cancelada não conta como erro: o destino só não a tem', () => {
+    // O Chrome avisa assim a cada saída da galeria para uma página sem ela, e o aviso
+    // empurrava os erros de verdade para fora dos cinco do painel.
+    const m = js.match(/window\.addEventListener\('unhandledrejection',(function\(e\)\{.*\})\);\n/);
+    if (!m) throw new Error('o ouvinte não foi encontrado: reaponte o teste');
+    /** @type {unknown[]} */
+    const contados = [];
+    const ouve = new Function('report', `return ${m[1]};`)((/** @type {string} */ _k, /** @type {unknown} */ t) => contados.push(t));
+    ouve({ reason: new Error('Transition was aborted because of invalid state. ViewTransition opt-in disabled') });
+    ouve({ reason: new Error('promessa rejeitada') });
+    ouve({ reason: 'texto solto' });
+    expect(contados).toEqual(['promessa rejeitada', 'texto solto']);
+  });
+
   it('manda inp, cls e errs no corpo do mesmo sendBeacon', () => {
     expect(js).toMatch(/inp:inp,cls:[^,]*,errs:errs/);
     expect((js.match(/sendBeacon/g) ?? []).length).toBe(1);

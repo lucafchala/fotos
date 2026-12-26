@@ -15,7 +15,7 @@ import { indexadorAutorizado } from './busca-regras.js';
 import { eventHTML } from './ui/event.js';
 import { albumEmDestaque, destaqueParaApi, destaqueEmbedJs } from './ui/destaque.js';
 import { controleLigado, validadeDaGaleria } from './controle.js';
-import { respondeControle, comFaixaDeValidade } from './rota-entrada.js';
+import { respondeControle, comFaixaDoProjeto } from './rota-entrada.js';
 import { assinadorDeCapas, assinaturasDasCapas } from './foto-copias.js';
 import { ROBO_UA_RE } from './config.js';
 
@@ -232,7 +232,7 @@ export async function handleEventPage(request, env, slug, ctx, nonce, headOnly =
   );
   if (unlisted || restricted || !albumAbertoAoPublico(event) || controleLigado(event) || validadeDaGaleria(event).estado !== 'sem') res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   if (counts) res.headers.append('Set-Cookie', `${cookieName}=1; Max-Age=3600; Path=/${slug}; Secure; SameSite=Lax`);
-  return await comFaixaDeValidade(res, event);
+  return await comFaixaDoProjeto(res, request, env, event);
 }
 
 /**
