@@ -605,7 +605,7 @@ export async function aprova(env, evento, id, { auto = false } = {}) {
   const db = env.CONSENT_DB;
   const slug = evento.slug;
   const pedido = await lePedido(db, slug, id);
-  if (!pedido) return { ok: false, status: 404, erro: 'Pedido não encontrado.' };
+  if (!pedido) return { ok: false, status: 404, erro: PEDIDO_SUMIU };
   if (pedido.status !== 'pendente') return { ok: false, status: 409, erro: 'Este pedido já foi decidido.' };
   const lista = await leLista(db, slug);
   const naLista = achaNaLista(pedido.nome, lista);
@@ -670,7 +670,7 @@ export async function confereLiberado(env, slug, id) {
  */
 export async function recusa(env, slug, id) {
   const pedido = await lePedido(env.CONSENT_DB, slug, id);
-  if (!pedido) return { ok: false, status: 404, erro: 'Pedido não encontrado.' };
+  if (!pedido) return { ok: false, status: 404, erro: PEDIDO_SUMIU };
   if (pedido.status !== 'pendente') return { ok: false, status: 409, erro: 'Este pedido já foi decidido.' };
   const r = await env.CONSENT_DB.prepare("UPDATE acesso_pedido SET status = 'recusado', decidido_em = ? WHERE slug = ? AND id = ? AND status = 'pendente'").bind(new Date().toISOString(), slug, id).run();
   // Quem aprova ao mesmo tempo (o dono e a editora no mesmo pedido): se o
@@ -679,6 +679,9 @@ export async function recusa(env, slug, id) {
   await apagaSelfie(env, slug, id);
   return { ok: true };
 }
+
+/** A tela de quem aprova ficou aberta, e o pedido saiu: quem pediu cancelou (6.31.0). */
+export const PEDIDO_SUMIU = 'Este pedido não está mais aqui: quem pediu cancelou.';
 
 /**
  * Quem pediu desiste (6.31.0, #528): as fotos do rosto e o pedido saem na hora. As
