@@ -582,7 +582,12 @@ async function comPastasAoLado(env, pedidos) {
       const porFoto = await arquivosAoLado(env, e, rs.map(fotoDoPedido));
       for (const r of rs) if (porFoto.has(r.fotoId)) achados.set(r.id, [...(achados.get(r.id) || []), .../** @type {any[]} */ (porFoto.get(r.fotoId))]);
     }));
-    return pedidos.map(r => (achados.has(r.id) ? { ...r, noDrive: [...(r.noDrive || []), .../** @type {any[]} */ (achados.get(r.id))] } : r));
+    return pedidos.map(r => {
+      const ja = r.noDrive || [];
+      // A pasta de vídeos costuma ser uma subpasta da principal: o arquivo já está na lista.
+      const novos = (achados.get(r.id) || []).filter(a => !ja.some((/** @type {{ id: string }} */ b) => b.id === a.id));
+      return novos.length ? { ...r, noDrive: [...ja, ...novos] } : r;
+    });
   } catch (e) {
     noteDegraded('foto removida: as pastas ao lado não foram conferidas', 'confira a do Instagram e a de vídeos no Drive', e);
     return pedidos;
