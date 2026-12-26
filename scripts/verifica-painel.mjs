@@ -1373,6 +1373,27 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       registra(/^2 fotos ocultas/.test(m) && ocultas().sort().join() === [COPIAS[1][1], COPIAS[2][1], COPIAS[3][1]].sort().join(), `${rotulo}: "Ocultar todas" esconde as cópias no outro projeto`, { aviso: m, ocultas: ocultas() });
       registra(!(await page.locator('#requests-badge').isVisible()), `${rotulo}: nada mais no ar, o selo some`);
       await print(page, `${id}-pedidos-no-ar-depois`);
+
+      // A que o dono deixou na galeria segue oculta num projeto e no ar no outro: o
+      // bloco do fim da aba a mostra, recolhido, e "Ocultar também" a tira (#507).
+      await someAviso(page);
+      await aciona(page.locator('nav.nav [data-tab="events"]'), toque);
+      await aciona(page.locator('nav.nav [data-tab="requests"]'), toque);
+      await page.waitForSelector('#ocultas-fora summary', { timeout: 5000 }).catch(() => {});
+      const fora = page.locator('#ocultas-fora');
+      registra(await fora.locator('summary').innerText().catch(() => '') === '1 foto oculta num projeto aparece em outro' && await fora.locator('details[open]').count() === 0,
+        `${rotulo}: foto oculta num projeto só aparece no fim da aba, recolhida`, await fora.innerText().catch(() => ''));
+      await aciona(fora.locator('summary'), toque);
+      await espera(page, 200);
+      await print(page, `${id}-ocultas-fora`);
+      if (toque) {
+        const pequenos = await alvosPequenos(page, '#ocultas-fora');
+        registra(pequenos.length === 0, `${rotulo}: os botões das ocultas num lugar só têm 44 px`, pequenos);
+      }
+      await aciona(fora.locator('[data-ocultar="1"]'), toque);
+      const mFora = await aviso(page);
+      await espera(page, 500);
+      registra(/PiauiFut\+ 2026/.test(mFora) && ocultas().includes(COPIAS[0][1]) && await fora.locator('summary').count() === 0, `${rotulo}: "Ocultar também" tira a foto do outro projeto, e o bloco some`, { mFora, ocultas: ocultas() });
       registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: fotos no ar sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
     } finally {
       await ctx.close();

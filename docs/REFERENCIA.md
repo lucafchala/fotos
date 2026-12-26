@@ -716,6 +716,7 @@ fotos/
     ├── rota-aviso.js       ← aviso de fotos novas: inscrição e cron
     ├── rota-dominio.js     ← o domínio próprio do álbum
     ├── aceite.js           ← grava um aceite de texto no registro de consentimento
+    ├── rota-ocultas.js     ← as fotos ocultas num projeto só: a lista e a decisão, em Pedidos
     ├── rota-pedidos.js     ← suporte e pedidos de remoção (público e painel)
     ├── rota-login.js       ← página, login, saída e senha do painel
     ├── rota-projetos.js    ← projetos, agenda e categorias no painel
@@ -818,6 +819,7 @@ Tudo vive numa única instância de KV (`binding = "FOTOS"`). Chaves usadas:
 | `cron:last` | ISO da última execução do cron diário | `scheduled()` |
 | `backup:ultimo` | ISO do último backup baixado — alimenta o lembrete "Último backup" em Ajustes → Dados | `handleGetBackup` (via `registraUltimoBackup`, só depois do arquivo pronto e fora do caminho da resposta) |
 | `copia:<AAAA-MM-DD>` | A cópia automática do dia (6.24.0): JSON no formato do backup v3, só com projetos, categorias e contas; metadado `{ projetos }`; **validade de 30 dias** (`COPIA_DIAS`) | `guardaCopiaDoDia` (`src/copia-diaria.js`), no cron das 03:00 UTC; nunca com a lista de projetos vazia |
+| `ocultas:so-aqui` | JSON: ids de fotos ocultas num projeto só, que o dono olhou e deixou assim (6.25.0); até 5000 | `handleOcultaTambem` (`src/rota-ocultas.js`) |
 | `support-dup:<ip>:<hash>` | `"1"`, TTL 1 h — supressão de mensagem de suporte repetida | `handleSupportRequest` (só depois do envio dar certo) |
 | `error-alert:cooldown`, `login-alert:cooldown`, `noscript-sweep-alert:cooldown` | `"1"` com TTL — cooldown dos e-mails de alerta | `sendErrorAlert`, `sendLoginAlert`, `sendNoscriptSweepAlert` |
 | `views:<slug>`, `drive_clicks:<slug>` | **Legado, só leitura.** Contadores da era do KV; hoje moram no Durable Object `Counter` e estas chaves só são lidas uma vez, para assentar o valor antigo | ninguém (desde a migração para Durable Objects) |
@@ -1096,6 +1098,8 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | GET | `/api/removal-requests` | Lista solicitações ordenadas por data desc |
 | PUT | `/api/removal-requests/<id>/resolve` | Marca resolvida e envia e-mail "Solicitação atendida" ao requerente |
 | POST | `/api/removal-requests/<id>/foto` | `{ocultar}`: uma foto removida a pedido que ainda aparece (`noAr`) sai de onde estiver (`true`) ou fica (`false`). 404 se o pedido não foi resolvido como removido |
+| GET | `/api/galeria/ocultas-fora` | Fotos ocultas num projeto que ainda aparecem em outro: `[{ slug, id, oculta, aparece }]`; as de um pedido de remoção ficam de fora; 503 sem o D1 |
+| POST | `/api/galeria/ocultas-fora` | `{slug, foto, ocultar}`: `true` oculta também nos outros projetos; `false` deixa assim e não lista mais. 404 se a foto não está oculta em `slug` |
 
 ### Erros
 
@@ -2369,7 +2373,10 @@ da pasta ser relida sem ele. O pedido guarda `fotoMedidas`: quem apaga a foto do
 Drive antes de decidir ainda tira as cópias do ar.
 
 **Ocultar pela galeria** segue valendo só
-naquele projeto, e o dono é avisado de onde mais a foto está (`aindaEm`). Testes:
+naquele projeto, e o dono é avisado de onde mais a foto está (`aindaEm`). A editora,
+que cuida só do álbum dela, não é: o que ficar oculto num projeto e no ar em outro
+aparece ao dono no fim de Pedidos (6.25.0, #507, `src/rota-ocultas.js`), que oculta
+também lá ou deixa assim. Testes:
 `tests/mesma-foto.test.js` e, no D1 de verdade, `tests/workers/mesma-foto.workers.test.js`.
 
 Custo: ver `TODO.md`. Testes:

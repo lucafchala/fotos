@@ -827,6 +827,14 @@ apagado quando não falta nada, e a lista recolhida diz quantos faltam ("▶ 3
 resolvidas · 1 com arquivo no Drive"). O link some quando a lista da pasta é relida
 sem o arquivo: na próxima atualização da galeria.
 
+**"Fotos ocultas num projeto aparecem em outro" (6.25.0, #507).** No fim da aba, um
+bloco recolhido que só existe quando há alguma. Ocultar pelo olho vale só para
+aquele projeto, e a editora do álbum não fica sabendo que a mesma foto está no
+projeto do evento. **Ocultar também** a tira de onde ela aparece; **Deixar assim**
+não mexe em nada e não a mostra mais. Não conta no selo nem manda e-mail, e as de
+um pedido de remoção ficam no "Ainda no ar". É buscado ao abrir a aba; se a busca
+falhar, o bloco não aparece.
+
 Os pedidos são carregados na abertura da página (para o selo) e recarregados a
 cada resolução. Falha ao carregar: o motivo, e o botão "Tentar de novo".
 

@@ -95,7 +95,9 @@ Export completo do log: painel → **Exportar consentimentos (CSV)**.
   na hora e os rostos dela saem do índice na execução seguinte do indexador.
   "Remover da galeria" vale também para as cópias do mesmo arquivo em outros
   projetos; "Ocultar" vale só para aquele, e o aviso diz onde mais a foto está.
-  A que ainda aparecer fica em Pedidos com o selo "Ainda no ar".
+  A que ainda aparecer fica em Pedidos com o selo "Ainda no ar". A que foi só
+  ocultada pelo olho, inclusive pela editora, aparece no fim da mesma aba se
+  estiver no ar em outro projeto.
   Só apagar o arquivo da pasta do Drive é mais lento: os rostos ficam no índice
   por 30 dias. Depois, apagar o arquivo no Drive: quem tem o link da pasta ainda
   o vê. O painel mostra o link de cada um logo depois de remover, e no cartão

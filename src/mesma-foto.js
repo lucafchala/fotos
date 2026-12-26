@@ -139,7 +139,7 @@ export function medidasDaFoto(w, h, bytes) {
 }
 
 /** O nome do lugar por extenso: "Entre Nós · Festa Junina". @param {Evento} e @param {Copia} c */
-const nomeDoLugar = (e, c) => String(e.title || c.slug) + (c.evento ? ` · ${c.evento}` : '');
+export const nomeDoLugar = (e, c) => String(e.title || c.slug) + (c.evento ? ` · ${c.evento}` : '');
 
 /**
  * Os arquivos que ainda estão em alguma pasta do Drive, com o nome de onde. Um
@@ -159,18 +159,21 @@ export function arquivosNoDrive(eventos, lugares) {
 }
 
 /**
- * Onde as cópias ainda aparecem, por extenso ("Entre Nós · Festa Junina"): o
- * projeto existe e a foto não está oculta lá. Sem repetição.
+ * As que ainda aparecem: o projeto existe e a foto não está oculta lá.
+ * @param {Evento[]} eventos
+ * @param {Copia[]} copias
+ */
+export const aindaVisiveis = (eventos, copias) => copias.filter(c => {
+  const e = eventos.find(x => x.slug === c.slug);
+  return !!e && !normalizaOcultas(e.fotosOcultas).includes(c.id);
+});
+
+/**
+ * Onde elas ainda aparecem, por extenso ("Entre Nós · Festa Junina"), sem repetição.
  * @param {Evento[]} eventos
  * @param {Copia[]} copias
  * @returns {string[]}
  */
 export function ondeAparecem(eventos, copias) {
-  /** @type {Set<string>} */
-  const lugares = new Set();
-  for (const c of copias) {
-    const e = eventos.find(x => x.slug === c.slug);
-    if (e && !normalizaOcultas(e.fotosOcultas).includes(c.id)) lugares.add(nomeDoLugar(e, c));
-  }
-  return [...lugares];
+  return [...new Set(aindaVisiveis(eventos, copias).map(c => nomeDoLugar(/** @type {Evento} */ (eventos.find(x => x.slug === c.slug)), c)))];
 }
