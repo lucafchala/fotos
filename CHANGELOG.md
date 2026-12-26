@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.30.1] — 26/12/2026
+
+- **"Falta apagar do Drive" não repete o mesmo arquivo.** Quando a pasta "Só os vídeos" fica dentro da principal, o link aparecia duas vezes.
+
 ## [6.30.0] — 26/12/2026
 
 - **Depois de remover uma foto, o painel ajuda a tirá-la do Google (#525).** A foto sai do site em minutos, mas o Google pode levar semanas para esquecer. A folha que aparece depois de remover traz os passos no Search Console e o endereço certo, com um botão para copiar. No pedido que envolve menor, ela já vem aberta nessa parte.

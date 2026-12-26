@@ -98,6 +98,12 @@ describe('logo depois de remover', () => {
     expect((await remove(env)).json.noDrive).toEqual([{ id: VIDEO, onde: 'FNUSC' }, { id: 'COPIA_VIDEO_001', onde: 'FNUSC · Só os vídeos' }]);
   });
 
+  it('a pasta de vídeos dentro da principal: o mesmo arquivo não aparece duas vezes', async () => {
+    const { env, guarda } = ambiente([pedido({ fotoId: VIDEO, fotoNome: 'MVI_01.MP4', fotoMedidas: [1920, 1080, 80_000_000] })]);
+    guarda('p1b', 'fnusc', [['COPIA_VIDEO_001', 1920, 1080, 'MVI_01.MP4', 80_000_000, 0, 0, 42]]);
+    expect((await remove(env)).json.noDrive).toEqual([{ id: VIDEO, onde: 'FNUSC' }, { id: 'COPIA_VIDEO_001', onde: 'FNUSC' }]);
+  });
+
   it('pedido feito no álbum: vale a pasta do projeto em que a cópia está', async () => {
     const { env, guarda } = ambiente([pedido({ eventId: '2', eventSlug: 'entrenos2026', fotoId: COPIA })]);
     guarda('capA', 'entrenos2026', [[COPIA, 6000, 4000, 'FNUSC-222.jpg', 9_000_000]]);
