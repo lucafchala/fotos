@@ -266,7 +266,7 @@ Código em `src/envio.js` (o caminho até o Drive) e `src/ui/enviar.js` (a pági
 | **Retenção** | Os arquivos ficam no Drive como as demais fotos do álbum, até a remoção (pedido do titular, seção 3, ou decisão do controlador). O aceite segue a seção 2 (1825 dias). O servidor não guarda o arquivo nem a sessão de envio: o endereço da sessão do Google vai cifrado (AES-GCM) ao aparelho e vence em 6 dias. No aparelho, a página guarda no IndexedDB a lista dos envios em andamento (até 6 dias) e dos já enviados (até 30 dias), sem conteúdo. |
 | **Compartilhamento** | Google (Drive), na conta do controlador, como operador de armazenamento. Os arquivos passam pelo Worker da Cloudflare sem ser guardados. |
 | **Transferência internacional** | Sim — Google e Cloudflare (ver o resumo abaixo). |
-| **Observação** | Os metadados de localização **não são retirados** (o arquivo sobe byte a byte, em partes, e o servidor só confere os primeiros bytes); a galeria não lê a localização, mas quem baixa a foto no tamanho máximo recebe o arquivo original. A Política de Privacidade diz isso a quem envia. |
+| **Observação** | O arquivo sobe byte a byte, em partes, com os metadados de localização que tiver, e fica assim na pasta do Drive. A galeria não a lê, e a foto **baixada pelo site sai sem ela** (`src/sem-posicao.js`, 6.35.0). A Política de Privacidade diz isso a quem envia. |
 
 ## 18. Evento só para a turma: pedido de acesso com a confirmação do rosto (v6.3.0)
 

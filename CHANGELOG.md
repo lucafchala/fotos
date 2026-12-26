@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.35.0] — 26/12/2026
+
+- **A foto baixada sai sem a localização.** O celular grava no arquivo a posição de onde a foto foi tirada, e o download do "tamanho máximo" a entregava junto. Agora ela é apagada na entrega (JPEG, HEIC, AVIF e formatos RAW), sem mexer na imagem, na câmera nem no tamanho do arquivo. O arquivo na pasta do Drive continua como está.
+
 ## [6.34.0] — 26/12/2026
 
 - **Pedidos: "Registrar pedido" (#535).** Quem pede a remoção de uma foto por WhatsApp, e-mail ou pessoalmente agora tem o mesmo tratamento de quem usa o site: cole o link da foto, diga quem pediu e em que dia, e o pedido ganha prazo, lembrete e "Remover da galeria", que vale em todos os projetos. O contato é opcional, e nenhum e-mail sai ao registrar.

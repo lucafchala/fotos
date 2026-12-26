@@ -1067,6 +1067,12 @@ conclui "sumiu"). Não afrouxe os testes de orçamento (`tests/galeria.test.js`,
 `tests/galeria-capitulos.test.js`); adapte-os e mantenha a conta comentada em
 `src/config.js`.
 
+- **O original sai sem a posição do GPS** (6.35.0, `src/sem-posicao.js`): o celular a
+  grava no arquivo, e numa festa em casa ela é um endereço. Rota nova que entregue o
+  arquivo do Drive passa por `comDataDoDownload` (JPEG) ou `semPosicao` (HEIC e formatos
+  TIFF). As versões de `/f/` já vêm do Google sem ela; nos vídeos ela não é tirada
+  (nenhum dos 121 no ar a tinha em 26/12/2026).
+
 ### 5.21. Antes do lançamento nada é público: uma regra, a rota das fotos e o log do indexador (v3.8.8)
 
 O álbum com domínio próprio é surpresa até o dono lançar, e o repositório é

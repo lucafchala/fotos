@@ -4,14 +4,14 @@
 // captura que vem no EXIF: uma foto de 2023 baixada hoje ia parar lá atrás,
 // "na pqp da galeria", e o print (que nasce com a data de hoje) ganhava.
 //
-// O que muda: SÓ os campos de data, no lugar, com o MESMO tamanho. O resto do
-// arquivo (câmera, lente, exposição, GPS, autor, copyright, perfil de cor,
-// miniatura, a imagem) passa byte a byte. O Content-Length não muda.
+// O que muda: os campos de data, no lugar, com o MESMO tamanho, e a posição (GPS),
+// que sai (src/sem-posicao.js). O resto do arquivo (câmera, lente, exposição, autor,
+// copyright, perfil de cor, miniatura, a imagem) passa byte a byte.
 //  - EXIF: DateTime (0x0132), DateTimeOriginal (0x9003), DateTimeDigitized
 //    (0x9004) e, se existirem, OffsetTime* (0x9010-0x9012).
 //  - XMP: xmp:CreateDate, xmp:ModifyDate, exif:DateTimeOriginal,
 //    exif:DateTimeDigitized, photoshop:DateCreated, tiff:DateTime.
-// Só JPEG. HEIC, PNG, RAW e vídeo passam como vieram. A hora é a de Brasília
+// Só JPEG. Em HEIC e RAW só a posição sai; PNG e vídeo passam como vieram. A hora é a de Brasília
 // (o Brasil não tem horário de verão desde 2019).
 //
 // A data de captura original não se perde (02/12/2026, pedido do dono): vai
@@ -20,6 +20,8 @@
 // APP. É o único acréscimo: o arquivo cresce o tamanho do comentário (~150
 // bytes) e o Content-Length acompanha. A data original segue também no Drive e
 // na galeria.
+
+import { apagaPosicaoDoTiff, apagaPosicaoDoXmp } from './sem-posicao.js';
 
 /** Teto do cabeçalho lido antes de liberar o fluxo (EXIF e XMP vêm no começo). */
 export const CABECALHO_MAX = 1 << 20;
@@ -209,10 +211,12 @@ export function trocaDatasNoCabecalho(b, fim, agora) {
     if (marca === 0xe1) {
       if (fimSeg - ini > 6 && b[ini] === 0x45 && b[ini + 1] === 0x78 && b[ini + 2] === 0x69 && b[ini + 3] === 0x66 && b[ini + 4] === 0 && b[ini + 5] === 0) {
         trocas += trocaExif(b, ini + 6, fimSeg, q, original);
+        apagaPosicaoDoTiff(b, ini + 6, fimSeg);
       } else {
         let ns = true;
         for (let k = 0; k < XMP_NS.length && ns; k++) ns = b[ini + k] === XMP_NS.charCodeAt(k);
         if (ns) trocas += trocaXmp(b, ini + XMP_NS.length, fimSeg, q, original);
+        apagaPosicaoDoXmp(b, ini, fimSeg);
       }
     }
     // APP2 "MPF": o índice das imagens múltiplas (Ultra HDR) aponta por posição.
@@ -263,11 +267,13 @@ export async function comDataDoDownload(corpo, agora = new Date()) {
   /** @type {Uint8Array[]} */
   let cabeca = buf.length ? [buf] : [];
   let extra = 0;
-  if (fim > 0) {
+  // Cabeçalho maior que o teto: o EXIF vem no começo dele, e a posição sai igual.
+  const ate = fim === -1 && !acabou ? buf.length : fim;
+  if (ate > 0) {
     try {
-      const { original, insere, mpf } = trocaDatasNoCabecalho(buf, fim, agora);
+      const { original, insere, mpf } = trocaDatasNoCabecalho(buf, ate, agora);
       // Com MPF nada é inserido: empurraria a segunda imagem (o HDR).
-      const texto = mpf ? '' : textoDaOriginal(original);
+      const texto = mpf || fim < 0 ? '' : textoDaOriginal(original);
       if (texto) {
         const com = segmentoComentario(texto);
         cabeca = [buf.subarray(0, insere), com, buf.subarray(insere)];

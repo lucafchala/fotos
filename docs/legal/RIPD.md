@@ -325,7 +325,7 @@ A página "Mandar suas fotos" (`docs/ENVIO.md`) deixa qualquer pessoa que vê o
 álbum mandar fotos e vídeos para a pasta do evento, sem abrir o Drive. Três
 riscos: (a) foto de terceiro ou de menor publicada sem cuidado, por quem não é
 o autor; (b) o arquivo sobe **sem alteração**, com a **localização** que o
-aparelho gravou, e quem baixa no "tamanho máximo" recebe o original; (c) abuso
+aparelho gravou (numa festa em casa, o endereço de um menor); (c) abuso
 (lixo, volume, arquivo que não é foto).
 
 **Mitigação implementada:** declaração de quem envia (é o autor ou tem
@@ -338,10 +338,12 @@ do dia por álbum e margem de espaço no Drive. A Política de Privacidade diz a
 quem envia que o arquivo vai como está, com a localização se houver. Envio
 desligado por padrão (só com a credencial OAuth no Worker).
 
-**Não mitigado:** os metadados de localização não são retirados no envio (o
-arquivo sobe em partes e o servidor só lê o começo); é o mesmo do envio pela
-pasta do Drive, que já existia. Retirar exigiria reescrever o arquivo no
-caminho — decisão do controlador.
+A foto baixada pelo site sai **sem a localização** (6.35.0, `src/sem-posicao.js`):
+vale para as enviadas pela página e para as que chegam pela pasta do Drive.
+
+**Não mitigado:** o arquivo na pasta do Drive continua com a localização, e quem
+tem o link da pasta o baixa de lá. O site não escreve nesse arquivo: para tirar, o
+controlador precisa trocar o arquivo no Drive.
 
 **Risco residual: MÉDIO.**
 
@@ -405,7 +407,7 @@ caminho — decisão do controlador.
 | R8 | Metadados EXIF | Baixo | Remoção automática no servidor |
 | R9 | **Busca pelo rosto** (biometria) | **Médio-Alto** | Desligada por padrão, saída imediata, aviso prévio à turma, dados em São Paulo |
 | R10 | Texto e objetos lidos nas fotos; moderação | Baixo | Desligada por padrão, confiança alta, ocultas fora; moderação desligada desde 18/11/2026 |
-| R11 | Envio de fotos pelo site | Médio | Declaração registrada, Turnstile, só mídia, pasta da lista do servidor, tetos; a localização do arquivo **não** é retirada |
+| R11 | Envio de fotos pelo site | Médio | Declaração registrada, Turnstile, só mídia, pasta da lista do servidor, tetos; a foto baixada pelo site sai sem a localização, o arquivo no Drive não |
 | R12 | **Fotos públicas lidas para treino de IA** | **Médio** | Só álbuns públicos; download fechado; a Privacidade avisa que a remoção não alcança modelo já treinado |
 | R13 | **Evento só para a turma: fotos do rosto de menores no pedido** | **Médio** | Fotos apagadas na decisão ou na conferência (7 dias no máximo); à Amazon ao enviar o pedido ou a pedido de quem aprova, sem indexar; lista fora do repositório; limite de aparelhos; o que não protege, escrito |
 
