@@ -21,6 +21,7 @@ import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert } from './projeto-
 import { senhaPreviaValida } from './senha-previa.js';
 import { DESFECHOS_DA_FOTO, listaPedidos, gravaPedido, trimRequests } from './pedidos.js';
 import { medidasDaFoto } from './mesma-foto.js';
+import { reaplicaRemocoes } from './rota-pedidos.js';
 import { dataSecurityHeaders } from './security.js';
 import { checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 
@@ -568,13 +569,15 @@ export async function handleRestoreBackup(request, env) {
   const current = await getEvents(env, true);
   const doBackup = ehPrevia(env) ? neutralizaLinksRestritosNaPrevia(body.events) : body.events;
   const { events: merged, added, updated, skipped, slugsRepetidos } = mergeRestore(current, doBackup);
+  // Uma cópia de antes de uma remoção não traz a foto de volta ao ar (6.26.1, #516).
+  const removidas = await reaplicaRemocoes(env, merged);
   await saveEvents(env, merged, { base: current });
   // `categories` e `removalRequestsAdded` entram depois, só quando o backup
   // traz essas seções (v2). A forma inferida do literal não as inclui.
   // `skipped` é dito sempre: um evento do backup que não entrou (sem id ou
   // slug utilizável) precisa aparecer na confirmação, não sumir calado.
   /** @type {Record<string, any>} */
-  const result = { ok: true, added, updated, skipped, total: merged.length, ...(slugsRepetidos.length ? { slugsRepetidos } : {}) };
+  const result = { ok: true, added, updated, skipped, total: merged.length, ...(slugsRepetidos.length ? { slugsRepetidos } : {}), ...(removidas ? { removidas } : {}) };
 
   // As seções abaixo são independentes: uma que falha NUNCA impede as outras de
   // rodar nem de aparecer na resposta (`<seção>Error`). E a ordem importa para

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker, { aplicaSenhaEditora } from '../src/index.js';
 import { arquivosNoDrive, lugaresDasFotos, medidasDaFoto, ondeAparecem } from '../src/mesma-foto.js';
 import { sanitizeRestoredRequest } from '../src/backup.js';
+import { GALERIA_MAX_OCULTAS } from '../src/config.js';
 import { resetDegraded, degradedHealth, sessionRecord } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
@@ -357,6 +358,33 @@ describe('mostrar de novo pela galeria o que saiu a pedido (6.26.0, #513)', () =
     a.pedido(pedido());
     await decide(a, 'removida');
     expect((await mostra(a, 'fnusc', NO_FNUSC)).status).toBe(409);
+  });
+});
+
+describe('restaurar um backup de antes da remoção (6.26.1, #516)', () => {
+  const doArquivo = (/** @type {any} */ x = {}) => ({ events: eventos().map(e => ({ ...e, updatedAt: '2099-01-01T00:00:00.000Z', ...x })) });
+  const ocultas = (/** @type {any} */ a) => Object.fromEntries(a.lista().map((/** @type {any} */ e) => [e.slug, e.fotosOcultas || []]));
+
+  it('os projetos do arquivo entram, e a foto e as cópias dela continuam ocultas', async () => {
+    const a = ambiente();
+    a.pedido(pedido());
+    await decide(a, 'removida');
+    const r = await pede(a, '/api/backup/restore', 'POST', doArquivo());
+    // Os dois mudados pela remoção têm data de hoje, e o do arquivo é mais novo.
+    expect(r.json).toMatchObject({ ok: true, updated: 2, removidas: 3 });
+    expect(ocultas(a)).toEqual({ fnusc: [NO_FNUSC], entrenos2026: expect.arrayContaining([NO_ALBUM, REPETIDA]), carros: [] });
+    // De novo: nada a ocultar, e nada repetido na lista.
+    expect((await pede(a, '/api/backup/restore', 'POST', doArquivo())).json.removidas).toBeUndefined();
+    expect(ocultas(a).entrenos2026).toHaveLength(2);
+  });
+
+  it('no teto de fotos ocultas, não conta o que não coube', async () => {
+    const a = ambiente({ banco: false });
+    a.pedido(pedido());
+    await decide(a, 'removida');
+    const cheio = Array.from({ length: GALERIA_MAX_OCULTAS }, (_, i) => id('Cheia' + i));
+    expect((await pede(a, '/api/backup/restore', 'POST', doArquivo({ fotosOcultas: cheio }))).json.removidas).toBeUndefined();
+    expect(ocultas(a).fnusc).toEqual(cheio);
   });
 });
 

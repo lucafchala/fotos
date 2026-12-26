@@ -5787,6 +5787,8 @@ const PAINEL_SCRIPT = `
         const rep = res.slugsRepetidos || [];
         const porQue = [res.skipped > rep.length ? 'sem id ou URL válida' : '', rep.length ? 'endereço já usado por outro projeto: ' + rep.join(', ') : ''].filter(Boolean).join('; ');
         const ignorados = res.skipped ? ', ' + res.skipped + ' ignorado' + (res.skipped !== 1 ? 's' : '') + ' (' + porQue + ')' : '';
+        // A cópia era de antes da remoção: o servidor ocultou de novo (6.26.1, #516).
+        const removidas = res.removidas ? (res.removidas === 1 ? ' 1 foto removida a pedido continua oculta.' : ' ' + res.removidas + ' fotos removidas a pedido continuam ocultas.') : '';
         const contas = res.contasAdded ? ' Contas: ' + res.contasAdded + ' lançamento' + (res.contasAdded !== 1 ? 's' : '') + ' de volta.' : '';
         const restam = res.removalRequestsLeft ? ' Ficaram de fora ' + res.removalRequestsLeft + ' pedidos de remoção: restaure o mesmo arquivo de novo.' : '';
         const faltaSair = res.saidasLeft ? ' Faltam ' + res.saidasLeft + ' marcas de saída da busca: restaure o mesmo arquivo de novo.' : '';
@@ -5795,14 +5797,14 @@ const PAINEL_SCRIPT = `
         const semPedidos = res.removalRequestsSkipped ? ' Pedidos de remoção não entram na prévia (dados pessoais).' : '';
         // Uma seção que falhou não esconde as outras: cada erro vem na frase.
         const falhas = (res.categoriesError ? ' ' + res.categoriesError : '') + (res.removalRequestsError ? ' ' + res.removalRequestsError : '') + (res.contasError ? ' ' + res.contasError : '') + (res.saidasError ? ' ' + res.saidasError : '');
-        toast('Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + contas + restam + faltaSair + semPedidos + textoConsentRestaurado(res) + falhas, res.consentError || falhas || restam || faltaSair ? 'err' : 'ok');
+        toast('Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + removidas + contas + restam + faltaSair + semPedidos + textoConsentRestaurado(res) + falhas, res.consentError || falhas || restam || faltaSair ? 'err' : 'ok');
         if (feito) feito();
         // O relatório do que ficou de fora só existe aqui: com ressalva, a página
         // não recarrega sozinha.
         if (res.skipped || res.removalRequestsSkipped || res.consentSkipped || res.consentRejected || res.consentError || falhas || restam || faltaSair) {
           const recarregar = await confirmDialog({
             title: 'Restauração com ressalvas',
-            message: 'Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + restam + faltaSair + semPedidos + textoConsentRestaurado(res) + falhas,
+            message: 'Restaurado: ' + res.added + ' adicionados, ' + res.updated + ' atualizados' + ignorados + '.' + removidas + restam + faltaSair + semPedidos + textoConsentRestaurado(res) + falhas,
             confirmLabel: 'Recarregar a página', cancelLabel: 'Ficar aqui',
           });
           if (recarregar) window.location.reload();

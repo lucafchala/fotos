@@ -129,6 +129,34 @@ describe('ver, baixar e restaurar', () => {
   });
 });
 
+describe('restaurar uma cópia de antes de uma remoção (6.26.1)', () => {
+  const FOTO = '1' + 'f'.repeat(32), pedido = (x = {}) => JSON.stringify({ id: 'e'.repeat(16), origem: 'galeria', method: 'galeria', eventId: '1', eventSlug: 'p1', fotoId: FOTO, resolved: true, desfecho: 'removida', createdAt: '2026-12-26T12:00:00Z', ...x });
+  const restaura = async (/** @type {string} */ registro) => {
+    const a = ambiente();
+    await guardaCopiaDoDia(a.env, new Date('2026-12-26T03:00:02Z'));
+    // Depois da cópia: a foto saiu a pedido, e o projeto foi excluído por engano.
+    a.m.set('removal_request:' + 'e'.repeat(16), { v: registro, o: null });
+    a.m.set('events', { v: JSON.stringify([projeto(2)]), o: null });
+    const { json: copia } = await pede(a, '/api/backup/copias/2026-12-26');
+    const r = await pede(a, '/api/backup/restore', copia);
+    return { json: r.json, volta: a.eventos().find((/** @type {any} */ e) => e.id === '1') };
+  };
+
+  it('a foto que saiu a pedido volta oculta', async () => {
+    const { json, volta } = await restaura(pedido());
+    expect(json).toMatchObject({ added: 1, removidas: 1 });
+    expect(volta.fotosOcultas).toEqual([FOTO]);
+  });
+
+  it('pedido em aberto, ou de quem voltou atrás, não oculta nada', async () => {
+    for (const x of [{ resolved: false, desfecho: undefined }, { desfecho: 'mantida_na_galeria' }]) {
+      const { json, volta } = await restaura(pedido(x));
+      expect(json.removidas).toBeUndefined();
+      expect(volta.fotosOcultas || []).toEqual([]);
+    }
+  });
+});
+
 describe('em Ajustes', () => {
   const abre = async (/** @type {any} */ api) => {
     const p = painel([projeto(1)], api, ['loadCopias', 'pegaCopia', 'restauraCopia']);
@@ -146,5 +174,21 @@ describe('em Ajustes', () => {
     const caiu = await abre(() => [503, { error: 'KV fora.' }]);
     expect(caiu.el('copia-nota').textContent).toContain('KV fora.');
     expect(caiu.el('copia-baixa').disabled).toBe(true);
+  });
+
+  it('ao restaurar, diz quantas fotos removidas a pedido continuam ocultas (#516)', async () => {
+    const aviso = async (/** @type {number | undefined} */ removidas) => {
+      const p = painel([projeto(1)], (_m, url) => [200, url.endsWith('/restore') ? { ok: true, added: 1, updated: 0, skipped: 0, total: 2, removidas } : { events: [projeto(2)] }], ['restauraCopia', 'toast', 'confirmDialog']);
+      /** @type {string[]} */
+      const avisos = [];
+      p.g.toast = (/** @type {string} */ m) => avisos.push(m);
+      p.g.confirmDialog = async () => true;
+      p.el('copia-dia').value = '2026-12-26';
+      await p.g.restauraCopia();
+      return avisos;
+    };
+    expect(await aviso(undefined)).toEqual(['Restaurado: 1 adicionados, 0 atualizados.']);
+    expect(await aviso(1)).toEqual(['Restaurado: 1 adicionados, 0 atualizados. 1 foto removida a pedido continua oculta.']);
+    expect(await aviso(3)).toEqual(['Restaurado: 1 adicionados, 0 atualizados. 3 fotos removidas a pedido continuam ocultas.']);
   });
 });
