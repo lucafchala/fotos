@@ -789,7 +789,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
  * @param {Record<string, [string, string]>} revs recebe o `updatedAt` de antes e de depois
  * @returns {Promise<Feito>}
  */
-async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
+export async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
   const foto = typeof req.fotoId === 'string' && idDriveValido(req.fotoId) ? req.fotoId : '';
   // Antes de ler os projetos: quanto menor o tempo entre ler e gravar a lista,
   // menos o pedido precisa ser refeito (src/gravacao.js).
@@ -869,7 +869,7 @@ function indiceDoProjeto(events, req) {
 const fotoDoPedido = r => ({ id: r.fotoId, nome: r.fotoNome, medidas: r.fotoMedidas });
 
 /** @param {Record<string, any>} r */
-const mandouRemover = r => r.resolved === true && (r.desfecho === 'removida' || r.desfecho === 'mantida');
+export const mandouRemover = r => r.resolved === true && (r.desfecho === 'removida' || r.desfecho === 'mantida');
 
 
 /**

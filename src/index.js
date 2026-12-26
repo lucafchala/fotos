@@ -55,6 +55,7 @@ import {
   lembraPedidosParados,
 } from './rota-pedidos.js';
 import { guardaCopiaDoDia, handleListaCopias, handleBaixaCopia } from './copia-diaria.js';
+import { handleOcultasFora, handleOcultaTambem } from './rota-ocultas.js';
 import { handleDashboardPage, handleLogin, handleLogout, handleChangePassword, handleRevokeOtherSessions } from './rota-login.js';
 import {
   handleCreateEvent, handleUpdateEvent, handleDeleteEvent, handleSaveAgenda, handleGetCategories, handleCreateCategory, handleDeleteCategory,
@@ -303,6 +304,8 @@ const worker = {
       if (path === '/api/events/bulk-access' && method === 'POST') return await insiste(ctx, () => handleBulkAccessType(request, env));
       if (path.startsWith('/api/events/') && method === 'PUT') return await insiste(ctx, () => handleUpdateEvent(request, env, path));
       if (path === '/api/galeria/ocultar' && method === 'POST') return await insiste(ctx, () => handleOcultarFoto(request, env, ctx));
+      if (path === '/api/galeria/ocultas-fora' && method === 'GET') return await handleOcultasFora(request, env);
+      if (path === '/api/galeria/ocultas-fora' && method === 'POST') return await insiste(ctx, () => handleOcultaTambem(request, env));
       if (path === '/api/galeria/capa' && method === 'POST') return await insiste(ctx, () => handleCapaDoEvento(request, env));
       if (path === '/api/galeria/faixa' && method === 'POST') return await insiste(ctx, () => handleFaixaDoProjeto(request, env));
       if (path === '/api/galeria/data' && method === 'POST') return await insiste(ctx, () => handleDataDoEvento(request, env));

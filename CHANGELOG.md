@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.25.0] — 25/12/2026
+
+- **Fotos ocultas num projeto que ainda aparecem em outro, à vista do dono (#507).** Ocultar pelo olho vale só para aquele projeto, e a editora do álbum não tinha como saber que a mesma foto estava no projeto do evento. Agora elas aparecem no fim de Pedidos, com "Ocultar também" e "Deixar assim". O bloco só existe quando há alguma, e não manda e-mail.
+
 ## [6.24.0] — 25/12/2026
 
 - **Cópia automática por dia (#505).** À meia-noite, o site guarda sozinho os projetos, as categorias e a prestação de contas, por 30 dias. Em Ajustes → Dados dá para escolher o dia e baixar, ou restaurar o que foi excluído. Antes, a volta de um erro dependia do último arquivo baixado.

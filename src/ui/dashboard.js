@@ -532,8 +532,9 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .secao-passos li+li{margin-top:.2rem}
     .secao-ajuda summary,.ct-planilha summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-size:.82rem;color:var(--text2)}
     /* O display flex tira a setinha do <summary>, e sem ela nada diz que abre. */
-    .secao-ajuda summary::before,.ct-planilha summary::before,.ct-hist summary::before{content:'▸';width:1.1rem;color:var(--text3)}
-    .secao-ajuda[open] summary::before,.ct-planilha[open] summary::before,.ct-hist[open] summary::before{content:'▾'}
+    .secao-ajuda summary::before,.ct-planilha summary::before,.ct-hist summary::before,#ocultas-fora summary::before{content:'▸';width:1.1rem;color:var(--text3)}
+    .secao-ajuda[open] summary::before,.ct-planilha[open] summary::before,.ct-hist[open] summary::before,#ocultas-fora [open] summary::before{content:'▾'}
+    #ocultas-fora .bloco-desc{margin-bottom:.75rem}
     .secao-ajuda .secao-passos{margin-top:0}
     .secao-acoes{display:flex;gap:.5rem;flex-wrap:wrap}
     /* blocos */
@@ -605,7 +606,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .ct-itens .ct-v.entra{color:var(--verde-texto)}
     .ct-itens small{display:block;color:var(--text3);font-size:.75rem;font-weight:400;line-height:1.45;overflow-wrap:anywhere}
     .ct-planilha{border-top:1px solid var(--border);margin-top:1.25rem;padding-top:.25rem}
-    .ct-hist summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.85rem}
+    .ct-hist summary,#ocultas-fora summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:.85rem}
     .ct-hist ol{padding-left:1.2rem;font-size:.78rem;color:var(--text3);line-height:1.7;overflow-wrap:anywhere}
     /* projetos: busca e filtros num bloco só */
     .filtros{display:grid;gap:.625rem;padding:1rem}
@@ -1212,6 +1213,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="bloco-acoes"><button class="btn-sm" data-onclick="exportRemovalCSV" aria-label="Baixar os pedidos de remoção em CSV">⬇ CSV</button></div>
     </div>
     <div id="requests-body"><p class="empty">Carregando…</p></div>
+    <div id="ocultas-fora"></div>
   </section>
 
   <!-- MÉTRICAS (v2, #215) -->
@@ -2320,6 +2322,10 @@ const PAINEL_SCRIPT = `
       const toggleBtn = ev.target.closest('[data-action="toggleResolved"]');
       if (toggleBtn) toggleResolved(parseInt(toggleBtn.dataset.gi, 10));
     });
+    document.getElementById('ocultas-fora').addEventListener('click', function(ev) {
+      const b = ev.target.closest('[data-action="ocultaTambem"]');
+      if (b) ocultaTambem(b);
+    });
     // Metrics table (container survives renderMetrics()'s innerHTML swaps).
     document.getElementById('metrics-body').addEventListener('click', function(ev) {
       const th = ev.target.closest('[data-action="sortMetrics"]');
@@ -2517,6 +2523,7 @@ const PAINEL_SCRIPT = `
       try { sessionStorage.setItem(CHAVE_SECAO, name); } catch (e) {}
       if (name === 'metrics') loadMetrics();
       if (name === 'requests' && !requestsLoaded) loadRequests();
+      if (name === 'requests') loadOcultasFora();
       if (name === 'contas') abreContas();
       if (name === 'settings') loadCopias();
     }
@@ -4560,6 +4567,37 @@ const PAINEL_SCRIPT = `
       } catch(err) {
         toast(err.message || 'Erro.', 'err');
         if (btn) btn.disabled = false;
+      }
+    }
+
+    // Fotos ocultas num projeto que ainda aparecem em outro (src/rota-ocultas.js,
+    // #507). Só existe quando há alguma. Se a busca falhar, nada: é um complemento.
+    async function loadOcultasFora() {
+      const el = document.getElementById('ocultas-fora');
+      let lista;
+      try { lista = await api('GET', '/api/galeria/ocultas-fora'); } catch(err) { return; }
+      const eraAberto = !!el.querySelector('details[open]');
+      el.innerHTML = !lista.length ? '' : '<details class="bloco"' + (eraAberto ? ' open' : '') + '><summary>' + (lista.length === 1 ? '1 foto oculta num projeto aparece em outro' : lista.length + ' fotos ocultas num projeto aparecem em outro') + '</summary>'
+        + '<p class="bloco-desc">Ocultar pelo olho da galeria vale só para aquele projeto. Se alguém pediu para tirar a foto, oculte também no outro. Se foi só escolha, deixe assim.</p>'
+        + lista.map(o => {
+          const dados = ' data-action="ocultaTambem" data-slug="' + esc(o.slug) + '" data-foto="' + esc(o.id) + '"';
+          return '<div class="req-item"><div class="req-foto"><img src="https://lh3.googleusercontent.com/d/' + esc(o.id) + '=w160" width="80" height="80" alt="Foto oculta" loading="lazy" referrerpolicy="no-referrer">'
+            + '<div><span><strong>Oculta em:</strong> ' + esc(o.oculta) + '</span><span><strong>Aparece em:</strong> ' + esc(o.aparece.join(', ')) + '</span></div></div>'
+            + '<div class="req-acoes"><button type="button" class="btn-resolve"' + dados + ' data-ocultar="1">Ocultar também</button><button type="button" class="btn-resolve"' + dados + ' data-ocultar="0">Deixar assim</button></div></div>';
+        }).join('') + '</details>';
+    }
+
+    async function ocultaTambem(btn) {
+      const ocultar = btn.dataset.ocultar === '1';
+      btn.disabled = true;
+      try {
+        const r = await api('POST', '/api/galeria/ocultas-fora', { slug: btn.dataset.slug, foto: btn.dataset.foto, ocultar: ocultar });
+        acompanhaRevs(r && r.revs);
+        await loadOcultasFora();
+        toast(ocultar ? 'Foto oculta também em: ' + (r.tambem || []).join(', ') + ' (some para todos em até 2 min).' : 'Fica como está. Esta foto não aparece mais aqui.', 'ok');
+      } catch(err) {
+        toast(err.message || 'Erro.', 'err');
+        btn.disabled = false;
       }
     }
 
