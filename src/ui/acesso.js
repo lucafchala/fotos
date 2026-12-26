@@ -194,6 +194,9 @@ main{width:min(30rem,100%);min-height:100vh;min-height:100svh;display:flex;flex-
 .ac-icone.espera::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid ${P.sol};animation:ac-pulso 2.6s ease-out infinite}
 @keyframes ac-pulso{0%{transform:scale(.9);opacity:.55}100%{transform:scale(1.45);opacity:0}}
 .ac-nota{font-size:.88rem;color:${P.mudo}}
+.ac-desiste summary{display:inline-flex;align-items:center;min-height:44px;font-size:.92rem;color:${P.txt2};text-decoration:underline;text-underline-offset:3px;cursor:pointer;list-style:none}
+.ac-desiste summary::-webkit-details-marker{display:none}
+.ac-desiste p{margin:.2rem 0 .9rem;font-size:.95rem}
 .rodape{margin-top:auto;padding-top:1.7rem}
 .rodape .volta{margin:0}
 .ac-links{display:flex;flex-wrap:wrap;gap:0 1.1rem;font-size:.88rem}
@@ -222,19 +225,26 @@ export const ROTULO_DO_DESAFIO = Object.freeze({ frente: 'De frente', virar: 'Vi
  * @param {{
  *   slug: string, titulo: string, linha: string, voltar: string, nonce: string,
  *   estado: EstadoDoCadeado, nome?: string, emBreve?: boolean,
- *   formToken?: string, desafio?: string, siteKey?: string, marca?: Marca, generico?: boolean, quem?: string,
+ *   formToken?: string, desafio?: string, siteKey?: string, marca?: Marca, generico?: boolean, quem?: string, dito?: string,
  * }} p
  * `generico`: o método "Aprovação" de um projeto comum (#136), com os textos
  * sem "turma", "festa" e "álbum". O evento só para aprovados segue como era.
+ * `dito`: o que houve com quem quis cancelar ('cancelado' ou 'falhou').
  * `quem`: quem faz o site. Uma página que pede nome e rosto diz quem está pedindo.
  */
-export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado, nome = '', emBreve = false, formToken = '', desafio = 'virar-sorrir', siteKey = '', marca = null, generico = false, quem = '' }) {
+export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado, nome = '', emBreve = false, formToken = '', desafio = 'virar-sorrir', siteKey = '', marca = null, generico = false, quem = '', dito = '' }) {
   const cabeca = `<span class="selo">${ICONE_CADEADO}${generico ? 'Acesso por aprovação' : 'Só para a turma'}</span>${linha ? `<span class="k">${escape(linha)}</span>` : ''}<h1>${escape(titulo)}</h1>`;
   const rodape = `<div class="rodape"><a class="volta" href="${escape(voltar)}">${generico ? '← Outras formas de entrar' : '← Voltar ao álbum'}</a>
 <p class="ac-nota">${quem ? `${escape(quem)} ` : ''}Aqui ninguém pede senha, documento nem pagamento.</p>
 <p class="ac-links"><a href="/privacidade#acesso-aprovacao">Privacidade</a><a href="https://fotos.lucafchala.com/suporte">Fale com a gente</a></p></div>`;
   /** Uma tela de estado: o título da festa, um ícone e o que está acontecendo. @param {string} icone @param {string} miolo */
   const estadoHTML = (icone, miolo) => `<div class="passo">${cabeca}${icone}${miolo}</div>${rodape}`;
+  // Cancelar o pedido que espera (6.31.0, #528), nas duas telas de "pedido enviado". O
+  // formulário fica fora do que pede acesso: um não pode morar dentro do outro.
+  const desiste = `<details class="ac-desiste"><summary>Cancelar o pedido</summary>
+<p>O pedido e as três fotos do seu rosto são apagados agora. Depois, dá para pedir de novo.</p>
+<button type="submit" form="ac-desiste" class="btn grande secundario">Cancelar e apagar as fotos</button></details>`;
+  const formDesiste = `<form id="ac-desiste" method="post" action="/api/acesso/desistir"><input type="hidden" name="slug" value="${escape(slug)}"></form>`;
   if (estado === 'aguardando') {
     return pagina({
       titulo: `${titulo} · pedido enviado`, rotulo: titulo, nonce, marca, estilo: CSS_CADEADO,
@@ -242,7 +252,8 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
         `<h2 role="status">Pedido enviado${nome ? `, ${escape(nome)}` : ''}.</h2>
 <p>Agora é com quem organiza o ${generico ? 'projeto' : 'álbum'}. Assim que aprovarem, abra esta página de novo.</p>
 <a class="btn b1 grande" href="">Já fui aprovado?</a>
-<p class="ac-nota">O pedido vale por ${ACESSO_CORTE_DIAS} dias e só funciona neste aparelho e neste navegador.</p>`),
+<p class="ac-nota">O pedido vale por ${ACESSO_CORTE_DIAS} dias e só funciona neste aparelho e neste navegador.</p>
+${dito === 'falhou' ? '<p class="ac-aviso" role="alert">Não deu para cancelar agora. Tente de novo daqui a pouco.</p>' : ''}${desiste}`) + formDesiste,
     });
   }
   if (estado === 'aprovado-em-breve') {
@@ -253,7 +264,7 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
   }
   const aviso = estado === 'recusado'
     ? '<p class="ac-aviso" role="alert">O seu último pedido não foi aprovado. Se foi engano, peça de novo, com o rosto bem visível na câmera.</p>'
-    : '';
+    : dito === 'cancelado' ? '<p class="ac-aviso" role="status">Pedido cancelado. As fotos do seu rosto foram apagadas.</p>' : '';
   const [d1, d2] = desafio.split('-');
   const rotulo = (/** @type {string} */ d) => escape(ROTULO_DO_DESAFIO[/** @type {keyof typeof ROTULO_DO_DESAFIO} */ (d)] || d);
   const corpo = `<div class="ac-topo" id="ac-topo" hidden>
@@ -319,6 +330,7 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
   <h2 id="ac-t5" tabindex="-1">Pedido enviado<span id="ac-t5-nome"></span>.</h2>
   <p>Agora é com quem organiza o ${generico ? 'projeto' : 'álbum'}. Assim que aprovarem, abra esta página de novo, <b>neste celular</b>.</p>
   <p class="ac-nota">O pedido vale por ${ACESSO_CORTE_DIAS} dias.</p>
+  ${desiste}
 </section>
 <section class="passo" data-p="6" hidden>
   <svg class="ac-check" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M20 33.5l8 8 16-17"/></svg>
@@ -327,6 +339,7 @@ export function paginaDoCadeadoHTML({ slug, titulo, linha, voltar, nonce, estado
   <a class="btn b1 grande" id="ac-ver" href="">Ver as fotos</a>
 </section>
 </form>
+${formDesiste}
 <p class="erro" id="ac-erro" role="alert"></p>
 ${rodape}`;
   return pagina({

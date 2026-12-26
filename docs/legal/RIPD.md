@@ -374,7 +374,7 @@ caminho — decisão do controlador.
 
 | Mitigação | Onde |
 | --- | --- |
-| As três fotos são apagadas na decisão, ou em 7 dias sem decisão (na entrada automática, na conferência ou em até 7 dias), por varredura diária, e junto com o projeto; saem só para o controlador e a editora, com `no-store` | `src/acesso.js` (`aprova`, `recusa`, `podaPedidos`), `handleAcessoSelfie`, `tests/acesso.test.js` |
+| As três fotos são apagadas na decisão, na hora se quem pediu cancela o pedido na página (6.31.0), ou em 7 dias sem decisão (na entrada automática, na conferência ou em até 7 dias), por varredura diária, e junto com o projeto; saem só para o controlador e a editora, com `no-store` | `src/acesso.js` (`aprova`, `recusa`, `desiste`, `podaPedidos`), `handleAcessoSelfie`, `tests/acesso.test.js` |
 | A comparação (ao enviar, ou quando quem aprova toca em "Procurar nas fotos da festa") é uma busca na coleção do evento (e a saída no álbum pai), **nada indexado** (nunca `IndexFaces`); o resultado é só um número, gravado no pedido; a foto de quem saiu da busca é comparada, mas as fotos não são contadas; teto de 1000 conferências por dia e limite por IP (o custo) | `handleAcessoConferir`, `src/acesso-prova.js`, `tests/acesso-rosto.test.js` |
 | Prova de vida pela câmera ao vivo: sem campo de arquivo, os desafios sorteados pelo servidor e presos ao token do formulário, a câmera liberada só nessa tela (`camera=(self)`) | `sorteiaDesafio`, `handleAcessoPedir`, `htmlSecurityHeaders` |
 | A lista dos formandos **nunca** entra no repositório: é colada na página dos pedidos e fica no D1; os testes usam nomes fictícios | `acesso_lista`, `RETOMADA.md` §5 |

@@ -40,7 +40,7 @@ import { faxinaDasOcultasNoR2 } from './foto-copias.js';
 import { indexadorAutorizado } from './busca-regras.js';
 import { handlePrevia, handleEditoraEntrar } from './rota-previa.js';
 import {
-  handleAcessoPedir, handleAcessoPainel, handleAcessoSelfie, handleAcessoDecidir, handleAcessoConferir, handleAcessoConferido, handleAcessoLiberar,
+  handleAcessoPedir, handleAcessoDesistir, handleAcessoPainel, handleAcessoSelfie, handleAcessoDecidir, handleAcessoConferir, handleAcessoConferido, handleAcessoLiberar,
   handleAcessoCancelar, handleAcessoLista, handleAcessoFecharTodos, handleAcessoReligar, handleAcessoPagina, acessoDoCron,
 } from './rota-acesso.js';
 import { handleEntradaSenha, handleEntradaCodigo, handleEntradaConfirmar, handleControleLista, handleControleEncerrar } from './rota-entrada.js';
@@ -432,6 +432,7 @@ const worker = {
       // Evento só para aprovados (v6.3.0): o pedido com a selfie (público) e o
       // que o dono e a editora fazem com ele.
       if (path === '/api/acesso/pedir' && method === 'POST') return await handleAcessoPedir(request, env, ctx);
+      if (path === '/api/acesso/desistir' && method === 'POST') return await handleAcessoDesistir(request, env, url);
       if (path === '/api/acesso/painel' && method === 'GET') return await handleAcessoPainel(request, env, url);
       if (path === '/api/acesso/decidir' && method === 'POST') return await handleAcessoDecidir(request, env);
       if (path === '/api/acesso/conferir' && method === 'POST') return await handleAcessoConferir(request, env);

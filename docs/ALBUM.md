@@ -506,6 +506,10 @@ a moderação automática está desligada em produção.
   só a foto de frente, no envio (com o aceite da busca) ou quando quem aprova
   pede (`POST /api/acesso/conferir`, `src/acesso-prova.js`). Os de quem entrou
   sozinho ficam até "Está certo" ou 7 dias.
+- Quem pediu pode **cancelar o pedido** na tela "Pedido enviado", enquanto ele
+  espera (6.31.0, #528): o pedido some da lista de quem aprova, e as três fotos são
+  apagadas na hora (`desiste`, `POST /api/acesso/desistir`). Serve também a quem
+  errou o nome: cancela e pede de novo.
 - O cartão com cadeado **não leva `ix-card` nem `data-cap`**: o indexador da
   busca pelo rosto segue esses links com um token que passa em qualquer
   portão, e as fotos da festa iriam para o índice do álbum oficial.
