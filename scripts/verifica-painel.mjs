@@ -1281,11 +1281,12 @@ for (const [rotulo, viewport, dpr, toque, comEmail] of /** @type {const} */ ([
 
 // ---- Fotos removidas a pedido que ainda aparecem (6.20.0, #496) ---------------
 // O mesmo arquivo em dois projetos, com identificadores diferentes: três pedidos
-// já resolvidos como "removida", cada um com uma cópia no ar no outro projeto.
-const COPIAS = [[FA, 'COPIA_NO_OUTRO_A1'], [FB, 'COPIA_NO_OUTRO_B2'], [FC, 'COPIA_NO_OUTRO_C3']];
-const PEDIDOS_NO_AR = COPIAS.map(([foto], i) => pedidoGaleria('123'[i].repeat(32), foto, { resolved: true, desfecho: 'removida', resolvedEmailStatus: 'sent', resolvedAt: new Date(agora - 300e3).toISOString() }));
+// já resolvidos como "removida", cada um com uma cópia no ar no outro projeto, e
+// um quarto por decidir (6.22.0, #501: remover leva aos arquivos no Drive).
+const COPIAS = [[FA, 'COPIA_NO_OUTRO_A1'], [FB, 'COPIA_NO_OUTRO_B2'], [FC, 'COPIA_NO_OUTRO_C3'], ['FOTO_PEDIDO_D_04', 'COPIA_NO_OUTRO_D4']];
+const PEDIDOS_NO_AR = COPIAS.map(([foto], i) => pedidoGaleria('1234'[i].repeat(32), foto, i === 3 ? {} : { resolved: true, desfecho: 'removida', resolvedEmailStatus: 'sent', resolvedAt: new Date(agora - 300e3).toISOString() }));
 const SEMENTE_NO_AR = {
-  events: JSON.stringify([{ ...EVENTOS[0], fotosOcultas: COPIAS.map(c => c[0]) }, ...EVENTOS.slice(1)]),
+  events: JSON.stringify([{ ...EVENTOS[0], fotosOcultas: COPIAS.slice(0, 3).map(c => c[0]) }, ...EVENTOS.slice(1)]),
   categories: JSON.stringify(['Formatura']),
   ...Object.fromEntries(PEDIDOS_NO_AR.map(p => [`removal_request:${p.id}`, JSON.stringify(p)])),
 };
@@ -1307,7 +1308,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       const id = rotulo.startsWith('iPhone') ? 'iphone' : 'desktop';
       const ocultas = () => JSON.parse(/** @type {string} */ (w.kv.get('events'))).find((/** @type {any} */ e) => e.slug === EVENTOS[2].slug).fotosOcultas || [];
       const botao = (/** @type {number} */ i, /** @type {number} */ sim) => page.locator(`[data-action="fotoNoAr"][data-ocultar="${sim}"][data-id="${PEDIDOS_NO_AR[i].id}"]`);
-      registra(await page.locator('#requests-badge').textContent() === '3', `${rotulo}: foto removida que ainda aparece conta no selo de Pedidos`, await page.locator('#requests-badge').textContent());
+      registra(await page.locator('#requests-badge').textContent() === '4', `${rotulo}: foto removida que ainda aparece conta no selo de Pedidos, junto do que falta decidir`, await page.locator('#requests-badge').textContent());
       await aciona(page.locator('nav.nav [data-tab="requests"]'), toque);
       await page.waitForSelector('#tab-requests.active');
       await espera(page, 500);
@@ -1320,13 +1321,33 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         registra(pequenos.length === 0, `${rotulo}: os botões das fotos no ar têm 44 px`, pequenos.slice(0, 6));
       }
 
+      // O que falta decidir: remover abre a folha com o arquivo de cada pasta.
+      await aciona(page.locator(`[data-action="decidirFoto"][data-desfecho="removida"][data-id="${PEDIDOS_NO_AR[3].id}"]`), toque);
+      await page.waitForSelector('.pa-sheet .pa-drive', { timeout: 5000 });
+      await espera(page, 300);
+      await print(page, `${id}-pedidos-falta-o-drive`);
+      const folha = await page.locator('.pa-sheet').innerText();
+      const links = await page.$$eval('.pa-sheet .pa-drive a', as => as.map(a => ({ texto: a.textContent, href: /** @type {HTMLAnchorElement} */ (a).href, h: Math.round(a.getBoundingClientRect().height) })));
+      registra(/Falta apagar do Drive/.test(folha) && /saiu também de: PiauiFut\+ 2026/.test(folha) && /mail/.test(folha), `${rotulo}: remover diz o que saiu do ar e que falta o Drive`, folha.slice(0, 400));
+      registra(links.length === 2 && COPIAS[3].every((foto, i) => links[i].href === `https://drive.google.com/file/d/${foto}/view`) && links[1].texto === EVENTOS[2].title,
+        `${rotulo}: um link para cada pasta, o do pedido primeiro`, links);
+      if (toque) registra(links.every(l => l.h >= 44), `${rotulo}: os links do Drive têm 44 px`, links);
+      await page.keyboard.press('Escape');
+      await espera(page, 200);
+      registra(await page.locator('.pa-sheet').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'h-pedidos', `${rotulo}: fechar a folha devolve o foco à aba`, await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+      const recolhidas = page.locator('.req-resolved-toggle').first();
+      registra(/1 resolvida · 1 com arquivo no Drive/.test(await recolhidas.innerText()), `${rotulo}: a lista recolhida diz que ainda há arquivo no Drive`, await recolhidas.innerText());
+      await aciona(recolhidas, toque);
+      registra(await page.locator(`#req-${PEDIDOS_NO_AR[3].id} a[href^="https://drive.google.com/file/d/"]`).count() === 2, `${rotulo}: o cartão resolvido guarda os dois links`);
+      await print(page, `${id}-pedidos-cartao-no-drive`);
+
       // A pessoa voltou atrás numa delas: pergunta antes, registra, e a foto fica.
       await aciona(botao(0, 0), toque);
       await page.waitForSelector('.confirm-ok', { timeout: 3000 });
       await aciona(page.locator('.confirm-ok'), toque);
       await aviso(page);
       await espera(page, 500);
-      registra(ocultas().length === 0 && JSON.parse(/** @type {string} */ (w.kv.get(`removal_request:${PEDIDOS_NO_AR[0].id}`))).desfecho === 'mantida_na_galeria' && await botao(0, 1).count() === 0,
+      registra(ocultas().join() === COPIAS[3][1] && JSON.parse(/** @type {string} */ (w.kv.get(`removal_request:${PEDIDOS_NO_AR[0].id}`))).desfecho === 'mantida_na_galeria' && await botao(0, 1).count() === 0,
         `${rotulo}: "Deixar na galeria" registra a decisão e tira o aviso, sem ocultar`, ocultas());
       await someAviso(page);
 
@@ -1334,7 +1355,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await aciona(page.locator('[data-action="ocultaTodasNoAr"]'), toque);
       const m = await aviso(page);
       await espera(page, 500);
-      registra(/^2 fotos ocultas/.test(m) && ocultas().sort().join() === [COPIAS[1][1], COPIAS[2][1]].sort().join(), `${rotulo}: "Ocultar todas" esconde as cópias no outro projeto`, { aviso: m, ocultas: ocultas() });
+      registra(/^2 fotos ocultas/.test(m) && ocultas().sort().join() === [COPIAS[1][1], COPIAS[2][1], COPIAS[3][1]].sort().join(), `${rotulo}: "Ocultar todas" esconde as cópias no outro projeto`, { aviso: m, ocultas: ocultas() });
       registra(!(await page.locator('#requests-badge').isVisible()), `${rotulo}: nada mais no ar, o selo some`);
       await print(page, `${id}-pedidos-no-ar-depois`);
       registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: fotos no ar sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);

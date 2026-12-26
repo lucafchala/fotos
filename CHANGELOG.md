@@ -21,6 +21,11 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.22.0] — 25/12/2026
+
+- **Depois de remover uma foto a pedido, o painel leva até o arquivo no Drive (#501).** O site só lê o Drive, e quem tem o link da pasta continua vendo a foto. Agora aparece o link de cada arquivo, na pasta do projeto e na do Entre Nós, para apagar com um toque. Os links ficam no pedido resolvido até o arquivo sair.
+- **A cópia sai do ar mesmo que o original já tenha sido apagado do Drive.** O pedido guarda a medida e o tamanho do arquivo, para reconhecer a cópia sem ele.
+
 ## [6.21.0] — 25/12/2026
 
 - **Pedido de remoção parado gera lembrete (#499).** O site promete responder em até 15 dias, e só o e-mail do dia do pedido avisava. Agora sai um lembrete às 9h quando um pedido faz 3, 7, 10, 13 e 15 dias, e a cada 5 dias depois do prazo. De menor de idade, começa no dia seguinte.

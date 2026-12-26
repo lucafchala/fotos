@@ -1031,6 +1031,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .pa-sheet a{color:var(--text);font-size:.85rem;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;display:inline-block;min-height:24px;padding:.15rem 0}
     .pa-filhas a{font-size:.8rem;color:var(--text2)}
     .pa-nota{font-size:.75rem;color:var(--text3);margin-top:.35rem}
+    .pa-falta{margin:.9rem 0 .35rem}
     .pa-alerta{font-size:.8rem;line-height:1.5;color:var(--red-texto);border:1px solid var(--red);border-radius:8px;padding:.6rem .75rem;margin:.5rem 0 0}
     /* confirm dialog */
     .confirm-sheet{background:var(--bg);width:100%;max-width:400px;border-radius:14px;border:1px solid var(--border);overflow:hidden;margin:0 1rem}
@@ -1065,6 +1066,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       input,select,textarea{font-size:16px!important}
     }
     @media(pointer:coarse){
+      .pa-drive a{display:flex;align-items:center;min-height:44px}
       .btn-sm,.act,.chip,.menu-item,.btn-resolve,.btn-danger,.req-resolved-toggle,.confirm-foot button,.btn-add-photo{min-height:44px}
       input:not([type=checkbox]):not([type=radio]),select{min-height:44px}
       .icon-btn{width:44px;height:44px}
@@ -1183,12 +1185,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
   <section id="tab-requests" class="panel" aria-labelledby="h-pedidos">
     <div class="secao-cabeca">
       <div>
-        <h1 id="h-pedidos">Pedidos</h1>
+        <h1 id="h-pedidos" tabindex="-1">Pedidos</h1>
         <p class="secao-sub">O que as pessoas pedem: entrar num projeto só para aprovados e tirar uma foto do ar (LGPD).</p>
         <!-- Recolhida: aberta, empurrava o primeiro pedido para fora da tela do celular. -->
         <details class="secao-ajuda"><summary>O que cada botão faz</summary>
         <ul class="secao-sub secao-passos">
-          <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos, aqui e nos outros projetos em que ela estiver. Depois, apague também a foto no Drive.</li>
+          <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos, aqui e nos outros projetos em que ela estiver. Depois, o painel mostra os links para apagar o arquivo no Drive.</li>
           <li><strong>Manter na galeria</strong> deixa a foto visível.</li>
           <li>Nos dois casos, a pessoa recebe a resposta por e-mail.</li>
           <li><strong>Ainda no ar</strong> marca uma foto removida a pedido que segue aparecendo em algum projeto.</li>
@@ -4366,6 +4368,8 @@ const PAINEL_SCRIPT = `
         // conta e fica à vista como um pendente, porque a promessa não se cumpriu.
         const noAr = r => Array.isArray(r.noAr) && r.noAr.length > 0;
         const aberto = r => !r.resolved || noAr(r);
+        // Fora do site, mas o arquivo segue numa pasta do Drive: falta apagar.
+        const temNoDrive = r => !aberto(r) && Array.isArray(r.noDrive) && r.noDrive.length > 0;
         pedidosNoAr = data.filter(noAr).map(r => r.id);
         const pending = data.filter(aberto).length;
         const badge = document.getElementById('requests-badge');
@@ -4389,7 +4393,8 @@ const PAINEL_SCRIPT = `
         const statusGaleriaHTML = r => r.origem !== 'galeria' ? '' : \`
           \${r.prioridade ? '<span class="req-prio">Prioridade: menor de idade</span>' : ''}
           \${r.removidaPorOutro ? '<span class="req-mail ok">já foi removida por outro pedido</span>' : ''}
-          <span class="req-mail \${noAr(r) ? 'falhou' : r.desfecho || r.ocultada ? 'ok' : ''}">\${noAr(r) ? 'removida a pedido, mas ainda aparece em: ' + esc(r.noAr.join(', ')) : r.desfecho ? esc(DESFECHO_LABEL[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>\`;
+          <span class="req-mail \${noAr(r) ? 'falhou' : r.desfecho || r.ocultada ? 'ok' : ''}">\${noAr(r) ? 'removida a pedido, mas ainda aparece em: ' + esc(r.noAr.join(', ')) : r.desfecho ? esc(DESFECHO_LABEL[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>
+          \${temNoDrive(r) ? '<span>O arquivo continua no Drive: ' + linksDoDrive(r.noDrive).join(' · ') + '</span>' : ''}\`;
         const botoesGaleriaHTML = r => \`
             <div class="req-acoes">
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="removida" data-id="\${esc(r.id)}">Remover da galeria</button>
@@ -4417,7 +4422,7 @@ const PAINEL_SCRIPT = `
         // aqui — e a de baixo cai dentro de uma string JS dentro de um atributo
         // HTML, o pior contexto para depender de validação feita noutro arquivo.
         const renderReq = r => \`
-          <div class="req-item \${aberto(r) ? '' : 'resolved'}" id="req-\${esc(r.id)}">
+          <div class="req-item \${aberto(r) || temNoDrive(r) ? '' : 'resolved'}" id="req-\${esc(r.id)}">
             <div class="req-header">
               <span class="req-badge \${aberto(r) ? 'pending' : ''}">\${noAr(r) ? 'Ainda no ar' : r.resolved ? 'Resolvido' : 'Pendente'}</span>
               \${r.origem === 'galeria' && r.prioridade && !r.resolved ? '<span class="req-badge prio">Prioridade</span>' : ''}
@@ -4462,8 +4467,9 @@ const PAINEL_SCRIPT = `
           </div>\`;
         container.innerHTML = todasHTML + projectOrder.map((slug, gi) => {
           const g = byProject[slug];
+          const noDrive = g.resolved.filter(temNoDrive).length;
           const resolvedHTML = g.resolved.length > 0 ? \`
-            <button class="req-resolved-toggle" data-action="toggleResolved" data-gi="\${gi}" id="rtoggle-\${gi}">▶ \${g.resolved.length} resolvida\${g.resolved.length !== 1 ? 's' : ''}</button>
+            <button class="req-resolved-toggle" data-action="toggleResolved" data-gi="\${gi}" id="rtoggle-\${gi}">▶ \${g.resolved.length} resolvida\${g.resolved.length !== 1 ? 's' : ''}\${noDrive ? ' · ' + noDrive + ' com arquivo no Drive' : ''}</button>
             <div id="ritems-\${gi}" style="display:none">\${g.resolved.map(renderReq).join('')}</div>\` : '';
           return \`<div class="req-group bloco">
             <div class="req-group-head">
@@ -4499,6 +4505,22 @@ const PAINEL_SCRIPT = `
         + (r && r.semConferirCopias ? ' Não deu para conferir se há cópias dela em outros projetos: abra esta aba de novo daqui a pouco.' : '');
     }
 
+    // O arquivo de uma foto removida segue na pasta do Drive, e o site não tem
+    // como apagar lá: o endereço de cada um, para o dono apagar (6.22.0, #501).
+    function linksDoDrive(arquivos) {
+      return arquivos.map(a => '<a href="https://drive.google.com/file/d/' + encodeURIComponent(a.id) + '/view" target="_blank" rel="noopener noreferrer">' + esc(a.onde) + '</a>');
+    }
+
+    // Logo depois de remover. O texto do aviso vem junto: por cima do aviso comum,
+    // a folha o esconderia. \`atencao\`: algo dele não saiu como devia.
+    function mostraNoDrive(texto, arquivos, atencao) {
+      const folha = abreFolha('', 'Falta apagar do Drive', texto, document.getElementById('h-pedidos'));
+      folha.q('#pa-aviso').textContent = texto;
+      if (atencao) folha.q('#pa-aviso').classList.add('pa-alerta');
+      folha.q('#pa-corpo').innerHTML = '<p class="pa-falta">Quem tem o link da pasta ainda vê o arquivo. ' + (arquivos.length === 1 ? 'Abra e mova' : 'Abra cada um e mova') + ' para a lixeira:</p><ul class="pa-lista pa-drive">'
+        + linksDoDrive(arquivos).map(l => '<li>' + l + '</li>').join('') + '</ul>';
+    }
+
     // Uma foto removida a pedido que ainda aparece: a cópia noutro projeto, ou
     // alguém a mostrou de novo na galeria.
     async function fotoRemovidaNoAr(id, ocultar, btn) {
@@ -4512,7 +4534,10 @@ const PAINEL_SCRIPT = `
         const r = await api('POST', '/api/removal-requests/' + id + '/foto', { ocultar: ocultar });
         acompanhaRevs(r && r.revs);
         await loadRequests();
-        toast(ocultar ? 'Foto oculta (some para todos em até 2 min).' + textoDasCopias(r) : 'A foto fica na galeria.', r && (r.semVaga || r.semConferirCopias) ? 'err' : 'ok');
+        const texto = ocultar ? 'Foto oculta (some para todos em até 2 min).' + textoDasCopias(r) : 'A foto fica na galeria.';
+        const atencao = !!r && !!(r.semVaga || r.semConferirCopias);
+        if (r && r.noDrive) mostraNoDrive(texto, r.noDrive, atencao);
+        else toast(texto, atencao ? 'err' : 'ok');
       } catch(err) {
         toast(err.message || 'Erro.', 'err');
         if (btn) btn.disabled = false;
@@ -4534,7 +4559,7 @@ const PAINEL_SCRIPT = `
         } catch(err) { erro = err.message || 'Erro.'; break; }
       }
       await loadRequests();
-      toast(feitas + (feitas === 1 ? ' foto oculta' : ' fotos ocultas') + ' (some para todos em até 2 min).' + (erro ? ' Parou aqui: ' + erro : ''), erro ? 'err' : 'ok');
+      toast(feitas + (feitas === 1 ? ' foto oculta' : ' fotos ocultas') + ' (some para todos em até 2 min).' + (erro ? ' Parou aqui: ' + erro : ' Falta apagar do Drive: os links estão nas resolvidas.'), erro ? 'err' : 'ok');
     }
 
     async function resolveRequest(id, btn, desfecho) {
@@ -4566,8 +4591,11 @@ const PAINEL_SCRIPT = `
           return;
         }
         const avisada = !!pedido && pedido.resolvedEmailStatus === 'sent';
-        toast((desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria.' : desfecho === 'removida' ? 'Foto removida da galeria.' + textoDasCopias(pedido) : 'Solicitação marcada como resolvida.')
-          + (avisada ? ' A pessoa foi avisada por e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.'), avisada && !pedido.semVaga && !pedido.semConferirCopias ? 'ok' : 'err');
+        const texto = (desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria.' : desfecho === 'removida' ? 'Foto removida da galeria.' + textoDasCopias(pedido) : 'Solicitação marcada como resolvida.')
+          + (avisada ? ' A pessoa foi avisada por e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.');
+        const atencao = !avisada || !!(pedido.semVaga || pedido.semConferirCopias);
+        if (pedido && pedido.noDrive) mostraNoDrive(texto, pedido.noDrive, atencao);
+        else toast(texto, atencao ? 'err' : 'ok');
       } catch(err) {
         toast(err.message || 'Erro.', 'err');
         if (btn) btn.disabled = false;

@@ -879,6 +879,9 @@ A gravação recusada por ser a segunda no mesmo segundo (o limite do KV por cha
   message: "string ≤ 1000",
   fileName: "string" | null,      // só para method = "upload"
   fileBase64: null,               // apagado antes de persistir no KV (vai só no e-mail)
+  // só no pedido feito pela galeria (method = "galeria"):
+  fotoId, fotoNome, motivo, prioridade, ocultada, capSlug, capitulo, desfecho,
+  fotoMedidas: [largura, altura, bytes],   // 6.22.0: acha a cópia mesmo que a foto já tenha saído da pasta
   resolved: false,
   createdAt: ISO,
   resolvedAt: ISO | undefined,
@@ -1383,7 +1386,7 @@ Uma folha por cima da página (`#overlay`/`#sheet`) com os campos em **oito abas
 
 #### Seção Pedidos
 
-Pedidos de remoção (LGPD) **agrupados por evento**: cada grupo é um bloco, com os pendentes em cima e os resolvidos recolhidos ("▶ N resolvidas"). Uma foto removida a pedido que ainda aparece em algum projeto fica entre os pendentes, com o selo "Ainda no ar". Cada pedido mostra tipo (número, link ou arquivo), identificação, e-mail, telefone, mensagem, data e o estado dos três e-mails (aviso ao dono, confirmação e resolução). **"Marcar como resolvido e avisar por e-mail"** (`PUT /api/removal-requests/<id>/resolve`), depois de uma confirmação, envia o e-mail de resolução ao solicitante — depois de a foto ter sido removida do Drive — e o selo da navegação atualiza sozinho (a contagem é carregada na abertura da página).
+Pedidos de remoção (LGPD) **agrupados por evento**: cada grupo é um bloco, com os pendentes em cima e os resolvidos recolhidos ("▶ N resolvidas"). Uma foto removida a pedido que ainda aparece em algum projeto fica entre os pendentes, com o selo "Ainda no ar"; fora do ar, mas ainda numa pasta do Drive, o cartão leva ao arquivo. Cada pedido mostra tipo (número, link ou arquivo), identificação, e-mail, telefone, mensagem, data e o estado dos três e-mails (aviso ao dono, confirmação e resolução). **"Marcar como resolvido e avisar por e-mail"** (`PUT /api/removal-requests/<id>/resolve`), depois de uma confirmação, envia o e-mail de resolução ao solicitante — depois de a foto ter sido removida do Drive — e o selo da navegação atualiza sozinho (a contagem é carregada na abertura da página).
 
 #### Seção Métricas
 
@@ -2341,7 +2344,16 @@ reexportada não é achada. `GET /api/removal-requests` devolve `noAr` nos pedid
 removidos cuja foto ainda aparece em algum lugar, inclusive os decididos antes
 disto, e o painel os mostra como pendentes. `POST /api/removal-requests/<id>/foto`
 `{ocultar}` resolve: `true` oculta; `false` registra que ela fica (a pessoa voltou
-atrás). Nenhum dos dois manda e-mail. **Ocultar pela galeria** segue valendo só
+atrás). Nenhum dos dois manda e-mail.
+
+**O arquivo no Drive (6.22.0, #501).** O site só lê o Drive: remover tira a foto do
+ar, e quem tem o link da pasta continua vendo o arquivo. `resolve`, `/foto` e a
+lista devolvem `noDrive: [{ id, onde }]`, os arquivos dela que ainda estão em
+alguma pasta (a do pedido primeiro); o painel mostra o link de cada um até a lista
+da pasta ser relida sem ele. O pedido guarda `fotoMedidas`: quem apaga a foto do
+Drive antes de decidir ainda tira as cópias do ar.
+
+**Ocultar pela galeria** segue valendo só
 naquele projeto, e o dono é avisado de onde mais a foto está (`aindaEm`). Testes:
 `tests/mesma-foto.test.js` e, no D1 de verdade, `tests/workers/mesma-foto.workers.test.js`.
 

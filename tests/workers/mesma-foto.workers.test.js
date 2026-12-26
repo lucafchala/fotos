@@ -2,11 +2,11 @@
 // SQL no SQLite do Node, que pode ser mais novo e ter outros tetos.
 import { describe, it, expect } from 'vitest';
 import { env } from 'cloudflare:test';
-import { copiasDasFotos } from '../../src/mesma-foto.js';
+import { lugaresDasFotos } from '../../src/mesma-foto.js';
 
 const id = (/** @type {string} */ p, /** @type {number} */ i) => '1' + p + String(i).padStart(6, '0') + 'QtZVvK9cUxMkLsYwT0aBq';
 
-describe('copiasDasFotos no D1', () => {
+describe('lugaresDasFotos no D1', () => {
   it('acha as cópias entre 12 mil fotos, com aspas e acento no nome', async () => {
     await env.CONSENT_DB.exec('CREATE TABLE IF NOT EXISTS galeria_snapshot (chave TEXT PRIMARY KEY, slug TEXT NOT NULL, ctx TEXT NOT NULL, hash TEXT NOT NULL, em TEXT NOT NULL, dados TEXT NOT NULL)');
     const lista = (/** @type {string} */ p, /** @type {number} */ de, /** @type {number} */ n, /** @type {string} */ ev) => JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: Array.from({ length: n }, (_, i) => [id(p, de + i), 6192, 4128, `${ev} "ção"-${i}.jpg`, 10_000_000 + i * 37, 581873, `insta-${i}.jpg`, 0, ' - Mag - 2026-11-04 03h46m39', null, i]) }] });
@@ -18,8 +18,17 @@ describe('copiasDasFotos no D1', () => {
     await env.CONSENT_DB.batch(linhas);
 
     const t0 = Date.now();
-    const r = await copiasDasFotos(env, [id('B', 105), id('A', 9_999), id('B', 1_900)]);
+    // As três primeiras estão nas pastas; a última já saiu da dela, e só as medidas a acham.
+    const medidas = [6192, 4128, 10_000_000 + 7 * 37];
+    const r = await lugaresDasFotos(env, [{ id: id('B', 105) }, { id: id('A', 9_999), nome: 'EV39 "ção"-249.jpg', medidas: [6192, 4128, 10_000_000 + 249 * 37] }, { id: id('B', 1_900) }, { id: id('C', 1), nome: 'EV2 "ção"-7.jpg', medidas }]);
     expect(Date.now() - t0).toBeLessThan(3000);
-    expect([...(r || [])]).toEqual([[id('B', 105), [{ slug: 'album', id: id('A', 255), evento: 'Evento 1' }]]]);
+    const doAlbum = (/** @type {number} */ i, /** @type {number} */ c) => ({ slug: 'album', id: id('A', i), evento: 'Evento ' + c });
+    const doProjeto = (/** @type {number} */ i, /** @type {number} */ p) => ({ slug: 'projeto-' + p, id: id('B', i), evento: '' });
+    const ordem = (/** @type {any[] | undefined} */ l) => [...(l || [])].sort((a, b) => a.id.localeCompare(b.id));
+    expect(ordem(r?.get(id('B', 105)))).toEqual([doAlbum(255, 1), doProjeto(105, 1)]);
+    expect(ordem(r?.get(id('A', 9_999)))).toEqual([doAlbum(9_999, 39)]);
+    expect(ordem(r?.get(id('B', 1_900)))).toEqual([doProjeto(1_900, 19)]);
+    expect(ordem(r?.get(id('C', 1)))).toEqual([doAlbum(507, 2), doProjeto(207, 2)]);
+    expect(r?.size).toBe(4);
   }, 20_000);
 });

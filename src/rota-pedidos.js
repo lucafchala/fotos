@@ -20,7 +20,7 @@ import { gravaPedido, regravaPedido, migraLegado, podaResolvidos, listaPedidos, 
 import { avisaAutor } from './avisoautor.js';
 import { idDriveValido, normalizaOcultas, normalizaPendentes, pastaDoDrive, listaPasta, achaFoto, DriveError, alvoDaGaleria, planoPago } from './drive.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
-import { copiasDasFotos, ondeAparecem } from './mesma-foto.js';
+import { arquivosNoDrive, lugaresDasFotos, medidasDaFoto, ondeAparecem } from './mesma-foto.js';
 import { opcoesDaLista } from './sumiram.js';
 import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
 
@@ -523,7 +523,7 @@ export async function handleGetRemovalRequests(request, env) {
 
 /**
  * Os pedidos, com o que só se sabe olhando os projetos de agora:
- * `removidaPorOutro` e `noAr`.
+ * `removidaPorOutro`, `noAr` e `noDrive`.
  * @param {Env} env
  * @param {Pedido[]} requests
  * @returns {Promise<Pedido[]>}
@@ -534,20 +534,27 @@ async function comOndeAparecem(env, requests) {
   // (ou uma cópia, noutro projeto) ainda aparece. Pega também o que foi decidido
   // antes de a remoção valer para as cópias (6.20.0, #496).
   const mandadas = requests.filter(r => mandouRemover(r) && r.fotoId);
-  const copias = await copiasDasFotos(env, mandadas.map(r => r.fotoId)) || new Map();
+  const lugares = await lugaresDasFotos(env, mandadas.map(fotoDoPedido)) || new Map();
   /** @type {import('./utils.js').Evento[]} */
   let events = [];
   if (mandadas.length) {
     try { events = await getEvents(env, true); } catch (e) { noteKvFailure('leitura', e, 'onde as fotos removidas ainda aparecem'); }
   }
-  const removidas = new Set(mandadas.flatMap(r => [r.fotoId, ...(copias.get(r.fotoId) || []).map((/** @type {{ id: string }} */ c) => c.id)]));
+  const removidas = new Set(mandadas.flatMap(r => [r.fotoId, ...(lugares.get(r.fotoId) || []).map((/** @type {{ id: string }} */ c) => c.id)]));
   /** @param {Pedido} r */
   const comOndeEsta = r => {
     if (!r.resolved) return r.fotoId && removidas.has(r.fotoId) ? { ...r, removidaPorOutro: true } : r;
     if (!r.fotoId || !mandouRemover(r)) return r;
     const e = events[indiceDoProjeto(events, r)];
-    const noAr = ondeAparecem(events, [...(e ? [{ slug: String(e.slug), id: r.fotoId, evento: String(r.capitulo || '') }] : []), ...(copias.get(r.fotoId) || [])]);
-    return noAr.length ? { ...r, noAr } : r;
+    // A do pedido conta mesmo sem a lista da pasta (D1 fora do ar).
+    const propria = e ? { slug: String(e.slug), id: r.fotoId, evento: String(r.capitulo || '') } : null;
+    /** @type {import('./mesma-foto.js').Copia[]} */
+    const dela = (lugares.get(r.fotoId) || []).map((/** @type {import('./mesma-foto.js').Copia} */ c) => (propria && c.id === propria.id && c.slug === propria.slug ? propria : c));
+    const noAr = ondeAparecem(events, propria ? [propria, ...dela] : dela);
+    // Fora do site, mas ainda na pasta (6.22.0, #501): quem tem o link da pasta
+    // do Drive continua vendo o arquivo.
+    const noDrive = arquivosNoDrive(events, dela);
+    return { ...r, ...(noAr.length ? { noAr } : {}), ...(noDrive.length ? { noDrive } : {}) };
   };
   return requests.map(comOndeEsta);
 }
@@ -730,6 +737,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
  * @typedef {object} Feito
  * @property {string} [motivo] por que não deu para cumprir; aí nada foi gravado
  * @property {string[]} [tambem] os outros projetos em que uma cópia dela foi ocultada junto
+ * @property {{ id: string, onde: string }[]} [noDrive] os arquivos dela que continuam em alguma pasta do Drive
  * @property {string[]} [semVaga] os que têm uma cópia, mas já estão no teto de fotos ocultas
  * @property {boolean} [semConferirCopias] não deu para procurar as cópias (D1 fora do ar)
  */
@@ -754,8 +762,8 @@ async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
   const foto = typeof req.fotoId === 'string' && idDriveValido(req.fotoId) ? req.fotoId : '';
   // Antes de ler os projetos: quanto menor o tempo entre ler e gravar a lista,
   // menos o pedido precisa ser refeito (src/gravacao.js).
-  const achadas = foto ? await copiasDasFotos(env, [foto]) : null;
-  const copias = (achadas && achadas.get(foto)) || [];
+  const achadas = foto ? await lugaresDasFotos(env, [fotoDoPedido(req)]) : null;
+  const lugares = (achadas && achadas.get(foto)) || [];
   const events = await getEvents(env, true);
   const idx = indiceDoProjeto(events, req);
   const tirar = desfecho === 'removida' || desfecho === 'mantida';
@@ -768,13 +776,13 @@ async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
   }
   // Manter nunca reexpõe o que outro pedido já mandou remover, nem pela cópia.
   if (!tirar && normalizaOcultas(events[idx].fotosOcultas).includes(foto)
-    && (await listaPedidos(env)).some(r => r.id !== req.id && mandouRemover(r) && (r.fotoId === foto || copias.some(c => c.id === r.fotoId)))) {
+    && (await listaPedidos(env)).some(r => r.id !== req.id && mandouRemover(r) && (r.fotoId === foto || lugares.some(c => c.id === r.fotoId)))) {
     return { motivo: 'Esta foto já foi removida por outro pedido e continua fora da galeria. Para fechar este, use "Remover da galeria".' };
   }
 
   /** @type {Map<number, string[]>} posição do projeto na lista → as fotos dele que mudam */
   const porProjeto = new Map([[idx, [foto]]]);
-  if (tirar) for (const c of copias) {
+  if (tirar) for (const c of lugares) {
     const i = events.findIndex(e => e.slug === c.slug);
     if (i !== -1) porProjeto.set(i, [...(porProjeto.get(i) || []), c.id]);
   }
@@ -807,8 +815,10 @@ async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
     // "Remover da galeria": além de sair das páginas, as cópias da foto saem do R2.
     for (const [antes, depois] of mudou) await apagaCopiasDasOcultadas(env, antes, depois);
   }
+  const noDrive = tirar ? arquivosNoDrive(events, lugares) : [];
   return {
     ...(tambem.length ? { tambem } : {}),
+    ...(noDrive.length ? { noDrive } : {}),
     ...(semVaga.length ? { semVaga } : {}),
     ...(tirar && !achadas ? { semConferirCopias: true } : {}),
   };
@@ -823,6 +833,9 @@ async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
 function indiceDoProjeto(events, req) {
   return events.findIndex(e => (req.eventId ? e.id === req.eventId : e.slug === req.eventSlug));
 }
+
+/** A foto do pedido, com o que ele guardou para achar as cópias. @param {Pedido} r */
+const fotoDoPedido = r => ({ id: r.fotoId, nome: r.fotoNome, medidas: r.fotoMedidas });
 
 /** @param {Record<string, any>} r */
 const mandouRemover = r => r.resolved === true && (r.desfecho === 'removida' || r.desfecho === 'mantida');
@@ -935,6 +948,7 @@ export async function handleGaleriaRemocao(request, env, ctx) {
   // a escondeu antes). O pedido nunca esconde nada.
   const pedidoId = generateId();
   const ocultada = normalizaOcultas(evento.fotosOcultas).includes(foto);
+  const fotoMedidas = medidasDaFoto(achada[1], achada[2], achada[4]);
 
   const req = {
     id:         pedidoId,
@@ -947,6 +961,7 @@ export async function handleGaleriaRemocao(request, env, ctx) {
     value:      `${new URL(request.url).origin}/galeria/${slug}${capitulo ? `/${capitulo.slug}` : ''}`,
     fotoId:     foto,
     fotoNome:   String(achada[3] || '').slice(0, 200),
+    ...(fotoMedidas ? { fotoMedidas } : {}),
     ...(capitulo ? { capSlug: capitulo.slug, capitulo: capitulo.nome.slice(0, 80) } : {}),
     motivo,
     prioridade: motivo === 'menor',

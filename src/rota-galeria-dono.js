@@ -10,7 +10,7 @@ import { FAIXA_MAX_FOTOS, GALERIA_MAX_OCULTAS } from './config.js';
 import { DATA_DO_EVENTO_RE } from './ui/album.js';
 import { avisaAutor } from './avisoautor.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
-import { copiasDasFotos, ondeAparecem } from './mesma-foto.js';
+import { lugaresDasFotos, ondeAparecem } from './mesma-foto.js';
 
 /**
  * @typedef {import('./utils.js').Env} Env
@@ -181,7 +181,7 @@ export async function handleOcultarFoto(request, env, ctx) {
   // Ocultar aqui vale só para este projeto (pode ser só curadoria). O dono fica
   // sabendo onde mais a mesma foto está; a editora cuida só do álbum dela.
   const aindaEm = body.oculta && await verifySession(env, request).catch(() => false)
-    ? ondeAparecem(events, (await copiasDasFotos(env, [foto]))?.get(foto) || [])
+    ? ondeAparecem(events, (await lugaresDasFotos(env, [{ id: foto }]))?.get(foto) || [])
     : [];
   return jsonOk({ ocultas, pendentes: pendentes.map(p => p.id), ...(aindaEm.length ? { aindaEm } : {}) });
 }
