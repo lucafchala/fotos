@@ -219,6 +219,14 @@ lista e o selo de agenda) pedem `cacheTtl: 30`, o mínimo aceito: somado aos
 caso para 90 s e faz o aviso mentir para quem está longe de quem salvou;
 `tests/kv.test.js` prende os dois pedidos.
 
+**E o relógio.** Os limites de uso contam por janelas fixas (10 min, 1 h, 1 dia,
+em UTC). Um teste que enche o limite bem na virada põe metade em cada janela e
+falha sem defeito: à meia-noite UTC (21h em São Paulo) isso barrou o deploy da
+6.20.0. `tests/setup-relogio.js`, que roda antes de cada arquivo da suíte `unit`,
+adianta o relógio do arquivo se faltam menos de 2 min para uma virada. Para
+reproduzir uma dessas: `faketime -m -f "@2026-12-25 23:59:57" npx vitest run …`,
+com `FAKETIME_DONT_FAKE_MONOTONIC=1`.
+
 ### 5.2-b. Gravar a lista de projetos: a vez, e o que não pode vir antes dela
 
 `events` é um texto só, e duas mudanças quase juntas se apagavam em silêncio

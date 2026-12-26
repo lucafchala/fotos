@@ -51,6 +51,8 @@ export default defineConfig({
           name: 'unit',
           include: ['tests/**/*.test.js'],
           exclude: ['tests/workers/**'],
+          // Um limite cheio bem na virada do dia (UTC) falhava sem defeito.
+          setupFiles: ['./tests/setup-relogio.js'],
           // Com a máquina carregada (vários workers, cobertura v8), os testes de
           // limite de taxa passavam dos 5 s padrão sem haver defeito nenhum.
           testTimeout: 20_000,
