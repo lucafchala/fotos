@@ -97,7 +97,9 @@ Export completo do log: painel → **Exportar consentimentos (CSV)**.
   projetos; "Ocultar" vale só para aquele, e o aviso diz onde mais a foto está.
   A que ainda aparecer fica em Pedidos com o selo "Ainda no ar".
   Só apagar o arquivo da pasta do Drive é mais lento: os rostos ficam no índice
-  por 30 dias. Depois, se for o caso, apagar o original no Drive. Se for capa
+  por 30 dias. Depois, apagar o arquivo no Drive: quem tem o link da pasta ainda
+  o vê. O painel mostra o link de cada um logo depois de remover, e no cartão
+  resolvido. Se for capa
   do projeto, trocar a capa pelo painel. Se a foto já aparece no Google e o caso
   é urgente (menor, sempre), pedir também a remoção no Search Console, pelo
   prefixo `/f/<id>/` (passo a passo em `docs/RELEASE.md`).

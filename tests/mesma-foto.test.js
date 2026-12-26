@@ -3,7 +3,8 @@
 // a sua pasta: o arquivo é o mesmo, o identificador não. Ver src/mesma-foto.js.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker, { aplicaSenhaEditora } from '../src/index.js';
-import { copiasDasFotos, ondeAparecem } from '../src/mesma-foto.js';
+import { arquivosNoDrive, lugaresDasFotos, medidasDaFoto, ondeAparecem } from '../src/mesma-foto.js';
+import { sanitizeRestoredRequest } from '../src/backup.js';
 import { resetDegraded, degradedHealth, sessionRecord } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
@@ -13,6 +14,7 @@ const SITE = 'https://fotos.lucafchala.com', T = 'a'.repeat(64);
 const id = (/** @type {string} */ n) => '1' + n.padEnd(32, 'x');
 const NO_FNUSC = id('Fnusc'), NO_ALBUM = id('Album'), REPETIDA = id('AlbumDeNovo'), OUTRA = id('Outra'), HOMONIMA = id('Homonima');
 /** Uma foto como a lista do Drive a guarda: id, medidas, nome, bytes. */
+const so = (/** @type {string[]} */ ...ids) => ids.map(i => ({ id: i }));
 const f = (/** @type {string} */ i, nome = 'FNUSC-222 "ção".jpg', bytes = 12_875_810, w = 5707, h = 3804) => [i, w, h, nome, bytes];
 const eventos = () => [
   { id: '1', slug: 'fnusc', title: 'FNUSC', accessType: 'public', visible: true, driveUrl: 'https://drive.google.com/drive/folders/PASTA_FNUSC_01', updatedAt: 'a1' },
@@ -43,7 +45,8 @@ function ambiente({ banco = true } = {}) {
     guarda('capB', 'entrenos2026', { v: 3, secoes: [{ nome: '', fotos: [f(REPETIDA)] }] });
     guarda('p3', 'carros', { v: 3, secoes: [{ nome: '', fotos: [f(HOMONIMA, 'FNUSC-222 "ção".jpg', 9_005_240)] }] });
   }
-  return { env, m, apagadas, lista: () => JSON.parse(String(m.get('events')?.v)), pedido: (/** @type {any} */ p) => m.set(`removal_request:${p.id}`, { v: JSON.stringify(p), m: null }), gravado: (/** @type {string} */ i) => JSON.parse(String(m.get(`removal_request:${i}`)?.v)) };
+  const saiDaPasta = (/** @type {string} */ chave, /** @type {any[]} */ ficam) => env.CONSENT_DB.sqlite.prepare('UPDATE galeria_snapshot SET dados = ? WHERE chave = ?').run(JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: ficam }] }), chave);
+  return { env, m, apagadas, saiDaPasta, lista: () => JSON.parse(String(m.get('events')?.v)), pedido: (/** @type {any} */ p) => m.set(`removal_request:${p.id}`, { v: JSON.stringify(p), m: null }), gravado: (/** @type {string} */ i) => JSON.parse(String(m.get(`removal_request:${i}`)?.v)) };
 }
 const pedido = (/** @type {any} */ extra = {}) => ({ id: 'c'.repeat(16), origem: 'galeria', method: 'galeria', eventId: '1', eventSlug: 'fnusc', eventTitle: 'FNUSC', fotoId: NO_FNUSC, fotoNome: 'x', motivo: 'eu', email: '', createdAt: '2026-12-01T00:00:00.000Z', resolved: false, ...extra });
 const pede = async (/** @type {any} */ a, /** @type {string} */ caminho, metodo = 'GET', /** @type {any} */ corpo = undefined, cookie = '__Host-session=' + T) => {
@@ -55,13 +58,15 @@ const decide = (/** @type {any} */ a, /** @type {string} */ desfecho, i = 'c'.re
 beforeEach(() => { resetDegraded(); vi.spyOn(console, 'error').mockImplementation(() => {}); });
 afterEach(() => vi.restoreAllMocks());
 
-describe('achar as cópias', () => {
+describe('achar onde a foto está', () => {
   it('mesmo nome, medida e bytes: é cópia, com o evento do álbum; só o nome igual não é', async () => {
     const { env } = ambiente();
-    const c = await copiasDasFotos(env, [NO_FNUSC, OUTRA, 'não é id']);
-    expect([...(c?.keys() || [])]).toEqual([NO_FNUSC]);
-    expect(c?.get(NO_FNUSC)).toHaveLength(2);
+    const c = await lugaresDasFotos(env, so(NO_FNUSC, OUTRA, 'não é id'));
+    expect([...(c?.keys() || [])].sort()).toEqual([NO_FNUSC, OUTRA].sort());
+    expect(c?.get(OUTRA)).toEqual([{ slug: 'fnusc', id: OUTRA, evento: '' }]);
+    expect(c?.get(NO_FNUSC)).toHaveLength(3);
     expect(c?.get(NO_FNUSC)).toEqual(expect.arrayContaining([
+      { slug: 'fnusc', id: NO_FNUSC, evento: '' },
       { slug: 'entrenos2026', id: NO_ALBUM, evento: 'Fórum' }, { slug: 'entrenos2026', id: REPETIDA, evento: 'Melhores' },
     ]));
   });
@@ -69,28 +74,50 @@ describe('achar as cópias', () => {
   it('a mesma pasta em dois projetos: o identificador é igual, e ainda assim é outro lugar', async () => {
     const { env } = ambiente();
     env.CONSENT_DB.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run('p9', 'carros', 'x', 'h', 'e', JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: [f(OUTRA, 'FNUSC-223.jpg', 15_499_420)] }] }));
-    // Sem saber de qual dos dois se partiu, os dois são lugares dela.
-    expect((await copiasDasFotos(env, [OUTRA]))?.get(OUTRA)?.map(c => c.slug).sort()).toEqual(['carros', 'fnusc']);
+    expect((await lugaresDasFotos(env, so(OUTRA)))?.get(OUTRA)?.map(c => c.slug).sort()).toEqual(['carros', 'fnusc']);
   });
 
   it('mesma medida e mesmos bytes com outro nome é coincidência: entre milhares de fotos acontece', async () => {
     const { env } = ambiente();
     env.CONSENT_DB.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run('p7', 'carros', 'x', 'h', 'e', JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: [f(id('Coincide'), 'LFC-900.jpg', 15_499_420)] }] }));
-    expect((await copiasDasFotos(env, [OUTRA]))?.size).toBe(0);
+    expect((await lugaresDasFotos(env, so(OUTRA)))?.get(OUTRA)?.map(c => c.slug)).toEqual(['fnusc']);
   });
 
   it('sem banco, ou com ele fora do ar: diz que não sabe, e deixa registrado', async () => {
-    expect(await copiasDasFotos({}, [NO_FNUSC])).toBeNull();
-    expect(await copiasDasFotos(/** @type {any} */ ({ CONSENT_DB: { prepare() { throw new Error('D1 fora'); } } }), [NO_FNUSC])).toBeNull();
+    expect(await lugaresDasFotos({}, so(NO_FNUSC))).toBeNull();
+    expect(await lugaresDasFotos(/** @type {any} */ ({ CONSENT_DB: { prepare() { throw new Error('D1 fora'); } } }), so(NO_FNUSC))).toBeNull();
     expect(JSON.stringify(degradedHealth())).toContain('cópias de uma foto');
-    expect((await copiasDasFotos({}, []))?.size).toBe(0);
+    expect((await lugaresDasFotos({}, []))?.size).toBe(0);
   });
 
   it('lista ilegível ou de tamanho desconhecido não vira cópia de todo mundo', async () => {
     const { env } = ambiente();
     const semTamanho = [id('SemA'), id('SemB')];
     env.CONSENT_DB.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run('p8', 'carros', 'x', 'h', 'e', JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: semTamanho.map(i => f(i, 'a.jpg', 0)) }] }));
-    expect((await copiasDasFotos(env, semTamanho))?.size).toBe(0);
+    const c = await lugaresDasFotos(env, so(...semTamanho));
+    expect(semTamanho.map(i => c?.get(i))).toEqual(semTamanho.map(i => [{ slug: 'carros', id: i, evento: '' }]));
+    // Nem com as medidas do pedido: sem bytes, só o identificador vale.
+    expect((await lugaresDasFotos(env, [{ id: id('Sumiu'), nome: 'a.jpg', medidas: [5707, 3804, 0] }]))?.size).toBe(0);
+  });
+
+  it('a foto já saiu da pasta dela: as medidas guardadas no pedido acham a cópia', async () => {
+    const a = ambiente();
+    a.saiDaPasta('p1', [f(OUTRA, 'FNUSC-223.jpg', 15_499_420)]);
+    expect((await lugaresDasFotos(a.env, so(NO_FNUSC)))?.size).toBe(0);
+    const achou = await lugaresDasFotos(a.env, [{ id: NO_FNUSC, nome: 'FNUSC-222 "ção".jpg', medidas: [5707, 3804, 12_875_810] }]);
+    expect(achou?.get(NO_FNUSC)?.map(c => c.id).sort()).toEqual([NO_ALBUM, REPETIDA].sort());
+  });
+
+  it('as medidas: três números, e bytes conhecidos', () => {
+    expect(medidasDaFoto(5707, 3804, 12_875_810)).toEqual([5707, 3804, 12_875_810]);
+    for (const ruim of [[1, 2, 0], ['1', 2, 3], [1, 2, undefined], [1.5, 2, 3], [-1, 2, 3], [NaN, 2, 3]]) expect(medidasDaFoto(ruim[0], ruim[1], ruim[2]), String(ruim)).toBeUndefined();
+  });
+
+  it('os arquivos no Drive: um por identificador, com o nome de cada lugar', () => {
+    const evs = /** @type {any[]} */ (eventos());
+    expect(arquivosNoDrive(evs, [
+      { slug: 'fnusc', id: OUTRA }, { slug: 'carros', id: OUTRA }, { slug: 'entrenos2026', id: NO_ALBUM, evento: 'Fórum' }, { slug: 'sumiu', id: HOMONIMA },
+    ])).toEqual([{ id: OUTRA, onde: 'FNUSC e Carros' }, { id: NO_ALBUM, onde: 'Entre Nós · Fórum' }]);
   });
 
   it('ondeAparecem: só projeto que existe e foto que não está oculta, sem repetir', () => {
@@ -170,6 +197,59 @@ describe('decidir o pedido', () => {
   });
 });
 
+describe('o arquivo que continua no Drive (6.22.0, #501)', () => {
+  const NO_DRIVE = [{ id: NO_ALBUM, onde: 'Entre Nós · Fórum' }, { id: REPETIDA, onde: 'Entre Nós · Melhores' }, { id: NO_FNUSC, onde: 'FNUSC' }];
+  const porNome = (/** @type {any[]} */ l) => [...l].sort((a, b) => a.onde.localeCompare(b.onde));
+
+  it('removida: a resposta e a lista dizem em que pastas apagar, até o arquivo sair de cada uma', async () => {
+    const a = ambiente();
+    a.pedido(pedido());
+    expect((await pede(a, '/api/removal-requests')).json[0].noDrive).toBeUndefined();
+    const { json } = await decide(a, 'removida');
+    expect(porNome(json.noDrive)).toEqual(NO_DRIVE);
+    expect(json.noDrive[0].onde, 'a do pedido vem primeiro').toBe('FNUSC');
+    // Calculado na hora: não fica no registro do pedido.
+    expect(Object.keys(a.gravado('c'.repeat(16)))).not.toContain('noDrive');
+    const lista = async () => (await pede(a, '/api/removal-requests')).json[0];
+    expect(porNome((await lista()).noDrive)).toEqual(NO_DRIVE);
+    expect((await lista()).noAr).toBeUndefined();
+    a.saiDaPasta('capA', []);
+    a.saiDaPasta('capB', []);
+    expect((await lista()).noDrive).toEqual([{ id: NO_FNUSC, onde: 'FNUSC' }]);
+    a.saiDaPasta('p1', []);
+    expect((await lista()).noDrive).toBeUndefined();
+  });
+
+  it('mantida: nada a apagar', async () => {
+    const a = ambiente();
+    a.pedido(pedido());
+    expect((await decide(a, 'mantida_na_galeria')).json.noDrive).toBeUndefined();
+    expect((await pede(a, '/api/removal-requests')).json[0].noDrive).toBeUndefined();
+  });
+
+  it('apagada do Drive antes de decidir: "Remover" ainda tira a cópia do ar, e ela segue vigiada', async () => {
+    const guardado = { fotoNome: 'FNUSC-222 "ção".jpg', fotoMedidas: [5707, 3804, 12_875_810] };
+    const a = ambiente();
+    a.saiDaPasta('p1', []);
+    a.pedido(pedido(guardado));
+    const { json } = await decide(a, 'removida');
+    expect(json.tambem).toEqual(['Entre Nós']);
+    expect(porNome(json.noDrive)).toEqual(NO_DRIVE.slice(0, 2));
+    expect([...a.lista()[1].fotosOcultas].sort()).toEqual([NO_ALBUM, REPETIDA].sort());
+
+    const b = ambiente();
+    b.saiDaPasta('p1', []);
+    b.pedido(pedido({ ...guardado, resolved: true, desfecho: 'removida' }));
+    expect((await pede(b, '/api/removal-requests')).json[0].noAr).toEqual(expect.arrayContaining(['Entre Nós · Fórum', 'Entre Nós · Melhores']));
+  });
+
+  it('o backup leva as medidas, e só três números de verdade voltam', () => {
+    const volta = (/** @type {any} */ fotoMedidas) => sanitizeRestoredRequest({ id: 'ab12', fotoId: NO_FNUSC, fotoMedidas })?.fotoMedidas;
+    expect(volta([5707, 3804, 12_875_810])).toEqual([5707, 3804, 12_875_810]);
+    for (const ruim of ['5707', [1, 2], [1, 2, '3'], { 0: 1, 1: 2, 2: 3 }, null]) expect(volta(ruim), JSON.stringify(ruim)).toBeUndefined();
+  });
+});
+
 describe('fotos removidas a pedido que ainda aparecem', () => {
   const resolvido = { resolved: true, desfecho: 'removida' };
 
@@ -193,6 +273,10 @@ describe('fotos removidas a pedido que ainda aparecem', () => {
     const a = ambiente();
     a.pedido(pedido({ ...resolvido, fotoId: OUTRA, capitulo: 'Sábado' }));
     expect((await pede(a, '/api/removal-requests')).json[0].noAr).toEqual(['FNUSC · Sábado']);
+    // Sem o banco não há lista de pastas, e a do próprio projeto ainda conta.
+    const b = ambiente({ banco: false });
+    b.pedido(pedido({ ...resolvido, fotoId: OUTRA, capitulo: 'Sábado' }));
+    expect((await pede(b, '/api/removal-requests')).json[0].noAr).toEqual(['FNUSC · Sábado']);
   });
 
   it('a pessoa voltou atrás: "Deixar" registra e para de avisar, sem mexer na foto', async () => {
@@ -272,6 +356,22 @@ describe('a aba Pedidos', () => {
     expect(html.match(/data-action="fotoNoAr"/g)).toHaveLength(2);
     expect(html).toContain('1 resolvida<');
     expect(html).not.toContain('ocultaTodasNoAr');
+  });
+
+  it('removida e fora do ar: o cartão leva aos arquivos no Drive, e só fica apagado quando não falta nada', async () => {
+    const noDrive = [{ id: NO_FNUSC, onde: 'FNUSC <b>' }, { id: NO_ALBUM, onde: 'Entre Nós · Fórum' }];
+    const p = await abre([pedido({ resolved: true, desfecho: 'removida', noDrive }), pedido({ id: 'd'.repeat(16), resolved: true, desfecho: 'removida' })]);
+    const html = p.el('requests-body').innerHTML;
+    expect(html).toContain(`O arquivo continua no Drive: <a href="https://drive.google.com/file/d/${NO_FNUSC}/view" target="_blank" rel="noopener noreferrer">FNUSC &lt;b&gt;</a> · <a href="https://drive.google.com/file/d/${NO_ALBUM}/view"`);
+    expect(html).toContain('▶ 2 resolvidas · 1 com arquivo no Drive<');
+    expect(html).toMatch(/class="req-item " id="req-c/);
+    expect(html).toMatch(/class="req-item resolved" id="req-d/);
+    expect(p.el('requests-badge').hidden).toBe(true);
+  });
+
+  it('ainda no ar vem antes: enquanto não sai do site, o cartão não fala em Drive', async () => {
+    const p = await abre([{ ...noAr('c'), noDrive: [{ id: NO_ALBUM, onde: 'Entre Nós' }] }]);
+    expect(p.el('requests-body').innerHTML).not.toContain('continua no Drive');
   });
 
   it('com duas ou mais, um botão oculta todas, uma de cada vez', async () => {

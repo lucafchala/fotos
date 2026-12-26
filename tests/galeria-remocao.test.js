@@ -153,7 +153,7 @@ describe('pedido válido', () => {
     const pedidos = pedidosGravados(env.FOTOS._store);
     expect(pedidos).toHaveLength(1);
     expect(pedidos[0]).toMatchObject({
-      origem: 'galeria', method: 'galeria', eventSlug: 'formatura', fotoId: FOTO_A, fotoNome: 'a.jpg',
+      origem: 'galeria', method: 'galeria', eventSlug: 'formatura', fotoId: FOTO_A, fotoNome: 'a.jpg', fotoMedidas: [3000, 2000, 1000],
       motivo: 'eu', ocultada: false, email: 'ana@example.com', resolved: false,
       value: `${SITE}/galeria/formatura`,
     });

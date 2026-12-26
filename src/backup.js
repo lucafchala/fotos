@@ -20,6 +20,7 @@ import { normalizaDisponivelAte } from './controle.js';
 import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert } from './projeto-regras.js';
 import { senhaPreviaValida } from './senha-previa.js';
 import { DESFECHOS_DA_FOTO, listaPedidos, gravaPedido, trimRequests } from './pedidos.js';
+import { medidasDaFoto } from './mesma-foto.js';
 import { dataSecurityHeaders } from './security.js';
 import { checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 
@@ -456,6 +457,9 @@ export function sanitizeRestoredRequest(r) {
   // miniatura, então só um ID do Drive válido sobrevive.
   for (const k of ['prioridade', 'ocultada']) if (r[k] === true) out[k] = true;
   if (out.fotoId !== undefined && !idDriveValido(out.fotoId)) delete out.fotoId;
+  // As medidas vão a uma consulta no D1: só três números de verdade.
+  const medidas = Array.isArray(r.fotoMedidas) ? medidasDaFoto(r.fotoMedidas[0], r.fotoMedidas[1], r.fotoMedidas[2]) : undefined;
+  if (medidas) out.fotoMedidas = medidas;
   if (out.motivo !== undefined && !GALERIA_REMOCAO_MOTIVOS.includes(out.motivo)) delete out.motivo;
   if (out.desfecho !== undefined && !DESFECHOS_DA_FOTO.includes(out.desfecho)) delete out.desfecho;
   // O binário nunca é guardado (só viaja no e-mail); um backup que traga um

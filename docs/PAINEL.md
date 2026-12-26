@@ -819,8 +819,16 @@ pessoa voltou atrás. Com duas ou mais, **Ocultar todas** faz uma de cada vez.
 Nenhum manda e-mail: a pessoa já recebeu a resposta. Cenário "Fotos removidas ainda
 no ar" do `verifica:painel`.
 
+**"Falta apagar do Drive" (6.22.0, #501).** Depois de "Remover da galeria" ou
+"Ocultar agora", uma folha traz o link de cada arquivo que ainda está numa pasta do
+Drive (a do pedido primeiro, depois as cópias), junto do que seria o aviso comum. O
+site não tem como apagar lá. Os mesmos links ficam no cartão resolvido, que só fica
+apagado quando não falta nada, e a lista recolhida diz quantos faltam ("▶ 3
+resolvidas · 1 com arquivo no Drive"). O link some quando a lista da pasta é relida
+sem o arquivo: na próxima atualização da galeria.
+
 Os pedidos são carregados na abertura da página (para o selo) e recarregados a
-cada resolução. Falha ao carregar: "Erro ao carregar solicitações." na seção.
+cada resolução. Falha ao carregar: o motivo, e o botão "Tentar de novo".
 
 ---
 
@@ -1114,8 +1122,8 @@ tempo", se em 9 s não houve vez; é só tentar de novo.
 | Planilha de métricas (`exportMetricsCSV`) | `GET /api/metrics` (se ainda não carregou) | — | CSV montado no navegador: `metricas-AAAA-MM-DD.csv` |
 | Planilha da série por dia (`exportSerieCSV`) | `GET /api/metrics/diario?dias=180` (se ainda não carregou) | — | CSV montado no navegador: `metricas-por-dia-AAAA-MM-DD.csv` |
 | Carregar pedidos (`loadRequests`) | `GET /api/removal-requests` | — | lista, mais recente primeiro |
-| Resolver pedido (`resolveRequest`) | `PUT /api/removal-requests/<id>/resolve` | `{ desfecho }` (pedido da galeria) | o pedido atualizado, o e-mail ao solicitante e, se for o caso, `tambem`, `semVaga` ou `semConferirCopias` |
-| Foto removida que ainda aparece (`fotoRemovidaNoAr`) | `POST /api/removal-requests/<id>/foto` | `{ ocultar }` | `{ id, tambem?, semVaga?, semConferirCopias?, revs }`; 404 se o pedido não foi resolvido como removido |
+| Resolver pedido (`resolveRequest`) | `PUT /api/removal-requests/<id>/resolve` | `{ desfecho }` (pedido da galeria) | o pedido atualizado, o e-mail ao solicitante e, se for o caso, `tambem`, `noDrive`, `semVaga` ou `semConferirCopias` |
+| Foto removida que ainda aparece (`fotoRemovidaNoAr`) | `POST /api/removal-requests/<id>/foto` | `{ ocultar }` | `{ id, tambem?, noDrive?, semVaga?, semConferirCopias?, revs }`; 404 se o pedido não foi resolvido como removido |
 | Rosto | `GET /api/rosto/progresso` e `/saidas`; `POST /api/rosto/indexar` e `/desfazer` | — | progresso do indexador e quem saiu da busca |
 | Faixa e fotos | `POST /api/galeria/faixa`, `GET /api/galeria/apagadas`, `GET /api/pasta-fotos` | — | faixa de fotos escolhidas, apagadas e a grade do "Escolher do Drive" |
 | Controle de acesso | `GET /api/controle/lista`, `POST /api/controle/encerrar` | — | quem entrou; encerrar acessos |
