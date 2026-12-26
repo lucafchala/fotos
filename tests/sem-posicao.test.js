@@ -1,4 +1,4 @@
-/* global ReadableStream */
+/* global ReadableStream, TransformStream */
 // A foto baixada sai sem a posição (GPS) de onde foi tirada (6.35.0). O que falha calado
 // aqui: um arquivo que passa sem ser limpo (chegou num pedaço só, a tabela está noutro
 // lugar), e um byte fora do lugar, que estraga a imagem.
@@ -216,5 +216,20 @@ describe('o download da galeria', () => {
     for (const t of FICA) expect(texto(b), t).toContain(t);
     expect(Number(r.headers.get('Content-Length'))).toBe(b.length);
     expect(b.length).toBeGreaterThanOrEqual(original.length);
+  });
+
+  // No Workers, o corpo feito em JS sai sem Content-Length se o tamanho não for declarado.
+  it.each([['FOTO_HEIC_00001', ''], ['FOTO_JPEG_00001', ''], ['FOTO_JPEG_00001', 'gzip']])('%s (%s): o tamanho declarado é o do que sai', async (id, comprimido) => {
+    /** @type {number[]} */
+    const declarados = [];
+    vi.stubGlobal('FixedLengthStream', class extends TransformStream { constructor(/** @type {number} */ n) { super(); declarados.push(n); } });
+    if (comprimido) {
+      const google = globalThis.fetch;
+      vi.stubGlobal('fetch', async (/** @type {any} */ i) => { const r = await google(i); r.headers.set('Content-Encoding', comprimido); return r; });
+    }
+    const r = await worker.fetch(new Request(`${SITE}/galeria/festa/baixar/${id}?v=max`, { headers: { 'CF-Connecting-IP': '203.0.113.9' } }), env, /** @type {any} */ ({ waitUntil() {} }));
+    const b = await r.arrayBuffer();
+    // Comprimido no caminho, o tamanho anunciado é outro: não se declara nada.
+    expect(declarados).toEqual(comprimido ? [] : [b.byteLength]);
   });
 });

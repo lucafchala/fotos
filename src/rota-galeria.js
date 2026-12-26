@@ -33,7 +33,7 @@ import { galeriaIndiceHTML } from './ui/galeria-indice.js';
 import { albumRecebeEnvio } from './rota-envio.js';
 import { pastasComArquivo } from './snapshot.js';
 import { nomeAmigavel } from './nomes.js';
-import { comDataDoDownload, ehJpeg } from './data-download.js';
+import { comDataDoDownload, comTamanho, ehJpeg } from './data-download.js';
 import { formatoComPosicao, semPosicao } from './sem-posicao.js';
 import { dataSecurityHeaders } from './security.js';
 import { qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
@@ -666,6 +666,8 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   h.set('X-Nome-Arquivo', encodeURIComponent(nome));
   const tamanho = up.headers.get('Content-Length');
   if (tamanho) h.set('Content-Length', tamanho);
+  // Corpo comprimido no caminho: o número é o do comprimido, e não o que sai daqui.
+  const bytes = up.headers.get('Content-Encoding') ? 0 : Number(tamanho) || 0;
   // Quantas baixadas de cada versão por projeto (#235), no Durable Object —
   // nunca KV por visitante. O dono testando não conta, nem o pedido que não é
   // download (`c=0`: o botão Compartilhar do visualizador e a nova busca do
@@ -683,11 +685,11 @@ async function baixaDaGaleria(request, env, slug, fileId, url, ctx, capSlug = ''
   if (up.body && !achado.live && !ehVideo(foto) && ehJpeg(tipo, alvoFoto[3])) {
     const { corpo, extra } = await comDataDoDownload(up.body);
     if (tamanho && extra) h.set('Content-Length', String(Number(tamanho) + extra));
-    return new Response(corpo, { status: 200, headers: h });
+    return new Response(comTamanho(corpo, bytes && bytes + extra), { status: 200, headers: h });
   }
   // HEIC e RAW de celular: a data fica, a posição de onde a foto foi tirada sai.
   const formato = up.body && !achado.live && !ehVideo(foto) ? formatoComPosicao(tipo, alvoFoto[3]) : '';
-  return new Response(formato && up.body ? await semPosicao(up.body, formato) : up.body, { status: 200, headers: h });
+  return new Response(formato && up.body ? comTamanho(await semPosicao(up.body, formato), bytes) : up.body, { status: 200, headers: h });
 }
 
 /**
