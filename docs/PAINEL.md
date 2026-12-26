@@ -817,7 +817,9 @@ depois, ou alguém a mostrou de novo na galeria. O cartão diz onde. **Ocultar a
 tira de todos os lugares; **Deixar na galeria** pergunta antes e registra que a
 pessoa voltou atrás. Com duas ou mais, **Ocultar todas** faz uma de cada vez.
 Nenhum manda e-mail: a pessoa já recebeu a resposta. Cenário "Fotos removidas ainda
-no ar" do `verifica:painel`.
+no ar" do `verifica:painel`. Vale para sempre: 180 dias depois da resposta o pedido
+sai do painel com os dados de quem pediu, mas o site guarda qual era a foto (6.28.0,
+#519). Se ela reaparecer, o cartão volta só com ela.
 
 **"Falta apagar do Drive" (6.22.0, #501).** Depois de "Remover da galeria" ou
 "Ocultar agora", uma folha traz o link de cada arquivo que ainda está numa pasta do

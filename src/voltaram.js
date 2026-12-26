@@ -89,8 +89,8 @@ export async function ocultaAsQueVoltaram(env, { evento, capitulo }, anterior, n
 
 /**
  * O pedido de antes da 6.22.0 não guardava as medidas da foto, e sem elas o arquivo
- * não é reconhecido. Enquanto ele está em alguma pasta, o banco sabe. Roda no cron
- * da madrugada; cada pedido é completado uma vez só.
+ * não é reconhecido. Enquanto ele está em alguma pasta, o banco sabe. Roda uma vez
+ * por dia; cada pedido é completado uma vez só.
  * @param {import('./utils.js').Env} env
  * @returns {Promise<number>} quantos pedidos foram completados
  */

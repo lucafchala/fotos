@@ -253,6 +253,34 @@ describe('poda dos resolvidos', () => {
     expect([...env.FOTOS._store.keys()].filter(k => k.startsWith('removal_request:')).sort())
       .toEqual(['removal_request:ilegivel', 'removal_request:pendente', 'removal_request:recente']);
   });
+
+  it('da foto removida fica só o que a impede de voltar ao ar; nada de quem pediu (6.28.0, #519)', async () => {
+    const VELHO = '2026-01-10T12:00:00.000Z', prazo = Date.parse('2026-12-26T03:00:00Z') - 180 * 86400000;
+    const daFoto = {
+      id: 'a1', origem: 'galeria', eventId: '1', eventSlug: 'formatura', eventTitle: 'Formatura', capSlug: 'baile', capitulo: 'Baile',
+      fotoId: '1' + 'x'.repeat(32), fotoNome: 'LFC-1.jpg', fotoMedidas: [6000, 4000, 9_000_000], resolved: true, desfecho: 'removida', createdAt: VELHO, resolvedAt: VELHO,
+    };
+    const deQuemPediu = {
+      email: 'mae@exemplo.com', phone: '11999990000', message: 'É a minha filha.', motivo: 'menor', prioridade: true, method: 'galeria', value: 'https://fotos.lucafchala.com/galeria/formatura',
+      ocultada: false, fileName: null, fileBase64: null, photoMeta: null, emailStatus: 'sent', confirmEmailStatus: 'sent', resolvedEmailStatus: 'sent', campoQueAindaNaoExiste: 'x',
+    };
+    const env = envLogado({
+      [chavePedido('a1')]: JSON.stringify({ ...deQuemPediu, ...daFoto }),
+      [chavePedido('a2')]: JSON.stringify({ ...deQuemPediu, ...daFoto, id: 'a2', desfecho: 'mantida_na_galeria' }),
+      [chavePedido('a3')]: JSON.stringify({ ...deQuemPediu, ...daFoto, id: 'a3', resolvedAt: '2026-12-20T12:00:00.000Z' }),
+    });
+    expect(await podaResolvidos(env, prazo)).toBe(2);
+    const guardado = (/** @type {string} */ i) => JSON.parse(env.FOTOS._store.get(chavePedido(i)) || 'null');
+    expect(guardado('a1')).toEqual({ ...daFoto, soFoto: true });
+    expect(guardado('a2')).toBeNull();
+    expect(guardado('a3')).toMatchObject({ email: 'mae@exemplo.com' });
+    // No dia seguinte: nada a fazer, nenhuma escrita (que cairia no mesmo segundo e lançaria).
+    expect(await podaResolvidos(env, prazo)).toBe(0);
+    // A pessoa voltou atrás depois disso: o que restava não serve para mais nada.
+    env.FOTOS._store.set(chavePedido('a1'), JSON.stringify({ ...guardado('a1'), desfecho: 'mantida_na_galeria' }));
+    expect(await podaResolvidos(env, prazo)).toBe(1);
+    expect(guardado('a1')).toBeNull();
+  });
 });
 
 // ---------------------------------------------------------------------------

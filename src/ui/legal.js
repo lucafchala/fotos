@@ -276,7 +276,7 @@ export function legalHTML() {
             <tr>
               <td><strong>Pedido de remoção</strong></td>
               <td>Localizar a foto, atender ao pedido e avisar você do resultado.</td>
-              <td class="td-term">6 meses após resolvido</td>
+              <td class="td-term">Os seus dados, até 6 meses após resolvido. A identificação da foto fica, para ela não voltar</td>
             </tr>
             <tr>
               <td><strong>Busca pelo rosto</strong></td>

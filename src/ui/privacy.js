@@ -195,7 +195,7 @@ export function privacyHTML() {
 
     <h2>5. Por quanto tempo guardamos</h2>
     <ul>
-      <li><strong>Solicitações de remoção:</strong> mantidas enquanto necessárias para atender ao pedido e <strong>apagadas automaticamente em até 6 meses após a resolução</strong>.</li>
+      <li><strong>Solicitações de remoção:</strong> mantidas enquanto necessárias para atender ao pedido e <strong>apagadas automaticamente em até 6 meses após a resolução</strong>. Da foto removida fica só a identificação do arquivo (código, nome e tamanho), sem nenhum dado de quem pediu, para ela não voltar ao ar.</li>
       <li><strong>Cópia da lista de fotos de cada pasta:</strong> uma linha por pasta, substituída a cada atualização e apagada junto com o projeto.</li>
       <li><strong>Fotos apagadas recentemente:</strong> registradas por <strong>30 dias</strong> e apagadas automaticamente depois disso (ou junto com o projeto).</li>
       <li><strong>Pedido de acesso a um evento só para a turma:</strong> as três fotos do rosto são apagadas quando quem aprova decide, ou em no máximo 7 dias sem decisão; se o acesso foi liberado na hora, quando quem aprova confere, ou em no máximo 7 dias; e junto com o evento, se ele for apagado. O pedido decidido (nome, recado, aparelho, datas, o desafio pedido e, se quem aprova procurou, em quantas fotos da festa o rosto aparece; sem foto nenhuma) é apagado 30 dias depois da decisão. O cadastro de quem foi aprovado e a lista da turma ficam enquanto o evento existir e são apagados junto com ele.</li>

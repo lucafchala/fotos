@@ -741,7 +741,7 @@ a lista lê os dois juntos. A poda dos resolvidos (180 dias) também é só do
 cron — a verificação que vinha de carona em cada envio dependia de regravar a
 lista inteira e saiu com ela.
 
-**Uma remoção vale em todo lugar (6.20.0 a 6.27.0).** O mesmo evento pode estar
+**Uma remoção vale em todo lugar, para sempre (6.20.0 a 6.28.0).** O mesmo evento pode estar
 publicado no fotos e no álbum da turma, cada um com a sua pasta: o arquivo é o
 mesmo, o identificador do Drive não. O que não pode voltar atrás:
 
@@ -764,6 +764,9 @@ mesmo, o identificador do Drive não. O que não pode voltar atrás:
 - **O arquivo removido que alguém manda de novo não aparece** (`src/voltaram.js`,
   #518): o envio recusa, e a releitura oculta só o que ENTROU na pasta. O que já
   estava lá é o "Ainda no ar", que espera o dono.
+- **A remoção não vence com o pedido** (`soAFoto`, `src/pedidos.js`, #519): aos 180
+  dias saem os dados de quem pediu e fica a foto. Dado novo no pedido não entra na
+  lista do que fica sem motivo.
 - **Ocultar pelo olho vale só para aquele projeto,** porque pode ser só escolha. O que
   ficar no ar em outro aparece ao dono em Pedidos (`src/rota-ocultas.js`).
 - **O prazo é promessa pública** (15 dias; 48 h com menor). Mudou o número, muda a
@@ -1525,7 +1528,7 @@ O que vence sozinho, e onde o prazo está escrito. Mudou o número no código, m
 | Código de entrada de projeto | 10 min | `CONTROLE_CODIGO_TTL_SECS` |
 | Inscrição de aviso no celular | 400 dias | `AVISO_INSCRICAO_TTL_S` |
 | Série de métricas por dia | 400 dias | `METRICAS_RETENCAO_DIAS` |
-| Pedido de remoção resolvido | 180 dias, poda às 03:00 UTC | `REMOVAL_RETENTION_DAYS` (`src/rota-pedidos.js`) |
+| Pedido de remoção resolvido | 180 dias, poda às 03:00 UTC; da foto removida fica a identificação, sem prazo | `REMOVAL_RETENTION_DAYS` (`src/rota-pedidos.js`), `soAFoto` (`src/pedidos.js`) |
 | Registro de consentimento (D1) | 1825 dias (~5 anos), poda às 03:00 UTC | `CONSENT_RETENTION_DAYS` |
 | Aviso de "novas fotos" | 24 h por padrão | `photosAlert.expiresAfterHours` (`src/config.js`) |
 | Lembrete de backup | `backup:ultimo` no KV | painel, Ajustes |

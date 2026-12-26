@@ -10,7 +10,9 @@ import { PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS } from '../src/config.js';
 import { resetDegraded, degradedHealth } from '../src/utils.js';
 import { privacyHTML } from '../src/ui/privacy.js';
 import { eventHTML } from '../src/ui/event.js';
+import { listaPedidos } from '../src/pedidos.js';
 import { withDurableObjects } from './helpers/do.js';
+import { d1Sqlite } from './helpers/d1.js';
 import { painel } from './helpers/painel-dom.js';
 
 const DIA = 86400_000;
@@ -134,6 +136,18 @@ describe('às 9h de São Paulo, uma vez por dia', () => {
     await roda('2026-12-04T12:00:00Z');
     expect(emails.map(e => e.subject)).toEqual(['Pedido de remoção esperando resposta']);
     vi.useRealTimers();
+  });
+
+  it('a mesma execução completa os pedidos antigos, longe da poda da madrugada (#519)', async () => {
+    const env = ambiente([pedido({ resolved: true, desfecho: 'removida', resolvedAt: new Date().toISOString(), fotoMedidas: undefined })]);
+    env.CONSENT_DB = d1Sqlite();
+    env.CONSENT_DB.sqlite.prepare('INSERT INTO galeria_snapshot VALUES (?,?,?,?,?,?)').run('p', 'x', 'x', 'h', 'e', JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: [[FOTO, 10, 20, 'a.jpg', 30]] }] }));
+    const medidas = async () => (await listaPedidos(env))[0].fotoMedidas;
+    const roda = async (/** @type {string} */ h) => { /** @type {Promise<any>[]} */ const p = []; await worker.scheduled(/** @type {any} */ ({ scheduledTime: Date.parse(h) }), env, /** @type {any} */ ({ waitUntil: (/** @type {Promise<any>} */ x) => p.push(x) })); await Promise.allSettled(p); };
+    await roda('2026-12-04T03:00:00Z');
+    expect(await medidas()).toBeUndefined();
+    await roda('2026-12-04T12:00:00Z');
+    expect(await medidas()).toEqual([10, 20, 30]);
   });
 });
 

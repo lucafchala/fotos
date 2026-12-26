@@ -19,7 +19,7 @@ import { normalizaBuscaLeituras } from './busca.js';
 import { normalizaDisponivelAte } from './controle.js';
 import { MAX_URL_LENGTH, EVENT_STATUSES, normalizePhotosAlert } from './projeto-regras.js';
 import { senhaPreviaValida } from './senha-previa.js';
-import { DESFECHOS_DA_FOTO, listaPedidos, gravaPedido, trimRequests } from './pedidos.js';
+import { DESFECHOS_DA_FOTO, listaPedidos, gravaPedido, soAFoto, trimRequests } from './pedidos.js';
 import { medidasDaFoto } from './mesma-foto.js';
 import { reaplicaRemocoes } from './rota-pedidos.js';
 import { dataSecurityHeaders } from './security.js';
@@ -466,7 +466,8 @@ export function sanitizeRestoredRequest(r) {
   // O binário nunca é guardado (só viaja no e-mail); um backup que traga um
   // não vai reintroduzi-lo em KV.
   out.fileBase64 = null;
-  return out;
+  // Já tinha passado do prazo: volta como estava, sem nada de quem pediu.
+  return r.soFoto === true ? soAFoto(out) : out;
 }
 
 /**

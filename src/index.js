@@ -520,7 +520,12 @@ const worker = {
     if (indexNowLigado(env) && ehPassadaDoIndexNow(event)) ctx.waitUntil(indexNowDoCron(env));
     // Pedidos de remoção esperando resposta (6.21.0, #499): às 9h de São Paulo, e
     // não à meia-noite do resto das tarefas diárias.
-    if (ehHoraDoLembrete(event)) ctx.waitUntil(lembraPedidosParados(env).catch(e => noteDegraded('lembrete de pedidos de remoção falhou', '', e)));
+    if (ehHoraDoLembrete(event)) {
+      ctx.waitUntil(lembraPedidosParados(env).catch(e => noteDegraded('lembrete de pedidos de remoção falhou', '', e)));
+      // Longe da poda da madrugada, que regrava os mesmos pedidos: o KV só aceita uma
+      // escrita por segundo em cada chave.
+      ctx.waitUntil(completaMedidas(env).catch(e => noteDegraded('pedidos de remoção antigos: as medidas da foto não foram completadas', 'a próxima passada diária tenta de novo', e)));
+    }
     if (!ehExecucaoDiaria(event)) return;
     // Cópias do R2 que ninguém pede há 7 dias (miniaturas) e originais com mais
     // de 30 dias (src/foto-rota.js, varreR2). O lifecycle do bucket faz o mesmo.
@@ -534,7 +539,6 @@ const worker = {
       console.error('cópia automática falhou', e);
       return sendErrorAlert(env, e, { path: 'cron:guardaCopiaDoDia' }).catch(() => {});
     }));
-    ctx.waitUntil(completaMedidas(env).catch(e => noteDegraded('pedidos de remoção antigos: as medidas da foto não foram completadas', 'a próxima passada diária tenta de novo', e)));
     ctx.waitUntil(pruneResolvedRemovalRequests(env).catch(e => {
       console.error('retention prune failed', e);
       return sendErrorAlert(env, e, { path: 'cron:pruneResolvedRemovalRequests' }).catch(() => {});
