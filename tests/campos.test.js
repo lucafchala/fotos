@@ -20,7 +20,11 @@ describe('campos e botões das páginas públicas', () => {
     // Têm a sua: o painel e o login (16 px até 899 px de largura) e o envio (campos
     // já em 16 px). A galeria também, no formulário que ela só emite ao visitante.
     const COM_A_SUA = ['dashboard', 'enviar', 'login'];
-    const semRegra = Object.entries(paginas()).filter(([, h]) => /<(textarea|select)|<input(?![^>]*type="(hidden|checkbox|radio|file)")/.test(String(h).replace(/<script[\s\S]*?<\/script>/g, '')) && !String(h).includes(CAMPOS_CSS)).map(([n]) => n);
+    // Só o HTML: os scripts das páginas também montam campos, com o CSS da mesma página.
+    const semScripts = (/** @type {string} */ h) => h.split('<script').map((p, n) => (n ? p.slice(p.indexOf('</script')) : p)).join('');
+    const escreve = (/** @type {string} */ h) => h.includes('<textarea') || h.includes('<select')
+      || h.split('<input').slice(1).some(p => !/type="(hidden|checkbox|radio|file)"/.test(p.slice(0, p.indexOf('>'))));
+    const semRegra = Object.entries(paginas()).filter(([, h]) => escreve(semScripts(String(h))) && !String(h).includes(CAMPOS_CSS)).map(([n]) => n);
     expect(semRegra.sort()).toEqual(COM_A_SUA);
   });
 });

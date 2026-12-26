@@ -21,7 +21,7 @@ describe('texto do pedido de remoção', () => {
     expect(form).toContain(`<select id="g-rem-motivo" required>${MOTIVOS_HTML}</select>`);
     expect(form).not.toMatch(/Recebemos|recebido|enviado/i);
     expect(form).toContain(`O fotógrafo analisa cada pedido e responde em até ${PEDIDO_PRAZO_DIAS} dias, no e-mail que você deixar aqui.`);
-    expect(form.replace(/<[^>]+>/g, '')).toContain('A foto continua no álbum enquanto isso.');
+    expect(form).toContain('<span data-video="O vídeo">A foto</span> continua no álbum enquanto isso.');
   });
 
   it('num vídeo, a folha fala em vídeo (6.23.0, #503)', () => {
