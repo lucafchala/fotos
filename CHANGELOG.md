@@ -21,6 +21,12 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.21.0] — 25/12/2026
+
+- **Pedido de remoção parado gera lembrete (#499).** O site promete responder em até 15 dias, e só o e-mail do dia do pedido avisava. Agora sai um lembrete às 9h quando um pedido faz 3, 7, 10, 13 e 15 dias, e a cada 5 dias depois do prazo. De menor de idade, começa no dia seguinte.
+- **O mesmo e-mail acusa a foto removida que voltou a aparecer** em algum projeto, todo dia, até alguém resolver.
+- **O cartão do pedido diz até quando responder,** em vermelho nos últimos dias.
+
 ## [6.20.0] — 25/12/2026
 
 - **Remover uma foto a pedido vale para as cópias dela (#496).** Vários eventos estão publicados duas vezes, no fotos e no Entre Nós, cada um com a sua pasta. "Remover da galeria" tirava a foto de um e a cópia seguia no outro. Agora ela sai de todos, e o painel diz de onde.

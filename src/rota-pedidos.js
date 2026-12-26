@@ -5,11 +5,13 @@ import { supportHTML } from './ui/support.js';
 import {
   lerFormulario, checkRateLimit, noteKvFailure, noteDegraded, sendSupportEmail, sendErrorAlert, getEvents, validateSlug, generateId, isLikelyImage,
   stripImageMetadata, errMessage, CorpoGrandeDemais, sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, saveEvents,
+  hojeEmSaoPaulo, diaMenos, sendPedidosParadosAlert,
 } from './utils.js';
 import { verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
 import {
   FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, FORM_LIMIT_PER_HOUR, EMAIL_RE, CORPO_FORMULARIO_MAX, CORPO_REMOCAO_MAX, GALERIA_MAX_OCULTAS,
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
+  PEDIDO_PRAZO_DIAS, PEDIDO_LEMBRETE_DIAS, PEDIDO_LEMBRETE_MENOR_DIAS, PEDIDO_LEMBRETE_ATRASO_DIAS,
 } from './config.js';
 import { MudouNoMeio } from './gravacao.js';
 import { signingSecret, mintFormToken, verifyTurnstile, readJsonBody, html, jsonErr, jsonOk, checkAuth, notFound } from './respostas.js';
@@ -516,7 +518,17 @@ export async function pruneResolvedRemovalRequests(env) {
 export async function handleGetRemovalRequests(request, env) {
   const authErr = await checkAuth(request, env);
   if (authErr) return authErr;
-  const requests = await listaPedidos(env);
+  return jsonOk((await comOndeAparecem(env, await listaPedidos(env))).sort(porCriacaoDesc));
+}
+
+/**
+ * Os pedidos, com o que só se sabe olhando os projetos de agora:
+ * `removidaPorOutro` e `noAr`.
+ * @param {Env} env
+ * @param {Pedido[]} requests
+ * @returns {Promise<Pedido[]>}
+ */
+async function comOndeAparecem(env, requests) {
   // Calculado na hora, nunca gravado: o cartão do segundo pedido da mesma foto
   // precisa saber que ela já saiu por outro, e o de uma foto removida, que ela
   // (ou uma cópia, noutro projeto) ainda aparece. Pega também o que foi decidido
@@ -537,7 +549,57 @@ export async function handleGetRemovalRequests(request, env) {
     const noAr = ondeAparecem(events, [...(e ? [{ slug: String(e.slug), id: r.fotoId, evento: String(r.capitulo || '') }] : []), ...(copias.get(r.fotoId) || [])]);
     return noAr.length ? { ...r, noAr } : r;
   };
-  return jsonOk(requests.sort(porCriacaoDesc).map(comOndeEsta));
+  return requests.map(comOndeEsta);
+}
+
+/**
+ * Há quantos dias o pedido espera, contando dias de calendário em São Paulo (a
+ * diferença em horas pularia ou repetiria um dia com alguns segundos de atraso
+ * do cron). Sem data utilizável (backup antigo), null.
+ * @param {Pedido} r
+ * @param {Date} agora
+ */
+function diasDeEspera(r, agora) {
+  const pedido = new Date(r.createdAt);
+  if (!Number.isFinite(pedido.getTime())) return null;
+  return Math.round((Date.parse(hojeEmSaoPaulo(agora)) - Date.parse(hojeEmSaoPaulo(pedido))) / 86400_000);
+}
+
+/** De que projeto é o pedido, com o evento do álbum. @param {Pedido} r */
+const tituloDoPedido = r => String(r.eventTitle || r.eventSlug || '') + (r.capitulo ? ` · ${r.capitulo}` : '');
+
+/** Hoje é dia de lembrar deste pedido? @param {Pedido} r @param {number | null} dias */
+function diaDeLembrar(r, dias) {
+  if (dias === null) return false;
+  if (dias > PEDIDO_PRAZO_DIAS) return (dias - PEDIDO_PRAZO_DIAS) % PEDIDO_LEMBRETE_ATRASO_DIAS === 0;
+  return (r.prioridade ? PEDIDO_LEMBRETE_MENOR_DIAS : PEDIDO_LEMBRETE_DIAS).includes(dias);
+}
+
+/**
+ * O lembrete ao dono (6.21.0, #499): os pedidos de remoção que esperam resposta,
+ * com o prazo de cada um, e as fotos removidas a pedido que ainda aparecem em
+ * algum projeto. Sai quando algum pedido chega a um dos dias de lembrar, ou
+ * enquanto houver foto no ar. Roda uma vez por dia, e por isso não guarda nada.
+ * @param {Env} env
+ * @param {Date} [agora]
+ * @returns {Promise<boolean>} true se o e-mail saiu
+ */
+export async function lembraPedidosParados(env, agora = new Date()) {
+  const pedidos = await comOndeAparecem(env, await listaPedidos(env));
+  const abertos = pedidos.filter(r => !r.resolved).map(r => ({ r, dias: diasDeEspera(r, agora) }));
+  const noAr = pedidos.filter(r => Array.isArray(r.noAr));
+  if (!noAr.length && !abertos.some(x => diaDeLembrar(x.r, x.dias))) return false;
+  const saiu = await sendPedidosParadosAlert(env, {
+    // O de prazo mais curto primeiro; sem data, no fim.
+    abertos: abertos.sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1)).map(({ r, dias }) => ({
+      titulo: tituloDoPedido(r),
+      menor: r.prioridade === true,
+      ...(dias === null ? {} : { faltam: PEDIDO_PRAZO_DIAS - dias, ate: diaMenos(hojeEmSaoPaulo(new Date(r.createdAt)), -PEDIDO_PRAZO_DIAS) }),
+    })),
+    noAr: noAr.map(r => ({ titulo: tituloDoPedido(r), onde: r.noAr })),
+  });
+  if (!saiu) noteDegraded('lembrete de pedidos de remoção não saiu', `${abertos.length} esperando, ${noAr.length} foto(s) removida(s) ainda no ar`);
+  return saiu;
 }
 
 /**
