@@ -990,6 +990,7 @@ site (`VERSAO`, `src/config.js`) e a lista do que ela trouxe.
 | | Categorias | chips com × (`data-cat-del`), campo `#cat-new` (≤ 40; Enter cria) e **Adicionar** | `POST /api/categories` · `POST /api/categories/delete` | excluir pede **digitar o nome**; avisa em quantos eventos a categoria está |
 | **Dados** | Backup dos dados | **⬇ Baixar backup JSON** e a linha `#backup-ultimo` ("Último backup: …") | `GET /api/backup` | — |
 | | Exportar planilhas | **Consentimentos**, **Pedidos de remoção**, **Métricas: totais** e **Métricas por dia** (CSV) | `GET /api/consent/export` · `GET /api/removal-requests` · `GET /api/metrics` · `GET /api/metrics/diario?dias=180` | — |
+| | **Cópias automáticas** *(sensível)* | escolha do dia (`#copia-dia`), **⬇ Baixar** e **↩ Restaurar esta cópia** | `GET /api/backup/copias`, `GET /api/backup/copias/<dia>` e `POST /api/backup/restore` | restaurar: digitar `RESTAURAR` |
 | | **Restaurar backup** *(sensível)* | arquivo `#restore-file` (`.json`) e **↩ Restaurar backup** | `POST /api/backup/restore` | digitar `RESTAURAR` |
 | **Conta** | **Trocar a senha do painel** *(sensível)* | `#cur-pass` (senha atual, desde a 5.2.3), `#new-pass`, `#new-pass2` e **Salvar nova senha** | `PUT /api/settings/password` `{ atual, password }` | digitar `TROCAR` |
 | | Sair dos outros aparelhos | botão `data-onclick="revokeOtherSessions"` | `POST /api/sessions/revoke-others` | simples: "Encerrar sessões", sem digitar |
@@ -1018,7 +1019,7 @@ perigo", agora no lugar de cada ação em vez de num cartão à parte.
   cuidado: guardar protegido e apagar no prazo do registro. O toast lê o
   cabeçalho `X-Backup-Consentimento` (`avisoDoBackup()`) e avisa em vermelho
   quando o registro veio só em parte ou não veio (D1 fora), e também
-  `X-Backup-Contas` e `X-Backup-Saidas`. O bloco do painel diz o que não entra. Não há backup automático. O download é um `fetch`
+  `X-Backup-Contas` e `X-Backup-Saidas`. O bloco do painel diz o que não entra. A **cópia automática** (6.24.0, #505, `src/copia-diaria.js`) sai todo dia à meia-noite de São Paulo com os projetos, as categorias e a prestação de contas, dura 30 dias e mora no KV do site: protege de um erro, não da perda da conta. Lista de projetos vazia não vira cópia. Os pedidos de remoção e os aceites não entram nela. O download é um `fetch`
   (`downloadBackup()`) e depois um `<a download>` com o blob, como o CSV. Com a
   sessão expirada, o 401 leva ao login pelo mesmo `vaiParaOLogin()` do `api()`:
   antes, o navegador mostrava o JSON do erro.

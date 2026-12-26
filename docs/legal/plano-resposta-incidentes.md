@@ -90,7 +90,9 @@ npx wrangler kv key delete --remote --binding=FOTOS "admin_session:<token>"
 - **Não apague logs.** São a evidência de escopo e a base do relatório.
 - Registre cada ação com data e hora.
 - Baixe um backup antes de qualquer alteração destrutiva:
-  `GET /api/backup` (autenticado).
+  `GET /api/backup` (autenticado). Os projetos, as categorias e a prestação de
+  contas dos últimos 30 dias estão nas cópias automáticas (painel, Ajustes →
+  Dados); o D1 volta no tempo com `wrangler d1 time-travel`.
 
 ---
 

@@ -299,7 +299,7 @@ describe('Ajustes: o bloco "Sair dos outros aparelhos" e o lembrete na página',
     expect(trecho).toContain('Encerra a sessão do painel em todos os aparelhos, menos neste. Em outro lugar, pode levar até 30 s.');
     expect(trecho).toContain('data-onclick="revokeOtherSessions"');
     expect(trecho, 'sem confirmação digitada: nenhum dado se perde').not.toContain('sensivel');
-    expect((html.match(/class="bloco sensivel"/g) || []).length).toBe(2);
+    expect((html.match(/class="bloco sensivel"/g) || []).length).toBe(3);
   });
 
   it('o botão está ligado: há um case no switch delegado e a função existe', () => {
