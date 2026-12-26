@@ -817,7 +817,7 @@ const SCRIPT_EXTRA = `(function () {
   // Reaberta por cima de si mesma, não empilha.
   function mostraFolha(primeiro) {
     if (!folha) return;
-    if (folha.hidden) empilha({ g: 'folha' }, location.href);
+    if (folha.hidden) empilha({ g: 'folha' });
     folha.hidden = false;
     primeiro.focus();
   }

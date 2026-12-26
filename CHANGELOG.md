@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.35.4] — 26/12/2026
+
+- **Segurar a seta no visor não trava mais.** O endereço da página mudava a cada foto, e os navegadores limitam isso: depois de alguns segundos com a seta apertada, o contador ou o link paravam na foto errada, e o Esc não funcionava direito. Agora o endereço muda quando a foto para na tela.
+
 ## [6.35.3] — 26/12/2026
 
 - **Sair ficou imediato.** Apagar o cache fazia o navegador percorrer tudo o que tem guardado, de todos os sites, com a pessoa esperando: de 1 a 2 segundos num computador, mais num celular cheio. Agora ela sai na hora, e o cache é apagado em seguida, sozinho. Vale para "Sair deste aparelho" e para o painel.

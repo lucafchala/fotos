@@ -158,7 +158,9 @@ const TURNSTILE_FALSO = `(function(){
   };
 })();`;
 
-const browser = await chromium.launch({ executablePath: chromiumLocal() });
+// Com o limite de trocas de endereço do navegador ligado, como para quem usa (o Playwright
+// o desliga): é ele que pega o visor trocando o endereço a cada foto.
+const browser = await chromium.launch({ executablePath: chromiumLocal(), ignoreDefaultArgs: ['--disable-ipc-flooding-protection'] });
 
 // Um vídeo de verdade (WebM VP8, 2,5 s, retrato) gravado pelo próprio Chromium
 // a partir de um canvas: o player é testado tocando, pausando e avançando um
@@ -751,6 +753,16 @@ await cenario('Visualizador no desktop', async () => {
   await page.keyboard.press('ArrowRight');
   await espera(page, 600);
   registra(/[?]foto=RAIZFOTO_000001$/.test(page.url()), 'Desktop: seta → vai para a próxima foto (link atualizado)', page.url());
+  // 6.35.4: a seta apertada. Ao soltar, o endereço é o da foto na tela; ida e volta, para
+  // o resto do roteiro seguir na mesma foto.
+  const naTela = () => page.evaluate(() => (document.querySelector('.pswp__counter') || {}).textContent?.trim().split(' ')[0]);
+  for (const [tecla, volta] of [['ArrowRight', false], ['ArrowLeft', true]]) {
+    for (let k = 0; k < 260; k++) await page.keyboard.down(String(tecla));
+    await page.keyboard.up(String(tecla));
+    await espera(page, 500);
+    const contador = Number(await naTela()), noLink = new URL(page.url()).searchParams.get('foto'), esperada = volta ? 1 : (1 + 260) % TODAS.length;
+    registra(contador === esperada + 1 && noLink === TODAS[esperada][0], `Desktop: com a seta ${volta ? '←' : '→'} apertada, o endereço termina na foto que está na tela`, { contador, noLink, esperada: TODAS[esperada][0] });
+  }
   // A legenda é o nome da foto e, abaixo, o crédito ("Foto: <autor>"; sem pasta
   // de autor, o padrão do site) — duas linhas, o nome primeiro.
   const legenda = await page.locator('.pswp__g-legenda').textContent();

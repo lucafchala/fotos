@@ -2891,8 +2891,20 @@ const SCRIPT = `
   // rolagem é nossa ("manual"); na galeria sem camada volta ao "auto" (o
   // recarregar continua voltando ao mesmo ponto).
   function empilha(estado, url) {
+    acertaEndereco();
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    history.pushState(estado, '', url);
+    history.pushState(estado, '', url || location.href);
+  }
+  // O endereço acompanha a foto aberta quando ela assenta, e não a cada troca (6.35.4):
+  // o Safari lança erro a partir de 100 trocas de endereço em 10 s, e o Chrome ignora as
+  // que passam de 200. Com a seta apertada são 30 por segundo. O erro saía no meio da
+  // troca de foto, e o contador, a estrela e o endereço paravam na foto errada.
+  let enderecoEm = 0;
+  function acertaEndereco() {
+    clearTimeout(enderecoEm);
+    const p = lightbox && lightbox.pswp, f = p && vistas[p.currIndex];
+    if (!f || !noTopo('foto')) return;
+    try { history.replaceState(history.state, '', enderecoDaFoto(f.id)); } catch (e) { /* no limite: a próxima foto acerta */ }
   }
 
   // O CSS do visualizador, antes do <style> da página: a mesma ordem de
@@ -3079,13 +3091,15 @@ const SCRIPT = `
         if (atual && atual.element && atual.element.complete && atual.element.naturalWidth > 0) agendaSubidaLb(atual);
         const f = vistas[lightbox.pswp.currIndex];
         if (f) garanteNaGrade(f);
-        if (f && noTopo('foto')) history.replaceState(history.state, '', enderecoDaFoto(f.id));
+        clearTimeout(enderecoEm);
+        enderecoEm = setTimeout(acertaEndereco, 200);
         marcaTipoDoSlide();
       });
       lightbox.on('close', function () {
         if (dl) dl.soltaUmToque();
         const p = playerAtual();
         if (p) p.desativa();
+        clearTimeout(enderecoEm);
         // Fechou pela interface (×, Esc, arrastar): tira a entrada que a
         // abertura pôs. Fechou pelo voltar: ela já saiu.
         if (noTopo('foto')) history.back();
@@ -3557,7 +3571,7 @@ const SCRIPT = `
       el.textContent = (f.video ? el.dataset.video : el.dataset.foto) || '';
     });
     remAtualizaBotao();
-    empilha({ g: 'rem' }, location.href);
+    empilha({ g: 'rem' });
     rem.showModal();
     if (remMotivo) remMotivo.focus();
     comTurnstile(function () {
