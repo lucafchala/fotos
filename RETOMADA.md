@@ -772,6 +772,9 @@ mesmo, o identificador do Drive não. O que não pode voltar atrás:
   lista do que fica sem motivo.
 - **Ocultar pelo olho vale só para aquele projeto,** porque pode ser só escolha. O que
   ficar no ar em outro aparece ao dono em Pedidos (`src/rota-ocultas.js`).
+- **Pedido sem a foto não protege nada:** só com `fotoId` a remoção vale nas cópias, mostra
+  o Drive e impede a volta. O que chega por fora entra por "Registrar pedido", e o que
+  veio só com um número, por "Indicar a foto" (`src/pedido-de-fora.js`, #535).
 - **O prazo é promessa pública** (15 dias; 48 h com menor). Mudou o número, muda a
   política, os formulários e o guia dos direitos: um teste confere.
 - **Lugar novo que guarde nome, e-mail ou telefone entra em `LUGARES`**

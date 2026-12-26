@@ -20,7 +20,7 @@ import { gravaPedido, regravaPedido, migraLegado, podaResolvidos, listaPedidos, 
 import { avisaAutor } from './avisoautor.js';
 import { idDriveValido, normalizaOcultas, normalizaPendentes, pastaDoDrive, listaPasta, achaFoto, DriveError, alvoDaGaleria, planoPago } from './drive.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
-import { arquivosNoDrive, fotoDoLink, lugaresDasFotos, medidasDaFoto, ondeAparecem } from './mesma-foto.js';
+import { arquivosNoDrive, fotoDoLink, fotoNoPedido, lugaresDasFotos, medidasDaFoto, ondeAparecem } from './mesma-foto.js';
 import { opcoesDaLista } from './sumiram.js';
 import { arquivosAoLado, temPastaAoLado } from './ao-lado.js';
 import { galeriaIndexavel } from './sitemap.js';
@@ -337,14 +337,7 @@ export async function handleRemovalRequest(request, env, ctx) {
     eventTitle: event?.title || eventSlug,
     method,
     value:      method !== 'upload' ? String(value || '').slice(0, 500) : null,
-    ...(foto ? {
-      origem: 'galeria',
-      fotoId: foto.id,
-      fotoNome: foto.nome.slice(0, 200),
-      ...(foto.medidas ? { fotoMedidas: foto.medidas } : {}),
-      ...(foto.capSlug ? { capSlug: foto.capSlug, capitulo: foto.capitulo.slice(0, 80) } : {}),
-      ocultada,
-    } : {}),
+    ...(foto ? fotoNoPedido(foto, ocultada) : {}),
     ...(motivo ? { motivo, prioridade: motivo === 'menor' } : {}),
     email:      emailTrimmed.slice(0, 200),
     phone:      phoneTrimmed.slice(0, 50),

@@ -1598,6 +1598,63 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
   });
 }
 
+// ---- Registrar pedido e indicar a foto (#535) -------------------------------
+// Alguém pediu pelo WhatsApp: o dono registra com o link da foto. E o pedido que veio
+// só com o número ganha a foto. Nos dois, "Remover da galeria" aparece.
+for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
+  ['iPhone 390@3', { width: 390, height: 844 }, 3, true],
+  ['Computador 1440@1', { width: 1440, height: 900 }, 1, false],
+])) {
+  await cenario(`Registrar pedido, ${rotulo}`, async () => {
+    const { w, ctx, page, estado } = await abre(viewport, dpr, toque, SEMENTE, { CONSENT_DB: listasNoD1() });
+    const id = toque ? 'iphone' : 'desktop';
+    const link = (/** @type {string} */ foto) => `https://fotos.lucafchala.com/galeria/${EVENTOS[0].slug}?foto=${foto}`;
+    const pedidos = () => [...w.kv].filter(([k]) => k.startsWith('removal_request:')).map(([, v]) => JSON.parse(v));
+    try {
+      await aciona(page.locator('nav.nav [data-tab="requests"]'), toque);
+      await aciona(page.locator('#btn-registra'), toque);
+      await page.waitForSelector('#rp-form', { timeout: 5000 });
+      await espera(page, 100);
+      registra(await page.evaluate(() => document.activeElement?.id) === 'rp-link', `${rotulo}: registrar pedido: o cursor já está no link da foto`);
+      if (toque) { const p = await alvosPequenos(page, '.ti-sheet'); registra(p.length === 0, `${rotulo}: registrar pedido: alvos de 44 px`, p); }
+      await verificaAxe(page, registra, `painel: registrar pedido (${rotulo})`, { contexto: '.ti-sheet' });
+      const enviar = page.locator('.ti-sheet .confirm-ok');
+      await aciona(enviar, toque);
+      await page.waitForSelector('#rp-erro:not([hidden])', { timeout: 5000 });
+      registra(await page.locator('#rp-erro').innerText() === 'Diga quem pediu.' && await page.locator('#rp-form').count() === 1, `${rotulo}: registrar pedido: em branco, diz o que falta e não fecha`, await page.locator('#rp-erro').innerText());
+      await page.fill('#rp-link', link(COPIAS[1][0]));
+      await page.selectOption('#rp-motivo', 'menor');
+      await page.fill('#rp-mensagem', 'Pediu pelo WhatsApp.');
+      await print(page, `${id}-registrar-pedido`);
+      await aciona(enviar, toque);
+      const dito = await aviso(page);
+      const novo = pedidos().find(p => p.method === 'fora');
+      registra(/^Pedido registrado em /.test(dito) && novo?.fotoId === COPIAS[1][0] && novo.prioridade === true && await page.locator('#rp-form').count() === 0, `${rotulo}: registrar pedido: grava com a foto e a prioridade de menor`, { dito, novo });
+      const cartao = page.locator(`#req-${novo?.id}`);
+      registra(await cartao.locator('[data-action="decidirFoto"]').count() === 2 && /registrado por você/.test(await cartao.innerText()) && /responder até/.test(await cartao.innerText()), `${rotulo}: registrar pedido: o cartão tem prazo e "Remover da galeria"`, (await cartao.innerText()).slice(0, 200));
+      await someAviso(page);
+      // O que veio só com "Foto nº 12".
+      const semFoto = page.locator(`#req-${PEDIDOS[0].id}`);
+      await aciona(semFoto.locator('[data-action="indicaFoto"]'), toque);
+      await page.waitForSelector('#rp-form', { timeout: 5000 });
+      registra(await page.locator('#rp-form .field').count() === 1, `${rotulo}: indicar a foto: só pede o link`);
+      await page.fill('#rp-link', 'a de camisa azul');
+      await page.press('#rp-link', 'Enter');
+      await page.waitForSelector('#rp-erro:not([hidden])', { timeout: 5000 });
+      await page.fill('#rp-link', link(COPIAS[0][0]));
+      await page.press('#rp-link', 'Enter');
+      await aviso(page);
+      registra(await semFoto.locator('[data-action="decidirFoto"]').count() === 2 && await semFoto.locator('[data-action="indicaFoto"]').count() === 0, `${rotulo}: indicar a foto: o pedido ganha "Remover da galeria"`, (await semFoto.innerText()).slice(0, 200));
+      await print(page, `${id}-pedido-registrado`);
+      registra(w.emails.length === 0, `${rotulo}: registrar e indicar não mandam e-mail a ninguém`, w.emails);
+      registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: registrar pedido sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    } finally {
+      await ctx.close();
+      await w.fecha();
+    }
+  });
+}
+
 // ---- Dados de uma pessoa (#531) ---------------------------------------------
 // Alguém pergunta o que o site guarda sobre ela: procurar, marcar só o que é dela e
 // levar a resposta. Pessoas inventadas.

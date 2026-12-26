@@ -304,6 +304,18 @@ describe('achados menores', () => {
     expect(p.pedidos.filter(x => x.metodo === 'PUT')).toHaveLength(0);
   });
 
+  it('a pessoa ficou sem resposta: o aviso diz por quê (o pedido não tem e-mail, ou ele não saiu)', async () => {
+    for (const [pedido, frase] of /** @type {[any, string][]} */ ([
+      [{ email: '', resolvedEmailStatus: null }, 'Foto removida da galeria. Falta responder à pessoa: o pedido não tem e-mail.'],
+      [{ email: 'a@example.com', resolvedEmailStatus: 'error: fora' }, 'Foto removida da galeria. O e-mail de aviso não saiu: responda à pessoa por fora do site.'],
+      [{ email: 'a@example.com', resolvedEmailStatus: 'sent' }, 'Foto removida da galeria. A pessoa foi avisada por e-mail.'],
+    ])) {
+      const p = painel([], (m, url) => (m === 'PUT' ? [200, { id: 'r1', resolved: true, desfecho: 'removida', ...pedido }] : [200, url.includes('removal') ? [] : {}]), ['resolveRequest', 'confirmDialog']);
+      await p.g.resolveRequest('r1', { disabled: false }, 'removida');
+      expect(p.aviso()).toBe(frase);
+    }
+  });
+
   it('pedido já resolvido noutra aba: diz o que ficou gravado, não o botão tocado', async () => {
     const p = painel([], (m, url) => (m === 'PUT' ? [200, { id: 'r1', resolved: true, desfecho: 'mantida_na_galeria', resolvedEmailStatus: 'sent' }] : [200, url.includes('removal') ? [] : {}]), ['resolveRequest', 'confirmDialog']);
     p.g.confirmDialog = async () => true;

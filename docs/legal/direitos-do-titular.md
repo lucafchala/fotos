@@ -56,8 +56,11 @@ permanecer — e a decisão precisa ser justificada ao titular.
 ### 1. Receber e registrar
 
 Pedidos pelo formulário já entram no painel com data, evento e identificação.
-Pedidos por e-mail devem ser registrados manualmente, para que o prazo tenha
-início rastreável.
+O de remoção que chega por WhatsApp, e-mail ou pessoalmente é registrado no mesmo
+lugar (**Pedidos → Registrar pedido**, 6.34.0), com o link da foto e o dia em que
+chegou: o prazo conta dele, e o lembrete vale igual. O contato é opcional; guardar só
+o que for preciso para responder. No que veio pelo formulário só com um número ou um
+arquivo, **Indicar a foto**. Sem a foto no pedido, a remoção vale só num projeto.
 
 ### 2. Confirmar identidade (art. 18, §5º)
 
@@ -179,9 +182,9 @@ controlador e ainda gera a reclamação que teria sido evitada.
 
 ## Registro
 
-Todo pedido fica registrado — em KV, se veio pelo formulário; se veio por e-mail
-ou WhatsApp, num arquivo guardado **fora deste repositório** (ele é público),
-em armazenamento privado:
+Todo pedido fica registrado. O de remoção, no painel, venha de onde vier (o registro
+com os dados da pessoa sai 180 dias depois da resposta). O de outro direito, num
+arquivo guardado **fora deste repositório** (ele é público), em armazenamento privado:
 
 `AAAA-MM-DD-<identificador>.md`
 

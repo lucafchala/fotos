@@ -21,6 +21,11 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.34.0] — 26/12/2026
+
+- **Pedidos: "Registrar pedido" (#535).** Quem pede a remoção de uma foto por WhatsApp, e-mail ou pessoalmente agora tem o mesmo tratamento de quem usa o site: cole o link da foto, diga quem pediu e em que dia, e o pedido ganha prazo, lembrete e "Remover da galeria", que vale em todos os projetos. O contato é opcional, e nenhum e-mail sai ao registrar.
+- **Pedidos: "Indicar a foto".** O pedido que veio só com o número ou um arquivo ganha a foto por um link, e com ela a remoção completa. Antes, o dono escondia pelo olho da galeria, e as cópias em outros projetos ficavam no ar.
+
 ## [6.33.0] — 26/12/2026
 
 - **"Sair deste aparelho" no evento da turma e nos projetos fechados (#533).** Quem entrava num celular emprestado deixava as fotos abertas ali por até um ano, e só quem aprova podia fechar. Agora a própria pessoa sai, no alto da página: o acesso acaba naquele aparelho, o que o site guardou no navegador é apagado e a vaga volta. Vale para a aprovação, a senha e o código por e-mail.

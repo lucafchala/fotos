@@ -1041,6 +1041,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .pa-google .pa-falta a{font-size:inherit;display:inline;padding:0}
     .pa-endereco{display:flex;align-items:center;gap:.6rem}
     .confirm-sheet.ti-sheet{max-width:640px}
+    .ti-sheet .confirm-foot{padding-top:1rem}
+    #rp-form{margin-top:1rem}
     .ti-grupo{border:0;border-top:1px solid var(--border);margin:1rem 0 0;padding:.7rem 0 0;min-width:0}
     .ti-grupo legend{float:left;width:100%;font-size:.85rem;font-weight:600;color:var(--text);margin-bottom:.35rem}
     .ti-achado{clear:both;padding:.35rem 0 .6rem}
@@ -1215,10 +1217,12 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <li><strong>Manter na galeria</strong> deixa a foto visível.</li>
           <li>Nos dois casos, a pessoa recebe a resposta por e-mail.</li>
           <li><strong>Ainda no ar</strong> marca uma foto removida a pedido que segue aparecendo em algum projeto.</li>
-          <li>Pedido sem a miniatura da foto (veio só com um número ou um arquivo): ache a foto na galeria do projeto, esconda pelo olho (“Ocultar dos visitantes”) e marque como resolvido.</li>
+          <li><strong>Registrar pedido</strong> é para o que chegou por WhatsApp, e-mail ou pessoalmente: ele ganha prazo e lembrete, e a remoção vale em todos os projetos.</li>
+          <li><strong>Indicar a foto</strong> aparece no pedido que veio só com um número ou um arquivo: ache a foto na galeria e cole o link dela.</li>
         </ul>
         </details>
       </div>
+      <button class="btn-sm" id="btn-registra" data-onclick="registraPedido">+ Registrar pedido</button>
     </div>
     <div class="bloco" id="bloco-pedidos-acesso" hidden>
       <h2>Pedidos de acesso</h2>
@@ -2353,6 +2357,8 @@ const PAINEL_SCRIPT = `
       const resolveBtn = ev.target.closest('[data-action="resolveRequest"]');
       if (resolveBtn) { resolveRequest(resolveBtn.dataset.id, resolveBtn); return; }
       // Pedido feito pela galeria: o botão diz o que fazer com a foto.
+      const qualBtn = ev.target.closest('[data-action="indicaFoto"]');
+      if (qualBtn) { pedidoDeFora(qualBtn.dataset.id, qualBtn); return; }
       const fotoBtn = ev.target.closest('[data-action="decidirFoto"]');
       if (fotoBtn) { resolveRequest(fotoBtn.dataset.id, fotoBtn, fotoBtn.dataset.desfecho); return; }
       const noArBtn = ev.target.closest('[data-action="fotoNoAr"]');
@@ -2497,6 +2503,7 @@ const PAINEL_SCRIPT = `
         case 'restauraCopia': restauraCopia(); break;
         case 'exportConsentCSV': exportConsentCSV(); break;
         case 'procuraPessoa': procuraPessoa(); break;
+        case 'registraPedido': pedidoDeFora('', el); break;
         case 'exportRemovalCSV': exportRemovalCSV(); break;
         case 'changePassword': changePassword(); break;
         case 'revokeOtherSessions': revokeOtherSessions(el); break;
@@ -4470,7 +4477,7 @@ const PAINEL_SCRIPT = `
         if (badge) { badge.textContent = pending > 0 ? String(pending) : ''; badge.hidden = !(pending > 0); }
         if (!data.length) { container.innerHTML = '<div class="bloco"><p class="empty">Nenhum pedido de remoção ainda.</p></div>'; return; }
 
-        const methodLabel = { number: 'Número da foto', url: 'Link da foto', upload: 'Arquivo enviado', galeria: 'Pedido pela galeria' };
+        const methodLabel = { number: 'Número da foto', url: 'Link da foto', upload: 'Arquivo enviado', galeria: 'Pedido pela galeria', fora: 'Chegou por fora do site, registrado por você' };
         const motivoLabel = { eu: 'Sou eu na foto', menor: 'Responsável por um menor na foto', outro: 'Outro motivo' };
         // Miniatura (a mesma do lh3 que a galeria usa) e o link para o álbum.
         // fotoId só chega aqui com ID de Drive válido (o servidor e o restore
@@ -4539,7 +4546,7 @@ const PAINEL_SCRIPT = `
               \${r.confirmEmailStatus === 'sent' ? '<span class="req-mail ok">✉️ confirmação enviada</span>' : r.confirmEmailStatus ? \`<span class="req-mail falhou">✉️ \${esc(r.confirmEmailStatus)}</span>\` : ''}
               \${r.resolvedEmailStatus === 'sent' ? '<span class="req-mail ok">✅ aviso de resolução enviado</span>' : r.resolvedEmailStatus ? \`<span class="req-mail falhou">✅ \${esc(r.resolvedEmailStatus)}</span>\` : ''}
             </div>
-            \${!r.resolved ? (r.origem === 'galeria' && r.fotoId ? botoesGaleriaHTML(r) : \`<button class="btn-resolve" data-action="resolveRequest" data-id="\${esc(r.id)}">✓ Marcar como resolvido e avisar por e-mail</button>\`) : noArHTML(r)}
+            \${!r.resolved ? (r.origem === 'galeria' && r.fotoId ? botoesGaleriaHTML(r) : \`<div class="req-acoes"><button class="btn-resolve" data-action="indicaFoto" data-id="\${esc(r.id)}">Indicar a foto</button><button class="btn-resolve" data-action="resolveRequest" data-id="\${esc(r.id)}">✓ Marcar como resolvido e avisar por e-mail</button></div>\`) : noArHTML(r)}
           </div>\`;
 
         // Group by project, sorted by most recent first within each group.
@@ -4719,6 +4726,49 @@ const PAINEL_SCRIPT = `
       toast(feitas + (feitas === 1 ? ' foto oculta' : ' fotos ocultas') + ' (some para todos em até 2 min).' + (erro ? ' Parou aqui: ' + erro : ' Falta apagar do Drive: os links estão nas resolvidas.'), erro ? 'err' : 'ok');
     }
 
+    // ---- O pedido que chegou sem a foto (6.34.0, #535) ----
+    // Sem \`id\`, registra o que veio por WhatsApp, e-mail ou pessoalmente. Com ele, diz
+    // qual é a foto de um pedido que veio só com o número ou um arquivo.
+    function pedidoDeFora(id, btn) {
+      const folha = abreFolha('ti-sheet', id ? 'Indicar a foto' : 'Registrar pedido', '', btn);
+      const q = folha.q, hoje = csvDate();
+      const campo = (chave, rotulo, html, dica) => '<div class="field"><label for="rp-' + chave + '">' + rotulo + '</label>' + html + (dica ? '<p class="bloco-desc" id="rp-' + chave + '-dica">' + dica + '</p>' : '') + '</div>';
+      q('#pa-aviso').textContent = id ? 'Com a foto, o pedido ganha "Remover da galeria", que vale em todos os projetos.' : 'Para o que chegou por WhatsApp, e-mail ou pessoalmente. Nenhum e-mail sai agora.';
+      q('#pa-corpo').innerHTML = '<form id="rp-form" novalidate>'
+        + campo('link', 'Link da foto', '<input type="url" id="rp-link" maxlength="500" autocomplete="off" aria-describedby="rp-link-dica">', 'Abra a foto na galeria, toque em compartilhar e copie.')
+        + (id ? '' : campo('motivo', 'Quem pediu', '<select id="rp-motivo"><option value="" disabled selected>Escolha</option><option value="eu">Quem aparece na foto</option><option value="menor">O responsável por um menor na foto</option><option value="outro">Outra pessoa, ou outro motivo</option></select>')
+          + campo('dia', 'Chegou em', '<input type="date" id="rp-dia" value="' + hoje + '" max="' + hoje + '" aria-describedby="rp-dia-dica">', 'O prazo da resposta conta deste dia.')
+          + campo('email', 'E-mail, se tiver', '<input type="email" id="rp-email" maxlength="200" autocomplete="off" aria-describedby="rp-email-dica">', 'Com ele, a resposta sai sozinha quando você decidir.')
+          + campo('telefone', 'Telefone, se quiser guardar', '<input type="tel" id="rp-telefone" maxlength="50" autocomplete="off">')
+          + campo('mensagem', 'O que a pessoa disse, se quiser guardar', '<textarea id="rp-mensagem" maxlength="1000"></textarea>'))
+        + '<p id="rp-erro" class="pa-alerta" role="alert" hidden></p></form>';
+      const salva = document.createElement('button');
+      salva.type = 'submit';
+      salva.setAttribute('form', 'rp-form');
+      salva.className = 'confirm-ok';
+      salva.textContent = id ? 'Indicar' : 'Registrar';
+      q('.confirm-foot').appendChild(salva);
+      setTimeout(() => { if (folha.aberta()) q('#rp-link').focus(); }, 40);
+      q('#rp-form').addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const val = k => { const el = q('#rp-' + k); return el ? el.value.trim() : ''; };
+        const erro = q('#rp-erro');
+        erro.hidden = true;
+        salva.disabled = true;
+        try {
+          const r = id ? await api('PUT', '/api/removal-requests/' + id + '/qual', { link: val('link') })
+            : await api('POST', '/api/removal-requests', { link: val('link'), motivo: val('motivo'), recebidoEm: val('dia'), email: val('email'), telefone: val('telefone'), mensagem: val('mensagem') });
+          folha.fecha();
+          await loadRequests();
+          toast(id ? 'Foto indicada: ' + (r.fotoNome || r.eventTitle) + '.' : 'Pedido registrado em ' + r.eventTitle + '.', 'ok');
+        } catch (err) {
+          erro.textContent = err.message || 'Não deu para gravar.';
+          erro.hidden = false;
+          salva.disabled = false;
+        }
+      });
+    }
+
     async function resolveRequest(id, btn, desfecho) {
       // Desabilitado enquanto a requisição corre: um duplo clique mandava dois
       // PUT simultâneos, os dois liam o pedido ainda em aberto e a pessoa
@@ -4748,9 +4798,11 @@ const PAINEL_SCRIPT = `
           return;
         }
         const avisada = !!pedido && pedido.resolvedEmailStatus === 'sent';
+        // O pedido registrado sem e-mail: a resposta é do dono, por onde a pessoa falou.
+        const semEmail = !!pedido && !pedido.email;
         const texto = (desfecho === 'mantida_na_galeria' ? 'Foto mantida na galeria.' : desfecho === 'removida' ? 'Foto removida da galeria.' + textoDasCopias(pedido) : 'Solicitação marcada como resolvida.')
-          + (avisada ? ' A pessoa foi avisada por e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.');
-        const atencao = !avisada || !!(pedido.semVaga || pedido.semConferirCopias);
+          + (avisada ? ' A pessoa foi avisada por e-mail.' : semEmail ? ' Falta responder à pessoa: o pedido não tem e-mail.' : ' O e-mail de aviso não saiu: responda à pessoa por fora do site.');
+        const atencao = (!avisada && !semEmail) || !!(pedido.semVaga || pedido.semConferirCopias);
         if (faltaAlgo(pedido)) mostraOQueFalta(texto, pedido, atencao);
         else toast(texto, atencao ? 'err' : 'ok');
       } catch(err) {

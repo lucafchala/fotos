@@ -779,6 +779,13 @@ da navegação atualiza sozinho.
 - A franquia de e-mail (Resend) é a mais apertada depois do KV (`TODO.md`); cada
   resolução gasta um.
 
+**Pedido que chegou sem a foto (6.34.0).** **Registrar pedido**, no alto da aba, é para
+o que veio por WhatsApp, e-mail ou pessoalmente: o link da foto, quem pediu, o dia em
+que chegou (o prazo conta dele) e, se quiser, o contato e o que a pessoa disse. No que
+veio pelo formulário só com um número ou um arquivo, o cartão tem **Indicar a foto**.
+Nos dois, o pedido passa a ter "Remover da galeria", como os da galeria. Sem e-mail no
+pedido, o aviso lembra de responder à pessoa.
+
 **Pedidos feitos pela galeria** ("Pedir remoção desta foto", README). Vêm
 com `origem: 'galeria'` e mostram a **miniatura da foto** (lh3, 160 px) com
 link para o álbum, o motivo (sou eu / menor de idade / outro) e, para menor, o
@@ -1157,6 +1164,8 @@ tempo", se em 9 s não houve vez; é só tentar de novo.
 | Planilha da série por dia (`exportSerieCSV`) | `GET /api/metrics/diario?dias=180` (se ainda não carregou) | — | CSV montado no navegador: `metricas-por-dia-AAAA-MM-DD.csv` |
 | Carregar pedidos (`loadRequests`) | `GET /api/removal-requests` | — | lista, mais recente primeiro |
 | O que resta nas pastas ao lado (`completaPedidos`) | `GET /api/removal-requests?pastas=1` | — | a mesma lista, com a pasta do Instagram e a de vídeos no `noDrive`; só se algum pedido tem `pastasAoLado` |
+| Registrar pedido (`pedidoDeFora`) | `POST /api/removal-requests` | `{ link, motivo, recebidoEm, email, telefone, mensagem }` | o pedido gravado; 400 com o que falta. Nenhum e-mail sai |
+| Indicar a foto (`pedidoDeFora(id)`) | `PUT /api/removal-requests/<id>/qual` | `{ link }` | o pedido com a foto; 400 se ela não está em galeria nenhuma, 409 se ele já tem uma |
 | Resolver pedido (`resolveRequest`) | `PUT /api/removal-requests/<id>/resolve` | `{ desfecho }` (pedido da galeria) | o pedido atualizado, o e-mail ao solicitante e, se for o caso, `tambem`, `noDrive`, `semVaga` ou `semConferirCopias` |
 | Foto removida que ainda aparece (`fotoRemovidaNoAr`) | `POST /api/removal-requests/<id>/foto` | `{ ocultar }` | `{ id, tambem?, noDrive?, semVaga?, semConferirCopias?, revs }`; 404 se o pedido não foi resolvido como removido |
 | Rosto | `GET /api/rosto/progresso` e `/saidas`; `POST /api/rosto/indexar` e `/desfazer` | — | progresso do indexador e quem saiu da busca |
