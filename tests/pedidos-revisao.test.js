@@ -85,6 +85,10 @@ describe('o que sai por e-mail', () => {
     await sendResolvedEmail(env, { email: 'ana@example.com', origem: 'galeria', eventTitle: 'Festa' });
     expect(emails[0].html).toContain('saiu da galeria do site');
     expect(emails[0].html).not.toContain('arquivo público');
+    // O que ainda não terminou é dito: o Google e a pasta do Drive não saem na hora.
+    expect(emails[0].html).toContain('mais alguns dias para sumir também da busca do Google e da pasta do evento no Google Drive');
+    await sendResolvedEmail(env, { email: 'ana@example.com', origem: 'form', eventTitle: 'Festa' });
+    expect(emails[1].html).not.toContain('Google Drive');
   });
 
   it('alerta de login recusado pelo Resend: tenta de novo, e o healthz sabe', async () => {
