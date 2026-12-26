@@ -27,6 +27,7 @@ divergirem, e se o README ficar para trás.
 - **Pedidos mostra o que ainda está no ar.** Uma foto já removida a pedido que ainda aparece em algum projeto volta para os pendentes, com o selo "Ainda no ar" e um botão para ocultar. Vale também para os pedidos decididos antes desta versão.
 - **Ao ocultar uma foto pela galeria,** o aviso diz se a mesma foto está em outro projeto. Ocultar ali continua valendo só para aquele projeto.
 - **Privacidade:** a política diz que a foto removida sai de todos os projetos em que o mesmo arquivo aparece.
+- **Por dentro:** os testes que enchem um limite por dia ou por hora não falham mais quando rodam bem na virada (à meia-noite UTC, 21h em São Paulo, um deles barrou um deploy).
 
 ## [6.19.10] — 25/12/2026
 
