@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.36.0] — 26/12/2026
+
+- **No iPhone, o site avisa por quanto tempo as favoritas ficam.** O Safari apaga o que um site guardou depois de 7 dias sem visita, e quem voltava duas semanas depois encontrava as favoritas vazias, sem explicação. Agora o aviso aparece ao marcar e na tela das favoritas, junto com a saída: mandar o link delas para si mesmo. A ajuda e a política de privacidade também dizem.
+
 ## [6.35.4] — 26/12/2026
 
 - **Segurar a seta no visor não trava mais.** O endereço da página mudava a cada foto, e os navegadores limitam isso: depois de alguns segundos com a seta apertada, o contador ou o link paravam na foto errada, e o Esc não funcionava direito. Agora o endereço muda quando a foto para na tela.

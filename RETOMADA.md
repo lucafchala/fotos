@@ -596,6 +596,7 @@ O que já mordeu, ou morderia:
 - **O zoom só sobe a resolução porque o `srcset` vai até o original.** O
   PhotoSwipe nunca baixa o `sizes` de um slide (guarda o maior já usado); se a
   escada parar antes do original, o zoom estica pixel.
+- **O que fica no aparelho some no iPhone.** O Safari, e todo navegador do iPhone, apaga o armazenamento do site depois de 7 dias de uso sem visita (menos no site instalado na Tela de Início). O que a pessoa não pode perder precisa de aviso e de uma saída: nas favoritas, `SOMEM_EM_7` e o link delas (6.36.0). Vale também para a última visita, os resultados da busca pelo rosto e os avisos já fechados, que podem voltar a aparecer.
 - **O endereço muda quando a foto assenta, não a cada troca** (`acertaEndereco`, 6.35.4). O Safari lança erro a partir de 100 trocas de endereço em 10 s, e o Chrome ignora as que passam de 200, inclusive o `history.back()` do Esc: com a seta apertada, o contador e o endereço paravam na foto errada e o visor não reabria. Nada no visor chama `replaceState` direto.
 - **O voltar fecha a foto, não a galeria.** Abrir o visualizador (e a folha
   de download) EMPILHA uma entrada no histórico; trocar de foto só a

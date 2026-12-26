@@ -42,7 +42,7 @@ export const TEMAS_DE_AJUDA = [
       { p: 'Apareceu "Você está na fila"', r: 'Muita gente está baixando ao mesmo tempo. O site tenta de novo sozinho: deixe a página aberta.' },
       { p: 'No iPhone, onde a foto vai parar?', r: 'Se ela for para o app Arquivos, abra a foto lá e toque em Compartilhar → <b>Salvar imagem</b> para mandá-la para o app Fotos.' },
       { p: 'Como mando uma foto para alguém?', r: 'Abra a foto e toque em <b>Compartilhar</b>. O link abre direto naquela foto, e no WhatsApp a prévia já mostra a própria foto.' },
-      { p: 'Posso guardar as que gostei?', r: 'Toque no coração (<b>Favoritar</b>) nas fotos que você gostou. Depois dá para ver só as favoritas e mandar todas num link só.' },
+      { p: 'Posso guardar as que gostei?', r: 'Toque no coração (<b>Favoritar</b>) nas fotos que você gostou. Depois dá para ver só as favoritas e mandar todas num link só. Elas ficam só neste aparelho, e no iPhone somem se você passar 7 dias sem abrir o site: para não perder, abra <b>Favoritas</b>, toque em <b>Compartilhar</b> e mande o link para você.' },
     ],
   },
   {

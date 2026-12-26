@@ -601,6 +601,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-previa b{font-weight:600;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;font-size:.7rem;border:1px solid var(--accent);border-radius:4px;padding:.1rem .4rem}
     .g-aviso{margin:.75rem var(--pad) 0;padding:.7rem .9rem;border-radius:8px;font-size:.82rem;line-height:1.5;background:var(--warn-bg);border:1px solid var(--warn-border);color:var(--warn-text)}
     .g-vazio{max-width:40rem;margin:3rem auto;padding:1.5rem 1.6rem;text-align:center;color:var(--text-2);line-height:1.6}
+    .g-nota-fav{max-width:40rem;margin:1rem 0 .2rem;padding:0 var(--pad);font-size:.86rem;line-height:1.5;color:var(--text-2)}
+    .g-nota-fav[hidden]{display:none}
     .g-vazio h2{font-size:1.1rem;margin-bottom:.4rem;color:var(--text)}
     .g-vazio p{font-size:.9rem}
     .g-vazio .g-btn{margin-top:.8rem}
@@ -2040,6 +2042,10 @@ const SCRIPT = `
   }
 
   // ---- Favoritas ----
+  // O Safari, e todo navegador do iPhone, apaga o que o site guardou depois de 7 dias de
+  // uso sem ninguém abrir o site: as favoritas sumiam caladas (6.36.0). GestureEvent só
+  // existe nesse motor. Instalado na Tela de Início, o site tem a contagem dele.
+  const SOMEM_EM_7 = 'GestureEvent' in window && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches;
   // Ficam só neste aparelho (localStorage), e a página tem de funcionar com o
   // armazenamento bloqueado. Até a 4.1 havia também a "seleção" (✓), uma
   // segunda marca que confundia; na 4.4.0 ela se juntou às favoritas: o
@@ -2199,7 +2205,7 @@ const SCRIPT = `
     if (!cheia) salvaFav();
     fotos.forEach(pintaFav);
     atualizaChips();
-    avisa(cheia ? FAV_CHEIA : era ? 'Removida das favoritas' : 'Favorita guardada, só neste aparelho');
+    avisa(cheia ? FAV_CHEIA : era ? 'Removida das favoritas' : SOMEM_EM_7 ? 'Favorita guardada por 7 dias, só neste aparelho' : 'Favorita guardada, só neste aparelho');
     // Com o visualizador aberto a lista não muda debaixo dele: refaz ao fechar.
     if (filtroFav && !vendo) {
       if (!favoritas().length) ligaFiltroFav(false);
@@ -2409,8 +2415,21 @@ const SCRIPT = `
     });
     chips.appendChild(grupo);
   }
+  /** @type {HTMLElement | null} */
+  let notaFav = null;
+  function mostraNotaFav(sim) {
+    if (!notaFav) {
+      if (!sim) return;
+      notaFav = document.createElement('p');
+      notaFav.className = 'g-nota-fav';
+      notaFav.textContent = 'Neste navegador, as favoritas somem se você passar 7 dias sem abrir o site. Para não perder, toque em Compartilhar e mande o link para você.';
+      main.parentNode.insertBefore(notaFav, main);
+    }
+    notaFav.hidden = !sim;
+  }
   function montaChips() {
     if (!chips) return;
+    mostraNotaFav(SOMEM_EM_7 && filtroFav && !filtroLink && favoritas().length > 0);
     chips.replaceChildren();
     chipsSec = [];
     if (filtroLink) {

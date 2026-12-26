@@ -219,6 +219,11 @@ async function abre(o = {}) {
       Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
     });
   }
+  if (o.ipad || /iPhone/.test(o.ua || '')) {
+    // Só o motor do Safari tem GestureEvent: é por ele que a página sabe que as favoritas
+    // somem em 7 dias.
+    await page.addInitScript(() => { /** @type {any} */ (window).GestureEvent = class extends window.UIEvent {}; });
+  }
   if (o.conexao) {
     // A rede que o Chrome anuncia (navigator.connection.effectiveType).
     await page.addInitScript(tipo => {
@@ -1567,6 +1572,7 @@ await cenario('Favoritas no iPhone', async () => {
     await page.waitForSelector('.pswp--open');
     await espera(page, 500);
     await page.locator('.pswp__button--g-fav').tap();
+    if (!i) registra(await page.locator('#g-aviso-flut').innerText() === 'Favorita guardada por 7 dias, só neste aparelho', 'Favoritas no iPhone: ao marcar, diz por quanto tempo ficam', await page.locator('#g-aviso-flut').innerText());
     await page.locator('.pswp__button--close').tap();
     await page.waitForSelector('.pswp--open', { state: 'detached' });
     await espera(page, 300);
@@ -1574,6 +1580,15 @@ await cenario('Favoritas no iPhone', async () => {
   await page.locator('.g-chip[data-acao="filtro-fav"]').tap();
   await espera(page, 400);
   if (PRINTS) await page.screenshot({ path: join(PRINTS, 'favoritas-iphone.png') });
+  // 6.36.0: o Safari apaga o que o site guardou depois de 7 dias sem visita, e o Compartilhar é a saída.
+  const nota = page.locator('.g-nota-fav');
+  registra(await nota.isVisible() && /7 dias[^]*Compartilhar/.test(await nota.innerText()) && await page.locator('[data-acao="compartilhar-fav"]').isVisible()
+    && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Favoritas no iPhone: a tela delas avisa que somem em 7 dias e como guardar', await nota.allInnerTexts());
+  await page.locator('.g-chip[data-acao="filtro-fav"]').tap();
+  await espera(page, 300);
+  registra(await nota.isHidden(), 'Favoritas no iPhone: fora do filtro, o aviso sai');
+  await page.locator('.g-chip[data-acao="filtro-fav"]').tap();
+  await espera(page, 300);
   await page.locator('[data-acao="baixar-fav"]').tap();
   await page.waitForSelector('#g-folha:not([hidden])');
   const rotulos = await page.locator('.g-ver-a').first().locator('.g-btn').allTextContents();
