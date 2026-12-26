@@ -17,7 +17,7 @@
 //  - todas as imagens saem BORRADAS no print. O print serve para ver o layout,
 //    e uma foto removida do site a pedido de alguém não pode continuar num
 //    artefato do GitHub.
-/* global document, navigator, innerHeight, getComputedStyle, HTMLElement, AbortSignal */
+/* global document, navigator, innerHeight, getComputedStyle, HTMLElement, AbortSignal, AbortController */
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { ehMensagemDeCsp } from './vigia-csp.mjs';
@@ -56,11 +56,39 @@ async function paginas() {
     const { galerias } = /** @type {any} */ (await r.json());
     const g = (Array.isArray(galerias) ? galerias : []).find(x => !x.emBreve && /^[a-z0-9][a-z0-9-]{0,99}$/.test(x.slug));
     registra(!!g, 'a API de galerias recentes tem um projeto aberto');
-    if (g) lista.push({ rotulo: 'projeto', url: `${BASE}/${g.slug}` });
+    if (g) {
+      lista.push({ rotulo: 'projeto', url: `${BASE}/${g.slug}` });
+      await confereDownload(g.slug);
+    }
   } catch (e) {
     registra(false, 'a API de galerias recentes responde', String(e instanceof Error ? e.name : 'erro'));
   }
   return lista;
+}
+
+/**
+ * O download de uma foto diz o tamanho? O Workers descarta o Content-Length de um corpo
+ * feito em JS sem avisar, e nenhum teste local vê isso: ficou assim de 02 a 26/12/2026.
+ * Lê só os cabeçalhos, e `c=0` não conta como download.
+ * @param {string} slug
+ */
+async function confereDownload(slug) {
+  const pede = (/** @type {string} */ caminho, /** @type {AbortSignal} */ signal) => fetch(`${BASE}/galeria/${slug}${caminho}`, { signal, headers: { 'User-Agent': `Mozilla/5.0${UA_ROBO}` } });
+  try {
+    const dados = (await (await pede('', AbortSignal.timeout(15000))).text()).match(/id="g-dados"[^>]*>([^<]*)</);
+    /** @type {any[]} */
+    const fotos = dados ? JSON.parse(dados[1]).secoes.flatMap((/** @type {any} */ s) => s.fotos) : [];
+    const foto = fotos.find(f => /\.jpe?g$/i.test(f[3]) && f[4] > 0);
+    // Projeto com capítulos: a página é o índice, sem fotos soltas.
+    if (!foto) return;
+    const corta = new AbortController();
+    const r = await pede(`/baixar/${foto[0]}?v=max&c=0`, AbortSignal.any([corta.signal, AbortSignal.timeout(PRAZO_MS)]));
+    const bytes = Number(r.headers.get('Content-Length')) || 0;
+    corta.abort();
+    registra(r.status === 200 && bytes >= foto[4], 'o download de uma foto diz o tamanho', `status ${r.status}, ${bytes ? 'menor que o arquivo' : 'sem Content-Length'}`);
+  } catch (e) {
+    registra(false, 'o download de uma foto responde', String(e instanceof Error ? e.name : 'erro'));
+  }
 }
 
 const APARELHOS = /** @type {const} */ ([
