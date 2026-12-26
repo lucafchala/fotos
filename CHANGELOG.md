@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.25.2] — 25/12/2026
+
+- **Apagar do Drive uma foto removida a pedido não gera mais o aviso de foto sumida (#511).** O autor recebia "uma foto sua sumiu; se foi engano, pode reenviar", o que convidava a mandar de novo a foto que alguém pediu para tirar. As outras que sumirem continuam avisadas.
+
 ## [6.25.1] — 25/12/2026
 
 - **Links do Drive legíveis no pedido já resolvido.** Saíam no azul do navegador, quase invisível no fundo escuro do painel.

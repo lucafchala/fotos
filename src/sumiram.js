@@ -3,6 +3,7 @@
 // da lista é comparada com a foto durável anterior (D1, snapshot.js):
 //
 //   - listagem NOVA truncada não conclui nada (a foto pode estar no que não foi lido);
+//   - foto OCULTA que some não é sumiço: é o fim de uma remoção (#511);
 //   - cada id que sumiu entra numa FILA durável (D1, `galeria_sumidas_pendentes`)
 //     e é conferido com `files.get` (trashed,parents) em lotes de no máximo
 //     SUMIRAM_CONFERIR_MAX por passada (a releitura que viu o sumiço e o cron):
@@ -24,7 +25,7 @@ import {
   AUTOR_AVISO_DIA, SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_COPIAS_MAX, SUMIRAM_FILA_MAX,
   SUMIRAM_RETENCAO_DIAS, SUMIRAM_RETENTA_MIN, SUMIRAM_TENTATIVAS_MAX,
 } from './config.js';
-import { consultaArquivo, emailDoAutor, opcoesBasicasDaLista } from './drive.js';
+import { consultaArquivo, emailDoAutor, normalizaOcultas, opcoesBasicasDaLista } from './drive.js';
 import { checkRateLimit, dataHoraBR, errMessage, noteDegraded, sendSumiramEmail } from './utils.js';
 import { apagaCopiasDaFoto, apagaMiniaturasDaFoto } from './foto-rota.js';
 import { fotosDaListagem, insereSumida } from './snapshot.js';
@@ -207,7 +208,10 @@ export async function detectaSumidas(env, info, anterior, nova) {
         if (Array.isArray(f[7])) presentes.add(f[7][0]);
       }
     }
-    const sumidas = fotosDaListagem(anterior).filter(x => !presentes.has(x.f[0]));
+    // Foto oculta não sumiu: alguém a tirou do ar, e o painel manda apagar do Drive a
+    // que saiu a pedido (6.22.0). O aviso convidaria o autor a mandá-la de novo (#511).
+    const ocultas = new Set(normalizaOcultas(info.evento.fotosOcultas));
+    const sumidas = fotosDaListagem(anterior).filter(x => !presentes.has(x.f[0]) && !ocultas.has(x.f[0]));
     if (!sumidas.length) return;
 
     // Folga de subrequisições: o que a listagem não gastou do teto dela, menos

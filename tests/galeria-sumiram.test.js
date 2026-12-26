@@ -9,7 +9,8 @@
 //  6. cópia ao autor só com as fotos DELE (e só se há e-mail nos créditos);
 //  7. retenção de 30 dias: linhas mais velhas somem na leitura e na detecção;
 //  8. o painel lista (só o dono) e apagar o projeto apaga as linhas;
-//  9. o e-mail do autor não vaza para o e-mail do dono nem para o painel.
+//  9. o e-mail do autor não vaza para o e-mail do dono nem para o painel;
+// 10. foto OCULTA que some da pasta não é sumiço: é o fim de uma remoção (#511).
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
@@ -176,6 +177,29 @@ describe('o que NÃO avisa', () => {
     expect(linhas()).toEqual([]);
     expect(doDono().length).toBe(1);
     expect(doDono()[0].html).toContain('sem conferência individual');
+  });
+});
+
+describe('foto oculta (#511)', () => {
+  it('removida a pedido e depois apagada do Drive: ninguém é avisado, nem convidado a mandar de novo', async () => {
+    await abre();
+    await saveEvents(env, [{ ...structuredClone(EVENTO), fotosOcultas: [idFoto(10)] }]);
+    arvore[MAG] = arvore[MAG].filter(f => f.id !== idFoto(10));
+    await relê();
+    expect(emails).toEqual([]);
+    expect(consultas).toEqual([]);
+    expect(linhas()).toEqual([]);
+    expect(d1.sqlite.prepare('SELECT COUNT(*) AS n FROM galeria_sumidas_pendentes').get().n).toBe(0);
+  });
+
+  it('a que sumiu na mesma leitura, sem estar oculta, continua avisada', async () => {
+    await abre();
+    await saveEvents(env, [{ ...structuredClone(EVENTO), fotosOcultas: [idFoto(10)] }]);
+    arvore[MAG] = [];
+    await relê();
+    expect(doDono()).toHaveLength(1);
+    for (const e of emails) { expect(e.html).toContain('m2.jpg'); expect(e.html).not.toContain('m1.jpg'); }
+    expect(linhas().map((/** @type {any} */ l) => l.nome)).toEqual(['m2.jpg']);
   });
 });
 
