@@ -2384,6 +2384,11 @@ Drive antes de decidir ainda tira as cópias do ar. No Live Photo, o vídeo é o
 arquivo e entra na lista; apagada só a foto, ele viraria item da galeria, e a
 releitura o oculta (`src/voltaram.js`).
 
+**No Google (6.30.0, #525).** `resolve` e `/foto` devolvem também `noGoogle`: o começo
+do endereço da foto e o das cópias (`https://<domínio>/f/<id>/`, que pega todos os
+tamanhos), só de galeria indexável (`galeriaIndexavel`). O painel os mostra com o passo
+a passo do Search Console (docs/RELEASE.md, "Tirar uma foto do Google com urgência").
+
 **As pastas ao lado (6.29.0, #522, `src/ao-lado.js`).** A página do evento oferece
 "Para o Instagram" e "Só os vídeos", e a versão da foto que está ali é outro arquivo.
 Ela é achada pela regra do "para redes" (`casaRedes`, pelo nome) e a cópia do vídeo,

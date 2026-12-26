@@ -82,6 +82,8 @@ npx wrangler kv key delete <chave> --namespace-id e059470a54d34b93a65402bbcd0fa3
 
 ## Tirar uma foto do Google com urgência
 
+No pedido de remoção feito pela galeria, o painel já mostra estes passos depois de "Remover da galeria", com o endereço pronto para copiar (6.30.0); no que envolve menor, a folha abre sempre. Para uma foto ocultada pelo olho, siga à mão:
+
 Ocultar a foto no painel (ou atender o pedido de remoção) tira a foto do HTML da galeria e do sitemap de imagens no próximo pedido (até ~2 min), e o endereço dela no site passa a dar 404. O Google, porém, só esquece quando voltar a rastrear. Para ser rápido, **depois de ocultar**:
 
 1. Search Console, na propriedade do domínio da foto → **Remoções** → **Nova solicitação**.

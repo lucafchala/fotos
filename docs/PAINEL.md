@@ -832,6 +832,12 @@ Instagram" ou a de vídeos, a versão que está lá entra na mesma lista (6.29.0
 no cartão, ela chega um instante depois dos outros links. Às segundas, o lembrete das
 9h traz os links do que ainda não foi apagado.
 
+**"Tire também do Google" (6.30.0, #525).** A mesma folha traz os passos no Search
+Console e o endereço da foto e o de cada cópia, com um botão para copiar. Vem aberto
+no pedido que envolve menor (e a folha abre mesmo sem nada no Drive); nos outros,
+recolhido em "A foto já aparece no Google?". Só para galeria que o Google pode ler. O
+painel não tem como fazer o pedido: a ferramenta exige a conta do dono.
+
 **"A pessoa voltou atrás" (6.26.0, #513).** O olho da galeria recusa mostrar de novo
 uma foto que saiu a pedido, ela ou uma cópia, para o dono e para a editora: na
 galeria nada diz por que ela está oculta, e um toque por engano a punha de volta no

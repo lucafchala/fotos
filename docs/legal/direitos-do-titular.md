@@ -106,7 +106,8 @@ Export completo do log: painel → **Exportar consentimentos (CSV)**.
   o envio recusa, e o que voltar pela pasta é ocultado, com e-mail ao dono. Se for
   capa do projeto, trocar a capa pelo painel. Se a foto já aparece no Google e o caso
   é urgente (menor, sempre), pedir também a remoção no Search Console, pelo
-  prefixo `/f/<id>/` (passo a passo em `docs/RELEASE.md`).
+  prefixo `/f/<id>/`: o painel mostra os passos e o endereço logo depois de remover
+  (à mão, em `docs/RELEASE.md`).
 - **Sair da busca pelo rosto** (pedido por e-mail): se o álbum tem a busca,
   usar o "Não quero aparecer na busca" do álbum com uma foto de rosto enviada
   pelo titular (ou orientar o titular a fazer). Com a busca desligada o botão
