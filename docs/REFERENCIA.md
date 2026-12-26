@@ -175,7 +175,8 @@ migrations_dir = "migrations"
 [triggers]
 # A cada 5 min: batimento do Kuma, medição do R2, avisos de fotos novas, disparo do
 # indexador de rostos, fila de fotos sumidas e IndexNow. Só às 03:00 UTC: cron:last,
-# podas, varredura do R2, índices vencidos e faxina das ocultas.
+# podas, varredura do R2, índices vencidos e faxina das ocultas. Às 12:00 UTC (9h em
+# São Paulo): o lembrete dos pedidos de remoção parados.
 crons = ["*/5 * * * *"]
 ```
 
@@ -904,6 +905,15 @@ no próprio registro, e nada regrava o que não é seu. Detalhes que valem saber
 - **Poda**: o cron diário apaga os **resolvidos** há mais de 180 dias. Pendente
   nunca sai, e registro ilegível também não (não se apaga dado de titular que
   não se conseguiu ler).
+- **Lembrete (6.21.0, #499)**: o site promete responder em até 15 dias
+  (`PEDIDO_PRAZO_DIAS`; a política e o formulário dizem o mesmo número, e
+  `tests/pedidos-lembrete.test.js` confere). Às 12:00 UTC (9h em São Paulo),
+  `lembraPedidosParados()` manda ao dono no máximo um e-mail por dia quando algum
+  pedido faz 3, 7, 10, 13 ou 15 dias (de menor de idade: 1, 2, 3, 5, 7, 10, 13 e
+  15) e, passado o prazo, a cada 5. Não guarda estado: conta os dias de calendário
+  em São Paulo e roda uma vez por dia. O mesmo e-mail acusa a foto removida a
+  pedido que ainda aparece em algum projeto, e aí sai todo dia até alguém resolver.
+  Nada de quem pediu vai nele: só o projeto e as datas.
 - **Restore**: até 500 pedidos novos por arquivo (uma escrita cada, contra a
   cota de 1000/dia da conta), pendentes primeiro; id que já existe é pulado, e
   restaurar o mesmo arquivo de novo continua de onde parou.
@@ -1738,11 +1748,12 @@ de ficar contido.
 
 ## E-mails transacionais (Resend)
 
-Quatro templates inline em `utils.js`, todos com `<div style="...">` (CSS inline porque clientes de e-mail são casos especiais):
+Os templates inline em `utils.js`, todos com `<div style="...">` (CSS inline porque clientes de e-mail são casos especiais):
 
 | Função | Quando | Destinatário | Assunto |
 | --- | --- | --- | --- |
 | `sendRemovalEmail` | Nova solicitação de remoção | `env.ADMIN_EMAIL` | `🗑 Remoção solicitada — <título>` |
+| `sendPedidosParadosAlert` | Pedido de remoção parado, ou foto removida que ainda aparece (cron das 12:00 UTC, no máximo um por dia) | `env.ADMIN_EMAIL` | `<n> pedidos de remoção esperando resposta`, `Prazo vencido · …` ou `Foto removida a pedido ainda aparece no site` |
 | `sendConfirmationEmail` | Mesma solicitação, confirmação automática | `req.email` (do requerente) | `Solicitação recebida — <título>` |
 | `sendResolvedEmail` | Admin marca como resolvido | `req.email` (do requerente) | `Solicitação atendida — <título>` |
 | `sendSupportEmail` | Formulário de `/suporte` enviado | `env.ADMIN_EMAIL` (com `reply_to` do remetente) | `📬 Suporte[ — <nome>]` |

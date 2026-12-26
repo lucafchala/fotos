@@ -85,7 +85,7 @@ npx wrangler d1 execute fotos-consent --remote --command \
    ORDER BY created_at DESC;"
 ```
 
-Pedidos de remoção: painel → aba **Pedidos**.
+Pedidos de remoção: painel → aba **Pedidos** (o cartão diz até quando responder; o parado gera um lembrete por e-mail às 9h).
 Export completo do log: painel → **Exportar consentimentos (CSV)**.
 
 ### 4. Executar

@@ -45,7 +45,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ pendente · 👤 depende de ação fo
 | Item | Estado |
 | --- | --- |
 | Canal gratuito e sem cadastro | ✅ |
-| Prazo declarado publicamente | ✅ O site diz "15 dias" (formato simplificado do art. 19, I: pendente de avaliação jurídica) |
+| Prazo declarado publicamente | ✅ O site diz "15 dias"; o pedido parado gera lembrete por e-mail ao controlador nos dias 3, 7, 10, 13 e 15, e a cada 5 depois do prazo (de menor, desde o dia 1; 6.21.0) (formato simplificado do art. 19, I: pendente de avaliação jurídica) |
 | Procedimento escrito | ✅ [direitos-do-titular.md](./direitos-do-titular.md) |
 | Confirmação de identidade proporcional | ✅ Documento só em caso de dúvida real |
 | Registro dos pedidos | 🟡 Formulário registra sozinho; e-mail/WhatsApp exigem registro manual |

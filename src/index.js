@@ -52,6 +52,7 @@ import {
 } from './rota-busca.js';
 import {
   handleSupportRequest, handleRemovalRequest, pruneResolvedRemovalRequests, handleGetRemovalRequests, handleResolveRequest, handleFotoRemovidaNoAr, handleGaleriaRemocao,
+  lembraPedidosParados,
 } from './rota-pedidos.js';
 import { handleDashboardPage, handleLogin, handleLogout, handleChangePassword, handleRevokeOtherSessions } from './rota-login.js';
 import {
@@ -510,6 +511,9 @@ const worker = {
     ctx.waitUntil(getEvents(env).then(evs => retomaSumidas(env, evs)).catch(e => noteDegraded('fotos sumidas: fila não andou', '', e)));
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
     if (indexNowLigado(env) && ehPassadaDoIndexNow(event)) ctx.waitUntil(indexNowDoCron(env));
+    // Pedidos de remoção esperando resposta (6.21.0, #499): às 9h de São Paulo, e
+    // não à meia-noite do resto das tarefas diárias.
+    if (ehHoraDoLembrete(event)) ctx.waitUntil(lembraPedidosParados(env).catch(e => noteDegraded('lembrete de pedidos de remoção falhou', '', e)));
     if (!ehExecucaoDiaria(event)) return;
     // Cópias do R2 que ninguém pede há 7 dias (miniaturas) e originais com mais
     // de 30 dias (src/foto-rota.js, varreR2). O lifecycle do bucket faz o mesmo.
@@ -550,6 +554,18 @@ export function ehExecucaoDiaria(event) {
   if (typeof t !== 'number') return true;
   const d = new Date(t);
   return d.getUTCHours() === 3 && d.getUTCMinutes() < 5;
+}
+
+/**
+ * A execução das 12:00 UTC (9h em São Paulo): o lembrete dos pedidos parados. Uma
+ * vez por dia, pelo mesmo motivo de `ehExecucaoDiaria`.
+ * @param {{ scheduledTime?: number } | undefined} event
+ */
+export function ehHoraDoLembrete(event) {
+  const t = event && event.scheduledTime;
+  if (typeof t !== 'number') return true;
+  const d = new Date(t);
+  return d.getUTCHours() === 12 && d.getUTCMinutes() < 5;
 }
 
 // O que a Cloudflare chama. Em produção é `worker.fetch` direto; numa Prévia de

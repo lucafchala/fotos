@@ -114,13 +114,14 @@ describe('scheduled() — cron de 5 em 5 minutos', () => {
   const KUMA = 'https://kuma.example/api/push/abc';
   const env = (kv) => ({ FOTOS: kv, KUMA_PUSH_URL: KUMA });
 
+  // Às 12:00 UTC sai o lembrete dos pedidos parados: tests/pedidos-lembrete.test.js.
   it('fora das 03:00 UTC só bate no Kuma: nenhuma escrita no KV, nenhuma poda', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
     const kv = fakeKV({});
     const put = vi.spyOn(kv, 'put');
     const get = vi.spyOn(kv, 'get');
     const ctx = fakeCtx();
-    for (const hora of ['2026-10-18T03:05:00Z', '2026-10-18T12:00:00Z', '2026-10-18T02:55:00Z']) {
+    for (const hora of ['2026-10-18T03:05:00Z', '2026-10-18T12:05:00Z', '2026-10-18T02:55:00Z']) {
       await worker.scheduled({ scheduledTime: Date.parse(hora) }, env(kv), ctx);
     }
     await ctx.settle();

@@ -201,7 +201,8 @@ dataset = "fotos_perf"
 [triggers]
 # A cada 5 min: batimento do Kuma, medição do R2, avisos, indexador, fotos
 # sumidas e IndexNow. Só a execução das 03:00 UTC faz as tarefas diárias
-# (cron:last, poda de pedidos resolvidos e de consentimento vencido).
+# (cron:last, poda de pedidos resolvidos e de consentimento vencido). A das
+# 12:00 UTC (9h em São Paulo) manda o lembrete dos pedidos de remoção parados.
 crons = ["*/5 * * * *"]
 
 # ---------------------------------------------------------------------------

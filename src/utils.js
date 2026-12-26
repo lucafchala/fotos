@@ -1,5 +1,5 @@
 import { dataSecurityHeaders, sanitizeFilename } from './security.js';
-import { NOSCRIPT_SWEEP_ALERT_COOLDOWN_SECS, DOMINIOS_DE_ALBUM, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from './config.js';
+import { NOSCRIPT_SWEEP_ALERT_COOLDOWN_SECS, DOMINIOS_DE_ALBUM, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS, PEDIDO_PRAZO_DIAS } from './config.js';
 import { FONTS } from './content/fonts.js';
 import { leVersionado, gravaVersionado } from './gravacao.js';
 
@@ -3295,6 +3295,54 @@ export async function sendPedidosDeAcessoAlert(env, itens, { imediato = false } 
       signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: corpoResend(env, { from: 'Fotos <noreply@lucafchala.com>', to: [env.ADMIN_EMAIL], subject: imediato ? 'Pedido de acesso esperando você' : 'Pedidos de acesso esperando', html }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+// Pedidos de remoção esperando resposta (6.21.0, #499): no máximo um por dia (o
+// cron das 9h de São Paulo). Nada de quem pediu vai no e-mail: só o projeto e as
+// datas; o resto está no painel.
+/**
+ * @param {Env} env
+ * @param {{ abertos: { titulo: string, menor: boolean, faltam?: number, ate?: string }[], noAr: { titulo: string, onde: string[] }[] }} o
+ *   `faltam`: dias até o prazo (negativo = venceu); `ate`: o último dia, 'AAAA-MM-DD'
+ */
+export async function sendPedidosParadosAlert(env, { abertos, noAr }) {
+  const apiKey = env.RESEND_API_KEY;
+  if (!apiKey || !env.ADMIN_EMAIL) return false;
+  if (!(await cotaDeEmail(env, 'alerta'))) return false;
+  const esc = escape;
+  const dias = (/** @type {number} */ n) => (n === 1 ? '1 dia' : `${n} dias`);
+  const prazo = (/** @type {{ faltam?: number, ate?: string }} */ { faltam, ate }) => {
+    if (faltam === undefined || !ate) return 'sem data de pedido';
+    const dia = ate.slice(8) + '/' + ate.slice(5, 7);
+    if (faltam < 0) return `<strong style="color:#b00020">o prazo venceu em ${esc(dia)}, há ${dias(-faltam)}</strong>`;
+    return faltam === 0 ? '<strong style="color:#b00020">o prazo vence hoje</strong>' : `responder até ${esc(dia)} (${faltam === 1 ? 'falta' : 'faltam'} ${dias(faltam)})`;
+  };
+  const vencido = abertos.some(p => p.faltam !== undefined && p.faltam < 0);
+  const li = 'style="margin-bottom:8px"';
+  const listaAbertos = abertos.map(p => `<li ${li}><strong>${esc(p.titulo)}</strong>: ${prazo(p)}.${p.menor ? ' <strong style="color:#b00020">Prioridade: menor de idade.</strong>' : ''}</li>`).join('');
+  const listaNoAr = noAr.map(p => `<li ${li}>A do pedido de <strong>${esc(p.titulo)}</strong> ainda aparece em: ${esc(p.onde.join(', '))}.</li>`).join('');
+  const html = `
+<div style="font-family:sans-serif;max-width:520px;margin:0 auto;color:#1a1a1a">
+  <h2 style="font-size:18px;margin-bottom:4px">Pedidos de remoção esperando você</h2>
+  <p style="color:#888;font-size:13px;margin-bottom:20px">fotos.lucafchala.com</p>
+  ${listaAbertos ? `<ul style="font-size:14px;line-height:1.6;padding-left:18px">${listaAbertos}</ul>` : ''}
+  ${listaNoAr ? `<p style="font-size:14px;line-height:1.6;margin-bottom:4px"><strong>Fotos removidas a pedido que ainda aparecem no site:</strong></p><ul style="font-size:14px;line-height:1.6;padding-left:18px">${listaNoAr}</ul>` : ''}
+  <p style="font-size:14px;line-height:1.6"><a href="https://fotos.lucafchala.com/dashboard">Abra o painel</a> e vá em Pedidos.</p>
+  <p style="margin-top:20px;font-size:12px;color:#bbb">${dataHoraBR()} · o site promete responder em até ${PEDIDO_PRAZO_DIAS} dias · no máximo um e-mail destes por dia.</p>
+</div>`;
+  const quantos = abertos.length === 1 ? 'Pedido de remoção esperando resposta' : `${abertos.length} pedidos de remoção esperando resposta`;
+  const subject = !abertos.length ? 'Foto removida a pedido ainda aparece no site' : vencido ? `Prazo vencido · ${quantos}` : quantos;
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: corpoResend(env, { from: 'Fotos <noreply@lucafchala.com>', to: [env.ADMIN_EMAIL], subject, html }),
     });
     return res.ok;
   } catch {

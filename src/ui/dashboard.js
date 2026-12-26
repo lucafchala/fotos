@@ -2,7 +2,7 @@ import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, saf
 import { scriptAsset } from './script-asset.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
 import { TIPOS as TIPOS_CONTAS, REPETE as REPETE_CONTAS, CATEGORIAS as CATEGORIAS_CONTAS, COLUNAS_CSV } from '../contas.js';
-import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX } from '../config.js';
+import { TURNSTILE_SITE_KEY, VERSAO, DOMINIOS_DE_ALBUM, ACESSO_APARELHOS_MAX, PEDIDO_PRAZO_DIAS } from '../config.js';
 import { semHashes } from '../projeto-regras.js';
 
 const BASE = `
@@ -926,7 +926,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .req-item{background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:1rem;margin-bottom:.625rem}
     .req-item.resolved{opacity:.45}
     .req-header{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;margin-bottom:.5rem}
-    .req-date{font-size:.68rem;color:var(--text3);white-space:nowrap;flex-shrink:0}
+    .req-date{font-size:.68rem;color:var(--text3);white-space:nowrap;flex-shrink:0;text-align:right;line-height:1.5}
+    .req-prazo.perto{color:var(--red-texto);font-weight:600}
     .req-body{font-size:.8rem;color:var(--text2);line-height:1.55;display:flex;flex-direction:column;gap:.2rem}
     .req-badge{display:inline-block;font-size:.75rem;font-weight:600;padding:.2rem .55rem;border-radius:4px;background:var(--bg3);color:var(--text3);margin-bottom:.4rem}
     .req-foto{display:flex;gap:.75rem;align-items:flex-start;margin-bottom:.5rem;font-size:.8rem;color:var(--text2);line-height:1.55}
@@ -4394,6 +4395,16 @@ const PAINEL_SCRIPT = `
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="removida" data-id="\${esc(r.id)}">Remover da galeria</button>
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="mantida_na_galeria" data-id="\${esc(r.id)}">Manter na galeria</button>
             </div>\`;
+        // O site promete responder em ${PEDIDO_PRAZO_DIAS} dias: o cartão pendente diz até quando.
+        const prazoHTML = r => {
+          const pedido = new Date(r.createdAt || NaN);
+          if (r.resolved || isNaN(pedido.getTime())) return '';
+          const ate = new Date(pedido.getFullYear(), pedido.getMonth(), pedido.getDate() + ${PEDIDO_PRAZO_DIAS});
+          const hoje = new Date();
+          const faltam = Math.round((ate.getTime() - new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime()) / 864e5);
+          const dia = ate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+          return '<br><span class="req-prazo' + (faltam <= 3 ? ' perto' : '') + '">' + (faltam < 0 ? 'prazo vencido em ' : 'responder até ') + dia + '</span>';
+        };
         const noArHTML = r => !noAr(r) ? '' : \`
             <div class="req-acoes">
               <button class="btn-resolve" data-action="fotoNoAr" data-ocultar="1" data-id="\${esc(r.id)}">Ocultar agora</button>
@@ -4410,7 +4421,7 @@ const PAINEL_SCRIPT = `
             <div class="req-header">
               <span class="req-badge \${aberto(r) ? 'pending' : ''}">\${noAr(r) ? 'Ainda no ar' : r.resolved ? 'Resolvido' : 'Pendente'}</span>
               \${r.origem === 'galeria' && r.prioridade && !r.resolved ? '<span class="req-badge prio">Prioridade</span>' : ''}
-              <span class="req-date">\${r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR') : '—'}</span>
+              <span class="req-date">\${r.createdAt ? new Date(r.createdAt).toLocaleDateString('pt-BR') : '—'}\${prazoHTML(r)}</span>
             </div>
             \${fotoGaleriaHTML(r)}
             <div class="req-body">
