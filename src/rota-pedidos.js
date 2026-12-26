@@ -878,6 +878,32 @@ export async function saiuAPedido(env, foto) {
   return !!lugares && pedidos.some(r => (lugares.get(r.fotoId) || []).some(c => c.id === foto));
 }
 
+/**
+ * Oculta de novo, nesta lista de projetos, o que um pedido em vigor mandou remover:
+ * o backup restaurado pode ser de antes da remoção (6.26.1, #516). Muda a lista recebida.
+ * @param {Env} env
+ * @param {import('./utils.js').Evento[]} events
+ * @returns {Promise<number>} quantas fotos voltariam ao ar
+ */
+export async function reaplicaRemocoes(env, events) {
+  const pedidos = (await listaPedidos(env)).filter(r => r.fotoId && mandouRemover(r));
+  if (!pedidos.length) return 0;
+  const lugares = await lugaresDasFotos(env, pedidos.map(fotoDoPedido)) || new Map();
+  let quantas = 0;
+  for (const r of pedidos) {
+    // A do próprio pedido não depende da lista da pasta, que sai do banco com o projeto.
+    const propria = { slug: String(events[indiceDoProjeto(events, r)]?.slug || ''), id: r.fotoId };
+    for (const c of [propria, ...(lugares.get(r.fotoId) || [])]) {
+      const i = events.findIndex(e => e.slug === c.slug);
+      const ocultas = i === -1 ? [] : normalizaOcultas(events[i].fotosOcultas);
+      if (i === -1 || ocultas.includes(c.id) || ocultas.length >= GALERIA_MAX_OCULTAS) continue;
+      events[i] = { ...events[i], fotosOcultas: [...ocultas, c.id] };
+      quantas++;
+    }
+  }
+  return quantas;
+}
+
 /** A foto do pedido, com o que ele guardou para achar as cópias. @param {Pedido} r */
 const fotoDoPedido = r => ({ id: r.fotoId, nome: r.fotoNome, medidas: r.fotoMedidas });
 

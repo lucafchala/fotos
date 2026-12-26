@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.26.1] — 25/12/2026
+
+- **Restaurar uma cópia de antes de uma remoção não põe mais a foto de volta no ar (#516).** O projeto voltava sem a foto na lista de ocultas. Agora ela continua oculta, com as cópias conhecidas, e o painel diz quantas foram.
+
 ## [6.26.0] — 25/12/2026
 
 - **Foto removida a pedido não volta ao ar com um toque no olho da galeria (#513).** Nada dizia ao dono, nem à editora, que aquela foto estava oculta porque alguém pediu. Agora o site recusa e explica. Se a pessoa voltou atrás, o dono registra no pedido dela, em Pedidos, e o olho volta a funcionar.
