@@ -1,7 +1,7 @@
 import { capaDoCartao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, jsonParaScript, PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, formatDateCurta, formatDatePT, sortEvents, eventYear, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
+import { escape, jsonParaScript, PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, formatDateCurta, formatDatePT, sortEvents, eventYear, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 const SITE_TITLE = 'Fotos de Luca F. Chala · Eventos, formaturas e viagens';
@@ -425,6 +425,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     footer > a{display:inline-flex;align-items:center;min-height:44px}
     footer a:hover{color:var(--text)}
     ${FOOTER_CSS}
+    ${CAMPOS_CSS}
     .cookie-notice{position:fixed;left:1rem;right:1rem;bottom:5rem;max-width:520px;margin:0 auto;background:var(--bg-card);border:1px solid var(--bg-card-border);border-radius:12px;padding:.75rem 1rem;display:none;align-items:center;gap:1rem;font-size:.8125rem;color:var(--text-muted);line-height:1.5;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.4)}
     /* 6.1.12: no celular o aviso encosta na borda de baixo, baixo e compacto.
        A 5rem do fundo (para não tapar o "Carregar mais") ele caía em cima do

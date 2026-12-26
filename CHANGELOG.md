@@ -21,6 +21,14 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.23.0] — 25/12/2026
+
+- **O pedido de remoção pela página do evento vale o mesmo que o da galeria (#503).** Quem cola o link da foto faz um pedido que chega ao painel com a miniatura e o "Remover da galeria", tira as cópias do ar e leva ao arquivo no Drive. Antes chegava só o texto do link.
+- **"Sou responsável por um menor na foto" também nesse formulário,** com a prioridade que a política promete. Antes só dava para dizer isso na galeria.
+- **O pedido de menor tem 48 h, e não 15 dias,** no cartão do painel e no lembrete: é o que o guia dos direitos do titular diz.
+- **O pedido diz em quanto tempo sai a resposta** (até 15 dias), na galeria e no e-mail de confirmação. Num vídeo, a folha fala em vídeo.
+- **No iPhone, tocar num campo não dá mais zoom na página** (portão das fotos, pedido de remoção e suporte): os campos têm 16 px no toque.
+
 ## [6.22.0] — 25/12/2026
 
 - **Depois de remover uma foto a pedido, o painel leva até o arquivo no Drive (#501).** O site só lê o Drive, e quem tem o link da pasta continua vendo a foto. Agora aparece o link de cada arquivo, na pasta do projeto e na do Entre Nós, para apagar com um toque. Os links ficam no pedido resolvido até o arquivo sair.

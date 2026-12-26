@@ -1,11 +1,12 @@
 // O site promete responder um pedido de remoção em até 15 dias, e só o e-mail do
 // dia do pedido avisava o dono (6.21.0, #499). Agora há um lembrete, no máximo um
 // por dia, e ele também acusa a foto removida a pedido que ainda aparece.
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker from '../src/index.js';
 import { ehHoraDoLembrete } from '../src/index.js';
 import { lembraPedidosParados } from '../src/rota-pedidos.js';
-import { PEDIDO_PRAZO_DIAS } from '../src/config.js';
+import { PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS } from '../src/config.js';
 import { resetDegraded, degradedHealth } from '../src/utils.js';
 import { privacyHTML } from '../src/ui/privacy.js';
 import { eventHTML } from '../src/ui/event.js';
@@ -83,7 +84,9 @@ describe('o que ele diz', () => {
     expect(to).toEqual(['dono@example.com']);
     expect(subject).toBe('2 pedidos de remoção esperando resposta');
     expect(html).toContain('<strong>FNUSC &lt;b&gt; · Sábado</strong>: responder até 16/12 (faltam 12 dias).');
-    expect(html).toContain('responder até 18/12 (faltam 14 dias). <strong style="color:#b00020">Prioridade: menor de idade.</strong>');
+    // O de menor tem 48 h, e vem primeiro.
+    expect(html).toContain('responder até 05/12 (falta 1 dia). <strong style="color:#b00020">Prioridade: menor de idade.</strong>');
+    expect(html.indexOf('até 05/12')).toBeLessThan(html.indexOf('até 16/12'));
     for (const dado of ['quem@example.com', '11999990000', 'Fulana', 'LFC-222.jpg', FOTO]) expect(html, dado).not.toContain(dado);
   });
 
@@ -135,7 +138,10 @@ describe('às 9h de São Paulo, uma vez por dia', () => {
 });
 
 describe('o prazo é um só', () => {
-  it('a política e o formulário prometem o mesmo número de dias que o lembrete conta', () => {
+  it('a política, os formulários e o guia dos direitos prometem o mesmo que o lembrete conta', () => {
+    const guia = readFileSync(new URL('../docs/legal/direitos-do-titular.md', import.meta.url), 'utf8');
+    expect(guia).toContain(`| **Pedido envolvendo menor de idade** | **Prioridade** — tratar em ${PEDIDO_PRAZO_MENOR_DIAS * 24} h |`);
+    expect(guia).toContain(`| Prometido publicamente no site | **${PEDIDO_PRAZO_DIAS} dias** |`);
     expect(privacyHTML()).toContain(`<strong>${PEDIDO_PRAZO_DIAS} dias</strong>`);
     expect(eventHTML(/** @type {any} */ ({ ...projeto, photos: [], status: 'entregue' }), 2026, '', 'n')).toContain(`Respondemos em até ${PEDIDO_PRAZO_DIAS} dias`);
   });
@@ -143,12 +149,13 @@ describe('o prazo é um só', () => {
   it('o cartão do painel diz até quando responder, e quando venceu', async () => {
     const ha = (/** @type {number} */ n) => new Date(Date.now() - n * DIA).toISOString();
     const dia = (/** @type {number} */ n) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
-    const p = painel([projeto], (_, url) => (url === '/api/removal-requests' ? [200, [pedido({ id: 'a1', createdAt: ha(2) }), pedido({ id: 'b2', createdAt: ha(20) }), pedido({ id: 'c3', createdAt: ha(13) }), pedido({ id: 'd4', resolved: true, desfecho: 'removida' })]] : [200, {}]), ['loadRequests']);
+    const p = painel([projeto], (_, url) => (url === '/api/removal-requests' ? [200, [pedido({ id: 'a1', createdAt: ha(2) }), pedido({ id: 'b2', createdAt: ha(20) }), pedido({ id: 'c3', createdAt: ha(13) }), pedido({ id: 'd4', resolved: true, desfecho: 'removida' }), pedido({ id: 'e5', createdAt: ha(1), prioridade: true })]] : [200, {}]), ['loadRequests']);
     await p.g.loadRequests();
     const html = p.el('requests-body').innerHTML;
     expect(html).toContain(`<span class="req-prazo">responder até ${dia(13)}</span>`);
     expect(html).toContain(`<span class="req-prazo perto">prazo vencido em ${dia(-5)}</span>`);
     expect(html).toContain(`<span class="req-prazo perto">responder até ${dia(2)}</span>`);
-    expect(html.match(/req-prazo/g)).toHaveLength(3);
+    expect(html).toContain(`<span class="req-prazo perto">responder até ${dia(1)}</span>`);
+    expect(html.match(/req-prazo/g)).toHaveLength(4);
   });
 });

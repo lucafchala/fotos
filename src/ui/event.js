@@ -1,7 +1,8 @@
-import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
+import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, CAMPOS_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
-import { TURNSTILE_SITE_KEY } from '../config.js';
+import { TURNSTILE_SITE_KEY, PEDIDO_PRAZO_DIAS } from '../config.js';
+import { MOTIVOS_HTML } from './motivos-remocao.js';
 import { pastaDoDrive, idDaCapa, comCapasVisiveis, projetoDoAutorPadrao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 
@@ -495,6 +496,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .action-btn:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
     .action-btn svg{width:16px;height:16px;flex-shrink:0}
     ${FOOTER_CSS}
+    ${CAMPOS_CSS}
     /* shared modal base — the scrim behind the sheet stays a fixed dark
        translucency regardless of theme (dimming, not page chrome); only the
        sheet itself (the card floating on it) follows the vars. */
@@ -599,12 +601,14 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .rem-field label,.rem-lbl{font-size:.875rem;font-weight:500;letter-spacing:0;color:var(--text-muted)}
     .rem-obrig{color:var(--err-text,#c0392b)}
     .modal-head h2:focus{outline:none}
-    .rem-field input[type=text],.rem-field input[type=email],.rem-field input[type=tel],.rem-field input[type=url],.rem-field input[type=number],.rem-field textarea{width:100%;background:var(--bg-card);border:1px solid var(--border-dim);color:var(--text);padding:.75rem .875rem;border-radius:8px;font-size:.875rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
-    .rem-field input:focus,.rem-field textarea:focus{border-color:var(--bg-card-border)}
+    .rem-field input[type=text],.rem-field input[type=email],.rem-field input[type=tel],.rem-field input[type=url],.rem-field input[type=number],.rem-field select,.rem-field textarea{width:100%;background:var(--bg-card);border:1px solid var(--border-dim);color:var(--text);padding:.75rem .875rem;border-radius:8px;font-size:.875rem;outline:none;transition:border-color .2s;-webkit-appearance:none}
+    .rem-field input:focus,.rem-field select:focus,.rem-field textarea:focus{border-color:var(--bg-card-border)}
     /* o "outline:none" acima vencia o :focus-visible global: o anel volta, igual ao do site */
-    .rem-field input:focus-visible,.rem-field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-    .rem-field input.bad,.rem-field textarea.bad{border-color:var(--err-border)}
+    .rem-field input:focus-visible,.rem-field select:focus-visible,.rem-field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .rem-field input.bad,.rem-field select.bad,.rem-field textarea.bad{border-color:var(--err-border)}
     .rem-field textarea{resize:vertical;min-height:80px;line-height:1.5}
+    /* A seta do menu: sem ela, parece um campo de escrever. */
+    .rem-field select{-webkit-appearance:auto;appearance:auto}
     .rem-field input[type=file]{color:var(--text-muted);font-size:.8rem;width:100%}
     .radio-group{display:flex;flex-direction:column;gap:.5rem}
     .radio-opt{display:flex;align-items:center;gap:.625rem;cursor:pointer;padding:.5rem .75rem;border:1px solid var(--border-dim);border-radius:8px;transition:border-color .2s;min-height:44px}
@@ -620,7 +624,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .noscript-banner{background:var(--warn-bg);border-bottom:1px solid var(--warn-border);color:var(--warn-text);padding:.85rem 1.25rem;font-size:.82rem;line-height:1.55;text-align:center}
     .noscript-banner strong{color:var(--warn-text-strong)}
     .noscript-banner a{color:var(--warn-text-strong)}
-    .rem-sheet-foot{display:flex;gap:.75rem;margin-top:1.25rem;position:sticky;bottom:0;background:var(--bg-card);padding:.875rem 0 .25rem;border-top:1px solid var(--border-dim)}
+    /* A barra dos botões vai até o fim da folha: com o recheio da folha embaixo
+       dela, os campos apareciam por baixo ao rolar. O scroll-padding tira de trás
+       da barra o campo que recebe o foco. */
+    .rem-sheet-foot{display:flex;gap:.75rem;margin:1.25rem -1.5rem 0;position:sticky;bottom:0;background:var(--bg-card);padding:.875rem 1.5rem max(1.25rem,calc(.75rem + env(safe-area-inset-bottom)));border-top:1px solid var(--border-dim)}
+    #rem-modal .modal-sheet{padding-bottom:0;scroll-padding-bottom:7rem}
+    #rem-modal .rem-success{padding-bottom:max(3rem,calc(2rem + env(safe-area-inset-bottom)))}
     .btn-rem-cancel{flex:1;background:none;border:1px solid var(--border-dim);color:var(--text-muted);padding:.8rem;border-radius:8px;font-size:.875rem;font-weight:500;cursor:pointer;transition:border-color .2s}
     .btn-rem-cancel:hover{border-color:var(--bg-card-border)}
     .btn-rem-submit{flex:2;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;padding:.8rem;border-radius:8px;font-size:.875rem;font-weight:600;cursor:pointer;transition:background-color .18s}
@@ -893,7 +902,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       </div>
 
       <div id="rem-form">
-        <p class="rem-intro">Identificou uma foto que quer remover? Preencha com suas informações de contato — analisaremos o pedido e você receberá uma confirmação por e-mail. <strong style="color:var(--text-muted)">Respondemos em até 15 dias.</strong></p>
+        <p class="rem-intro">Identificou uma foto que quer remover? Preencha com suas informações de contato — analisaremos o pedido e você receberá uma confirmação por e-mail. <strong style="color:var(--text-muted)">Respondemos em até ${PEDIDO_PRAZO_DIAS} dias.</strong></p>
 
         <div class="rem-field">
           <span class="rem-lbl" id="rem-method-lbl">Identificar a foto por</span>
@@ -932,6 +941,11 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         </div>
 
         <div class="rem-field">
+          <label for="rem-motivo">Motivo <span class="rem-obrig" aria-hidden="true">*</span></label>
+          <select id="rem-motivo" required aria-describedby="rem-error">${MOTIVOS_HTML}</select>
+        </div>
+
+        <div class="rem-field">
           <label for="rem-email">E-mail <span class="rem-obrig" aria-hidden="true">*</span></label>
           <input type="email" id="rem-email" placeholder="seu@email.com" autocomplete="email" required aria-describedby="rem-error">
         </div>
@@ -940,8 +954,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           <input type="tel" id="rem-phone" placeholder="(11) 99999-9999" autocomplete="tel" required aria-describedby="rem-error">
         </div>
         <div class="rem-field">
-          <label for="rem-message">Motivo <span style="color:var(--text-dim)">(opcional)</span></label>
-          <textarea id="rem-message" maxlength="1000" placeholder="Descreva o motivo do pedido…"></textarea>
+          <label for="rem-message">Mensagem <span style="color:var(--text-dim)">(opcional)</span></label>
+          <textarea id="rem-message" maxlength="1000" placeholder="Se quiser, conte mais…"></textarea>
         </div>
 
         <p style="font-size:.68rem;color:var(--text-dim);line-height:1.5;margin-top:1rem">Seus dados (e-mail e telefone) são usados exclusivamente para processar esta solicitação e não são compartilhados com terceiros.</p>
@@ -965,7 +979,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div id="rem-success" class="rem-success" tabindex="-1" style="display:none">
         <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" display="block" style="margin:0 auto"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
         Solicitação enviada!<br>
-        <span style="font-size:.8rem;color:var(--ok-text-muted)">Respondemos em até 15 dias, no e-mail que você informou.</span>
+        <span style="font-size:.8rem;color:var(--ok-text-muted)">Respondemos em até ${PEDIDO_PRAZO_DIAS} dias, no e-mail que você informou.</span>
       </div>
     </div>
   </div>
@@ -2195,6 +2209,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         if (!fileBase64) return remError('Não foi possível ler o arquivo. Tente outra foto ou cole o link da foto na galeria.');
       }
 
+      const motivo = document.getElementById('rem-motivo').value;
+      if (!motivo) return remError('Escolha o motivo do pedido.', 'rem-motivo');
       const email = (document.getElementById('rem-email').value || '').trim();
       const phone = (document.getElementById('rem-phone').value || '').trim();
       if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) {
@@ -2220,6 +2236,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
             eventSlug: EVENT_SLUG,
             method,
             value,
+            motivo,
             email,
             phone,
             message: (document.getElementById('rem-message').value || '').trim(),
@@ -2234,7 +2251,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         if (!resp.ok) { const e = await resp.json().catch(() => ({})); throw new Error(e.error || 'Erro ao enviar.'); }
         // Um segundo pedido na mesma visita começa do zero, com novo aceite.
         btn.textContent = 'Enviar solicitação';
-        ['rem-number','rem-url','rem-file','rem-email','rem-phone','rem-message'].forEach(function(id){ const c = document.getElementById(id); if (c) c.value = ''; });
+        ['rem-number','rem-url','rem-file','rem-motivo','rem-email','rem-phone','rem-message'].forEach(function(id){ const c = document.getElementById(id); if (c) c.value = ''; });
         document.getElementById('rem-consent').checked = false;
         document.getElementById('rem-form').style.display = 'none';
         const ok = document.getElementById('rem-success');

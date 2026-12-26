@@ -11,7 +11,7 @@ import { verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
 import {
   FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, FORM_LIMIT_PER_HOUR, EMAIL_RE, CORPO_FORMULARIO_MAX, CORPO_REMOCAO_MAX, GALERIA_MAX_OCULTAS,
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA, GALERIA_REMOCAO_MOTIVOS,
-  PEDIDO_PRAZO_DIAS, PEDIDO_LEMBRETE_DIAS, PEDIDO_LEMBRETE_MENOR_DIAS, PEDIDO_LEMBRETE_ATRASO_DIAS,
+  PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS, PEDIDO_LEMBRETE_DIAS, PEDIDO_LEMBRETE_MENOR_DIAS, PEDIDO_LEMBRETE_ATRASO_DIAS,
 } from './config.js';
 import { MudouNoMeio } from './gravacao.js';
 import { signingSecret, mintFormToken, verifyTurnstile, readJsonBody, html, jsonErr, jsonOk, checkAuth, notFound } from './respostas.js';
@@ -20,7 +20,7 @@ import { gravaPedido, regravaPedido, migraLegado, podaResolvidos, listaPedidos, 
 import { avisaAutor } from './avisoautor.js';
 import { idDriveValido, normalizaOcultas, normalizaPendentes, pastaDoDrive, listaPasta, achaFoto, DriveError, alvoDaGaleria, planoPago } from './drive.js';
 import { apagaCopiasDasOcultadas } from './foto-copias.js';
-import { arquivosNoDrive, lugaresDasFotos, medidasDaFoto, ondeAparecem } from './mesma-foto.js';
+import { arquivosNoDrive, fotoDoLink, lugaresDasFotos, medidasDaFoto, ondeAparecem } from './mesma-foto.js';
 import { opcoesDaLista } from './sumiram.js';
 import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
 
@@ -191,8 +191,9 @@ const MSG_ARQUIVO_GRANDE = 'Arquivo muito grande (máx. 2 MB). Envie uma foto me
 /**
  * @param {Request} request
  * @param {Env} env
+ * @param {ExecutionContext} [ctx]
  */
-export async function handleRemovalRequest(request, env) {
+export async function handleRemovalRequest(request, env, ctx) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   const allowed = await checkRateLimit(env, ip, 'removal', FORM_LIMIT_PER_HOUR, 3600);
   if (!allowed) return jsonErr('Recebemos muitas solicitações deste endereço agora. Tente de novo mais tarde ou escreva para privacidade@lucafchala.com.', 429);
@@ -244,6 +245,9 @@ export async function handleRemovalRequest(request, env) {
   if (!['number', 'url', 'upload'].includes(method)) return jsonErr('Método inválido.', 400);
   if (method !== 'upload' && (!value || !String(value).trim())) return jsonErr('Identificação obrigatória.', 400);
   if (method === 'upload' && !fileBase64) return jsonErr('Arquivo obrigatório.', 400);
+  // Ausente é a página que já estava aberta antes de o campo existir (6.23.0).
+  if (body.motivo !== undefined && !GALERIA_REMOCAO_MOTIVOS.includes(body.motivo)) return jsonErr('Escolha o motivo do pedido.', 400);
+  const motivo = String(body.motivo || '');
   if (method === 'upload' && fileBase64) {
     // base64 overhead ≈ 4/3; 2 MB raw → ≈ 2.73 MB base64 string
     if (typeof fileBase64 !== 'string' || fileBase64.length > 2_900_000) {
@@ -303,23 +307,43 @@ export async function handleRemovalRequest(request, env) {
   // título. `getEvents` propaga a falha de leitura quando o KV cai sem cópia
   // no isolate nem na Cache API — e propagar AQUI derrubaria o pedido inteiro
   // por causa de um campo cosmético.
+  /** @type {import('./utils.js').Evento | null} */
   let event = null;
+  // O link da foto na galeria é a opção que já vem marcada. Com a foto
+  // reconhecida, o pedido vale o mesmo que o feito com ela aberta (6.23.0, #503):
+  // miniatura, "Remover da galeria", as cópias e os arquivos no Drive.
+  /** @type {import('./mesma-foto.js').FotoDoLink | null} */
+  let foto = null;
   try {
-    event = (await getEvents(env)).find(e => e.slug === eventSlug) || null;
+    const events = await getEvents(env);
+    foto = await fotoDoLink(env, events, value, eventSlug);
+    // O link pode ser de outro projeto (o mesmo evento no álbum da turma).
+    const slugDaFoto = foto ? foto.slug : eventSlug;
+    event = events.find(e => e.slug === slugDaFoto) || null;
   } catch {
     noteDegraded(
       'pedido de remoção sem título do projeto',
       'a lista de projetos não pôde ser lida; o registro ficou com o slug'
     );
   }
+  const ocultada = !!foto && normalizaOcultas(event?.fotosOcultas).includes(foto.id);
 
   const req = {
     id:         generateId(),
-    eventSlug,
+    eventSlug:  foto ? foto.slug : eventSlug,
     ...(event?.id ? { eventId: event.id } : {}),
     eventTitle: event?.title || eventSlug,
     method,
     value:      method !== 'upload' ? String(value || '').slice(0, 500) : null,
+    ...(foto ? {
+      origem: 'galeria',
+      fotoId: foto.id,
+      fotoNome: foto.nome.slice(0, 200),
+      ...(foto.medidas ? { fotoMedidas: foto.medidas } : {}),
+      ...(foto.capSlug ? { capSlug: foto.capSlug, capitulo: foto.capitulo.slice(0, 80) } : {}),
+      ocultada,
+    } : {}),
+    ...(motivo ? { motivo, prioridade: motivo === 'menor' } : {}),
     email:      emailTrimmed.slice(0, 200),
     phone:      phoneTrimmed.slice(0, 50),
     message:    String(message || '').slice(0, 1000),
@@ -341,6 +365,10 @@ export async function handleRemovalRequest(request, env) {
   const newReq = { ...req, fileBase64: null, photoMeta };
 
   const resultado = await registraPedidoPublico(env, req, newReq);
+  // O autor é avisado do pedido, como no da galeria. Nada do solicitante vai junto.
+  if (foto && event && resultado !== 'perdido') {
+    ctx?.waitUntil(avisaAutor(env, event, { fotoId: foto.id, tipo: 'pedido', motivo, ocultada, capitulo: foto.capSlug, capituloNome: foto.capitulo }));
+  }
   if (resultado === 'gravado') return jsonOk({ ok: true });
   // KV fora: o e-mail é o único registro que existe deste pedido. Se ele saiu,
   // o pedido chegou a quem tem de agir e o titular recebeu confirmação — o
@@ -575,6 +603,9 @@ function diasDeEspera(r, agora) {
 /** De que projeto é o pedido, com o evento do álbum. @param {Pedido} r */
 const tituloDoPedido = r => String(r.eventTitle || r.eventSlug || '') + (r.capitulo ? ` · ${r.capitulo}` : '');
 
+/** Em quantos dias este pedido tem de ser respondido. @param {Pedido} r */
+const prazoDoPedido = r => (r.prioridade ? PEDIDO_PRAZO_MENOR_DIAS : PEDIDO_PRAZO_DIAS);
+
 /** Hoje é dia de lembrar deste pedido? @param {Pedido} r @param {number | null} dias */
 function diaDeLembrar(r, dias) {
   if (dias === null) return false;
@@ -598,11 +629,11 @@ export async function lembraPedidosParados(env, agora = new Date()) {
   if (!noAr.length && !abertos.some(x => diaDeLembrar(x.r, x.dias))) return false;
   const saiu = await sendPedidosParadosAlert(env, {
     // O de prazo mais curto primeiro; sem data, no fim.
-    abertos: abertos.sort((a, b) => (b.dias ?? -1) - (a.dias ?? -1)).map(({ r, dias }) => ({
+    abertos: abertos.map(({ r, dias }) => ({
       titulo: tituloDoPedido(r),
       menor: r.prioridade === true,
-      ...(dias === null ? {} : { faltam: PEDIDO_PRAZO_DIAS - dias, ate: diaMenos(hojeEmSaoPaulo(new Date(r.createdAt)), -PEDIDO_PRAZO_DIAS) }),
-    })),
+      ...(dias === null ? {} : { faltam: prazoDoPedido(r) - dias, ate: diaMenos(hojeEmSaoPaulo(new Date(r.createdAt)), -prazoDoPedido(r)) }),
+    })).sort((a, b) => (a.faltam ?? Infinity) - (b.faltam ?? Infinity)),
     noAr: noAr.map(r => ({ titulo: tituloDoPedido(r), onde: r.noAr })),
   });
   if (!saiu) noteDegraded('lembrete de pedidos de remoção não saiu', `${abertos.length} esperando, ${noAr.length} foto(s) removida(s) ainda no ar`);

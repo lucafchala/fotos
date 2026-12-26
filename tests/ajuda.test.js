@@ -9,12 +9,12 @@
 //     prefixo; "ajuda" é nome reservado (não vira evento);
 //  5. a página não tem script sem nonce nem innerHTML.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import worker from '../src/index.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
 import { validateSlug, saveEvents } from '../src/utils.js';
 import { ajudaHTML, TEMAS_DE_AJUDA } from '../src/ui/ajuda.js';
 import { privacyHTML } from '../src/ui/privacy.js';
+import { MOTIVOS_HTML } from '../src/ui/motivos-remocao.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SLUG = DOMINIOS_DE_ALBUM['entrenos2026.com'].slug;
@@ -69,7 +69,7 @@ describe('ajuda no domínio do álbum', () => {
     expect(privacyHTML()).toContain('id="responsaveis"');
     expect(privacyHTML()).toContain('href="/legal/eca-digital"');
     expect(h).toContain('Sou responsável por um menor na foto');
-    expect(readFileSync(new URL('../src/ui/galeria.js', import.meta.url), 'utf8')).toContain('>Sou responsável por um menor na foto</option>');
+    expect(MOTIVOS_HTML).toContain('>Sou responsável por um menor na foto</option>');
   });
 
   it('antes do lançamento ("Em breve"), o público recebe 404', async () => {

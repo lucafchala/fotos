@@ -1,5 +1,5 @@
 import { dataSecurityHeaders, sanitizeFilename } from './security.js';
-import { NOSCRIPT_SWEEP_ALERT_COOLDOWN_SECS, DOMINIOS_DE_ALBUM, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS, PEDIDO_PRAZO_DIAS } from './config.js';
+import { NOSCRIPT_SWEEP_ALERT_COOLDOWN_SECS, DOMINIOS_DE_ALBUM, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS, PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS } from './config.js';
 import { FONTS } from './content/fonts.js';
 import { leVersionado, gravaVersionado } from './gravacao.js';
 
@@ -1496,6 +1496,12 @@ export function jsonParaScript(v) {
   return JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
 }
 
+// Campos e botões não herdam a fonte da página sozinhos: saíam em Arial, e a caixa
+// de mensagem em letra de máquina. E o Safari do iPhone dá zoom na página inteira ao
+// tocar num campo com letra menor que 16 px, e não volta: no toque, todos têm 16 px
+// (6.23.0).
+export const CAMPOS_CSS = 'button,input,select,textarea{font-family:inherit}@media(pointer:coarse){input,select,textarea{font-size:16px!important}}';
+
 // CSS do rodapé comum (links legais, direitos e a marca): uma cópia só, para as
 // páginas não divergirem. Tracking normal, um peso, tamanhos da escala (13/12)
 // e alvo de toque de 44px. Usa as variáveis de cada página (--footer-link).
@@ -2802,11 +2808,9 @@ export async function sendRemovalEmail(env, req) {
   const esc = escape; // canonical 5-char escaper — never reintroduce the 3-char variant
   const galeria = req.origem === 'galeria';
   const motivo = /** @type {Record<string, string>} */ ({ eu: 'Sou eu na foto', menor: 'Sou responsável por um menor na foto', outro: 'Outro motivo' })[req.motivo] || '';
-  // Linhas só do pedido feito dentro da galeria: a foto, o motivo e o que o
-  // site fez com ela. O link abre a galeria; o dono logado vê a foto marcada.
+  // Linhas só do pedido em que a foto é conhecida (feito na galeria, ou com o
+  // link dela): qual é, e o que o site fez com ela. O link abre a galeria; o dono logado vê a foto marcada.
   const linhasGaleria = galeria ? `
-    ${req.prioridade ? '<tr><td style="padding:8px 0;color:#b00020;font-weight:bold" colspan="2">PRIORIDADE: o pedido é de responsável por um menor de idade</td></tr>' : ''}
-    ${motivo ? `<tr><td style="padding:8px 0;color:#666">Motivo</td><td style="padding:8px 0">${esc(motivo)}</td></tr>` : ''}
     ${req.capitulo ? `<tr><td style="padding:8px 0;color:#666">Capítulo</td><td style="padding:8px 0">${esc(req.capitulo)}</td></tr>` : ''}
     ${req.fotoNome ? `<tr><td style="padding:8px 0;color:#666">Foto</td><td style="padding:8px 0">${esc(req.fotoNome)}</td></tr>` : ''}
     <tr><td style="padding:8px 0;color:#666">Situação</td><td style="padding:8px 0">${req.ocultada ? 'A foto já estava <strong>oculta</strong> da galeria. Decida no painel → Pedidos' : 'A foto <strong>continua na galeria</strong> até você decidir. Painel → Pedidos: “Remover da galeria” ou “Manter na galeria”'}</td></tr>` : '';
@@ -2818,8 +2822,10 @@ export async function sendRemovalEmail(env, req) {
   <table style="width:100%;border-collapse:collapse;font-size:14px">
     <tr><td style="padding:8px 0;color:#666;width:120px">Projeto</td><td style="padding:8px 0"><strong>${esc(req.eventTitle)}</strong> &nbsp;<span style="color:#aaa">/${esc(req.eventSlug)}</span></td></tr>
     <tr><td style="padding:8px 0;color:#666">Tipo</td><td style="padding:8px 0">${esc(methodLabel)}</td></tr>
+    ${req.prioridade ? '<tr><td style="padding:8px 0;color:#b00020;font-weight:bold" colspan="2">PRIORIDADE: o pedido é de responsável por um menor de idade</td></tr>' : ''}
+    ${motivo ? `<tr><td style="padding:8px 0;color:#666">Motivo</td><td style="padding:8px 0">${esc(motivo)}</td></tr>` : ''}
     ${linhasGaleria}
-    ${req.value ? `<tr><td style="padding:8px 0;color:#666">${galeria ? 'Galeria' : 'Identificação'}</td><td style="padding:8px 0">${esc(req.value)}</td></tr>` : ''}
+    ${req.value ? `<tr><td style="padding:8px 0;color:#666">${req.method === 'galeria' ? 'Galeria' : 'Identificação'}</td><td style="padding:8px 0">${esc(req.value)}</td></tr>` : ''}
     ${req.method === 'upload' ? `<tr><td style="padding:8px 0;color:#666">Arquivo</td><td style="padding:8px 0">${esc(req.fileName || 'em anexo')}</td></tr>` : ''}
     ${req.email ? `<tr><td style="padding:8px 0;color:#666">E-mail</td><td style="padding:8px 0">${esc(req.email)}</td></tr>` : ''}
     ${req.phone ? `<tr><td style="padding:8px 0;color:#666">Telefone</td><td style="padding:8px 0">${esc(req.phone)}</td></tr>` : ''}
@@ -3333,7 +3339,7 @@ export async function sendPedidosParadosAlert(env, { abertos, noAr }) {
   ${listaAbertos ? `<ul style="font-size:14px;line-height:1.6;padding-left:18px">${listaAbertos}</ul>` : ''}
   ${listaNoAr ? `<p style="font-size:14px;line-height:1.6;margin-bottom:4px"><strong>Fotos removidas a pedido que ainda aparecem no site:</strong></p><ul style="font-size:14px;line-height:1.6;padding-left:18px">${listaNoAr}</ul>` : ''}
   <p style="font-size:14px;line-height:1.6"><a href="https://fotos.lucafchala.com/dashboard">Abra o painel</a> e vá em Pedidos.</p>
-  <p style="margin-top:20px;font-size:12px;color:#bbb">${dataHoraBR()} · o site promete responder em até ${PEDIDO_PRAZO_DIAS} dias · no máximo um e-mail destes por dia.</p>
+  <p style="margin-top:20px;font-size:12px;color:#bbb">${dataHoraBR()} · o site promete responder em até ${PEDIDO_PRAZO_DIAS} dias, e em ${PEDIDO_PRAZO_MENOR_DIAS * 24} h quando envolve menor · no máximo um e-mail destes por dia.</p>
 </div>`;
   const quantos = abertos.length === 1 ? 'Pedido de remoção esperando resposta' : `${abertos.length} pedidos de remoção esperando resposta`;
   const subject = !abertos.length ? 'Foto removida a pedido ainda aparece no site' : vencido ? `Prazo vencido · ${quantos}` : quantos;
@@ -3494,8 +3500,8 @@ export async function sendConfirmationEmail(env, req) {
   // Pedido da galeria: a foto não sai sozinha. O dono analisa e quem pediu
   // recebe a resposta por e-mail.
   const fecho = galeria
-    ? 'Recebemos o pedido. O fotógrafo vai analisar e você recebe a resposta por e-mail.'
-    : 'Analisaremos o pedido em breve.';
+    ? `Recebemos o pedido. O fotógrafo vai analisar, e a resposta chega neste e-mail em até ${PEDIDO_PRAZO_DIAS} dias.`
+    : `Vamos analisar o pedido, e a resposta chega neste e-mail em até ${PEDIDO_PRAZO_DIAS} dias.`;
   // O endereço é digitado por quem envia e pode ser de outra pessoa: nada de
   // texto livre volta nele. Da identificação, só o que é um número de foto.
   // Nem o nome do arquivo (na foto da turma, quem escolhe é quem enviou), nem o

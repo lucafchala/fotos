@@ -708,7 +708,7 @@ try {
     await page.waitForTimeout(300);
     const foco = await page.evaluate(() => document.activeElement && document.activeElement.id);
     registra(foco === 'rem-titulo', 'remoção: ao abrir, o foco vai para o título do diálogo', foco);
-    const nomes = await page.evaluate(() => ['rem-number', 'rem-url', 'rem-file', 'rem-email', 'rem-phone', 'rem-message']
+    const nomes = await page.evaluate(() => ['rem-number', 'rem-url', 'rem-file', 'rem-motivo', 'rem-email', 'rem-phone', 'rem-message']
       .map(id => { const el = /** @type {HTMLInputElement} */ (document.getElementById(id)); return [id, el && el.labels ? el.labels.length : 0]; }));
     registra(nomes.every(([, n]) => n === 1), 'remoção: cada campo tem um <label for> (nome acessível que não é o placeholder)', nomes);
     const alerta = await page.evaluate(() => document.getElementById('rem-error')?.getAttribute('role'));

@@ -79,6 +79,55 @@ export async function lugaresDasFotos(env, fotos) {
 }
 
 /**
+ * O código da foto num link colado: o `?foto=` da galeria (os 10 primeiros
+ * caracteres do identificador, ou ele inteiro; o `#foto=` antigo também), o
+ * endereço da imagem ou do download no site, e o do Drive.
+ * @param {unknown} texto
+ * @returns {string} vazio se não há nenhum
+ */
+export function codigoDoLink(texto) {
+  const t = String(texto || '');
+  const m = t.match(/[?&#]foto=([\w-]{10,80})/) || t.match(/\/(?:f|baixar|video|d)\/([\w-]{20,80})/) || t.match(/[?&]id=([\w-]{20,80})/);
+  return m ? m[1] : '';
+}
+
+const SQL_DO_CODIGO = `
+SELECT s.slug AS slug, json_extract(f.value, '$[0]') AS id, json_extract(f.value, '$[1]') AS w, json_extract(f.value, '$[2]') AS h,
+       json_extract(f.value, '$[3]') AS nome, json_extract(f.value, '$[4]') AS bytes, k.nome AS capitulo, k.slug AS capSlug
+FROM galeria_snapshot s, json_each(s.dados, '$.secoes') c, json_each(c.value, '$.fotos') f
+LEFT JOIN (SELECT json_extract(x.value, '$.id') AS pasta, json_extract(x.value, '$.nome') AS nome, json_extract(x.value, '$.slug') AS slug
+           FROM galeria_snapshot r, json_each(r.dados, '$.caps') x) k ON k.pasta = s.chave
+WHERE instr(s.dados, ?1) > 0 AND substr(json_extract(f.value, '$[0]'), 1, length(?1)) = ?1
+ORDER BY s.slug <> ?2 LIMIT 20`;
+
+/** @typedef {{ slug: string, id: string, nome: string, medidas?: number[], capSlug: string, capitulo: string }} FotoDoLink */
+
+/**
+ * A foto de um link, em qualquer projeto que exista; se está em mais de um, a do
+ * projeto `slug`. Código curto que serve a fotos diferentes não é adivinhado.
+ * @param {{ CONSENT_DB?: D1Database }} env
+ * @param {Evento[]} eventos
+ * @param {unknown} link
+ * @param {string} slug
+ * @returns {Promise<FotoDoLink | null>} null: não é link de foto, a foto não está em galeria nenhuma, ou não deu para procurar
+ */
+export async function fotoDoLink(env, eventos, link, slug) {
+  const codigo = codigoDoLink(link);
+  if (!codigo || !env.CONSENT_DB) return null;
+  try {
+    const { results } = await env.CONSENT_DB.prepare(SQL_DO_CODIGO).bind(codigo, slug).all();
+    const achadas = /** @type {Record<string, any>[]} */ (results).filter(r => idDriveValido(r.id) && eventos.some(e => e.slug === r.slug));
+    const r = achadas[0];
+    if (!r || achadas.some(x => x.id !== r.id)) return null;
+    const medidas = medidasDaFoto(r.w, r.h, r.bytes);
+    return { slug: String(r.slug), id: r.id, nome: String(r.nome || ''), ...(medidas ? { medidas } : {}), capSlug: String(r.capSlug || ''), capitulo: String(r.capitulo || '') };
+  } catch (e) {
+    noteDegraded('pedido de remoção: a foto do link não foi procurada', 'o pedido chegou ao painel só com o link', e);
+    return null;
+  }
+}
+
+/**
  * [largura, altura, bytes] de uma foto da listagem, para guardar no pedido. Sem
  * tamanho conhecido não há como reconhecer uma cópia: undefined.
  * @param {unknown} w @param {unknown} h @param {unknown} bytes

@@ -77,7 +77,7 @@ describe('anel de foco', () => {
   });
   it('os campos do formulário de remoção têm :focus-visible com anel', () => {
     const html = eventHTML(/** @type {any} */ ({ ...CHEIA, date: '2026-06-01' }), 2026, '', 'N');
-    expect(html).toContain('.rem-field input:focus-visible,.rem-field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}');
+    expect(html).toContain('.rem-field input:focus-visible,.rem-field select:focus-visible,.rem-field textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}');
   });
 });
 
