@@ -31,7 +31,7 @@
 // Precisa do gancho de `cloudflare:workers` (o script do package.json já
 // passa): node --import ./scripts/node-com-workers.mjs scripts/verifica-painel.mjs
 
-/* global document, window, getComputedStyle */
+/* global document, window, getComputedStyle, navigator */
 import { existsSync, readdirSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -61,11 +61,16 @@ const resultados = [];
 /** @param {boolean} ok @param {string} nome @param {unknown} [detalhe] */
 const registra = (ok, nome, detalhe = '') => resultados.push({ ok, nome, detalhe: typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe) });
 
+// SO_CENARIO=<trecho do nome>: roda só os cenários cujo nome tem o trecho.
+const SO_CENARIO = process.env.SO_CENARIO || '';
+let cenariosRodados = 0;
 /**
  * @param {string} nome
  * @param {() => Promise<void>} fn
  */
 async function cenario(nome, fn) {
+  if (SO_CENARIO && !nome.includes(SO_CENARIO)) return;
+  cenariosRodados++;
   try {
     await fn();
   } catch (e) {
@@ -1593,6 +1598,76 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
   });
 }
 
+// ---- Dados de uma pessoa (#531) ---------------------------------------------
+// Alguém pergunta o que o site guarda sobre ela: procurar, marcar só o que é dela e
+// levar a resposta. Pessoas inventadas.
+for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
+  ['iPhone 390@3', { width: 390, height: 844 }, 3, true],
+  ['Computador 1440@1', { width: 1440, height: 900 }, 1, false],
+])) {
+  await cenario(`Dados de uma pessoa, ${rotulo}`, async () => {
+    const db = d1Sqlite();
+    for (const [id, nome, cidade] of [['c1', 'Bruna Exemplo Teste', 'São Paulo'], ['c2', 'Bruna', 'Cidade de outra Bruna']]) {
+      db.sqlite.prepare('INSERT INTO image_use_consent (id, created_at, event_slug, event_title, drive_target, terms_version, consent_text, consenter_name, turnstile_ok, ip, city) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, '2026-11-02T18:30:00.000Z', EVENTOS[0].slug, EVENTOS[0].title, 'full', '2026-10-01', 'Li e aceito os Termos de uso das imagens.', nome, 1, '203.0.113.7', cidade);
+    }
+    const { w, ctx, page, estado } = await abre(viewport, dpr, toque, SEMENTE, { CONSENT_DB: db });
+    const id = toque ? 'iphone' : 'desktop';
+    try {
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: w.url });
+      await aciona(page.locator('nav.nav [data-tab="settings"]'), toque);
+      await aciona(page.locator('#ti-btn'), toque);
+      await page.waitForFunction(() => /Escreva/.test(document.getElementById('ti-nota')?.textContent || ''), null, { timeout: 5000 });
+      registra(await page.locator('.ti-sheet').count() === 0, `${rotulo}: dados de uma pessoa: em branco, o bloco diz o que falta`);
+      await page.fill('#ti-nome', 'bruna exemplo teste');
+      await page.press('#ti-nome', 'Enter');
+      await page.waitForSelector('.ti-sheet .ti-achado', { timeout: 6000 });
+      const marcas = await page.$$eval('.ti-achado input', els => els.map(e => [/** @type {HTMLInputElement} */ (e).value, /** @type {HTMLInputElement} */ (e).checked]));
+      registra(JSON.stringify(marcas) === '[["aceite:c1",true],["aceite:c2",false]]', `${rotulo}: dados de uma pessoa: o igual vem marcado, o parecido não`, marcas);
+      await espera(page, 100);
+      await print(page, `${id}-titular-achados`);
+      if (toque) {
+        const pequenos = await alvosPequenos(page, '.ti-sheet');
+        registra(pequenos.length === 0, `${rotulo}: dados de uma pessoa: alvos de 44 px`, pequenos);
+      } else {
+        // O Tab passa pelas marcas e pelos "Ver tudo" (antes ele pulava os dois), e não sai da folha.
+        /** @type {string[]} */
+        const paradas = [];
+        for (let i = 0; i < 7; i++) { await page.keyboard.press('Tab'); paradas.push(await page.evaluate(() => (document.activeElement?.closest('.ti-sheet') ? '' : 'FORA ') + document.activeElement?.tagName)); }
+        await verificaAxe(page, registra, 'painel: dados de uma pessoa', { contexto: '.ti-sheet' });
+        registra(paradas.slice(0, 6).sort().join() === 'BUTTON,BUTTON,INPUT,INPUT,SUMMARY,SUMMARY' && !paradas[6].startsWith('FORA'), `${rotulo}: dados de uma pessoa: o Tab dá a volta por tudo e não sai da folha`, paradas);
+      }
+      await aciona(page.locator('.ti-achado summary').first(), toque);
+      registra(/203\.0\.113\.7/.test(await page.locator('.ti-achado').first().innerText()), `${rotulo}: dados de uma pessoa: "Ver tudo" abre o registro inteiro`);
+      await aciona(page.getByRole('button', { name: 'Preparar resposta' }), toque);
+      await page.waitForSelector('#ti-resposta:not([hidden])', { timeout: 6000 });
+      const texto = await page.inputValue('#ti-texto');
+      registra(texto.includes('1. ACEITES DE TEXTOS DO SITE') && texto.includes('São Paulo') && !texto.includes('outra Bruna'), `${rotulo}: dados de uma pessoa: a resposta leva só o que foi marcado`, texto.slice(0, 300));
+      const medida = await page.evaluate(() => {
+        const c = /** @type {HTMLElement} */ (document.querySelector('.ti-sheet .confirm-body')), t = /** @type {HTMLElement} */ (document.getElementById('ti-texto'));
+        return { sobra: c.scrollWidth - c.clientWidth, letra: parseFloat(getComputedStyle(t).fontSize), fundo: getComputedStyle(t).backgroundColor, rolada: t.scrollTop };
+      });
+      registra(medida.sobra <= 0 && (!toque || medida.letra >= 16) && medida.fundo !== 'rgb(255, 255, 255)' && medida.rolada === 0, `${rotulo}: dados de uma pessoa: a resposta abre do começo, no estilo do painel, sem vazar nem dar zoom no iPhone`, medida);
+      await espera(page, 100);
+      await print(page, `${id}-titular-resposta`);
+      await aciona(page.getByRole('button', { name: 'Copiar resposta' }), toque);
+      await page.waitForFunction(() => document.getElementById('ti-passo')?.textContent === 'Copiada', null, { timeout: 4000 });
+      const copiado = await page.evaluate(() => navigator.clipboard.readText());
+      const [arquivo] = await Promise.all([page.waitForEvent('download', { timeout: 6000 }), aciona(page.locator('#ti-baixa'), toque)]);
+      registra(copiado.replace(/\r/g, '') === texto && /^dados-\d{4}-\d{2}-\d{2}\.txt$/.test(arquivo.suggestedFilename()) && readFileSync(await arquivo.path(), 'utf8') === texto,
+        `${rotulo}: dados de uma pessoa: copiar e baixar levam a resposta inteira`, arquivo.suggestedFilename());
+      await aciona(page.getByRole('button', { name: 'Voltar à lista' }), toque);
+      registra(await page.locator('#ti-lista').isVisible() && !await page.locator('#ti-resposta').isVisible(), `${rotulo}: dados de uma pessoa: dá para voltar à lista`);
+      await page.keyboard.press('Escape');
+      registra(await page.locator('.ti-sheet').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'ti-btn', `${rotulo}: dados de uma pessoa: fechar devolve o foco ao botão`);
+      registra(estado.erros.length === 0 && estado.csp.length === 0, `${rotulo}: dados de uma pessoa sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+    } finally {
+      await ctx.close();
+      await w.fecha();
+    }
+  });
+}
+
 // ---- Acessibilidade automática (axe-core), tela de login e painel, claro e escuro
 // Um Worker novo por tema; a CSP segue valendo (o axe entra por CDP, ver
 // scripts/axe.mjs) e o vigia continua de olho em qualquer mensagem dela.
@@ -1638,6 +1713,7 @@ for (const escuro of [false, true]) {
 }
 
 await browser.close();
+if (SO_CENARIO) registra(cenariosRodados > 0, `SO_CENARIO="${SO_CENARIO}" acha algum cenário`, 'nenhum cenário tem esse trecho no nome');
 
 let falhas = 0;
 for (const r of resultados) {

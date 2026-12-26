@@ -441,8 +441,8 @@ Cobre:
 152 checagens em 30/10/2026 (6 delas do axe, §Acessibilidade); 403 em
 17/11/2026, na 4.4.0. O axe espera a folha de download terminar de entrar:
 medido no meio da transição, o contraste saía misturado com o fundo.
-`SO_CENARIO=<trecho> npm run verifica:galeria` roda só os cenários com o
-trecho no nome. O PhotoSwipe (visualizador) roda sob a CSP estrita
+`SO_CENARIO=<trecho> npm run verifica:galeria` (e `verifica:painel`) roda só os
+cenários com o trecho no nome. O PhotoSwipe (visualizador) roda sob a CSP estrita
 sem nenhuma mensagem de violação. O zoom máximo do visualizador ("pede o
 ORIGINAL") oscilou uma vez em dez com a máquina carregada; rode os roteiros
 um de cada vez.

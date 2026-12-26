@@ -32,8 +32,8 @@ Pendente de avaliação jurídica: o art. 19, I, fala em resposta simplificada
 
 | Art. 18 | Direito | Como atender |
 | --- | --- | --- |
-| I | Confirmação da existência de tratamento | Responder se há foto ou registro do titular |
-| II | Acesso aos dados | Exportar o registro de consentimento e o pedido de remoção correspondentes; indicar em quais eventos aparece |
+| I | Confirmação da existência de tratamento | A mesma busca: sem achados, o texto diz que não há registro |
+| II | Acesso aos dados | **Ajustes → Dados → Dados de uma pessoa**: procura em tudo e prepara a resposta |
 | III | Correção | Corrigir nome no registro de consentimento; corrigir contato no pedido |
 | IV | Anonimização, bloqueio ou eliminação de dado desnecessário/excessivo/ilícito | Remover a foto; apagar registros |
 | V | Portabilidade | Exportar em CSV. Na prática, raro neste contexto |
@@ -77,16 +77,25 @@ determina. Documento só quando houver dúvida real e proporcional.
 
 ### 3. Localizar
 
-```bash
-# Registros de consentimento com um nome informado
-npx wrangler d1 execute fotos-consent --remote --command \
-  "SELECT created_at, event_slug, terms_version, consenter_name
-   FROM image_use_consent WHERE consenter_name LIKE '%<nome>%'
-   ORDER BY created_at DESC;"
-```
+Painel → **Ajustes → Dados → Dados de uma pessoa** (6.32.0): escreva o nome, o
+e-mail ou o telefone. A busca passa pelos oito lugares que guardam dado de alguém
+(pedidos de remoção, aceites, pedidos de acesso, acessos aprovados e aparelhos, listas
+da turma, listas de e-mails, créditos e o texto lido nas fotos). Vem marcado só o que é
+igual ao que foi escrito. O que só se parece (o primeiro nome, um sobrenome a menos)
+quem responde confere: **mandar o dado de outra pessoa é um incidente**.
+
+**Preparar resposta** dá o texto do art. 19, II (o que há, para que serve, de onde veio
+e até quando fica), para copiar ou baixar. Se algum lugar não respondeu, a resposta não
+sai: tente de novo depois.
+
+A busca não alcança:
+
+- as mensagens trocadas por e-mail (privacidade@, suporte@) e WhatsApp: procurar nelas;
+- as fotos em que a pessoa aparece: o site não liga rosto a nome, e ela precisa apontar;
+- os aceites sem nome. Se ela disser o dia e o projeto, dá para procurar na planilha
+  (**Exportar consentimentos (CSV)**).
 
 Pedidos de remoção: painel → aba **Pedidos** (o cartão diz até quando responder; o parado gera um lembrete por e-mail às 9h).
-Export completo do log: painel → **Exportar consentimentos (CSV)**.
 
 ### 4. Executar
 

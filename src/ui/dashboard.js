@@ -1040,6 +1040,18 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     .pa-google .pa-falta{margin-top:0;font-size:.8rem;line-height:1.55;color:var(--text2)}
     .pa-google .pa-falta a{font-size:inherit;display:inline;padding:0}
     .pa-endereco{display:flex;align-items:center;gap:.6rem}
+    .confirm-sheet.ti-sheet{max-width:640px}
+    .ti-grupo{border:0;border-top:1px solid var(--border);margin:1rem 0 0;padding:.7rem 0 0;min-width:0}
+    .ti-grupo legend{float:left;width:100%;font-size:.85rem;font-weight:600;color:var(--text);margin-bottom:.35rem}
+    .ti-achado{clear:both;padding:.35rem 0 .6rem}
+    .ti-achado label{display:flex;align-items:center;gap:.6rem;min-height:44px;font-size:.88rem;color:var(--text);cursor:pointer}
+    .ti-achado input{width:20px;height:20px;flex:none;accent-color:#c0a060;color-scheme:dark}
+    .ti-achado ul{list-style:none;margin:0;padding:0 0 0 calc(20px + .6rem);font-size:.8rem;line-height:1.55;color:var(--text2);overflow-wrap:anywhere}
+    .ti-achado b{font-weight:500;color:var(--text)}
+    .ti-achado summary{cursor:pointer;min-height:44px;display:flex;align-items:center;margin-left:calc(20px + .6rem);font-size:.8rem;color:var(--text2);text-decoration:underline;text-underline-offset:3px;list-style:none}
+    .ti-achado summary::-webkit-details-marker{display:none}
+    #ti-resposta .field{margin:.6rem 0 .75rem}
+    #ti-resposta textarea{height:45vh}
     .pa-endereco code{flex:1;min-width:0;font-size:.72rem;overflow-wrap:anywhere;color:var(--text2)}
     .pa-alerta{font-size:.8rem;line-height:1.5;color:var(--red-texto);border:1px solid var(--red);border-radius:8px;padding:.6rem .75rem;margin:.5rem 0 0}
     /* confirm dialog */
@@ -1518,6 +1530,24 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
           <div class="export-grid" style="margin-top:1rem">
             <button class="btn-sm" data-onclick="exportConsentCSV">⬇ Consentimentos (CSV)</button>
           </div>
+        </div>
+        <div class="bloco">
+          <h3>Dados de uma pessoa</h3>
+          <p class="bloco-desc">Quando alguém perguntar o que o site guarda sobre ela (a resposta sai em até ${PEDIDO_PRAZO_DIAS} dias). Escreva o que souber: o painel procura em tudo e prepara a resposta.</p>
+          <div class="field" style="margin-top:1rem">
+            <label for="ti-nome">Nome</label>
+            <input type="text" id="ti-nome" maxlength="120" autocomplete="off" data-keydown="procuraPessoa">
+          </div>
+          <div class="field">
+            <label for="ti-email">E-mail</label>
+            <input type="email" id="ti-email" maxlength="200" autocomplete="off" data-keydown="procuraPessoa">
+          </div>
+          <div class="field">
+            <label for="ti-telefone">Telefone, com DDD</label>
+            <input type="tel" id="ti-telefone" maxlength="40" autocomplete="off" data-keydown="procuraPessoa">
+          </div>
+          <button class="btn-sm" id="ti-btn" data-onclick="procuraPessoa">Procurar</button>
+          <p class="bloco-desc" id="ti-nota" role="status"></p>
         </div>
         <div class="bloco sensivel">
           <span class="sensivel-aviso">Restaurar pede confirmação digitada</span>
@@ -2466,6 +2496,7 @@ const PAINEL_SCRIPT = `
         case 'baixaCopia': baixaCopia(); break;
         case 'restauraCopia': restauraCopia(); break;
         case 'exportConsentCSV': exportConsentCSV(); break;
+        case 'procuraPessoa': procuraPessoa(); break;
         case 'exportRemovalCSV': exportRemovalCSV(); break;
         case 'changePassword': changePassword(); break;
         case 'revokeOtherSessions': revokeOtherSessions(el); break;
@@ -2502,6 +2533,7 @@ const PAINEL_SCRIPT = `
     document.addEventListener('keydown', function(ev) {
       if (ev.key === 'Enter' && ev.target.closest('[data-keydown="createCategory"]')) createCategory();
       if (ev.key === 'Enter' && ev.target.closest('[data-keydown="saveAgenda"]')) saveAgenda();
+      if (ev.key === 'Enter' && ev.target.closest('[data-keydown="procuraPessoa"]')) procuraPessoa();
     });
 
     try { renderEventList(); } catch(e) { console.error('renderEventList:', e); }
@@ -4095,7 +4127,11 @@ const PAINEL_SCRIPT = `
       function onKey(e) {
         if (e.key === 'Escape') { e.preventDefault(); fecha(); }
         else if (e.key === 'Tab') {
-          const f = Array.prototype.filter.call(overlay.querySelectorAll('a, button, select'), function(el) { return !el.disabled && !el.hidden; });
+          // O que está dentro de um "ver mais" fechado não recebe foco: só o título dele.
+          const f = Array.prototype.filter.call(overlay.querySelectorAll('a, button, select, input, textarea, summary'), function(el) {
+            const dobra = el.closest('details:not([open])');
+            return !el.disabled && !el.closest('[hidden]') && (!dobra || el.parentElement === dobra);
+          });
           if (!f.length) return;
           const idx = f.indexOf(document.activeElement);
           e.preventDefault();
@@ -5782,6 +5818,88 @@ const PAINEL_SCRIPT = `
       const a = document.createElement('a');
       a.href = u; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 1000);
+    }
+
+    // ---- Dados de uma pessoa (LGPD, art. 18, #531) ----
+    // A busca e o texto da resposta são do servidor (src/titular.js). Aqui só se marca
+    // o que é da pessoa: o igual já vem marcado, o parecido não.
+    async function procuraPessoa() {
+      const p = {};
+      ['nome', 'email', 'telefone'].forEach(k => { p[k] = document.getElementById('ti-' + k).value.trim(); });
+      const nota = document.getElementById('ti-nota'), btn = document.getElementById('ti-btn');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      nota.textContent = 'Procurando…';
+      try {
+        const r = await api('POST', '/api/titular', p);
+        nota.textContent = '';
+        btn.disabled = false;
+        mostraPessoa(p, r, btn);
+      } catch (err) {
+        nota.textContent = err.message || 'Não deu para procurar.';
+        btn.disabled = false;
+      }
+    }
+
+    function mostraPessoa(p, r, btn) {
+      const folha = abreFolha('ti-sheet', 'Dados de uma pessoa', '', btn);
+      const q = folha.q;
+      const achados = r.grupos.flatMap(g => g.achados), iguais = achados.filter(a => a.igual).length;
+      const linha = l => '<li><b>' + esc(l[0]) + ':</b> ' + esc(l[1]) + '</li>';
+      q('#pa-aviso').textContent = !achados.length ? 'Nada com isso no site.'
+        : achados.length + (achados.length === 1 ? ' registro. ' : ' registros. ')
+          + (iguais === achados.length ? 'Confira se é mesmo a pessoa.' : (iguais ? 'Já marquei os iguais ao que você escreveu.' : 'Nenhum é igual ao que você escreveu.') + ' Nos outros, marque só o que for dela.');
+      q('#pa-corpo').innerHTML =
+        (r.falhas.length ? '<p class="pa-alerta" role="alert">Não deu para ler ' + esc(r.falhas.join(', ')) + '. Procure de novo antes de responder.</p>' : '')
+        + '<div id="ti-lista">' + r.grupos.map(g => '<fieldset class="ti-grupo"><legend>' + esc(g.titulo) + '</legend>'
+          + g.achados.map(a => '<div class="ti-achado"><label><input type="checkbox" value="' + esc(a.id) + '"' + (a.igual ? ' checked' : '') + '><span>' + esc(a.titulo) + '</span></label>'
+            + '<ul>' + a.linhas.slice(0, 2).map(linha).join('') + '</ul>'
+            + (a.linhas.length > 2 ? '<details><summary>Ver tudo</summary><ul>' + a.linhas.slice(2).map(linha).join('') + '</ul></details>' : '') + '</div>').join('')
+          + (g.mais ? '<p class="pa-falta">Há mais ' + g.mais + ' que se parecem. Escreva o nome completo para chegar neles.</p>' : '') + '</fieldset>').join('') + '</div>'
+        + '<div id="ti-resposta" hidden><p class="pa-falta">Antes de mandar, confirme que quem pediu é a própria pessoa ou o responsável por ela.</p>'
+        + '<div class="field"><label for="ti-texto">Resposta (dá para mudar)</label><textarea id="ti-texto"></textarea></div>'
+        + '<div class="export-grid"><button type="button" class="btn-sm" id="ti-volta">Voltar à lista</button><button type="button" class="btn-sm" id="ti-baixa">⬇ Baixar</button></div></div>';
+      if (r.falhas.length) return;
+      // O botão principal é sempre o próximo passo: preparar e, depois, copiar.
+      const passo = document.createElement('button');
+      passo.type = 'button';
+      passo.id = 'ti-passo';
+      passo.className = 'confirm-ok';
+      q('.confirm-foot').appendChild(passo);
+      const texto = q('#ti-texto');
+      const mostra = resposta => {
+        q('#ti-lista').hidden = q('#pa-aviso').hidden = resposta;
+        q('#ti-resposta').hidden = !resposta;
+        passo.textContent = resposta ? 'Copiar resposta' : 'Preparar resposta';
+      };
+      mostra(false);
+      const prepara = async () => {
+        const escolhidos = Array.from(q('#ti-lista').querySelectorAll('input:checked'), el => el.value);
+        const pronta = await api('POST', '/api/titular', Object.assign({ escolhidos: escolhidos }, p));
+        if (!folha.aberta()) return;
+        texto.value = pronta.texto;
+        mostra(true);
+        // Do começo: o cursor fica no fim do que foi posto na caixa.
+        texto.setSelectionRange(0, 0);
+        texto.scrollTop = 0;
+      };
+      const copia = async () => {
+        try {
+          await navigator.clipboard.writeText(texto.value);
+          passo.textContent = 'Copiada';
+        } catch (e) {
+          texto.select();
+          passo.textContent = 'Copie à mão';
+        }
+      };
+      passo.addEventListener('click', async () => {
+        passo.disabled = true;
+        try { await (q('#ti-resposta').hidden ? prepara() : copia()); } catch (err) { toast(err.message || 'Não deu para preparar.', 'err'); }
+        passo.disabled = false;
+        passo.focus();
+      });
+      q('#ti-volta').addEventListener('click', () => { mostra(false); passo.focus(); });
+      q('#ti-baixa').addEventListener('click', () => salvaArquivo(new Blob([texto.value], { type: 'text/plain;charset=utf-8' }), 'dados-' + csvDate() + '.txt'));
     }
 
     // As cópias que o site faz sozinho, uma por dia (src/copia-diaria.js).

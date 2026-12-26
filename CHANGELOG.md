@@ -21,6 +21,11 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.32.0] — 26/12/2026
+
+- **Painel: o que o site guarda sobre uma pessoa, numa busca só (#531).** Em Ajustes → Dados, "Dados de uma pessoa" procura por nome, e-mail ou telefone nos oito lugares que guardam dado de alguém e prepara a resposta que a LGPD pede: o que há, para que serve, de onde veio e até quando fica. Vem marcado só o que é igual ao que foi escrito; o que só se parece, o dono confere. Se algum lugar não respondeu, a resposta não sai.
+- **Painel: nas janelas, o Tab passa por tudo.** Ele pulava as caixas de marcar e os "ver mais", como o "A foto já aparece no Google?" depois de uma remoção.
+
 ## [6.31.1] — 26/12/2026
 
 - **Quem aprova lê por que o pedido sumiu.** Com a tela aberta desde antes, aprovar um pedido que a pessoa já cancelou dizia só "Pedido não encontrado". Agora diz que quem pediu cancelou.

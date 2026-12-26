@@ -774,6 +774,9 @@ mesmo, o identificador do Drive não. O que não pode voltar atrás:
   ficar no ar em outro aparece ao dono em Pedidos (`src/rota-ocultas.js`).
 - **O prazo é promessa pública** (15 dias; 48 h com menor). Mudou o número, muda a
   política, os formulários e o guia dos direitos: um teste confere.
+- **Lugar novo que guarde nome, e-mail ou telefone entra em `LUGARES`**
+  (`src/titular.js`, #531): é o que responde a "quais dados meus você tem?". Tabela
+  nova do D1 deixa o teste vermelho até alguém decidir; chave nova do KV, não.
 
 ### 5.16. Prévia de PR: a faixa vem antes da página — e as simulações trocam o `env`, não o código
 
