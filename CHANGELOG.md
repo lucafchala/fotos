@@ -21,6 +21,10 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.29.1] — 26/12/2026
+
+- **O e-mail a quem pediu a remoção diz o que ainda falta.** A foto sai do site na hora, mas pode levar mais alguns dias para sumir da busca do Google e da pasta do evento no Drive. Antes, quem a encontrasse lá podia achar que nada tinha sido feito.
+
 ## [6.29.0] — 26/12/2026
 
 - **Depois de remover uma foto a pedido, o painel mostra também o arquivo da pasta "Para o Instagram" e o da pasta de vídeos (#522).** A página do evento oferece essas pastas, e a versão que está nelas continuava à vista sem ninguém avisar. O link aparece logo depois de remover e no cartão resolvido.
