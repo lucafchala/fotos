@@ -212,8 +212,8 @@ export async function detectaSumidas(env, info, anterior, nova) {
         if (Array.isArray(f[7])) presentes.add(f[7][0]);
       }
     }
-    // Foto oculta não sumiu: alguém a tirou do ar, e o painel manda apagar do Drive a
-    // que saiu a pedido (6.22.0). O aviso convidaria o autor a mandá-la de novo (#511).
+    // Foto oculta não sumiu: alguém a tirou do ar, e o dono pode ter apagado ou
+    // movido o arquivo depois. O aviso convidaria o autor a mandá-la de novo (#511).
     const ocultas = new Set(normalizaOcultas(info.evento.fotosOcultas));
     const sumidas = fotosDaListagem(anterior).filter(x => !presentes.has(x.f[0]) && !ocultas.has(x.f[0]));
     if (!sumidas.length) return;

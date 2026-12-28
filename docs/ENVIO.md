@@ -52,11 +52,11 @@ impressão digital do conteúdo (`fp`: SHA-256 do tamanho e de três amostras de
 64 KiB), e o Drive responde se ela já está na pasta. Vale entre aparelhos e
 entre pessoas.
 
-**O removido a pedido não entra de novo** (6.27.0, #518). Depois de o dono apagar o
-arquivo do Drive, ele não é mais repetido: quem reenviasse o lote inteiro o punha de
-volta no ar. O envio compara nome e tamanho com os pedidos em vigor
-(`src/voltaram.js`), a página diz qual arquivo ficou de fora e por quê, e o resto do
-lote segue. Quem manda direto pela pasta do Drive não passa por aqui: a releitura da
+**O removido a pedido não entra de novo** (6.27.0, #518). O arquivo que entrou
+pela pasta do Drive, ou que o dono apagou de lá, não conta como repetido: quem
+reenviasse o lote inteiro o punha de volta no ar. O envio compara nome e tamanho com
+os pedidos em vigor (`src/voltaram.js`), a página diz qual arquivo ficou de fora e por
+quê, e o resto do lote segue. Quem manda direto pela pasta do Drive não passa por aqui: a releitura da
 pasta oculta o arquivo.
 
 **Crédito assinado**: a assinatura vai na **descrição** do arquivo

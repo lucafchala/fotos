@@ -3,7 +3,7 @@
 // número ou um arquivo, em que ele indica qual é.
 //
 // Sem a foto no pedido, sobrava esconder pelo olho da galeria: vale só num projeto,
-// nada mostra o que apagar no Drive, e o mesmo arquivo pode voltar pela pasta. Com ela,
+// nada mostra onde ela está no Drive, e o mesmo arquivo pode voltar pela pasta. Com ela,
 // o pedido segue o caminho de todos (src/rota-pedidos.js), com prazo e lembrete.
 
 import { generateId, getEvents, hojeEmSaoPaulo, noteKvFailure } from './utils.js';

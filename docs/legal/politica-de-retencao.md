@@ -58,7 +58,7 @@ exceções nomeadas na própria tabela (cópias de backup, prévia, fotografias)
 | **Ambiente de prévia** (KV e D1 de teste, v2.0) | **Sem prazo automático** — limpeza manual | — | `npx wrangler preview delete` (a prévia); KV e D1 de prévia pelo painel da Cloudflare | Dados de teste do próprio controlador; pedidos de remoção nunca entram (ROPA §10). Exceção registrada: o cron não alcança prévias |
 | **Cookies de contagem de visualização** (`fv_*`, e `gv_*` na galeria) | 1 hora | Visita | `Max-Age` no browser | Não identifica |
 | **Telemetria de desempenho** | Log: retenção do Cloudflare Logs. Analytics Engine: três meses. Contagem por dia: 90 dias | Envio | A Cloudflare apaga sozinha; a contagem é podada na primeira amostra de cada dia | Não é dado pessoal |
-| **Fotografias dos eventos** (Drive) | **Sem prazo automático** | — | Remoção manual, a pedido ou por decisão do controlador | Ver observação abaixo |
+| **Fotografias dos eventos** (Drive) | **Sem prazo automático** | — | Remoção do site, a pedido ou por decisão do controlador; o arquivo original continua no Drive | Ver observação abaixo |
 
 ---
 
@@ -140,7 +140,7 @@ Independe dos prazos acima. Procedimento em
 
 | Pedido | O que é apagado |
 | --- | --- |
-| Remoção de foto | O arquivo sai da pasta do Drive. O pedido em si é mantido 180 dias após a resolução, como prova do atendimento (art. 16, I); depois fica só a identificação do arquivo, para a foto não voltar ao ar |
+| Remoção de foto | A foto sai do site, e o arquivo original continua no Drive. O pedido em si é mantido 180 dias após a resolução, como prova do atendimento (art. 16, I); depois fica só a identificação do arquivo, para a foto não voltar ao ar |
 | Eliminação do registro de consentimento | ⚠️ Avaliar caso a caso: é a prova de que a autorização foi dada. Art. 16, I permite a guarda. Se a foto for removida, o registro perde a utilidade e pode ser apagado — no D1 **e nas cópias de backup** (seção acima) |
 | Eliminação de dados de contato | Apagados do pedido de remoção após a resolução, no prazo normal |
 

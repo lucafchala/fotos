@@ -1089,7 +1089,6 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       input,select,textarea{font-size:16px!important}
     }
     @media(pointer:coarse){
-      .pa-drive a{display:flex;align-items:center;min-height:44px}
       .btn-sm,.act,.chip,.menu-item,.btn-resolve,.btn-danger,.req-resolved-toggle,.confirm-foot button,.btn-add-photo{min-height:44px}
       input:not([type=checkbox]):not([type=radio]),select{min-height:44px}
       .icon-btn{width:44px;height:44px}
@@ -1213,7 +1212,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
         <!-- Recolhida: aberta, empurrava o primeiro pedido para fora da tela do celular. -->
         <details class="secao-ajuda"><summary>O que cada botão faz</summary>
         <ul class="secao-sub secao-passos">
-          <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos, aqui e nos outros projetos em que ela estiver. Depois, o painel mostra os links para apagar o arquivo no Drive.</li>
+          <li><strong>Remover da galeria</strong> esconde a foto em até 2 minutos, aqui e nos outros projetos em que ela estiver. O arquivo continua no Drive, e o pedido resolvido diz em que pasta.</li>
           <li><strong>Manter na galeria</strong> deixa a foto visível.</li>
           <li>Nos dois casos, a pessoa recebe a resposta por e-mail.</li>
           <li><strong>Ainda no ar</strong> marca uma foto removida a pedido que segue aparecendo em algum projeto.</li>
@@ -4469,7 +4468,7 @@ const PAINEL_SCRIPT = `
         // conta e fica à vista como um pendente, porque a promessa não se cumpriu.
         const noAr = r => Array.isArray(r.noAr) && r.noAr.length > 0;
         const aberto = r => !r.resolved || noAr(r);
-        // Fora do site, mas o arquivo segue numa pasta do Drive: falta apagar.
+        // Fora do site e guardada no Drive, que é o normal: o cartão só diz onde.
         const temNoDrive = r => !aberto(r) && Array.isArray(r.noDrive) && r.noDrive.length > 0;
         pedidosNoAr = data.filter(noAr).map(r => r.id);
         const pending = data.filter(aberto).length;
@@ -4494,7 +4493,7 @@ const PAINEL_SCRIPT = `
         const statusGaleriaHTML = r => r.origem !== 'galeria' ? '' : \`
           \${r.removidaPorOutro ? '<span class="req-mail ok">já foi removida por outro pedido</span>' : ''}
           <span class="req-mail \${noAr(r) ? 'falhou' : r.desfecho || r.ocultada ? 'ok' : ''}">\${noAr(r) ? 'removida a pedido, mas ainda aparece em: ' + esc(r.noAr.join(', ')) : r.desfecho ? esc(DESFECHO_LABEL[r.desfecho] || r.desfecho) : r.ocultada ? 'a foto está oculta da galeria' : 'a foto continua na galeria até você decidir'}</span>
-          \${temNoDrive(r) ? '<span>O arquivo continua no Drive: ' + linksDoDrive(r.noDrive).join(' · ') + '</span>' : ''}\`;
+          \${temNoDrive(r) ? '<span>Guardada no Drive: ' + linksDoDrive(r.noDrive).join(' · ') + '</span>' : ''}\`;
         const botoesGaleriaHTML = r => \`
             <div class="req-acoes">
               <button class="btn-resolve" data-action="decidirFoto" data-desfecho="removida" data-id="\${esc(r.id)}">Remover da galeria</button>
@@ -4524,7 +4523,7 @@ const PAINEL_SCRIPT = `
         // aqui — e a de baixo cai dentro de uma string JS dentro de um atributo
         // HTML, o pior contexto para depender de validação feita noutro arquivo.
         const renderReq = r => \`
-          <div class="req-item \${aberto(r) || temNoDrive(r) ? '' : 'resolved'}" id="req-\${esc(r.id)}">
+          <div class="req-item \${aberto(r) ? '' : 'resolved'}" id="req-\${esc(r.id)}">
             <div class="req-header">
               <span class="req-badge \${aberto(r) ? 'pending' : ''}">\${noAr(r) ? 'Ainda no ar' : r.resolved ? 'Resolvido' : 'Pendente'}</span>
               \${r.prioridade && !r.resolved ? '<span class="req-badge prio">Prioridade</span>' : ''}
@@ -4571,9 +4570,8 @@ const PAINEL_SCRIPT = `
           </div>\`;
         container.innerHTML = todasHTML + projectOrder.map((slug, gi) => {
           const g = byProject[slug];
-          const noDrive = g.resolved.filter(temNoDrive).length;
           const resolvedHTML = g.resolved.length > 0 ? \`
-            <button class="req-resolved-toggle" data-action="toggleResolved" data-gi="\${gi}" id="rtoggle-\${gi}">▶ \${g.resolved.length} resolvida\${g.resolved.length !== 1 ? 's' : ''}\${noDrive ? ' · ' + noDrive + ' com arquivo no Drive' : ''}</button>
+            <button class="req-resolved-toggle" data-action="toggleResolved" data-gi="\${gi}" id="rtoggle-\${gi}">▶ \${g.resolved.length} resolvida\${g.resolved.length !== 1 ? 's' : ''}</button>
             <div id="ritems-\${gi}" style="display:none">\${g.resolved.map(renderReq).join('')}</div>\` : '';
           return \`<div class="req-group bloco">
             <div class="req-group-head">
@@ -4604,8 +4602,8 @@ const PAINEL_SCRIPT = `
         + (r && r.semConferirCopias ? ' Não deu para conferir se há cópias dela em outros projetos: abra esta aba de novo daqui a pouco.' : '');
     }
 
-    // O arquivo de uma foto removida segue na pasta do Drive, e o site não tem
-    // como apagar lá: o endereço de cada um, para o dono apagar (6.22.0, #501).
+    // A foto removida sai do site e fica guardada no Drive (decisão do dono,
+    // 28/12/2026): o endereço de cada arquivo, para ele achar (6.22.0, #501).
     function linksDoDrive(arquivos) {
       return arquivos.map(a => '<a href="https://drive.google.com/file/d/' + encodeURIComponent(a.id) + '/view" target="_blank" rel="noopener noreferrer">' + esc(a.onde) + '</a>');
     }
@@ -4613,19 +4611,17 @@ const PAINEL_SCRIPT = `
     // Logo depois de remover. O texto do aviso vem junto: por cima do aviso comum,
     // a folha o esconderia. \`atencao\`: algo dele não saiu como devia.
     function mostraOQueFalta(texto, r, atencao) {
-      const arquivos = r.noDrive || [];
-      const folha = abreFolha('', arquivos.length ? 'Falta apagar do Drive' : 'Falta tirar do Google', texto, document.getElementById('h-pedidos'));
+      const folha = abreFolha('', r.prioridade ? 'Falta tirar do Google' : 'Foto removida', texto, document.getElementById('h-pedidos'));
       folha.q('#pa-aviso').textContent = texto;
       if (atencao) folha.q('#pa-aviso').classList.add('pa-alerta');
-      folha.q('#pa-corpo').innerHTML = (arquivos.length ? '<p class="pa-falta">Quem tem o link da pasta ainda vê o arquivo. ' + (arquivos.length === 1 ? 'Abra e mova' : 'Abra cada um e mova') + ' para a lixeira:</p><ul class="pa-lista pa-drive">'
-        + linksDoDrive(arquivos).map(l => '<li>' + l + '</li>').join('') + '</ul>' : '') + tiraDoGoogle(r);
+      folha.q('#pa-corpo').innerHTML = tiraDoGoogle(r);
       folha.q('#pa-corpo').addEventListener('click', ev => {
         const btn = ev.target.closest('[data-endereco]');
         if (btn) copiaEndereco(btn);
       });
     }
-    /** Há algo a fazer fora do site? No pedido que envolve menor, o Google conta. */
-    const faltaAlgo = r => !!r && !!(r.noDrive || (r.noGoogle && r.prioridade));
+    /** Há algo a fazer fora do site? Só no Google: o arquivo fica no Drive. */
+    const faltaAlgo = r => !!r && !!r.noGoogle;
 
     // O Google só esquece a foto quando passar de novo, e isso pode levar semanas
     // (6.30.0, #525). Aberto já no pedido que envolve menor: o guia dos direitos
@@ -4723,7 +4719,7 @@ const PAINEL_SCRIPT = `
         } catch(err) { erro = err.message || 'Erro.'; break; }
       }
       await loadRequests();
-      toast(feitas + (feitas === 1 ? ' foto oculta' : ' fotos ocultas') + ' (some para todos em até 2 min).' + (erro ? ' Parou aqui: ' + erro : ' Falta apagar do Drive: os links estão nas resolvidas.'), erro ? 'err' : 'ok');
+      toast(feitas + (feitas === 1 ? ' foto oculta' : ' fotos ocultas') + ' (some para todos em até 2 min).' + (erro ? ' Parou aqui: ' + erro : ''), erro ? 'err' : 'ok');
     }
 
     // ---- O pedido que chegou sem a foto (6.34.0, #535) ----

@@ -205,17 +205,16 @@ describe('o arquivo que continua no Drive (6.22.0, #501)', () => {
   const NO_DRIVE = [{ id: NO_ALBUM, onde: 'Entre Nós · Fórum' }, { id: REPETIDA, onde: 'Entre Nós · Melhores' }, { id: NO_FNUSC, onde: 'FNUSC' }];
   const porNome = (/** @type {any[]} */ l) => [...l].sort((a, b) => a.onde.localeCompare(b.onde));
 
-  it('removida: a resposta e a lista dizem em que pastas apagar, até o arquivo sair de cada uma', async () => {
+  it('removida: a lista diz em que pastas ela está, até o arquivo sair de cada uma', async () => {
     const a = ambiente();
     a.pedido(pedido());
     expect((await pede(a, '/api/removal-requests')).json[0].noDrive).toBeUndefined();
-    const { json } = await decide(a, 'removida');
-    expect(porNome(json.noDrive)).toEqual(NO_DRIVE);
-    expect(json.noDrive[0].onde, 'a do pedido vem primeiro').toBe('FNUSC');
+    await decide(a, 'removida');
     // Calculado na hora: não fica no registro do pedido.
     expect(Object.keys(a.gravado('c'.repeat(16)))).not.toContain('noDrive');
     const lista = async () => (await pede(a, '/api/removal-requests')).json[0];
     expect(porNome((await lista()).noDrive)).toEqual(NO_DRIVE);
+    expect((await lista()).noDrive[0].onde, 'a do pedido vem primeiro').toBe('FNUSC');
     expect((await lista()).noAr).toBeUndefined();
     a.saiDaPasta('capA', []);
     a.saiDaPasta('capB', []);
@@ -224,10 +223,10 @@ describe('o arquivo que continua no Drive (6.22.0, #501)', () => {
     expect((await lista()).noDrive).toBeUndefined();
   });
 
-  it('mantida: nada a apagar', async () => {
+  it('mantida: o cartão não fala no Drive', async () => {
     const a = ambiente();
     a.pedido(pedido());
-    expect((await decide(a, 'mantida_na_galeria')).json.noDrive).toBeUndefined();
+    await decide(a, 'mantida_na_galeria');
     expect((await pede(a, '/api/removal-requests')).json[0].noDrive).toBeUndefined();
   });
 
@@ -238,7 +237,7 @@ describe('o arquivo que continua no Drive (6.22.0, #501)', () => {
     a.pedido(pedido(guardado));
     const { json } = await decide(a, 'removida');
     expect(json.tambem).toEqual(['Entre Nós']);
-    expect(porNome(json.noDrive)).toEqual(NO_DRIVE.slice(0, 2));
+    expect(porNome((await pede(a, '/api/removal-requests')).json[0].noDrive)).toEqual(NO_DRIVE.slice(0, 2));
     expect([...a.lista()[1].fotosOcultas].sort()).toEqual([NO_ALBUM, REPETIDA].sort());
 
     const b = ambiente();
@@ -474,13 +473,13 @@ describe('a aba Pedidos', () => {
     expect(html).not.toContain('ocultaTodasNoAr');
   });
 
-  it('removida e fora do ar: o cartão leva aos arquivos no Drive, e só fica apagado quando não falta nada', async () => {
+  it('removida e fora do ar: o cartão diz onde ela está guardada no Drive, sem cobrar nada', async () => {
     const noDrive = [{ id: NO_FNUSC, onde: 'FNUSC <b>' }, { id: NO_ALBUM, onde: 'Entre Nós · Fórum' }];
     const p = await abre([pedido({ resolved: true, desfecho: 'removida', noDrive }), pedido({ id: 'd'.repeat(16), resolved: true, desfecho: 'removida' })]);
     const html = p.el('requests-body').innerHTML;
-    expect(html).toContain(`O arquivo continua no Drive: <a href="https://drive.google.com/file/d/${NO_FNUSC}/view" target="_blank" rel="noopener noreferrer">FNUSC &lt;b&gt;</a> · <a href="https://drive.google.com/file/d/${NO_ALBUM}/view"`);
-    expect(html).toContain('▶ 2 resolvidas · 1 com arquivo no Drive<');
-    expect(html).toMatch(/class="req-item " id="req-c/);
+    expect(html).toContain(`Guardada no Drive: <a href="https://drive.google.com/file/d/${NO_FNUSC}/view" target="_blank" rel="noopener noreferrer">FNUSC &lt;b&gt;</a> · <a href="https://drive.google.com/file/d/${NO_ALBUM}/view"`);
+    expect(html).toContain('▶ 2 resolvidas<');
+    expect(html).toMatch(/class="req-item resolved" id="req-c/);
     expect(html).toMatch(/class="req-item resolved" id="req-d/);
     expect(p.el('requests-badge').hidden).toBe(true);
     // Sem cor própria, o link sai no azul do navegador, ilegível no fundo escuro.
@@ -497,7 +496,7 @@ describe('a aba Pedidos', () => {
 
   it('ainda no ar vem antes: enquanto não sai do site, o cartão não fala em Drive', async () => {
     const p = await abre([{ ...noAr('c'), noDrive: [{ id: NO_ALBUM, onde: 'Entre Nós' }] }]);
-    expect(p.el('requests-body').innerHTML).not.toContain('continua no Drive');
+    expect(p.el('requests-body').innerHTML).not.toContain('Guardada no Drive');
   });
 
   it('com duas ou mais, um botão oculta todas, uma de cada vez', async () => {

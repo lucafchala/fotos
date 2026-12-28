@@ -223,7 +223,7 @@ describe('arquivo removido a pedido que volta à pasta (6.27.0, #518)', () => {
   };
   const daGaleria = async () => (await worker.fetch(new Request(SITE + '/galeria/festa', { headers: { 'CF-Connecting-IP': '203.0.113.9' } }), env, ctxColetor())).text();
 
-  it('fica oculta na mesma leitura, e o dono recebe o link para apagar', async () => {
+  it('fica oculta na mesma leitura, e o dono recebe o link, sem ter de apagar nada', async () => {
     await poe(pedido());
     await volta();
     expect(await ocultas()).toEqual([idFoto(1), VOLTOU]);
@@ -236,6 +236,8 @@ describe('arquivo removido a pedido que volta à pasta (6.27.0, #518)', () => {
     expect(emails[0]).toMatchObject({ to: ['dono@example.com'], subject: 'Foto removida a pedido voltou à pasta do Drive' });
     expect(emails[0].html).toContain(`<a href="https://drive.google.com/file/d/${VOLTOU}/view">um.jpg</a>`);
     expect(emails[0].html).toContain('<strong>Festa</strong>');
+    expect(emails[0].html).toContain('você não precisa fazer nada: o arquivo pode ficar no Drive.');
+    expect(emails[0].html).not.toMatch(/apag|lixeira/);
     // Nada de quem pediu.
     expect(emails[0].html).not.toContain('quem.pediu');
     // A leitura seguinte não avisa de novo.

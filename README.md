@@ -201,8 +201,8 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   página do evento com o link da foto vale o mesmo que o da galeria. Remover vale
   para as cópias da mesma foto em outros projetos, e a que ainda aparecer fica
   marcada como "Ainda no ar". O cartão diz até quando responder, e o pedido
-  parado gera um lembrete por e-mail. Depois de remover, o painel leva ao
-  arquivo de cada pasta do Drive, para apagar lá. As fotos ocultas num projeto
+  parado gera um lembrete por e-mail. A foto removida fica
+  guardada no Drive, e o cartão diz em que pastas. As fotos ocultas num projeto
   que aparecem em outro ficam no fim da aba.
 - **Métricas.** Visitas, aberturas do Drive, aberturas da galeria, fotos
   baixadas, taxa de abertura, comparação com o período anterior, gráfico de

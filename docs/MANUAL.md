@@ -61,7 +61,7 @@ Os créditos ficam no campo **Créditos por pasta** (aba **Galeria**, em **Avan�
 1. Abra a aba **Pedidos**.
 2. Pedido feito pela galeria **não esconde a foto**: ela fica no ar até você decidir.
 3. Toque em **Remover da galeria** (esconde em até 2 minutos) ou **Manter na galeria**. Nos dois casos a pessoa recebe a resposta por e-mail.
-4. Se removeu, apague também a foto no Drive.
+4. Se removeu, o arquivo continua no Drive. O pedido resolvido diz em que pasta ele está.
 5. Pedido de outro tipo: tire a foto pelo olho e marque como resolvido.
 6. Pedido de menor de idade aparece com o selo "prioridade".
 
