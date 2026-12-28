@@ -1,13 +1,12 @@
 // A versão da foto nas pastas ao lado da do projeto, "Para o Instagram" e "Só os
 // vídeos" (6.29.0, #522). A página do evento oferece as duas: removida a foto a
-// pedido, o arquivo de lá continuava à vista e o painel não dizia. Ver src/ao-lado.js.
+// pedido, o cartão resolvido diz onde cada arquivo está guardado. Ver src/ao-lado.js.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
 import { arquivosNoDrive, lugaresDasFotos } from '../src/mesma-foto.js';
 import { lembraPedidosParados } from '../src/rota-pedidos.js';
 import { opcoesDaLista } from '../src/sumiram.js';
-import { AO_LADO_ESPERA_MS } from '../src/config.js';
 import { degradedHealth, getEvents, resetDegraded, sessionRecord } from '../src/utils.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
@@ -60,6 +59,8 @@ const pede = async (/** @type {any} */ env, /** @type {string} */ caminho, metod
   return { status: r.status, json: await r.json() };
 };
 const remove = (/** @type {any} */ env) => pede(env, `/api/removal-requests/${PEDIDO}/resolve`, 'PUT', { desfecho: 'removida' });
+/** Remove e lê o cartão completo, com as pastas ao lado. */
+const guardadaEm = async (/** @type {any} */ env) => { await remove(env); return (await pede(env, '/api/removal-requests?pastas=1')).json[0].noDrive; };
 
 beforeEach(() => {
   limpaCacheDrive(); resetDegraded(); lidas = []; emails = []; estado = {}; antesDeListar = () => null;
@@ -83,73 +84,56 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe('logo depois de remover', () => {
-  it('a resposta traz o arquivo da pasta principal e a versão do Instagram, só a da foto', async () => {
+describe('depois de remover', () => {
+  it('a resposta não espera o Drive; o cartão traz o arquivo da pasta principal e a versão do Instagram, só a da foto', async () => {
     const { env } = ambiente([pedido()]);
     const { status, json } = await remove(env);
     expect(status).toBe(200);
-    expect(json.noDrive).toEqual([{ id: FOTO, onde: 'FNUSC' }, { id: 'IG_DA_222_0001', onde: 'FNUSC · Para o Instagram' }]);
+    expect(json.noDrive).toBeUndefined();
+    expect(lidas).toEqual([]);
+    expect((await pede(env, '/api/removal-requests?pastas=1')).json[0].noDrive).toEqual([{ id: FOTO, onde: 'FNUSC' }, { id: 'IG_DA_222_0001', onde: 'FNUSC · Para o Instagram' }]);
     expect((await getEvents(env, true))[0].fotosOcultas).toEqual([FOTO]);
   });
 
   it('do vídeo, a cópia na pasta de vídeos: mesmo nome e mesmos bytes; o atalho para o original não se repete', async () => {
     pastas[VIDEOS].push(arq(VIDEO, 'MVI_01.MP4', 80_000_000, 'video/mp4'));
     const { env } = ambiente([pedido({ fotoId: VIDEO, fotoNome: 'MVI_01.MP4', fotoMedidas: [1920, 1080, 80_000_000] })]);
-    expect((await remove(env)).json.noDrive).toEqual([{ id: VIDEO, onde: 'FNUSC' }, { id: 'COPIA_VIDEO_001', onde: 'FNUSC · Só os vídeos' }]);
+    expect(await guardadaEm(env)).toEqual([{ id: VIDEO, onde: 'FNUSC' }, { id: 'COPIA_VIDEO_001', onde: 'FNUSC · Só os vídeos' }]);
   });
 
   it('a pasta de vídeos dentro da principal: o mesmo arquivo não aparece duas vezes', async () => {
     const { env, guarda } = ambiente([pedido({ fotoId: VIDEO, fotoNome: 'MVI_01.MP4', fotoMedidas: [1920, 1080, 80_000_000] })]);
     guarda('p1b', 'fnusc', [['COPIA_VIDEO_001', 1920, 1080, 'MVI_01.MP4', 80_000_000, 0, 0, 42]]);
-    expect((await remove(env)).json.noDrive).toEqual([{ id: VIDEO, onde: 'FNUSC' }, { id: 'COPIA_VIDEO_001', onde: 'FNUSC' }]);
+    expect(await guardadaEm(env)).toEqual([{ id: VIDEO, onde: 'FNUSC' }, { id: 'COPIA_VIDEO_001', onde: 'FNUSC' }]);
   });
 
   it('pedido feito no álbum: vale a pasta do projeto em que a cópia está', async () => {
     const { env, guarda } = ambiente([pedido({ eventId: '2', eventSlug: 'entrenos2026', fotoId: COPIA })]);
     guarda('capA', 'entrenos2026', [[COPIA, 6000, 4000, 'FNUSC-222.jpg', 9_000_000]]);
-    expect((await remove(env)).json.noDrive.map((/** @type {any} */ a) => a.onde).sort()).toEqual(['Entre Nós', 'FNUSC', 'FNUSC · Para o Instagram']);
+    expect((await guardadaEm(env)).map((/** @type {any} */ a) => a.onde).sort()).toEqual(['Entre Nós', 'FNUSC', 'FNUSC · Para o Instagram']);
   });
 
   it('manter a foto não lê pasta nenhuma', async () => {
     const { env } = ambiente([pedido()]);
-    const { json } = await pede(env, `/api/removal-requests/${PEDIDO}/resolve`, 'PUT', { desfecho: 'mantida_na_galeria' });
-    expect(json.noDrive).toBeUndefined();
+    await pede(env, `/api/removal-requests/${PEDIDO}/resolve`, 'PUT', { desfecho: 'mantida_na_galeria' });
+    expect((await pede(env, '/api/removal-requests?pastas=1')).json[0].noDrive).toBeUndefined();
     expect(lidas).toEqual([]);
   });
 
-  it('"Ocultar agora", a que ainda aparecia, também', async () => {
-    const { env } = ambiente([removido()]);
-    expect((await pede(env, `/api/removal-requests/${PEDIDO}/foto`, 'POST', { ocultar: true })).json.noDrive).toHaveLength(2);
-  });
-
-  it('sem pasta ao lado, ou com a mesma da galeria: nada é lido', async () => {
+  it('sem pasta ao lado, ou com a mesma da galeria: só o arquivo da principal', async () => {
     const [a, b] = eventos();
     // Na segunda volta, a pasta do projeto É a do Instagram: o link certo colado no campo errado.
     for (const e of [{ ...a, driveUrlInstagram: '', driveUrlVideos: undefined }, { ...a, driveUrl: a.driveUrlInstagram, driveUrlVideos: 'https://youtube.com/x' }]) {
       const { env } = ambiente([pedido()], /** @type {any} */ ([e, b]));
-      expect((await remove(env)).json.noDrive).toEqual([{ id: FOTO, onde: 'FNUSC' }]);
+      expect(await guardadaEm(env)).toEqual([{ id: FOTO, onde: 'FNUSC' }]);
     }
   });
 
-  it('o Drive não respondeu: a foto saiu do mesmo jeito, e a saúde do site diz qual pasta conferir', async () => {
+  it('o Drive não respondeu: o cartão mostra o que já sabia, e a saúde do site diz qual pasta conferir', async () => {
     antesDeListar = () => new Response('{}', { status: 500 });
     const { env } = ambiente([pedido()]);
-    const { status, json } = await remove(env);
-    expect(status).toBe(200);
-    expect(json.noDrive).toEqual([{ id: FOTO, onde: 'FNUSC' }]);
+    expect(await guardadaEm(env)).toEqual([{ id: FOTO, onde: 'FNUSC' }]);
     expect(JSON.stringify(degradedHealth())).toMatch(/fnusc, \\"Para o Instagram\\".*|uma pasta ao lado/);
-  });
-
-  it('pasta grande, ainda não lida: a resposta não espera mais que o prazo', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    antesDeListar = () => new Promise(() => {});
-    const { env } = ambiente([pedido()]);
-    let pronto = false;
-    const r = remove(env).then(x => { pronto = true; return x; });
-    await vi.advanceTimersByTimeAsync(AO_LADO_ESPERA_MS - 100);
-    expect(pronto).toBe(false);
-    await vi.advanceTimersByTimeAsync(200);
-    expect((await r).json.noDrive).toEqual([{ id: FOTO, onde: 'FNUSC' }]);
   });
 });
 
@@ -194,7 +178,7 @@ describe('no Google (6.30.0, #525)', () => {
     };
     const u = `https://fotos.lucafchala.com/f/${FOTO}/`;
 
-    it('envolve menor: a folha abre mesmo sem nada no Drive, com o passo a passo à vista', async () => {
+    it('envolve menor: a folha abre com o passo a passo à vista', async () => {
       const { titulo, html } = await corpo({ prioridade: true, noGoogle: [u] });
       expect(titulo).toBe('Falta tirar do Google');
       expect(html).toContain('<details class="pa-google" open><summary>Envolve menor: tire também do Google</summary>');
@@ -208,15 +192,20 @@ describe('no Google (6.30.0, #525)', () => {
       expect((await corpo({ prioridade: true, noGoogle: [u, doAlbum] })).html).toContain('e cole cada endereço (antes, escolha o site dele no alto da página):</p>');
     });
 
-    it('nos outros pedidos, recolhido; e sem nada no Drive, só o aviso de sempre', async () => {
-      const comDrive = await corpo({ noDrive: [{ id: FOTO, onde: 'FNUSC' }], noGoogle: [u] });
-      expect(comDrive.titulo).toBe('Falta apagar do Drive');
-      expect(comDrive.html).toContain('<details class="pa-google"><summary>A foto já aparece no Google?</summary>');
-      const so = await corpo({ noGoogle: [u] });
+    it('nos outros pedidos, recolhido; a galeria que o Google não lê fica só no aviso de sempre', async () => {
+      const { titulo, html } = await corpo({ noGoogle: [u] });
+      expect(titulo).toBe('Foto removida');
+      expect(html).toContain('<details class="pa-google"><summary>A foto já aparece no Google?</summary>');
+      const so = await corpo({ prioridade: true });
       expect(so.titulo).toBeUndefined();
       expect(so.avisos).toEqual(['Foto removida da galeria. A pessoa foi avisada por e-mail.']);
-      // Galeria fechada: a folha do Drive não fala em Google.
-      expect((await corpo({ noDrive: [{ id: FOTO, onde: 'FNUSC' }], prioridade: true })).html).not.toMatch(/pa-google|Google/);
+    });
+
+    it('nada na folha nem no aviso manda apagar do Drive', async () => {
+      for (const r of [{ noGoogle: [u] }, { prioridade: true, noGoogle: [u] }, {}]) {
+        const { titulo, html, avisos, el } = await corpo(r);
+        expect([titulo, html, ...avisos, el['#pa-aviso']?.textContent].join(' ')).not.toMatch(/Drive|lixeira/);
+      }
     });
   });
 });
@@ -288,45 +277,31 @@ describe('o painel', () => {
   });
 });
 
-describe('o lembrete de segunda-feira', () => {
+describe('o lembrete por e-mail não cobra o arquivo que fica no Drive (28/12/2026)', () => {
   const as9 = (/** @type {string} */ dia) => new Date(dia + 'T12:00:03Z');
 
-  it('às segundas, lista o que saiu do site e ainda está no Drive; nos outros dias, nada', async () => {
+  it('foto fora do site e guardada no Drive: nenhum e-mail, nem às segundas, e a pasta não é lida', async () => {
     const { env } = ambiente([removido()], ocultos());
-    for (const dia of ['2026-12-26', '2026-12-27', '2026-12-29']) expect(await lembraPedidosParados(env, as9(dia)), dia).toBe(false);
+    for (const dia of ['2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2027-01-04']) expect(await lembraPedidosParados(env, as9(dia)), dia).toBe(false);
+    expect(emails).toEqual([]);
     expect(lidas).toEqual([]);
-    expect(await lembraPedidosParados(env, as9('2026-12-28'))).toBe(true);
-    expect(emails).toHaveLength(1);
-    expect(emails[0].subject).toBe('Foto removida a pedido ainda está no Drive');
-    expect(emails[0].html).toContain('Falta apagar do Drive</h2>');
-    expect(emails[0].html).toContain(`A do pedido de <strong>FNUSC</strong>: <a href="https://drive.google.com/file/d/${FOTO}/view">FNUSC</a>, <a href="https://drive.google.com/file/d/IG_DA_222_0001/view">FNUSC · Para o Instagram</a>.`);
-    expect(emails[0].html).not.toContain('x@example.com');
   });
 
-  it('tudo apagado, ou 180 dias depois: nenhum e-mail', async () => {
-    const apagado = ambiente([removido()], ocultos());
-    apagado.env.CONSENT_DB.sqlite.prepare('DELETE FROM galeria_snapshot').run();
-    pastas = {};
-    expect(await lembraPedidosParados(apagado.env, as9('2026-12-28'))).toBe(false);
-    expect(await lembraPedidosParados(ambiente([removido({ soFoto: true })], ocultos()).env, as9('2026-12-28'))).toBe(false);
-  });
-
-  it('com outro motivo para o e-mail, os dois assuntos vão juntos, e a que está no ar não é repetida', async () => {
+  it('o que espera resposta e o que ainda aparece no site seguem avisando, sem falar em Drive', async () => {
     const { env } = ambiente([removido(), pedido({ id: 'd'.repeat(16), fotoId: 'FOTO_ABERTA_0001', createdAt: '2026-12-25T12:00:00.000Z' })], ocultos());
-    await lembraPedidosParados(env, as9('2026-12-28'));
+    expect(await lembraPedidosParados(env, as9('2026-12-28'))).toBe(true);
     expect(emails[0].subject).toBe('Pedido de remoção esperando resposta');
-    expect(emails[0].html).toContain('ainda estão no Drive');
     const noAr = ambiente([removido()]); // sem fotosOcultas: ainda aparece no site
-    await lembraPedidosParados(noAr.env, as9('2026-12-28'));
+    expect(await lembraPedidosParados(noAr.env, as9('2026-12-28'))).toBe(true);
     expect(emails[1].subject).toBe('Foto removida a pedido ainda aparece no site');
-    expect(emails[1].html).not.toContain('ainda estão no Drive');
+    for (const e of emails) expect(e.html).not.toMatch(/Drive|lixeira/);
   });
 });
 
 describe('Live Photo', () => {
   const foto = [FOTO, 6000, 4000, 'IMG_01.HEIC', 9_000_000, 0, 0, ['VIDEO_DO_LIVE_01', 'IMG_01.MOV', 3_000_000]];
 
-  it('o vídeo é outro arquivo: também entra no que falta apagar', async () => {
+  it('o vídeo é outro arquivo: também entra em onde ela está guardada', async () => {
     const { env } = ambiente([]);
     env.CONSENT_DB.sqlite.prepare('UPDATE galeria_snapshot SET dados = ?').run(JSON.stringify({ v: 3, secoes: [{ nome: '', fotos: [foto] }] }));
     const lugares = await lugaresDasFotos(env, [{ id: FOTO }]);

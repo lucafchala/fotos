@@ -1317,7 +1317,7 @@ for (const [rotulo, viewport, dpr, toque, comEmail] of /** @type {const} */ ([
 // ---- Fotos removidas a pedido que ainda aparecem (6.20.0, #496) ---------------
 // O mesmo arquivo em dois projetos, com identificadores diferentes: três pedidos
 // já resolvidos como "removida", cada um com uma cópia no ar no outro projeto, e
-// um quarto por decidir (6.22.0, #501: remover leva aos arquivos no Drive).
+// um quarto por decidir (6.22.0, #501: o cartão resolvido diz onde a foto está no Drive).
 const COPIAS = [[FA, 'COPIA_NO_OUTRO_A1'], [FB, 'COPIA_NO_OUTRO_B2'], [FC, 'COPIA_NO_OUTRO_C3'], ['FOTO_PEDIDO_D_04', 'COPIA_NO_OUTRO_D4']];
 const PEDIDOS_NO_AR = COPIAS.map(([foto], i) => pedidoGaleria('1234'[i].repeat(32), foto, i === 3 ? { motivo: 'menor', prioridade: true } : { resolved: true, desfecho: 'removida', resolvedEmailStatus: 'sent', resolvedAt: new Date(agora - 300e3).toISOString() }));
 const SEMENTE_NO_AR = {
@@ -1356,17 +1356,12 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
         registra(pequenos.length === 0, `${rotulo}: os botões das fotos no ar têm 44 px`, pequenos.slice(0, 6));
       }
 
-      // O que falta decidir: remover abre a folha com o arquivo de cada pasta.
+      // O que falta decidir: remover abre a folha do Google, e não manda apagar do Drive (28/12/2026).
       await aciona(page.locator(`[data-action="decidirFoto"][data-desfecho="removida"][data-id="${PEDIDOS_NO_AR[3].id}"]`), toque);
-      await page.waitForSelector('.pa-sheet .pa-drive', { timeout: 5000 });
+      await page.waitForSelector('.pa-sheet .pa-google[open]', { timeout: 5000 });
       await espera(page, 300);
-      await print(page, `${id}-pedidos-falta-o-drive`);
       const folha = await page.locator('.pa-sheet').innerText();
-      const links = await page.$$eval('.pa-sheet .pa-drive a', as => as.map(a => ({ texto: a.textContent, href: /** @type {HTMLAnchorElement} */ (a).href, h: Math.round(a.getBoundingClientRect().height) })));
-      registra(/Falta apagar do Drive/.test(folha) && /saiu também de: PiauiFut\+ 2026/.test(folha) && /mail/.test(folha), `${rotulo}: remover diz o que saiu do ar e que falta o Drive`, folha.slice(0, 400));
-      registra(links.length === 3 && [...COPIAS[3], IG_DA_ULTIMA].every((foto, i) => links[i].href === `https://drive.google.com/file/d/${foto}/view`) && links[1].texto === EVENTOS[2].title && links[2].texto === `${EVENTOS[0].title} · Para o Instagram`,
-        `${rotulo}: um link para cada pasta, o do pedido primeiro, e a do Instagram também (#522)`, links);
-      if (toque) registra(links.every(l => l.h >= 44), `${rotulo}: os links do Drive têm 44 px`, links);
+      registra(/saiu também de: PiauiFut\+ 2026/.test(folha) && /mail/.test(folha) && !/Drive|lixeira/.test(folha), `${rotulo}: remover diz o que saiu do ar, e não manda apagar do Drive`, folha.slice(0, 400));
       // Envolve menor: o passo do Google já vem aberto, com o endereço pronto para copiar (#525).
       await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: w.url });
       const doGoogle = page.locator('.pa-google[open] [data-endereco]').first();
@@ -1380,7 +1375,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await espera(page, 200);
       registra(await page.locator('.pa-sheet').count() === 0 && await page.evaluate(() => document.activeElement?.id) === 'h-pedidos', `${rotulo}: fechar a folha devolve o foco à aba`, await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
       const recolhidas = page.locator('.req-resolved-toggle').first();
-      registra(/1 resolvida · 1 com arquivo no Drive/.test(await recolhidas.innerText()), `${rotulo}: a lista recolhida diz que ainda há arquivo no Drive`, await recolhidas.innerText());
+      registra(/^▶ 1 resolvida$/.test((await recolhidas.innerText()).trim()), `${rotulo}: a lista recolhida não cobra o arquivo que fica no Drive`, await recolhidas.innerText());
       await aciona(recolhidas, toque);
       registra(await page.locator(`#req-${PEDIDOS_NO_AR[3].id} a[href^="https://drive.google.com/file/d/"]`).count() === 3, `${rotulo}: o cartão resolvido guarda os três links`);
       // A segunda leitura (a das pastas ao lado) redesenha a aba: a lista aberta não fecha na mão do dono.

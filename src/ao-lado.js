@@ -2,8 +2,8 @@
 //
 // A página do evento oferece as duas, e nelas mora outra versão da mesma foto: outro
 // arquivo, com outro identificador. A galeria não as mostra, e por isso, depois de
-// uma remoção a pedido, o painel só mandava apagar o arquivo da pasta principal. O
-// da outra continuava à vista de quem abrisse a pasta pelo próprio site.
+// uma remoção a pedido, o painel só mostrava o arquivo da pasta principal. O da
+// outra ficava de fora, à vista de quem abrisse a pasta pelo próprio site.
 
 import { GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO } from './config.js';
 import { casaRedes, chaveDeNome, consultaArquivo, idDriveValido, listaPasta, pastaDoDrive, planoPago, politicaDoInstagram } from './drive.js';

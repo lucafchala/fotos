@@ -21,7 +21,12 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
-## [6.36.1] — ainda não publicada
+## [6.36.2] — ainda não publicada
+
+- **A foto removida a pedido fica no Drive, e o site não pede mais para apagar.** Decisão do dono: a remoção tira a foto do site, e o arquivo fica guardado. O e-mail de segunda-feira "Foto removida a pedido ainda está no Drive" não sai mais, e a folha "Falta apagar do Drive" sumiu do painel. O pedido resolvido diz em que pasta a foto está ("Guardada no Drive"). O aviso de arquivo que voltou à pasta continua, sem pedir nada. Pedido novo, prazo e foto que ainda aparece no site avisam como antes.
+- **Painel: "Remover da galeria" responde mais rápido.** A resposta esperava até 6 segundos pela leitura das outras pastas do Drive, só para montar aquela lista.
+
+## [6.36.1] — 27/12/2026
 
 - **Pedido de remoção não some mais quando o navegador preenche o formulário sozinho.** O formulário tem um campo escondido, para pegar robô. Se o preenchimento automático escrevia nele, a pessoa lia "Pedido enviado", e o pedido não ia nem para o painel nem para o e-mail. Agora ele chega aos dois, com um aviso no e-mail. Vale para a galeria, a página do evento e o suporte.
 - **"Pedir remoção" volta a funcionar em álbum de família ou privado.** Todo pedido feito dentro dessas galerias era recusado com "o seu acesso a esta galeria venceu", mesmo logo depois de entrar.

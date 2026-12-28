@@ -755,6 +755,8 @@ mesmo, o identificador do Drive não. O que não pode voltar atrás:
 - **Cópia é nome, medida e bytes iguais** (`src/mesma-foto.js`), nunca só o nome (a
   câmera o repete) nem só o tamanho. O pedido guarda as medidas, para achar a cópia
   mesmo depois de a foto sair da pasta dela.
+- **A foto removida fica no Drive** (decisão do dono, 28/12/2026): nem e-mail nem painel
+  pedem para apagar. O cartão resolvido só diz onde ela está.
 - **`noAr` e `noDrive` são calculados na hora, nunca gravados.** Gravados, uma pasta
   copiada depois não apareceria.
 - **A foto mora em mais de uma pasta** (`src/ao-lado.js`, #522): a do Instagram e a de
@@ -766,8 +768,8 @@ mesmo, o identificador do Drive não. O que não pode voltar atrás:
   depois de o dono registrar, em Pedidos, que a pessoa voltou atrás. Nem por um backup
   de antes da remoção (`reaplicaRemocoes`, #516). Caminho novo que mostre uma foto
   oculta, ou que troque a lista de projetos, passa por uma das duas.
-- **Foto oculta que some do Drive não é sumiço** (`src/sumiram.js`, #511): é o dono
-  terminando a remoção. Avisar o autor o convidaria a mandar a foto de novo.
+- **Foto oculta que some do Drive não é sumiço** (`src/sumiram.js`, #511): o dono
+  pode ter movido ou apagado o arquivo. Avisar o autor o convidaria a mandar a foto de novo.
 - **O arquivo removido que alguém manda de novo não aparece** (`src/voltaram.js`,
   #518): o envio recusa, e a releitura oculta só o que ENTROU na pasta. O que já
   estava lá é o "Ainda no ar", que espera o dono.

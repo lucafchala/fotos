@@ -932,8 +932,8 @@ no próprio registro, e nada regrava o que não é seu. Detalhes que valem saber
   15) e, passado o prazo, a cada 5. Não guarda estado: conta os dias de calendário
   em São Paulo e roda uma vez por dia. O mesmo e-mail acusa a foto removida a
   pedido que ainda aparece em algum projeto, e aí sai todo dia até alguém resolver.
-  Às segundas, lista também as que saíram do site e ainda têm arquivo no Drive, com
-  os links (6.29.0, #522): quem tem a pasta ainda vê, e a remoção só termina ali.
+  A que saiu do site e continua no Drive não gera aviso (6.36.2): ela fica guardada
+  lá por decisão do dono.
   Nada de quem pediu vai nele: só o projeto e as datas.
 - **Restore**: até 500 pedidos novos por arquivo (uma escrita cada, contra a
   cota de 1000/dia da conta), pendentes primeiro; id que já existe é pulado, e
@@ -1790,7 +1790,7 @@ Os templates inline em `utils.js`, todos com `<div style="...">` (CSS inline por
 | Função | Quando | Destinatário | Assunto |
 | --- | --- | --- | --- |
 | `sendRemovalEmail` | Nova solicitação de remoção | `env.ADMIN_EMAIL` | `🗑 Remoção solicitada — <título>` |
-| `sendPedidosParadosAlert` | Pedido de remoção parado, ou foto removida que ainda aparece (cron das 12:00 UTC, no máximo um por dia) | `env.ADMIN_EMAIL` | `<n> pedidos de remoção esperando resposta`, `Prazo vencido · …`, `Foto removida a pedido ainda aparece no site` ou, só às segundas, `Foto removida a pedido ainda está no Drive` |
+| `sendPedidosParadosAlert` | Pedido de remoção parado, ou foto removida que ainda aparece (cron das 12:00 UTC, no máximo um por dia) | `env.ADMIN_EMAIL` | `<n> pedidos de remoção esperando resposta`, `Prazo vencido · …` ou `Foto removida a pedido ainda aparece no site` |
 | `sendVoltaramAlert` | O arquivo de uma foto removida a pedido voltou a uma pasta do Drive e foi ocultado (6.27.0; no máximo 5 por dia, `VOLTARAM_AVISO_DIA`) | `env.ADMIN_EMAIL` | `Foto removida a pedido voltou à pasta do Drive` |
 | `sendConfirmationEmail` | Mesma solicitação, confirmação automática | `req.email` (do requerente) | `Solicitação recebida — <título>` |
 | `sendResolvedEmail` | Admin marca como resolvido | `req.email` (do requerente) | `Solicitação atendida — <título>` |
@@ -2402,10 +2402,10 @@ disto, e o painel os mostra como pendentes. `POST /api/removal-requests/<id>/fot
 atrás). Nenhum dos dois manda e-mail.
 
 **O arquivo no Drive (6.22.0, #501).** O site só lê o Drive: remover tira a foto do
-ar, e quem tem o link da pasta continua vendo o arquivo. `resolve`, `/foto` e a
-lista devolvem `noDrive: [{ id, onde }]`, os arquivos dela que ainda estão em
-alguma pasta (a do pedido primeiro); o painel mostra o link de cada um até a lista
-da pasta ser relida sem ele. O pedido guarda `fotoMedidas`: quem apaga a foto do
+ar, e quem tem o link da pasta continua vendo o arquivo. Ele fica lá por decisão do
+dono (28/12/2026): nada no site pede para apagar (6.36.2). A lista devolve
+`noDrive: [{ id, onde }]`, os arquivos dela que estão em alguma pasta (a do pedido
+primeiro); o cartão mostra o link de cada um até a lista da pasta ser relida sem ele. O pedido guarda `fotoMedidas`: quem apaga a foto do
 Drive antes de decidir ainda tira as cópias do ar. No Live Photo, o vídeo é outro
 arquivo e entra na lista; apagada só a foto, ele viraria item da galeria, e a
 releitura o oculta (`src/voltaram.js`).
@@ -2419,8 +2419,8 @@ a passo do Search Console (docs/RELEASE.md, "Tirar uma foto do Google com urgên
 "Para o Instagram" e "Só os vídeos", e a versão da foto que está ali é outro arquivo.
 Ela é achada pela regra do "para redes" (`casaRedes`, pelo nome) e a cópia do vídeo,
 por nome e bytes, em todo projeto em que a foto está; o que já foi para a lixeira sai
-(`consultaArquivo`). Como lê o Drive, `resolve` e `/foto` esperam no máximo
-`AO_LADO_ESPERA_MS`, e a lista só avisa que há pasta ao lado (`pastasAoLado`): o painel
+(`consultaArquivo`). Como lê o Drive, `resolve` e `/foto` não
+a trazem, e a lista só avisa que há pasta ao lado (`pastasAoLado`): o painel
 desenha os cartões e pede `?pastas=1` em seguida. Testes: `tests/ao-lado.test.js`.
 
 **Ocultar pela galeria** segue valendo só
@@ -2431,9 +2431,9 @@ também lá ou deixa assim. Mostrar de novo pelo olho uma foto que saiu a pedido
 uma cópia dela, é recusado (409, `saiuAPedido`, 6.26.0, #513) até o dono registrar que
 a pessoa voltou atrás (`/foto` com `ocultar: false`).
 
-**O arquivo que volta (6.27.0, #518, `src/voltaram.js`).** Apagado do Drive, o
-arquivo removido deixa de ser "repetido" para o envio, e quem tem o link da pasta
-pode pô-lo lá de novo. O envio recusa (403 `removido`) o que tem o mesmo nome e os
+**O arquivo que volta (6.27.0, #518, `src/voltaram.js`).** Uma cópia nova do
+arquivo removido entra na pasta com outro identificador, e quem tem o link da pasta
+pode pô-la lá. O envio recusa (403 `removido`) o que tem o mesmo nome e os
 mesmos bytes; a releitura da pasta oculta o que ENTROU nela e bate do mesmo jeito,
 antes de guardar a lista, e o dono recebe o link por e-mail. Sem largura e altura na
 conta: quem envia não as manda, e o Drive demora a dizê-las de um arquivo

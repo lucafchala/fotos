@@ -829,21 +829,19 @@ no ar" do `verifica:painel`. Vale para sempre: 180 dias depois da resposta o ped
 sai do painel com os dados de quem pediu, mas o site guarda qual era a foto (6.28.0,
 #519). Se ela reaparecer, o cartão volta só com ela.
 
-**"Falta apagar do Drive" (6.22.0, #501).** Depois de "Remover da galeria" ou
-"Ocultar agora", uma folha traz o link de cada arquivo que ainda está numa pasta do
-Drive (a do pedido primeiro, depois as cópias), junto do que seria o aviso comum. O
-site não tem como apagar lá. Os mesmos links ficam no cartão resolvido, que só fica
-apagado quando não falta nada, e a lista recolhida diz quantos faltam ("▶ 3
-resolvidas · 1 com arquivo no Drive"). O link some quando a lista da pasta é relida
-sem o arquivo: na próxima atualização da galeria. Se o projeto tem a pasta "Para o
-Instagram" ou a de vídeos, a versão que está lá entra na mesma lista (6.29.0, #522);
-no cartão, ela chega um instante depois dos outros links. Às segundas, o lembrete das
-9h traz os links do que ainda não foi apagado.
+**"Guardada no Drive" (6.22.0, #501; 6.36.2).** A foto removida a pedido fica no Drive:
+é a regra do dono (28/12/2026), e nem o painel nem o e-mail pedem para apagar. O cartão
+resolvido traz o link de cada arquivo (o do pedido primeiro, depois as cópias), só
+para o dono saber onde ela está; quem tem o link da pasta continua vendo. O link some
+quando a lista da pasta é relida sem o arquivo. Se o projeto tem a pasta "Para o
+Instagram" ou a de vídeos, a versão que está lá entra na mesma lista (6.29.0, #522),
+um instante depois dos outros links.
 
-**"Tire também do Google" (6.30.0, #525).** A mesma folha traz os passos no Search
-Console e o endereço da foto e o de cada cópia, com um botão para copiar. Vem aberto
-no pedido que envolve menor (e a folha abre mesmo sem nada no Drive); nos outros,
-recolhido em "A foto já aparece no Google?". Só para galeria que o Google pode ler. O
+**"Tire também do Google" (6.30.0, #525).** Depois de "Remover da galeria" ou "Ocultar
+agora", uma folha traz os passos no Search Console e o endereço da foto e o de cada
+cópia, com um botão para copiar, junto do que seria o aviso comum. Vem aberto no
+pedido que envolve menor; nos outros, recolhido em "A foto já aparece no Google?". Só
+para galeria que o Google pode ler; nas outras, só o aviso comum. O
 painel não tem como fazer o pedido: a ferramenta exige a conta do dono.
 
 **"A pessoa voltou atrás" (6.26.0, #513).** O olho da galeria recusa mostrar de novo
@@ -854,8 +852,8 @@ confirmação; o pedido passa a "mantida na galeria" e o olho volta a funcionar.
 
 **O arquivo que alguém manda de novo (6.27.0, #518).** Nada a fazer no painel: o
 envio pelo site recusa, e o que voltar direto pela pasta do Drive é ocultado na
-leitura seguinte dela. O dono recebe um e-mail com o link, e o cartão resolvido volta
-a dizer que falta apagar do Drive. Vale para o mesmo arquivo (nome e tamanho):
+leitura seguinte dela. O dono recebe um e-mail com o link, sem ter de
+apagar nada. Vale para o mesmo arquivo (nome e tamanho):
 renomeado ou exportado de novo, ele passa.
 
 **"Fotos ocultas num projeto aparecem em outro" (6.25.0, #507).** No fim da aba, um

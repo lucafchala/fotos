@@ -1,9 +1,9 @@
 // O arquivo de uma foto removida a pedido que alguém manda de novo (6.27.0, #518).
 //
-// Depois de remover, o painel leva o dono até o arquivo, para apagar do Drive.
-// Apagado, ele deixa de ser "repetido": quem reenviava o lote inteiro pelo site o
-// punha de volta no ar, e quem tem o link da pasta também pode. São duas travas: o
-// envio recusa o arquivo, e a leitura da pasta oculta o que reapareceu.
+// A foto removida fica guardada no Drive (decisão do dono, 28/12/2026), mas uma
+// cópia nova dela entra na pasta com outro identificador: quem reenviava o lote
+// inteiro a punha de volta no ar, e quem tem o link da pasta também pode. São duas
+// travas: o envio recusa o arquivo, e a leitura da pasta oculta o que reapareceu.
 //
 // Reconhece por nome e bytes, sem largura e altura: quem envia não as manda, e o
 // Drive demora a dizê-las de um arquivo recém-chegado. Renomeada ou reexportada, a
@@ -48,8 +48,8 @@ export async function foiRemovido(env, nome, bytes) {
 
 /**
  * A pasta foi relida: o que entrou agora e é o arquivo de uma foto removida a pedido
- * fica oculto na mesma leitura, e o dono recebe um e-mail com o link para apagar do
- * Drive. Só o que é NOVO na pasta: o que já estava lá quando o pedido foi decidido
+ * fica oculto na mesma leitura, e o dono recebe um e-mail com o link.
+ * Só o que é NOVO na pasta: o que já estava lá quando o pedido foi decidido
  * é o "Ainda no ar" do painel, e quem decide é o dono. Nunca lança.
  * @param {import('./utils.js').Env} env
  * @param {{ evento: Record<string, any>, capitulo: string }} info
@@ -87,7 +87,7 @@ export async function ocultaAsQueVoltaram(env, { evento, capitulo }, anterior, n
     });
     const itens = ocultadas.filter(x => !doLive.has(x.id));
     if (!itens.length || !await checkRateLimit(env, 'conta', 'voltaram-aviso-dia', VOLTARAM_AVISO_DIA, 86400)) return;
-    if (!await sendVoltaramAlert(env, { projeto: String(evento.title || slug), capitulo, itens })) noteDegraded('aviso de foto removida que voltou não saiu', `${slug}: ${itens.length} oculta(s) de novo, falta apagar do Drive`);
+    if (!await sendVoltaramAlert(env, { projeto: String(evento.title || slug), capitulo, itens })) noteDegraded('aviso de foto removida que voltou não saiu', `${slug}: ${itens.length} oculta(s) de novo`);
   } catch (e) {
     noteDegraded('foto removida a pedido voltou à pasta e não foi ocultada', `${slug}: ela aparece em "Ainda no ar", em Pedidos`, e);
   }
