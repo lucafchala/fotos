@@ -67,6 +67,27 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+describe('o campo escondido do formulário (6.36.1)', () => {
+  it('preenchido, o pedido da página do evento é gravado e avisado, com a marca', async () => {
+    const env = ambiente();
+    const r = await manda(env, { company_website: 'Empresa da Ana' });
+    expect(r.status).toBe(200);
+    expect(r.pedido).toMatchObject({ email: 'ana@example.com', fotoId: FOTO, isca: true });
+    expect(emails.find(e => e.to[0] === 'dono@example.com').html).toContain('campo escondido');
+  });
+
+  it('preenchido, a mensagem do suporte sai por e-mail', async () => {
+    const r = await worker.fetch(new Request(SITE + '/api/suporte', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: SITE, 'CF-Connecting-IP': '203.0.113.8' },
+      body: new URLSearchParams({ name: 'Ana', email: 'ana@example.com', message: 'Tirem a minha foto, por favor.', consent: '1', 'cf-turnstile-response': 't', company_website: 'Empresa da Ana' }),
+    }), ambiente(), ctx);
+    expect(r.status).toBe(200);
+    expect(emails).toHaveLength(1);
+    expect(emails[0].html).toContain('Tirem a minha foto');
+    expect(emails[0].html).toContain('campo escondido');
+  });
+});
+
 describe('o código da foto no link', () => {
   const curto = FOTO.slice(0, 10);
   it.each([

@@ -1098,7 +1098,7 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | GET | `/api/pasta-fotos?slug=<projeto>[&cap=<capítulo>][&de=<n>]` | "Escolher do Drive" do painel (#217; 401 sem sessão; 404 projeto ou capítulo desconhecido; 502 com a explicação quando o Drive falha; `no-store`): `{caps, fotos: [{id, k, nome}], total, proximo}`, em partes de `PASTA_FOTOS_POR_VEZ` (120). Usa a mesma listagem guardada da galeria, então abrir a janela não relê o Drive; sem vídeos nem ocultas. Com capítulos e sem `cap`, só `caps` vem preenchido |
 | GET | `/api/qr?slug=<projeto>[&cap=<capítulo>]` | QR code do link da galeria (painel; 401 sem sessão): `{slug, url, titulo, destino, n, linhas, capitulos}`, a matriz como linhas de "0"/"1" (gerador próprio em `src/qr.js`, ISO 18004 até 213 bytes; o pior link do painel, com slugs no teto de 60, tem ~160 — `tests/qr.test.js` prende a conta); sem `cap`, projeto com capítulos devolve o índice e a lista de capítulos; o PNG e o SVG são montados no navegador do dono |
 | POST | `/api/galeria/ocultar` | Oculta ou mostra uma foto da galeria (`{slug, foto, oculta}`): 401 sem sessão do painel, 400 para foto inválida ou `oculta` não booleano, 404 para projeto inexistente, 409 acima do teto de 500 (`GALERIA_MAX_OCULTAS`) ou ao mostrar de novo uma foto removida a pedido (6.26.0); devolve `{ocultas}` |
-| POST | `/api/galeria/remocao` | "Pedir remoção desta foto" da galeria (visitante; `{slug, foto, email, motivo, mensagem, cf-turnstile-response, token, ts, company_website}`): confere honeypot, token do formulário, Turnstile e as regras de acesso do álbum (família/privado exigem o passe; "Em breve" é 404), exige a foto na listagem (404) e registra o pedido no painel e por e-mail; **não oculta a foto** (o dono decide). Devolve `{ok}`; acima de 30 pedidos/IP/dia: no plano pago o pedido vai ao painel e por e-mail (no gratuito, só por e-mail) até mais 200; depois, 429 |
+| POST | `/api/galeria/remocao` | "Pedir remoção desta foto" da galeria (visitante; `{slug, foto, email, motivo, mensagem, cf-turnstile-response, token, ts, company_website}`): confere o token do formulário, o Turnstile e as regras de acesso do álbum (família/privado exigem o passe ou o token da página dele; "Em breve" é 404), exige a foto na listagem (404) e registra o pedido no painel e por e-mail; **não oculta a foto** (o dono decide). Devolve `{ok}`; acima de 30 pedidos/IP/dia: no plano pago o pedido vai ao painel e por e-mail (no gratuito, só por e-mail) até mais 200; depois, 429 |
 | GET | `/galeria/<slug>/enviar` (no domínio do álbum, `/enviar`) | Página "Mandar suas fotos" (v4.0.0, [`docs/ENVIO.md`](./ENVIO.md)): só com o envio ligado, álbum público por capítulos que o visitante pode ver e pasta de envio nos créditos; senão 404 (503 com o Drive fora). `?evento=<cap>` pré-escolhe o evento. `private, no-store`, `noindex` |
 | POST | `/api/envio/passe` | `{slug, form_token, turnstileToken, aceite, nome, company_website}` → `{passe}` (HMAC, 12 h, preso ao álbum). Turnstile + declaração; o aceite vai para `image_use_consent` com `drive_target = 'envio'`. 400 com a frase do motivo; 404 com o envio desligado |
 | POST | `/api/envio/inicia` | `{slug, passe, pasta, nome, tamanho, modificado, fp, assinatura}` → `{sessao, pos: 0}` (o selo) ou `{duplicada: true}`. 401 `passe`, 415 `tipo`, 413/400 `tamanho`, 400 pasta fora da lista do servidor, 400 `nome` (crédito recusado), 403 `removido` (o arquivo de uma foto removida a pedido, 6.27.0), 429 `teto`, 507 `cheio`, 503 `ocupado`/`credencial`/`pasta` |
@@ -2337,7 +2337,7 @@ texto pequeno e apagado (contraste de 5,3:1 no pior caso, acima do mínimo AA),
 alvo de toque de 44 px por padding, alcançável pelo Tab, sem ícone na barra e
 só para visitantes (o dono não o vê). Abre um `<dialog>` nativo (fora do
 trap de foco do PhotoSwipe) com a miniatura, **e-mail** (obrigatório),
-**motivo** (sou eu / menor de idade / outro), mensagem opcional, honeypot
+**motivo** (sou eu / menor de idade / outro), mensagem opcional, campo-isca
 `company_website` e token do formulário. O Turnstile só é carregado quando o
 diálogo abre. A confirmação diz que o fotógrafo vai analisar e que a resposta
 chega por e-mail; a foto continua na galeria até a decisão.
@@ -2346,9 +2346,20 @@ chega por e-mail; a foto continua na galeria até a decisão.
 `/api/removal-request`: este exige telefone, consentimento e um método de
 identificação da foto, e não oculta nada. O final comum (gravar o pedido e
 mandar os e-mails) é compartilhado (`registraPedidoPublico`). A ordem é
-honeypot, token, teto de pedidos por IP, Turnstile, validação, acesso ao
+token, teto de pedidos por IP, Turnstile, validação, acesso ao
 álbum, foto na listagem e então registrar o pedido (nada é ocultado nesse
 caminho); o pedido segue ao painel e por e-mail ao dono.
+
+**O campo-isca não descarta pedido (6.36.1).** O preenchimento automático pode
+escrever nele, e a resposta era "Pedido enviado" sem nada gravado. Na remoção (os
+dois formulários) e no suporte ele só marca o pedido (`isca: true`, com uma linha no
+e-mail ao dono); quem barra robô é o token, o limite por IP e o Turnstile.
+
+**O token leva o projeto (6.36.1).** `escopoDaRemocao(slug)`, em
+`src/galeria-acesso.js`. O passe de família/privado é um cookie preso a
+`/galeria/<slug>`, e o navegador não o manda para `/api/galeria/remocao`: sem o
+token da página, todo pedido desses álbuns era recusado. Teste que manda o cookie à
+mão não pega isso.
 
 **O pedido pelo formulário com o link da foto (6.23.0, #503)** vale o mesmo que
 este: `fotoDoLink()` (`src/mesma-foto.js`) reconhece o `?foto=` da galeria (curto
