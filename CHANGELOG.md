@@ -21,6 +21,11 @@ juntos ganham um número só. Na dúvida, o nível menor. `tests/versao.test.js`
 reprova se `package.json`, `VERSAO` e a primeira seção deste arquivo
 divergirem, e se o README ficar para trás.
 
+## [6.36.1] — ainda não publicada
+
+- **Pedido de remoção não some mais quando o navegador preenche o formulário sozinho.** O formulário tem um campo escondido, para pegar robô. Se o preenchimento automático escrevia nele, a pessoa lia "Pedido enviado", e o pedido não ia nem para o painel nem para o e-mail. Agora ele chega aos dois, com um aviso no e-mail. Vale para a galeria, a página do evento e o suporte.
+- **"Pedir remoção" volta a funcionar em álbum de família ou privado.** Todo pedido feito dentro dessas galerias era recusado com "o seu acesso a esta galeria venceu", mesmo logo depois de entrar.
+
 ## [6.36.0] — 26/12/2026
 
 - **No iPhone, o site avisa por quanto tempo as favoritas ficam.** O Safari apaga o que um site guardou depois de 7 dias sem visita, e quem voltava duas semanas depois encontrava as favoritas vazias, sem explicação. Agora o aviso aparece ao marcar e na tela das favoritas, junto com a saída: mandar o link delas para si mesmo. A ajuda e a política de privacidade também dizem.

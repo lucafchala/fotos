@@ -4,7 +4,7 @@
 //  1. O pedido válido vai ao painel (Pedidos) e por e-mail ao dono na hora;
 //     "menor" é prioridade (assunto do e-mail). A foto continua na galeria, o
 //     evento não é escrito, e a confirmação a quem pediu promete só a análise.
-//  2. Sem as defesas (Turnstile, token do formulário, honeypot, foto que NÃO
+//  2. Sem as defesas (Turnstile, token do formulário, foto que NÃO
 //     está no álbum, família sem o passe, "Em breve") nada é registrado.
 //  3. Só há teto por IP: 30/dia ao painel, até 200/dia só por e-mail (sem KV),
 //     depois 429 amigável. Não existem mais os tetos de "ocultar" (5/IP, 20/álbum).
@@ -19,6 +19,7 @@ import worker, { sanitizeRestoredRequest, mintFormToken } from '../src/index.js'
 import { limpaCacheDrive, normalizaPendentes } from '../src/drive.js';
 import { saveEvents, checkRateLimit } from '../src/utils.js';
 import { signToken } from '../src/security.js';
+import { cookieGaleria } from '../src/galeria-acesso.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import {
   GALERIA_REMOCAO_PEDIDOS_POR_IP_DIA, GALERIA_REMOCAO_EMAIL_POR_IP_DIA,
@@ -261,12 +262,55 @@ describe('defesas: sem elas o pedido nem é registrado', () => {
     expect((await pede({ form_token: token })).status).toBe(410);
   });
 
-  it('honeypot preenchido: responde 200 comum, sem registrar nem mandar e-mail', async () => {
-    const res = await pede({ company_website: 'http://spam.example' });
+  // Até a 6.36.0 respondia 200 sem registrar nem avisar: o preenchimento automático
+  // escrevia no campo escondido, a pessoa lia "Pedido enviado" e o dono não via nada.
+  it('campo escondido preenchido: o pedido chega ao painel e ao e-mail, marcado', async () => {
+    const res = await pede({ company_website: 'Empresa da Ana' });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(pedidosGravados(env.FOTOS._store)).toEqual([expect.objectContaining({ fotoId: FOTO_A, email: 'ana@example.com', resolved: false, isca: true })]);
+    expect(emails.map(e => e.to[0])).toEqual(expect.arrayContaining(['dono@example.com', 'ana@example.com']));
+    expect(emails.find(e => e.to[0] === 'dono@example.com').html).toContain('campo escondido');
+    expect(emails.find(e => e.to[0] === 'ana@example.com').html).not.toContain('campo escondido');
+  });
+
+  it('campo escondido preenchido não dispensa o token nem o Turnstile', async () => {
+    expect((await pede({ company_website: 'x', form_token: 'nada' })).status).toBe(403);
+    turnstileOk = false;
+    expect((await pede({ company_website: 'x' })).status).toBe(403);
     expect(pedidosGravados(env.FOTOS._store)).toHaveLength(0);
     expect(emails).toHaveLength(0);
+  });
+
+  it('campo escondido vazio: o pedido sai sem marca', async () => {
+    await pede();
+    expect(pedidosGravados(env.FOTOS._store)[0]).not.toHaveProperty('isca');
+    expect(emails.find(e => e.to[0] === 'dono@example.com').html).not.toContain('campo escondido');
+  });
+
+  // O cookie do passe tem Path=/galeria/<slug>, e o navegador só manda um cookie para
+  // endereços dentro do Path (RFC 6265, 5.1.4). O pedido vai para /api/galeria/remocao,
+  // sem passe: até a 6.36.0 todo pedido de álbum de família ou privado dava 403.
+  it.each(['family', 'private'])('álbum %s, como o navegador faz: abre a galeria com o passe e pede sem ele', async accessType => {
+    await comEvento(e => { e.accessType = accessType; });
+    expect(await cookieGaleria(env, 'formatura')).toContain('Path=/galeria/formatura;');
+    const pagina = await worker.fetch(new Request(SITE + '/galeria/formatura', { headers: { Cookie: `galeria=${await passeDe('formatura')}`, 'CF-Connecting-IP': '203.0.113.9' } }), env, ctx);
+    expect(pagina.status).toBe(200);
+    const token = (await pagina.text()).match(/"remocao":\{"token":"([^"]+)"/)[1];
+    const agora = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(agora + 10_000); // a idade mínima do token
+    const res = await pede({ form_token: token });
+    expect(res.status).toBe(200);
+    expect(pedidosGravados(env.FOTOS._store)).toHaveLength(1);
+    expect(emails.some(e => e.to[0] === 'dono@example.com')).toBe(true);
+  });
+
+  it('o token da página de um álbum não abre o de outro, nem o "Em breve"', async () => {
+    await comEvento(e => { e.accessType = 'family'; });
+    const de = slug => mintFormToken(env, `galeria-remocao:${slug}`, { preAged: true });
+    expect((await pede({ form_token: await de('outro') })).status).toBe(403);
+    await comEvento(e => { e.comingSoon = true; });
+    expect((await pede({ form_token: await de('formatura') })).status).toBe(404);
+    expect(pedidosGravados(env.FOTOS._store)).toHaveLength(0);
   });
 
   it('álbum de família: sem o passe 403, com a frase certa; com o passe do álbum, registra', async () => {

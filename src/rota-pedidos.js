@@ -24,7 +24,7 @@ import { arquivosNoDrive, fotoDoLink, fotoNoPedido, lugaresDasFotos, medidasDaFo
 import { opcoesDaLista } from './sumiram.js';
 import { arquivosAoLado, temPastaAoLado } from './ao-lado.js';
 import { galeriaIndexavel } from './sitemap.js';
-import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
+import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO, escopoDaRemocao } from './galeria-acesso.js';
 
 /**
  * @typedef {import('./utils.js').Env} Env
@@ -94,9 +94,8 @@ export async function handleSupportRequest(request, env, nonce, ctx) {
   // (e.g. a Turnstile hiccup) never makes the visitor retype their message.
   const values = { name, email, message };
 
-  // Bot que preencheu a isca: mostra a tela de sucesso e não envia nada. Dizer
-  // "deu errado" só ajudaria a calibrar o bot.
-  if (honeypotTripped(honeypot)) return page(true);
+  // A isca preenchida NÃO descarta a mensagem: ver marcaDaIsca().
+  const isca = honeypotTripped(honeypot);
 
   const formSecret = signingSecret(env);
   if (formSecret) {
@@ -154,7 +153,7 @@ export async function handleSupportRequest(request, env, nonce, ctx) {
   /** @type {unknown} */
   let falha = null;
   try {
-    sent = await sendSupportEmail(env, { name, email, message });
+    sent = await sendSupportEmail(env, { name, email, message: isca ? `${message}\n\n(${AVISO_DA_ISCA})` : message });
   } catch (e) {
     falha = e;
   }
@@ -185,6 +184,16 @@ export async function handleSupportRequest(request, env, nonce, ctx) {
   return page(true);
 }
 
+// O campo-isca é invisível, e o autopreenchimento do navegador ou de um gerenciador
+// de senhas pode escrever nele: `autocomplete="off"` é um pedido, não uma garantia.
+// Aqui a isca devolvia a tela de sucesso e jogava o pedido fora, sem painel, sem
+// e-mail e sem registro: a pessoa ia embora achando que exerceu um direito que
+// ninguém viu (6.36.1). Nestes formulários ela só marca o pedido para o dono; quem
+// barra robô é o que vem depois (token, limite por IP e Turnstile).
+const AVISO_DA_ISCA = 'O campo escondido do formulário veio preenchido: pode ser robô, ou o preenchimento automático de quem pediu.';
+/** @param {Record<string, any>} body */
+const marcaDaIsca = body => (honeypotTripped(body[HONEYPOT_FIELD]) ? { isca: true } : {});
+
 const MSG_ARQUIVO_GRANDE = 'Arquivo muito grande (máx. 2 MB). Envie uma foto menor, ou identifique a foto pelo número ou link, sem anexo.';
 
 // ---------------------------------------------------------------------------
@@ -209,11 +218,6 @@ export async function handleRemovalRequest(request, env, ctx) {
     return jsonErr(MSG_ARQUIVO_GRANDE, 413);
   }
   if (!body) return jsonErr('JSON inválido.', 400);
-
-  // Honeypot antes de qualquer trabalho caro: se o campo isca veio preenchido,
-  // é bot, e a resposta é um 200 comum de propósito — um 4xx aqui só ensinaria
-  // ao autor do bot que existe um campo a evitar.
-  if (honeypotTripped(body[HONEYPOT_FIELD])) return jsonOk({ ok: true });
 
   // Token de formulário: prova que este POST veio de um /<slug> que nós
   // renderizamos, e não de um script batendo direto no endpoint. O piso de
@@ -344,6 +348,7 @@ export async function handleRemovalRequest(request, env, ctx) {
     message:    String(message || '').slice(0, 1000),
     fileName:   method === 'upload' ? String(fileName || 'foto').slice(0, 200) : null,
     fileBase64: method === 'upload' ? cleanFileBase64 : null,
+    ...marcaDaIsca(body),
     resolved:   false,
     createdAt:  new Date().toISOString(),
   };
@@ -1014,9 +1019,9 @@ const fotoDoPedido = r => ({ id: r.fotoId, nome: r.fotoNome, medidas: r.fotoMedi
  * aberta). O miolo comum (gravar, avisar, confirmar) é `registraPedidoPublico`.
  *
  * Ordem, da mais barata à mais cara, e cada passo só roda se o anterior passou:
- * honeypot, token do formulário, limite de pedidos por IP, Turnstile, corpo,
- * acesso ao álbum (as mesmas regras da galeria: família/privado só com o passe,
- * "Em breve" é 404) e a foto estar NA LISTAGEM. Custo no pior caso (listagem
+ * token do formulário, limite de pedidos por IP, Turnstile, corpo, acesso ao
+ * álbum (as mesmas regras da galeria: família/privado só com o passe ou com o
+ * token da página dele, "Em breve" é 404) e a foto estar NA LISTAGEM. Custo no pior caso (listagem
  * fria): ~45 subrequisições dos 50 do plano free; no caso comum, ~10. Escritas
  * de KV: só as do pedido (registro + carimbo dos e-mails), NENHUMA do evento —
  * e nunca uma por visitante.
@@ -1028,18 +1033,20 @@ export async function handleGaleriaRemocao(request, env, ctx) {
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
   const body = await readJsonBody(request);
   if (!body) return jsonErr('JSON inválido.', 400);
-  // Honeypot: 200 comum, como no formulário do projeto — um 4xx ensinaria ao
-  // bot que existe um campo a evitar.
-  if (honeypotTripped(body[HONEYPOT_FIELD])) return jsonOk({ ok: true });
 
+  // O token leva o projeto da página que o emitiu (6.36.1): é a prova de que quem
+  // pede abriu ESTA galeria. O passe de família/privado não chega aqui, porque o
+  // cookie dele é preso a /galeria/<slug> e o navegador não o manda para /api/.
+  let daPagina = false;
   const formSecret = signingSecret(env);
   if (formSecret) {
-    const t = await verifyToken(formSecret, String(body.form_token || ''), {
-      purpose: 'form',
-      scope: 'galeria-remocao',
-      ttlSecs: FORM_TOKEN_TTL_SECS,
-      minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
+    const confere = (/** @type {string} */ scope) => verifyToken(formSecret, String(body.form_token || ''), {
+      purpose: 'form', scope, ttlSecs: FORM_TOKEN_TTL_SECS, minAgeSecs: FORM_TOKEN_MIN_AGE_SECS,
     });
+    let t = await confere(escopoDaRemocao(validateSlug(body.slug) ? body.slug : ''));
+    daPagina = t.ok;
+    // A página que já estava aberta antes da 6.36.1 traz o token sem o projeto.
+    if (t.reason === 'invalid') t = await confere('galeria-remocao');
     if (!t.ok) {
       return t.reason === 'expired'
         ? jsonErr('A página ficou aberta tempo demais. Recarregue e envie de novo.', 410)
@@ -1075,7 +1082,10 @@ export async function handleGaleriaRemocao(request, env, ctx) {
   const mensagem = String(body.mensagem || '').slice(0, 1000);
 
   // As regras da galeria, as mesmas de quem abre a página.
-  if (!await podeVerGaleria(request, env, slug)) return await faltaSoOPasse(request, env, slug) ? jsonErr(MSG_PASSE_VENCIDO, 403) : notFound();
+  if (!await podeVerGaleria(request, env, slug)) {
+    if (!await faltaSoOPasse(request, env, slug)) return notFound();
+    if (!daPagina) return jsonErr(MSG_PASSE_VENCIDO, 403);
+  }
   const evento = (await getEvents(env)).find(e => e.slug === slug);
   if (!evento) return notFound();
   if (!pastaDoDrive(evento.driveUrl)) return notFound();
@@ -1130,6 +1140,7 @@ export async function handleGaleriaRemocao(request, env, ctx) {
     message:    mensagem,
     fileName:   null,
     fileBase64: null,
+    ...marcaDaIsca(body),
     resolved:   false,
     createdAt:  new Date().toISOString(),
   };

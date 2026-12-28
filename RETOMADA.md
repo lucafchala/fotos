@@ -664,7 +664,9 @@ O que já mordeu, ou morderia:
 
 - **Pedir remoção desta foto (novembro/2026; por aprovação desde a v3.1).**
   Rota própria `POST /api/galeria/remocao` (o `/api/removal-request` exige
-  telefone e consentimento). Ordem: honeypot, token, limite de pedidos por IP,
+  telefone e consentimento). O campo-isca só marca o pedido, nunca o descarta, e o
+  token leva o projeto, porque o cookie do passe não chega a `/api/` (6.36.1,
+  `docs/REFERENCIA.md`). Ordem: token, limite de pedidos por IP,
   Turnstile, validação, `podeVerGaleria`, foto na listagem e `registraPedidoPublico`.
   **O pedido NÃO esconde a foto**: ela fica no ar até o dono decidir no painel
   ("Remover da galeria" esconde, avisa quem pediu e o autor; "Manter na

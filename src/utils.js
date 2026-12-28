@@ -2865,6 +2865,7 @@ export async function sendRemovalEmail(env, req) {
     ${req.email ? `<tr><td style="padding:8px 0;color:#666">E-mail</td><td style="padding:8px 0">${esc(req.email)}</td></tr>` : ''}
     ${req.phone ? `<tr><td style="padding:8px 0;color:#666">Telefone</td><td style="padding:8px 0">${esc(req.phone)}</td></tr>` : ''}
     ${req.message ? `<tr><td style="padding:8px 0;color:#666;vertical-align:top">Mensagem</td><td style="padding:8px 0">${esc(req.message)}</td></tr>` : ''}
+    ${req.isca ? '<tr><td style="padding:8px 0;color:#666;vertical-align:top">Atenção</td><td style="padding:8px 0">O campo escondido do formulário veio preenchido: pode ser robô, ou o preenchimento automático de quem pediu. O pedido está no painel como os outros</td></tr>' : ''}
     <tr><td style="padding:8px 0;color:#666">Data</td><td style="padding:8px 0;color:#888;font-size:12px">${dataHoraBR(req.createdAt)}</td></tr>
   </table>
   <p style="margin-top:24px;font-size:12px;color:#bbb">Gerencie as solicitações em fotos.lucafchala.com/dashboard</p>

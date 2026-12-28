@@ -10,7 +10,7 @@ import {
 } from './drive.js';
 import { getEvents, baseDaGaleria, verifySession, albumLancado, isRestrictedAccess, exigeAprovacao, filhosDoAlbum, bumpCounter, takeToken, escape } from './utils.js';
 import { html, notFound, signingSecret, mintFormToken, adminHtml, redirect, tooManyRequests, contentDisposition, jsonOk, errorPage, jsonErr } from './respostas.js';
-import { podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO } from './galeria-acesso.js';
+import { podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO, escopoDaRemocao } from './galeria-acesso.js';
 import { ajudaHTML } from './ui/ajuda.js';
 import { contasPublicadas } from './rota-contas.js';
 import { comFaixaDoProjeto, respondeControle } from './rota-entrada.js';
@@ -214,7 +214,7 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
   // Só o visitante pede remoção (o dono tem o "Ocultar" do visualizador), e só
   // com uma galeria para mostrar: o token de formulário (3 s de idade mínima,
   // 2 h de validade) é assinado a cada abertura, sem gravar nada.
-  const formToken = !dono && listagem ? await mintFormToken(env, 'galeria-remocao') : '';
+  const formToken = !dono && listagem ? await mintFormToken(env, escopoDaRemocao(slug)) : '';
   // O player do Drive só entra na CSP (frame-src) de página que tem vídeo.
   const opcoesCsp = listagem && temVideo(listagem) ? { driveFrame: true } : undefined;
   // A faixa com todos os eventos (v3.8.0): os que o índice mostra (o visitante

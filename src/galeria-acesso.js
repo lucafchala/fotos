@@ -78,6 +78,13 @@ export async function faltaSoOPasse(request, env, slug) {
   return !!event && isRestrictedAccess(event) && albumAbertoAoPublico(event) && await portaoDoProjeto(request, env, event) === 'ok';
 }
 
+/**
+ * O escopo do token do "Pedir remoção", preso ao projeto da página (rota-galeria.js
+ * emite, rota-pedidos.js confere).
+ * @param {string} slug
+ */
+export const escopoDaRemocao = slug => `galeria-remocao:${slug}`;
+
 /** A frase para o script da galeria que ficou aberta além do passe. */
 export const MSG_PASSE_VENCIDO = 'O seu acesso a esta galeria venceu (ele vale 12 horas). Recarregue a página para entrar de novo.';
 
