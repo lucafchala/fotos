@@ -77,7 +77,7 @@ describe('o campo escondido do formulário (6.36.1)', () => {
   });
 
   it('preenchido, a mensagem do suporte sai por e-mail', async () => {
-    const r = await worker.fetch(new Request(SITE + '/suporte', {
+    const r = await worker.fetch(new Request(SITE + '/api/suporte', {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: SITE, 'CF-Connecting-IP': '203.0.113.8' },
       body: new URLSearchParams({ name: 'Ana', email: 'ana@example.com', message: 'Tirem a minha foto, por favor.', consent: '1', 'cf-turnstile-response': 't', company_website: 'Empresa da Ana' }),
     }), ambiente(), ctx);
