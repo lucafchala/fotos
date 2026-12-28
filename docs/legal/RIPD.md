@@ -4,7 +4,7 @@
 
 - **Controlador:** Luca Ferriani Chala
 - **Sistema avaliado:** `fotos.lucafchala.com`
-- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13) · **2026-12-23** (fatos conferidos no código: galeria pública, índice, moderação, entrada automática, fornecedores) · **2026-12-24** (remoção urgente no buscador, risco R12) · **2026-12-25** (remoção: cópias, arquivo no Drive, prazos e proteção contra a volta, riscos R2 e R3)
+- **Data:** 2026-08-16 · **atualizado em 2026-11-06** (busca pelo rosto, risco R9) · **2026-11-14** (buscadores, IndexNow e treino de IA, risco R12) · **2026-12-12** (evento só para a turma: pedido de acesso com a confirmação do rosto pela câmera, risco R13) · **2026-12-23** (fatos conferidos no código: galeria pública, índice, moderação, entrada automática, fornecedores) · **2026-12-24** (remoção urgente no buscador, risco R12) · **2026-12-25** (remoção: cópias, arquivo no Drive, prazos e proteção contra a volta, riscos R2 e R3) · **2026-12-28** (o arquivo original da foto removida continua no Drive, risco R2)
 - **Revisão:** anual, ou a cada mudança nas categorias de dados / operadores.
 
 ## Por que este relatório existe
@@ -94,11 +94,11 @@ publicação se apoia em legítimo interesse.
 - Direito de oposição **facilitado ao extremo**: botão no rodapé de cada evento e
   em cada foto da galeria, sem cadastro, sem login, resposta prometida em 15 dias.
   O pedido parado gera lembrete por e-mail ao controlador.
-- **A remoção vale em todo lugar** (6.20.0 a 6.29.0): a foto e as cópias do mesmo
-  arquivo saem de todos os projetos de uma vez; o painel leva o controlador ao
-  arquivo de cada pasta do Drive, inclusive a do Instagram e a de vídeos, para
-  apagar lá, e um e-mail semanal lembra do que faltar; acusa a que voltar a aparecer; e a
-  galeria recusa mostrar de novo uma foto que saiu a pedido. O mesmo arquivo enviado
+- **A remoção vale em todo lugar** do site (6.20.0 a 6.36.2): a foto e as cópias do mesmo
+  arquivo saem de todos os projetos de uma vez. O arquivo original continua guardado
+  no Drive, e quem tem o link da pasta ainda pode vê-lo; o painel mostra ao controlador
+  onde está cada um, inclusive na pasta do Instagram e na de vídeos, e acusa a foto que
+  voltar a aparecer no site. A galeria recusa mostrar de novo uma foto que saiu a pedido. O mesmo arquivo enviado
   outra vez é recusado pelo site e, se vier pela pasta do Drive, ocultado na leitura
   seguinte, com aviso ao controlador.
 - O portão cobre o link do Drive e as galerias de família e privado; **não** as dos álbuns públicos.

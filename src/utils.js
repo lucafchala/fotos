@@ -90,12 +90,12 @@ let ultimoAlertaDeErro = null;
 // Terms of Service version (the "Atualizada em" date, YYYY-MM-DD). Bump whenever the
 // Terms text changes — every image-use consent record pins the version the visitor
 // accepted, so old acceptances stay tied to the exact text they agreed to.
-export const TERMS_VERSION = '2026-12-26';
+export const TERMS_VERSION = '2026-12-28';
 
 // A data da Política de Privacidade (AAAA-MM-DD): mudou o texto dela, mude aqui.
 // Um lugar só: escrita em privacy.js e de novo em legal.js, a Central dizia
 // "23 de dezembro" com a política já em 24 (6.18.4).
-export const PRIVACY_UPDATED = '2026-12-26';
+export const PRIVACY_UPDATED = '2026-12-28';
 
 // Exact wording of the consent the visitor ticks before Drive access. Stored verbatim
 // with each consent record (the client echoes it back) for non-repudiation.
@@ -2917,7 +2917,7 @@ export async function sendResolvedEmail(env, req) {
   <p style="font-size:14px;line-height:1.6;margin-bottom:16px">Olá! Sua solicitação de remoção de foto referente ao projeto <strong>${esc(req.eventTitle)}</strong> foi <strong>atendida</strong>.</p>
   ${req.value ? `<p style="font-size:14px;line-height:1.6;color:#444">Identificação: ${esc(req.value)}</p>` : ''}
   <p style="margin-top:24px;font-size:14px;line-height:1.6;color:#444">${req.origem === 'galeria' ? 'A foto saiu da galeria do site.' : 'A foto foi removida do arquivo público.'} Obrigado por avisar!</p>
-  ${req.origem === 'galeria' ? '<p style="margin-top:12px;font-size:14px;line-height:1.6;color:#444">Ela pode levar mais alguns dias para sumir também da busca do Google e da pasta do evento no Google Drive, que eu limpo à mão. Se ela voltar a aparecer, me avise por um dos contatos abaixo.</p>' : ''}
+  ${req.origem === 'galeria' ? '<p style="margin-top:12px;font-size:14px;line-height:1.6;color:#444">Ela pode levar mais alguns dias para sumir também da busca do Google. O arquivo original continua guardado no Drive, e quem tem o link da pasta ainda pode vê-lo. Se ela voltar a aparecer, me avise por um dos contatos abaixo.</p>' : ''}
   <p style="margin-top:12px;font-size:13px;line-height:1.6;color:#666">Qualquer outra dúvida, fale comigo pelo <a href="https://wa.me/5511989211178" style="color:#888">WhatsApp</a> ou envie um e-mail para <a href="mailto:suporte@lucafchala.com" style="color:#888">suporte@lucafchala.com</a>.</p>
   <p style="margin-top:16px;font-size:12px;color:#bbb">Luca F. Chala · fotos.lucafchala.com</p>
 </div>`;

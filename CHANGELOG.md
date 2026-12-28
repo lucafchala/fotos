@@ -24,6 +24,7 @@ divergirem, e se o README ficar para trás.
 ## [6.36.2] — ainda não publicada
 
 - **A foto removida a pedido fica no Drive, e o site não pede mais para apagar.** Decisão do dono: a remoção tira a foto do site, e o arquivo fica guardado. O e-mail de segunda-feira "Foto removida a pedido ainda está no Drive" não sai mais, e a folha "Falta apagar do Drive" sumiu do painel. O pedido resolvido diz em que pasta a foto está ("Guardada no Drive"). O aviso de arquivo que voltou à pasta continua, sem pedir nada. Pedido novo, prazo e foto que ainda aparece no site avisam como antes.
+- **Os textos do site dizem que o arquivo original fica no Drive.** O e-mail a quem pediu a remoção prometia limpar a pasta do evento, e os Termos, a política de privacidade e os documentos de *Legal* falavam em apagar de lá. Agora dizem o que acontece: a foto sai do site, o original continua guardado, e quem tem o link da pasta ainda pode vê-lo.
 - **Painel: "Remover da galeria" responde mais rápido.** A resposta esperava até 6 segundos pela leitura das outras pastas do Drive, só para montar aquela lista.
 
 ## [6.36.1] — 27/12/2026

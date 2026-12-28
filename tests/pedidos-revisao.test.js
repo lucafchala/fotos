@@ -85,10 +85,11 @@ describe('o que sai por e-mail', () => {
     await sendResolvedEmail(env, { email: 'ana@example.com', origem: 'galeria', eventTitle: 'Festa' });
     expect(emails[0].html).toContain('saiu da galeria do site');
     expect(emails[0].html).not.toContain('arquivo público');
-    // O que ainda não terminou é dito: o Google e a pasta do Drive não saem na hora.
-    expect(emails[0].html).toContain('mais alguns dias para sumir também da busca do Google e da pasta do evento no Google Drive');
+    // O que não sai na hora é dito, e o que fica também: o arquivo guardado no Drive (28/12/2026).
+    expect(emails[0].html).toContain('mais alguns dias para sumir também da busca do Google. O arquivo original continua guardado no Drive, e quem tem o link da pasta ainda pode vê-lo.');
+    expect(emails[0].html).not.toMatch(/limpo à mão|apag/);
     await sendResolvedEmail(env, { email: 'ana@example.com', origem: 'form', eventTitle: 'Festa' });
-    expect(emails[1].html).not.toContain('Google Drive');
+    expect(emails[1].html).not.toContain('Drive');
   });
 
   it('alerta de login recusado pelo Resend: tenta de novo, e o healthz sabe', async () => {

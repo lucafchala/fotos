@@ -111,10 +111,9 @@ Pedidos de remoção: painel → aba **Pedidos** (o cartão diz até quando resp
   ocultada pelo olho, inclusive pela editora, aparece no fim da mesma aba se
   estiver no ar em outro projeto.
   Só apagar o arquivo da pasta do Drive é mais lento: os rostos ficam no índice
-  por 30 dias. Depois, apagar o arquivo no Drive: quem tem o link da pasta ainda
-  o vê. O painel mostra o link de cada um (o da pasta do Instagram e o da de vídeos
-  também) logo depois de remover, e no cartão resolvido; às segundas, um e-mail
-  lembra do que ainda não foi apagado. O mesmo arquivo mandado de novo não aparece:
+  por 30 dias. O arquivo original continua guardado no Drive, e quem tem o link da
+  pasta ainda pode vê-lo; o cartão resolvido mostra onde está cada um (o da pasta do
+  Instagram e o da de vídeos também). O mesmo arquivo mandado de novo não aparece:
   o envio recusa, e o que voltar pela pasta é ocultado, com e-mail ao dono. Se for
   capa do projeto, trocar a capa pelo painel. Se a foto já aparece no Google e o caso
   é urgente (menor, sempre), pedir também a remoção no Search Console, pelo
