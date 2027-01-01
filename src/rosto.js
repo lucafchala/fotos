@@ -135,7 +135,7 @@ export function uneBuscasDeRosto(lista) {
     }
     for (const f of r.faces || []) faces.add(f);
   }
-  const resultados = [...porFoto.values()].sort((a, b) => b.sim - a.sim).slice(0, ROSTO_MAX_RESULTADOS);
+  const resultados = soAsPrimeirasComCaixa([...porFoto.values()].sort((a, b) => b.sim - a.sim).slice(0, ROSTO_MAX_RESULTADOS));
   return { tipo: 'ok', resultados, faces: [...faces] };
 }
 
@@ -168,9 +168,25 @@ export function ehAcelerado(e) {
 }
 
 /**
- * @typedef {{ cap: string, id: string, sim: number }} AchadoRosto
+ * `b`: onde o rosto está na foto (esquerda, topo, largura e altura, de 0 a 1): a
+ * retrospectiva entra na foto até ele. Só nas mais parecidas.
+ * @typedef {{ cap: string, id: string, sim: number, b?: number[] }} AchadoRosto
  * @typedef {{ tipo: 'ok', resultados: AchadoRosto[], faces?: string[] } | { tipo: 'sem-rosto' } | { tipo: 'saiu' } | { tipo: 'sem-indice' }} ResultadoBusca
  */
+
+/** Quantos achados levam a caixa do rosto: bastam as mais parecidas, e cada uma pesa 25 bytes. */
+const COM_CAIXA = 80;
+
+/** @param {any} face o rosto do índice que casou @returns {{ b?: number[] }} */
+function caixaDoRosto(face) {
+  const c = face && face.BoundingBox;
+  if (!c) return {};
+  const b = [c.Left, c.Top, c.Width, c.Height].map(x => Math.round(Math.min(1, Math.max(0, Number(x))) * 1000) / 1000);
+  return b.every(Number.isFinite) && b[2] > 0 && b[3] > 0 ? { b } : {};
+}
+
+/** @param {AchadoRosto[]} achados já na ordem @returns {AchadoRosto[]} */
+const soAsPrimeirasComCaixa = achados => achados.map((a, i) => (i < COM_CAIXA || !a.b ? a : { cap: a.cap, id: a.id, sim: a.sim }));
 
 /**
  * Busca as fotos do álbum com o rosto da selfie. Lança ErroAws em falha da
@@ -218,7 +234,7 @@ export async function buscaPorRosto(cred, slug, imagem, ocultas, opcoes = {}) {
       const sim = Math.round(Number(m.Similarity) * fator * 10) / 10;
       if (!(sim >= 0)) continue;
       const antes = porFoto.get(alvo.id);
-      if (!antes || antes.sim < sim) porFoto.set(alvo.id, { cap: alvo.cap, id: alvo.id, sim });
+      if (!antes || antes.sim < sim) porFoto.set(alvo.id, { cap: alvo.cap, id: alvo.id, sim, ...caixaDoRosto(m.Face) });
     }
   };
   const diretos = Array.isArray(r.FaceMatches) ? r.FaceMatches : [];
@@ -243,7 +259,7 @@ export async function buscaPorRosto(cred, slug, imagem, ocultas, opcoes = {}) {
   const extras = await Promise.all(sementes.map(s => rekognition(cred, 'SearchFaces', { CollectionId: c.principal, FaceId: s.id, MaxFaces: 4096, FaceMatchThreshold: ROSTO_LIMIAR_SEMENTE }, opcoes)
     .then(x => ({ x, fator: s.sim / 100 }), () => null)));
   for (const e of extras) if (e && Array.isArray(e.x.FaceMatches)) junta(e.x.FaceMatches, e.fator);
-  const resultados = [...porFoto.values()].sort((a, b) => b.sim - a.sim).slice(0, ROSTO_MAX_RESULTADOS);
+  const resultados = soAsPrimeirasComCaixa([...porFoto.values()].sort((a, b) => b.sim - a.sim).slice(0, ROSTO_MAX_RESULTADOS));
   // As sementes voltam ao aparelho (v3.8.3): são rostos do ÍNDICE DO ÁLBUM
   // (nunca a selfie) e servem para atualizar "minhas fotos" quando chegam
   // fotos novas, sem outra selfie (atualizaPorFaces).
@@ -313,10 +329,10 @@ export async function atualizaPorFaces(cred, slug, faces, ocultas, opcoes = {}) 
       const sim = Math.round(Number(m.Similarity) * 10) / 10;
       if (!(sim >= ROSTO_LIMIAR)) continue;
       const antes = porFoto.get(alvo.id);
-      if (!antes || antes.sim < sim) porFoto.set(alvo.id, { cap: alvo.cap, id: alvo.id, sim });
+      if (!antes || antes.sim < sim) porFoto.set(alvo.id, { cap: alvo.cap, id: alvo.id, sim, ...caixaDoRosto(m.Face) });
     }
   }
-  return { tipo: 'ok', resultados: [...porFoto.values()].sort((a, b) => b.sim - a.sim).slice(0, ROSTO_MAX_RESULTADOS) };
+  return { tipo: 'ok', resultados: soAsPrimeirasComCaixa([...porFoto.values()].sort((a, b) => b.sim - a.sim).slice(0, ROSTO_MAX_RESULTADOS)) };
 }
 
 /**

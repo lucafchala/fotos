@@ -136,6 +136,11 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   ordem de ano, quem fotografou, recado final e Pix para apoiar o projeto.
   Cada evento mora em `entrenos2026.com/<evento>`. A faixa de eventos mostra
   "N de 25", e as setas de anterior/próximo seguem a mesma ordem (6.0.8).
+- **Retrospectiva.** Histórias em tela cheia com as fotos do álbum, no espírito do
+  Spotify Wrapped: a da turma, pelo anel ao lado do título, e a de cada pessoa, que sai
+  do resultado da busca pelo rosto (em quantas fotos aparece, onde tudo começou, e a
+  câmera que entra na foto até ela). Vira vídeo vertical para os stories, feito no
+  próprio aparelho (6.37.0).
 - **Busca pelo rosto.** A pessoa tira uma selfie (a câmera pega três quadros em
   sequência: de frente, virar, sorrir) e vê as fotos em que aparece, em todos
   os eventos ("minhas fotos"). A busca é em etapas: a 1ª selfie procura sozinha

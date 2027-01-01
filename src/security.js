@@ -44,7 +44,8 @@ const PERMISSIONS_POLICY = [
   // O Turnstile pede picture-in-picture no iframe dele; negar só enchia o
   // console de "Permissions policy violation" (v3.9.3).
   'microphone=()', 'midi=()', 'payment=()', `picture-in-picture=(self "${CSP_YT_PLAYER}" "${CSP_TURNSTILE}")`,
-  'publickey-credentials-get=()', 'screen-wake-lock=()', 'serial=()',
+  // A tela acesa é da apresentação e da retrospectiva: sem isto ela apaga no meio.
+  'publickey-credentials-get=()', 'screen-wake-lock=(self)', 'serial=()',
   // Sem web-share (v3.9.3): o Chrome não reconhece a diretiva e avisava em
   // toda página; o padrão dela já é 'self', que é o que o site usa.
   'storage-access=()', 'usb=()',

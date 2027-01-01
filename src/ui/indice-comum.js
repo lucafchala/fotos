@@ -228,7 +228,7 @@ export function rostoHTML(base, { semIsca = false, cartao = false, folha = false
       <div class="rs-acoes"><button type="button" class="rs-btn" id="rs-cam-cancelar">Cancelar</button></div>
     </div>
   </dialog>
-  <section class="rs-res" id="rs-res" hidden aria-live="polite"><h2 id="rs-res-t" tabindex="-1"></h2><p id="rs-res-sub"></p><div class="rs-baixar" id="rs-baixar" hidden></div><div class="rs-grupos" id="rs-grade"></div>${cartao ? '<p class="rs-cartao-linha" id="rs-cartao-linha" hidden><button type="button" class="rs-btn rs-btn-1" id="rs-cartao-abrir">Criar cartão para os stories</button></p>' : ''}<p class="rs-de-novo"><button type="button" class="rs-btn" id="rs-de-novo">Tentar com outra selfie</button> <button type="button" class="rs-link" id="rs-esquecer">Esquecer neste aparelho</button></p></section>
+  <section class="rs-res" id="rs-res" hidden aria-live="polite"><h2 id="rs-res-t" tabindex="-1"></h2><p id="rs-res-sub"></p><div class="rs-baixar" id="rs-baixar" hidden></div><div class="rs-grupos" id="rs-grade"></div>${cartao ? '<p class="rs-cartao-linha" id="rs-cartao-linha" hidden><button type="button" class="rs-btn rs-btn-1" id="rs-retro" hidden>Ver a minha retrospectiva</button> <button type="button" class="rs-btn rs-btn-1" id="rs-cartao-abrir">Criar cartão para os stories</button></p>' : ''}<p class="rs-de-novo"><button type="button" class="rs-btn" id="rs-de-novo">Tentar com outra selfie</button> <button type="button" class="rs-link" id="rs-esquecer">Esquecer neste aparelho</button></p></section>
   ${cartao ? `<dialog class="rs rs-cartao" id="rs-cartao" aria-labelledby="rs-cartao-t">
     <h2 id="rs-cartao-t">Seu cartão</h2>
     <p class="rs-cartao-sub">Feito aqui no seu celular, com as suas melhores fotos. Nada é enviado: só sai daqui se você compartilhar.</p>
@@ -883,6 +883,7 @@ export const SCRIPT_ROSTO = `(function () {
       desenhaGrupos(grade, lista);
       cartaoLista = lista;
       if (cartaoLinha) cartaoLinha.hidden = !lista.length;
+      poeRetro(lista);
       if (talvez.length) {
         var tz = document.createElement('section');
         tz.className = 'rs-talvez';
@@ -907,6 +908,19 @@ export const SCRIPT_ROSTO = `(function () {
     t.focus({ preventScroll: !!restaurando });
     sec.scrollIntoView({ behavior: restaurando ? 'auto' : 'smooth', block: 'start' });
   }
+
+  // A retrospectiva da pessoa (src/ui/retro.js): as fotos certas, por evento, na ordem da
+  // linha do tempo. Só com fotos que bastem para uma história.
+  var bRetro = document.getElementById('rs-retro');
+  function poeRetro(lista) {
+    if (!bRetro) return;
+    var tem = !!window.fotosRetroAbre && lista.length >= 6 && porEvento(lista).length >= 2;
+    bRetro.hidden = !tem;
+    document.getElementById('rs-cartao-abrir').classList.toggle('rs-btn-1', !tem);
+  }
+  if (bRetro) bRetro.addEventListener('click', function () {
+    window.fotosRetroAbre(bRetro, porEvento(cartaoLista), cartaoLista.length);
+  });
 
   // Cartão "minhas fotos" para os stories (v3.9.0): montado AQUI, num canvas,
   // com as fotos do resultado (as mesmas miniaturas assinadas da grade, do

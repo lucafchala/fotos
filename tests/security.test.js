@@ -268,6 +268,8 @@ describe('cabeçalhos de segurança', () => {
     expect(h['X-Permitted-Cross-Domain-Policies']).toBe('none');
     expect(h['Permissions-Policy']).toMatch(/camera=\(\)/);
     expect(h['Permissions-Policy']).toMatch(/geolocation=\(\)/);
+    // A apresentação e a retrospectiva mantêm a tela acesa; negado, ela apaga no meio.
+    expect(h['Permissions-Policy']).toContain('screen-wake-lock=(self)');
   });
 
   it('a câmera só onde a página pede (a tela do pedido de acesso), e só para a própria origem', () => {

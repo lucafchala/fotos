@@ -81,6 +81,16 @@ Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (
 - **Ajuda:** `/ajuda` e `/ajuda/<tema>` no domínio do álbum (`/galeria/<slug>/ajuda` no site). O texto mora só em `src/ui/ajuda.js` (`TEMAS_DE_AJUDA`); mudou um botão ou um comportamento, muda lá. O tema *Apoiar* só aparece com Pix cadastrado.
 - **Cartão "minhas fotos":** montado no celular (canvas), com as miniaturas assinadas do próprio site. Nada vai ao servidor. **Só no álbum** (projeto com Texto de abertura, 6.8.0): a galeria comum não o oferece nem fala dele na ajuda (`rostoHTML({ cartao: true })` e `rs-dados.cartao`, ligados só em `galeria-indice` no modo álbum).
 
+### A retrospectiva (6.37.0)
+
+Histórias em tela cheia, no espírito do Spotify Wrapped e do Recap do Google Fotos, que viram vídeo. Código em `src/ui/retro.js` (a porta), `retro-js.js` (o tocador) e `mp4-js.js` (o arquivo).
+
+- **A da turma:** o anel ao lado do título do álbum, com `RETRO_MIN_EVENTOS` eventos com capa ou mais. Os eventos, os anos e as capas saem da própria página: a capa que o dono escolheu para o evento é a que aparece. Não há texto nem foto para cadastrar.
+- **A de cada pessoa:** no resultado da busca pelo rosto, com 6 fotos certas de 2 eventos ou mais (as de "Talvez seja você" ficam de fora). Conta em quantas fotos ela aparece, onde tudo começou, o evento em que mais apareceu, e entra numa foto até o rosto dela. **Trocar fotos**, no fim, põe outra do mesmo evento.
+- **O zoom** usa `b`, a posição do rosto que a Amazon já devolvia na busca e era descartada. Vai só nas 80 mais parecidas, só para quem fez a busca, e não é guardada no site.
+- **O vídeo** sai em MP4 vertical (1080 × 1920; 720 × 1280 no aparelho que não dá conta), sem som, montado quadro a quadro no aparelho. Precisa de WebCodecs (iPhone com iOS 16.4 em diante); sem ele, oferece a imagem. Nada vai ao servidor.
+- O tocador (10 KB) só é baixado no toque. As fotos entram e saem da memória conforme a cena: dezenas abertas derrubam um celular.
+
 ### Fotos pelo próprio site e o R2 (v3.8.3)
 - As páginas pedem `/f/<id>/<largura>?k=<álbum>.<assinatura>`; o site busca no Google uma vez e guarda no cache da Cloudflare e no navegador por 4 horas (`FOTO_CACHE_S`; era uma semana até a 3.8.7).
 - **Só fotos de álbum do site (v3.8.8).** O `k` é a assinatura do site para aquela foto naquele álbum (`assinadorDeFotos`, em `src/foto-rota.js`); só as páginas a emitem. Antes de buscar qualquer coisa, a rota confere a assinatura, se o público pode ver o álbum (a regra única, abaixo) e se a foto não está oculta. Fora disso responde 404. Endereço antigo, sem `k`, não funciona mais.

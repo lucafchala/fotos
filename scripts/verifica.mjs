@@ -14,7 +14,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 /** Roteiro → em quantas partes. Do mais demorado para o mais rápido. */
-const ROTEIROS = { galeria: 4, evento: 2, painel: 2, celular: 2, envio: 1, previa: 1 };
+const ROTEIROS = { galeria: 4, evento: 2, painel: 2, celular: 2, envio: 1, retro: 1, previa: 1 };
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
 const pedidos = process.argv.slice(2);

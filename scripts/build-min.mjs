@@ -19,12 +19,13 @@ import { transform } from 'esbuild';
 import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { PAINEL_JS } from '../src/ui/painel-js.js';
+import { RETRO_JS } from '../src/ui/retro-js.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** @type {Record<string, { path: string, js: string }>} */
 const min = {};
-for (const a of [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS]) {
+for (const a of [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS, RETRO_JS]) {
   const { code } = await transform(a.texto, { minify: true, target: 'es2020', legalComments: 'none', charset: 'utf8' });
   min[a.nome] = { path: a.path, js: code };
   console.log(`${a.path}: ${a.texto.length} -> ${code.length} bytes`);

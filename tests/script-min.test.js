@@ -11,9 +11,10 @@ import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { dashboardHTML } from '../src/ui/dashboard.js';
 import { PAINEL_JS } from '../src/ui/painel-js.js';
+import { RETRO_JS } from '../src/ui/retro-js.js';
 import worker from '../src/index.js';
 
-const FONTES = [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS];
+const FONTES = [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS, RETRO_JS];
 
 describe.each(FONTES.map(a => /** @type {const} */ ([a.nome, a])))('script %s minificado', (nome, a) => {
   it('o gerado é o do fonte de hoje (rode npm run build:min)', async () => {
@@ -35,7 +36,7 @@ describe('o pacote que se publica', () => {
     });
     const arquivos = Object.keys(r.metafile.inputs);
     expect(arquivos).toContain('src/content/min.js');
-    expect(arquivos.filter(f => /^src\/ui\/(galeria|painel)-js|script-asset/.test(f))).toEqual([]);
+    expect(arquivos.filter(f => /^src\/ui\/(galeria|painel|retro|mp4)-js|script-asset/.test(f))).toEqual([]);
     expect(Object.keys(SCRIPTS).sort()).toEqual(FONTES.map(a => a.nome).sort());
   });
 });

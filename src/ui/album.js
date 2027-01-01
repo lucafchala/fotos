@@ -26,6 +26,7 @@ import { ROSTO_CSS, ROSTO_FOLHA_CSS, BUSCA_CSS } from './indice-comum.js';
 import { GALERIA_ESTILOS, DOMINIOS_DE_ALBUM, PALETA_ALBUM as P, AUTOR_PADRAO } from '../config.js';
 import { brCodePix } from '../pix.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
+import { anelHTML, retroHTML, RETRO_CSS, RETRO_MIN_EVENTOS } from './retro.js';
 import { qrLinhas } from '../qr.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -400,7 +401,11 @@ export function albumHTML(p) {
   const buscaRes = p.buscaFotos && corteBusca > 0 ? p.buscaFotos.slice(corteBusca) : '';
   // Aviso de fotos novas no celular (v3.8.4): o script mostra o botão quando
   // o navegador sabe receber aviso (no iPhone, só com o site na Tela de Início).
-  const cabecalho = () => `${kicker ? `<span class="al-kick">${escape(kicker)}</span>` : ''}<h1 class="al-tit">${escape(titulo)}</h1>${intro ? `<div class="al-intro">${intro}</div>` : ''}${meta ? `<p class="al-meta">${escape(meta)}</p>` : ''}${p.acessoComo ? `<p class="al-meta al-entrou">Você entrou como <b>${escape(p.acessoComo)}</b></p>` : ''}${botoes}${linhaLinks}${dicaEnvio}`;
+  // A retrospectiva da turma (src/ui/retro.js): o anel fica ao lado do título.
+  const capaDoAnel = heroi[0] || dosCaps[0] || '';
+  const comAnel = !fechado && !!capaDoAnel && dosCaps.length >= RETRO_MIN_EVENTOS && !!assina(capaDoAnel);
+  const h1 = `<h1 class="al-tit">${escape(titulo)}</h1>`;
+  const cabecalho = () => `${kicker ? `<span class="al-kick">${escape(kicker)}</span>` : ''}${comAnel ? `<div class="al-tit-linha">${h1}${anelHTML(urlFoto(capaDoAnel, 320, assina))}</div>` : h1}${intro ? `<div class="al-intro">${intro}</div>` : ''}${meta ? `<p class="al-meta">${escape(meta)}</p>` : ''}${p.acessoComo ? `<p class="al-meta al-entrou">Você entrou como <b>${escape(p.acessoComo)}</b></p>` : ''}${botoes}${linhaLinks}${dicaEnvio}`;
 
   /** @type {string} */
   let primeiraTela;
@@ -516,6 +521,7 @@ export function albumHTML(p) {
   <style>
     ${fontFaceAlbumCSS()}
     ${CSS_BASE}
+    ${RETRO_CSS}
     ${cssEstilo}
     ${ROSTO_CSS}
     ${p.rostoDialog ? ROSTO_FOLHA_CSS : ''}
@@ -545,6 +551,7 @@ export function albumHTML(p) {
     ${marca && marca.aviso ? `<p class="al-aviso">${escape(marca.aviso)}</p>` : ''}
     <div class="al-legal">${footerLegalLinksHTML(marca ? 'https://fotos.lucafchala.com' : '')}</div>
   </footer>
+  ${!fechado && (comAnel || p.botaoRosto) ? retroHTML({ titulo: marca ? marca.nome : titulo, selo: kicker, endereco: canonico.replace('https://', '').replace(/\/$/, '') }, p.nonce || '') : ''}
   ${p.scripts}
   ${estilo === 'tela-cheia' && heroi.length > 1 ? `<script nonce="${p.nonce || ''}">${SCRIPT_TROCA}</script>` : ''}
   ${apoio ? `<script nonce="${p.nonce || ''}">${SCRIPT_PIX}</script>` : ''}
@@ -1026,6 +1033,15 @@ ${troca}
 .al-hero:not(.al-sem-foto) .al-hero-txt::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.86) 6rem,rgba(0,0,0,.92))}
 .al-hero-txt>*{position:relative}
 .al-hero .al-tit{font-size:clamp(2.5rem,9vw,4.5rem);margin:.5rem 0 0}
+/* No celular a foto deitada virava um recorte ampliado, escondido atrás do texto. Aqui ela
+   fica inteira numa faixa no alto, e o texto começa onde a sombra já dá 4.5:1. */
+@media (max-width:700px){
+.al-hero:not(.al-sem-foto){--faixa:clamp(230px,38svh,420px)}
+.al-hero:not(.al-sem-foto) .al-slides{position:absolute;inset:0 0 auto;height:var(--faixa);overflow:hidden}
+.al-hero:not(.al-sem-foto) .al-slides::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,10,0) 40%,rgba(10,10,10,.86) calc(100% - 5rem),var(--bg))}
+.al-hero:not(.al-sem-foto) .al-hero-txt{align-self:flex-start;padding-top:calc(var(--faixa) - 5rem)}
+.al-hero:not(.al-sem-foto) .al-hero-txt::before{content:none}
+}
 .al-desce{position:absolute;z-index:1;left:50%;bottom:.5rem;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--mudo);font-size:1.4rem}
 .ix-dono+.al-hero{min-height:calc(100svh - 40px)}`;
 }
