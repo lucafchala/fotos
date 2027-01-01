@@ -4,9 +4,10 @@
 // divergirem.
 
 import { honeypotFieldHTML } from '../security.js';
-import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../config.js';
+import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR, AQUECE_LARGURAS, GALERIA_LARGURAS } from '../config.js';
 import { EMBUTIDO_FONTE } from './navegador-embutido.js';
 import { FOLHA_HTML, FOLHA_CSS, BTN_CSS, JS_TEMPO_DO_AVISO } from './galeria-extra.js';
+import { SUBIDA_JS, PIXELS_JS } from './subida.js';
 
 /** O CSS do diálogo e do resultado da busca pelo rosto (usa as variáveis de cor da página). */
 export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;font-size:.7rem;opacity:.75}
@@ -1109,8 +1110,11 @@ export const VISOR_CSS = `
 
 // Fora de crase, dollar-chave e barra invertida: é JS dentro de template literal.
 export const SCRIPT_VISOR = `(function () {
-  var dlg = null, img, nEl, evEl, verA, baixarA, antB, proxB, cheiaB, lista = [], i = 0, x0 = 0, y0 = 0, toque = false, empurrou = false;
-  var LARGURAS = [480, 800, 1200, 1600, 2400, 3200];
+${SUBIDA_JS}${PIXELS_JS}  var dlg = null, img, nEl, evEl, verA, baixarA, antB, proxB, cheiaB, lista = [], i = 0, x0 = 0, y0 = 0, toque = false, empurrou = false;
+  // Abre no que já está no R2; parada na tela, ou ampliada, sobe (src/ui/subida.js).
+  var LARGURAS = ${JSON.stringify(AQUECE_LARGURAS.filter(w => w >= 800))};
+  var MAIORES = ${JSON.stringify(GALERIA_LARGURAS.filter(w => w > Math.max(...AQUECE_LARGURAS)))};
+  var subida = subidaDeFoto();
   // Zoom (v3.8.7): pinça com dois dedos, toque duplo, clique duplo ou rodinha.
   var escala = 1, tx = 0, ty = 0, pinca = null, ultimoToque = 0, ultimoX = 0, ultimoY = 0, arrasto = null, fimDoToque = 0;
   function monta() {
@@ -1231,12 +1235,10 @@ export const SCRIPT_VISOR = `(function () {
     window.addEventListener('popstate', function () { if (dlg.open && empurrou) { empurrou = false; fechaJa(); } });
   }
   // f.k: o álbum e a assinatura da foto (v3.8.8), lidos do link da grade.
-  // A largura da tela em pixels reais, com densidade até 2x (o modo leve do
-  // site), arredondada para cima na lista de larguras.
+  // A largura de abertura, antes de saber a proporção da foto: o lado menor da tela em
+  // pixels reais, com densidade até 2x.
   function larguraAlvo() {
-    var alvo = Math.min(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio || 1, 2) * 1.5;
-    for (var n = 0; n < LARGURAS.length; n++) if (LARGURAS[n] >= alvo) return Math.min(LARGURAS[n], 2400);
-    return 2400;
+    return larguraQueCobre(Math.min(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio || 1, 2) * 1.5, LARGURAS);
   }
   function src(f, w) { return '/f/' + encodeURIComponent(f.id) + '/' + w + (f.k ? '?k=' + encodeURIComponent(f.k) : ''); }
   // Aplica o zoom; a foto não sai da tela. Ampliada, pede a versão maior.
@@ -1253,16 +1255,24 @@ export const SCRIPT_VISOR = `(function () {
     if (escala > 1.3) pedeGrande();
     dlg.classList.toggle('vz-zoom', escala > 1);
   }
-  // Uma vez por foto; a troca só entra depois de carregada.
-  var pedida = null, chegou = null;
+  // tem: a largura que está à vista; 0 enquanto é a miniatura.
+  var tem = 0, pedida = null;
+  function sobe(f, zoom) {
+    subida.agenda(function (maior) {
+      if (lista[i] !== f || (zoom === 1 && (!tem || escala > 1 || redeLenta()))) return false;
+      var px = pixelsNaTela(img) * zoom;
+      var w = larguraQueCobre(px, redeLenta() ? MAIORES.slice(0, 2) : MAIORES);
+      if (px <= tem || w <= tem) return false;
+      maior.src = src(f, w);
+      maior.vzLargura = w;
+      return true;
+    }, function (maior) { if (lista[i] === f) { tem = maior.vzLargura; img.src = maior.src; } }, zoom > 1 ? 0 : undefined);
+  }
+  // Uma vez por foto.
   function pedeGrande() {
-    var f = lista[i];
-    if (pedida === f) return;
-    pedida = f;
-    var url = src(f, LARGURAS[LARGURAS.length - 1]);
-    var p = new Image();
-    p.onload = function () { if (lista[i] === f && pedida === f) { chegou = f; img.src = url; } };
-    p.src = url;
+    if (pedida === lista[i]) return;
+    pedida = lista[i];
+    sobe(pedida, 2.5);
   }
   function alterna(x, y) {
     if (escala > 1) { aplica(1, 0, 0); return; }
@@ -1275,15 +1285,16 @@ export const SCRIPT_VISOR = `(function () {
     var f = lista[i];
     var w = larguraAlvo();
     var cheia = src(f, w);
+    subida.larga();
     aplica(1, 0, 0);
-    pedida = chegou = null;
+    pedida = null; tem = 0;
     // Na hora, a miniatura da grade (já está em cache); a foto boa entra quando
     // chega. Antes o visor esperava a foto grande com a anterior borrada.
     img.removeAttribute('srcset');
     img.classList.add('carregando');
     img.src = src(f, 400);
     var pre = new Image();
-    pre.onload = function () { if (lista[i] === f && chegou !== f) img.src = cheia; };
+    pre.onload = function () { if (lista[i] === f && !tem) { tem = w; img.src = cheia; if (escala === 1) sobe(f, 1); } };
     pre.src = cheia;
     nEl.textContent = (i + 1) + ' de ' + lista.length;
     evEl.textContent = f.ev || '';
@@ -1296,7 +1307,7 @@ export const SCRIPT_VISOR = `(function () {
     [i + 1, i + 2, i + 3, i + 4, i - 1].forEach(function (j) { if (lista[j]) { var p = new Image(); p.src = src(lista[j], w); } });
     if (f.aoAbrir) f.aoAbrir();
   }
-  function fechaJa() { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); dlg.close(); img.removeAttribute('src'); img.removeAttribute('srcset'); }
+  function fechaJa() { subida.larga(); if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); dlg.close(); img.removeAttribute('src'); img.removeAttribute('srcset'); }
   function fecha() { if (empurrou) { empurrou = false; history.back(); } fechaJa(); }
   window.fotosVisor = function (itens, k) {
     if (!dlg) monta();

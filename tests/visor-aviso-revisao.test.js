@@ -5,16 +5,22 @@ import { SCRIPT_VISOR, SCRIPT_AVISO } from '../src/ui/indice-comum.js';
 import { domFalso, assenta } from './helpers/dom-falso.js';
 
 describe('o visor: ampliar pede a foto maior (B14)', () => {
-  it('troca o src pela maior largura', async () => {
-    const t = domFalso('');
+  it.each([
+    ['iPhone', 390, 844, 3, 1200, 3200], // 390 × 3 × 2,5 = 2925
+    ['computador comum', 1440, 900, 1, 1600, 4096], // 1350 × 2,5 = 3375
+    ['MacBook', 1440, 900, 2, 2048, 6400], // 1350 × 2 × 2,5 = 6750: a maior que há
+  ])('%s: abre no que já está no R2 e, ampliada, pede a que cobre a foto', async (_n, offsetWidth, offsetHeight, devicePixelRatio, abre, amplia) => {
+    const t = domFalso('', { innerWidth: offsetWidth, innerHeight: offsetHeight, devicePixelRatio });
     t.roda(SCRIPT_VISOR);
     t.window.fotosVisor([{ id: 'FOTO_DE_TESTE_1', k: 'a.x' }], 0);
     await assenta();
     const img = t.document.querySelector('.vz-img');
-    expect(img.src).not.toContain('/3200');
+    Object.assign(img, { offsetWidth, offsetHeight, naturalWidth: 3, naturalHeight: 2 });
+    expect(img.src).toBe(`/f/FOTO_DE_TESTE_1/${abre}?k=a.x`);
     img.dispara('dblclick', { clientX: 10, clientY: 10 });
+    await new Promise(r => setTimeout(r, 5));
     await assenta();
-    expect(img.src).toBe('/f/FOTO_DE_TESTE_1/3200?k=a.x');
+    expect(img.src).toBe(`/f/FOTO_DE_TESTE_1/${amplia}?k=a.x`);
   });
 });
 

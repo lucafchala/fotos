@@ -220,7 +220,7 @@ export function domFalso(html, globais = {}) {
     clearTimeout: (/** @type {any} */ t) => globalThis.clearTimeout(t),
     setInterval: (/** @type {any} */ f, /** @type {number} */ ms) => globalThis.setInterval(f, ms),
     clearInterval: (/** @type {any} */ t) => globalThis.clearInterval(t),
-    Image: class { set src(/** @type {string} */ v) { this._src = v; queueMicrotask(() => { if (this.onload) this.onload(); }); } get src() { return this._src; } },
+    Image: class { set src(/** @type {string} */ v) { this._src = v; queueMicrotask(() => { if (this.onload) this.onload(); }); } get src() { return this._src; } removeAttribute() {} },
     ...globais,
   };
   win.window = win;

@@ -586,6 +586,42 @@ const miniaturasNaTela = (/** @type {import('playwright-core').Page} */ page) =>
   const m = img.currentSrc.match(/\/f\/([A-Za-z0-9_-]+)\/(\d+)/);
   return { id: m ? m[1] : '', w: m ? Number(m[2]) : 0, css: r.width, naTela: r.bottom > 0 && r.top < window.innerHeight && r.width > 0 };
 }).filter(x => x.naTela && x.id));
+// Rolando rápido (regra do dono: qualidade máxima quando a rede deixa, podendo carregar
+// a menor antes). Na rede que não dá conta, a miniatura entra leve e sobe quando o dedo
+// para; na boa, entra cheia sempre.
+/** Arremesso de dedo: 3.000 px/s por 1,2 s, e para. @param {import('playwright-core').Page} page */
+const arremessa = page => page.evaluate(async () => {
+  const t0 = performance.now(), y0 = window.scrollY;
+  for (let t = 0; t < 1200; t = performance.now() - t0) { window.scrollTo(0, y0 + t * 3); await new Promise(requestAnimationFrame); }
+});
+await cenario('Rolando rápido', async () => {
+  /** Cada foto pedida durante o arremesso e as larguras dela, na ordem. @param {number} cheiaMs */
+  const rola = async cheiaMs => {
+    const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, atrasoFoto: (/** @type {number} */ _n, /** @type {number} */ w) => w >= 400 && w !== 500 ? cheiaMs : 30 });
+    // Umas telas devagar, para a página saber quanto demora a cheia.
+    for (let k = 0; k < 2; k++) { await page.evaluate(() => window.scrollBy(0, window.innerHeight * 0.6)); await espera(page, 1400); }
+    const antes = estado.lh3.length;
+    await arremessa(page);
+    /** @type {Map<string, number[]>} */
+    const pedidas = new Map();
+    // Com a tela parada: de cada miniatura à vista, a largura que mostra e a que cobriria a tela.
+    const naTela = () => page.evaluate(() => [...document.querySelectorAll('.g-grade .g-t img')].map(x => /** @type {HTMLImageElement} */ (x)).filter(x => { const r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; }).map(x => ({ w: Number(x.currentSrc.match(/\/f\/[^/]+\/(\d+)/)?.[1] || 0), precisa: x.getBoundingClientRect().width * 3 })));
+    const fim = Date.now() + 9000;
+    let tela = await naTela();
+    while (Date.now() < fim && !(tela.length && tela.every(x => x.w >= Math.min(x.precisa, 1600)))) { await espera(page, 200); tela = await naTela(); }
+    for (const x of estado.lh3.slice(antes)) pedidas.set(x.id, [...(pedidas.get(x.id) || []), x.w]);
+    registra(estado.erros.length === 0, 'Rolando rápido: sem erro de JS', estado.erros);
+    await ctx.close();
+    return { pedidas, tela, cheia: tela.length >= 2 && tela.every(x => x.w >= Math.min(x.precisa, 1600)) };
+  };
+  const boa = await rola(30), lenta = await rola(700);
+  const duasVezes = [...boa.pedidas.values()].filter(ws => ws.length > 1).length;
+  registra(boa.pedidas.size >= 6 && duasVezes === 0, 'Rolando rápido, rede boa: cada miniatura já entra cheia', { fotos: boa.pedidas.size, duasVezes });
+  const ambas = [...lenta.pedidas].filter(([id]) => boa.pedidas.has(id));
+  const leves = ambas.filter(([id, ws]) => ws[0] < /** @type {number[]} */ (boa.pedidas.get(id))[0]).length;
+  registra(ambas.length >= 6 && leves >= ambas.length * 0.8, 'Rolando rápido, rede que não dá conta: a miniatura entra leve', { fotos: ambas.length, leves });
+  registra(boa.cheia && lenta.cheia, 'Rolando rápido: parado o dedo, a tela fica na densidade cheia, nas duas redes', { boa: boa.tela, lenta: lenta.tela });
+});
 await cenario('Rede muito ruim: 2G', async () => {
   const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, conexao: '2g', atrasoFoto: () => 300 });
   await page.waitForFunction(() => [...document.querySelectorAll('.g-grade .g-t img')].filter(i => /** @type {HTMLImageElement} */ (i).getBoundingClientRect().top < window.innerHeight).every(i => i.classList.contains('ok')), null, { timeout: 15000 }).catch(() => {});

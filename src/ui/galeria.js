@@ -44,6 +44,7 @@ import { rotuloDoPeriodo } from './album.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { scriptAsset } from './script-asset.js';
+import { SUBIDA_JS } from './subida.js';
 import { MOTIVOS_HTML } from './motivos-remocao.js';
 import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 
@@ -1193,7 +1194,7 @@ function listaComE(nomes) {
 const SCRIPT = `
 (function () {
   'use strict';
-  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; aberta, o
+${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; aberta, o
   // evento atual já aparece.
   const menuEv = /** @type {HTMLDetailsElement | null} */ (document.getElementById('g-ev-menu'));
   if (menuEv) {
@@ -1655,7 +1656,7 @@ const SCRIPT = `
     }
     if (!passadas.length && !aSubir.length) return;
     if (performance.now() - ultimaRolagem < 400) { setTimeout(agendaFila, 450); return; }
-    while (subindo.length < 2 && aSubir.length) sobe(/** @type {Foto} */ (aSubir.shift()));
+    while (subindo.length < (redeRuim ? 2 : 8) && aSubir.length) sobe(/** @type {Foto} */ (aSubir.shift()));
     if (subindo.length) return;
     while (emVoo.length < (redeRuim ? 2 : 4) && passadas.length) {
       const f = /** @type {Foto} */ (passadas.pop());
@@ -1863,6 +1864,22 @@ const SCRIPT = `
     fatorDpr = main.dataset.leve ? fatorLeve : 1;
   }
   const fatorSubida = function () { return main.dataset.leve ? fatorLeve : 1; };
+  // Rolando rápido numa rede que não dá conta da densidade cheia, a miniatura nova
+  // entra leve, para a tela não ficar cinza, e sobe quando o dedo para. Com a rede
+  // boa entra cheia sempre. 1,25 pixel por pixel da tela: cai nas larguras que já
+  // estão no R2 (AQUECE_LARGURAS).
+  const fatorCorrida = Math.min(1, 1.25 / (window.devicePixelRatio || 1));
+  /** Quanto levaram as últimas miniaturas cheias, em ms. @type {number[]} */
+  const demoras = [];
+  /** @param {number} ms */
+  function mediuCheia(ms) {
+    demoras.push(ms);
+    if (demoras.length > 6) demoras.shift();
+  }
+  function correndo() {
+    if (redeRuim || velocidade < 400 || performance.now() - ultimaRolagem > 150 || demoras.length < 3) return false;
+    return demoras.slice().sort(function (a, b) { return a - b; })[demoras.length >> 1] > 350;
+  }
   // Largura que o navegador escolhe no srcset da grade para um fator.
   /** @param {Foto} f @param {number} k */
   const larguraNaGrade = function (f, k) {
@@ -1893,14 +1910,13 @@ const SCRIPT = `
   }
   /** @param {number} ms */
   function mediuSubida(ms) {
+    mediuCheia(ms);
     if (ms > 8000) { subirDepois = performance.now() + 30000; subidasRapidas = 0; return; }
     subidasRapidas = ms < 1500 ? subidasRapidas + 1 : 0;
     if (subidasRapidas >= 3 && main.dataset.rede === 'medida') saiDaRedeRuim();
   }
   const conexao = /** @type {any} */ (navigator).connection;
   const conexaoRuim = function () { return !!conexao && /^(slow-)?2g$/.test(String(conexao.effectiveType || '')); };
-  // Lenta, ou a pessoa pediu economia de dados (o Safari não diz nenhuma das duas).
-  const redeLenta = function () { return !!conexao && (!!conexao.saveData || /^((slow-)?2g|3g)$/.test(String(conexao.effectiveType || ''))); };
   if (conexaoRuim()) entraRedeRuim('conexao');
   if (conexao && conexao.addEventListener) {
     conexao.addEventListener('change', function () {
@@ -1932,6 +1948,7 @@ const SCRIPT = `
   function mediuTela(f) {
     if (!f._t) return;
     const ms = performance.now() - f._t;
+    if (!f._baixa) mediuCheia(ms);
     lentas.push(ms > 2500);
     lentissimas.push(ms > 6000);
     f._t = 0;
@@ -1976,8 +1993,8 @@ const SCRIPT = `
   function poeSrc(f) {
     if (f.img.srcset) return;
     f._passada = false;
-    f._fator = fatorDpr;
-    f._baixa = redeRuim && fatorDpr < fatorSubida();
+    f._fator = correndo() ? Math.min(fatorDpr, fatorCorrida) : fatorDpr;
+    f._baixa = f._fator < fatorSubida();
     if (f._w) f.img.sizes = tamanhoNaGrade(f);
     f.img.srcset = D.grade.map(function (x) { return lh3(f.id, x) + ' ' + x + 'w'; }).join(', ');
     f.img.src = lh3(f.id, 400);
@@ -2966,45 +2983,30 @@ const SCRIPT = `
     d.srcset = d.gCheio;
     d.gCheio = '';
     el.srcset = d.srcset;
-    largaSubidaLb();
+    subida.larga();
   }
-  // Regra do dono: qualidade máxima quando a rede deixa, carregando a menor
-  // antes para a galeria não travar. Só sobe a foto parada na tela (700 ms): as
-  // vizinhas seguem leves, e passar rápido não espera o Google. A maior chega
-  // inteira num <img> à parte e só então entra: recusada pelo Google, a que
-  // está à vista continua.
-  let subidaLbEm = 0;
-  /** @type {HTMLImageElement | null} */
-  let subidaLb = null;
-  function largaSubidaLb() {
-    clearTimeout(subidaLbEm);
-    if (!subidaLb) return;
-    subidaLb.onload = subidaLb.onerror = null;
-    subidaLb.removeAttribute('srcset');
-    subidaLb = null;
-  }
+  // Só sobe a foto parada na tela: as vizinhas seguem leves, e passar rápido não
+  // espera o Google (src/ui/subida.js).
+  const subida = subidaDeFoto();
   /** @param {any} c */
   function agendaSubidaLb(c) {
-    largaSubidaLb();
+    subida.larga();
     if (!c || !c.data || !c.data.gCheio) return;
-    subidaLbEm = setTimeout(function () {
+    const naTela = function () {
+      const pswp = lightbox && lightbox.pswp;
+      return !!(pswp && pswp.currSlide && pswp.currSlide.content === c);
+    };
+    subida.agenda(function (maior) {
       const el = c.element;
-      const naTela = function () {
-        const pswp = lightbox && lightbox.pswp;
-        return !!(pswp && pswp.currSlide && pswp.currSlide.content === c);
-      };
-      if (!naTela() || !el || !c.data.gCheio) return;
+      if (!naTela() || !el || !c.data.gCheio) return false;
       // Já cobre a tela (no celular, quase sempre): a maior fica para o zoom.
-      if (parseFloat(el.sizes) * (window.devicePixelRatio || 1) <= c.data.gAte) return;
+      if (parseFloat(el.sizes) * (window.devicePixelRatio || 1) <= c.data.gAte) return false;
       // Rede lenta, economia de dados ou aparelho travando: só ao ampliar.
-      if (c.data.gRapido && (redeLenta() || main.dataset.leve)) return;
-      const maior = new Image();
-      subidaLb = maior;
-      maior.onload = function () { if (naTela()) sobeNoVisualizador(c); };
-      maior.onerror = largaSubidaLb;
+      if (c.data.gRapido && (redeLenta() || main.dataset.leve)) return false;
       maior.sizes = el.sizes;
       maior.srcset = c.data.gCheio;
-    }, 700);
+      return true;
+    }, function () { if (naTela()) sobeNoVisualizador(c); });
   }
   /** @type {Foto | null} */
   let focoAoSair = null;
@@ -3145,7 +3147,7 @@ const SCRIPT = `
       });
       lightbox.on('change', function () {
         if (dl) dl.soltaUmToque();
-        largaSubidaLb();
+        subida.larga();
         const atual = lightbox.pswp.currSlide && lightbox.pswp.currSlide.content;
         if (atual && atual.element && atual.element.complete && atual.element.naturalWidth > 0) agendaSubidaLb(atual);
         const f = vistas[lightbox.pswp.currIndex];
@@ -3156,7 +3158,7 @@ const SCRIPT = `
       });
       lightbox.on('close', function () {
         if (dl) dl.soltaUmToque();
-        largaSubidaLb();
+        subida.larga();
         const p = playerAtual();
         if (p) p.desativa();
         clearTimeout(enderecoEm);

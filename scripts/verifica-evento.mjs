@@ -106,7 +106,7 @@ const abertas = [];
 /**
  * @param {{ viewport?: { width: number, height: number }, dpr?: number, turnstile?: 'ok'|'erro'|'bloqueado', html?: string,
  *   driveLink?: (n: number, body: any) => { status: number, json: any },
- *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean, rotaFora?: boolean }} o
+ *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean, rotaFora?: boolean, recusaAcima?: number }} o
  */
 async function abre(o = {}) {
   const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: o.dpr || 3, colorScheme: o.escuro ? 'dark' : 'light' });
@@ -143,6 +143,7 @@ async function abre(o = {}) {
     if (u.pathname === '/evento') return route.fulfill({ status: 200, headers: htmlSecurityHeaders(NONCE), body: o.html || HTML });
     if (u.pathname.startsWith('/f/')) {
       estado.rota.push(u.pathname + u.search);
+      if (o.recusaAcima && Number(u.pathname.split('/')[3]) > o.recusaAcima) return route.fulfill({ status: 502, contentType: 'text/plain', body: 'Foto indisponível.' });
       return o.rotaFora ? route.fulfill({ status: 404, contentType: 'text/plain', body: 'Não encontrada.' }) : route.fulfill({ contentType: 'image/svg+xml', body: FOTO_GRANDE });
     }
     if (u.pathname === '/api/drive-link') {
@@ -181,12 +182,13 @@ try {
   // Largura = a menor da escada (800/1200/1600) que cobre a tela em pixels
   // físicos; formato WebP para quem decodifica. Android e iPhone pelo mesmo
   // critério — nenhum recebe menos pixels do que a própria tela mostra.
-  for (const [nome, viewport, dpr, w] of /** @type {const} */ ([
-    ['iPhone 390@3', { width: 390, height: 844 }, 3, 1200],
-    ['Android 360@2', { width: 360, height: 780 }, 2, 800],
-    ['Android Pixel 412@2.625', { width: 412, height: 915 }, 2.625, 1200],
-    ['Android Galaxy 384@3.75', { width: 384, height: 832 }, 3.75, 1600],
-    ['Desktop 1440@1', { width: 1440, height: 900 }, 1, 1600],
+  // Ampliada (2,2×), a que cobre a foto ampliada; a de mentira daqui é quadrada.
+  for (const [nome, viewport, dpr, w, ampliada] of /** @type {const} */ ([
+    ['iPhone 390@3', { width: 390, height: 844 }, 3, 1200, 3200],
+    ['Android 360@2', { width: 360, height: 780 }, 2, 800, 2048],
+    ['Android Pixel 412@2.625', { width: 412, height: 915 }, 2.625, 1200, 2560],
+    ['Android Galaxy 384@3.75', { width: 384, height: 832 }, 3.75, 1600, 3200],
+    ['Desktop 1440@1', { width: 1440, height: 900 }, 1, 1600, 2048],
   ])) await cenario(`Fotos por aparelho: ${nome}`, async () => {
     const { ctx, page, estado } = await abre({ viewport, dpr });
     await page.waitForTimeout(700);
@@ -202,7 +204,6 @@ try {
     await page.waitForTimeout(400);
     const atual = await page.locator('#c-img').evaluate(i => /** @type {HTMLImageElement} */ (i).currentSrc);
     registra(atual.includes(`FOTO1=w${w}-rw`), `${nome}: ›› troca a foto`, atual.split('/d/')[1]);
-    // Zoom no lightbox: mesma largura alta para todo aparelho.
     // dispatchEvent, não click(): o PNG de 1 px deixa a <img> minúscula demais
     // para o Playwright aceitar um clique "de verdade".
     await page.locator('#c-img').dispatchEvent('click');
@@ -210,7 +211,7 @@ try {
     if (/^(iPhone|Desktop)/.test(nome)) await verificaAxe(page, registra, `${nome}: lightbox aberto (tema claro)`);
     await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 10, clientY: 10 })));
     await page.waitForTimeout(300);
-    registra(estado.fotos.some(f => f === 'FOTO1=w2400-rw'), `${nome}: ampliar pede w2400`, estado.fotos.slice(-2));
+    registra(estado.fotos.some(f => f === `FOTO1=w${ampliada}-rw`), `${nome}: ampliar pede a que cobre a foto ampliada (w${ampliada})`, estado.fotos.slice(-2));
     // Só com o teclado: fechar, voltar à foto e abrir de novo, na mesma foto.
     if (/^Desktop/.test(nome)) for (const tecla of ['Enter', 'Space']) {
       await page.keyboard.press('Escape');
@@ -283,7 +284,7 @@ try {
     registra(new Set(estado.rota.filter(u => u.includes(CAPAS_ROTA[0]))).size === 1, 'capa pela rota: o lightbox usa o mesmo endereço da 1ª foto, sem baixar outra', estado.rota);
     await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 10, clientY: 10 })));
     await page.waitForTimeout(300);
-    registra(estado.rota.includes(`/f/${CAPAS_ROTA[0]}/2400${k}`), 'capa pela rota: ampliar pede w2400 pela rota', estado.rota.slice(-1));
+    registra(estado.rota.includes(`/f/${CAPAS_ROTA[0]}/3200${k}`), 'capa pela rota: ampliar pede a maior pela rota', estado.rota.slice(-1));
     await page.locator('.lb-next').dispatchEvent('click');
     await page.waitForTimeout(400);
     const b = await vista(page.locator('#c-img'));
@@ -310,6 +311,50 @@ try {
     // No máximo a 1ª foto e as vizinhas pré-carregadas antes de a falha chegar.
     registra(estado.rota.length <= 3, `rota fora, ${nome}: a página para de insistir na rota`, estado.rota);
     registra(estado.erros.length === 0, `rota fora, ${nome}: sem erro de JS`, estado.erros);
+    await ctx.close();
+  });
+
+  // ---- 1h. Tela grande: abre rápido e sobe (#551) ----------------------------
+  // Regra do dono: qualidade máxima quando a rede deixa, carregando a menor antes.
+  /** @param {any} estado @param {number} [n] */
+  const larguras = (estado, n = 0) => [...new Set(estado.rota.filter((/** @type {string} */ u) => u.includes(CAPAS_ROTA[n])).map((/** @type {string} */ u) => parseInt(u.split('/')[3], 10)))];
+  /** @param {import('playwright-core').Page} page @param {string} sel @param {number} w */
+  const mostra = (page, sel, w) => page.waitForFunction(([s, l]) => { const i = /** @type {HTMLImageElement} */ (document.querySelector(String(s))); return i.complete && i.naturalWidth > 0 && i.currentSrc.includes(`/${l}?`); }, [sel, w], { timeout: 6000 }).then(() => true, () => false);
+  for (const [nome, viewport, capa, cheia, zoom] of /** @type {const} */ ([
+    ['MacBook', { width: 1440, height: 900 }, 2048, 2560, 6400],
+    ['4K', { width: 1920, height: 1080 }, 2560, 3200, 6400],
+  ])) for (const n of [4, 1]) await cenario(`Tela grande, ${nome}: ${n > 1 ? 'carrossel' : 'foto única'}`, async () => {
+    const rotulo = `${nome}, ${n > 1 ? 'carrossel' : 'foto única'}`;
+    const { ctx, page, estado } = await abre({ html: comRota(n), viewport, dpr: 2 });
+    const sel = n > 1 ? '#c-img' : '.hero-foto img';
+    registra(larguras(estado)[0] === 1600 && await mostra(page, sel, capa), `${rotulo}: a capa abre em 1600 e sobe para ${capa}`, larguras(estado));
+    if (n > 1) registra([1, 2, 3].every(k => larguras(estado, k).every(w => w === 1600)), `${rotulo}: as vizinhas não sobem`, estado.rota);
+    await page.locator(sel).dispatchEvent('click');
+    registra(await mostra(page, '#lb-img', cheia), `${rotulo}: em tela cheia, sobe para ${cheia}`, larguras(estado));
+    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 700, clientY: 400 })));
+    registra(await mostra(page, '#lb-img', zoom), `${rotulo}: ampliada, sobe para ${zoom}`, larguras(estado));
+    registra(estado.fotos.length === 0 && estado.erros.length === 0, `${rotulo}: nada do lh3, sem erro de JS`, [...estado.fotos, ...estado.erros]);
+    await ctx.close();
+  });
+  await cenario('Tela grande: a maior recusada', async () => {
+    const { ctx, page, estado } = await abre({ html: comRota(4), viewport: { width: 1440, height: 900 }, dpr: 2, recusaAcima: 1600 });
+    await page.waitForTimeout(1200);
+    await page.locator('#c-img').dispatchEvent('click');
+    await page.waitForTimeout(1200);
+    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 700, clientY: 400 })));
+    await page.waitForTimeout(600);
+    const l = await vista(page.locator('#lb-img')), c = await vista(page.locator('#c-img'));
+    registra(l.ok && c.ok && l.src.includes('/1600?') && larguras(estado).length > 1 && estado.fotos.length === 0, 'tela grande, recusada a maior: fica a de 1600, pela rota, sem ir ao lh3', { l, c, pedidas: larguras(estado), lh3: estado.fotos });
+    await ctx.close();
+  });
+  await cenario('Tela grande: economia de dados', async () => {
+    const { ctx, page, estado } = await abre({ html: comRota(4), viewport: { width: 1440, height: 900 }, dpr: 2, saveData: true });
+    await page.waitForTimeout(1500);
+    registra(larguras(estado).join() === '1600', 'tela grande com economia de dados: a capa parada não sobe', larguras(estado));
+    await page.locator('#c-img').dispatchEvent('click');
+    await page.waitForTimeout(200);
+    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 700, clientY: 400 })));
+    registra(await mostra(page, '#lb-img', 2048), 'tela grande com economia de dados: ampliada, sobe um degrau só', larguras(estado));
     await ctx.close();
   });
 

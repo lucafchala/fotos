@@ -1,7 +1,7 @@
 ---
 paths:
   - "src/ui/galeria*.js"
-  - "src/ui/{album,indice-comum,baixar-modo,zip-store,enviar}.js"
+  - "src/ui/{album,indice-comum,baixar-modo,zip-store,enviar,subida}.js"
   - "src/{drive,snapshot,sumiram,rele-albuns,nomes,data-download,sem-posicao,r2-limite,video-leve}.js"
   - "src/{foto-rota,foto-copias,rota-foto,rota-galeria}.js"
   - "vendor/**"
@@ -36,7 +36,7 @@ paths:
 
 ## Página e visor
 
-- **Qualidade máxima quando a rede deixa, carregando a menor antes** (regra do dono): economia nunca baixa a qualidade final. A grade pede a densidade cheia; o visor abre na maior largura já aquecida no R2 e, com a foto parada, sobe para a da tela (`agendaSubidaLb`). Recusada a maior, a que está à vista continua.
+- **Qualidade máxima quando a rede deixa, carregando a menor antes** (regra do dono): economia nunca baixa a qualidade final. A grade pede a densidade cheia; rolando rápido numa rede que não dá conta, a miniatura entra leve e sobe quando o dedo para (`correndo()`). Os visores abrem na maior largura já aquecida no R2 e sobem com a foto parada (`src/ui/subida.js`). Recusada a maior, a que está à vista continua.
 - O voltar fecha a foto, não a galeria: abrir o visor empilha uma entrada no histórico. O endereço muda quando a foto assenta (`acertaEndereco`); o Safari lança erro a partir de 100 trocas em 10 s.
 - O zoom só ganha resolução porque o `srcset` vai até o original: o PhotoSwipe guarda o maior `sizes` já usado.
 - `medeTopo()` mede o que fica preso no alto (`--topo`, `--recua`). Não use `content-visibility` nas seções: o navegador supõe a altura, e tocar num chip para longe do título.

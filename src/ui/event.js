@@ -5,6 +5,7 @@ import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaqu
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY, PEDIDO_PRAZO_DIAS } from '../config.js';
 import { MOTIVOS_HTML } from './motivos-remocao.js';
+import { SUBIDA_JS, PIXELS_JS } from './subida.js';
 import { pastaDoDrive, idDaCapa, comCapasVisiveis, projetoDoAutorPadrao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 
@@ -12,6 +13,9 @@ import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.j
 // que o servidor emite no src (e o fallback de quem não entende srcset); o
 // script da página troca o sufixo da maior pela largura da tela.
 const PHOTO_WIDTHS = [800, 1200, 1600];
+// Acima da de abertura: a foto parada sobe para a que cobre a tela, e a ampliada, para
+// a que cobre a foto ampliada (src/ui/subida.js).
+const PHOTO_MAIORES = [2048, 2560, 3200, 4096, 5120, 6400];
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 
@@ -1071,9 +1075,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       return r ? lh3 + r[2] + '=w' + r[3] + (r[4] ? '' : '-rw') : '';
     }
     // ---- escolha da largura (fim) ----
-    // Ampliar (duplo toque/clique no lightbox) troca por esta largura — igual
-    // para todo aparelho: o zoom de 2,2× pede mais pixels que a tela.
-    const PHOTO_ZOOM_W = 2400;
+    const PHOTO_MAIORES = ${JSON.stringify(PHOTO_MAIORES)};
     const ALTS = ${altsJSON};
     // As URLs como o servidor mandou (na maior largura); a da vez sai de fotoUrl().
     const PHOTOS = ${photosJSON};
@@ -1097,13 +1099,6 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       t.onerror = function() { pronto(false); };
       t.src = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
     })();
-    // URL ampliada da foto i: mesma foto, PHOTO_ZOOM_W de largura.
-    function photoZoomUrl(u) {
-      const r = ROTA_FOTO.exec(u);
-      if (r) return urlNaLargura(u, PHOTO_ZOOM_W, !r[4], LH3, PHOTO_MAX_SUFFIX);
-      if (u.indexOf(LH3) !== 0) return u;
-      return u.replace(/=w[0-9]+(-rw)?$/, function(_m, rw) { return '=w' + PHOTO_ZOOM_W + (rw || ''); });
-    }
     const ALERT_ADDED_AT = ${alertAddedAtJSON};
     const ALERT_EXPIRES  = ${alertExpiresJSON};
 
@@ -1113,6 +1108,41 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     let cur = 0;
     // Lightbox ampliado? O clique delegado também lê (fora da foto só fecha sem zoom).
     let lbZoomed = false;
+
+${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
+    const subida = subidaDeFoto();
+    const LB_ZOOM = 2.2;
+    // A largura que o endereço pede; 0 = foto de fora, que não tem versões.
+    function larguraDaUrl(u) {
+      const r = ROTA_FOTO.exec(u || '');
+      const m = r ? [0, r[3]] : /=w([0-9]+)(?:-rw)?$/.exec(u || '');
+      return m ? Number(m[1]) : 0;
+    }
+    // Leva o <img> para a versão que cobre a foto com esse zoom. Parada na tela (zoom 1),
+    // espera um instante e só com a rede boa; ampliada, na hora.
+    function sobeFoto(img, zoom) {
+      const i = cur, tem = larguraDaUrl(img.currentSrc || img.src);
+      subida.agenda(function(maior) {
+        if (!tem || !img.naturalWidth || (zoom === 1 && (lbZoomed || redeLenta()))) return false;
+        const px = pixelsNaTela(img) * zoom;
+        const w = larguraQueCobre(px, redeLenta() ? PHOTO_MAIORES.slice(0, 1) : PHOTO_MAIORES);
+        if (px <= tem || w <= tem) return false;
+        maior.src = urlNaLargura(PHOTOS[i], w, PHOTO_WEBP, LH3, PHOTO_MAX_SUFFIX);
+        return true;
+      }, function(maior) {
+        if (cur !== i || lbZoomed !== (zoom > 1)) return;
+        soltaSrcset(img);
+        img.src = maior.src;
+      }, zoom > 1 ? 0 : undefined);
+    }
+    // A que está à vista: a ampliada ou a da página. Depois do carregamento, para a
+    // maior não disputar a rede com o resto da página.
+    function fotoParada(img) {
+      const aberto = document.getElementById('lightbox').classList.contains('open');
+      if (!img || aberto !== (img.id === 'lb-img')) return;
+      if (document.readyState === 'complete') sobeFoto(img, 1);
+      else addEventListener('load', function() { sobeFoto(img, 1); }, { once: true });
+    }
 
     // ---- Delegated handlers (CSP: no inline on* attributes) ----
     // 'load'/'error' don't bubble, but a capture-phase listener on document
@@ -1183,11 +1213,13 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       if (!t || !t.dataset) return;
       if (t.dataset.onload === 'cImgLoad') cImgLoad(t);
       else if (t.dataset.onload === 'conferirCapaDeVideo') conferirCapaDeVideo(t, false);
+      if (t.id === 'c-img' || t.id === 'lb-img' || t.closest('.hero-foto')) fotoParada(t);
     }, true);
     // A capa pode ter falhado antes de este script existir: a rota é do próprio
     // site, e um 404 volta mais rápido que o resto da página.
     document.querySelectorAll('.hero-foto img, #c-img').forEach(function(img) {
       if (img.complete && !img.naturalWidth) voltaCapa(img);
+      else if (img.complete) fotoParada(img);
     });
     document.querySelectorAll('#yt-hero img').forEach(function(img) {
       if (img.complete) conferirCapaDeVideo(img, !img.naturalWidth);
@@ -1992,6 +2024,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     function cGoto(n) {
       if (!PHOTOS.length) return;
       cur = ((n % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
+      subida.larga();
       lbResetZoom();
       const img = document.getElementById('c-img');
       const car = document.getElementById('carousel');
@@ -2038,6 +2071,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       document.getElementById('lightbox').classList.remove('open');
       document.body.style.overflow = '';
       lbResetZoom();
+      subida.larga();
+      fotoParada(document.querySelector('.hero-foto img, #c-img'));
       if (lbLastFocused && lbLastFocused.focus) lbLastFocused.focus();
     }
     // O <img> do lightbox ocupa a tela inteira e a foto, com object-fit:
@@ -2061,13 +2096,11 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       if (!img) return;
       lbZoomed = !lbZoomed;
       if (lbZoomed) {
-        // Mais pixels para o zoom, em qualquer aparelho. Navegar volta ao
-        // tamanho de tela (cGoto troca o src).
-        const alta = photoZoomUrl(fotoUrl(cur));
-        if (img.getAttribute('src') !== alta) img.src = alta;
+        // Mais pixels para o zoom. Navegar volta ao tamanho de tela (cGoto troca o src).
+        sobeFoto(img, LB_ZOOM);
         const r = img.getBoundingClientRect();
         img.style.transformOrigin = ((x - r.left) / r.width * 100) + '% ' + ((y - r.top) / r.height * 100) + '%';
-        img.style.transform = 'scale(2.2)';
+        img.style.transform = 'scale(' + LB_ZOOM + ')';
       } else { img.style.transform = ''; }
     }
     (function() {
