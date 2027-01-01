@@ -755,7 +755,8 @@ fotos/
     ├── rosto.js / saidas.js ← busca pelo rosto; quem saiu dela e o fim do índice
     ├── busca.js            ← busca nas fotos por texto e coisas, e a moderação
     ├── aws.js              ← chamada assinada (SigV4) à Rekognition
-    ├── disparo.js          ← o Worker dispara o indexador no GitHub Actions
+    ├── disparo.js          ← quando o indexador de rostos roda: o que mudou em cada álbum, e a chamada ao GitHub Actions
+    ├── rele-albuns.js      ← relê no Drive, pelo cron, as pastas que ninguém abriu na última hora
     ├── envio.js            ← envio de fotos pelo site até a pasta do Drive (docs/ENVIO.md)
     ├── pedido-de-fora.js   ← o pedido que chegou sem a foto: o dono registra o de WhatsApp ou indica qual é
     ├── pedidos.js          ← pedidos de remoção, um por chave no KV (#198)
@@ -2070,7 +2071,7 @@ IP vem de `request.headers.get('CF-Connecting-IP')` (header injetado pelo edge d
 
 Para rota nova ou dúvida, a fonte é o roteador (`src/index.js`).
 
-- **Rotas:** `/api/aviso/{chave,inscrever,sair}`, `/api/busca` e `/api/busca/{erro,estado,indexar}`, `/api/controle/{encerrar,lista}`, `/api/editora/entrar`, `/api/galeria/{apagadas,capa,data,envio}`, `/api/previa`, `/api/rosto/{atualizar,buscar,desfazer,indexar,progresso,saidas,sair}`, `/api/video-leve`, `/destaque.js`, `/sw.js`, `/manifest-album.json`, `/og-entrenos.jpg`, `/icon-entrenos.svg`, `/apple-touch-entrenos.png`.
+- **Rotas:** `/api/aviso/{chave,inscrever,sair}`, `/api/busca` e `/api/busca/{erro,estado,indexar,volta}`, `/api/controle/{encerrar,lista}`, `/api/editora/entrar`, `/api/galeria/{apagadas,capa,data,envio}`, `/api/previa`, `/api/rosto/{atualizar,buscar,desfazer,indexar,progresso,saidas,sair}`, `/api/video-leve`, `/destaque.js`, `/sw.js`, `/manifest-album.json`, `/og-entrenos.jpg`, `/icon-entrenos.svg`, `/apple-touch-entrenos.png`.
 - **Secrets:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`, `PREVIA_EMAIL`.
 - **Tabelas do D1:** `galeria_snapshot`, `galeria_apagadas`, `galeria_sumidas_pendentes`, `busca_foto`, `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`, `controle_email`.
 - **Chaves de KV:** `aviso:*`, `rosto-*`, `rosto:disparo:*`, `r2:uso`, as do IndexNow e as do resumo do Drive.

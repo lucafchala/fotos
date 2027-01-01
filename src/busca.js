@@ -320,8 +320,74 @@ export async function gravaEstadoDoIndexador(env, slug, estado) {
     limpo.progresso.em = a && a.em && a.total === limpo.progresso.total && a.pendentes === limpo.progresso.pendentes ? a.em : new Date().toISOString();
   }
   await env.FOTOS.put(chaveDoEstado(slug), JSON.stringify({ v: 1, em: new Date().toISOString(), ...limpo }));
+  await env.FOTOS.put(chaveDoResumo(slug), JSON.stringify(resumoDoEstado(limpo)));
   await gravaAjusteDoAlbum(env, slug, limpo);
   return limpo;
+}
+
+// ---------------------------------------------------------------------------
+// O que o cron e o painel leem no lugar do estado inteiro
+// ---------------------------------------------------------------------------
+// O estado lista foto por foto: 1,5 MB num álbum de 12 mil. Quem só quer a conta
+// lê `rosto-resumo:<slug>`, gravado junto com ele. `rosto-visto:<slug>` diz como
+// o álbum estava na última volta completa (src/disparo.js) e fica numa chave à
+// parte: as duas saem coladas no fim da volta, e o KV recusa a segunda escrita no
+// mesmo segundo e na mesma chave.
+
+/** @param {string} slug */
+const chaveDoResumo = slug => `rosto-resumo:${slug}`;
+/** @param {string} slug */
+const chaveDoVisto = slug => `rosto-visto:${slug}`;
+
+/** @typedef {{ progresso: Progresso | null, dia: string, noDia: number }} ResumoDoIndexador */
+
+/** @param {EstadoDoIndexador} e @returns {ResumoDoIndexador} */
+const resumoDoEstado = e => ({ progresso: e.progresso, dia: e.dia, noDia: e.noDia });
+
+/**
+ * A conta do indexador para um projeto. Estado gravado antes de existir o resumo:
+ * lê o inteiro uma vez e guarda.
+ * @param {{ FOTOS: any, CONSENT_DB?: any }} env
+ * @param {string} slug
+ * @returns {Promise<ResumoDoIndexador>}
+ */
+export async function leResumoDoIndexador(env, slug) {
+  const bruto = await env.FOTOS.get(chaveDoResumo(slug));
+  if (bruto) {
+    try { return resumoDoEstado(estadoDoIndexadorLimpo(JSON.parse(bruto))); } catch { /* ilegível: cai para o estado */ }
+  }
+  const estado = await leEstadoDoIndexador(env, slug);
+  const resumo = resumoDoEstado(estado);
+  if (estado.origem === 'guardado') await env.FOTOS.put(chaveDoResumo(slug), JSON.stringify(resumo)).catch(() => {});
+  return resumo;
+}
+
+/**
+ * Como o álbum estava na última volta completa do indexador.
+ * @param {{ FOTOS: any }} env
+ * @param {string} slug
+ * @returns {Promise<{ visto: string, em: string } | null>}
+ */
+export async function leVistoDoIndexador(env, slug) {
+  try {
+    const v = JSON.parse((await env.FOTOS.get(chaveDoVisto(slug))) || 'null');
+    return v && VISTO_RE.test(v.visto) && Number.isFinite(Date.parse(v.em)) ? { visto: v.visto, em: v.em } : null;
+  } catch { return null; }
+}
+
+const VISTO_RE = /^[a-f0-9]{16}$/;
+
+/**
+ * Fim de uma volta completa. O instante é o do site.
+ * @param {{ FOTOS: any }} env
+ * @param {string} slug
+ * @param {unknown} visto a assinatura que o indexador recebeu ANTES de ler o álbum
+ * @returns {Promise<boolean>} false = não é uma assinatura
+ */
+export async function gravaVistoDoIndexador(env, slug, visto) {
+  if (typeof visto !== 'string' || !VISTO_RE.test(visto)) return false;
+  await env.FOTOS.put(chaveDoVisto(slug), JSON.stringify({ visto, em: new Date().toISOString() }));
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -386,10 +452,12 @@ export function comOAlbumDeHoje(resultados, ajuste) {
   return resultados.filter(r => !ajuste.fora.has(r.id)).map(r => (ajuste.caps.has(r.id) ? { ...r, cap: /** @type {string} */ (ajuste.caps.get(r.id)) } : r));
 }
 
-/** Projeto apagado: o estado do indexador vai junto. @param {{ FOTOS: any }} env @param {string} slug */
+/** Projeto apagado: o que o indexador guardou dele vai junto. @param {{ FOTOS: any }} env @param {string} slug */
 export async function apagaEstadoDoIndexador(env, slug) {
   if (!slug) return;
-  try { await env.FOTOS.delete(chaveDoEstado(slug)); } catch (e) { console.error('busca: não apagou o estado do indexador', e); }
+  try {
+    for (const chave of [chaveDoEstado, chaveDoResumo, chaveDoVisto, chaveDoAjuste]) await env.FOTOS.delete(chave(slug));
+  } catch (e) { console.error('busca: não apagou o estado do indexador', e); }
 }
 
 // ---------------------------------------------------------------------------

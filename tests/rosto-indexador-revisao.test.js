@@ -201,6 +201,10 @@ describe('busca pelo rosto desligada: foto oculta ou removida', () => {
 
 describe('o cron não dispara sem fim', () => {
   const EV = { slug: SLUG, buscaTexto: true };
+  /** O KV depois de uma volta completa do indexador. */
+  const depoisDaVolta = (/** @type {any} */ estado) => new Map([
+    [`rosto-estado:${SLUG}`, JSON.stringify(estado)], [`rosto-visto:${SLUG}`, JSON.stringify({ visto: 'a'.repeat(16), em: new Date().toISOString() })],
+  ]);
   async function cron(/** @type {Map<string, string>} */ store, /** @type {any} */ ev, /** @type {number} */ agora = Date.now()) {
     const { disparoDoCron } = await import('../src/disparo.js');
     const env = { GH_ACTIONS_TOKEN: 'g'.repeat(40), FOTOS: { async get(/** @type {string} */ k) { return store.get(k) ?? null; }, async put(/** @type {string} */ k, /** @type {string} */ v) { store.set(k, v); } } };
@@ -212,7 +216,7 @@ describe('o cron não dispara sem fim', () => {
     const m = mundo({ estado: { rosto: false, texto: true } });
     await principal();
     expect(m.estado().progresso).toMatchObject({ total: 3, pendentes: 0, semRosto: true });
-    const store = new Map([[`rosto-estado:${SLUG}`, JSON.stringify(m.estado())]]);
+    const store = depoisDaVolta(m.estado());
     expect((await cron(store, EV)).disparou).toBe(false);
     // Quem liga a busca pelo rosto depois ainda não teve os rostos contados.
     expect((await cron(store, { ...EV, buscaRosto: true })).disparou).toBe(true);
@@ -222,7 +226,7 @@ describe('o cron não dispara sem fim', () => {
     const store = new Map();
     expect((await cron(store, EV)).disparou).toBe(true);
     store.delete('rosto:disparo:cron');
-    expect(await cron(store, EV)).toMatchObject({ disparou: false, motivo: 'sem-pendencia' });
+    expect(await cron(store, EV)).toMatchObject({ disparou: false, motivo: 'recente' });
   });
 
   it('o teto do dia é o do indexador (ROSTO_MAX_DIA), não o padrão', async () => {
@@ -230,7 +234,7 @@ describe('o cron não dispara sem fim', () => {
     const m = mundo();
     await principal();
     expect(m.estado().progresso).toMatchObject({ pendentes: 1, maxDia: 2 });
-    const store = new Map([[`rosto-estado:${SLUG}`, JSON.stringify(m.estado())]]);
+    const store = depoisDaVolta(m.estado());
     expect((await cron(store, { slug: SLUG, buscaRosto: true })).disparou).toBe(false);
   });
 });

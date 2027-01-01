@@ -14,8 +14,8 @@ import {
   credAws, imagemValida, buscaPorRosto, atualizaPorFaces, sairDaBusca, saiuDaBusca, ehAcelerado, imagensDaBusca, uneBuscasDeRosto, precisaOutraEtapa,
 } from './rosto.js';
 import {
-  ajusteDoAlbum, comOAlbumDeHoje, termosDaBusca, buscaNasFotos, leEstadoDoIndexador, gravaEstadoDoIndexador, normalizaBuscaLeituras,
-  errosDoIndexadorLimpos, gravaErrosDoIndexador, leErrosDoIndexador, itemDaBusca,
+  ajusteDoAlbum, comOAlbumDeHoje, termosDaBusca, buscaNasFotos, leEstadoDoIndexador, gravaEstadoDoIndexador, leResumoDoIndexador,
+  gravaVistoDoIndexador, normalizaBuscaLeituras, errosDoIndexadorLimpos, gravaErrosDoIndexador, leErrosDoIndexador, itemDaBusca,
 } from './busca.js';
 import { verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
 import {
@@ -25,7 +25,7 @@ import {
 import { comChaveDaFoto } from './foto-copias.js';
 import { familiaDaBusca, buscaRostoAtiva, buscaTextoAtiva, indexadorAutorizado } from './busca-regras.js';
 import { registraAceite } from './aceite.js';
-import { progressoDosProjetos, tokenDeDisparo, disparaIndexador, DISPARO_PROJETO_S } from './disparo.js';
+import { progressoDosProjetos, pendenciaDoAlbum, tokenDeDisparo, disparaIndexador, DISPARO_PROJETO_S } from './disparo.js';
 import { marcaFotosNovas } from './aviso.js';
 
 /**
@@ -348,6 +348,31 @@ export async function handleBuscaEstado(request, env, url) {
 }
 
 /**
+ * /api/busca/volta — o começo e o fim de uma volta do indexador num projeto, só
+ * com o token dele.
+ * GET ?slug= responde `{ porque, assinatura }` (pendenciaDoAlbum, src/disparo.js):
+ * `porque` vazio = nada mudou, e ele nem abre o álbum.
+ * POST { slug, assinatura } anota que o álbum foi lido inteiro. A assinatura é a do
+ * GET, de ANTES da leitura: o que mudar no meio dela ainda conta como mudança.
+ * @param {Request} request
+ * @param {Env} env
+ * @param {URL} url
+ */
+export async function handleBuscaVolta(request, env, url) {
+  if (!indexadorAutorizado(request, env)) return notFound();
+  const fim = request.method === 'POST';
+  const body = fim ? await readJsonBody(request) : null;
+  if (fim && !body) return jsonErr('JSON inválido.', 400);
+  const slug = body ? body.slug : url.searchParams.get('slug') || '';
+  if (!validateSlug(slug)) return jsonErr('Projeto inválido.', 400);
+  const evento = (await getEvents(env)).find(e => e.slug === slug);
+  if (!evento) return jsonErr('Projeto não encontrado.', 404);
+  if (body) return await gravaVistoDoIndexador(env, slug, body.assinatura) ? jsonOk({ ok: true }) : jsonErr('Assinatura inválida.', 400);
+  const { porque, assinatura } = await pendenciaDoAlbum(env, evento);
+  return jsonOk({ porque, assinatura });
+}
+
+/**
  * POST /api/busca/erro { slug?, erros: [{ tipo, mensagem, vezes }] } — o
  * indexador guarda a mensagem INTEIRA dos erros, que o log público do Actions
  * não pode levar (R1, #299). Só com o token dele; sem o token, o 404 de rota
@@ -383,7 +408,7 @@ export async function handleRostoSaidas(request, env, url) {
   const errosIndexador = (await leErrosDoIndexador(env)).filter(e => e && (e.slug === slug || e.slug === ''));
   // Quanto falta da leitura dos rostos deste álbum: o indexador conta
   // no fim de cada execução; sem contagem (nunca rodou), `progresso` é null.
-  const { progresso } = await leEstadoDoIndexador(env, slug);
+  const { progresso } = await leResumoDoIndexador(env, slug);
   const res = jsonOk({ saidas: await listaSaidas(env, slug), apagaEm: await indiceSeraApagadoEm(env, slug), apagaBloqueado: !ROSTO_APAGA_INDICE, tetoDoDia: ROSTO_SAIR_POR_DIA, errosIndexador, progresso: progresso && progresso.semRosto ? null : progresso });
   res.headers.set('Cache-Control', 'no-store');
   return res;

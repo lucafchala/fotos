@@ -377,6 +377,11 @@ export const GALERIA_REVERIFICA_S = 20;
 export const GALERIA_VELHO_MAX_S = 6 * 3600;
 export const GALERIA_ESPERA_MS = 1500;
 export const GALERIA_ESPERAS = 3;
+// Álbum com busca que ninguém abre: o cron relê as pastas paradas há mais de
+// RELE_ALBUM_S, até RELE_POR_PASSADA por vez (src/rele-albuns.js). A cada 5 min
+// são 72 pastas por hora; o maior álbum tem 43.
+export const RELE_ALBUM_S = 3600;
+export const RELE_POR_PASSADA = 6;
 // Tetos que mantêm UMA requisição dentro do plano gratuito: cada página da
 // Drive API (até 1000 arquivos) é uma subrequisição, e o plano gratuito dá 50
 // por invocação. Passou de algum teto, a lista sai PARCIAL e a página avisa —

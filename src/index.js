@@ -22,6 +22,7 @@ import { handleContasPagina, handleContasAPI } from './rota-contas.js';
 import { getEvents, getAgenda, CorpoGrandeDemais, EventosIlegiveis, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
 import { insiste, MudouNoMeio } from './gravacao.js';
 import { disparoDoCron } from './disparo.js';
+import { releAlbunsParados } from './rele-albuns.js';
 import { credAws } from './rosto.js';
 import { ICONE_ALBUM_SVG } from './ui/em-breve.js';
 import { OG_ENTRENOS } from './content/og-entrenos.js';
@@ -51,8 +52,8 @@ import { handleFoto } from './rota-foto.js';
 import { handleTrackDrive, handleDriveLink, handleDriveCode } from './rota-drive.js';
 import { handleGaleriaEnvio, handleEnvioPagina, handleEnvioPasse, handleEnvioInicia, handleEnvioParte, handleEnvioEstado } from './rota-envio.js';
 import {
-  handleRosto, handleBusca, handleBuscaEstado, handleBuscaErro, handleRostoSaidas, handleRostoProgresso, handleRostoIndexar, handleRostoDesfazer,
-  handleBuscaIndexar,
+  handleRosto, handleBusca, handleBuscaEstado, handleBuscaErro, handleBuscaVolta, handleRostoSaidas, handleRostoProgresso, handleRostoIndexar,
+  handleRostoDesfazer, handleBuscaIndexar,
 } from './rota-busca.js';
 import {
   handleSupportRequest, handleRemovalRequest, pruneResolvedRemovalRequests, handleGetRemovalRequests, handleResolveRequest, handleFotoRemovidaNoAr, handleGaleriaRemocao,
@@ -328,6 +329,7 @@ const worker = {
       if (path === '/api/busca/indexar' && method === 'POST') return await handleBuscaIndexar(request, env, ctx);
       if (path === '/api/busca/estado' && (method === 'GET' || method === 'POST')) return await handleBuscaEstado(request, env, url);
       if (path === '/api/busca/erro' && method === 'POST') return await handleBuscaErro(request, env);
+      if (path === '/api/busca/volta' && (method === 'GET' || method === 'POST')) return await handleBuscaVolta(request, env, url);
       // Versões leves dos vídeos (src/video-leve.js): só o workflow, com o token do indexador.
       if (path === '/api/video-leve' && (method === 'GET' || method === 'POST' || method === 'PUT')) {
         if (!indexadorAutorizado(request, env)) return notFound();
@@ -523,8 +525,12 @@ const worker = {
     if (env.FOTOS_R2) ctx.waitUntil(usoAtualizado(env).catch(e => console.error('r2: medição falhou', e)));
     // Aviso de fotos novas no celular (v3.8.4): o que estiver pendente, em lotes.
     ctx.waitUntil(avisosDoCron(env).catch(e => console.error('aviso falhou', e)));
-    // Indexador de rostos (#349): chama o workflow se houver foto por indexar.
-    ctx.waitUntil(getEvents(env).then(evs => disparoDoCron(env, evs)).catch(e => console.error('rosto: disparo do cron falhou', errMessage(e))));
+    // Busca pelo rosto: renova as listas que ninguém abriu e, se algo mudou, chama
+    // o indexador. Nesta ordem, para a foto nova sair na mesma passada.
+    ctx.waitUntil(getEvents(env).then(async evs => {
+      await releAlbunsParados(env, evs).catch(e => console.error('galeria: a releitura dos álbuns parados falhou', errMessage(e)));
+      await disparoDoCron(env, evs);
+    }).catch(e => console.error('rosto: disparo do cron falhou', errMessage(e))));
     // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
     ctx.waitUntil(getEvents(env).then(evs => retomaSumidas(env, evs)).catch(e => noteDegraded('fotos sumidas: fila não andou', '', e)));
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.

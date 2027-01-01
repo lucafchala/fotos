@@ -343,7 +343,7 @@ O que era "aquecimento do cron" (`src/aquece.js`, a cada 3 h) **saiu**: o cron n
 2. **Criar dentro dela as cinco pastas**: `chala`, `mag`, `santa oficial`, `comissao` e `!turma 2026 (adicione suas fotos aqui)`. Se o evento tem anos ou bandas, crie uma pasta para cada um e as cinco dentro de cada. O conector do Drive desta sessão cria pastas; o compartilhamento não.
 3. **Abrir a pasta `!turma…` do evento como Editor:** Compartilhar → "Qualquer pessoa com o link: **Editor**", com "Editores podem mudar permissões" desmarcado. As outras herdam "Leitor" da raiz. Esta parte é do dono ou do Cowork.
 4. **No painel, tocar "Atualizar agora"** no projeto. O evento entra na linha do tempo, e a janela "Mandar suas fotos" já o mostra, sem esperar o cache.
-5. **Busca pelo rosto:** o indexador (workflow `rosto`, a cada 10 minutos desde a 3.7.2) acha as fotos novas sozinho.
+5. **Busca pelo rosto:** as fotos novas entram sozinhas ([`ROSTO.md`](./ROSTO.md), "Quando o indexador roda").
 
 Os créditos não mudam: as mesmas seis linhas valem para todos os eventos.
 

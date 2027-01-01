@@ -7,6 +7,7 @@ import { saveEvents } from '../src/utils.js';
 import { disparaIndexador, disparoDoCron, tokenDeDisparo } from '../src/disparo.js';
 import { cardProjetoPainel } from '../src/ui/dashboard.js';
 import { ROSTO_FOTOS_POR_DIA } from '../src/config.js';
+import { gravaEstadoDoIndexador, gravaVistoDoIndexador } from '../src/busca.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SITE = 'https://fotos.lucafchala.com';
@@ -51,9 +52,10 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const despachos = () => chamadas.filter(c => c.url.endsWith('/dispatches'));
-/** Grava a conta do indexador direto no estado do projeto. */
+/** O fim de uma volta do indexador: a conta no estado do projeto e a volta anotada. */
 async function conta(/** @type {any} */ estado) {
-  await env.FOTOS.put('rosto-estado:album', JSON.stringify({ vistas: [], descritas: [], ...estado }));
+  await gravaEstadoDoIndexador(env, 'album', { vistas: [], descritas: [], ...estado });
+  await gravaVistoDoIndexador(env, 'album', 'a'.repeat(16));
 }
 
 describe('o helper', () => {

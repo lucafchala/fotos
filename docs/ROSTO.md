@@ -80,7 +80,7 @@ Worker e a opção estar marcada no projeto.
 
 6. **Pedir mais vazão:** em Service Quotas → Amazon Rekognition (São Paulo), peça 20 por segundo para "SearchFacesByImage" e "SearchFaces". É grátis e leva alguns dias. A cota padrão é 5 por segundo; enquanto isso, a página espera e tenta de novo sozinha quando lota. **Feito em nov/2026:** a AWS aprovou 20 (SearchFacesByImage) e 25 (SearchFaces), já em `ROSTO_AWS_TPS`.
 
-7. **Montar o índice:** Actions → rosto → Run workflow. Com a busca nas fotos ligada, cada foto leva até quatro chamadas (rosto, texto, coisas, moderação; em produção, só rosto e coisas, ver `ROSTO_LEITURAS` abaixo) e o álbum de 2.364 fotos pede mais de uma execução: cada uma para de pegar foto nova aos 35 minutos (`ROSTO_MAX_MINUTOS`), grava o que fez e a próxima (a cada 10 minutos, ou Run workflow de novo) continua de onde parou. Depois, o workflow roda sozinho e pega as fotos novas. **Desde 02/12/2026 ele roda em laço:** o GitHub não cumpria o agendamento de 10 minutos (na prática, umas 3 execuções por dia, #349), então cada execução roda o script a cada 10 minutos (`ROSTO_INTERVALO_MIN`, o período da lista da galeria: ler mais vezes relê a mesma cópia; era 5 até 13/12/2026) por até 290 (`ROSTO_LACO_MIN`) e, no fim, chama a próxima (workflow_dispatch com o `GITHUB_TOKEN`, só a partir da `main` e só se deu certo). A foto nova da turma entra na busca em até ~10 min mais o período de atualização da galeria (10 min). Uma execução que falha não se chama de novo; o agendamento retoma o laço na próxima vez que o GitHub o cumprir. Execuções *cancelled* na fila são normais (a fila do `concurrency` guarda uma só). Para parar o laço: apague a variável `ROSTO_SLUGS` (a próxima volta nem começa) ou desative o workflow em Actions.
+7. **Montar o índice:** Actions → rosto → Run workflow, ou **Indexar agora** no painel. Cada foto leva até quatro chamadas à Amazon (rosto, texto, coisas, moderação; em produção, só rosto e coisas, ver `ROSTO_LEITURAS` abaixo). Uma execução dá voltas de até 35 minutos (`ROSTO_MAX_MINUTOS`), gravando o que fez, enquanto houver foto por ler e por até 2 horas (`ROSTO_TOTAL_MINUTOS`); o que sobrar, o site pede depois. Dali em diante é automático: ver "Quando o indexador roda".
 
 8. **Ligar no projeto:** no painel, edite o projeto e marque **Busca pelo rosto**. O botão **Achar minhas fotos pelo rosto** aparece no índice da galeria por capítulos ou, na galeria de página única (6.5.0, a festa de um evento só), no topo dela, com a busca nas fotos; os resultados ficam logo abaixo do cabeçalho. Na página de um capítulo, as buscas continuam no índice.
 
@@ -154,7 +154,7 @@ feito para reduzir o risco:
 
 ## Aquecimento das miniaturas (v3.8.11)
 
-Depois de indexar, o indexador pede ao site as miniaturas de cada foto ainda não aquecida (`AQUECE_LARGURAS`, até `AQUECE_FOTOS_POR_EXECUCAO` fotos por execução) e anota no estado (`quentes`, com a lista de larguras usada em `quentesLarguras`: se `AQUECE_LARGURAS` mudar, a execução seguinte recomeça o aquecimento, uma vez). A cópia fica no R2; no lançamento a página não depende do Google. Não custa AWS. Um álbum de 6.000 fotos aquece em cerca de dez execuções (menos de duas horas). O log diz "miniaturas aquecidas: N fotos". **Antes de lançar, confira no log que não sobrou foto por aquecer** (a linha deixa de aparecer). Desligar: variável `ROSTO_AQUECE=0` no workflow.
+Depois de indexar, o indexador pede ao site as miniaturas de cada foto ainda não aquecida (`AQUECE_LARGURAS`, até `AQUECE_FOTOS_POR_EXECUCAO` fotos por execução) e anota no estado (`quentes`, com a lista de larguras usada em `quentesLarguras`: se `AQUECE_LARGURAS` mudar, a execução seguinte recomeça o aquecimento, uma vez). A cópia fica no R2; no lançamento a página não depende do Google. Não custa AWS. O log diz "miniaturas aquecidas: N fotos". **Antes de lançar, confira no log que não sobrou foto por aquecer** (a linha deixa de aparecer). Desligar: variável `ROSTO_AQUECE=0` no workflow.
 
 ## Teto de custo do indexador (v3.8.10)
 
@@ -254,10 +254,18 @@ Além dos rostos, o indexador pede à Rekognition, **uma vez por foto**, três l
 **LGPD:** ROPA, seção 14; RIPD, R10.
 
 
-## Disparo pelo Worker e "Indexar agora" (#349)
+## Quando o indexador roda
 
-O cron do GitHub não cumpre os 10 min. O Worker (cron de 5 min do `wrangler.toml`) chama o workflow `rosto.yml` por `workflow_dispatch` (`src/disparo.js`) quando algum projeto com busca pelo rosto ou nas fotos tem foto pendente (ou nunca foi contado) e o teto do dia não esgotou; no máximo um disparo a cada 10 min, e nenhum se já há execução rodando ou na fila. Com o laço quase sempre rodando, o botão "Indexar agora" costuma responder isso: um álbum fora de `ROSTO_SLUGS` não entra, e a mensagem diz para conferir a variável. O workflow aceita o input opcional `slug` (uma volta só, só daquele projeto; a execução seguinte volta ao laço de todos).
+**Só quando há o que fazer.** A cada 5 minutos o cron do Worker compara cada projeto com busca com o que a última volta completa do indexador viu (`pendenciaDoAlbum`, `src/disparo.js`) e, se algo mudou, chama o workflow `rosto.yml` por `workflow_dispatch`. Conta como mudança: a lista de uma pasta do Drive, uma foto ocultada no painel, a busca ou as leituras ligadas ou desligadas, foto que sobrou da última volta (até o teto do dia). Sem mudança, uma volta por dia, para vencer os 30 dias das fotos que sumiram.
 
-**Configurar (uma vez):** token fino do GitHub (Settings → Developer settings → Fine-grained tokens), só o repositório `lucafchala/fotos`, permissão **Actions: Read and write**, validade de 1 ano; guardar como segredo `GH_ACTIONS_TOKEN` do Worker (`npx wrangler secret put GH_ACTIONS_TOKEN`). Sem ele nada quebra: o cron só não dispara e o painel mostra "token do indexador não configurado" (não vai para o /api/healthz, para não reprovar o smoke do deploy). O token nunca vai para log nem resposta.
+**Foto nova** entra na busca uns 10 minutos depois que alguém abre o evento. Sem visita nenhuma, em até uma hora: o cron relê as pastas paradas (`src/rele-albuns.js`, `RELE_ALBUM_S`). Com a atualização automática desligada, só depois do "Atualizar agora".
 
-No painel (aba "Recursos com custo"): botão **Indexar agora** (`POST /api/rosto/indexar`, só dono, 1 pedido por projeto a cada 2 min). O cartão do projeto e o topo da edição mostram "Rostos: 820 de 1.200 (68%)" ou "Rostos: tudo indexado" (`GET /api/rosto/progresso`), renovados a cada 20 s enquanto houver pendência e a aba estiver visível.
+**Como a volta funciona.** O script pergunta ao site se o álbum mudou (`GET /api/busca/volta`) e recebe uma assinatura de como ele está; sem mudança, nem abre as páginas. No fim de uma leitura inteira devolve a mesma assinatura (`POST`). O que mudou no meio da leitura dá outra assinatura, e o site pede outra volta.
+
+**Pedido que não adianta espaça:** 10 minutos, 30 minutos, 6 horas (`DISPARO_ESPERAS_S`), até algo andar. Uma execução quebrada, ou uma foto que a Amazon recusa sempre, não vira laço.
+
+**Configurar (uma vez):** token fino do GitHub (Settings → Developer settings → Fine-grained tokens), só o repositório `lucafchala/fotos`, permissão **Actions: Read and write**, validade de 1 ano; guardar como segredo `GH_ACTIONS_TOKEN` do Worker (`npx wrangler secret put GH_ACTIONS_TOKEN`). Sem ele, o painel mostra "token do indexador não configurado" e sobra o agendamento do workflow, de hora em hora. Com ele vencido, o `/api/healthz` acusa.
+
+**No painel** (aba "Recursos com custo"): **Indexar agora** (`POST /api/rosto/indexar`, só dono, um pedido por projeto a cada 2 min) lê aquele projeto mesmo sem mudança. O cartão do projeto e o topo da edição mostram "Rostos: 820 de 1.200 (68%)" ou "Rostos: tudo indexado" (`GET /api/rosto/progresso`).
+
+**Por que não em laço.** De 02/12/2026 a 01/2027 o workflow ficava no ar 24 h por dia, com uma volta a cada 10 minutos, porque o agendamento do GitHub falhava (#349). Em 30 dias foram 5.551 voltas, 161 com foto: 42 mil minutos de máquina e cerca de 6.500 páginas do site por dia. As visitas dele também mantinham as listas do Drive em dia; quem faz isso agora é o `src/rele-albuns.js`.

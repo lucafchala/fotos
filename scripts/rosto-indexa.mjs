@@ -57,14 +57,20 @@
 //     painel, para o dono conferir a pasta dentro do prazo.
 // tests/rosto-indice-nunca-apaga.test.js prova cada um destes pontos.
 //
+// UMA VOLTA POR CHAMADA (01/2027). Antes de abrir cada álbum, pergunta ao site se
+// ele mudou desde a última volta completa (GET /api/busca/volta); se não, passa
+// adiante. Na própria execução só repete enquanto sobra trabalho E a volta
+// andou: o que falha sempre espera o próximo pedido do site, que vai espaçando.
+//
 // Variáveis: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION (padrão
 // sa-east-1), ROSTO_SLUGS (os slugs dos álbuns, separados por vírgula),
 // ROSTO_SITE (padrão https://fotos.lucafchala.com), ROSTO_INDEXADOR_TOKEN (lê
 // o álbum antes do lançamento, manda o que leu e guarda o estado; só o modo
 // ROSTO_SECO dispensa), ROSTO_MAX_NOVAS (padrão 3000 por execução),
 // ROSTO_MAX_MINUTOS (padrão 35: passou disso, para de pegar foto nova, envia o
-// que tem e grava o estado — a próxima execução continua de onde parou),
-// ROSTO_SECO=1 (só conta).
+// que tem e grava o estado — a volta seguinte continua de onde parou),
+// ROSTO_TOTAL_MINUTOS (por quanto tempo pode começar outra volta; vazio, uma só),
+// ROSTO_TUDO=1 (lê os álbuns mesmo sem mudança), ROSTO_SECO=1 (só conta).
 
 import { rekognition, base64, ErroAws } from '../src/aws.js';
 import { colecoes, idExterno, lerIdExterno, MARCA_SAIU, limpaRostosDeQuemSaiu } from '../src/rosto.js';
@@ -188,6 +194,33 @@ export async function mandaErros(site, slug, erros) {
   } catch (e) {
     console.log(`Os erros não foram guardados no site: ${tipoDoErro(e)}.`);
   }
+}
+
+/**
+ * O começo da volta num álbum: por que lê-lo ('' = nada mudou) e como ele está
+ * agora. `null` = o site não disse (rota fora, ou site antigo): lê, por garantia.
+ * @param {string} site @param {string} slug @param {string} token
+ * @returns {Promise<{ porque: string, assinatura: string } | null>}
+ */
+async function comecaVolta(site, slug, token) {
+  try {
+    const r = await fetch(`${site}/api/busca/volta?slug=${encodeURIComponent(slug)}`, { headers: { 'User-Agent': UA, 'X-Rosto-Indexador': token } });
+    if (!r.ok) return null;
+    const j = /** @type {any} */ (await r.json());
+    return j && typeof j.porque === 'string' ? { porque: j.porque, assinatura: typeof j.assinatura === 'string' ? j.assinatura : '' } : null;
+  } catch { return null; }
+}
+
+/** O fim da volta: o álbum foi lido inteiro. Falhar aqui só repete a leitura. @param {string} site @param {string} slug @param {string} token @param {string} assinatura */
+async function terminaVolta(site, slug, token, assinatura) {
+  try {
+    const r = await fetch(`${site}/api/busca/volta`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'X-Rosto-Indexador': token },
+      body: JSON.stringify({ slug, assinatura }),
+    });
+    if (!r.ok) console.log(`O fim da volta não foi anotado no site: HTTP ${r.status}.`);
+  } catch (e) { console.log(`O fim da volta não foi anotado no site: ${tipoDoErro(e)}.`); }
 }
 
 /** O slug do álbum em processamento, para o erro que derruba a execução. */
@@ -451,6 +484,10 @@ const LEITURA_TENTATIVAS = 3;
 /** A AWS recusou o pedido em si (não é pico nem falha passageira dela). @param {unknown} e */
 const recusaDaAws = e => tipoDoErro(e).startsWith('AWS ') && !/Throttl|Throughput|LimitExceeded|InternalServer|ServiceUnavailable|Timeout/.test(tipoDoErro(e));
 
+/**
+ * Uma volta por todos os álbuns de ROSTO_SLUGS.
+ * @returns {Promise<boolean>} sobrou trabalho que outra volta já consegue fazer
+ */
 export async function principal() {
   const cred = {
     chave: process.env.AWS_ACCESS_KEY_ID || '',
@@ -472,16 +509,20 @@ export async function principal() {
   // quais rodam (ver leiturasDaBusca).
   const leituras = leiturasDaBusca(process.env.ROSTO_LEITURAS);
   const descrever = process.env.ROSTO_DESCREVER !== '0' && !!token && leituras.size > 0;
-  if (!slugs.length) { console.log('ROSTO_SLUGS vazio: nada a fazer.'); return; }
+  if (!slugs.length) { console.log('ROSTO_SLUGS vazio: nada a fazer.'); return false; }
   if (!seco && (!cred.chave || !cred.segredo)) throw new ErroDoIndexador('faltam AWS_ACCESS_KEY_ID e AWS_SECRET_ACCESS_KEY');
   // Sem o token não há onde ler nem guardar o estado: ver o topo.
   if (!seco && !token) throw new ErroDoIndexador('falta ROSTO_INDEXADOR_TOKEN (sem ele o estado não tem onde ficar)');
 
+  let sobrou = false;
   for (const [n, slug] of slugs.entries()) {
     // O rótulo do álbum no log: a posição na lista, nunca o slug.
     const album = `álbum ${n + 1} de ${slugs.length}`;
     slugAtual = slug;
     const col = colecoes(slug).principal;
+    // Antes de ler o álbum: o que mudar durante a leitura fica para a próxima volta.
+    const volta = seco ? null : await comecaVolta(site, slug, token);
+    if (volta && !volta.porque && process.env.ROSTO_TUDO !== '1') { console.log(`${album}: nada mudou desde a última volta.`); continue; }
     const { todas: fotos, info, eventos, completo } = await fotosDoAlbum(site, slug);
     console.log(`${album}: ${fotos.size} fotos${eventos ? ` em ${eventos} eventos` : ''}.`);
     if (seco) continue;
@@ -619,6 +660,8 @@ export async function principal() {
     /** @type {{ foto: string, cap: string }[]} */
     let soRosto = [];
     let marcadas = 0;
+    // O que esta volta conseguiu, para saber se vale outra em seguida.
+    let andou = 0;
     // Até PARALELAS fotos ao mesmo tempo, começando uma a cada PASSO_MS.
     let parou = false;
     /** @param {unknown} e */
@@ -649,6 +692,7 @@ export async function principal() {
         const r = await enviaBusca(site, slug, itens, remover, novos);
         marcadas += r.marcadas;
         for (const i of itens) descritas.add(i.foto);
+        andou += itens.length;
         return true;
       } catch (e) {
         contaFalha(e);
@@ -667,7 +711,7 @@ export async function principal() {
         const indexa = !faltaRosto(id) ? null : aws(cred, 'IndexFaces', { CollectionId: col, Image: imagem, ExternalImageId: k, MaxFaces: 100, QualityFilter: QUALIDADE, DetectionAttributes: [] })
           .then(/** @param {any} r */ r => {
             const n = (r && r.FaceRecords || []).length;
-            rostos += n; vistas.add(k); indexadasAgora++;
+            rostos += n; vistas.add(k); indexadasAgora++; andou++;
             // Com leitura ligada, quem anuncia a foto é o item descrito.
             if (n && !descreveAqui && !descritas.has(id)) soRosto.push({ foto: id, cap: (info.get(id) || { cap: '' }).cap });
             return r;
@@ -778,7 +822,7 @@ export async function principal() {
             if (!r.ok) ok = false;
           } catch { ok = false; }
         }
-        if (ok) { estado.quentes.add(id); aquecidas++; } else semAquecer++;
+        if (ok) { estado.quentes.add(id); aquecidas++; andou++; } else semAquecer++;
       };
       /** @type {Set<Promise<void>>} */
       const aquecendo = new Set();
@@ -804,18 +848,26 @@ export async function principal() {
       if (comRosto) console.log(`${album}: leitura dos rostos: ${fotos.size - restam} de ${fotos.size} fotos (${Math.floor((fotos.size - restam) * 100 / fotos.size)}%).`);
     }
     await guarda.grava(estado);
+    // Lido pela metade não conta como volta: o site pede outra.
+    if (completo && volta && volta.assinatura) await terminaVolta(site, slug, token, volta.assinatura);
+    const faltaFoto = feitas < pendentes.length && estado.noDia < maxDia;
+    const faltaAquecer = !!token && maxAquece > 0 && [...idsNoAlbum].some(id => !estado.quentes.has(id));
+    if (andou && !naoGravou && (faltaFoto || faltaAquecer)) sobrou = true;
     const totalDeFalhas = [...falhas.values()].reduce((a, b) => a + b, 0);
     console.log(`${album}: ${feitas} fotos processadas, ${rostos} rostos indexados, ${totalDeFalhas} falhas.`);
     if (totalDeFalhas) console.log(`${album}: falhas por tipo: ${[...falhas].sort((a, b) => b[1] - a[1]).map(([t, q]) => `${t} × ${q}`).join(', ')}.`);
     if (totalDeFalhas || avisos.length) await mandaErros(site, slug, [...avisos, ...[...falhas].sort((a, b) => b[1] - a[1]).map(([tipo, vezes]) => ({ tipo, vezes, mensagem: primeiraMensagem.get(tipo) || '' }))]);
     if (descreveAqui) console.log(`${album}: busca nas fotos: ${marcadas} marcadas pela moderação (só o dono é avisado).`);
   }
+  return sobrou;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   // Só o tipo do erro: a mensagem crua pode levar o endereço de uma página.
   // A mensagem inteira vai só ao site (mandaErros), para o painel.
-  principal().catch(async e => {
+  const fim = Date.now() + (Number(process.env.ROSTO_TOTAL_MINUTOS) || 0) * 60_000;
+  const voltas = async () => { while (await principal() && Date.now() < fim) console.log('Ainda sobrou trabalho: outra volta.'); };
+  voltas().catch(async e => {
     console.error(`O indexador parou: ${tipoDoErro(e)}.`);
     const site = (process.env.ROSTO_SITE || 'https://fotos.lucafchala.com').replace(/\/+$/, '');
     await mandaErros(site, slugAtual, [{ tipo: tipoDoErro(e), mensagem: mensagemDoErro(e), vezes: 1 }]);
