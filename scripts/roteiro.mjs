@@ -9,6 +9,7 @@
 
 import { existsSync, readdirSync } from 'node:fs';
 import { basename } from 'node:path';
+import { chromium } from 'playwright-core';
 
 /**
  * O Chromium instalado na máquina. Nas sessões na nuvem ele não é o da revisão que
@@ -23,6 +24,18 @@ export function chromiumLocal() {
   // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
   return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
 }
+
+/**
+ * O Chromium dos roteiros, sem saída para a internet: o que escapar da interceptação
+ * (o navegador buscando uma página de antemão, um aviso na saída) falha na hora, em
+ * vez de ir ao Google de verdade.
+ * @param {import('playwright-core').LaunchOptions} [opcoes]
+ */
+export const abreNavegador = (opcoes = {}) => chromium.launch({
+  executablePath: chromiumLocal(),
+  ...opcoes,
+  args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost', ...(opcoes.args || [])],
+});
 
 /** @param {string} url o `import.meta.url` do roteiro */
 export function roteiro(url) {

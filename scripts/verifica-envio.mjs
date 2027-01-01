@@ -20,8 +20,7 @@
 
 // As funções passadas a evaluate rodam DENTRO do Chromium.
 /* global document, window */
-import { chromium } from 'playwright-core';
-import { chromiumLocal, roteiro } from './roteiro.mjs';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import { sobeWorker } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
@@ -184,7 +183,7 @@ const w = await sobeWorker({
 });
 const PAGINA = `${w.url}/galeria/entrenos2026/enviar`;
 
-const browser = await chromium.launch({ executablePath: chromiumLocal() });
+const browser = await abreNavegador();
 await provaOVigia(browser, registra);
 
 /**

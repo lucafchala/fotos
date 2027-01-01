@@ -25,8 +25,7 @@
 
 // As funções passadas a addInitScript/evaluate rodam DENTRO do Chromium.
 /* global navigator, MouseEvent, document, window, localStorage, PerformanceObserver, getComputedStyle */
-import { chromium } from 'playwright-core';
-import { chromiumLocal, roteiro } from './roteiro.mjs';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import { eventHTML } from '../src/ui/event.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
@@ -95,7 +94,7 @@ const BEACON_FALSO = `(function(){
   navigator.sendBeacon('https://cloudflareinsights.com/cdn-cgi/rum?', '{}');
 })();`;
 
-const browser = await chromium.launch({ executablePath: chromiumLocal() });
+const browser = await abreNavegador();
 // O vigia de CSP enxerga e a política barra o que não tem nonce (scripts/vigia-csp.mjs).
 await provaOVigia(browser, registra);
 

@@ -38,9 +38,9 @@ dele apontando para o do repo, senão `playwright-core` não resolve.
 
 ## Dirigir no Chromium
 
-`chromium.launch({ executablePath: chromiumLocal(), args: ['--no-sandbox'] })`, com
-`chromiumLocal()` e `roteiro()` (anota cada conferência e dá o veredito) de
-`scripts/roteiro.mjs`; o esqueleto inteiro está em `docs/VERIFICACAO.md`. Padrões úteis:
+`abreNavegador()` (o Chromium da máquina, sem saída para a internet) e `roteiro()`
+(anota cada conferência e dá o veredito), de `scripts/roteiro.mjs`; o esqueleto
+inteiro está em `docs/VERIFICACAO.md`. Padrões úteis:
 
 - **Bloqueador de anúncio** (caminho noscript do portão): `page.route` com
   `route.abort()` para `challenges.cloudflare.com`.

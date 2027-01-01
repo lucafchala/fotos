@@ -16,8 +16,7 @@
 //   VERIFICA_SLUG=outro-album node scripts/verifica-celular.mjs
 // Sem nenhum dos dois, o padrão é entrenos2026, como sempre foi.
 /* global screen, document, window, getComputedStyle, NodeFilter, location, requestAnimationFrame */
-import { chromium } from 'playwright-core';
-import { chromiumLocal, roteiro } from './roteiro.mjs';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import { mkdir } from 'node:fs/promises';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { galleryHTML } from '../src/ui/gallery.js';
@@ -151,7 +150,7 @@ function mede() {
   return { rolaDeLado: document.documentElement.scrollWidth > W + 1, larguraDoc: document.documentElement.scrollWidth, W, vaza: [...new Set(vaza)].slice(0, 12), pequenos: [...new Set(pequenos)].slice(0, 15), zoom, miudo: [...new Set(miudo)].slice(0, 12) };
 }
 
-const browser = await chromium.launch({ executablePath: chromiumLocal() });
+const browser = await abreNavegador();
 await mkdir(SAIDA, { recursive: true });
 for (const tela of TELAS) {
   for (const p of paginas) await cenario(`${p.nome}, ${tela.nome}`, async () => {

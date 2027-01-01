@@ -23,8 +23,7 @@
 /* global document, window */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
-import { chromiumLocal, roteiro } from './roteiro.mjs';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import { sobeWorker, entraNoPainel } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 
@@ -71,7 +70,7 @@ const TURNSTILE_FALSO = `window.turnstile = {
   reset() {}, remove() {}, getResponse() { return ''; },
 };`;
 
-const browser = await chromium.launch({ executablePath: chromiumLocal() });
+const browser = await abreNavegador();
 // O vigia de CSP enxerga e a política barra o que não tem nonce (scripts/vigia-csp.mjs).
 await provaOVigia(browser, registra);
 

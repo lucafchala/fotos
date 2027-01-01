@@ -43,13 +43,12 @@ Para uma mudança que nenhum deles cobre, suba o Worker de verdade e dirija:
 
 ```js
 // node --import ./scripts/node-com-workers.mjs meu-roteiro.mjs
-import { chromium } from 'playwright-core';
-import { chromiumLocal, roteiro } from './scripts/roteiro.mjs';
+import { abreNavegador, roteiro } from './scripts/roteiro.mjs';
 import { sobeWorker, entraNoPainel } from './scripts/worker-local.mjs';
 
 const { registra, cenario, fim } = roteiro(import.meta.url);
 const w = await sobeWorker({ kv: { events: JSON.stringify([/* projetos */]) } });
-const navegador = await chromium.launch({ executablePath: chromiumLocal(), args: ['--no-sandbox'] });
+const navegador = await abreNavegador();   // o Chromium da máquina, sem saída para a internet
 
 await cenario('o painel abre', async () => {
   const page = await navegador.newPage();

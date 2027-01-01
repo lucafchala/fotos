@@ -18,8 +18,7 @@
 
 /* global document, window, localStorage, navigator, getComputedStyle, innerHeight, innerWidth */
 import { mkdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
-import { chromiumLocal } from './roteiro.mjs';
+import { abreNavegador } from './roteiro.mjs';
 import { sobeWorker, entraNoPainel } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { hashPassword } from '../src/utils.js';
@@ -130,8 +129,7 @@ const w = await sobeWorker({
 }
 await gravaListaDeEmails(db, 'controlada', normalizaListaDeEmails('aluna@exemplo.com').entradas);
 
-const browser = await chromium.launch({
-  executablePath: chromiumLocal(),
+const browser = await abreNavegador({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   // A memória de páginas ligada, como para quem usa: é dela que o botão voltar tira a tela
   // anterior, e o Playwright a desliga.

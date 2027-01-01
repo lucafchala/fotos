@@ -34,8 +34,7 @@
 /* global document, window, getComputedStyle, navigator, location, localStorage, sessionStorage */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
-import { chromiumLocal, roteiro } from './roteiro.mjs';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import jsQR from 'jsqr';
 import { decodificaPng, rasterizaSvgDoQr } from './qr-no-node.mjs';
 import { sobeWorker, entraNoPainel, SENHA_DE_TESTE } from './worker-local.mjs';
@@ -129,7 +128,7 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 
 // Com a memória de páginas ligada, como para quem usa (o Playwright a desliga): é dela que
 // o botão voltar tira a tela anterior depois de sair.
-const browser = await chromium.launch({ executablePath: chromiumLocal(), ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+const browser = await abreNavegador({ ignoreDefaultArgs: ['--disable-back-forward-cache'] });
 // O vigia de CSP enxerga e a política barra o que não tem nonce (scripts/vigia-csp.mjs).
 await provaOVigia(browser, registra);
 
