@@ -46,6 +46,9 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
   curto de mesmo nome vira parte da foto) e fotos HEIC/HEIF do iPhone entram na
   galeria. O vídeo abre como fachada com "Tocar": nada do Google carrega antes
   do toque.
+- **Apresentação.** O botão ▶ passa as fotos sozinhas em tela cheia, 5 segundos cada,
+  com a tela acordada: serve para a TV da sala. Vídeo fica até acabar. Um toque para
+  (6.37.0).
 - **Download em resolução completa.** "Tamanho máximo" entrega o original do
   Drive, byte a byte; "Para redes" entrega o arquivo correspondente da pasta
   "Para o Instagram". O site não redimensiona nem recodifica. O download tem

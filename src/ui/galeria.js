@@ -45,6 +45,7 @@ import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaqu
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { scriptAsset } from './script-asset.js';
 import { SUBIDA_JS } from './subida.js';
+import { APRESENTACAO_CSS } from './apresentacao.js';
 import { MOTIVOS_HTML } from './motivos-remocao.js';
 import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 
@@ -683,12 +684,13 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     /* Celular: o Compartilhar vira só ícone (o aria-label diz o que é), para os
        quatro botões caberem numa linha só e as fotos subirem na tela. */
     @media (max-width:519px){
-      .g-btn[data-acao="compartilhar"]{padding:.5rem;min-width:44px}
-      .g-btn[data-acao="compartilhar"] span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+      .g-btn:is([data-acao="compartilhar"],[data-acao="apresentar"]){padding:.5rem;min-width:44px}
+      .g-btn:is([data-acao="compartilhar"],[data-acao="apresentar"]) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
     }
     .g-voltar{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;font-size:.85rem;color:var(--text-muted);text-decoration:none;margin-bottom:.15rem}
     @media (hover:hover){ .g-voltar:hover{color:var(--text)} }
     ${FOLHA_CSS}
+    ${APRESENTACAO_CSS}
     /* Visualizador: legenda. */
     .pswp{--pswp-bg:#000}
     /* Toque duplo = favoritar (01/12/2026): o coração que salta no ponto tocado. */
@@ -848,6 +850,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
         ${listagem && total ? '<button type="button" class="g-btn g-prim" data-acao="baixar-tudo">Baixar tudo</button>' : ''}
         ${comRosto ? '<button type="button" class="g-btn" id="rs-abrir" hidden>Achar minhas fotos pelo rosto</button>' : ''}
         ${listagem && total ? '<button type="button" class="g-btn" data-acao="compartilhar" aria-label="Compartilhar a galeria"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Compartilhar</span></button>' : ''}
+        ${listagem && total > 1 ? '<button type="button" class="g-btn" data-acao="apresentar" title="As fotos passam sozinhas, em tela cheia" aria-label="Ver como apresentação"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg><span>Apresentação</span></button>' : ''}
 ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou problema? Fale com a gente" aria-label="Ajuda: dúvida ou problema na galeria"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></a>`}
       </div>
     </div>
@@ -3102,6 +3105,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
       // Espaço pausa/continua o vídeo do slide (fora de um botão focado).
       lightbox.on('keydown', function (e) {
         const ev = e.originalEvent;
+        if (ev && (ev.key === 'p' || ev.key === 'P') && vistas.length > 1) { telaCheia(); comDl(function (d) { d.apresenta(lightbox.pswp); }); return; }
         const p = playerAtual();
         if (!p || !ev || (ev.key !== ' ' && ev.key !== 'k')) return;
         const foco = document.activeElement;
@@ -3177,7 +3181,11 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
       });
       // O foco vai no 'destroy': no 'close' o visor ainda prende o foco
       // (trapFocus) e o puxava de volta, e ele acabava no <body>.
-      lightbox.on('openingAnimationEnd', function () { comDl(function (d) { d.mostraDicaBaixar(lightbox.pswp); }); });
+      lightbox.on('openingAnimationEnd', function () {
+        const show = showPedido;
+        showPedido = false;
+        comDl(function (d) { if (show) d.apresenta(lightbox.pswp); else d.mostraDicaBaixar(lightbox.pswp); });
+      });
       lightbox.on('destroy', function () {
         const f = focoAoSair;
         focoAoSair = null;
@@ -3296,6 +3304,13 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
         if (f) comDl(function (d) { d.compartilhaFoto(f); });
       },
     });
+    if (vistas.length > 1 && matchMedia('(min-width: 700px)').matches) {
+      pswp.ui.registerElement({
+        name: 'g-apresenta', order: 11, isButton: true, title: 'Apresentação (P)',
+        html: '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M11 7v18l14-9z"/></svg>',
+        onClick: function (_e, _el, p) { telaCheia(); comDl(function (d) { d.apresenta(p); }); },
+      });
+    }
     if (D.dono && D.cap) {
       // "Usar como capa do evento" (v3.8.0): a foto vira a capa do cartão do
       // evento na página do álbum; tocar de novo volta à automática.
@@ -3450,6 +3465,21 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     }).catch(function () {
       avisa('O visualizador não carregou. Recarregue a página.');
     });
+  }
+
+  // ---- Apresentação (src/ui/apresentacao.js, no arquivo extra) ----
+  // A tela cheia se pede dentro do toque; o iPhone não tem, e segue sem ela.
+  let showPedido = false;
+  function telaCheia() {
+    const r = document.documentElement;
+    if (r.requestFullscreen) r.requestFullscreen({ navigationUI: 'hide' }).catch(function () { /* segue na janela */ });
+  }
+  // Da primeira foto à vista em diante.
+  function comecaApresentacao() {
+    telaCheia();
+    showPedido = true;
+    const i = vistas.findIndex(function (f) { return f.el && f.el.isConnected && f.el.getBoundingClientRect().bottom > 120; });
+    abre(Math.max(0, i));
   }
 
   // ---- Downloads: vivem em /galeria-extra.<hash>.js (#254) ----
@@ -3764,6 +3794,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     if (!b) return;
     const acao = b.dataset.acao;
     if (acao === 'fechar-folha') { if (dl) dl.fechaFolha(); }
+    else if (acao === 'apresentar') comecaApresentacao();
     else if (acao === 'fechar-rem') fechaRemocao();
     else if (acao === 'rem-tentar') remTentaDeNovo();
     else if (acao === 'pedir-remocao') abreRemocao(lightbox && lightbox.pswp ? vistas[lightbox.pswp.currIndex] : null);

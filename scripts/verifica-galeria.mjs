@@ -817,6 +817,38 @@ for (const conexao of ['3g', 'economia']) {
   });
 }
 
+// A apresentação (▶): as fotos passam sozinhas, um toque para, fechar limpa tudo.
+for (const [nome, viewport, toque] of /** @type {const} */ ([['computador', { width: 1440, height: 900 }, false], ['celular', { width: 390, height: 844 }, true]])) await cenario(`Apresentação, ${nome}`, async () => {
+  const { ctx, page, estado } = await abre({ viewport, dpr: toque ? 3 : 1, toque });
+  const ve = () => page.evaluate(() => ({
+    show: !!document.querySelector('.pswp.g-show'), aberto: !!document.querySelector('.pswp--open'),
+    n: (document.querySelector('.pswp__counter') || { textContent: '' }).textContent, barra: getComputedStyle(document.querySelector('.pswp__top-bar') || document.body).opacity,
+  }));
+  /** @param {(v: Awaited<ReturnType<typeof ve>>) => boolean} f @param {number} ms */
+  const ate = async (f, ms) => { const fim = Date.now() + ms; let v = await ve(); while (Date.now() < fim && !f(v)) { await espera(page, 100); v = await ve(); } return v; };
+  const botao = page.locator('[data-acao="apresentar"]');
+  await (toque ? botao.tap() : botao.click());
+  const comecou = await ate(v => v.show && /^1 /.test(v.n || ''), 8000);
+  const t0 = Date.now();
+  const passou = await ate(v => /^2 /.test(v.n || ''), 9000);
+  registra(comecou.show && /^2 /.test(passou.n || '') && Date.now() - t0 > 3500 && passou.barra === '0', `Apresentação, ${nome}: começa na primeira foto e passa sozinha, sem a barra`, { comecou, passou, ms: Date.now() - t0 });
+  await (toque ? page.touchscreen.tap(190, 400) : page.mouse.click(700, 450));
+  await espera(page, 5800);
+  const parou = await ve();
+  registra(!parou.show && parou.aberto && parou.n === passou.n, `Apresentação, ${nome}: um toque para, e o visor fica na mesma foto`, parou);
+  if (!toque) {
+    await page.keyboard.press('p');
+    const voltou = await ate(v => v.show, 3000);
+    await page.keyboard.press('ArrowRight');
+    const andou = await ate(v => /^3 /.test(v.n || ''), 2000);
+    registra(voltou.show && andou.show && /^3 /.test(andou.n || ''), 'Apresentação, computador: P recomeça, e a seta adianta sem parar', { voltou, andou });
+  }
+  await page.goBack();
+  const fechou = await ate(v => !v.aberto, 3000);
+  registra(!fechou.aberto && !(await page.evaluate(() => document.fullscreenElement)) && estado.erros.length === 0 && estado.csp.length === 0, `Apresentação, ${nome}: o voltar fecha e sai da tela cheia, sem erro`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
 await cenario('Visualizador no desktop', async () => {
   // Desktop: a foto 001 é 6000×4000; a tela tem 1440×900 em DPR 1.
   const { ctx, page, estado } = await abre({ viewport: { width: 1440, height: 900 }, dpr: 1 });

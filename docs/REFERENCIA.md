@@ -1949,6 +1949,11 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   fotos / 80 MB (a folha do iOS segura tudo na memória da aba); se o sistema
   recusar os arquivos (`canShare`), cai sozinho no "Baixar arquivo". Ser iOS é a
   única checagem de plataforma da página.
+- **Apresentação** (6.37.0, `src/ui/apresentacao.js`, no arquivo extra): ▶ na barra da
+  galeria e no visor em tela larga, ou a tecla P. Passa por `pswp.goTo()` com esmaecer
+  (View Transitions, onde há), conta os 5 s a partir de a foto estar na tela, mantém a
+  tela acordada (Wake Lock) e pede a tela cheia dentro do toque (o iPhone não tem).
+  Toque, espaço, P ou sair da tela cheia param.
 - **Sem escolha, sem folha** (4.8.0): uma foto só, sem versão de redes, sem
   Live Photo e fora do iPhone (`semEscolha()`) baixa direto por `baixaDireto()`:
   aviso "Download iniciado", sonda, `<a download>`. Se a sonda disser que o

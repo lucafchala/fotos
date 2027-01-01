@@ -17,6 +17,7 @@
 import { scriptAsset } from './script-asset.js';
 import { ZIP_STORE_JS } from './zip-store.js';
 import { BAIXAR_MODO_JS } from './baixar-modo.js';
+import { APRESENTACAO_JS } from './apresentacao.js';
 
 const SCRIPT_EXTRA = `(function () {
   'use strict';
@@ -1053,7 +1054,8 @@ const SCRIPT_EXTRA = `(function () {
     fechaFolha();
     avisa(enviadas);
   }
-  X.dl = { abreFolha, abreFolhaTudo, compartilhaFoto, fechaFolha, baixaUmToque, soltaUmToque, mostraDicaBaixar };
+${APRESENTACAO_JS}
+  X.dl = { abreFolha, abreFolhaTudo, compartilhaFoto, fechaFolha, baixaUmToque, soltaUmToque, mostraDicaBaixar, apresenta };
 })();
 `;
 
