@@ -1,182 +1,68 @@
-# Branches — como uma mudança chega à produção
+# Branches: como uma mudança chega à produção
 
-`main` é produção: cada merge dispara o `deploy.yml`, que publica uma versão
-sem tráfego, a promove e roda o smoke em produção, com reversão automática se
-ele reprovar (`RETOMADA.md` §5.11). Não existe outro caminho para o
-site. Por isso tudo aqui gira em torno de uma ideia só: **o que entra
-na `main` entra por PR, com a CI verde, um assunto por vez.** PR pequeno é
-deploy pequeno — fácil de revisar, fácil de reverter sozinho.
+Cada merge na `main` publica. Por isso o que entra nela entra por PR, com a CI
+verde, um assunto por vez: PR pequeno é deploy pequeno, fácil de reverter sozinho.
 
-Este é o único lugar onde estas regras estão escritas; `llms.md` e
-`RETOMADA.md` apontam para cá.
+Não há `develop` nem `staging`. Cada PR já ganha uma prévia com dados próprios, e
+o deploy passa por versão sem tráfego, smoke e reversão automática.
 
-## Os branches
+## O ciclo
 
-| Branch | Vive | Para quê |
-| --- | --- | --- |
-| `main` | sempre (protegida) | Produção. Só recebe merge de PR. |
-| `feat/<issue>-<assunto>` | até o merge | Funcionalidade nova. |
-| `fix/<issue>-<assunto>` | até o merge | Correção de defeito, inclusive de segurança. |
-| `docs/<assunto>` | até o merge | Só documentação. Mexeu em `docs/legal/` ou `SECURITY.md`? `npm run build:legal` no mesmo branch. |
-| `chore/<assunto>` | até o merge | CI, dependências, ferramentas, organização do repositório. |
-| `hotfix/<assunto>` | horas | Produção quebrada agora. Mesmo fluxo, o menor diff que resolve. |
-| `claude/<nome-gerado>` | até o merge | Sessão do Claude Code. A plataforma dá o nome; as regras são as mesmas. |
-| `dependabot/…` | até o merge | Do Dependabot. Não mexa à mão — a configuração está em `.github/dependabot.yml`. Ver "PRs do Dependabot" abaixo. |
+1. **Nasce da `main` atual:** `git fetch origin main && git switch -c fix/123-assunto origin/main`.
+   O nome é `feat/`, `fix/`, `docs/`, `chore/` ou `hotfix/`, com o número da issue
+   quando há uma. Sessão do Claude Code usa o nome que a plataforma der.
+2. **Um assunto só.** Achou outra coisa? Issue nova ou branch novo.
+3. **PR em rascunho** desde o primeiro push. Sai do rascunho com a CI verde e a
+   área tocada conferida.
+4. **PR pronto é PR congelado:** depois disso, commit só para responder à revisão.
+5. **Merge commit**, um PR por vez. O branch é apagado sozinho.
 
-`<issue>` é o número da issue que o branch resolve (`fix/118-queda-do-kv`);
-sem issue, só o assunto. Minúsculas, palavras separadas por hífen.
+## Um merge por vez
 
-**Não há `develop` nem `staging`, de propósito.** Cada PR já ganha uma prévia
-própria, com dados próprios (Worker Previews; README, "Prévia de PR"), e o
-deploy da `main` passa por versão sem tráfego,
-smoke e reversão automática — o papel que um staging teria. Um branch de
-integração sem ambiente próprio só acumularia diferença em relação à
-produção.
+1. Traga a `main` para o PR (*Update branch*) e espere a CI verde no commit novo.
+   É ele que vai para produção, e a `main` não repete os testes.
+2. Mergeie **um**.
+3. Espere o `Deploy` terminar verde antes do próximo.
 
-**A prévia de PR é isolada desde 12/10/2026** (Worker Previews, bloco
-`[previews]` do `wrangler.toml`): KV, D1 e Durable Objects próprios. Dá para
-testar escrita nela. A cota da conta é a mesma, e o KV é um só para todas as
-prévias.
+O passo 3 não é zelo. Se o smoke reprovar, a produção volta à versão anterior, mas
+a `main` continua com o commit ruim, e o próximo merge o publica de novo. Depois
+de uma reversão, nada entra até o `git revert <sha>` num PR próprio.
 
-## O ciclo de um branch
+## PR em cima de PR
 
-1. **Nasce da `main` atualizada:**
-   `git fetch origin main && git switch -c fix/123-assunto origin/main`
-2. **Um assunto só.** Achou outra coisa no caminho? Issue nova ou branch
-   novo — não pendure no PR que já está aberto.
-3. **PR em rascunho** desde o primeiro push, com o template. Sai do rascunho
-   quando a CI está verde e a verificação da área tocada foi feita
-   (`docs/VERIFICACAO.md`).
-4. **PR pronto é PR congelado.** Depois de marcado como pronto (ou aprovado),
-   commit novo só para responder à revisão. Trabalho novo vai para branch
-   novo — senão o merge leva para produção algo que ninguém revisou.
-5. **Merge** com merge commit, o método do repositório — um por vez (ver
-   "Merge = deploy" abaixo).
-6. **O branch é apagado no merge** (automático, ver abaixo). Branch mergeado
-   não é arquivo: o conteúdo está na `main`, e a página do PR tem o botão
-   *Restore branch* se um dia for preciso.
+Pode, com duas regras: o de cima fica em rascunho até o de baixo entrar, e antes
+de mergear o de cima **troque a base dele para a `main`**. Mergeado num branch que
+já foi para a `main`, ele aparece como *merged* e nada chega à produção (foi assim
+que o Turnstile do login se perdeu, no #20).
 
-## PR empilhado — a armadilha que já fez uma mudança sumir
+Trocar a base não roda a CI de novo, e o CodeQL só analisa PR cuja base é a
+`main`. Traga a `main` para o branch depois da troca: é o push que dispara os dois.
 
-Às vezes um branch depende de outro que ainda não entrou, e a base do PR é o
-branch de baixo, não a `main`. Pode — com duas regras:
+## Dependabot
 
-- o PR de cima fica **em rascunho** enquanto o de baixo não for mergeado;
-- quando o de baixo for para a `main`, **troque a base do de cima para
-  `main` antes de mergear.**
-
-Mergear no branch de baixo depois que ele já foi para a `main` faz a mudança
-sumir: o PR aparece como *merged*, mas nada chega à produção. Aconteceu com o
-#20 (Turnstile no login do painel), em junho de 2026: ele foi mergeado em
-`claude/sharp-pascal-qnhwtd` dez minutos depois de esse branch ter ido para a
-`main` pelo #19, e o login nunca ganhou o Turnstile. Com a exclusão
-automática ligada, o GitHub troca a base sozinho quando o branch de baixo é
-apagado no merge — confira mesmo assim.
-
-**Trocar a base não roda a CI de novo — e o CodeQL nem tinha rodado.** O
-CodeQL deste repositório é o *default setup* (configurado nas Settings, não
-em workflow), e ele só analisa PR cuja base é a `main`: enquanto o PR está
-empilhado, a lista de checks parece completa sem ele. Depois de trocar a base,
-traga a `main` para o branch (*Update branch*, ou `update_pull_request_branch`
-numa sessão) — o push é o que dispara a análise — e confira o CodeQL antes do
-merge. Foi assim que apareceu, só no fim, um alerta alto no #163 que ficou
-escondido enquanto ele estava empilhado.
-
-## Merge = deploy: um por vez
-
-Cada merge publica. Com vários PRs prontos, a ordem é:
-
-1. traga a `main` atual para o PR (*Update branch*) e espere a CI verde **no
-   head novo** — o que foi testado tem de ser o que vai para produção;
-2. mergeie **um**;
-3. espere o `Deploy` desse merge terminar **verde** antes de mergear o
-   próximo.
-
-O passo 3 não é zelo: o smoke roda depois da promoção (#179), e se ele
-reprovar a reversão automática devolve a produção à versão anterior — mas a
-`main` continua com o commit ruim. O próximo merge dispara um deploy da `main`
-inteira e **republica** o que acabou de ser revertido. Depois de uma
-reversão, nada entra até o commit ruim ser revertido no Git
-(`git revert <sha>` em PR próprio).
-
-O check agregado do **CodeQL** às vezes sai *neutral* ("configuration not
-found") por ter rodado segundos antes de a análise subir; ele se corrige
-sozinho em seguida. Confira de novo antes de concluir que há problema — e,
-se precisar ver um alerta que a sessão não consegue ler, rode o CodeQL
-localmente (`llms.md`, seção 2).
-
-## PRs do Dependabot
-
-- **Não faça commit seu no branch dele.** O Dependabot para de manter um PR
-  que alguém alterou. Para testar a combinação com a `main`, faça o merge
-  **localmente** (`git merge origin/main` num checkout destacado), rode
-  `npm ci`, lint, typecheck e as duas suítes — e para o `wrangler`, também
-  `npx wrangler deploy --dry-run --env=`.
-- **Conflito no `package-lock.json`** depois de outro merge: o Dependabot
-  rebaseia sozinho em um ou dois minutos (o #176 foi rebaseado assim logo
-  depois do #160).
-- **Sem conflito, só atrasado em relação à `main`:** o Dependabot não se
-  mexe. O dono comenta `@dependabot rebase`; numa sessão de agente, o
-  caminho é o *Update branch* (`update_pull_request_branch` — merge commit,
-  sem reescrever história), esperar a CI do head novo e mergear em seguida.
-  *Em seguida* porque esse merge commit também é uma alteração no branch
-  dele (o primeiro item): dali em diante não conte com o rebase automático —
-  se outro merge deixar o PR em conflito antes, o dono comenta
-  `@dependabot recreate`, que refaz o PR do zero. Comentário de sessão
-  **não serve**: o texto sai publicado com as menções neutralizadas
-  (`·@·d·ependabot r·ebase`) e o comando nunca chega — foi o que aconteceu
-  no #157, que entrou pelo *Update branch*.
-- **Mudou o `.github/dependabot.yml`?** O Dependabot pode fechar um PR aberto
-  e abrir outro com o mesmo bump ("Superseded by #N") — o #159 virou o #176
-  assim. Siga o número novo.
-- Um bump que não instala (peer dependency recusada) se **fecha com o motivo
-  escrito** e vira issue de acompanhamento, não fica aberto em vermelho — ver
-  o vitest 5 (#156, #158 → #180, que entrou meses depois).
+- Não faça commit no branch dele: ele para de manter o PR. Para testar junto com a
+  `main`, faça o merge na sua máquina.
+- Conflito no `package-lock.json` ele resolve sozinho em um ou dois minutos. Só
+  atrasado em relação à `main`, não: use *Update branch* e mergeie em seguida.
+- `@dependabot rebase` e `@dependabot recreate` só funcionam escritos pelo dono; no
+  comentário de um agente a menção sai neutralizada.
+- Atualização que não instala se fecha com o motivo e vira issue.
 
 ## Proteção da `main`
 
-**Ativa desde 29/10/2026** (#177), junto com "apagar branch no merge". A
-regra está versionada em
-[`.github/rulesets/main-protegida.json`](../.github/rulesets/main-protegida.json).
-Uma sessão não consegue mudá-la (ver `llms.md`, "O que não existe"); para
-reaplicar, à mão: **Settings → Rules → Rulesets → New ruleset →
-Import a ruleset**, escolha o arquivo, confira e salve. O que ela impõe:
+Está em [`.github/rulesets/main-protegida.json`](../.github/rulesets/main-protegida.json).
+Para reaplicar: Settings → Rules → Rulesets → New ruleset → Import a ruleset.
 
-- a `main` não pode ser apagada nem receber force-push;
-- nada entra sem PR — nem do dono;
-- o PR só é mergeável com estes checks verdes e atualizado com a `main`:
-  `checks`, `Invariantes de segurança`, `Dependências` e
-  `Revisão de dependências (PR)`;
-- merge só por merge commit;
-- quem administra o repositório pode passar por cima **só dentro de um PR**
-  (CI fora do ar numa emergência), nunca com push direto.
-
-Ficam de fora dos obrigatórios, de propósito, os dois checks configurados fora
-do repositório — se um for desligado, um check obrigatório que nunca chega
-trava todo merge: **Workers Builds** (a prévia de PR; até a troca para Worker
-Previews, em 12/10/2026, ele também reprovava por desenho em PR com migração
-de Durable Object — `RETOMADA.md` §5.3-b) e **CodeQL**. Aprovação obrigatória também
-fica de fora: com um mantenedor só, ela travaria tudo.
-
-Os nomes dos checks exigidos precisam existir num workflow que roda em
-`pull_request`; `tests/repositorio.test.js` reprova se um job for
-renomeado sem atualizar o JSON. Depois de mudar o JSON, reimporte.
-
-O outro ajuste é **Settings → General → Pull Requests → Automatically delete
-head branches**, ligado. É isso que impede os branches velhos de voltarem a se
-acumular.
+- Sem apagar, sem force-push, só por PR, só merge commit (`merge_method: "merge"`).
+- Exige, no commit mais novo e atualizado com a `main`: `checks`,
+  `Invariantes de segurança`, `Dependências` e `Revisão de dependências (PR)`.
+  `tests/repositorio.test.js` reprova se um job mudar de nome sem o JSON mudar junto.
+- Quem administra pode passar por cima só dentro de um PR, nunca com push direto.
+- CodeQL e Workers Builds ficam de fora de propósito: são configurados fora do
+  repositório, e um check obrigatório que nunca chega trava tudo.
 
 ## Faxina
 
-Um branch pode ser apagado quando:
-
-- o PR dele foi mergeado **e** o topo do branch é o commit que o PR mergeou
-  (nada foi commitado depois); ou
-- o PR foi fechado sem merge — os commits continuam em `refs/pull/<N>/head`,
-  e o *Restore branch* os devolve.
-
-Branch com commit que não está na `main` nem em PR nenhum **não** se apaga
-antes de alguém ler esses commits.
-
-A faxina de 24/09/2026 (72 branches conferidos um a um) foi feita pelo dono em
-29/10/2026 (#177): uma sessão não tem permissão para apagar branch remoto.
+Um branch pode ser apagado quando o PR dele foi mergeado e nada foi commitado
+depois, ou quando o PR foi fechado (os commits ficam em `refs/pull/<N>/head`).
+Commit que não está em PR nenhum alguém lê antes de apagar.

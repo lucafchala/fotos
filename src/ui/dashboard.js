@@ -1,3 +1,6 @@
+// O painel (/dashboard): a tela de login e as seis abas. O script sai como arquivo
+// (`PAINEL_JS`); o card de projeto vai ao navegador por `toString()` (docs/PAINEL.md).
+
 import { sortEvents, hojeEmSaoPaulo, AGENDA_MAX_LEN, escape, jsonParaScript, safeUrl, fontPreloadHTML, fontFaceCSS, filhosDoAlbum } from '../utils.js';
 import { scriptAsset } from './script-asset.js';
 import { PASSWORD_MIN_LENGTH } from '../security.js';
@@ -1777,7 +1780,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
                 <span class="toggle-track"></span>
               </label>
             </div>
-            ${ajuda('dica-galeria-auto', `Ligada, a galeria relê a pasta do Drive quando passa o <strong>período</strong> abaixo (só quando alguém abre a página). <strong>Desligada, a lista fica congelada</strong>: o que foi enviado ou apagado no Drive só aparece quando você toca em <em>Atualizar agora</em>.`,
+            ${ajuda('dica-galeria-auto', `Ligada, a galeria relê a pasta do Drive quando passa o <strong>período</strong> abaixo e alguém abre a página (com a busca ligada, também sem ninguém abrir). <strong>Desligada, a lista fica congelada</strong>: o que foi enviado ou apagado no Drive só aparece quando você toca em <em>Atualizar agora</em>.`,
               `Como a pasta do Drive é colaborativa (qualquer pessoa com o link envia e apaga), congelar a lista é uma forma de moderar. A última lista fica guardada no site e não se perde com o tempo.`, { estilo: 'margin-top:.5rem' })}
             <label for="f-galeria-periodo" style="margin-top:.75rem">Período</label>
             <select id="f-galeria-periodo" aria-describedby="dica-galeria-auto-curta dica-galeria-auto-mais">

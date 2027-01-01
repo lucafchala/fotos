@@ -1,3 +1,5 @@
+// A página de um projeto (/<slug>): capa, o portão do Drive, pedido de remoção.
+
 import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, CAMPOS_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';

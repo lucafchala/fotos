@@ -32,9 +32,10 @@ describe('prazo de saída de uma foto oculta: "em até 2 minutos", nunca "na hor
     }
   });
 
-  it('CHANGELOG e RETOMADA não prometem "na hora" para a foto oculta sair do HTML e do sitemap', () => {
-    expect(arquivo('CHANGELOG.md')).not.toMatch(/sitemap\s+na hora/);
-    expect(arquivo('CHANGELOG.md')).toMatch(/sitemap\s+em até 2 minutos/);
-    expect(arquivo('RETOMADA.md')).toMatch(/em até 2 min[^\n]*não "na hora"/);
+  it('os documentos não prometem "na hora" para a foto oculta sair do HTML e do sitemap', () => {
+    for (const nome of ['CHANGELOG.md', 'README.md', '.claude/rules/remocao.md', 'docs/REFERENCIA.md']) {
+      expect(arquivo(nome), nome).not.toMatch(/sitemap\s+na hora/);
+    }
+    expect(arquivo('.claude/rules/remocao.md')).toMatch(/2 minutos/);
   });
 });

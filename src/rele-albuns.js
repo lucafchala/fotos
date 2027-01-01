@@ -3,7 +3,7 @@
 // nova entrar na busca (src/disparo.js), a que sumiu gerar o aviso
 // (src/sumiram.js), o cartão do evento mostrar a contagem certa.
 //
-// Até a 6.37 quem fazia isso, de carona e sem estar escrito em lugar nenhum, era o
+// Até a 6.36.2 quem fazia isso, de carona e sem estar escrito em lugar nenhum, era o
 // indexador de rostos: em laço, ele pedia todas as páginas do álbum a cada 10 min.
 
 import { RELE_ALBUM_S, RELE_POR_PASSADA } from './config.js';

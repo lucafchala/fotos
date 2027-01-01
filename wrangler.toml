@@ -159,7 +159,7 @@ bucket_name = "fotos-album"
 # Os builds de PR já não passam por aí. Até 12/10/2026 o Cloudflare Workers
 # Builds (configurado no PAINEL, não neste repositório) rodava `npx wrangler
 # versions upload` a cada PR, e esse build falhava, por desenho, em todo PR com
-# migração nova (RETOMADA §5.3-b). Desde então os PRs saem por `npx wrangler
+# migração nova (.claude/rules/dados.md). Desde então os PRs saem por `npx wrangler
 # preview` (Worker Previews, bloco [previews] no fim deste arquivo): cada
 # prévia ganha um namespace de DO próprio, criado a partir destas migrações.
 # Como uma migração NOVA chega a uma prévia que já existe ainda não foi visto —

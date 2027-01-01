@@ -276,7 +276,7 @@ async function aparelhoDaEntrada(request, secret) {
  * POST /api/entrada/senha { slug, senha, form_token, turnstileToken } — entra
  * pela senha do projeto. Só a senha ERRADA gasta o limite (por aparelho, por IP
  * e por dia do projeto; os números em config.js): o público de um evento é um
- * IP só (RETOMADA §5.12), e quem acerta não pode esbarrar no erro dos outros.
+ * IP só (.claude/rules/portao.md), e quem acerta não pode esbarrar no erro dos outros.
  * @param {Request} request @param {Env} env
  */
 export async function handleEntradaSenha(request, env) {

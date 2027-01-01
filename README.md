@@ -373,45 +373,17 @@ de senha.
 Antes de abrir PR:
 
 ```bash
-npm test             # Vitest: suíte unit + suíte workers
-npm run lint         # ESLint em src/, tests/ e scripts/
-npm run typecheck    # tsc
+npm run confere      # lint, tipos, as duas suítes, cobertura e bundle: cerca de 1 min
+npm run verifica     # o site de verdade num Chromium, celular e computador: cerca de 3 min
 ```
 
-Os roteiros de navegador usam `playwright-core` e precisam de um Chromium. O
-caminho padrão é `/opt/pw-browsers`; se o seu Chromium estiver em outro lugar,
-aponte `PLAYWRIGHT_BROWSERS_PATH` para ele. Rode um roteiro de cada vez.
+São os mesmos comandos da CI. `npm run verifica -- galeria painel` roda só esses
+roteiros; o que cada um cobre, e como escrever outro, está em
+[docs/VERIFICACAO.md](./docs/VERIFICACAO.md). Eles precisam de um Chromium: o de
+`/opt/pw-browsers`, o que estiver em `CHROMIUM_PATH` ou o baixado por
+`npx playwright-core install chromium`.
 
-```bash
-PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:galeria
-PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:celular
-PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:evento
-PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:painel
-PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:previa
-PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:envio
-PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:navegador
-PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npm run verifica:novidades
-```
-
-O roteiro `verifica:celular` aceita outro projeto com
-`--slug=<slug>` (ou `VERIFICA_SLUG`); o padrão é `entrenos2026`.
-
-`verifica:galeria` cobre a galeria própria, a resolução por aparelho, o zoom,
-os downloads exatos, as favoritas, o vídeo no site, a grade virtual, o modo
-rede ruim e o "Pedir remoção". `SO_CENARIO=<trecho>` roda só os cenários com
-o trecho no nome. `verifica:celular` abre a página
-principal do álbum e a de um evento em 5 telas de celular e reprova vazamento
-lateral, alvo de toque menor que 44 px, campo que faz o iPhone dar zoom e texto
-menor que 11 px; também abre a página de um evento com o user agent do
-Instagram (iPhone e Android) e do Safari e confere a faixa do navegador
-embutido. `verifica:evento` é a véspera de evento:
-portão do Drive, 429, código por e-mail e álbum restrito sem Turnstile.
-`verifica:painel` dirige o painel logado no iPhone, no Android e no computador.
-`verifica:previa` cobre a faixa e o menu "Testes" da prévia. `verifica:envio`
-cobre a página "Mandar suas fotos" (envio pelo site, `docs/ENVIO.md`) contra o
-Google simulado. `verifica:navegador`
-roda contra o `wrangler dev`; os outros usam o `src/index.js` de verdade num
-servidor local.
+Para achar onde está cada coisa: `npm run mapa -- <termo>`.
 
 A galeria e o painel vão minificados (esbuild). Depois de mexer em
 `src/ui/galeria.js`, `src/ui/galeria-extra.js` ou `src/ui/dashboard.js`, rode `npm run build:min`; o teste
@@ -458,25 +430,26 @@ npm run build:min
 
 | Arquivo | Para que serve |
 | --- | --- |
-| [RETOMADA.md](./RETOMADA.md) | Por onde voltar depois de um tempo: estado, rotina e as armadilhas que já custaram horas. |
-| [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico completo: rotas, dados, deploy, segurança e o porquê de cada decisão. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.36. |
-| [SECURITY.md](./SECURITY.md) | Política de segurança, modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
-| [TODO.md](./TODO.md) | Orçamento de cota, regras vivas, ideias não priorizadas e decisões de não fazer. Tarefas ficam nas Issues. |
-| [docs/PLANO-PAGO.md](./docs/PLANO-PAGO.md) | O Workers Paid: o que mudou, o que não desfazer. |
-| [docs/revisao-2026-11-16.md](./docs/revisao-2026-11-16.md) | A revisão geral de novembro de 2026: achados, medições e o que ficou. |
+| [RETOMADA.md](./RETOMADA.md) | Voltar ao projeto: está no ar?, o que fazer quando quebra, o que vence sozinho. |
+| [AGENTS.md](./AGENTS.md) e [.claude/rules/](./.claude/rules/) | Para quem programa, pessoa ou agente: os comandos e as armadilhas de cada área. |
+| [docs/MANUAL.md](./docs/MANUAL.md) | Manual de uso do painel, para o dono e a editora. |
 | [docs/acoes-manuais.md](./docs/acoes-manuais.md) | O que só uma pessoa faz num painel, com o prompt pronto. |
-| [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint, como verificar. |
-| [docs/VERIFICACAO.md](./docs/VERIFICACAO.md) | Como rodar e dirigir o site de verdade, no navegador, em vez de confiar só nos testes. |
-| [docs/RELEASE.md](./docs/RELEASE.md) | Checklist de publicação, rollback e passos manuais na Cloudflare. |
+| [docs/RELEASE.md](./docs/RELEASE.md) | Publicar, voltar atrás, cópia do consentimento e passos na Cloudflare. |
+| [docs/BRANCHES.md](./docs/BRANCHES.md) | O caminho de um PR, "um merge por vez", Dependabot e proteção da `main`. |
+| [docs/CUSTO.md](./docs/CUSTO.md) | O que é franquia, o que vira fatura e quanto custa um visitante. |
+| [docs/REFERENCIA.md](./docs/REFERENCIA.md) | Manual técnico: rotas, dados, deploy, segurança e o porquê das decisões. |
+| [docs/PAINEL.md](./docs/PAINEL.md) | O painel por dentro: seções, blocos, cada ação e seu endpoint. |
 | [docs/ALBUM.md](./docs/ALBUM.md) | O álbum com página especial: domínio, lançamento, links, R2 e Pix. |
 | [docs/ROSTO.md](./docs/ROSTO.md) | Busca pelo rosto e nas fotos: indexador, custos, LGPD e o que nunca apagar. |
 | [docs/ENVIO.md](./docs/ENVIO.md) | "Mandar suas fotos" pelo site, sem abrir o Drive. |
-| [docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md) | Como medir o pico contra a prévia antes de um lançamento. |
-| [docs/MANUAL.md](./docs/MANUAL.md) | Manual de uso do painel, para o dono e a editora. |
-| [docs/BRANCHES.md](./docs/BRANCHES.md) | Branches, PR empilhado, Dependabot, "um merge por vez" e proteção da `main`. |
-| [docs/legal/](./docs/legal/) | Pacote de conformidade LGPD: ROPA, RIPD, LIA, retenção, transferência, direitos, incidentes e acessibilidade. |
-| [CLAUDE.md](./CLAUDE.md) / [llms.md](./llms.md) | Instruções para sessão de agente: ferramentas, verificação e o que não fazer. |
+| [docs/VERIFICACAO.md](./docs/VERIFICACAO.md) | Dirigir o site de verdade num navegador. |
+| [docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md) | Medir o pico contra a prévia antes de um lançamento. |
+| [docs/CODEQL.md](./docs/CODEQL.md) | Ler um alerta do CodeQL que o PR não mostra. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.36. |
+| [TODO.md](./TODO.md) | Ideias e o que foi decidido não fazer. Tarefas ficam nas Issues. |
+| [SECURITY.md](./SECURITY.md) | Modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
+| [docs/legal/](./docs/legal/) | Conformidade LGPD: ROPA, RIPD, LIA, retenção, transferência, direitos, incidentes e acessibilidade. |
+| [docs/arquivo/](./docs/arquivo/) | Textos antigos, guardados inteiros. |
 
 ## Contato
 

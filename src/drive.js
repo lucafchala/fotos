@@ -105,7 +105,7 @@ export class DriveError extends Error {
 
 /**
  * Extrai o ID da pasta (e a resourcekey, se houver) de um link do Drive.
- * Host comparado com new URL(), nunca por substring (RETOMADA §5.6).
+ * Host comparado com new URL(), nunca por substring.
  * Aceita /drive/folders/ID, /drive/u/N/folders/ID, /open?id=ID e
  * /folderview?id=ID. Qualquer outra coisa → null (link de arquivo, Google
  * Fotos, texto solto).
@@ -1667,7 +1667,7 @@ const casamentos = new WeakMap();
 /**
  * Quais fotos da galeria têm versão na pasta do Instagram.
  *
- * Regra (documentada em RETOMADA §5.13 e no README): o arquivo do Instagram
+ * Regra (também no README): o arquivo do Instagram
  * casa com o da galeria pelo NOME SEM EXTENSÃO, sem diferenciar maiúscula
  * ("010.JPG" casa com "010.jpg" e com "010.heic"); na falta de um nome igual,
  * vale o nome do Instagram com uma marca "insta", "ig", "instagram", "redes"

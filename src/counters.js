@@ -1,3 +1,6 @@
+// Durable Objects: Counter (todos os contadores num objeto, com a série por dia) e
+// RateLimiter (janela fixa, balde de fichas, lease e a vez de gravar).
+
 import { DurableObject } from 'cloudflare:workers';
 import { toCount, hojeEmSaoPaulo, diaMenos } from './utils.js';
 import { METRICAS_RETENCAO_DIAS } from './config.js';

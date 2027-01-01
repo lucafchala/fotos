@@ -74,7 +74,7 @@ daquele dia (o dia seguinte também conta: festa que passa da meia-noite).
 
 `envioLigado(env)`: as três peças da credencial **e** um `SIGNING_SECRET`
 válido. Sem o segredo o envio fica **desligado**, não aberto (ao contrário do
-resto do site, RETOMADA §5.4): aqui o que ficaria sem proteção é a escrita no
+resto do site, `.claude/rules/portao.md`): aqui o que ficaria sem proteção é a escrita no
 Drive do dono.
 
 Num álbum, a página existe quando: envio ligado, álbum público por capítulos

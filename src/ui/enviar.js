@@ -17,7 +17,7 @@
 //    novo, e cada uma segue de onde parou (a posição quem diz é o Google). O
 //    que já está na pasta do evento o servidor reconhece e não recebe de novo.
 //  - WI-FI RUIM: a parte encolhe quando falha e cresce quando vai bem; toda
-//    repetição automática tem TETO (RETOMADA §5.12) e a fila acorda sozinha
+//    repetição automática tem TETO (.claude/rules/portao.md) e a fila acorda sozinha
 //    quando a rede ou a página voltam.
 //  - SEGUNDO PLANO, ATÉ ONDE UMA PÁGINA PODE: a tela fica acesa durante o
 //    envio (Wake Lock) e, se a pessoa trocar de app e o sistema congelar a

@@ -1,0 +1,12 @@
+# O que o ripgrep (e a busca dos agentes) pula: arquivo gerado, com linhas de
+# dezenas de KB, e texto guardado. `rg --no-ignore` acha mesmo assim.
+src/content/min.js
+src/content/fonts.js
+src/content/vendor.js
+src/content/icons.js
+src/content/og-em-breve.js
+src/content/og-entrenos.js
+src/content/legal-docs.js
+vendor/photoswipe/*.min.js
+package-lock.json
+docs/arquivo/

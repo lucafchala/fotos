@@ -19,7 +19,7 @@
 //    onde parou e segue dali.
 //
 // Sem estado no servidor: nenhuma escrita de KV, nenhum Durable Object novo
-// (migração de DO não sobe por `versions upload`, RETOMADA §5.3-b). O selo é o
+// (migração de DO não sobe por `versions upload`, .claude/rules/dados.md). O selo é o
 // estado, e mora no aparelho de quem envia.
 //
 // Por que passa pelo Worker, e não direto do celular para o Google: direto
@@ -93,7 +93,7 @@ function credencial(env) {
 /**
  * O envio pelo site está LIGADO neste Worker? As três peças da credencial e o
  * SIGNING_SECRET (o selo da sessão e o passe dependem dele: sem ele o envio
- * fica desligado, não aberto — ao contrário do resto do site, RETOMADA §5.4,
+ * fica desligado, não aberto — ao contrário do resto do site, .claude/rules/portao.md,
  * porque aqui o que estaria sem proteção é a escrita no Drive do dono).
  * @param {Record<string, any>} env
  */
@@ -247,7 +247,7 @@ async function erroDoGoogle(res, onde) {
 /**
  * O endereço de sessão que o Google devolve tem de ser dele: é para lá que as
  * partes do arquivo vão. Host comparado com new URL(), nunca por texto
- * (RETOMADA §5.6).
+ * (.claude/rules/dados.md).
  * @param {unknown} uri
  */
 export function sessaoDoGoogle(uri) {
@@ -582,7 +582,7 @@ export function extensaoDe(nome) {
 /**
  * O tipo que o site declara ao Drive, pela extensão (nunca o que o navegador
  * diz). Declarar certo importa: arquivo que chega como
- * `application/octet-stream` não entra na galeria (RETOMADA §5.20).
+ * `application/octet-stream` não entra na galeria.
  * @param {string} nome
  * @returns {{ ext: string, mime: string, video: boolean } | null}
  */

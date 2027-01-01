@@ -1,3 +1,7 @@
+// Entrada do Worker: o roteador e o cron. Cada rota aponta para o handler dela, num
+// `rota-*.js` (#255). Rota nova vai num módulo, e módulo nenhum importa este de
+// volta (ciclo). Só exporta função e classe: um `export const` aqui derruba o workerd.
+
 import { chaveVapid, SERVICE_WORKER } from './aviso.js';
 import { apagaIndicesVencidos } from './saidas.js';
 import { varreR2, varreQuadrosDoAcesso } from './foto-rota.js';

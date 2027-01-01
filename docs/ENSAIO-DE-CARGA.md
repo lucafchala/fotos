@@ -2,8 +2,7 @@
 
 Item A4 do plano de antes do lançamento. **Só o dono roda**: o ensaio gasta
 cota de verdade (requisições do Worker, leituras de KV, chamadas ao Google) e
-precisa de um álbum de teste publicado. Nenhuma sessão de agente rodou isto —
-a rede das sessões nem alcança o site (`llms.md`, "Rede das sessões na nuvem").
+precisa de um álbum de teste publicado. Agente não roda isto.
 
 ## O que se quer saber
 
