@@ -9,7 +9,7 @@ import { escape } from './html.js';
 import { emBreveHTML } from './ui/em-breve.js';
 import { generateNonce, htmlSecurityHeaders, dataSecurityHeaders } from './security.js';
 import { DOMINIOS_DE_ALBUM, PALETA_ALBUM } from './config.js';
-import { SITE_URL, redirect } from './respostas.js';
+import { SITE_URL, redirect, semComentarios } from './respostas.js';
 import { handleRobots } from './sitemap.js';
 import { temPrevia, temEditora } from './rota-previa.js';
 
@@ -62,7 +62,7 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
     if (!existe && request && ev && (await temPrevia(request, env, ev) || await temEditora(request, env, ev))) return { servir: `/galeria/${album.slug}` };
     if (!existe) {
       const nonceEb = contagem || previa ? generateNonce() : '';
-      const res = new Response(emBreveHTML({ ...album, contagem, nonce: nonceEb, previa, origem: `https://${dominio}` }), { status: 200, headers: htmlSecurityHeaders(nonceEb) });
+      const res = new Response(semComentarios(emBreveHTML({ ...album, contagem, nonce: nonceEb, previa, origem: `https://${dominio}` })), { status: 200, headers: htmlSecurityHeaders(nonceEb) });
       // Com contagem, sem cache: na hora do lançamento a página recarrega e
       // tem de receber o redirecionamento para a galeria, não a cópia antiga.
       res.headers.set('Cache-Control', contagem || previa ? 'no-cache' : 'public, max-age=60');
@@ -88,7 +88,7 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
   // A editora do álbum (v3.8.1): entrar e sair, no próprio domínio.
   if (path === '/entrar') {
     const erro = url.searchParams.get('erro');
-    const res = new Response(paginaDaEditora(album, erro), { status: 200, headers: htmlSecurityHeaders('') });
+    const res = new Response(semComentarios(paginaDaEditora(album, erro)), { status: 200, headers: htmlSecurityHeaders('') });
     res.headers.set('Cache-Control', 'no-store');
     res.headers.set('X-Robots-Tag', 'noindex');
     return res;

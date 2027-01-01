@@ -285,13 +285,32 @@ export async function readJsonBody(request, max = CORPO_JSON_MAX) {
 // perfil (HTML público, painel, ou dado). `nonce` é opcional para páginas de
 // erro (404/500), que não têm script.
 /**
+ * A página sem os comentários do código: eles explicam o script e o estilo a quem mantém, e
+ * iam pela rede a cada visita (a página de projeto cai de 36 para 27 KB comprimida).
+ *
+ * Só mexe em comentário de HTML, em comentário de CSS dentro de <style> e, dentro de
+ * <script>, em linha que é toda comentário. Script com `type` (JSON, regras de navegação) ou
+ * `src` passa igual. tests/pagina-enxuta.test.js confere, página por página, que o código
+ * que sobra é o mesmo.
+ * @param {string} pagina
+ */
+export function semComentarios(pagina) {
+  return pagina.replace(/<!--[\s\S]*?-->|(<(script|style)\b([^>]*)>)([\s\S]*?)(<\/\2>)/g, (tudo, abre, tag, atributos, corpo, fecha) => {
+    if (!tag) return '';
+    if (tag === 'style') return abre + corpo.replace(/\/\*[\s\S]*?\*\//g, '') + fecha;
+    if (/\b(?:type|src)=/.test(atributos)) return tudo;
+    return abre + corpo.replace(/^[ \t]*\/\/.*\n/gm, '').replace(/^[ \t]*\/\*[\s\S]*?\*\/[ \t]*\n/gm, '') + fecha;
+  });
+}
+
+/**
  * @param {string} content
  * @param {number} [status]
  * @param {string} [nonce]
  * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
  */
 export function html(content, status = 200, nonce = '', opcoes) {
-  return new Response(content, { status, headers: htmlSecurityHeaders(nonce, opcoes) });
+  return new Response(semComentarios(content), { status, headers: htmlSecurityHeaders(nonce, opcoes) });
 }
 
 /**
@@ -301,7 +320,7 @@ export function html(content, status = 200, nonce = '', opcoes) {
  * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
  */
 export function adminHtml(content, status = 200, nonce = '', opcoes) {
-  return new Response(content, { status, headers: adminHtmlSecurityHeaders(nonce, opcoes) });
+  return new Response(semComentarios(content), { status, headers: adminHtmlSecurityHeaders(nonce, opcoes) });
 }
 
 /**

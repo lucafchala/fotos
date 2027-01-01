@@ -49,6 +49,8 @@ const NONCE = 'n0nce';
 const HTML = eventHTML(/** @type {any} */ (EVENTO), 2026, '', NONCE, 'drive-nonce', '');
 // Álbum de família: sem o Turnstile, o portão pede o nome (#146).
 const HTML_FAMILIA = eventHTML(/** @type {any} */ ({ ...EVENTO, slug: 'familia', title: 'Família', accessType: 'family' }), 2026, '', NONCE, 'drive-nonce', '');
+// O mesmo, com a galeria do site atrás do portão ("Abrir a galeria").
+const HTML_FAMILIA_GALERIA = eventHTML(/** @type {any} */ ({ ...EVENTO, slug: 'familia', title: 'Família', accessType: 'family', driveUrl: 'https://drive.google.com/drive/folders/PASTA_TESTE_00002' }), 2026, '', NONCE, 'drive-nonce', '');
 // Com o token da Web Analytics da Cloudflare (CF_ANALYTICS_TOKEN em produção): a
 // página ganha o <script> do beacon, de um host de fora, que a CSP tem de deixar
 // carregar e falar com o cloudflareinsights.com.
@@ -105,7 +107,7 @@ const abertas = [];
 
 /**
  * @param {{ viewport?: { width: number, height: number }, dpr?: number, turnstile?: 'ok'|'erro'|'bloqueado', html?: string,
- *   driveLink?: (n: number, body: any) => { status: number, json: any },
+ *   driveLink?: (n: number, body: any) => { status: number, json: any } | Promise<{ status: number, json: any }>,
  *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean, rotaFora?: boolean, recusaAcima?: number }} o
  */
 async function abre(o = {}) {
@@ -141,6 +143,7 @@ async function abre(o = {}) {
     if (u.host !== 'fotos.test') return route.fulfill({ status: 204, body: '' });
     // Os cabeçalhos de verdade (CSP estrita com o nonce da página inclusive).
     if (u.pathname === '/evento') return route.fulfill({ status: 200, headers: htmlSecurityHeaders(NONCE), body: o.html || HTML });
+    if (u.pathname.startsWith('/galeria/')) return route.fulfill({ contentType: 'text/html', body: '<title>A galeria</title>' });
     if (u.pathname.startsWith('/f/')) {
       estado.rota.push(u.pathname + u.search);
       if (o.recusaAcima && Number(u.pathname.split('/')[3]) > o.recusaAcima) return route.fulfill({ status: 502, contentType: 'text/plain', body: 'Foto indisponível.' });
@@ -150,7 +153,7 @@ async function abre(o = {}) {
       estado.driveLink++;
       const corpo = JSON.parse(r.postData() || '{}');
       estado.corpos.push(corpo);
-      const resp = (o.driveLink || (() => ({ status: 200, json: { ok: true, driveUrl: EVENTO.driveUrl } })))(estado.driveLink, corpo);
+      const resp = await (o.driveLink || (() => ({ status: 200, json: { ok: true, driveUrl: EVENTO.driveUrl } })))(estado.driveLink, corpo);
       return route.fulfill({ status: resp.status, contentType: 'application/json', body: JSON.stringify(resp.json) });
     }
     if (u.pathname === '/api/drive-code') {
@@ -621,12 +624,32 @@ try {
     await campo.pressSequentially('Ana Souza', { delay: 20 });
     await page.waitForTimeout(300);
     registra(estado.driveLink === 0, 'família sem Turnstile: digitar o nome não dispara pedido a cada tecla', { pedidos: estado.driveLink });
+    registra(!(await page.locator('#drive-gate-hint').isVisible()), 'família sem Turnstile: com o nome escrito, o recado que o pedia some na hora');
     await campo.press('Tab');
     await page.waitForTimeout(500);
     const corpo = estado.corpos[0] || {};
     registra(estado.driveLink === 1 && corpo.name === 'Ana Souza' && corpo.turnstileToken === 'noscript' && await pronto(page),
       'família sem Turnstile: ao sair do campo, o pedido leva o nome inteiro e libera', { pedidos: estado.driveLink, corpo });
     registra(estado.erros.length === 0, 'família sem Turnstile: sem erro de JS', estado.erros);
+    await ctx.close();
+  });
+  // Quem marca as caixas e já toca em "Abrir a galeria" não precisa tocar de novo.
+  for (const desiste of [false, true]) await cenario(`Toque antes de liberar: ${desiste ? 'fechou a janela' : 'a galeria abre sozinha'}`, async () => {
+    const { ctx, page, estado } = await abre({
+      html: HTML_FAMILIA_GALERIA,
+      driveLink: () => new Promise(ok => { setTimeout(() => ok({ status: 200, json: { ok: true, driveUrl: EVENTO.driveUrl, galeriaUrl: '/galeria/familia' } }), 1200); }),
+    });
+    await page.locator('.btn-drive').first().click();
+    await page.locator('#drive-declaration').check();
+    await page.locator('#drive-consent').check();
+    await page.locator('#galeria-link').click();
+    const dica = (await page.locator('#drive-gate-hint').textContent()) || '';
+    const antes = page.url();
+    if (desiste) await page.keyboard.press('Escape');
+    await page.waitForTimeout(2200);
+    registra(antes.endsWith('/evento') && (desiste ? page.url() === antes : page.url().endsWith('/galeria/familia') && /já abre/.test(dica)) && estado.driveLink === 1,
+      desiste ? 'toque antes de liberar: quem fechou a janela continua na página' : 'toque antes de liberar: a galeria abre sozinha quando o acesso chega, com um toque só', { antes, depois: page.url(), dica, pedidos: estado.driveLink });
+    registra(estado.erros.length === 0, 'toque antes de liberar: sem erro de JS', estado.erros);
     await ctx.close();
   });
   // Passou do teto de álbuns restritos sem o Turnstile: o código por e-mail

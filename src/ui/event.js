@@ -1397,6 +1397,10 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
     let driveTsToken   = '';
     let driveTimeout   = null;
     let driveLinkState = 'idle'; // idle | loading | ready | error
+    // Tocou em "Abrir a galeria" antes de o acesso chegar: ela abre sozinha quando ele
+    // chegar, em vez de pedir um segundo toque. Só a galeria: o Drive abre em aba nova, e
+    // aba aberta sem toque o navegador bloqueia.
+    let abreAoLiberar = false;
     let driveLinkResult = null;  // { driveUrl, driveUrlInstagram, driveUrlVideos } cached after a successful fetch
     let driveAttnTimer = null;
     // Depois de um erro, no máximo UMA tentativa sozinha; a seguinte só pelo
@@ -1463,6 +1467,7 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
     function setModoModal(modo) {
       const m = document.getElementById('modal');
       const galeria = modo === 'galeria' && TEM_GALERIA;
+      abreAoLiberar = false;
       m.classList.toggle('modo-galeria', galeria);
       if ((!galeria || !GALERIA_LIVRE) && !portaoAtivo) {
         portaoAtivo = true;
@@ -1479,7 +1484,7 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
       if (!document.getElementById('modal').contains(document.activeElement)) document.getElementById('modal-titulo').focus();
     }
     function onGaleriaLinkClick(e) {
-      if (driveLinkState !== 'ready') { e.preventDefault(); handleBlockedDriveClick(); return; }
+      if (driveLinkState !== 'ready') { e.preventDefault(); abreAoLiberar = handleBlockedDriveClick('só um instante: a galeria já abre'); return; }
       const gal = document.getElementById('galeria-link');
       // Liberou sem passe da galeria (servidor sem a chave da API do Drive):
       // o Drive é o caminho que sobra.
@@ -1875,10 +1880,12 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
         const gal = document.getElementById('galeria-link');
         if (gal && data && typeof data.galeriaUrl === 'string' && data.galeriaUrl.indexOf('/galeria/') === 0) {
           gal.href = data.galeriaUrl;
+          if (abreAoLiberar) { abreAoLiberar = false; location.href = gal.href; }
         }
         focaModo();
         driveAttnTimer = setTimeout(function() { wrap.classList.add('drive-attn'); }, 7000);
       } else if (state === 'error') {
+        abreAoLiberar = false;
         wrap.classList.add('drive-locked');
         wrap.classList.remove('drive-loading');
         if (err) err.style.display = '';
@@ -1899,8 +1906,9 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
       window.__driveHintTimer = setTimeout(function() { hint.style.display = 'none'; }, 3500);
     }
     // Clicked while not ready: flash the checkboxes if terms aren't accepted,
-    // otherwise it's just Turnstile/network still resolving — say so.
-    function handleBlockedDriveClick() {
+    // otherwise it's just Turnstile/network still resolving — say so. Devolve se só
+    // falta esperar.
+    function handleBlockedDriveClick(espera) {
       const c = document.getElementById('drive-consent');
       const decl = document.getElementById('drive-declaration');
       const acceptOk = !!(c && c.checked) && (!decl || decl.checked);
@@ -1912,8 +1920,10 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
       } else if (faltaNome()) {
         showDriveHint('escreva o seu nome acima para liberar');
       } else {
-        showDriveHint('só um instante, o acesso ainda está carregando');
+        showDriveHint(espera || 'só um instante, o acesso ainda está carregando');
+        return true;
       }
+      return false;
     }
     // Mesma regra de nomeDeConsentimento() no servidor (src/termos.js), presa
     // por um teste de par: 2+ caracteres, ao menos uma letra.
@@ -1940,6 +1950,11 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
         i.setAttribute('aria-describedby', 'drive-name-nota');
       }
     }
+    // Nome escrito: o recado que o pedia some na hora, sem esperar sair do campo.
+    document.addEventListener('input', function(e) {
+      const i = document.getElementById('drive-name');
+      if (e.target === i && nomeExigido && nomeOk(i.value)) document.getElementById('drive-gate-hint').style.display = 'none';
+    });
     function faltaNome() {
       const i = document.getElementById('drive-name');
       return nomeExigido && driveTsToken === 'noscript' && !nomeOk(i ? i.value : '');
@@ -1968,6 +1983,7 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
     }
     function closeModal() {
       portaoAtivo = false;
+      abreAoLiberar = false;
       document.getElementById('modal').classList.remove('open');
       document.body.style.overflow = '';
       clearDriveAttn();
