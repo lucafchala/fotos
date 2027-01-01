@@ -193,7 +193,7 @@ export function posicaoDoFechado(caps, resumo, data) {
  * O cartão com cadeado. ⚠️ Sem `ix-card` e sem `data-cap`, de propósito: o
  * indexador da busca pelo rosto segue os links com essas marcas, e com o token
  * dele passa em qualquer portão — as fotos da festa iriam para o índice do
- * álbum oficial (RETOMADA §5; um teste reprova). Sem `ix-sub` também: o script
+ * álbum oficial (.claude/rules/acesso.md; um teste reprova). Sem `ix-sub` também: o script
  * das "N novas" o procura.
  * @param {EventoFechado} f
  * @param {boolean} mini

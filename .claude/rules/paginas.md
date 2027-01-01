@@ -1,0 +1,19 @@
+---
+paths:
+  - "src/ui/**/*.js"
+  - "src/security.js"
+---
+
+# Páginas e scripts no navegador
+
+- **Só roda script com o nonce do pedido.** `<script>` sem `nonce="${nonce}"`, `onclick="…"` e `javascript:` não executam; a página responde 200, o botão fica mudo e nenhum teste de unidade acusa. Evento é delegado (`data-onclick`, `data-action`, `data-acao`). Com nonce na política o navegador ignora `'unsafe-inline'` no `script-src`. No `style-src` é o contrário: ali vale `'unsafe-inline'`, e um nonce desligaria todo `style="…"`.
+- **O script mora em template string.** Crase num comentário fecha a string e derruba o módulo inteiro. No `SCRIPT` de `galeria.js` também não cabem `${}` nem barra invertida.
+- **Mexeu em `galeria.js`, `galeria-extra.js` ou `dashboard.js`: `npm run build:min`.** É o que o navegador recebe (`src/content/min.js`). Esquecido, o site serve o texto inteiro e `tests/script-min.test.js` reprova. Teste que lê o script usa o texto legível (`GALERIA_JS.texto`, `tests/helpers/painel-inline.js`), nunca o HTML.
+- **Os scripts passam por lint e tsc como saem da página** (`tests/scripts-embutidos.test.js`). Propriedade nova e legítima entra nas listas de `tests/helpers/scripts-embutidos.d.ts`; um `any` geral deixaria passar `classList.contians`.
+- **`display:` numa classe vence o atributo `hidden`.** Componente em `a` ou `button` com `display` leva o próprio `[hidden]{display:none}`.
+- **Celular:** um bloco mais largo que a tela afasta a página toda (coluna `1fr` com campo de texto é a receita; `minmax(0,1fr)` e `min-width:0` resolvem). Campo com letra menor que 16 px dá zoom no iPhone. Alvo de toque de 44 px, contraste AA, `prefers-reduced-motion`.
+- **No papel a paleta é a clara:** `@media print, (prefers-color-scheme: light)` nas páginas de texto, `PAPEL_DO_ALBUM` nas do álbum (`tests/papel.test.js`).
+- **O Safari apaga o que o site guardou no aparelho depois de 7 dias sem visita.** O que a pessoa não pode perder precisa de aviso e de saída (`SOMEM_EM_7`, nas favoritas).
+- **Quem comprime o HTML é o Worker** (`htmlSemTransformacao()`, `src/security.js`): a página sai com `no-transform` para a Cloudflare não injetar o script dela, e por isso ela também não comprime. O que o navegador aceita está em `cf.clientAcceptEncoding`, não no `Accept-Encoding`.
+- **Navegador de dentro de app** (Instagram): a faixa de `navegador-embutido.js` só aparece para botão de download que case com a lista de gatilhos dela. Teste sem `PushManager` e `Notification`; trocar só o user agent esconde o defeito.
+- Mudança aqui se confere no navegador: `npm run verifica -- galeria` (ou `painel`, `celular`, `evento`, `envio`).

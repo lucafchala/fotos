@@ -20,36 +20,14 @@
 
 // As funções passadas a evaluate rodam DENTRO do Chromium.
 /* global document, window */
-import { existsSync, readdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import { sobeWorker } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 import { registraResumo } from '../src/drive.js';
 import { fakeCaches } from '../tests/helpers/caches.js';
 
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
-
-/** @type {{ ok: boolean, nome: string, detalhe: string }[]} */
-const resultados = [];
-/** @param {boolean} ok @param {string} nome @param {unknown} [detalhe] */
-const registra = (ok, nome, detalhe = '') => resultados.push({ ok, nome, detalhe: typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe) });
-
-/** @param {string} nome @param {() => Promise<void>} fn */
-async function cenario(nome, fn) {
-  try {
-    await fn();
-  } catch (e) {
-    registra(false, `${nome}: o cenário quebrou no meio`, String(e instanceof Error ? e.message : e).split('\n')[0]);
-  }
-}
+const { registra, cenario, fim } = roteiro(import.meta.url);
 
 // ---------------------------------------------------------------------------
 // O álbum e o Google simulado
@@ -205,7 +183,7 @@ const w = await sobeWorker({
 });
 const PAGINA = `${w.url}/galeria/entrenos2026/enviar`;
 
-const browser = await chromium.launch({ executablePath: chromiumLocal() });
+const browser = await abreNavegador();
 await provaOVigia(browser, registra);
 
 /**
@@ -563,11 +541,4 @@ await cenario('Computador', async () => {
 
 await browser.close();
 await w.fecha();
-
-let falhas = 0;
-for (const r of resultados) {
-  if (!r.ok) falhas++;
-  console.log(`${r.ok ? 'OK   ' : 'FALHA'} ${r.nome}${r.ok || !r.detalhe ? '' : `\n      ${r.detalhe.slice(0, 600)}`}`);
-}
-console.log(`\n${resultados.length - falhas} ok, ${falhas} falha(s)`);
-process.exit(falhas ? 1 : 0);
+fim();

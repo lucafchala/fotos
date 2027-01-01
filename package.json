@@ -1,6 +1,6 @@
 {
   "name": "fotos",
-  "version": "6.36.2",
+  "version": "6.36.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -33,7 +33,10 @@
     "verifica:previa": "node --import ./scripts/node-com-workers.mjs scripts/verifica-previa.mjs",
     "verifica:envio": "node --import ./scripts/node-com-workers.mjs scripts/verifica-envio.mjs",
     "olha:producao": "node scripts/olha-producao.mjs",
-    "verifica:novidades": "node --import ./scripts/node-com-workers.mjs scripts/verifica-novidades.mjs"
+    "verifica:novidades": "node --import ./scripts/node-com-workers.mjs scripts/verifica-novidades.mjs",
+    "verifica": "node scripts/verifica.mjs",
+    "mapa": "node scripts/mapa.mjs",
+    "confere": "node scripts/confere.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",

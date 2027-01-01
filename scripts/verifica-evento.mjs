@@ -25,8 +25,7 @@
 
 // As funções passadas a addInitScript/evaluate rodam DENTRO do Chromium.
 /* global navigator, MouseEvent, document, window, localStorage, PerformanceObserver, getComputedStyle */
-import { existsSync, readdirSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import { eventHTML } from '../src/ui/event.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
@@ -34,19 +33,7 @@ import { htmlSecurityHeaders } from '../src/security.js';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
-
-/** @type {{ ok: boolean, nome: string, detalhe: string }[]} */
-const resultados = [];
-/** @param {boolean} ok @param {string} nome @param {unknown} [detalhe] */
-const registra = (ok, nome, detalhe = '') => resultados.push({ ok, nome, detalhe: typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe) });
+const { registra, cenario, fim } = roteiro(import.meta.url);
 
 const FOTOS = Array.from({ length: 8 }, (_, i) => `https://lh3.googleusercontent.com/d/FOTO${i}`);
 const EVENTO = {
@@ -107,7 +94,7 @@ const BEACON_FALSO = `(function(){
   navigator.sendBeacon('https://cloudflareinsights.com/cdn-cgi/rum?', '{}');
 })();`;
 
-const browser = await chromium.launch({ executablePath: chromiumLocal() });
+const browser = await abreNavegador();
 // O vigia de CSP enxerga e a política barra o que não tem nonce (scripts/vigia-csp.mjs).
 await provaOVigia(browser, registra);
 
@@ -200,7 +187,7 @@ try {
     ['Android Pixel 412@2.625', { width: 412, height: 915 }, 2.625, 1200],
     ['Android Galaxy 384@3.75', { width: 384, height: 832 }, 3.75, 1600],
     ['Desktop 1440@1', { width: 1440, height: 900 }, 1, 1600],
-  ])) {
+  ])) await cenario(`Fotos por aparelho: ${nome}`, async () => {
     const { ctx, page, estado } = await abre({ viewport, dpr });
     await page.waitForTimeout(700);
     const fisico = Math.round(viewport.width * dpr);
@@ -234,10 +221,10 @@ try {
     }
     registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 1f. A home com as capas pela rota, e a volta ao lh3 (#137) -----------
-  for (const rotaFora of [false, true]) {
+  for (const rotaFora of [false, true]) await cenario(`A home com as capas pela rota, e a volta ao lh3 (#137): ${rotaFora}`, async () => {
     const nome = `home, rota ${rotaFora ? 'fora' : 'de pé'}`;
     const { ctx, page, estado } = await abre({ html: HOME_ROTA, rotaFora, viewport: { width: 1280, height: 1600 }, dpr: 1 });
     const capas = await page.locator('.thumb img').evaluateAll(is => is.map(i => {
@@ -251,12 +238,12 @@ try {
     if (!rotaFora) registra(estado.fotos.length === 0, `${nome}: nada do lh3`, estado.fotos);
     registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 1g. O cartão grande do álbum em destaque (6.18.0) --------------------
   // A foto vem num <picture>, e o <source> dentro dele também é item da grade:
   // no computador, empurrava a foto para a direita e o texto para baixo.
-  for (const [aparelho, viewport, aoLado] of /** @type {const} */ ([['celular', { width: 390, height: 844 }, false], ['computador', { width: 1440, height: 900 }, true]])) {
+  for (const [aparelho, viewport, aoLado] of /** @type {const} */ ([['celular', { width: 390, height: 844 }, false], ['computador', { width: 1440, height: 900 }, true]])) await cenario(`O cartão grande do álbum em destaque (6.18.0): ${aparelho}`, async () => {
     const nome = `cartão grande, ${aparelho}`;
     const { ctx, page, estado } = await abre({ html: HOME_DESTAQUE, viewport, dpr: 1 });
     const m = await page.evaluate(() => {
@@ -271,7 +258,7 @@ try {
       `${nome}: o texto fica ${aoLado ? 'ao lado da foto, que ocupa a altura toda' : 'embaixo da foto, que ocupa a largura toda'}`, m);
     registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 1e. As capas pela rota do site, e a volta ao lh3 (#137) --------------
   // Com a rota de pé, nada vai ao Google e a 1ª foto tem um endereço só. Com ela
@@ -282,7 +269,7 @@ try {
     const el = /** @type {HTMLImageElement} */ (i);
     return { src: el.currentSrc, ok: el.complete && el.naturalWidth > 0 && getComputedStyle(el).opacity === '1' };
   });
-  {
+  await cenario('As capas pela rota do site, e a volta ao lh3 (#137)', async () => {
     const { ctx, page, estado } = await abre({ html: comRota(4) });
     const k = `?k=${ASSINA_CAPA(CAPAS_ROTA[0])}`;
     const a = await vista(page.locator('#c-img'));
@@ -303,8 +290,8 @@ try {
     registra(b.ok && b.src.includes(`/f/${CAPAS_ROTA[1]}/1200?k=`) && estado.fotos.length === 0, 'capa pela rota: ›› segue na rota', b);
     registra(estado.erros.length === 0, 'capa pela rota: sem erro de JS', estado.erros);
     await ctx.close();
-  }
-  for (const n of [4, 1]) {
+  });
+  for (const n of [4, 1]) await cenario(`As capas pela rota do site, e a volta ao lh3 (#137): ${n}`, async () => {
     const nome = n > 1 ? 'carrossel' : 'foto única';
     const { ctx, page, estado } = await abre({ html: comRota(n), rotaFora: true });
     const sel = n > 1 ? '#c-img' : '.hero-foto img';
@@ -324,7 +311,7 @@ try {
     registra(estado.rota.length <= 3, `rota fora, ${nome}: a página para de insistir na rota`, estado.rota);
     registra(estado.erros.length === 0, `rota fora, ${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 1a. Caixa da capa reservada antes de a foto chegar (CLS, #141) -------
   // A foto do lh3 segura 2 s: a caixa do carrossel (e a da foto única) tem de
@@ -334,7 +321,7 @@ try {
   for (const [nome, html, sel] of /** @type {const} */ ([
     ['carrossel', HTML, '#carousel'],
     ['foto única', eventHTML(/** @type {any} */ ({ ...EVENTO, photos: [FOTOS[0]], thumbnailUrl: FOTOS[0] }), 2026, '', NONCE, 'drive-nonce', ''), '.hero'],
-  ])) {
+  ])) await cenario(`Caixa da capa reservada antes de a foto chegar (CLS, #141): ${nome}`, async () => {
     for (const [aparelho, viewport, dpr] of /** @type {const} */ ([
       ['iPhone 390@3', { width: 390, height: 844 }, 3], ['Desktop 1440@1', { width: 1440, height: 900 }, 1],
     ])) {
@@ -384,13 +371,13 @@ try {
       registra(erros.length === 0, `capa lenta, ${nome} ${aparelho}: sem erro de JS`, erros);
       await ctx.close();
     }
-  }
+  });
 
   // ---- 1c. Largura por pixels físicos da janela de AGORA ----------------------
   // A escolha é refeita a cada troca: o celular deitado com o lightbox aberto
   // pede a largura da janela deitada, não a da carga (390@3 → 1200; 844@3 →
   // 1600). O lightbox abre na mesma largura do carrossel (caixa de 100vw).
-  {
+  await cenario('Largura por pixels físicos da janela de AGORA', async () => {
     const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3 });
     await page.locator('#c-img').dispatchEvent('click');
     await page.waitForTimeout(300);
@@ -408,13 +395,13 @@ try {
     registra(!(await page.locator('#lightbox').evaluate(l => l.classList.contains('open'))), 'lightbox: clique fora da foto (na faixa) fecha');
     registra(estado.erros.length === 0, 'largura da janela de agora: sem erro de JS', estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 1d. Turnstile só com intenção ------------------------------------------
   // O script do Turnstile não carrega na abertura (era o grosso do TBT no
   // celular): só no primeiro toque/tecla/rolagem, ou ao abrir o portão. Depois
   // de abrir o portão, a ficha chega e o link libera como antes.
-  {
+  await cenario('Turnstile só com intenção', async () => {
     const { ctx, page, estado } = await abre({});
     await page.waitForTimeout(1500);
     registra(estado.turnstile === 0, 'Turnstile: nenhum pedido ao challenges.cloudflare.com antes de a pessoa interagir', { pedidos: estado.turnstile });
@@ -423,17 +410,17 @@ try {
     registra(estado.turnstile === 1 && await pronto(page) && estado.driveLink === 1,
       'Turnstile: abrir o portão carrega o script uma vez, a ficha chega e o link libera', { turnstile: estado.turnstile, pedidos: estado.driveLink });
     await ctx.close();
-  }
-  {
+  });
+  await cenario('Turnstile só com intenção (2)', async () => {
     const { ctx, page, estado } = await abre({});
     await page.mouse.wheel(0, 300);
     await page.waitForTimeout(800);
     registra(estado.turnstile === 1, 'Turnstile: a primeira rolagem já pré-aquece o desafio', { pedidos: estado.turnstile });
     await ctx.close();
-  }
+  });
 
   // ---- 1b. Tema escuro: carrossel e lightbox pelo axe ------------------------
-  {
+  await cenario('Tema escuro: carrossel e lightbox pelo axe', async () => {
     const { ctx, page, estado } = await abre({ escuro: true });
     await page.waitForTimeout(700);
     await verificaAxe(page, registra, 'iPhone 390@3: página com o carrossel (tema escuro)');
@@ -442,20 +429,20 @@ try {
     await verificaAxe(page, registra, 'iPhone 390@3: lightbox aberto (tema escuro)');
     registra(estado.erros.length === 0, 'tema escuro: sem erro de JS', estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 2. Economia de dados --------------------------------------------------
-  {
+  await cenario('Economia de dados', async () => {
     const { ctx, page, estado } = await abre({ viewport: { width: 360, height: 780 }, dpr: 2, saveData: true });
     await page.waitForTimeout(700);
     registra(estado.fotos.length === 1 && estado.fotos[0] === 'FOTO0=w800-rw', 'economia de dados: só a foto da vez, mesma qualidade', estado.fotos);
     await ctx.close();
-  }
+  });
 
   // ---- 2b. Texto alternativo por foto: carrossel e visualizador ----------------
   // Foto com descrição usa a dela; sem descrição, o título do projeto. O <img>
   // do carrossel e o do visualizador trocam o alt junto com a foto.
-  {
+  await cenario('Texto alternativo por foto: carrossel e visualizador', async () => {
     const htmlAlts = eventHTML(/** @type {any} */ ({ ...EVENTO, photoAlts: ['Noiva sorrindo', '', 'Bolo de três andares'] }), 2026, '', NONCE, 'drive-nonce', '');
     const { ctx, page, estado } = await abre({ html: htmlAlts });
     const altC = () => page.locator('#c-img').getAttribute('alt');
@@ -489,10 +476,10 @@ try {
     const altHero = await uma.page.locator('.hero img').first().getAttribute('alt');
     registra(altHero === 'Noiva sorrindo', 'texto alternativo: com uma foto só, a imagem da capa usa a descrição', altHero);
     await uma.ctx.close();
-  }
+  });
 
   // ---- 3. 429 (Wi-Fi do evento): espera o que o servidor manda e tenta sozinho --
-  {
+  await cenario('429 (Wi-Fi do evento): espera o que o servidor manda e tenta sozinho', async () => {
     const { ctx, page, estado } = await abre({
       driveLink: n => (n <= 2 ? { status: 429, json: { error: 'x', retryAfter: 1 } } : { status: 200, json: { ok: true, driveUrl: EVENTO.driveUrl } }),
     });
@@ -503,8 +490,8 @@ try {
     registra(contagem, '429: mostra a contagem de espera');
     registra(await pronto(page) && estado.driveLink === 3, '429: espera e libera sozinho (3 pedidos)', { pedidos: estado.driveLink });
     await ctx.close();
-  }
-  {
+  });
+  await cenario('429 (Wi-Fi do evento): espera o que o servidor manda e tenta sozinho (2)', async () => {
     const { ctx, page, estado } = await abre({ driveLink: () => ({ status: 429, json: { error: 'x', retryAfter: 1 } }) });
     await aceita(page);
     await page.waitForTimeout(25000);
@@ -512,10 +499,10 @@ try {
     registra(await page.locator('#drive-link-error').isVisible() && await page.locator('#drive-email-offer').isVisible(),
       '429 sem fim: oferece botão e código por e-mail');
     await ctx.close();
-  }
+  });
 
   // ---- 4. Erro comum: uma tentativa automática, depois só pelo botão ---------
-  {
+  await cenario('Erro comum: uma tentativa automática, depois só pelo botão', async () => {
     const { ctx, page, estado } = await abre({ driveLink: () => ({ status: 403, json: { error: 'x' } }) });
     await aceita(page);
     await page.waitForTimeout(6000);
@@ -525,21 +512,21 @@ try {
     const fichas = estado.corpos.map(c => c.turnstileToken);
     registra(fichas.length >= 3 && new Set(fichas).size === fichas.length, '403: cada tentativa vai com uma ficha nova do Turnstile', fichas);
     await ctx.close();
-  }
+  });
 
   // O código por e-mail só aparece quando ele resolve: um 404 (projeto apagado
   // no meio da visita) não é bloqueio, e o código também seria recusado.
-  {
+  await cenario('Erro comum: uma tentativa automática, depois só pelo botão (2)', async () => {
     const { ctx, page } = await abre({ driveLink: () => ({ status: 404, json: { error: 'Projeto não encontrado.' } }) });
     await aceita(page);
     await page.waitForTimeout(3000);
     registra(await page.locator('#drive-link-error').isVisible() && !(await page.locator('#drive-email-offer').isVisible()),
       '404: erro sem oferta de código por e-mail (não é bloqueio)');
     await ctx.close();
-  }
+  });
 
   // ---- 5. VPN/bloqueador: Turnstile falha → código por e-mail ----------------
-  {
+  await cenario('VPN/bloqueador: Turnstile falha → código por e-mail', async () => {
     const { ctx, page, estado } = await abre({
       turnstile: 'erro',
       driveLink: (_n, body) => (body.turnstileToken === 'email' && body.emailToken === 'tk' && body.emailCode === '123456'
@@ -566,13 +553,13 @@ try {
     registra(await pronto(page), 'e-mail: código certo libera as fotos', { pedidos: estado.driveLink });
     registra(estado.erros.length === 0, 'e-mail: sem erro de JS', estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 6. Álbum restrito com o Turnstile bloqueado (#146) ---------------------
   // Sem o desafio, álbum de família ou privado pede o nome: o campo abre
   // sozinho, o pedido espera por ele e sai com o nome inteiro — não a cada
   // tecla, que gravaria "Jo" no lugar de "João".
-  {
+  await cenario('Álbum restrito com o Turnstile bloqueado (#146)', async () => {
     const { ctx, page, estado } = await abre({ html: HTML_FAMILIA, turnstile: 'bloqueado' });
     await page.locator('[data-action="openModal"]').first().click();
     await page.waitForTimeout(300);
@@ -596,10 +583,10 @@ try {
       'família sem Turnstile: ao sair do campo, o pedido leva o nome inteiro e libera', { pedidos: estado.driveLink, corpo });
     registra(estado.erros.length === 0, 'família sem Turnstile: sem erro de JS', estado.erros);
     await ctx.close();
-  }
+  });
   // Passou do teto de álbuns restritos sem o Turnstile: o código por e-mail
   // abre pronto, com a frase do servidor, e o pedido não se repete sozinho.
-  {
+  await cenario('Álbum restrito com o Turnstile bloqueado (#146) (2)', async () => {
     const frase = 'Sem a verificação de segurança, cada conexão abre até 3 álbuns de família ou privados por dia. Para abrir este, receba um código por e-mail.';
     const { ctx, page, estado } = await abre({ html: HTML_FAMILIA, turnstile: 'bloqueado', driveLink: () => ({ status: 403, json: { error: frase, usarEmail: true } }) });
     await page.locator('[data-action="openModal"]').first().click();
@@ -617,10 +604,10 @@ try {
     registra(await page.locator('#drive-email').isVisible() && msg === frase && estado.driveLink === 1 && !(await page.locator('#drive-link-error').isVisible()),
       'teto de álbuns restritos: abre o código por e-mail com a frase do servidor, sem repetir o pedido', { pedidos: estado.driveLink, msg });
     await ctx.close();
-  }
+  });
   // Página aberta antes da mudança (não sabia que precisava do nome): o 400
   // do servidor com campo "nome" abre o campo, e o pedido seguinte leva o nome.
-  {
+  await cenario('Álbum restrito com o Turnstile bloqueado (#146) (3)', async () => {
     const { ctx, page, estado } = await abre({
       turnstile: 'bloqueado',
       driveLink: (_n, body) => (body.name
@@ -639,24 +626,24 @@ try {
     registra(abriu && estado.driveLink === 2 && (estado.corpos[1] || {}).name === 'Bia' && await pronto(page),
       'servidor pede o nome: o pedido seguinte leva o nome e libera', { abriu, pedidos: estado.driveLink });
     await ctx.close();
-  }
+  });
   // Álbum público com o Turnstile bloqueado: nada muda — o nome segue opcional
   // e o link sai logo depois do aceite.
-  {
+  await cenario('Álbum restrito com o Turnstile bloqueado (#146) (4)', async () => {
     const { ctx, page, estado } = await abre({ turnstile: 'bloqueado' });
     await aceita(page);
     await page.waitForTimeout(500);
     registra(estado.driveLink === 1 && (estado.corpos[0] || {}).turnstileToken === 'noscript' && !(await page.locator('#drive-name').isVisible()) && await pronto(page),
       'público sem Turnstile: o nome segue opcional e o link sai depois do aceite', { pedidos: estado.driveLink });
     await ctx.close();
-  }
+  });
 
   // ---- 6b. Sem popup da nova galeria (v3.1) -------------------------------------
   // O popup "Nova galeria de fotos" saiu: a página do álbum público abre limpa,
   // sem <dialog> modal, nem passados os 4 s de contagem que ele tinha, nem para
   // quem nunca viu (storage vazio). O caminho para a galeria é o botão e o
   // atalho fixo; os dois seguem lá e levam a /galeria/<slug>.
-  for (const [largura, altura, dpr] of /** @type {const} */ ([[390, 844, 3], [360, 780, 2]])) {
+  for (const [largura, altura, dpr] of /** @type {const} */ ([[390, 844, 3], [360, 780, 2]])) await cenario(`Sem popup da nova galeria (v3.1): ${largura}`, async () => {
     const { ctx, page, estado } = await abre({ html: HTML_GALERIA, viewport: { width: largura, height: altura }, dpr });
     await page.waitForTimeout(5200);
     const modais = await page.evaluate(() => ({
@@ -679,28 +666,28 @@ try {
       `sem popup da galeria (${largura} px): os links para a galeria seguem na página e levam a /galeria/<slug>`, hrefs);
     registra(estado.erros.length === 0, `sem popup da galeria (${largura} px): sem erro de JS`, estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 7. Web Analytics da Cloudflare (CF_ANALYTICS_TOKEN) --------------------
   // O beacon é script de OUTRO host. A CSP estrita só o deixa rodar pelo nonce
   // do <script> e pelo host liberado em script-src, e só o deixa falar com o
   // cloudflareinsights.com pelo connect-src: se qualquer um dos três cair, o
   // site segue de pé e a análise de visitas para em silêncio.
-  {
+  await cenario('Web Analytics da Cloudflare (CF_ANALYTICS_TOKEN)', async () => {
     const { ctx, page, estado } = await abre({ html: HTML_COM_BEACON });
     await page.waitForTimeout(500);
     const cfg = await page.evaluate(() => (/** @type {any} */ (window)).__beacon?.cfg || '');
     registra(estado.beacon.script === 1 && estado.beacon.envio === 1 && cfg.includes('tok-de-teste'),
       'Web Analytics: o beacon carrega (nonce + host liberado) e fala com o cloudflareinsights.com (connect-src)', { ...estado.beacon, cfg });
     await ctx.close();
-  }
+  });
 
   // ---- 7b. Formulário de remoção: diálogo acessível -------------------------
   // Revisão de UI/UX de 30/11/2026: o foco não entrava no diálogo (o Tab seguia
   // pela página de trás), os campos não tinham rótulo ligado (o leitor de tela
   // lia só o placeholder), o erro não era anunciado e tocar fora apagava o
   // que a pessoa tinha digitado.
-  {
+  await cenario('Formulário de remoção: diálogo acessível', async () => {
     const { ctx, page, estado } = await abre();
     const abrir = page.locator('[data-action="openRemModal"]').first();
     await abrir.scrollIntoViewIfNeeded();
@@ -731,7 +718,7 @@ try {
     registra(fechou === false, 'remoção: com o formulário vazio, tocar fora fecha', fechou);
     registra(estado.erros.length === 0, 'remoção: sem erro de JS', estado.erros);
     await ctx.close();
-  }
+  });
 
   // ---- 8. O veredito da CSP, de todas as páginas abertas -----------------------
   const acusadas = abertas.filter(a => a.csp.length);
@@ -742,11 +729,4 @@ try {
 } finally {
   await browser.close();
 }
-
-let falhas = 0;
-for (const r of resultados) {
-  if (!r.ok) falhas++;
-  console.log(`${r.ok ? 'OK   ' : 'FALHA'} ${r.nome}${r.detalhe && !r.ok ? ` — ${r.detalhe}` : ''}`);
-}
-console.log(`\n${resultados.length - falhas} ok, ${falhas} falha(s)`);
-process.exit(falhas ? 1 : 0);
+fim();

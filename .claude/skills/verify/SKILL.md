@@ -5,7 +5,7 @@ description: Verificar uma mudança do fotos rodando o site de verdade (Worker l
 
 # Verificar no site rodando
 
-A suíte e os roteiros (`npm run verifica:*`) são da CI. Verificar é dirigir o
+`npm run confere` e `npm run verifica` são da CI. Verificar é dirigir o
 `src/index.js` de verdade e olhar o que ele faz, com captura.
 
 ## Subir o site
@@ -38,8 +38,9 @@ dele apontando para o do repo, senão `playwright-core` não resolve.
 
 ## Dirigir no Chromium
 
-`playwright-core` com o Chromium de `/opt/pw-browsers/chromium-*/chrome-linux64/chrome`
-(veja `chromiumLocal()` em `scripts/verifica-evento.mjs`). Padrões úteis:
+`abreNavegador()` (o Chromium da máquina, sem saída para a internet) e `roteiro()`
+(anota cada conferência e dá o veredito), de `scripts/roteiro.mjs`; o esqueleto
+inteiro está em `docs/VERIFICACAO.md`. Padrões úteis:
 
 - **Bloqueador de anúncio** (caminho noscript do portão): `page.route` com
   `route.abort()` para `challenges.cloudflare.com`.

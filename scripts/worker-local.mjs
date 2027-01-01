@@ -1,9 +1,8 @@
 // O Worker DE VERDADE num servidor HTTP local, para os roteiros de navegador.
 //
-// É o "harness local" do docs/VERIFICACAO.md §2, versionado: roda o
-// `src/index.js` sem mudar uma linha, com
+// Como usar: docs/VERIFICACAO.md. Roda o `src/index.js` sem mudar uma linha, com
 //   - KV em memória (um Map; cada escrita fica registrada em `escritas`, para
-//     o roteiro provar que uma tela não gasta a cota de 1000/dia — TODO.md);
+//     o roteiro provar que uma tela não grava à toa — docs/CUSTO.md);
 //   - Durable Objects de verdade (as classes de src/counters.js) sobre
 //     armazenamento em memória — os mesmos de tests/helpers/do.js;
 //   - o mundo externo INTERCEPTADO: Turnstile aprova, Resend aceita (e

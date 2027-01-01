@@ -1932,7 +1932,7 @@ describe('precedência do cookie de sessão', () => {
   });
 });
 
-// `admin_session:*` é o único dos quatro portões de forma (TODO.md) que
+// `admin_session:*` é o único dos quatro portões de forma que
 // validava campo a campo em vez do registro inteiro de uma vez: um `lastSeen`
 // de forma inesperada (string, objeto) falhava só o `typeof === 'number'` e a
 // checagem de inatividade era pulada em silêncio — a sessão degradava para
@@ -2025,7 +2025,7 @@ describe('anexo de remoção: o portão é a capacidade de limpar', () => {
     // Host por `new URL().host`, não por substring: `includes('api.resend.com')`
     // casaria também com `api.resend.com.exemplo.com`. É a mesma regra dos
     // outros dublês de e-mail desta suíte e a família de bug desta base
-    // (RETOMADA §5.6) — o CodeQL acusa como
+    // (.claude/rules/dados.md) — o CodeQL acusa como
     // js/incomplete-url-substring-sanitization mesmo dentro de teste.
     const email = enviados.find(e => new URL(e.url).host === 'api.resend.com');
     expect(email, 'o pedido tem de virar e-mail').toBeTruthy();
@@ -2732,7 +2732,7 @@ describe('corpo JSON que é JSON válido mas não é objeto', () => {
 
 // ---------------------------------------------------------------------------
 describe('pares cliente/servidor: as duas cópias têm de concordar', () => {
-  // A auditoria que o TODO.md pedia, virada em teste permanente.
+  // Regra escrita em dois lugares é corrigida num só (AGENTS.md): daí o teste.
   //
   // O painel reimplementa à mão funções que já existem em `utils.js`, porque o
   // browser não tem `import` para dentro de um template literal. Isso é aceito;

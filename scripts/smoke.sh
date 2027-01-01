@@ -20,9 +20,9 @@
 #      dizer exatamente a mesma coisa.
 #
 # NÃO usa `set -e`: cada checagem roda e o relatório sai inteiro no fim.
-# `set -e` fazia a PRIMEIRA falha esconder todas as seguintes — e o TODO.md
-# registra que foi assim que um check ficou estruturalmente incapaz de passar
-# por três deploys sem ninguém ver, porque outro sempre falhava antes dele.
+# `set -e` fazia a PRIMEIRA falha esconder todas as seguintes: foi assim que um
+# check ficou estruturalmente incapaz de passar por três deploys sem ninguém ver,
+# porque outro sempre falhava antes dele.
 # Aqui a saída diz TUDO que está quebrado, de uma vez.
 set -uo pipefail
 

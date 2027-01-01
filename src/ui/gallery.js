@@ -1,3 +1,5 @@
+// A home: a lista de projetos públicos, a busca e os filtros.
+
 import { capaDoCartao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';

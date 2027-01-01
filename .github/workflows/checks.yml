@@ -1,95 +1,45 @@
 name: checks
-on:
-  push:
-  pull_request:
 
-# O token do workflow nasce com escrita em vários escopos. Nada aqui escreve no
-# repositório, então o menor privilégio é leitura — e uma action comprometida na
-# cadeia deixa de ter para onde escrever.
+# Só em PR. A main não recebe push direto e só aceita PR atualizado com ela
+# (.github/rulesets/main-protegida.json), então a árvore que entra é a que passou
+# aqui; e o deploy.yml repete lint, tipos e testes antes de publicar. Quando isto
+# rodava também em `push`, cada commit de PR rodava tudo duas vezes, e o merge,
+# uma terceira.
+on:
+  pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+# Push novo no PR: a execução do commit anterior já não interessa.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
     runs-on: ubuntu-latest
-    # A suíte leva ~2 min. Sem teto, um pool do vitest-pool-workers que não
-    # encerra prende o job por 6 h (aconteceu no #416, 12/12/2026).
+    # Leva uns 2 min. Sem teto, um workerd que não encerra prende o job por 6 h (#416).
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          # 22+ é exigido pelo wrangler 4 (engines: node >=22). Manter igual ao
-          # do deploy.yml: testar numa versão e publicar noutra é justamente o
-          # tipo de divergência que este par de workflows existe para evitar.
+          # Igual à do deploy.yml: testar numa versão e publicar noutra é a
+          # divergência que este par de workflows existe para evitar.
           node-version: '22'
 
-      # `npm ci`, como o deploy.yml e o security.yml: instala exatamente o
-      # package-lock.json e FALHA se ele divergir do package.json. Com
-      # `npm install`, este job resolvia de novo e passava com um lockfile que o
-      # `npm ci` do deploy recusaria — testar uma árvore e publicar outra.
+      # `npm ci`, e não `install`: falha se o lockfile divergir do package.json.
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Lint
-        run: npm run lint
+      # Lint, tipos, as duas suítes, a catraca de cobertura e o bundle, ao mesmo
+      # tempo. É o comando que se roda antes do push (scripts/confere.mjs).
+      - name: Confere
+        run: npm run confere
 
-      # Checagem de tipos sobre JS puro (checkJs + JSDoc, sem compilar).
-      # Pega a classe de erro que o lint não vê e a suíte só veria por acaso:
-      # propriedade digitada errada, argumento a menos, `undefined` escapando.
-      - name: Typecheck
-        run: npm run typecheck
-
-      # Duas suítes com contratos diferentes, rodadas juntas por `npm test`:
-      #   unit    — node, com dublês, rápida
-      #   workers — dentro do workerd, com Durable Objects/KV/D1 de verdade
-      #
-      # A segunda não é redundância. Foi ela que pegou o incremento NÃO ser
-      # atômico (100 chamadas simultâneas viravam 3): o dublê da primeira tinha
-      # a serialização que nós mesmos escrevemos, então afirmava o que queríamos
-      # ouvir. Se um dia esta etapa ficar lenta demais, mova-a para um job
-      # próprio — não a remova.
-      - name: Tests (unit + workers)
-        run: npm test
-
-      # Catraca de cobertura, medida só na suíte `unit`: o provedor v8 depende
-      # de `node:inspector`, que não existe no workerd. Os limiares estão no
-      # vitest.config.js e são o que a suíte já cobre — se esta etapa falhar,
-      # a resposta é escrever o teste que falta, não baixar o número.
-      - name: Coverage ratchet
-        run: npm run test:coverage
-
-      # O bundle e os bindings do wrangler.toml, verificados SEM credencial
-      # nenhuma. `--dry-run` compila, resolve os bindings e sai — então um
-      # wrangler.toml quebrado, um binding removido ou um import que não existe
-      # reprovam aqui, no PR, em vez de na primeira tentativa de publicar.
-      # Antes disso, o deploy.yml era o primeiro lugar onde qualquer erro de
-      # empacotamento aparecia, e ele só roda depois do merge.
-      - name: Bundle compila e os bindings resolvem (dry-run)
-        run: |
-          set -e
-          npx wrangler versions upload --env= --dry-run --outdir /tmp/bundle-check | tee /tmp/dry.log
-          # Um binding que suma do wrangler.toml não quebra o build — só some,
-          # e o Worker passa a receber `undefined` em produção. A lista é curta
-          # e a ausência é silenciosa, então cada um é conferido pelo nome.
-          # Com espaço ou fim de linha depois do nome: sem isso `env.FOTOS` casa
-          # com `env.FOTOS_R2`, e o KV podia sumir sem ninguém ver.
-          for b in COUNTER RATELIMIT FOTOS CONSENT_DB FOTOS_R2 PERF CF_VERSION_METADATA; do
-            grep -qE "env\.$b( |$)" /tmp/dry.log || { echo "FALHA: binding $b sumiu do wrangler.toml"; exit 1; }
-          done
-          echo "OK: bundle compila e os 7 bindings resolvem."
-
-      # O smoke virou script de verdade (scripts/smoke.sh), então passa a ter as
-      # mesmas exigências de qualquer código do repositório: precisa ao menos
-      # ser sintaticamente válido antes de alguém depender dele num deploy.
-      #
-      # E o shell dos WORKFLOWS entra junto. Ele era o único código executável
-      # do repositório sem verificação nenhuma — e foi exatamente ali que um
-      # defeito passou: no deploy.yml, um `grep` sem correspondência combinado
-      # com `pipefail` e o `bash -e` do runner matava o step antes das próprias
-      # mensagens de erro. Um bloco `run:` é código; recebe o mesmo tratamento.
       - name: Sintaxe do shell (scripts e workflows)
         run: |
           set -e
@@ -111,82 +61,54 @@ jobs:
             exit 1
           fi
 
-      - name: JS module syntax check (src)
-        run: |
-          node -e '
-            const files = process.argv.slice(1);
-            (async () => {
-              for (const f of files) {
-                try { await import(process.cwd() + "/" + f); console.log("OK", f); }
-                catch (e) {
-                  if (e instanceof SyntaxError) { console.error("SYNTAX FAIL", f, e.message); process.exit(1); }
-                  console.log("OK (runtime-only error)", f);
-                }
-              }
-            })();
-          ' $(find src -name "*.js")
-
-  # -------------------------------------------------------------------------
-  # Roteiros de navegador (#232)
-  # -------------------------------------------------------------------------
-  # O que só um navegador de verdade mostra: layout por aparelho, CSP aplicada,
-  # erro de JavaScript, toque, teclado, download. Os roteiros sobem o
-  # `src/index.js` DE VERDADE num servidor local (scripts/worker-local.mjs —
-  # KV e Durable Objects em memória; Turnstile, Resend e Google interceptados:
-  # nada sai da máquina) e o dirigem num Chromium, em iPhone, Android e
-  # computador. Antes, rodavam só quando alguém lembrava (docs/VERIFICACAO.md);
-  # foi assim que o bloco de Ajustes 25 px largo demais quase passou.
-  #
-  # Job à parte, e não um passo do `checks`: o Chromium e as dependências de
-  # sistema dele levam um minuto ou dois para instalar, e uma falha aqui fica
-  # com nome próprio na lista de checagens do PR.
+  # O que só um navegador mostra: layout por aparelho, CSP aplicada, erro de
+  # JavaScript, toque, teclado, download. Os roteiros sobem o src/index.js de
+  # verdade num servidor local (scripts/worker-local.mjs) e o dirigem num Chromium,
+  # em iPhone, Android e computador; nada sai da máquina. Não é check exigido para
+  # o merge, mas é aqui que aparece a interface quebrada com a suíte verde.
   navegador:
     name: Roteiros no navegador (Chromium)
     runs-on: ubuntu-latest
-    # 30 e não 20: em 06/11/2026 o job passou com 17m48s numa execução e foi
-    # cancelado no limite de 20 min em outra, sem falha de teste nenhuma.
-    timeout-minutes: 30
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read # a lista de arquivos do PR
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Na dúvida (API fora, disparo à mão), roda.
+      - name: Mudou algo que o navegador vê?
+        id: mudou
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+        run: |
+          arquivos=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename' 2>/dev/null) || arquivos=src/
+          if printf '%s\n' "$arquivos" | grep -v '^src/content/legal-docs\.js$' \
+             | grep -qE '^(src|scripts|vendor|fonts|migrations|tests/helpers)/|^package(-lock)?\.json$|^\.github/workflows/checks\.yml$'; then
+            echo "sim=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nada que os roteiros abram mudou neste PR."
+          fi
 
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.mudou.outputs.sim
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.mudou.outputs.sim
         with:
           node-version: '22'
 
       - name: Install dependencies
+        if: steps.mudou.outputs.sim
         run: npm ci --no-audit --no-fund
 
-      # A revisão do Chromium que o playwright-core do package-lock.json
-      # espera, com as bibliotecas de sistema que ela pede.
+      # A revisão que o playwright-core do package-lock.json espera. Só o
+      # headless-shell, que é o que o `launch` usa; as bibliotecas e fontes vêm do apt.
       - name: Chromium do Playwright
-        run: npx playwright-core install --with-deps chromium
+        if: steps.mudou.outputs.sim
+        run: npx playwright-core install --with-deps --only-shell chromium
 
-      - name: Painel (/dashboard) — iPhone, Android e computador
-        run: npm run verifica:painel
-
-      - name: Galeria própria (/galeria/<slug>)
-        run: npm run verifica:galeria
-
-      # v3.7.4: a página principal do álbum e a de um evento em 5 telas de
-      # celular — nada vaza para os lados, alvos de 44 px, campo sem zoom no
-      # iPhone, nenhum texto menor que 11 px. Capturas em capturas-celular/.
-      - name: Álbum no celular
-        run: npm run verifica:celular
+      - name: Roteiros
+        if: steps.mudou.outputs.sim
+        run: npm run verifica
         env:
           CAPTURAS: ${{ runner.temp }}/capturas-celular
-
-      - name: Véspera de evento (portão do Drive, fotos por aparelho)
-        run: npm run verifica:evento
-
-      # A camada da prévia de PR (src/previa.js) com AMBIENTE = "previa": a
-      # faixa, o menu "Testes" e as simulações contra o servidor de verdade.
-      - name: Prévia de PR (faixa e menu "Testes")
-        run: npm run verifica:previa
-
-      # O envio pelo site (src/envio.js, src/ui/enviar.js) contra o Google
-      # simulado: escolher, agrupar por dia, enviar em partes, rede caindo,
-      # recarregar e retomar, não duplicar, passe recusado, 401 atrasado.
-      # Aprovado pelo dono em 13/11/2026 (AGENTS.md: mudança de workflow).
-      - name: Envio de fotos pelo site
-        run: npm run verifica:envio

@@ -7,14 +7,9 @@ Galeria pública de fotos do fotógrafo Luca F. Chala — site de **entrega** de
 
 URL de produção: <https://fotos.lucafchala.com>
 
-> ### 👋 Voltando ao projeto depois de um tempo?
->
-> Comece por **[RETOMADA.md](../RETOMADA.md)**, não por aqui. São dez minutos e
-> cobre o que verificar antes de mexer, as armadilhas que já custaram horas
-> nesta base, e onde olhar quando algo quebra.
->
-> Esta é a **referência completa** — boa para consultar, densa demais para
-> reconstruir contexto.
+Feito para consultar, não para ler inteiro: procure a seção
+(`grep -n '^##' docs/REFERENCIA.md`). O arquivo que faz cada coisa, `npm run mapa -- <termo>`.
+Quem volta depois de um tempo começa pela [RETOMADA.md](../RETOMADA.md).
 
 ---
 
@@ -29,7 +24,6 @@ URL de produção: <https://fotos.lucafchala.com>
 - [Deploy](#deploy)
   - [Migrações do D1](#migrações-do-d1)
 - [Prévia de PR (testar antes do merge)](#prévia-de-pr-testar-antes-do-merge)
-- [Estrutura de arquivos](#estrutura-de-arquivos)
 - [Modelo de dados (KV)](#modelo-de-dados-kv)
 - [Rotas HTTP](#rotas-http)
 - [Páginas públicas](#páginas-públicas)
@@ -50,7 +44,6 @@ URL de produção: <https://fotos.lucafchala.com>
 - [Como o Drive vira foto na página](#como-o-drive-vira-foto-na-página)
 - [Galeria própria](#galeria-própria)
 - [Limitações conhecidas](#limitações-conhecidas)
-- [Pendências e roadmap](#pendências-e-roadmap)
 
 ---
 
@@ -134,12 +127,7 @@ npm run build:icons     # só quando src/content/icon-svg.js mudar
 npm run dev
 ```
 
-Antes de abrir PR:
-
-```bash
-npm test     # Vitest
-npm run lint # ESLint sobre src/, tests/ e scripts/
-```
+Antes de abrir PR, `npm run confere` (lint, tipos, testes e bundle).
 
 O Wrangler escuta em `http://localhost:8787`. Por padrão KV, D1 e R2 são **locais** (`.wrangler/state`), vazios no começo; `--remote` usa os recursos de produção.
 
@@ -455,10 +443,8 @@ E o empacotamento, sem credencial nenhuma:
 npm run predeploy:check   # compila o bundle e resolve os bindings
 ```
 
-Esse mesmo comando roda em **todo PR** (`checks.yml`), então `wrangler.toml`
-quebrado ou binding removido reprovam antes do merge — antes, o `deploy.yml`
-era o primeiro lugar onde um erro de empacotamento aparecia, e ele só roda
-depois.
+O `npm run confere`, que roda em todo PR, faz o mesmo: `wrangler.toml` quebrado
+ou binding removido reprovam antes do merge.
 
 ### 3. Manual, pelo GitHub (funciona do celular)
 
@@ -490,23 +476,7 @@ Prefira o Actions.
 
 ### Rollback
 
-O caminho rápido não é mais Git:
-
-**Actions** → **Deploy** → **Run workflow** → `version_id` = a versão boa
-anterior (o resumo de cada deploy imprime o ID, e `npx wrangler versions list`
-lista todas). Promove em segundos, sem recompilar.
-
-Depois, para `main` e produção não ficarem divergentes, faça o revert no Git:
-
-```bash
-git revert <sha-ruim> && git push origin main
-```
-
-Duas coisas que o revert de código **não** desfaz:
-
-- **Migrações D1 aplicadas.** Aditivas e idempotentes hoje; uma migração
-  destrutiva futura exigiria plano próprio.
-- **Dados já gravados** em KV/D1 pelo código novo. Continuam lá.
+Em [`RELEASE.md`](./RELEASE.md#voltar-atrás).
 
 ---
 
@@ -568,7 +538,7 @@ A faixa amarela tem um botão **Testes ▾**. Ele abre duas coisas diferentes �
 | **Google Drive (galeria própria)** | normal · a API recusa a chave · sem chave | as telas de erro e de "falta conectar" da galeria |
 | **Velocidade** | normal · lenta | cada ação do site (`/api/…`) demora 3 s a mais: os "carregando", os botões travados contra o duplo toque |
 
-Um limite honesto do *KV: leitura falha*: a página de projeto tem dois degraus de cópia (RETOMADA §5.8) — a do isolate e a da Cache API. A documentação da Cloudflare só garante a Cache API em **domínio próprio**; numa prévia no `workers.dev` conte só com o primeiro. Com o isolate frio, a prévia pode mostrar a página de erro onde produção mostraria a cópia.
+Um limite honesto do *KV: leitura falha*: a página de projeto tem dois degraus de cópia — a do isolate e a da Cache API. A documentação da Cloudflare só garante a Cache API em **domínio próprio**; numa prévia no `workers.dev` conte só com o primeiro. Com o isolate frio, a prévia pode mostrar a página de erro onde produção mostraria a cópia.
 
 **Ações** mudam o estado **desta prévia** e pedem o **painel aberto** (sessão de admin) — o link da prévia vale para qualquer pessoa, e estas mexem em dados. Voltam para a mesma página com o menu aberto e um aviso do que aconteceu.
 
@@ -588,222 +558,6 @@ Tudo isto existe **só** com `AMBIENTE = "previa"`: em produção as rotas `/__p
 - **Cota:** a escrita no KV da prévia conta nas **mesma franquia de escritas de KV da conta** que produção usa. Testar à vontade num dia de evento não é boa ideia.
 - Prévias antigas: `npx wrangler preview delete --name <prévia>` (ou pelo painel). O plano gratuito permite 100 prévias por Worker.
 - A versão sem tráfego que o `deploy.yml` sobe no merge continua existindo e continua com os dados de produção — ela não é a prévia de PR.
-
----
-
-## Estrutura de arquivos
-
-```
-fotos/
-├── README.md               ← o que o site faz, em resumo
-├── docs/REFERENCIA.md      ← este arquivo
-├── TODO.md                 ← pendências em aberto (entregue sai de lá; histórico no git)
-├── CHANGELOG.md            ← o que mudou em cada versão (a v2.0.0 é a primeira com número)
-├── SECURITY.md             ← política de segurança, escopo, invariantes p/ contribuir
-├── LEGAL.md                ← termos, licença de uso das fotos
-├── package.json            ← scripts dev/deploy/lint/test; engines.node >= 22
-├── eslint.config.js        ← flat config; lint cobre src/ e tests/
-├── wrangler.toml           ← config do Worker, bindings KV + D1, cron diário
-├── migrations/
-│   ├── 0001_consent.sql    ← tabela D1 image_use_consent (log de consentimento)
-│   ├── 0002_access_type.sql← coluna access_type + declaração por tipo de acesso
-│   ├── 0003_galeria_snapshot.sql ← foto durável da lista do Drive (galeria)
-│   ├── 0004_galeria_apagadas.sql ← fotos apagadas recentemente (30 dias)
-│   ├── 0005_busca_foto.sql ← o que a Rekognition leu em cada foto (texto, coisas, moderação)
-│   ├── 0006_galeria_sumidas_pendentes.sql ← fotos sumidas da pasta que ainda faltam conferir
-│   ├── 0007_acesso.sql     ← evento só para aprovados: pedidos, pessoas, aparelhos e a lista de nomes
-│   ├── 0008_acesso_auto.sql ← aprovação automática e os quadros guardados do pedido
-│   └── 0009_controle_email.sql ← e-mails e domínios autorizados por projeto (#136)
-├── docs/
-│   ├── *.md                ← os outros guias; para que serve cada um está na tabela do README
-│   ├── healthz-contrato.json ← o contrato do /api/healthz que o status.lucafchala.com lê
-│   ├── PAINEL.md           ← o painel por dentro: seções, blocos, cada ação e o endpoint dela, o card de evento, o formulário, como verificar
-│   └── legal/              ← pacote de conformidade LGPD (fonte da verdade dos textos)
-│       ├── README.md       ← índice + nota "Redigido com auxílio de IA, sem revisão jurídica" + porte do agente
-│       ├── ROPA.md         ← registro das operações (art. 37)
-│       ├── RIPD.md         ← relatório de impacto / DPIA (art. 38)
-│       ├── LIA.md          ← teste de legítimo interesse (art. 10)
-│       ├── politica-de-retencao.md
-│       ├── transferencia-internacional.md
-│       ├── direitos-do-titular.md
-│       ├── plano-resposta-incidentes.md
-│       ├── politica-seguranca-informacao.md
-│       ├── termo-autorizacao-uso-imagem.md
-│       ├── declaracao-de-acessibilidade.md
-│       └── checklist-conformidade.md
-├── scripts/
-│   ├── build-legal-docs.mjs ← empacota os .md em src/content/legal-docs.js (npm run build:legal)
-│   ├── build-fonts.mjs      ← empacota fonts/*.woff2 em src/content/fonts.js (npm run build:fonts)
-│   ├── build-vendor.mjs     ← empacota vendor/ em src/content/vendor.js, com o hash no nome publicado (npm run build:vendor)
-│   ├── build-icons.mjs      ← rasteriza src/content/icon-svg.js em PNG (src/content/icons.js, npm run build:icons)
-│   ├── verifica-navegador.mjs ← roteiro no Chromium contra o wrangler dev (npm run verifica:navegador)
-│   ├── verifica-evento.mjs  ← véspera de evento: portão do Drive (429, e-mail, álbum restrito sem Turnstile) e fotos por aparelho no Chromium, sem wrangler (npm run verifica:evento)
-│   ├── verifica-galeria.mjs ← galeria própria no Chromium: grade, resolução por aparelho, rede ruim, zoom, downloads exatos, "Salvar no Fotos" no iPhone, favoritas, vídeo, "Pedir remoção" (npm run verifica:galeria)
-│   ├── verifica-painel.mjs  ← o painel logado no Chromium, por aparelho (iPhone, Android, computador): criar, editar, ocultar, pedido de remoção (inclusive os feitos pela galeria, com foto e as duas decisões), métricas, trocar a senha, backup, Ajustes não salvos, sessão expirada no meio de uma edição, excluir, layout, foco e alvos de toque, escritas no KV (npm run verifica:painel)
-│   ├── verifica-envio.mjs   ← o envio pelo site no Chromium (celular), contra o Worker de verdade e o Google simulado: escolher, agrupar por dia, partes, rede caindo, recarregar e retomar, duplicata, passe recusado, 401 atrasado (npm run verifica:envio)
-│   ├── verifica-previa.mjs  ← a faixa e o menu "Testes" da prévia de PR no Chromium (celular e computador): portão lotado, banco fora, e-mail para o dono, métricas de exemplo (npm run verifica:previa)
-│   ├── qr-no-node.mjs       ← lê no Node o QR que o roteiro do painel baixa (PNG e SVG), sem canvas do navegador (#302)
-│   ├── vigia-csp.mjs        ← o vigia de CSP dos cinco roteiros: qualquer mensagem de CSP no console reprova, e uma página-canário prova que o vigia enxerga e a política bloqueia (#126)
-│   ├── worker-local.mjs     ← o `src/index.js` de verdade num servidor HTTP local: KV e Durable Objects em memória, Turnstile e Resend interceptados, outros hosts recebem 599 (o harness de docs/VERIFICACAO.md §2)
-│   ├── node-com-workers.mjs ← gancho do Node (`--import`) que troca `cloudflare:workers` pelo dublê de tests/stubs/, para rodar o `src/index.js` fora do workerd
-│   ├── smoke.sh             ← ~50 checagens (mais as de segredo com --expect-configured); roda contra wrangler dev, preview ou produção (npm run smoke)
-│   ├── fonte-do-preload.mjs ← acha no HTML a fonte pré-carregada; o smoke e o tests/smoke.test.js usam o mesmo
-│   ├── deploy-duplicado.mjs ← o deploy.yml pula um push repetido do mesmo commit (#186)
-│   ├── build-min.mjs        ← esbuild: galeria, galeria-extra e painel em src/content/min.js (npm run build:min)
-│   ├── aplica-crons.mjs     ← o deploy confere e aplica pela API os crons do wrangler.toml
-│   ├── previa-publica.mjs   ← publica a prévia do PR com os segredos do build (npm run previa)
-│   ├── previa-permanente.mjs ← publica a prévia permanente, outro Worker (npm run previa:permanente)
-│   ├── olha-producao.mjs    ← abre a produção no Chromium depois de cada deploy, celular e computador (npm run olha:producao)
-│   ├── verifica-celular.mjs ← álbum e evento em 5 telas de celular e no navegador de app (npm run verifica:celular)
-│   ├── verifica-novidades.mjs ← busca pelo rosto com câmera, baixar tudo e o resto das novidades do álbum (npm run verifica:novidades; à mão)
-│   ├── axe.mjs              ← axe-core injetado pelos roteiros: acessibilidade automática
-│   ├── mede-velocidade.mjs / mede-visualizador.mjs ← medições à mão do painel e do visualizador
-│   ├── rosto-indexa.mjs     ← o indexador da busca pelo rosto, no GitHub Actions (docs/ROSTO.md)
-│   ├── video-leve.mjs       ← gera as versões leves dos vídeos, no GitHub Actions
-│   ├── og/                  ← o cartão de compartilhamento do álbum
-│   ├── audita-dependencias.mjs ← o portão do npm audit na CI
-│   ├── d1-migrate.mjs       ← aplica/RETOMA as migrações do D1 e distingue "já estava" de "esquema quebrado"
-│   └── verifica-shell-dos-workflows.py ← bash -n em cada `run:` dos workflows; recusa `${{ inputs.* }}` neles
-├── .github/
-│   └── workflows/
-│       ├── deploy.yml      ← CI: lint, tipos e testes → migrações D1 → versão sem tráfego → promoção → smoke em produção (reverte se reprovar) → tag
-│       ├── checks.yml      ← CI: lint, tipos, testes, cobertura, bundle dry-run, sintaxe do shell
-│       ├── olha-producao.yml ← depois de cada Deploy verde, abre a produção no Chromium; não reverte nada (#135)
-│       ├── rosto.yml       ← o indexador de rostos, disparado pelo Worker ou à mão
-│       ├── video-leve.yml  ← versões leves dos vídeos, à mão
-│       ├── ensaio-de-carga.yml ← o ensaio de carga contra a prévia, à mão
-│       ├── previa-permanente.yml ← reserva do Workers Builds para a prévia permanente
-│       └── security.yml    ← CI: npm audit (scripts/audita-dependencias.mjs), dependency-review e invariantes de segurança
-├── fonts/                  ← Inter variável (WOFF2, subset latin) + OFL.txt — a licença exige que vá junto
-├── vendor/
-│   └── photoswipe/         ← PhotoSwipe 5.4.4 (MIT) byte a byte do npm + LICENSE; versão e integridade no README.md de lá
-├── tests/                  ← Vitest: suíte `unit` (node) e `workers` (workerd). Os principais:
-│   ├── index.test.js       ← backup/restore, normalizeEventFields, cronStale, auditSite
-│   ├── drive-gate.test.js  ← handleDriveLink (cada recusa do gate + nonce de página), handlePerfBeacon, toCount
-│   ├── kv.test.js          ← rate limit, getEvents/saveEvents, resiliência a KV corrompido
-│   ├── utils.test.js       ← escape, toHttps/safeUrl, slug, datas, hash de senha, os 5 sendXEmail()
-│   ├── healthz.test.js     ← handleHealthz, scheduled(), login (rate-limit/cookie), render de /sobre e /equipamentos
-│   ├── healthz-contrato.test.js ← o healthz de verdade contra docs/healthz-contrato.json, nos dois sentidos
-│   ├── d1-migrate.test.js  ← o que o retomador de migração aceita e, sobretudo, o que ele RECUSA
-│   ├── rendered-pages.test.js ← HTML das páginas públicas e do painel, incluindo os pares cliente/servidor
-│   ├── scripts-embutidos.test.js ← lint e tsc dos <script> que as páginas emitem (tipos em helpers/scripts-embutidos.d.ts)
-│   ├── security.test.js    ← CSRF, CSP, tokens assinados, CSV, EXIF, sessão, markdown e páginas legais
-│   ├── fonts.test.js       ← módulo de fontes gerado × arquivos em fonts/, rota /fonts/, CSP
-│   ├── galeria.test.js     ← galeria própria: quem vê (público, passe, em breve), ocultar, Drive API, cache, proxy de download que não é aberto
-│   ├── painel.test.js      ← o card de evento idêntico no servidor e no navegador (inclusive depois do bundle do deploy), a estrutura do painel, os selos e o formulário em blocos
-│   ├── metricas.test.js    ← série por dia no Counter (balde, poda, remove), GET /api/metrics/diario e a contagem do modo de entrada no portão
-│   ├── metricas-painel.test.js ← as contas dos gráficos de Métricas, tiradas do script da página e executadas no node
-│   ├── previa.test.js      ← a camada da prévia: produção intocada, faixa, noindex, Turnstile de teste até o siteverify, [PRÉVIA] no e-mail, cada simulação e ação do menu "Testes"
-│   ├── vendor.test.js      ← módulo vendorizado gerado × arquivos em vendor/, hash no nome, licença
-│   ├── smoke.test.js       ← cada valor que o scripts/smoke.sh exige, conferido contra o Worker (#181)
-│   ├── deploy-duplicado.test.js ← a regra do push repetido, o script contra uma API falsa e o deploy.yml
-│   └── workers/            ← suíte no workerd de verdade (Durable Objects, KV e D1 reais)
-└── src/
-    ├── index.js            ← entrada do Worker: roteador e cron. Reexporta os handlers, que moram nos `rota-*.js` (#255)
-    ├── rota-paginas.js     ← home, página do projeto, espera do lançamento, /api/recentes e /api/destaque
-    ├── rota-galeria.js     ← a galeria própria: página, índice, download, vídeo, números, ajuda
-    ├── rota-galeria-dono.js ← capa, faixa, data e fotos ocultas, mudadas de dentro da galeria
-    ├── galeria-acesso.js   ← `podeVerGaleria` e o passe de 12 h do portão do Drive
-    ├── rota-foto.js        ← a rota /f/<id>/<largura> (cache e R2 em foto-rota.js)
-    ├── copia-diaria.js     ← a cópia automática dos projetos, categorias e contas, e as rotas dela
-    ├── foto-copias.js      ← endereço assinado da foto, cópias da oculta no R2 e a faxina diária
-    ├── rota-drive.js       ← o portão do Drive: link com aceite, código por e-mail, cliques
-    ├── rota-entrada.js     ← controle por projeto (senha, código, lista) e `portaoDoProjeto`
-    ├── rota-previa.js      ← prévia com senha e editora (`temPrevia`, `temEditora`)
-    ├── rota-acesso.js      ← evento só para aprovados: cadeado, pedido, página de quem aprova
-    ├── rota-busca.js / busca-regras.js ← busca pelo rosto e por texto e as rotas do indexador; onde cada busca está ligada
-    ├── rota-envio.js       ← envio de fotos pelo site
-    ├── rota-aviso.js       ← aviso de fotos novas: inscrição e cron
-    ├── rota-dominio.js     ← o domínio próprio do álbum
-    ├── aceite.js           ← grava um aceite de texto no registro de consentimento
-    ├── rota-ocultas.js     ← as fotos ocultas num projeto só: a lista e a decisão, em Pedidos
-    ├── rota-pedidos.js     ← suporte e pedidos de remoção (público e painel)
-    ├── rota-login.js       ← página, login, saída e senha do painel
-    ├── rota-projetos.js    ← projetos, agenda e categorias no painel
-    ├── rota-pastas.js      ← pastas do Drive, fotos para capa, sumidas e QR no painel
-    ├── rota-metricas.js    ← métricas, relatório do cliente e beacon de desempenho
-    ├── respostas.js        ← html/JSON/redirecionamento/erros, corpo da requisição, sessão do painel, Turnstile e tokens assinados
-    ├── estaticos.js        ← manifestos, ícones, fontes, imagem "em breve" e PhotoSwipe
-    ├── sitemap.js          ← sitemaps, robots.txt, llms.txt, security.txt, GPC e o IndexNow do cron
-    ├── saude.js            ← autoteste, /api/healthz, batimento do Kuma e relatórios de CSP
-    ├── backup.js           ← backup (v3) e restauração (v1 a v3)
-    ├── consentimento.js    ← registro de consentimento no D1: colunas, hash dos Termos, CSV e retenção
-    ├── projeto-regras.js / senha-previa.js ← regras de campo do projeto; formato e conferência da senha da prévia
-    ├── utils.js            ← getEvents/saveEvents, hash, sessão, rate-limit, e-mails, TERMS_VERSION
-    ├── gravacao.js         ← gravar a lista de projetos e as contas sem apagar o que o outro gravou (a versão, a vez e a nova tentativa)
-    ├── security.js         ← cabeçalhos, CSP, CSRF, tokens HMAC, política de senha, honeypot
-    ├── drive.js            ← cliente da Drive API da galeria própria: lista a pasta, mapeia erros, URLs do lh3 e do original
-    ├── counters.js         ← Durable Objects: Counter (totais + série por dia, poda) e RateLimiter (janela fixa, balde de fichas e a vez de gravar)
-    ├── indexnow.js         ← aviso ao IndexNow (Bing, Yandex…): manda só o que entrou ou saiu, chave pública em /<chave>.txt, só com INDEXNOW = "ligado"
-    ├── previa.js           ← a camada da prévia de PR (faixa, noindex, menu "Testes": simulações e ações) — só com AMBIENTE = "previa"
-    ├── config.js           ← constantes compartilhadas, limites e VERSAO
-    ├── snapshot.js         ← foto durável da última listagem do Drive (D1)
-    ├── sumiram.js          ← compara cada releitura da pasta com a anterior: fotos que sumiram
-    ├── limpa-navegador.js  ← a resposta de quem sai (painel, festa, projeto fechado): uma página que limpa o navegador e segue, nunca um redirecionamento
-    ├── sem-posicao.js      ← tira a posição do GPS da foto baixada (EXIF e XMP; JPEG, HEIC, AVIF e formatos TIFF)
-    ├── titular.js          ← o que o site guarda sobre uma pessoa, por nome, e-mail ou telefone, e a resposta pronta (LGPD, art. 18)
-    ├── voltaram.js         ← o arquivo removido a pedido que alguém manda de novo: o envio recusa, a releitura oculta
-    ├── ao-lado.js          ← a versão da foto nas pastas "Para o Instagram" e "Só os vídeos" do projeto
-    ├── nomes.js            ← nomes amigáveis nos downloads
-    ├── data-download.js    ← a foto baixada entra no rolo do celular no dia do download
-    ├── foto-rota.js        ← /f/<id>/<largura>: as miniaturas pelo próprio site, com cópia no R2
-    ├── mesma-foto.js       ← onde mais está o mesmo arquivo: a remoção a pedido vale para as cópias
-    ├── r2-limite.js        ← o teto de espaço do R2 que o site se impõe
-    ├── video-leve.js       ← escolhe a versão leve de cada vídeo
-    ├── controle.js         ← senha, código por e-mail e pedido por projeto (#136), validade (#441)
-    ├── acesso.js / acesso-prova.js ← evento só para aprovados e a confirmação do rosto
-    ├── rosto.js / saidas.js ← busca pelo rosto; quem saiu dela e o fim do índice
-    ├── busca.js            ← busca nas fotos por texto e coisas, e a moderação
-    ├── aws.js              ← chamada assinada (SigV4) à Rekognition
-    ├── disparo.js          ← o Worker dispara o indexador no GitHub Actions
-    ├── envio.js            ← envio de fotos pelo site até a pasta do Drive (docs/ENVIO.md)
-    ├── pedido-de-fora.js   ← o pedido que chegou sem a foto: o dono registra o de WhatsApp ou indica qual é
-    ├── pedidos.js          ← pedidos de remoção, um por chave no KV (#198)
-    ├── avisoautor.js       ← aviso por e-mail ao autor de uma foto
-    ├── aviso.js            ← aviso de fotos novas no celular (Web Push)
-    ├── contas.js / rota-contas.js ← a prestação de contas: as regras do dinheiro (puro) e as rotas /contas e /api/contas
-    ├── pix.js / qr.js      ← o código do Pix e o gerador de QR, sem dependência
-    ├── previa-permanente.js ← a entrada do Worker da prévia permanente; produção não o importa
-    ├── content/
-    │   ├── legal-docs.js   ← GERADO por scripts/build-legal-docs.mjs — não editar à mão
-    │   ├── fonts.js        ← GERADO por scripts/build-fonts.mjs — não editar à mão
-    │   ├── min.js          ← GERADO por scripts/build-min.mjs — não editar à mão
-    │   ├── icon-svg.js     ← o SVG dos ícones, a fonte do icons.js
-    │   ├── og-entrenos.js, icone-entrenos-png.js ← o cartão e o ícone do álbum
-    │   ├── icons.js        ← GERADO por scripts/build-icons.mjs — não editar à mão
-    │   └── vendor.js       ← GERADO por scripts/build-vendor.mjs — não editar à mão
-    └── ui/
-        ├── gallery.js      ← HTML da galeria pública /
-        ├── event.js        ← HTML da página de projeto /<slug>
-        ├── dashboard.js    ← HTML do login e do painel admin /dashboard
-        ├── galeria.js      ← HTML + script da galeria própria /galeria/<slug> (grade, visualizador, downloads, ocultar)
-        ├── galeria-extra.js ← segundo arquivo da galeria: os downloads (folha, ZIP, lotes, fila)
-        ├── baixar-modo.js / zip-store.js ← como baixar muitas fotos em cada aparelho; o escritor de ZIP
-        ├── galeria-indice.js ← índice da galeria por capítulos
-        ├── album.js        ← a página especial do álbum
-        ├── indice-comum.js ← peças comuns ao índice simples e ao álbum
-        ├── enviar.js       ← "Mandar suas fotos"
-        ├── acesso.js / entrada.js ← o cadeado do evento da turma; a entrada de projeto com senha, código ou pedido
-        ├── aguarde.js / em-breve.js ← a contagem do lançamento; o domínio do álbum antes de existir projeto
-        ├── numeros.js / ajuda.js / botao-ajuda.js ← "a turma em números" e a ajuda do álbum
-        ├── contas.js       ← HTML da prestação de contas pública /contas
-        ├── destaque.js     ← a faixa e o cartão grande do álbum lançado
-        ├── motivos-remocao.js ← os motivos de um pedido de remoção, iguais nos dois formulários
-        ├── navegador-embutido.js ← aviso para quem abre dentro do Instagram e afins
-        ├── relatorio.js    ← relatório do projeto para o cliente (#439)
-        ├── erro.js         ← páginas de erro
-        ├── script-asset.js ← script grande servido como arquivo imutável
-        ├── support.js      ← HTML da página de suporte /suporte
-        ├── privacy.js      ← HTML da Política de Privacidade /privacidade
-        ├── terms.js        ← HTML dos Termos de Uso /termos
-        ├── legal.js        ← HTML da Central de Transparência /legal
-        ├── doc.js          ← HTML de cada documento legal /legal/<slug>
-        ├── markdown.js     ← renderizador de markdown (escapa antes de formatar)
-        ├── about.js        ← HTML de /sobre
-        └── gear.js         ← HTML de /equipamentos
-```
-
-Tamanhos aproximados (dez/2026), os maiores: `content/fonts.js` ~367 KB, `ui/dashboard.js` ~351 KB, `content/min.js` ~214 KB, `ui/galeria.js` ~198 KB, `content/legal-docs.js` ~214 KB, `utils.js` ~185 KB. Tudo cabe folgadamente no limite de 10 MB do Workers script.
 
 ---
 
@@ -1059,7 +813,7 @@ Guia em [`docs/ALBUM.md`](./ALBUM.md), "Evento só para a turma"; código em `sr
 
 ### Rotas da 6.8.0
 
-Todo POST passa pelo portão de CSRF. Guia do controle de acesso: `RETOMADA.md` §5.30.
+Todo POST passa pelo portão de CSRF. Armadilhas do controle de acesso: [`.claude/rules/acesso.md`](../.claude/rules/acesso.md).
 
 | Método | Path | Quem | O que faz |
 | --- | --- | --- | --- |
@@ -1812,7 +1566,7 @@ Dois contadores por evento, num **Durable Object** (`Counter`, `src/counters.js`
 
 Desde a v2.0 há um terceiro: `gate:<modo>` — quantos acessos ao Drive o portão liberou por **modo de verificação** (`turnstile`, `email`, `noscript`; só o número, sem projeto nem IP).
 
-Os três passam por `bumpCounter()` (`src/utils.js`), que chama `increment()` no objeto. O runtime serializa as chamadas de um mesmo objeto, então a contagem é **exata** em qualquer formato de tráfego — espalhado ou em rajada — sem nada acumulado em memória. Todos os contadores moram no MESMO objeto: chamada de Durable Object é subrequisição (50 por invocação no plano gratuito), e o painel lê tudo de uma vez. O porquê completo, e as três armadilhas que a migração ensinou, estão em `src/counters.js` e no RETOMADA §5.3.
+Os três passam por `bumpCounter()` (`src/utils.js`), que chama `increment()` no objeto. O runtime serializa as chamadas de um mesmo objeto, então a contagem é **exata** em qualquer formato de tráfego — espalhado ou em rajada — sem nada acumulado em memória. Todos os contadores moram no MESMO objeto: chamada de Durable Object é subrequisição (50 por invocação no plano gratuito), e o painel lê tudo de uma vez. O porquê completo, e as três armadilhas que a migração ensinou, estão em `src/counters.js` e em [`.claude/rules/dados.md`](../.claude/rules/dados.md).
 
 O rate-limit do `/api/track-drive` roda depois das validações de graça (corpo, formato do slug, evento existir e não estar "em breve"), para que POST de lixo não custe escrita nenhuma; sem ele, um flood sustentado inflaria a métrica e gastaria a franquia de escrita do Durable Object.
 
@@ -1940,7 +1694,7 @@ O JSON do token é escapado com `.replace(/</g, '\\u003c')` para evitar quebrar 
    - **Memória de 10 s por isolate (#195).** Os passos 2–6 abaixo (duas leituras de KV, o D1, o PBKDF2, o autoteste) são medidos no máximo uma vez a cada 10 s por isolate; os pedidos dentro da janela reaproveitam a medição e só `colo`, `country`, `now` e `config` são do próprio pedido. O cabeçalho `X-Healthz-Cache: hit|miss` diz qual foi o caso (cabeçalho e não campo, porque o corpo é contrato). **Só resposta `ok` é guardada:** com `ok:false` cada pedido mede de novo, para o conserto aparecer no pedido seguinte. Sem isso, ~50k pedidos anônimos esgotavam as 100k leituras de KV/dia da conta, das quais a galeria depende. O monitor (a cada 10 min) e o smoke (isolate novo a cada deploy) não veem diferença.
 2. **Leitura 1/2 (KV):** `getEvents(env, true, { soKv: true })` (só o KV, sem a conferência de versão, para o tempo medido ser o dele) — uma única leitura de `events` confirma que o binding KV responde **e** que a chave principal ainda é um array válido. Reporta a contagem em `events` e o tempo em `kvLatencyMs`. (Substituiu a antiga sonda descartável `__healthz__`: a mesma leitura agora faz trabalho útil.) Se `events` existe mas não é uma lista JSON, a leitura fresca **lança**: o healthz responde `ok:false` (`kv:true`, `events:null`), toda gravação e o backup recusam com 503, e nada é regravado por cima. Para recuperar, corrigir a chave `events` no KV (ou apagá-la e restaurar um backup). As páginas públicas seguem de pé, sem projetos.
 3. Se o binding `CONSENT_DB` existir, um `SELECT 1` checa o D1 (log de consentimento) e cronometra em `d1LatencyMs` — não é KV. É **best-effort**: `d1` vira `"down"` mas isso *não* derruba o `ok` (um D1 ausente/sem escopo nunca pode reprovar o deploy — ver `deploy.yml`).
-4. `await hashPassword('healthcheck')` — canário do budget de CPU do Worker (não é KV). **Não cronometrado**: o Workers congela `Date.now()` durante execução síncrona, então o antigo `hashMs` era zero por construção (RETOMADA §5.9). O que prova o orçamento é o hash *completar*: se não couber, a requisição morre e o endpoint devolve 5xx.
+4. `await hashPassword('healthcheck')` — canário do budget de CPU do Worker (não é KV). **Não cronometrado**: o Workers congela `Date.now()` durante execução síncrona, então o antigo `hashMs` era zero por construção. O que prova o orçamento é o hash *completar*: se não couber, a requisição morre e o endpoint devolve 5xx.
 5. **Leitura 2/2 (KV):** `cron` `{ lastRunAt, ageHours, stale }` — heartbeat gravado pelo `scheduled` em `cron:last`, que detecta um cron *silenciosamente morto*.
 6. **Autoteste funcional (`selftest`) — ZERO leituras extras de KV** (roda sobre o array de `events` já carregado no passo 2, via `auditSite`): sinaliza coisas que "deram errado" e que um 500 não pegaria — `{ ok, problems[], drive: { ok, bad, live }, forms: { turnstile, resend, adminEmail }, sample }`. Detecta **links do Google Drive ausentes/inválidos** em eventos publicados (acesso ao Drive quebrado), **dados inconsistentes** (slug duplicado → rotas colidem, status fora do enum, evento sem título), e **dependências de formulário ausentes** (Turnstile/Resend/`ADMIN_EMAIL` — sem elas os formulários de suporte/remoção/Drive recusam ou não entregam envios). `sample` aponta um evento publicado saudável para o dashboard fazer deep-probe (gate do Drive + form de remoção). `auditSite` é puro e tem teste unitário.
    - **Degradações de todos os isolates (v3.11.0).** As entradas de `noteDegraded()` que entram em `problems` vêm da memória deste isolate **e** da cópia guardada na instância `degradacoes` do Durable Object `COUNTER` (`degradacoesDeTodos`, uma subrequisição; com o objeto fora, só as deste isolate). A cópia é feita no fim de cada pedido e do cron (`guardaDegradacoes`, em `waitUntil`), sem KV, no máximo uma vez por rótulo a cada 5 min por isolate, e guarda até 40 rótulos dentro da janela de 30 min. A resposta é pública: cada linha traz o rótulo e o tipo do erro; o detalhe completo só sai com a sessão do dono (e no log). Antes, o problema só aparecia se o healthz caísse no mesmo isolate que o viu.
@@ -1952,9 +1706,9 @@ O JSON do token é escapado com `.replace(/</g, '\\u003c')` para evitar quebrar 
 
 **Frugal em KV:** o endpoint continua fazendo **2 leituras de KV** por chamada (`events` + `cron:last`), exatamente como antes desta expansão — a sonda `__healthz__` redundante foi trocada pelo heartbeat do cron. Contagens de backlog/categorias foram deliberadamente deixadas de fora daqui (custariam uma leitura cada e não sinalizam *falha*); um admin não configurado já é pego pela sonda `/dashboard` (503) do dashboard de status.
 
-`ok` continua presente e com o mesmo significado — o smoke test do CI segue funcionando. (`hashMs` foi removido: era zero por construção, ver RETOMADA §5.9.) Todos os campos extras são consumidos pelo dashboard de status (`status.lucafchala.com`), que faz fetch server-side deste endpoint e disseca **cada** campo para sinalizar qualquer anomalia (cron parado, KV lento, segredo de hardening ausente) sem depender de CORS. O heartbeat do cron é puro o suficiente para ter teste unitário (`cronStale`, em `tests/index.test.js`) — e `handleHealthz()` em si (KV/D1 caindo, `cron.stale`, `config`, `selftest`) e o `scheduled()` que grava esse heartbeat têm cobertura própria em `tests/healthz.test.js`, incluindo o isolamento entre as duas tarefas de limpeza do cron (uma falhar não impede a outra nem o heartbeat).
+`ok` continua presente e com o mesmo significado — o smoke test do CI segue funcionando. (`hashMs` foi removido: era zero por construção.) Todos os campos extras são consumidos pelo dashboard de status (`status.lucafchala.com`), que faz fetch server-side deste endpoint e disseca **cada** campo para sinalizar qualquer anomalia (cron parado, KV lento, segredo de hardening ausente) sem depender de CORS. O heartbeat do cron é puro o suficiente para ter teste unitário (`cronStale`, em `tests/index.test.js`) — e `handleHealthz()` em si (KV/D1 caindo, `cron.stale`, `config`, `selftest`) e o `scheduled()` que grava esse heartbeat têm cobertura própria em `tests/healthz.test.js`, incluindo o isolamento entre as duas tarefas de limpeza do cron (uma falhar não impede a outra nem o heartbeat).
 
-O cron diário (`scheduled()`) agora também dispara `sendErrorAlert()` quando `pruneResolvedRemovalRequests` ou `pruneOldConsent` falha — antes só ia pro `console.error`, o que deixava uma falha de retenção visível só nos logs da Cloudflare. Isso ainda não cobre uma queda **total** do Worker (nada capturável é lançado); fechar isso exige um monitor externo, fora do Worker — item em aberto no [TODO.md](../TODO.md), ainda sem serviço decidido.
+O cron diário (`scheduled()`) agora também dispara `sendErrorAlert()` quando `pruneResolvedRemovalRequests` ou `pruneOldConsent` falha — antes só ia pro `console.error`, o que deixava uma falha de retenção visível só nos logs da Cloudflare. Isso ainda não cobre uma queda **total** do Worker (nada capturável é lançado); fechar isso exige um monitor externo, fora do Worker, e o dono decidiu não ter um (`TODO.md`, "Decidido não fazer").
 
 ### Observabilidade (logs e traces da Cloudflare)
 
@@ -1994,7 +1748,7 @@ logs_enabled: observability?.logs?.enabled ?? observability?.enabled === true
 | `traces.head_sampling_rate` | `0.1` | 10% — antes do corte do plano grátis de logs (1º/12/2026: 0,5 GB/dia, 7 dias) |
 | `traces.persist` | `true` | Idem para traces |
 
-O orçamento de CPU do hashing é vigiado pelo sinal real, não por um número: estourá-lo mata a requisição, então o CI reprova pelo `healthz` não voltar `ok:true` e pelo login não voltar 302. (Havia aqui um portão `hashMs > 200`; ele nunca podia reprovar, porque o Workers congela `Date.now()` durante execução síncrona — RETOMADA §5.9.) O smoke test pós-deploy (`deploy.yml`) também cobre as páginas públicas mais novas (`/sobre`, `/equipamentos`, `/termos`, `/privacidade`, `/suporte`) e os endpoints de SEO/segurança (`/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/.well-known/security.txt`, `/.well-known/gpc.json`) com `check_status`, e loga (sem falhar o build) se `selftest.problems` do healthz vier não-vazio — isso é sinal de dado de evento mal configurado, não de regressão de código.
+O orçamento de CPU do hashing é vigiado pelo sinal real, não por um número: estourá-lo mata a requisição, então o CI reprova pelo `healthz` não voltar `ok:true` e pelo login não voltar 302. (Havia aqui um portão `hashMs > 200`; ele nunca podia reprovar, porque o Workers congela `Date.now()` durante execução síncrona.) O smoke test pós-deploy (`deploy.yml`) também cobre as páginas públicas mais novas (`/sobre`, `/equipamentos`, `/termos`, `/privacidade`, `/suporte`) e os endpoints de SEO/segurança (`/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/.well-known/security.txt`, `/.well-known/gpc.json`) com `check_status`, e loga (sem falhar o build) se `selftest.problems` do healthz vier não-vazio — isso é sinal de dado de evento mal configurado, não de regressão de código.
 
 ---
 
@@ -2070,7 +1824,7 @@ IP vem de `request.headers.get('CF-Connecting-IP')` (header injetado pelo edge d
 
 Para rota nova ou dúvida, a fonte é o roteador (`src/index.js`).
 
-- **Rotas:** `/api/aviso/{chave,inscrever,sair}`, `/api/busca` e `/api/busca/{erro,estado,indexar}`, `/api/controle/{encerrar,lista}`, `/api/editora/entrar`, `/api/galeria/{apagadas,capa,data,envio}`, `/api/previa`, `/api/rosto/{atualizar,buscar,desfazer,indexar,progresso,saidas,sair}`, `/api/video-leve`, `/destaque.js`, `/sw.js`, `/manifest-album.json`, `/og-entrenos.jpg`, `/icon-entrenos.svg`, `/apple-touch-entrenos.png`.
+- **Rotas:** `/api/aviso/{chave,inscrever,sair}`, `/api/busca` e `/api/busca/{erro,estado,indexar,volta}`, `/api/controle/{encerrar,lista}`, `/api/editora/entrar`, `/api/galeria/{apagadas,capa,data,envio}`, `/api/previa`, `/api/rosto/{atualizar,buscar,desfazer,indexar,progresso,saidas,sair}`, `/api/video-leve`, `/destaque.js`, `/sw.js`, `/manifest-album.json`, `/og-entrenos.jpg`, `/icon-entrenos.svg`, `/apple-touch-entrenos.png`.
 - **Secrets:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`, `PREVIA_EMAIL`.
 - **Tabelas do D1:** `galeria_snapshot`, `galeria_apagadas`, `galeria_sumidas_pendentes`, `busca_foto`, `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`, `controle_email`.
 - **Chaves de KV:** `aviso:*`, `rosto-*`, `rosto:disparo:*`, `r2:uso`, as do IndexNow e as do resumo do Drive.
@@ -2194,7 +1948,7 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   *Salvar N imagens*) e **"Baixar arquivo"** fica ao lado. Em lotes de até 10
   fotos / 80 MB (a folha do iOS segura tudo na memória da aba); se o sistema
   recusar os arquivos (`canShare`), cai sozinho no "Baixar arquivo". Ser iOS é a
-  única checagem de plataforma da página (RETOMADA §5.13).
+  única checagem de plataforma da página.
 - **Sem escolha, sem folha** (4.8.0): uma foto só, sem versão de redes, sem
   Live Photo e fora do iPhone (`semEscolha()`) baixa direto por `baixaDireto()`:
   aviso "Download iniciado", sonda, `<a download>`. Se a sonda disser que o
@@ -2444,7 +2198,7 @@ Testes: `tests/galeria-sumiram.test.js`, `tests/envio.test.js`, `verifica:envio`
 
 Testes da remoção: `tests/mesma-foto.test.js` e, no D1 de verdade, `tests/workers/mesma-foto.workers.test.js`.
 
-Custo: ver `TODO.md`. Testes:
+Testes:
 `tests/galeria-remocao.test.js`; `verifica:galeria` e `verifica:painel`
 ("Pedidos da galeria").
 
@@ -2549,8 +2303,7 @@ muita gente o baixa ao mesmo tempo (`downloadQuotaExceeded`, #233). Desde a
 3.8.3 o original vai para o R2 (`o/<id>`) no primeiro download e os seguintes
 saem de lá; o furo era o primeiro, que no lançamento é de todo mundo junto.
 
-Não há mais pré-cópia de álbum (`src/precopia.js` e `R2_PRECOPIA_SLUGS`
-saíram; o dono decidiu, 17/12/2026). O original vai para o R2 só quando alguém
+Não há mais pré-cópia de álbum (o dono decidiu, 17/12/2026). O original vai para o R2 só quando alguém
 o baixa: o primeiro download grava em segundo plano (`copiaOriginalParaR2`) e
 fica **30 dias** a partir da gravação (`R2_ORIGINAL_VALIDADE_MS`), sem renovar.
 Vencido não é servido (`originalVencido`). Expiração de verdade: o lifecycle
@@ -2651,19 +2404,13 @@ ver `docs/VERIFICACAO.md`).
 - **A capa de "Em breve" ainda vem direto do Google**: a rota `/f/` não serve ao público um álbum que não abriu. As outras (home, destaque, página do projeto e galeria) têm cópia no R2 (`/f/`, #137) e só vão ao Google se a rota falhar.
 - **Sessões têm teto absoluto de 24 h**: o `lastSeen` renova a inatividade, mas passado o teto qualquer ação no painel cai em 401 e o frontend redireciona pra login.
 - **Sem multi-tenant**: o app inteiro assume um único admin (chave `admin_password`).
-- **CPU budget do Worker**: o hashing PBKDF2 (100k iterações) roda no `/api/healthz` como canário — se não couber no orçamento de CPU, a requisição morre e o CI reprova (healthz sem `ok:true`, login sem 302). Não dá para medir o tempo de dentro do isolate (RETOMADA §5.9); ao mexer no `iterations`, o número real está nas métricas do Worker no painel da Cloudflare.
+- **CPU budget do Worker**: o hashing PBKDF2 (100k iterações) roda no `/api/healthz` como canário — se não couber no orçamento de CPU, a requisição morre e o CI reprova (healthz sem `ok:true`, login sem 302). Não dá para medir o tempo de dentro do isolate; ao mexer no `iterations`, o número real está nas métricas do Worker no painel da Cloudflare.
 - **Upload de remoção limitado a 2 MB**: maior que isso e o request vira 413. Solicitantes com fotos grandes podem usar a opção "link direto" em vez de upload.
 - **Restauração de backup grava até 500 solicitações por vez** (cota de escrita do KV); a resposta diz quantas ficaram (`removalRequestsLeft`), e restaurar o mesmo arquivo de novo continua. O armazenamento em si não tem teto (cada pedido mora na própria chave, #198).
 - **Registro de consentimento fora do caminho da resposta**: a gravação no D1 roda em `ctx.waitUntil`, então o visitante recebe o link mesmo se o insert falhar. A falha **não** é silenciosa: entra no `/api/healthz` (`noteDegraded`) e dispara o e-mail de alerta (`sendErrorAlert`). Sem o binding `CONSENT_DB`, o aceite continua barrando o acesso normalmente, porém sem registro — e o autoteste do healthz acusa.
 - **Código por e-mail tem teto diário (40) e depende do Resend**: é o último recurso do gate, e a franquia de e-mail é a mesma da remoção e do suporte. Esgotado o teto, a modal manda para o WhatsApp até a virada UTC. Endereços descartáveis (temp-mail) **não** são barrados — só apelidos `+etiqueta`; o limite por endereço e o teto do dia contêm o abuso.
 - **Rate limit é por IP, e um evento inteiro pode ser um IP só** (o Wi-Fi do local): os baldes do gate foram dimensionados para ~750 pessoas de uma vez (ver "Rate limiting"); um público bem maior num único NAT pode esbarrar na rajada — aí a página espera segundos e tenta sozinha. Calibrar com dados reais: #230.
 - **Formulários exigem JavaScript + Turnstile; o portão do Drive não**: ad-blockers que barram o script do Turnstile (ou JS desativado) impedem o envio dos formulários de remoção/suporte — o site **detecta e avisa** e oferece WhatsApp/e-mail como alternativa. O portão do Drive tem o caminho noscript (grava a concessão com `turnstile_ok = 0` e alerta varredura — ver `SECURITY.md`); em álbum de família ou privado, esse caminho pede o nome e abre no máximo 3 álbuns restritos distintos por IP em 24 h (#146). No "Pedir remoção" da galeria, se o desafio carrega mas dá erro, a tela mostra o e-mail e um "Tentar de novo".
-
----
-
-## Pendências e roadmap
-
-Item de ação vive nas [Issues do GitHub](https://github.com/lucafchala/fotos/issues), organizado por fases no [roadmap (#204)](https://github.com/lucafchala/fotos/issues/204). Esta referência não mantém uma cópia do backlog — uma lista escrita em dois lugares é corrigida num só (`TODO.md`, "Regras vivas"). O [`TODO.md`](../TODO.md) guarda o que não é tarefa: o orçamento de cota, as regras vivas, ideias não priorizadas e o que foi decidido não fazer.
 
 ---
 

@@ -1,47 +1,39 @@
 name: rosto
 
-# Indexador da busca pelo rosto (v3.2, docs/ROSTO.md). Lê as páginas públicas
-# dos álbuns em `vars.ROSTO_SLUGS` e mantém a coleção da Amazon Rekognition
-# igual ao que o visitante vê: indexa as fotos novas e apaga os rostos das que
-# saíram. Fora do Worker de propósito: indexar estoura os 10 ms de CPU e as 50
-# subrequisições do plano grátis.
+# Indexador da busca pelo rosto (docs/ROSTO.md): mantém a coleção da Amazon
+# Rekognition igual ao álbum que o visitante vê. Fora do Worker porque indexar
+# uma foto é baixar a miniatura e chamar a AWS, às vezes milhares de vezes.
 #
-# Sem `vars.ROSTO_SLUGS` (Settings → Secrets and variables → Actions →
-# Variables), o job nem começa: nada roda e nada é cobrado.
+# UMA VOLTA POR CHAMADA. Quem chama é o Worker, quando algo muda no álbum
+# (src/disparo.js); o botão "Indexar agora" do painel manda o `slug`. O
+# agendamento é a reserva para o dia em que o token do Worker faltar: o script
+# pergunta ao site se há o que fazer e sai em segundos se não há. De 02/12/2026 a
+# 01/2027 rodou em laço, 24 h por dia: 42 mil minutos por mês, 98% em `sleep`.
 #
-# OS LOGS DESTE WORKFLOW SÃO PÚBLICOS (repositório público). O script só
-# imprime contagens: nunca o nome de um álbum ou de um evento, o ID de uma
-# foto nem a mensagem crua de um erro. Não acrescente aqui um passo que
-# imprima dado do álbum (um `cat` do estado, um `curl -v` do site).
-#
-# EM LAÇO (02/12/2026, lançamento do entrenos2026): o GitHub não cumpre o cron
-# de 10 min (#349: na prática, ~3 execuções por dia), e a turma vai pôr fotos
-# no Drive o tempo todo. Então cada execução roda o script de novo a cada
-# ROSTO_INTERVALO_MIN por até ROSTO_LACO_MIN e, no fim, chama a próxima pelo
-# workflow_dispatch (o GITHUB_TOKEN pode disparar workflow_dispatch; é a
-# exceção à regra de que ele não dispara workflows). Só a partir da main e só
-# se a execução deu certo: uma que falha NÃO se chama de novo (senão um erro
-# viraria um laço de falhas), e o cron abaixo vira o cão de guarda que retoma
-# o laço sozinho. A execução agendada que chega enquanto o laço roda fica na
-# fila (concurrency); a fila guarda uma só, e o GitHub cancela a mais antiga:
-# execuções "cancelled" deste workflow são normais. Sem foto nova, cada volta
-# leva ~1 min e só lista a coleção (ListFaces) e lê as páginas do site.
+# OS LOGS SÃO PÚBLICOS. O script só imprime contagens: nunca o nome de um álbum ou
+# evento, o ID de uma foto nem a mensagem crua de um erro. Não acrescente aqui um
+# passo que imprima dado do álbum (um `cat` do estado, um `curl -v` do site).
+# Pelo mesmo motivo o estado do indexador mora no site, e não num cache do
+# Actions: o workflow de um PR vindo de um fork restaura caches daqui.
 on:
   schedule:
-    # Cão de guarda do laço (ver acima). Fora da virada da hora, quando o
-    # GitHub atrasa os agendamentos.
-    - cron: '3,13,23,33,43,53 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       slug:
-        description: 'Só este projeto, uma volta (o botão Indexar agora do painel). Vazio: todos.'
+        description: 'Só este projeto, mesmo sem mudança (é o que o botão Indexar agora manda). Vazio: todos.'
         required: false
         default: ''
+      tudo:
+        description: 'Ler todos os álbuns, mesmo os que não mudaram.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# Duas execuções ao mesmo tempo indexariam a mesma foto duas vezes.
+# Duas execuções ao mesmo tempo indexariam a mesma foto duas vezes. A fila guarda
+# uma só: execução "cancelled" aqui é a que foi trocada por uma mais nova.
 concurrency:
   group: rosto-indexa
   cancel-in-progress: false
@@ -49,15 +41,12 @@ concurrency:
 jobs:
   indexa:
     name: Indexa os rostos
+    # Sem a variável ROSTO_SLUGS (Settings → Secrets and variables → Actions →
+    # Variables) o job nem começa: é assim que se desliga o indexador.
     if: vars.ROSTO_SLUGS != ''
     runs-on: ubuntu-latest
-    # O teto do GitHub é 360. Última volta começa antes de ROSTO_LACO_MIN (290)
-    # e leva até ROSTO_MAX_MINUTOS (35) mais a gravação: sobra folga.
-    timeout-minutes: 355
-    permissions:
-      contents: read
-      # Só para chamar a próxima execução (gh workflow run, no último passo).
-      actions: write
+    # A última volta começa antes de ROSTO_TOTAL_MINUTOS e leva até ROSTO_MAX_MINUTOS.
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,55 +54,19 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      # O estado (fotos já vistas, inclusive as sem rosto) NÃO fica mais no
-      # cache do Actions (v3.8.8): o repositório é público, e o workflow de um
-      # pull request vindo de um fork consegue restaurar um cache daqui — o
-      # arquivo tinha o ID de toda foto do álbum, inclusive antes do
-      # lançamento. O script o guarda no próprio site (/api/busca/estado), com
-      # o ROSTO_INDEXADOR_TOKEN. Não recoloque `actions/cache` neste job
-      # (tests/rosto-indexador.test.js reprova).
       - name: Indexa
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.ROSTO_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.ROSTO_AWS_SECRET_ACCESS_KEY }}
           AWS_REGION: ${{ vars.ROSTO_AWS_REGION || 'sa-east-1' }}
           ROSTO_SLUGS: ${{ inputs.slug || vars.ROSTO_SLUGS }}
+          ROSTO_TUDO: ${{ (inputs.slug || inputs.tudo) && '1' || '' }}
           ROSTO_INDEXADOR_TOKEN: ${{ secrets.ROSTO_INDEXADOR_TOKEN }}
-          # Para de pegar foto nova aos 35 min e grava; o job tem 355.
           ROSTO_MAX_MINUTOS: '35'
-          # Teto de fotos por dia e por álbum (o padrão é ROSTO_FOTOS_POR_DIA, em
-          # src/config.js). A variável do repositório sobe o teto para a primeira
-          # indexação de um álbum grande; vazia, vale o padrão.
+          ROSTO_TOTAL_MINUTOS: '120'
+          # Teto de fotos por dia e por álbum. Vazia, vale ROSTO_FOTOS_POR_DIA
+          # (src/config.js); suba para a primeira indexação de um álbum grande.
           ROSTO_MAX_DIA: ${{ vars.ROSTO_MAX_DIA }}
-          # Quais leituras da busca nas fotos rodam em cada foto nova
-          # (texto, coisas, moderacao; ver leiturasDaBusca). Vazia, as três.
+          # Leituras da busca nas fotos em cada foto nova (texto, coisas, moderacao).
           ROSTO_LEITURAS: ${{ vars.ROSTO_LEITURAS }}
-          ROSTO_LACO_MIN: '290'
-          # Rodada de um projeto só (input slug): uma volta; a próxima execução
-          # volta ao laço de todos.
-          SLUG_UNICO: ${{ inputs.slug }}
-          # 10, e não 5 (13/12/2026): a lista de fotos da galeria só se renova a
-          # cada 10 min (GALERIA_LISTA_TTL_S), então metade das voltas de 5 min
-          # relia a mesma cópia (~13 mil páginas por dia no Entre Nós, à toa).
-          # tests/rosto-indexador.test.js prende que não fica abaixo disso.
-          ROSTO_INTERVALO_MIN: '10'
-        # Só contagens no log (ver o topo): o número da volta e nada mais.
-        # Uma volta que falha para o laço e marca a execução como falha.
-        run: |
-          fim=$(( $(date +%s) + ROSTO_LACO_MIN * 60 ))
-          volta=0
-          while :; do
-            volta=$((volta + 1))
-            echo "::group::volta $volta"
-            node scripts/rosto-indexa.mjs
-            echo "::endgroup::"
-            [ -z "$SLUG_UNICO" ] || break
-            [ $(( $(date +%s) + ROSTO_INTERVALO_MIN * 60 )) -lt "$fim" ] || break
-            sleep $(( ROSTO_INTERVALO_MIN * 60 ))
-          done
-          echo "$volta voltas nesta execução."
-      - name: Chama a próxima execução
-        if: success() && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run rosto.yml --ref main -R "$GITHUB_REPOSITORY"
+        run: node scripts/rosto-indexa.mjs

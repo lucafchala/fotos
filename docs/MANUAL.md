@@ -228,7 +228,7 @@ Evento sem fotos fica escondido do visitante. Para o dono, ele aparece marcado c
 Quase sempre a pasta (ou o destino de um atalho) não está como "Qualquer pessoa com o link: Leitor". O painel avisa: "Um atalho desta pasta aponta para uma pasta que o site não consegue abrir". Se a atualização automática estiver desligada, toque em Atualizar agora. A foto também pode estar oculta.
 
 **Quanto tempo leva para uma foto nova aparecer?**
-Depende do **Período** da atualização automática (10 minutos a 24 horas) e só conta quando alguém abre a página. Com **Atualizar agora** é na hora. Na busca pelo rosto e na busca nas fotos, o indexador pega as fotos novas sozinho a cada 10 minutos.
+Depende do **Período** da atualização automática (10 minutos a 24 horas) e só conta quando alguém abre a página. Com **Atualizar agora** é na hora. Na busca pelo rosto e na busca nas fotos, a foto entra sozinha uns 10 minutos depois de alguém abrir o evento, ou em até uma hora se ninguém abrir.
 
 **A turma mandou uma foto e ela não aparece. O que houve?**
 Veja se foi para a pasta `!turma…` do evento certo. Depois toque em Atualizar agora.

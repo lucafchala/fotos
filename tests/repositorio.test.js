@@ -8,7 +8,8 @@
 // abrir PR sozinho, e PR sozinho dessa família quebra o `npm ci` (#156, #158).
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { mapa } from '../scripts/mapa.mjs';
 
 const raiz = (/** @type {string} */ p) => new URL('../' + p, import.meta.url);
 const ler = (/** @type {string} */ p) => readFileSync(raiz(p), 'utf8');
@@ -86,9 +87,9 @@ describe('proteção da main (.github/rulesets/main-protegida.json)', () => {
     expect(RULESET.bypass_actors.every((/** @type {{bypass_mode: string}} */ b) => b.bypass_mode === 'pull_request')).toBe(true);
   });
 
-  it('o método de merge exigido é o que o llms.md documenta', () => {
+  it('o método de merge exigido é o que o docs/BRANCHES.md documenta', () => {
     expect(regra('pull_request').parameters.allowed_merge_methods).toEqual(['merge']);
-    expect(ler('llms.md')).toMatch(/merge_method:\s*"merge"/);
+    expect(ler('docs/BRANCHES.md')).toMatch(/merge_method:\s*"merge"/);
   });
 });
 
@@ -112,29 +113,40 @@ describe('Dependabot (.github/dependabot.yml)', () => {
   });
 });
 
-describe('a árvore de arquivos da referência (docs/REFERENCIA.md)', () => {
-  // A árvore ficou meses parada: 58 arquivos entraram sem aparecer nela, e quem
-  // voltava ao projeto não sabia que existiam. Falha em silêncio, então tem teste.
-  const arvore = (() => {
-    const t = ler('docs/REFERENCIA.md');
-    const ini = t.indexOf('## Estrutura de arquivos');
-    const bloco = t.slice(ini, t.indexOf('\n## ', ini + 5));
-    // Só o nome do arquivo, à esquerda da seta: o citado numa descrição não conta.
-    return new Set(bloco.split('\n').flatMap(l => l.split('←')[0].match(/[\w.-]+\.\w+/g) || []));
-  })();
-  const nomes = ['src', 'src/ui', 'src/content', 'scripts', 'migrations', '.github/workflows']
-    .flatMap(d => readdirSync(raiz(d), { withFileTypes: true }).filter(e => e.isFile())
-      .map(e => ({ pasta: d, nome: e.name })));
-
-  it('todo arquivo de código, migração e workflow está na árvore', () => {
-    expect(nomes.length).toBeGreaterThan(80);
-    const faltam = nomes.filter(n => !arvore.has(n.nome)).map(n => `${n.pasta}/${n.nome}`);
-    expect(faltam).toEqual([]);
+describe('o mapa do repositório (npm run mapa)', () => {
+  it('todo arquivo abre dizendo o que é', () => {
+    const arquivos = mapa();
+    expect(arquivos.length).toBeGreaterThan(150);
+    expect(arquivos.filter(a => a.oQue.length < 15).map(a => a.arquivo), 'sem comentário no topo').toEqual([]);
   });
 
-  it('a árvore não cita arquivo que saiu', () => {
-    const todos = new Set(nomes.map(n => n.nome));
-    const orfaos = [...arvore].filter(n => /\.(sql|mjs|py|sh|yml)$/.test(n) && !todos.has(n));
-    expect(orfaos).toEqual([]);
+  it('procura pelo nome e pelo cabeçalho, sem acento', () => {
+    expect(mapa('remocao').map(a => a.arquivo)).toEqual(expect.arrayContaining(['src/pedidos.js', 'src/ui/motivos-remocao.js']));
+    expect(mapa('não existe isto')).toEqual([]);
+  });
+});
+
+describe('os documentos apontam para o que existe', () => {
+  // docs/arquivo/ guarda os antigos como eram; o resto é gerado ou de terceiros.
+  const FORA = /^(docs\/arquivo\/|CHANGELOG\.md|src\/content\/(min|fonts|vendor|icons|legal-docs)\.js)/;
+  const pasta = (/** @type {string} */ p) => readdirSync(raiz(p), { recursive: true, encoding: 'utf8' }).map(f => `${p}${f}`);
+  const arquivos = [...readdirSync(raiz('.')).filter(f => /\.(md|toml)$/.test(f)), ...['docs/', '.claude/', '.github/', 'src/', 'scripts/', 'tests/'].flatMap(pasta)]
+    .map(f => f.replaceAll('\\', '/')).filter(f => /\.(md|m?js|yml|toml|sh|py)$/.test(f) && !FORA.test(f));
+
+  it('todo link relativo leva a um arquivo', () => {
+    const md = arquivos.filter(f => f.endsWith('.md'));
+    expect(md.length).toBeGreaterThan(40);
+    const mortos = md.flatMap(f => {
+      const semCodigo = ler(f).replace(/```[\s\S]*?```|`[^`\n]*`/g, '');
+      return [...semCodigo.matchAll(/\]\((?!https?:|mailto:|[#/])([^)#\s]+)/g)]
+        .filter(m => !existsSync(new URL(m[1], raiz(f)))).map(m => `${f} → ${m[1]}`);
+    });
+    expect(mortos).toEqual([]);
+  });
+
+  it('todo caminho do repositório citado em texto ou comentário existe', () => {
+    const mortos = arquivos.flatMap(f => [...ler(f).matchAll(/(?<![\w/.-])((?:docs|\.claude|scripts|tests|src|migrations|vendor|\.github)\/[\w./-]*\.(?:md|m?js|sh|py|sql|yml|json|html|toml))(?![\w*{])/g)]
+      .filter(m => !existsSync(raiz(m[1]))).map(m => `${f} → ${m[1]}`));
+    expect(mortos).toEqual([]);
   });
 });

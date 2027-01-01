@@ -4,7 +4,7 @@
 // painel de status — e cada campo que eles leem é uma segunda cópia de um nome
 // que mora aqui. Já divergiu: o `hashMs` saiu do payload e o painel continuou
 // com o rótulo "hash" e o README com o campo por meses (status#38). É a regra
-// "uma regra escrita duas vezes é corrigida uma vez só" (TODO.md), no formato
+// "uma regra escrita em dois lugares é corrigida num só" (AGENTS.md), no formato
 // de payload.
 //
 // O arquivo de contrato é a cópia única. Este teste prende o healthz a ele

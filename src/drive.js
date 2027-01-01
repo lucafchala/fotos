@@ -105,7 +105,7 @@ export class DriveError extends Error {
 
 /**
  * Extrai o ID da pasta (e a resourcekey, se houver) de um link do Drive.
- * Host comparado com new URL(), nunca por substring (RETOMADA §5.6).
+ * Host comparado com new URL(), nunca por substring.
  * Aceita /drive/folders/ID, /drive/u/N/folders/ID, /open?id=ID e
  * /folderview?id=ID. Qualquer outra coisa → null (link de arquivo, Google
  * Fotos, texto solto).
@@ -699,8 +699,10 @@ async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxCh
     }
     // A foto durável: com a atualização automática DESLIGADA é a fonte (vale
     // sempre); ligada, é a última lista conhecida, servida vencida enquanto
-    // alguém relê. Quem já tem lista na memória não vai ao D1.
-    if (snapshot && !temVelho) {
+    // alguém relê. Quem já tem lista na memória não vai ao D1, menos na congelada:
+    // sem uma fonte fresca ela passaria por vencida, e a releitura publicaria o
+    // que o dono ainda não liberou.
+    if (snapshot && (congelada || !temVelho)) {
       const foto = await lerSnapshot(env, pasta.id, ctxSnap);
       hashLido = foto ? foto.hash : null;
       if (foto) {
@@ -712,7 +714,9 @@ async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxCh
         }
       }
     }
-    return null;
+    // Congelada e sem o D1: fica a da memória, que também é a que o dono liberou.
+    const mem = congelada ? memoria.get(kMem) : undefined;
+    return mem ? { dados: mem.dados, fresco: true } : null;
   };
 
   /** @param {boolean} forcar */
@@ -1663,7 +1667,7 @@ const casamentos = new WeakMap();
 /**
  * Quais fotos da galeria têm versão na pasta do Instagram.
  *
- * Regra (documentada em RETOMADA §5.13 e no README): o arquivo do Instagram
+ * Regra (também no README): o arquivo do Instagram
  * casa com o da galeria pelo NOME SEM EXTENSÃO, sem diferenciar maiúscula
  * ("010.JPG" casa com "010.jpg" e com "010.heic"); na falta de um nome igual,
  * vale o nome do Instagram com uma marca "insta", "ig", "instagram", "redes"
@@ -1960,7 +1964,8 @@ export async function listaCapitulos(env, pasta, { atualizar = false, auto = tru
         }
       }
     }
-    if (!temVelho) {
+    // Congelada: sempre o D1, como em listaPastaBase.
+    if (congelada || !temVelho) {
       const foto = await lerSnapshot(env, chaveSnap, 'v1');
       hashLido = foto ? foto.hash : null;
       if (foto) {
@@ -1972,7 +1977,8 @@ export async function listaCapitulos(env, pasta, { atualizar = false, auto = tru
         }
       }
     }
-    return null;
+    const mem = congelada ? memoriaCaps.get(pasta.id) : undefined;
+    return mem ? { dados: mem.dados, fresco: true } : null;
   };
 
   /** @param {boolean} forcar */

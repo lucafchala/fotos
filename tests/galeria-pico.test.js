@@ -264,7 +264,7 @@ describe('lista vencida', () => {
 
 // ---------------------------------------------------------------------------
 // Orçamento do caminho quente: quantas idas a KV, Durable Object, D1, Drive e
-// Cache API uma visita gasta. O número vai no RETOMADA ("Pico de acessos"); o
+// Cache API uma visita gasta. O número vai em docs/CUSTO.md; o
 // teto aqui é o que NÃO pode subir sem decisão consciente.
 describe('caminho quente (memória aquecida)', () => {
   function instrumenta() {
@@ -352,7 +352,7 @@ describe('caminho quente (memória aquecida)', () => {
 // CPU da página de um capítulo grande (6000 itens), memória aquecida. Mede em
 // Node com process.cpuUsage (CPU do processo, não relógio de parede) — como o
 // teste de `casaRedes` em tests/galeria.test.js, o teto aqui é folgado para CI
-// e o número real vai no RETOMADA. O Workers tem 10 ms de CPU no plano gratuito.
+// e o número real vai em docs/CUSTO.md. O Workers tem 10 ms de CPU no plano gratuito.
 // Medir CPU absoluta numa suíte que roda dezenas de arquivos em paralelo não
 // presta: o mesmo código que gasta 6 ms sozinho chega a gastar 45 ms com a
 // máquina cheia (hyperthreads, cache, frequência), e subir o teto só esconderia

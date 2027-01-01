@@ -1,12 +1,9 @@
 name: security
 
-# Análise de segurança separada do `checks.yml` de propósito: aqui rodam etapas
-# lentas (CodeQL) e etapas que dependem de rede (advisories do npm). Misturá-las
-# com lint e testes tornaria o retorno do dia a dia mais lento, e o resultado
-# seria ignorá-las.
+# Separado do `checks.yml` porque depende de rede (advisories do npm) e porque os
+# nomes destes jobs são checks exigidos para o merge. Sem `push` na main pelo
+# mesmo motivo de lá: a árvore que entra já passou aqui, no PR.
 on:
-  push:
-    branches: [main]
   pull_request:
   schedule:
     # Semanal: uma vulnerabilidade nova numa dependência não espera alguém abrir
@@ -50,9 +47,8 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Instalar
-        run: npm ci --no-audit --no-fund
-
+      # Sem `npm ci`: o `npm audit` lê o package-lock.json.
+      #
       # `npm audit` cobre o que o Dependabot já vigia, mas falha o build em vez
       # de abrir um PR que pode ficar semanas sem revisão. A regra (detalhes em
       # scripts/audita-dependencias.mjs):
@@ -93,12 +89,10 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Instalar
-        run: npm ci --no-audit --no-fund
-
       # As checagens abaixo protegem decisões que um teste unitário não alcança
       # — coisas que "continuam funcionando" depois de quebradas e por isso
-      # passariam despercebidas numa revisão.
+      # passariam despercebidas numa revisão. Nenhuma precisa do `npm ci`; a suíte
+      # de segurança roda no `checks.yml`, com as outras.
 
       - name: Nenhuma primitiva de execução dinâmica no servidor
         run: |
@@ -271,6 +265,3 @@ jobs:
             exit 1
           fi
           echo "OK: documentos em sincronia com o markdown."
-
-      - name: Suíte de segurança
-        run: npx vitest run tests/security.test.js tests/drive-gate.test.js

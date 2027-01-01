@@ -89,7 +89,7 @@ export async function handleQr(request, env, url) {
 // aprovados, também as duas páginas de aprovar: a do dono (aqui) e a da
 // editora (no domínio do álbum, com a senha dela). Só o dono: a pasta de um
 // evento só para aprovados é aberta a quem tem o link, e o link nunca aparece
-// no site (RETOMADA, "a pasta fora da raiz").
+// no site (.claude/rules/acesso.md).
 /**
  * @param {Request} request
  * @param {Env} env

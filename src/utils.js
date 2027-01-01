@@ -1,3 +1,7 @@
+// O que quase todo módulo usa: a lista de projetos no KV (`getEvents`, `saveEvents`),
+// sessão do painel, limites de uso, contadores, e-mails, datas, escape e o registro do
+// que degradou (`noteDegraded`, que o healthz mostra).
+
 import { dataSecurityHeaders, sanitizeFilename } from './security.js';
 import { NOSCRIPT_SWEEP_ALERT_COOLDOWN_SECS, DOMINIOS_DE_ALBUM, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS, PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS } from './config.js';
 import { FONTS } from './content/fonts.js';
@@ -131,7 +135,7 @@ export const ACCESS_DECLARATIONS = {
 // anyone-with-the-link like any other). Used to keep these events out of
 // search-engine indexing (sitemap.xml, X-Robots-Tag) in src/index.js and to
 // flag the card preview in src/ui/event.js — one predicate, not a copy per
-// caller (ver TODO.md, "Regras vivas" → "regra escrita duas vezes").
+// caller.
 /** @param {Evento} event */
 export function isRestrictedAccess(event) {
   return event.accessType === 'private' || event.accessType === 'family';

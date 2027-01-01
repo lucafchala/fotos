@@ -6,7 +6,7 @@ import { Counter, RateLimiter } from '../../src/counters.js';
 // (src/counters.js) sobre um armazenamento em memória, em vez de reimplementar
 // o comportamento delas. Um dublê que reimplementa a lógica passa a testar a si
 // mesmo — e foi assim que a contagem já quebrou duas vezes neste projeto sem a
-// suíte perceber (RETOMADA §5.3).
+// suíte perceber (.claude/rules/dados.md).
 //
 // A serialização por objeto é reproduzida (`serialized` abaixo): é o contrato
 // que o runtime garante e a razão de o incremento ser atômico. Sem ela o dublê

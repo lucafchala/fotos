@@ -1,3 +1,6 @@
+// O renderizador dos documentos legais: escapa antes de formatar e rebaixa a texto todo
+// link de GitHub.
+
 import { escape } from '../utils.js';
 import { DOC_PATH_TO_SLUG } from '../content/legal-docs.js';
 

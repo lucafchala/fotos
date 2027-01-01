@@ -244,6 +244,27 @@ describe('atualização automática desligada', () => {
     expect(chamadas.length).toBe(1);
   });
 
+  // Sem limpar a memória: o isolate que já tinha a lista a dava por vencida em
+  // 60 s, relia o Drive e publicava o que o dono não liberou.
+  it.each([['com o D1', true], ['com o D1 fora do ar', false]])('num isolate quente também não muda, %s', async (_, noAr) => {
+    expect(await nFotos('/galeria/festa')).toBe(2);
+    arvore[RAIZ].push(arq('FOTO_3_0000001', 'tres.jpg'));
+    if (!noAr) env.CONSENT_DB = { prepare() { throw new Error('D1 fora'); } };
+    for (let i = 0; i < 4; i++) { avanca(2 * MIN); expect(await nFotos('/galeria/festa')).toBe(2); }
+    expect(chamadas.length).toBe(1);
+  });
+
+  it('"Atualizar agora" num isolate chega aos outros, que já tinham a lista na memória', async () => {
+    await nFotos('/galeria/festa');
+    const linha = d1.sqlite.prepare('SELECT dados FROM galeria_snapshot WHERE chave = ?').get(RAIZ);
+    const dados = JSON.parse(linha.dados);
+    dados.secoes[0].fotos.push(['FOTO_3_0000001', ...dados.secoes[0].fotos[0].slice(1)]);
+    d1.sqlite.prepare("UPDATE galeria_snapshot SET dados = ?, hash = 'outro' WHERE chave = ?").run(JSON.stringify(dados), RAIZ);
+    avanca(2 * MIN);
+    expect(await nFotos('/galeria/festa')).toBe(3);
+    expect(chamadas.length).toBe(1);
+  });
+
   it('"Atualizar agora" do dono relê e grava, mesmo sem mudança; o visitante não consegue', async () => {
     await nFotos('/galeria/festa');
     const antes = linhas()[0].em;
@@ -333,6 +354,28 @@ describe('capítulos', () => {
     await get('/galeria/festa?atualizar=1', { dono: true });
     expect(await indice({ dono: true })).toEqual(['Abertura', 'Festa', 'Nova']);
     expect(await indice()).toEqual(['Abertura', 'Festa', 'Nova']);
+  });
+
+  it('desligada: o capítulo que o dono liberou noutro isolate aparece neste', async () => {
+    await saveEvents(env, [{ ...EVENTO, galeriaCapitulos: true, galeriaAtualizacaoAuto: false }]);
+    await nFotos('/galeria/festa/abertura');
+    const chave = `c:${RAIZ}`;
+    const dados = JSON.parse(d1.sqlite.prepare('SELECT dados FROM galeria_snapshot WHERE chave = ?').get(chave).dados);
+    dados.caps.push({ ...dados.caps[0], id: 'CAPC_PASTA_0001', slug: 'nova', nome: 'Nova' });
+    d1.sqlite.prepare("UPDATE galeria_snapshot SET dados = ?, hash = 'outro' WHERE chave = ?").run(JSON.stringify(dados), chave);
+    avanca(2 * MIN);
+    expect(await (await get('/galeria/festa')).text()).toContain('>Nova<');
+  });
+
+  it.each([['com o D1', true], ['com o D1 fora do ar', false]])('desligada, num isolate quente: nem a lista de capítulos nem a de fotos é relida, %s', async (_, noAr) => {
+    await saveEvents(env, [{ ...EVENTO, galeriaCapitulos: true, galeriaAtualizacaoAuto: false }]);
+    await nFotos('/galeria/festa/abertura');
+    const antes = chamadas.length;
+    arvore[RAIZ].push(pasta('CAPC_PASTA_0001', '03 - Nova'));
+    arvore[CAP_A].push(arq('FOTO_9_0000001', 'nova.jpg'));
+    if (!noAr) env.CONSENT_DB = { prepare() { throw new Error('D1 fora'); } };
+    for (let i = 0; i < 4; i++) { avanca(2 * MIN); expect(await nFotos('/galeria/festa/abertura')).toBe(1); }
+    expect(chamadas.length).toBe(antes);
   });
 });
 

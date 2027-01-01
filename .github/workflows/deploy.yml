@@ -51,6 +51,18 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # Merge que não muda nada que vá ao ar não publica: cada deploy troca a versão
+    # de quem está com o site aberto e esfria o cache. Lista do que fica de FORA,
+    # de propósito: pasta nova publica até alguém decidir que não precisa.
+    # (`docs/legal/` e o SECURITY.md chegam pelo src/content/legal-docs.js.)
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - '!tests/**'
+      - '!.claude/**'
+      - '!.github/**'
+      - '.github/workflows/deploy.yml'
 
   # Disparo manual (funciona do celular). Serve para o que não tem commit:
   # rotação de secret, rollback, e reverificar produção depois de mexer em algo
@@ -186,8 +198,9 @@ jobs:
 
       # Portão pré-deploy COMPLETO, não só `npm test`: o lint e o typecheck já
       # pegaram defeito que a suíte não pega (crase solta fechando um template
-      # literal, propriedade digitada errada). O checks.yml também roda no push
-      # da main, mas em paralelo: não segura este deploy.
+      # literal, propriedade digitada errada). Repete o que o checks.yml já fez no
+      # PR: é a rede de quem entrou passando por cima dos checks, e de um disparo
+      # à mão.
       - name: Lint
         run: npm run lint
       - name: Typecheck
@@ -503,7 +516,7 @@ jobs:
           # `|| REV=$?` e não `REV=$?` depois do `fi`: o runner executa este bloco
           # com `bash -e`, então um rollback que falhasse mataria o step ANTES
           # da atribuição — e antes das mensagens escritas exatamente para esse
-          # caso. É a armadilha registrada no TODO.md, e ela quase entrou de
+          # caso. É a armadilha de .claude/rules/deploy.md, e ela quase entrou de
           # novo aqui, no passo onde silêncio custaria mais caro: produção
           # servindo código reprovado, sem ninguém avisado.
           REV=0
@@ -612,9 +625,8 @@ jobs:
       # ---------------------------------------------------------------------
       # Rastreabilidade: a tag deixa de ser ação manual
       # ---------------------------------------------------------------------
-      # O TODO.md pedia "marcar releases com tag para que rollback seja um SHA
-      # conhecido em vez de arqueologia no log", e o repositório não tinha
-      # nenhuma — porque dependia de alguém lembrar. Agora é consequência
+      # Com a tag, o rollback é um SHA conhecido em vez de arqueologia no log. À
+      # mão não havia nenhuma, porque dependia de alguém lembrar. É consequência
       # automática de um deploy que passou no smoke de produção.
       - name: Marcar o release
         id: tag
@@ -643,8 +655,7 @@ jobs:
       # vermelho um deploy que já publicou e passou no smoke — mas
       # "best-effort" só vale quando o passo AVISA que falhou
       # (`::warning::` + a resposta da API no log), nunca quando engole a
-      # diferença em silêncio (ver TODO.md, "Regras vivas" → "Passo
-      # best-effort é passo que ninguém lê").
+      # diferença em silêncio (.claude/rules/deploy.md).
       #
       # `if` depende só do output da tag, não repete a condição inteira: se
       # o passo anterior não chegou a criar/empurrar a tag (por `set -e`),

@@ -42,7 +42,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Chromium do Playwright
-        run: npx playwright-core install --with-deps chromium
+        run: npx playwright-core install --with-deps --only-shell chromium
       - name: Olha as páginas
         env:
           OLHA_PRINTS: ${{ runner.temp }}/prints

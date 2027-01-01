@@ -16,7 +16,7 @@
 //   VERIFICA_SLUG=outro-album node scripts/verifica-celular.mjs
 // Sem nenhum dos dois, o padrão é entrenos2026, como sempre foi.
 /* global screen, document, window, getComputedStyle, NodeFilter, location, requestAnimationFrame */
-import { chromium } from 'playwright-core';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import { mkdir } from 'node:fs/promises';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { galleryHTML } from '../src/ui/gallery.js';
@@ -98,15 +98,7 @@ const paginas = [
 // Uma imagem qualquer no lugar das fotos do Google (a página pede ao lh3).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAGklEQVR4nGNgYGD4z8DAwMDAxMDAwMDAAAAOMAEJtlsrvQAAAABJRU5ErkJggg==', 'base64');
 
-/** @type {string[]} */
-const falhas = [];
-let oks = 0;
-/** @param {boolean} ok @param {string} o_que @param {any} [detalhe] */
-function registra(ok, o_que, detalhe = '') {
-  if (ok) { oks++; console.log(`OK    ${o_que}`); return; }
-  falhas.push(o_que);
-  console.log(`FALHA ${o_que} — ${typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe)}`);
-}
+const { registra, cenario, fim } = roteiro(import.meta.url);
 
 // Medições feitas dentro da página.
 function mede() {
@@ -158,12 +150,10 @@ function mede() {
   return { rolaDeLado: document.documentElement.scrollWidth > W + 1, larguraDoc: document.documentElement.scrollWidth, W, vaza: [...new Set(vaza)].slice(0, 12), pequenos: [...new Set(pequenos)].slice(0, 15), zoom, miudo: [...new Set(miudo)].slice(0, 12) };
 }
 
-// CHROMIUM_PATH, como nos outros roteiros: onde o Chromium instalado não é o
-// da revisão que este playwright-core espera (as sessões na nuvem, por exemplo).
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const browser = await abreNavegador();
 await mkdir(SAIDA, { recursive: true });
 for (const tela of TELAS) {
-  for (const p of paginas) {
+  for (const p of paginas) await cenario(`${p.nome}, ${tela.nome}`, async () => {
     const ctx = await browser.newContext({ viewport: { width: tela.width, height: tela.height }, deviceScaleFactor: tela.dpr, isMobile: tela.width < 800, hasTouch: true });
     const page = await ctx.newPage();
     /** @type {string[]} */
@@ -240,14 +230,14 @@ for (const tela of TELAS) {
       registra(!(await page.locator('.g-ev-menu[open]').count()), `${rotulo}: Esc fecha a lista de eventos`);
     }
     await ctx.close();
-  }
+  });
 }
 // ---- Links diretos (6.2.0, pedido do dono) ----
 // O endereço do álbum com um # no fim já abre a função: #enviar (e
 // #enviar/<evento>[/<pasta>]), #rosto, #sair-da-busca, #busca=<palavra>,
 // #buscar, #avisar e #apoiar. Vale tanto chegando pelo link quanto com a
 // página já aberta (tocar num link desses dentro do site).
-{
+await cenario('Links diretos (6.2.0, pedido do dono)', async () => {
   const PASTAS = [
     { evento: 'Festa Junina', cap: 'festa-junina', rotulo: '2026', url: 'https://drive.google.com/drive/folders/X1' },
     { evento: 'Festa Junina', cap: 'festa-junina', rotulo: '2025', url: 'https://drive.google.com/drive/folders/X2' },
@@ -335,12 +325,12 @@ for (const tela of TELAS) {
 
   registra(!erros.length, 'Links diretos: sem erro de JS', erros);
   await ctx.close();
-}
+});
 // ---- A busca pelo rosto e a busca nas fotos no celular (v3.7.5) ----
 // O Turnstile trabalha escondido desde a abertura da página: ao abrir a janela
 // e marcar o aceite, "Tirar selfie" já vale. O resultado volta quando a pessoa
 // abre uma foto e volta, rolado até a foto aberta.
-{
+await cenario('A busca pelo rosto e a busca nas fotos no celular (v3.7.5)', async () => {
   const RES = [{ cap: 'festa-junina', id: 'FOTO_ACHADA_001', sim: 99 }, { cap: 'gala', id: 'FOTO_ACHADA_002', sim: 91 }, { cap: 'gala', id: 'FOTO_ACHADA_003', sim: 82 }, { cap: 'gala', id: 'FOTO_TALVEZ_004', sim: 74 }];
   // Desde a v3.8.8 o servidor manda, com cada achado, o `k` do endereço da foto
   // (o álbum e a assinatura): sem ele a miniatura dá 404 e a lista guardada não vale.
@@ -549,12 +539,12 @@ for (const tela of TELAS) {
   registra(!erros.length, 'Buscas: sem erro de JS', erros);
   await page.screenshot({ path: `${SAIDA}/390-busca-rosto-de-volta.png` });
   await ctx.close();
-}
+});
 
 // ---- "Minhas fotos" que se atualiza sozinho (v3.8.3) ----
 // A busca salva é de antes das fotos novas (idx mais novo): "Ver minhas fotos"
 // mostra a lista salva na hora e depois junta as novas, marcadas.
-{
+await cenario('"Minhas fotos" que se atualiza sozinho (v3.8.3)', async () => {
   const html = galeriaIndiceHTML({ event: /** @type {any} */ (EVENTO), caps, resumo, ocultas: [], dono: false, indexavel: false, nonce: NONCE, rosto: { token: 'tok', idx: Date.now() }, busca: true });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
@@ -584,13 +574,13 @@ for (const tela of TELAS) {
   registra(/1 foto nova sua/.test((await page.locator('#rs-res-sub').textContent()) || ''), 'Minhas fotos: diz quantas fotos novas', await page.locator('#rs-res-sub').textContent());
   registra(!erros.length, 'Minhas fotos: sem erro de JS', erros);
   await ctx.close();
-}
+});
 
 // ---- Navegador embutido de app (v3.11.0, src/ui/navegador-embutido.js) ----
 // Quem abre o link pelo Instagram cai no navegador de dentro do app, onde
 // baixar e os avisos falham calados. A faixa só aparece quando a pessoa tenta
 // baixar, cabe na tela e tem alvos de 44 px; no Android, "Abrir no Chrome".
-{
+await cenario('Navegador embutido de app (v3.11.0, src/ui/navegador-embutido.js)', async () => {
   const evento = /** @type {string} */ (paginas[paginas.length - 1].html);
   const UAS = {
     'Instagram (iPhone)': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 330.0.0.0 (iPhone14,5; iOS 17_5; pt_BR)',
@@ -650,7 +640,7 @@ for (const tela of TELAS) {
     registra(!erros.length, `${rotulo}: sem erro de JS`, erros);
     await ctx.close();
   }
-}
+});
 
 // ---- Aviso de foto nova sem push (v3.11.0, revisão final) ----
 // O navegador de dentro do app NÃO tem PushManager/Notification; o Chromium
@@ -658,7 +648,7 @@ for (const tela of TELAS) {
 // navegador normal — foi assim que o #av-btn "inexistente no app" passou.
 // Aqui as duas APIs saem antes de a página carregar, e o que se confere é o
 // que a pessoa lê no álbum de verdade (não um DOM de mentira).
-{
+await cenario('Aviso de foto nova sem push (v3.11.0, revisão final)', async () => {
   const album = /** @type {string} */ (paginas[0].html);
   const CASOS = {
     'Instagram (iPhone)': ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 330.0.0.0 (iPhone14,5; iOS 17_5; pt_BR)', /Abra o álbum no navegador/],
@@ -690,10 +680,10 @@ for (const tela of TELAS) {
     registra(!erros.length, `${rotulo}: sem erro de JS`, erros);
     await ctx.close();
   }
-}
+});
 
 // ---- Página inicial: chegar ao fim carrega mais eventos sozinho (v4.5.0) ----
-{
+await cenario('Página inicial: chegar ao fim carrega mais eventos sozinho (v4.5.0)', async () => {
   const eventos = Array.from({ length: 40 }, (_, i) => ({ id: String(i + 1), slug: `ev-${i + 1}`, title: `Evento ${i + 1}`, date: `2025-${String((i % 12) + 1).padStart(2, '0')}-10`, category: 'Shows', accessType: 'public', visible: true, driveUrl: `https://drive.google.com/drive/folders/PASTA_TESTE_${String(i).padStart(4, '0')}` }));
   const inicio = galleryHTML(eventos, '', '');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
@@ -742,8 +732,7 @@ for (const tela of TELAS) {
   registra(busca === 11, 'Início: a busca segue filtrando (11 com "Evento 3")', busca);
   registra(!erros.length, 'Início: sem erro de JS', erros);
   await ctx.close();
-}
+});
 
 await browser.close();
-console.log(`${oks} ok, ${falhas.length} falha(s)`);
-process.exit(falhas.length ? 1 : 0);
+fim();

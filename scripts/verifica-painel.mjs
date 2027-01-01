@@ -23,7 +23,7 @@
 // lado, alvos de toque de 44 px, campo que não dá zoom no iPhone, menu com
 // teclado, nenhum erro de JS, nenhuma mensagem de CSP no console (a política
 // estrita é a aplicada, #126: scripts/vigia-csp.mjs), e quais chaves do KV o
-// fluxo gravou (a cota é de 1000 escritas/dia — TODO.md).
+// fluxo gravou (docs/CUSTO.md).
 //
 // Cada cenário roda dentro de `cenario()`, que registra a exceção e segue com
 // os outros. Dentro de um cenário, a exceção encerra os passos restantes dele.
@@ -32,9 +32,9 @@
 // passa): node --import ./scripts/node-com-workers.mjs scripts/verifica-painel.mjs
 
 /* global document, window, getComputedStyle, navigator, location, localStorage, sessionStorage */
-import { existsSync, readdirSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import jsQR from 'jsqr';
 import { decodificaPng, rasterizaSvgDoQr } from './qr-no-node.mjs';
 import { sobeWorker, entraNoPainel, SENHA_DE_TESTE } from './worker-local.mjs';
@@ -44,42 +44,11 @@ import { metricasDeExemplo } from '../src/previa.js';
 import { hojeEmSaoPaulo } from '../src/utils.js';
 import { d1Sqlite } from '../tests/helpers/d1.js';
 
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
-
 const PRINTS = process.env.VERIFICA_PRINTS || '';
 if (PRINTS) mkdirSync(PRINTS, { recursive: true });
 
-/** @type {{ ok: boolean, nome: string, detalhe: string }[]} */
-const resultados = [];
-/** @param {boolean} ok @param {string} nome @param {unknown} [detalhe] */
-const registra = (ok, nome, detalhe = '') => resultados.push({ ok, nome, detalhe: typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe) });
+const { registra, cenario, fim } = roteiro(import.meta.url);
 
-// SO_CENARIO=<trecho do nome>: roda só os cenários cujo nome tem o trecho.
-const SO_CENARIO = process.env.SO_CENARIO || '';
-let cenariosRodados = 0;
-/**
- * @param {string} nome
- * @param {() => Promise<void>} fn
- */
-async function cenario(nome, fn) {
-  if (SO_CENARIO && !nome.includes(SO_CENARIO)) return;
-  cenariosRodados++;
-  try {
-    await fn();
-  } catch (e) {
-    // A linha do roteiro onde quebrou vai junto: "Execution context was
-    // destroyed" sozinho não diz qual dos page.evaluate morreu (#302).
-    const linha = ((e instanceof Error && e.stack) || '').split('\n').find(l => l.includes('verifica-painel.mjs')) || '';
-    registra(false, `${nome}: o cenário quebrou no meio`, String(e instanceof Error ? e.message : e).split('\n')[0] + (linha ? ` (${linha.trim().replace(/^.*verifica-painel\.mjs/, 'verifica-painel.mjs')})` : ''));
-  }
-}
 
 // ---- A semente: um painel com cara de uso real -----------------------------
 const lh = (/** @type {string} */ id) => `https://lh3.googleusercontent.com/d/${id}`;
@@ -159,7 +128,7 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 
 // Com a memória de páginas ligada, como para quem usa (o Playwright a desliga): é dela que
 // o botão voltar tira a tela anterior depois de sair.
-const browser = await chromium.launch({ executablePath: chromiumLocal(), ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+const browser = await abreNavegador({ ignoreDefaultArgs: ['--disable-back-forward-cache'] });
 // O vigia de CSP enxerga e a política barra o que não tem nonce (scripts/vigia-csp.mjs).
 await provaOVigia(browser, registra);
 
@@ -1191,10 +1160,10 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       // o projeto excluído deixava para trás, e mais nada.
       // Chaves distintas: ao cair, o outro aparelho pode ter dois pedidos no ar, e
       // cada um apaga a mesma sessão recusada. São duas sessões (a que saiu e a
-      // do outro aparelho) e as quatro chaves do projeto.
+      // do outro aparelho) e as sete chaves do projeto.
       const apagadas = [...new Set(w.apagadas)].map(k => k.replace(/^admin_session:.*/, 'admin_session:*'));
-      const podeApagar = ['admin_session:*', ...['rosto-estado', 'aviso:pendente', 'aviso:envio', 'aviso:ultimo'].map(p => `${p}:teste-do-roteiro`)];
-      registra(apagadas.every(k => podeApagar.includes(k)) && apagadas.length === 6,
+      const podeApagar = ['admin_session:*', ...['rosto-estado', 'rosto-resumo', 'rosto-visto', 'rosto-album', 'aviso:pendente', 'aviso:envio', 'aviso:ultimo'].map(p => `${p}:teste-do-roteiro`)];
+      registra(apagadas.every(k => podeApagar.includes(k)) && apagadas.length === 1 + podeApagar.length,
         `${rotulo}: o fluxo só apaga o que deve no KV (${apagadas.length} chaves apagadas)`, apagadas);
     } finally {
       await ctx.close();
@@ -1774,12 +1743,4 @@ for (const escuro of [false, true]) {
 }
 
 await browser.close();
-if (SO_CENARIO) registra(cenariosRodados > 0, `SO_CENARIO="${SO_CENARIO}" acha algum cenário`, 'nenhum cenário tem esse trecho no nome');
-
-let falhas = 0;
-for (const r of resultados) {
-  if (!r.ok) falhas++;
-  console.log(`${r.ok ? 'OK   ' : 'FALHA'} ${r.nome}${r.detalhe && !r.ok ? ` — ${r.detalhe}` : ''}`);
-}
-console.log(`\n${resultados.length - falhas} ok, ${falhas} falha(s)`);
-process.exit(falhas ? 1 : 0);
+fim();

@@ -308,7 +308,7 @@ As fotos dos eventos da escola já estão em `!Escola - eventos`, que **outros p
 
 ## Lançamento marcado e tela de espera (6.8.0)
 
-O que era "aquecimento do cron" (`src/aquece.js`, a cada 3 h) **saiu**: o cron não relê o álbum nem pré-copia nada. O índice do álbum monta o resumo de cada capítulo quando alguém abre o capítulo (a primeira visita do dono ou da editora). Só o indexador da busca ainda pede miniaturas ao site (`docs/ROSTO.md`).
+Nada é pré-copiado. O índice do álbum monta o resumo de cada capítulo quando alguém o abre ou, com a busca ligada, quando o cron relê a pasta que ninguém abriu na última hora (`src/rele-albuns.js`). Só o indexador da busca pede miniaturas ao site sem visitante (`docs/ROSTO.md`).
 
 - **Para qualquer projeto**, não só para o Entre Nós: com data de lançamento marcada, a página do projeto e a galeria, antes da hora, mostram título, capa com véu, **contagem regressiva**, a data por extenso (Brasília), "Adicionar à agenda" (um `.ics` gerado pelo Worker) e "Copiar link". O servidor decide a cada pedido e responde `no-store`; em zero, a página recarrega. Com a contagem desligada, é a mesma tela sem relógio, data nem agenda.
 - Dono, editora, prévia e indexador veem a página de verdade. O Entre Nós segue com a tela dele.
@@ -343,7 +343,7 @@ O que era "aquecimento do cron" (`src/aquece.js`, a cada 3 h) **saiu**: o cron n
 2. **Criar dentro dela as cinco pastas**: `chala`, `mag`, `santa oficial`, `comissao` e `!turma 2026 (adicione suas fotos aqui)`. Se o evento tem anos ou bandas, crie uma pasta para cada um e as cinco dentro de cada. O conector do Drive desta sessão cria pastas; o compartilhamento não.
 3. **Abrir a pasta `!turma…` do evento como Editor:** Compartilhar → "Qualquer pessoa com o link: **Editor**", com "Editores podem mudar permissões" desmarcado. As outras herdam "Leitor" da raiz. Esta parte é do dono ou do Cowork.
 4. **No painel, tocar "Atualizar agora"** no projeto. O evento entra na linha do tempo, e a janela "Mandar suas fotos" já o mostra, sem esperar o cache.
-5. **Busca pelo rosto:** o indexador (workflow `rosto`, a cada 10 minutos desde a 3.7.2) acha as fotos novas sozinho.
+5. **Busca pelo rosto:** as fotos novas entram sozinhas ([`ROSTO.md`](./ROSTO.md), "Quando o indexador roda").
 
 Os créditos não mudam: as mesmas seis linhas valem para todos os eventos.
 
@@ -520,7 +520,7 @@ a moderação automática está desligada em produção.
 
 ## O que virou geral na 6.8.0
 
-O Entre Nós **já foi lançado**; o que nasceu nele agora vale para qualquer projeto: a **tela de lançamento com contagem** (acima), o **controle de acesso** (senha, código por e-mail, aprovação: o fluxo da festa generalizado, ver `RETOMADA.md` §5.30), a **validade da galeria** e a **faixa de fotos escolhidas**. O que continua só do álbum: o cartão "minhas fotos", a linha do tempo, a página `/numeros`, o "Pix para apoio" e o evento só para a turma. O Entre Nós **ignora** o controle de acesso por projeto (tem o dele).
+O Entre Nós **já foi lançado**; o que nasceu nele agora vale para qualquer projeto: a **tela de lançamento com contagem** (acima), o **controle de acesso** (senha, código por e-mail, aprovação: o fluxo da festa generalizado), a **validade da galeria** e a **faixa de fotos escolhidas**. O que continua só do álbum: o cartão "minhas fotos", a linha do tempo, a página `/numeros`, o "Pix para apoio" e o evento só para a turma. O Entre Nós **ignora** o controle de acesso por projeto (tem o dele).
 
 ## O que falta (estado em 14/11/2026)
 

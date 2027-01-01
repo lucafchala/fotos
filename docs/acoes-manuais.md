@@ -9,7 +9,8 @@ Quando um item for feito, mova para "Feito" com a data.
 
 ## Pendentes
 
-Nenhuma.
+- **CodeQL: desmarcar a análise de Python** ([#550](https://github.com/lucafchala/fotos/issues/550),
+  com o prompt pronto). Um clique nas Settings; poupa uns 230 minutos de máquina por mês.
 
 ## Feito
 
