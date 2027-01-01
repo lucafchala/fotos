@@ -699,8 +699,10 @@ async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxCh
     }
     // A foto durável: com a atualização automática DESLIGADA é a fonte (vale
     // sempre); ligada, é a última lista conhecida, servida vencida enquanto
-    // alguém relê. Quem já tem lista na memória não vai ao D1.
-    if (snapshot && !temVelho) {
+    // alguém relê. Quem já tem lista na memória não vai ao D1, menos na congelada:
+    // sem uma fonte fresca ela passaria por vencida, e a releitura publicaria o
+    // que o dono ainda não liberou.
+    if (snapshot && (congelada || !temVelho)) {
       const foto = await lerSnapshot(env, pasta.id, ctxSnap);
       hashLido = foto ? foto.hash : null;
       if (foto) {
@@ -712,7 +714,9 @@ async function listaPastaBase(env, pasta, { ordem = '', atualizar = false, maxCh
         }
       }
     }
-    return null;
+    // Congelada e sem o D1: fica a da memória, que também é a que o dono liberou.
+    const mem = congelada ? memoria.get(kMem) : undefined;
+    return mem ? { dados: mem.dados, fresco: true } : null;
   };
 
   /** @param {boolean} forcar */
@@ -1960,7 +1964,8 @@ export async function listaCapitulos(env, pasta, { atualizar = false, auto = tru
         }
       }
     }
-    if (!temVelho) {
+    // Congelada: sempre o D1, como em listaPastaBase.
+    if (congelada || !temVelho) {
       const foto = await lerSnapshot(env, chaveSnap, 'v1');
       hashLido = foto ? foto.hash : null;
       if (foto) {
@@ -1972,7 +1977,8 @@ export async function listaCapitulos(env, pasta, { atualizar = false, auto = tru
         }
       }
     }
-    return null;
+    const mem = congelada ? memoriaCaps.get(pasta.id) : undefined;
+    return mem ? { dados: mem.dados, fresco: true } : null;
   };
 
   /** @param {boolean} forcar */
