@@ -81,6 +81,11 @@ que mais pesa: o indexador em laço chegou a 42 mil minutos por mês, 98% dormin
 Não cobra; recusa. Original muito baixado volta `downloadQuotaExceeded` por
 algumas horas, e rajada de miniaturas pelo lh3 é barrada. Por isso a cópia no R2.
 
+## O que não se economiza
+
+A qualidade da foto. Com a rede boa, a galeria mostra o máximo que a tela permite;
+pode carregar uma versão menor antes e subir, para continuar fluida.
+
 ## O que fica, mesmo com dinheiro
 
 Nada disto existe só para caber no plano gratuito:

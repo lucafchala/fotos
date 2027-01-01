@@ -15,11 +15,10 @@
 // Fotos" com o arquivo), seleção, link direto e teclado. O do servidor (portão, proxy, Drive API) está em
 // tests/galeria.test.js.
 
-/* global screen, PerformanceObserver, MutationObserver, document, window, navigator, getComputedStyle, history, localStorage, sessionStorage, performance, Event, HTMLAnchorElement, MediaRecorder, Blob, btoa, setInterval, clearInterval, location */
+/* global requestAnimationFrame, screen, PerformanceObserver, MutationObserver, document, window, navigator, getComputedStyle, history, localStorage, sessionStorage, performance, Event, HTMLAnchorElement, MediaRecorder, Blob, btoa, setInterval, clearInterval, location */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
-import { chromiumLocal, roteiro } from './roteiro.mjs';
+import { abreNavegador, roteiro } from './roteiro.mjs';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
@@ -157,7 +156,7 @@ const TURNSTILE_FALSO = `(function(){
 
 // Com o limite de trocas de endereço do navegador ligado, como para quem usa (o Playwright
 // o desliga): é ele que pega o visor trocando o endereço a cada foto.
-const browser = await chromium.launch({ executablePath: chromiumLocal(), ignoreDefaultArgs: ['--disable-ipc-flooding-protection'] });
+const browser = await abreNavegador({ ignoreDefaultArgs: ['--disable-ipc-flooding-protection'] });
 
 // Um vídeo de verdade (WebM VP8, 2,5 s, retrato) gravado pelo próprio Chromium
 // a partir de um canvas: o player é testado tocando, pausando e avançando um
@@ -224,7 +223,8 @@ async function abre(o = {}) {
   if (o.conexao) {
     // A rede que o Chrome anuncia (navigator.connection.effectiveType).
     await page.addInitScript(tipo => {
-      Object.defineProperty(navigator, 'connection', { value: { effectiveType: tipo, addEventListener() {} } });
+      const economia = tipo === 'economia';
+      Object.defineProperty(navigator, 'connection', { value: { effectiveType: economia ? '4g' : tipo, saveData: economia, addEventListener() {} } });
     }, o.conexao);
   }
   if (o.vigiaRede) {
@@ -323,8 +323,10 @@ async function abre(o = {}) {
       estado.lh3.push({ id: m[1], w: Number(m[2]), webp: !!m[3], site: !!fotoSite, k: u.searchParams.get('k') || '', capa: !!(fotoSite && fotoSite[4]) });
       // `falhaFotos: N`: os N primeiros pedidos de foto falham (a rajada do lançamento).
       if (o.falhaFotos && estado.lh3.length <= o.falhaFotos) return route.fulfill({ status: 502, body: '' });
-      // `atrasoFoto(n)`: espera (ms) antes de responder o n-ésimo pedido de foto (rede ruim).
-      const atraso = o.atrasoFoto ? o.atrasoFoto(estado.lh3.length) : 0;
+      // `recusaAcima: w`: o Google recusa as larguras maiores que esta.
+      if (o.recusaAcima && Number(m[2]) > o.recusaAcima) return route.fulfill({ status: 502, body: '' });
+      // `atrasoFoto(n, w, id)`: espera (ms) antes de responder o n-ésimo pedido de foto, da largura w.
+      const atraso = o.atrasoFoto ? o.atrasoFoto(estado.lh3.length, Number(m[2]), m[1]) : 0;
       const resposta = (async () => {
         if (atraso) await new Promise(r => setTimeout(r, atraso));
         return imagem(m[1], Number(m[2]), !!m[3]);
@@ -681,31 +683,103 @@ await cenario('Tema escuro', async () => {
 });
 
 // ---- 2. Visualizador: resolução da tela e zoom que sobe a resolução --------
+// Regra do dono (02/12/2026 e 01/01/2027): passar as fotos não espera o Google, e
+// com a rede boa a qualidade é a máxima que a tela mostra. O visor abre na maior
+// largura aquecida no R2 e, com a foto parada, sobe. Numa tela retina de 1440 a
+// foto ocupa 1350 px, 2700 de verdade.
+const TETO = Math.max(...AQUECE_LARGURAS);
+const RETINA = { viewport: { width: 1440, height: 900 }, dpr: 2 };
+/** @param {any} estado @param {string} id */
+const pedidasDe = (estado, id) => estado.lh3.filter((/** @type {any} */ x) => x.id === id && x.w > 1000).map((/** @type {any} */ x) => x.w);
+/** @param {any} o */
+async function abreVisor(o) {
+  const a = await abre({ ...RETINA, ...o });
+  await a.page.locator('.g-t').first().click();
+  await a.page.waitForSelector('.pswp--open', { timeout: 5000 });
+  return a;
+}
 await cenario('Visualizador rápido (retina)', async () => {
-  // 02/12/2026: passar as fotos não espera o Google. Sem ampliar, o visor fica
-  // nas larguras aquecidas no R2 (até a maior das AQUECE_LARGURAS): numa tela
-  // retina de 1440 a foto exibida pediria 3200, que nunca está lá.
-  const { ctx, page, estado } = await abre({ viewport: { width: 1440, height: 900 }, dpr: 2 });
-  const antes = estado.lh3.length;
-  await page.locator('.g-t').first().click();
-  await page.waitForSelector('.pswp--open', { timeout: 5000 });
-  await espera(page, 1500);
-  const teto = Math.max(...AQUECE_LARGURAS);
-  const ini = await esperaLargura(page, 1);
-  registra(ini.w === teto, `Retina: o visor abre na maior largura aquecida (${teto}), não acima`, { pedida: ini.w, exibida: Math.round(ini.exibida) });
-  const depois = estado.lh3.slice(antes);
-  const acima = depois.filter(x => x.w > teto);
-  registra(acima.length === 0, 'Retina: sem ampliar, nenhuma foto é pedida acima do teto', acima);
-  const vizinhas = new Set(depois.filter(x => x.id !== 'RAIZFOTO_000000').map(x => x.id));
+  const { ctx, page, estado } = await abreVisor({});
+  const parada = await esperaLargura(page, TETO + 1, 8000);
+  const da1 = pedidasDe(estado, 'RAIZFOTO_000000');
+  registra(da1[0] === TETO, `Retina: o visor abre na maior largura aquecida (${TETO})`, da1);
+  registra(parada.w >= parada.exibida * 2 * 0.9 && parada.w < 6000, 'Retina: parada na tela, a foto sobe para a resolução da tela', { mostra: parada.w, precisa: Math.round(parada.exibida * 2) });
+  const acima = estado.lh3.filter(x => x.w > TETO && x.id !== 'RAIZFOTO_000000');
+  registra(acima.length === 0, 'Retina: as vizinhas não passam da largura aquecida', acima);
+  const vizinhas = new Set(estado.lh3.filter(x => x.id !== 'RAIZFOTO_000000' && x.w > 1000).map(x => x.id));
   const seguintes = [1, 2, 3, 4, 5, 6].map(n => `RAIZFOTO_00000${n}`);
   registra(seguintes.every(id => vizinhas.has(id)), 'Retina: as 6 seguintes já carregam com a foto aberta', [...vizinhas]);
+  // Passando rápido: nenhuma das que passaram pede a maior; a que ficou, sim.
+  for (let k = 0; k < 5; k++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(250); }
+  const ultima = await esperaLargura(page, TETO + 1, 8000);
+  const passadas = [1, 2, 3, 4].flatMap(n => pedidasDe(estado, `RAIZFOTO_00000${n}`).filter(w => w > TETO));
+  registra(passadas.length === 0 && ultima.w > TETO && /RAIZFOTO_000005/.test(ultima.src), 'Retina: passando rápido, só a foto em que se para sobe', { passadas, ultima: ultima.src });
   await page.mouse.move(720, 450);
   for (let k = 0; k < 14; k++) { await page.mouse.wheel(0, -400); await page.waitForTimeout(60); }
-  const max = await esperaLargura(page, 6000, 6000);
-  registra(max.w === 6000, 'Retina: ampliando, sobe até o original', { pedida: max.w });
+  // Esta o Drive não mediu: a página supõe 4096.
+  const max = await esperaLargura(page, 4096, 6000);
+  registra(max.w === 4096, 'Retina: ampliando, sobe até o original', { pedida: max.w });
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Retina: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
+await cenario('Visualizador (retina): o Google recusa a maior', async () => {
+  const { ctx, page, estado } = await abreVisor({ recusaAcima: TETO });
+  await esperaLargura(page, TETO, 8000);
+  // Quadro a quadro: depois de carregada, a foto some por um instante?
+  await page.evaluate(() => {
+    /** @type {any} */ (window).__piscou = 0;
+    const olha = () => {
+      const i = /** @type {HTMLImageElement | null} */ (document.querySelector('.pswp__item:not([aria-hidden="true"]) img.pswp__img:not(.pswp__img--placeholder)'));
+      if (!i || !i.complete || !i.naturalWidth) /** @type {any} */ (window).__piscou++;
+      requestAnimationFrame(olha);
+    };
+    olha();
+  });
+  const fim = Date.now() + 8000;
+  while (Date.now() < fim && !pedidasDe(estado, 'RAIZFOTO_000000').some(w => w > TETO)) await page.waitForTimeout(100);
+  await espera(page, 800);
+  const agora = await larguraAtualDoVisualizador(page);
+  const tentou = pedidasDe(estado, 'RAIZFOTO_000000').filter(w => w > TETO).length;
+  const piscou = await page.evaluate(() => /** @type {any} */ (window).__piscou);
+  registra(tentou === 1 && agora.w === TETO && piscou === 0, 'Recusada a maior, a foto que estava à vista continua sem piscar, e ela não insiste', { tentou, mostra: agora.w, piscou });
+  await page.mouse.move(720, 450);
+  for (let k = 0; k < 14; k++) { await page.mouse.wheel(0, -400); await page.waitForTimeout(60); }
+  await espera(page, 1500);
+  const ampliada = await larguraAtualDoVisualizador(page);
+  const pedidos = pedidasDe(estado, 'RAIZFOTO_000000').filter(w => w > TETO).length;
+  registra(ampliada.w === TETO && ampliada.exibida > 5000 && (await page.locator('.pswp__error-msg').count()) === 0 && pedidos <= 6,
+    'Recusada ao ampliar: a foto continua na tela, ampliada, sem "A foto não carregou" e sem insistir', { mostra: ampliada.w, exibida: Math.round(ampliada.exibida), pedidos });
+  registra(estado.erros.length === 0, 'Recusada a maior: sem erro de JS', estado.erros);
+  await ctx.close();
+});
+await cenario('Visualizador (retina): sair larga o download', async () => {
+  // A maior demora, e as vizinhas ainda estão a caminho: quem passa adiante não pode
+  // dividir a rede com a foto que ficou para trás.
+  const { ctx, page, estado } = await abreVisor({ atrasoFoto: (/** @type {number} */ _n, /** @type {number} */ w, /** @type {string} */ id) => w > TETO || (w > 1000 && id !== 'RAIZFOTO_000000') ? 4000 : 0 });
+  /** @type {string[]} */
+  const largados = [];
+  page.on('requestfailed', r => largados.push(new URL(r.url()).pathname));
+  const fim = Date.now() + 8000;
+  while (Date.now() < fim && !pedidasDe(estado, 'RAIZFOTO_000000').some(w => w > TETO)) await page.waitForTimeout(50);
+  await page.keyboard.press('ArrowRight');
+  await espera(page, 400);
+  registra(largados.some(c => c.startsWith('/f/RAIZFOTO_000000/')), 'Passou adiante com a maior a caminho: o download dela é largado', largados);
+  await ctx.close();
+});
+for (const conexao of ['3g', 'economia']) {
+  await cenario(`Visualizador (retina): ${conexao}`, async () => {
+    const { ctx, page } = await abreVisor({ conexao });
+    await esperaLargura(page, TETO, 8000);
+    await espera(page, 1600);
+    const agora = await larguraAtualDoVisualizador(page);
+    registra(agora.w === TETO, `Com ${conexao}, a foto parada fica na largura rápida`, { mostra: agora.w });
+    await page.mouse.move(720, 450);
+    for (let k = 0; k < 14; k++) { await page.mouse.wheel(0, -400); await page.waitForTimeout(60); }
+    const max = await esperaLargura(page, 6000, 6000);
+    registra(max.w === 6000, `Com ${conexao}, ampliando sobe até o original`, { mostra: max.w });
+    await ctx.close();
+  });
+}
 
 await cenario('Visualizador no desktop', async () => {
   // Desktop: a foto 001 é 6000×4000; a tela tem 1440×900 em DPR 1.

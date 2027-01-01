@@ -1899,6 +1899,8 @@ const SCRIPT = `
   }
   const conexao = /** @type {any} */ (navigator).connection;
   const conexaoRuim = function () { return !!conexao && /^(slow-)?2g$/.test(String(conexao.effectiveType || '')); };
+  // Lenta, ou a pessoa pediu economia de dados (o Safari não diz nenhuma das duas).
+  const redeLenta = function () { return !!conexao && (!!conexao.saveData || /^((slow-)?2g|3g)$/.test(String(conexao.effectiveType || ''))); };
   if (conexaoRuim()) entraRedeRuim('conexao');
   if (conexao && conexao.addEventListener) {
     conexao.addEventListener('change', function () {
@@ -2595,9 +2597,7 @@ const SCRIPT = `
   // A versão leve do vídeo (src/video-leve.js): 720p em tela estreita ou rede
   // lenta, 1080p no resto. Sem ela, o servidor entrega o original.
   function qualidadeDoVideo() {
-    const c = navigator.connection;
-    const lenta = !!(c && (c.saveData || /(^|-)2g$|^3g$/.test(c.effectiveType || '')));
-    return lenta || Math.min(window.innerWidth, window.innerHeight) < 700 ? '720' : '1080';
+    return redeLenta() || Math.min(window.innerWidth, window.innerHeight) < 700 ? '720' : '1080';
   }
   function urlVideo(f) {
     return '/galeria/' + encodeURIComponent(D.slug) + (D.cap ? '/' + encodeURIComponent(D.cap) : '') + '/video/' + f.id + '?q=' + qualidadeDoVideo();
@@ -2861,6 +2861,7 @@ const SCRIPT = `
         src: lh3(f.id, teto),
         srcset: conjunto(baixas),
         gCheio: baixas.length < larguras.length ? conjunto(larguras) : '',
+        gAte: teto,
         width: f.w || LONGO_ESTIMADO,
         height: f.h || Math.round(LONGO_ESTIMADO / 1.5),
         msrc: miniaturaDe(f),
@@ -2868,17 +2869,19 @@ const SCRIPT = `
         element: f.el,
       };
     }
-    // Passar as fotos rápido (02/12/2026): o visor fica nas larguras que o
+    // Passar as fotos rápido (02/12/2026): o visor abre nas larguras que o
     // indexador já deixou no R2 (até LB_TETO, ver AQUECE_LARGURAS), que saem
     // em ~50 ms; acima disso cada foto ia ao Google na primeira vez (0,7 a
-    // 2 s) e a foto aparecia borrada até chegar. A cheia só ao ampliar.
+    // 2 s) e aparecia borrada até chegar. Parada na tela, ela sobe para o que a
+    // tela mostra (agendaSubidaLb); ampliada, até o original.
     const leves = larguras.filter(function (x) { return x <= LB_TETO; });
     if (!leves.length) leves.push(larguras[0]);
     return {
       src: lh3(f.id, Math.min(maior, 1600)),
       srcset: conjunto(leves),
       gCheio: leves.length < larguras.length ? conjunto(larguras) : '',
-      gSoAoAmpliar: true,
+      gAte: leves[leves.length - 1],
+      gRapido: true,
       width: f.w || LONGO_ESTIMADO,
       height: f.h || Math.round(LONGO_ESTIMADO / 1.5),
       msrc: miniaturaDe(f),
@@ -2947,24 +2950,60 @@ const SCRIPT = `
     pswp.element.classList.toggle('g-eh-video', !!(f && f.video));
   }
 
-  // A subida da foto aberta com a rede ruim: o srcset cheio no lugar do
-  // baixo. O PhotoSwipe já pôs o "sizes" da largura exibida, então o
-  // navegador pede a cheia e troca só quando ela chega.
+  // A subida da foto aberta: o srcset cheio no lugar do de abertura. O
+  // PhotoSwipe já pôs o "sizes" da largura exibida, então o navegador pede a
+  // que a tela precisa e troca só quando ela chega.
   /** @param {any} c */
   function sobeNoVisualizador(c) {
     const d = c && c.data;
-    if (!d || !d.gCheio || !c.element) return;
+    const el = c && c.element;
+    if (!d || !d.gCheio || !el) return;
+    // A maior não veio (o Google recusa rajada): volta a que estava à vista, e fica
+    // nela. Sem isto o PhotoSwipe trocava a foto por "A foto não carregou".
+    const antes = d.srcset;
+    const erroDoVisor = el.onerror;
+    el.onerror = function () { el.onerror = erroDoVisor; d.srcset = antes; el.srcset = antes; };
     d.srcset = d.gCheio;
     d.gCheio = '';
-    c.element.srcset = d.srcset;
+    el.srcset = d.srcset;
+    largaSubidaLb();
   }
-  // Só a foto que ficou na tela (700 ms): as vizinhas seguem baixas.
+  // Regra do dono: qualidade máxima quando a rede deixa, carregando a menor
+  // antes para a galeria não travar. Só sobe a foto parada na tela (700 ms): as
+  // vizinhas seguem leves, e passar rápido não espera o Google. A maior chega
+  // inteira num <img> à parte e só então entra: recusada pelo Google, a que
+  // está à vista continua.
+  let subidaLbEm = 0;
+  /** @type {HTMLImageElement | null} */
+  let subidaLb = null;
+  function largaSubidaLb() {
+    clearTimeout(subidaLbEm);
+    if (!subidaLb) return;
+    subidaLb.onload = subidaLb.onerror = null;
+    subidaLb.removeAttribute('srcset');
+    subidaLb = null;
+  }
   /** @param {any} c */
   function agendaSubidaLb(c) {
-    if (!c || !c.data || !c.data.gCheio || c.data.gSoAoAmpliar) return;
-    setTimeout(function () {
-      const pswp = lightbox && lightbox.pswp;
-      if (pswp && pswp.currSlide && pswp.currSlide.content === c) sobeNoVisualizador(c);
+    largaSubidaLb();
+    if (!c || !c.data || !c.data.gCheio) return;
+    subidaLbEm = setTimeout(function () {
+      const el = c.element;
+      const naTela = function () {
+        const pswp = lightbox && lightbox.pswp;
+        return !!(pswp && pswp.currSlide && pswp.currSlide.content === c);
+      };
+      if (!naTela() || !el || !c.data.gCheio) return;
+      // Já cobre a tela (no celular, quase sempre): a maior fica para o zoom.
+      if (parseFloat(el.sizes) * (window.devicePixelRatio || 1) <= c.data.gAte) return;
+      // Rede lenta, economia de dados ou aparelho travando: só ao ampliar.
+      if (c.data.gRapido && (redeLenta() || main.dataset.leve)) return;
+      const maior = new Image();
+      subidaLb = maior;
+      maior.onload = function () { if (naTela()) sobeNoVisualizador(c); };
+      maior.onerror = largaSubidaLb;
+      maior.sizes = el.sizes;
+      maior.srcset = c.data.gCheio;
     }, 700);
   }
   /** @type {Foto | null} */
@@ -3106,6 +3145,7 @@ const SCRIPT = `
       });
       lightbox.on('change', function () {
         if (dl) dl.soltaUmToque();
+        largaSubidaLb();
         const atual = lightbox.pswp.currSlide && lightbox.pswp.currSlide.content;
         if (atual && atual.element && atual.element.complete && atual.element.naturalWidth > 0) agendaSubidaLb(atual);
         const f = vistas[lightbox.pswp.currIndex];
@@ -3116,6 +3156,7 @@ const SCRIPT = `
       });
       lightbox.on('close', function () {
         if (dl) dl.soltaUmToque();
+        largaSubidaLb();
         const p = playerAtual();
         if (p) p.desativa();
         clearTimeout(enderecoEm);

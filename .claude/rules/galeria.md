@@ -36,6 +36,7 @@ paths:
 
 ## Página e visor
 
+- **Qualidade máxima quando a rede deixa, carregando a menor antes** (regra do dono): economia nunca baixa a qualidade final. A grade pede a densidade cheia; o visor abre na maior largura já aquecida no R2 e, com a foto parada, sobe para a da tela (`agendaSubidaLb`). Recusada a maior, a que está à vista continua.
 - O voltar fecha a foto, não a galeria: abrir o visor empilha uma entrada no histórico. O endereço muda quando a foto assenta (`acertaEndereco`); o Safari lança erro a partir de 100 trocas em 10 s.
 - O zoom só ganha resolução porque o `srcset` vai até o original: o PhotoSwipe guarda o maior `sizes` já usado.
 - `medeTopo()` mede o que fica preso no alto (`--topo`, `--recua`). Não use `content-visibility` nas seções: o navegador supõe a altura, e tocar num chip para longe do título.

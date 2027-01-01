@@ -777,8 +777,8 @@ export const ROSTO_SAIR_POR_DIA = 60;
 // num Pixel 7) e 400 também é a das grades de "minhas fotos" e da busca. Mudar
 // esta lista faz o indexador reaquecer tudo (`quentesLarguras`).
 // 02/12/2026: + 1600 e 2048, as do visor em tela cheia (computador com e sem
-// tela retina; no celular é a 1200). O visor não pede acima da maior daqui
-// sem ampliar (galeria.js, dadosSlide): passar as fotos não espera o Google.
+// tela retina; no celular é a 1200). O visor abre até a maior daqui e só sobe
+// com a foto parada (galeria.js, agendaSubidaLb): passar não espera o Google.
 export const AQUECE_LARGURAS = [300, 400, 500, 600, 700, 800, 1000, 1200, 1600, 2048];
 // Fotos aquecidas por execução do indexador (cada uma são AQUECE_LARGURAS.length
 // pedidos ao site). v3.9.4: 600 → 3000. Com o agendamento real do GitHub

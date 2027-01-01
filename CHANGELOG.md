@@ -11,6 +11,8 @@ primeira seção daqui divergirem, ou se o README ficar para trás.
 ## [6.36.3] — ainda não publicada
 
 - **Com a atualização automática desligada, foto nova só aparece quando o dono mandar.** Num projeto com a "Atualização automática da lista de fotos" desligada, a página ainda relia a pasta do Drive depois de um minuto aberta, e a foto que alguém pôs lá aparecia sem ninguém ter conferido. Agora a lista só muda no "Atualizar agora".
+- **Em tela grande, a foto aberta chega à nitidez que a tela mostra.** Num MacBook, num monitor 4K ou num iPad Pro ela parava em 2048 pixels até alguém ampliar. Agora abre rápido, como antes, e logo sobe, com a foto parada na tela. Passar de foto em foto continua igual. Com a rede lenta ou com a economia de dados ligada, só ao ampliar.
+- **Ampliar não faz mais a foto sumir quando o Google recusa a versão maior.** No lugar dela aparecia "A foto não carregou". Agora continua a que estava na tela.
 
 **Por dentro**
 
