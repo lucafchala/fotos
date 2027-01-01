@@ -3,8 +3,7 @@
 // O deploy.yml publica com `versions upload` + `versions deploy`, e nenhum dos
 // dois aplica `[triggers] crons`: isso é configuração NÃO-versionada, que só
 // `wrangler deploy` / `triggers deploy` escrevem (o mesmo caso do
-// `preview_urls`, ver TODO.md, "O passo que garante o portão precisa garantir
-// também o pré-requisito dele"). Resultado: o `*/5 * * * *` entrou no
+// `preview_urls`; .claude/rules/deploy.md). Resultado: o `*/5 * * * *` entrou no
 // wrangler.toml em 18/10/2026 e nunca chegou à Cloudflare. O Worker seguiu só
 // com o cron das 03:00, e tudo o que devia rodar a cada 5 minutos (batimento
 // do Kuma, aquecimento do álbum, avisos, IndexNow, a pré-cópia para o R2,

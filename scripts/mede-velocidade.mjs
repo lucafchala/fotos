@@ -15,9 +15,10 @@
 // Não é teste: não falha. Serve para comparar antes/depois de uma mudança.
 
 /* global performance, PerformanceObserver, document, window */
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { chromium } from 'playwright-core';
+import { chromiumLocal } from './roteiro.mjs';
 import worker from '../src/index.js';
 import { sobeWorker, entraNoPainel } from './worker-local.mjs';
 
@@ -28,15 +29,6 @@ const JSON_OUT = arg('json') || '';
 const THROTTLE = !process.argv.includes('--sem-throttle');
 const BROTLI = !process.argv.includes('--sem-brotli');
 const KV_MS = Number(arg('kv-ms') || 0);
-
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
 
 // ---- Os dados falsos --------------------------------------------------------
 const lh = (/** @type {string} */ id) => `https://lh3.googleusercontent.com/d/${id}`;

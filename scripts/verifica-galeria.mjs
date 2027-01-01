@@ -16,9 +16,10 @@
 // tests/galeria.test.js.
 
 /* global screen, PerformanceObserver, MutationObserver, document, window, navigator, getComputedStyle, history, localStorage, sessionStorage, performance, Event, HTMLAnchorElement, MediaRecorder, Blob, btoa, setInterval, clearInterval, location */
-import { existsSync, readdirSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { chromiumLocal, roteiro } from './roteiro.mjs';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
@@ -30,22 +31,10 @@ import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 import { GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, AQUECE_LARGURAS, EPOCA_CRIADA_MS, fatorMiniatura, MINIATURA_DPR_TETO } from '../src/config.js';
 
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
-
 const PRINTS = process.env.VERIFICA_PRINTS || '';
 if (PRINTS) mkdirSync(PRINTS, { recursive: true });
 
-/** @type {{ ok: boolean, nome: string, detalhe: string }[]} */
-const resultados = [];
-/** @param {boolean} ok @param {string} nome @param {unknown} [detalhe] */
-const registra = (ok, nome, detalhe = '') => resultados.push({ ok, nome, detalhe: typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe) });
+const { registra, cenario, fim } = roteiro(import.meta.url);
 
 // ---- A pasta de mentira ----------------------------------------------------
 // Raiz com proporções variadas (deitada, em pé, quadrada, panorâmica, uma sem
@@ -136,10 +125,18 @@ async function imagem(id, pedida, webp) {
   let n = 0;
   for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
   const h1 = n % 360, h2 = (h1 + 40) % 360;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h1},35%,38%)"/><stop offset="1" stop-color="hsl(${h2},45%,62%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.62}" cy="${h * 0.42}" r="${Math.min(w, h) * 0.18}" fill="hsla(${h2},60%,85%,.55)"/></svg>`;
+  // O desenho sai com até 1000 px e é esticado. Feito no tamanho do original (24 milhões
+  // de pixels), cada foto levava 1,6 s: com a máquina ocupada, o zoom perdia o prazo.
+  const lw = Math.min(w, 1000), lh = Math.max(1, Math.round(h * lw / w));
   // Id com PRETO: o 1º quadro de um vídeo que começa no escuro (FNUSC).
-  let pipe = sharp(Buffer.from(id.includes('PRETO') ? `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#060606"/></svg>` : svg));
-  pipe = webp ? pipe.webp({ quality: 70 }) : pipe.jpeg({ quality: 75 });
+  const desenho = id.includes('PRETO') ? '<rect width="100%" height="100%" fill="#060606"/>'
+    : `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h1},35%,38%)"/><stop offset="1" stop-color="hsl(${h2},45%,62%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${lw * 0.62}" cy="${lh * 0.42}" r="${Math.min(lw, lh) * 0.18}" fill="hsla(${h2},60%,85%,.55)"/>`;
+  let pipe = sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${lw}" height="${lh}">${desenho}</svg>`));
+  if (lw < w) {
+    const cru = await pipe.raw().toBuffer({ resolveWithObject: true });
+    pipe = sharp(cru.data, { raw: cru.info }).resize(w, h, { fit: 'fill', kernel: 'nearest' });
+  }
+  pipe = webp ? pipe.webp({ quality: 70, effort: 0 }) : pipe.jpeg({ quality: 75 });
   const corpo = await pipe.toBuffer();
   imagens.set(chave, corpo);
   return { corpo, tipo: webp ? 'image/webp' : 'image/jpeg' };
@@ -455,7 +452,8 @@ const espera = (page, ms = 700) => page.waitForTimeout(ms);
 
 /**
  * Espera a imagem do slide atual ser a pedida com pelo menos `minimo` de
- * largura (a troca de resolução é assíncrona).
+ * largura (a troca de resolução é assíncrona, e enquanto a foto não chega o
+ * navegador diz 0).
  * @param {import('playwright-core').Page} page
  */
 async function esperaLargura(page, minimo, ms = 4000) {
@@ -466,27 +464,6 @@ async function esperaLargura(page, minimo, ms = 4000) {
     ult = await larguraAtualDoVisualizador(page);
   }
   return ult;
-}
-
-/**
- * Roda um cenário sem deixar uma exceção derrubar o roteiro: ela vira uma
- * FALHA registrada, e os cenários seguintes rodam do mesmo jeito — uma falha
- * não esconde as outras (a mesma lição do smoke.sh). Sem isto, um voltar que
- * saísse da página travava o clique seguinte e o roteiro morria sem resumo.
- * @param {string} nome
- * @param {() => Promise<void>} fn
- */
-// SO_CENARIO=<trecho do nome>: roda só os cenários cujo nome tem o trecho.
-const SO_CENARIO = process.env.SO_CENARIO || '';
-let cenariosRodados = 0;
-async function cenario(nome, fn) {
-  if (SO_CENARIO && !nome.includes(SO_CENARIO)) return;
-  cenariosRodados++;
-  try {
-    await fn();
-  } catch (e) {
-    registra(false, `${nome}: o cenário quebrou no meio`, String(e instanceof Error ? e.message : e).split('\n')[0]);
-  }
 }
 
 // ---- 1. Grade por aparelho -------------------------------------------------
@@ -714,7 +691,7 @@ await cenario('Visualizador rápido (retina)', async () => {
   await page.waitForSelector('.pswp--open', { timeout: 5000 });
   await espera(page, 1500);
   const teto = Math.max(...AQUECE_LARGURAS);
-  const ini = await larguraAtualDoVisualizador(page);
+  const ini = await esperaLargura(page, 1);
   registra(ini.w === teto, `Retina: o visor abre na maior largura aquecida (${teto}), não acima`, { pedida: ini.w, exibida: Math.round(ini.exibida) });
   const depois = estado.lh3.slice(antes);
   const acima = depois.filter(x => x.w > teto);
@@ -737,7 +714,7 @@ await cenario('Visualizador no desktop', async () => {
   await page.waitForSelector('.pswp--open', { timeout: 5000 });
   await espera(page, 1200);
   await verificaAxe(page, registra, 'Desktop: visualizador aberto (tema claro)');
-  const ini = await larguraAtualDoVisualizador(page);
+  const ini = await esperaLargura(page, 1);
   const esperado = degrau([...GALERIA_LARGURAS.filter(x => x < 6000), 6000], ini.exibida * 1);
   registra(ini.w === esperado, 'Desktop: abre na resolução da tela (menor degrau que cobre a foto exibida)', { pedida: ini.w, exibida: Math.round(ini.exibida), esperado });
   const cssLb = await page.evaluate(() => {
@@ -838,7 +815,7 @@ await cenario('Visualizador no iPhone', async () => {
   await page.locator('.g-t').first().tap();
   await page.waitForSelector('.pswp--open', { timeout: 5000 });
   await espera(page, 1200);
-  const ini = await larguraAtualDoVisualizador(page);
+  const ini = await esperaLargura(page, 1);
   const escada = [...GALERIA_LARGURAS.filter(x => x < 6000), 6000];
   registra(ini.w === degrau(escada, ini.exibida * 3), 'iPhone: abre com os pixels FÍSICOS da tela (largura exibida × 3)', { pedida: ini.w, exibida: Math.round(ini.exibida) });
   // Duplo toque FAVORITA (01/12/2026), como nas redes: o coração salta, a
@@ -2910,13 +2887,5 @@ await cenario('Página de erro', async () => {
 });
 
 await browser.close();
-if (SO_CENARIO) registra(cenariosRodados > 0, `SO_CENARIO="${SO_CENARIO}" acha algum cenário`, 'nenhum cenário tem esse trecho no nome');
-
-let falhas = 0;
-for (const r of resultados) {
-  if (!r.ok) falhas++;
-  console.log(`${r.ok ? 'OK   ' : 'FALHA'} ${r.nome}${r.detalhe && !r.ok ? ` — ${r.detalhe}` : ''}`);
-}
-if (!sharp) console.log('\n(aviso: sem o sharp, as imagens de teste são de 1 px — a resolução escolhida é conferida pela URL mesmo assim)');
-console.log(`\n${resultados.length - falhas} ok, ${falhas} falha(s)`);
-process.exit(falhas ? 1 : 0);
+if (!sharp) console.log('(aviso: sem o sharp, as imagens de teste são de 1 px; a resolução escolhida é conferida pela URL mesmo assim)');
+fim();

@@ -125,7 +125,7 @@ export const DRIVE_CLICK_BUCKET = { capacity: 1000, perHour: 200 };
 // robô de um IP só consegue arrancar por hora. Custo de cota: 1 linha escrita
 // de Durable Object por download (a ficha), somada às 2 da contagem de
 // baixadas — o dia de um evento de 750 pessoas fica em ~45 mil das 100 mil
-// linhas/dia do plano gratuito (TODO.md).
+// linhas/dia do plano gratuito (docs/CUSTO.md).
 // O mesmo balde serve o vídeo tocado no site (v4.4.0, rota /video/): tocar e
 // pular para o meio do vídeo são pedidos com Range, e cada um gasta uma ficha
 // do seu próprio contador por IP ('galeria-video'). Os valores são os mesmos.
@@ -492,7 +492,7 @@ export const GALERIA_CREDITOS_EMAIL_MAX = 120;
 // não pode ser 1.
 // Pedidos por IP por dia: cada pedido gasta 2 escritas de
 // KV (o registro e o carimbo dos e-mails) e a cota do KV é da conta toda
-// (1000/dia, TODO.md). Dois degraus por IP/dia (item 1g — um Wi-Fi de evento é
+// (docs/CUSTO.md). Dois degraus por IP/dia (item 1g — um Wi-Fi de evento é
 // UM IPv4 para centenas de pessoas, e o pico do pedido de remoção é logo depois
 // do evento):
 //  - até 30: o pedido vai ao painel (2 escritas de KV cada; 30 por IP é o teto
@@ -655,7 +655,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.36.2';
+export const VERSAO = '6.36.3';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -729,7 +729,7 @@ export const ROSTO_BUSCAS_POR_PESSOA = 3;
 export const ROSTO_BUSCA_GLOBAL_BUCKET = { capacity: ROSTO_PUBLICO_DO_DIA * ROSTO_BUSCAS_POR_PESSOA, perHour: 100 };
 // Quantas vezes a página tenta de novo, sozinha, depois de um 429 da busca
 // (cada vez com um token novo do Turnstile). Toda repetição automática tem
-// teto (RETOMADA §5.12).
+// teto (.claude/rules/portao.md).
 export const ROSTO_TENTATIVAS_NO_PICO = 4;
 
 // A cota da Amazon Rekognition em sa-east-1, em transações por segundo por
@@ -883,7 +883,7 @@ export const ACESSO_CORTE_DIAS = ACESSO_PEDIDO_VALIDADE_DIAS - 1;
 // Pedidos parados por projeto: acima disto, o formulário pede para esperar.
 export const ACESSO_PENDENTES_MAX = 500;
 // Por IP e por hora, de propósito generoso: a turma pode pedir toda junta do
-// Wi-Fi da escola, atrás de um IP só (RETOMADA §5.12). Quem barra robô é o
+// Wi-Fi da escola, atrás de um IP só (.claude/rules/portao.md). Quem barra robô é o
 // Turnstile.
 export const ACESSO_PEDIDOS_IP_HORA = 300;
 // Cada quadro da confirmação do rosto chega reduzido no aparelho (640 px,
@@ -919,7 +919,7 @@ export const CONTROLE_SENHA_MIN = 6;
 // A lista de e-mails e domínios autorizados: mora no D1 (uma linha por projeto),
 // não na lista de projetos do KV, que é lida a cada pedido.
 export const CONTROLE_LISTA_MAX = 500;
-// Senha: só a ERRADA gasta (o público de um evento é um IP só, RETOMADA §5.12).
+// Senha: só a ERRADA gasta (o público de um evento é um IP só).
 // Por aparelho (um cookie nosso) e por hora: quem erra trava a si mesmo, não o
 // Wi-Fi. Cookie se joga fora, então o que segura a força bruta é o por IP: 60/h,
 // cada tentativa com um Turnstile novo, são 1.440/dia contra senhas de 6+
@@ -976,7 +976,7 @@ export const ENVIO_PARTE_MAX_BYTES = 32 * 1024 * 1024;
 // Um arquivo: até 5 GB (um vídeo longo em 4K). O teto existe para um pedido
 // absurdo não reservar o dia inteiro de uma vez.
 export const ENVIO_MAX_BYTES = 5 * 1024 * 1024 * 1024;
-// Arquivos começados por IP. Balde largo de propósito (RETOMADA §5.12): numa
+// Arquivos começados por IP. Balde largo de propósito: numa
 // festa a turma inteira manda do mesmo Wi-Fi, e 300 pessoas com 100 fotos
 // cada são 30 mil arquivos de um IP só. Quem segura abuso de verdade são o
 // Turnstile do passe, os tetos do dia e o espaço livre no Drive, abaixo.

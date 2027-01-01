@@ -17,8 +17,9 @@
 // do site. Câmera: Chromium com --use-fake-device-for-media-stream.
 
 /* global document, window, localStorage, navigator, getComputedStyle, innerHeight, innerWidth */
-import { existsSync, readdirSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { chromiumLocal } from './roteiro.mjs';
 import { sobeWorker, entraNoPainel } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { hashPassword } from '../src/utils.js';
@@ -26,15 +27,6 @@ import { normalizaListaDeEmails, gravaListaDeEmails } from '../src/controle.js';
 import { d1Sqlite } from '../tests/helpers/d1.js';
 import { r2Falso } from '../tests/helpers/r2.js';
 import { fakeCaches } from '../tests/helpers/caches.js';
-
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
 
 const PRINTS = process.env.VERIFICA_PRINTS || '';
 if (PRINTS) mkdirSync(PRINTS, { recursive: true });

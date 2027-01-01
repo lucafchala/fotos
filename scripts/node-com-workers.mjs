@@ -11,8 +11,8 @@
 // primeiro import pelo `--import`.
 //
 // É o mesmo dublê, de propósito: um lugar só decide o que `cloudflare:workers`
-// é fora do workerd (regra "uma coisa escrita duas vezes é corrigida uma vez
-// só", TODO.md).
+// é fora do workerd (AGENTS.md: regra escrita em dois lugares é corrigida
+// num só).
 import { register } from 'node:module';
 
 const DUBLE = new URL('../tests/stubs/cloudflare-workers.js', import.meta.url).href;

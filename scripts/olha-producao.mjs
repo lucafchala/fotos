@@ -18,22 +18,15 @@
 //    e uma foto removida do site a pedido de alguém não pode continuar num
 //    artefato do GitHub.
 /* global document, navigator, innerHeight, getComputedStyle, HTMLElement, AbortSignal, AbortController */
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { chromiumLocal } from './roteiro.mjs';
 import { ehMensagemDeCsp } from './vigia-csp.mjs';
 
 const BASE = (process.env.OLHA_BASE || 'https://fotos.lucafchala.com').replace(/\/$/, '');
 const PRINTS = process.env.OLHA_PRINTS || '';
 const UA_ROBO = ' fotos-olha-producao/1.0';
 const PRAZO_MS = 30000;
-
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
 
 /** @type {{ rotulo: string, ok: boolean, detalhe: string }[]} */
 const resultados = [];

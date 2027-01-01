@@ -17,8 +17,8 @@
 // Sai com 1 se alguma checagem falhar, e só no fim — uma falha não esconde as
 // outras (a mesma lição do smoke.sh).
 
-import { existsSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { chromiumLocal } from './roteiro.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 
 // `document` só aparece dentro dos callbacks de `page.evaluate`, que o
@@ -32,15 +32,6 @@ const SITE = 'https://fotos.lucafchala.com';
 const resultados = [];
 /** @param {boolean} ok @param {string} nome @param {string} [detalhe] */
 const registra = (ok, nome, detalhe = '') => resultados.push({ ok, nome, detalhe });
-
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
 
 // As páginas vêm do sitemap do próprio site: o roteiro acompanha os projetos
 // semeados em vez de manter uma lista que envelhece. Mais o que o sitemap não

@@ -11,8 +11,8 @@
 // Uso: CHROMIUM_PATH=/usr/bin/google-chrome node scripts/mede-visualizador.mjs
 // Variáveis: MEDE_REPETICOES (padrão 3), MEDE_CENARIOS (sem,com,cpu4,com2g,maisatraso), MEDE_INTERVALO (80 ms).
 
-import { existsSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { chromiumLocal } from './roteiro.mjs';
 import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import { VENDOR } from '../src/content/vendor.js';
@@ -21,15 +21,6 @@ import { adminHtmlSecurityHeaders } from '../src/security.js';
 /** @type {any} */
 let sharp = null;
 try { sharp = (await import('sharp')).default; } catch { sharp = null; }
-
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
 
 // ---- Pasta de mentira ------------------------------------------------------
 // 40 fotos 3:2 (6000x4000, como a câmera). Dimensões reais do arquivo.

@@ -21,37 +21,17 @@
 // confere contra o fetch interceptado do worker-local, que aprova.
 
 /* global document, window */
-import { existsSync, readdirSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { chromiumLocal, roteiro } from './roteiro.mjs';
 import { sobeWorker, entraNoPainel } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
-
-function chromiumLocal() {
-  if (process.env.CHROMIUM_PATH) return process.env.CHROMIUM_PATH;
-  const base = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(base)) return undefined;
-  const dir = readdirSync(base).filter(d => /^chromium-\d+$/.test(d)).sort().pop();
-  // O Playwright mudou a pasta de chrome-linux para chrome-linux64.
-  return dir && ['chrome-linux64', 'chrome-linux'].map(p => `${base}/${dir}/${p}/chrome`).find(p => existsSync(p));
-}
 
 const PRINTS = process.env.VERIFICA_PRINTS || '';
 if (PRINTS) mkdirSync(PRINTS, { recursive: true });
 
-/** @type {{ ok: boolean, nome: string, detalhe: string }[]} */
-const resultados = [];
-/** @param {boolean} ok @param {string} nome @param {unknown} [detalhe] */
-const registra = (ok, nome, detalhe = '') => resultados.push({ ok, nome, detalhe: typeof detalhe === 'string' ? detalhe : JSON.stringify(detalhe) });
-
-/** @param {string} nome @param {() => Promise<void>} fn */
-async function cenario(nome, fn) {
-  try {
-    await fn();
-  } catch (e) {
-    registra(false, `${nome}: o cenário quebrou no meio`, String(e instanceof Error ? e.message : e).split('\n')[0]);
-  }
-}
+const { registra, cenario, fim } = roteiro(import.meta.url);
 
 // ---- A semente ---------------------------------------------------------------
 const lh = (/** @type {string} */ id) => `https://lh3.googleusercontent.com/d/${id}`;
@@ -270,11 +250,4 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
 }
 
 await browser.close();
-
-let falhas = 0;
-for (const r of resultados) {
-  if (!r.ok) falhas++;
-  console.log(`${r.ok ? 'OK   ' : 'FALHA'} ${r.nome}${r.detalhe && !r.ok ? ` — ${r.detalhe}` : ''}`);
-}
-console.log(`\n${resultados.length - falhas} ok, ${falhas} falha(s)`);
-process.exit(falhas ? 1 : 0);
+fim();
