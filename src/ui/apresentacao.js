@@ -3,7 +3,7 @@
 // Google Fotos. Roda por cima do visor da galeria, então a qualidade, os vídeos e o
 // "voltar" são os de sempre.
 
-// Vai no segundo arquivo da galeria (galeria-extra.js), que só chega depois da grade.
+// Vai no segundo arquivo da galeria (galeria-js-extra.js), que só chega depois da grade.
 // Fora de crase, dollar-chave e barra invertida: é JS dentro de template literal.
 export const APRESENTACAO_JS = `
   // ---- Apresentação ----

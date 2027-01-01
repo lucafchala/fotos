@@ -1,6 +1,6 @@
 // O script do painel, no navegador: a lista de projetos, o andamento da indexação, quem saiu da busca pelo rosto e as
 // fotos apagadas. É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 export const LISTA_JS = `
     // ---- O que se deriva da lista de projetos ----

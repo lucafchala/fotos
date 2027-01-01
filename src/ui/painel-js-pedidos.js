@@ -1,5 +1,5 @@
 // O script do painel, no navegador: a aba Pedidos (remoção de foto). É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 import { PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS } from '../config.js';
 

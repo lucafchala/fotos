@@ -1,5 +1,5 @@
 // O script do painel, no navegador: o formulário de projeto: abrir, rascunho, blocos, capas coladas e salvar. É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 export const FORMULARIO_JS = `
     // ---- Form open/close ----

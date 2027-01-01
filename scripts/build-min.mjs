@@ -1,7 +1,6 @@
-// Minifica no BUILD os scripts grandes servidos como arquivo imutável
-// (GALERIA_JS e PAINEL_JS) e grava o resultado em `src/content/min.js`,
-// chaveado pelo path (que leva o hash do texto-fonte). O Worker não minifica
-// nada em tempo de execução: serve `servido` (src/ui/script-asset.js).
+// Minifica no BUILD os scripts grandes servidos como arquivo imutável e grava em
+// `src/content/min.js` o endereço (com o hash do texto-fonte) e o texto minificado de cada
+// um. O Worker só conhece esse arquivo: o fonte legível não entra no pacote.
 //
 // Roda sozinho no deploy: `[build] command` do wrangler.toml chama
 // `npm run build:min` antes de empacotar (`wrangler deploy`, `dev`,
@@ -17,17 +16,17 @@ import { renameSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transform } from 'esbuild';
-import { GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
-import { PAINEL_JS } from '../src/ui/dashboard.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
+import { PAINEL_JS } from '../src/ui/painel-js.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** @type {Record<string, string>} */
+/** @type {Record<string, { path: string, js: string }>} */
 const min = {};
 for (const a of [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS]) {
   const { code } = await transform(a.texto, { minify: true, target: 'es2020', legalComments: 'none', charset: 'utf8' });
-  min[a.path] = code;
+  min[a.nome] = { path: a.path, js: code };
   console.log(`${a.path}: ${a.texto.length} -> ${code.length} bytes`);
 }
 
@@ -36,5 +35,5 @@ for (const a of [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS]) {
 const DESTINO = join(ROOT, 'src/content/min.js');
 const PROVISORIO = `${DESTINO}.${process.pid}.tmp`;
 writeFileSync(PROVISORIO,
-  `// ARQUIVO GERADO — não edite à mão. Gerar: npm run build:min\nexport const MIN = ${JSON.stringify(min, null, 2)};\n`);
+  `// ARQUIVO GERADO — não edite à mão. Gerar: npm run build:min\nexport const SCRIPTS = ${JSON.stringify(min, null, 2)};\n`);
 renameSync(PROVISORIO, DESTINO);

@@ -1005,8 +1005,8 @@ describe('texto alternativo por foto', () => {
 // precisa virar texto nosso logo na saída da chamada.
 describe('sem internet, a mensagem é em português', () => {
   const evento = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
-  const extra = readFileSync(new URL('../src/ui/galeria-extra.js', import.meta.url), 'utf8');
-  const galeria = readFileSync(new URL('../src/ui/galeria.js', import.meta.url), 'utf8');
+  const extra = readFileSync(new URL('../src/ui/galeria-js-extra.js', import.meta.url), 'utf8');
+  const galeria = readFileSync(new URL('../src/ui/galeria-js.js', import.meta.url), 'utf8');
   it.each([
     ['busca nas fotos', SCRIPT_BUSCA, "fetch('/api/busca?slug='", ".then(function (j) {\n        var lista"],
     ['pedido de remoção do projeto', evento, "fetch('/api/removal-request'", 'if (!resp.ok)'],

@@ -1,7 +1,8 @@
 // Defeitos do painel que erravam calados (revisão do fonte do painel).
 import { describe, it, expect } from 'vitest';
 import { painel, assenta } from './helpers/painel-dom.js';
-import { dashboardHTML, PAINEL_JS } from '../src/ui/dashboard.js';
+import { dashboardHTML } from '../src/ui/dashboard.js';
+import { PAINEL_JS } from '../src/ui/painel-js.js';
 import { handleCreateEvent, handleUpdateEvent, handleBulkAccessType, handleBulkCategory } from '../src/rota-projetos.js';
 
 const PASTA = 'https://drive.google.com/drive/folders/AAAAAAAAAAAAAAAAAAAA';

@@ -5,7 +5,8 @@
 // <script src>, dentro do mesmo bloco dos dados — o texto é o do fonte
 // (PAINEL_JS.texto), não o minificado, para os nomes internos seguirem legíveis.
 // Quem testa o arquivo em si (tag, rota, cache) usa o dashboardHTML de verdade.
-import { dashboardHTML as dashboardHTMLReal, PAINEL_JS } from '../../src/ui/dashboard.js';
+import { dashboardHTML as dashboardHTMLReal } from '../../src/ui/dashboard.js';
+import { PAINEL_JS } from '../../src/ui/painel-js.js';
 
 /** @type {typeof dashboardHTMLReal} */
 export function dashboardHTML(...args) {

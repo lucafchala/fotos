@@ -1,10 +1,11 @@
 // "Baixar todas" no resultado da busca pelo rosto: reaproveita a folha, o ZIP,
-// os lotes e a fila da galeria (galeria-extra.js), sem copiar código. O
+// os lotes e a fila da galeria (galeria-js-extra.js), sem copiar código. O
 // comportamento no navegador (botões, folha, /baixar/ de cada evento) é
 // conferido em scripts/verifica-celular.mjs; aqui, a fiação das páginas.
 import { describe, it, expect } from 'vitest';
 import { rostoHTML, SCRIPT_ROSTO, ROSTO_FOLHA_CSS, ROSTO_CSS } from '../src/ui/indice-comum.js';
-import { GALERIA_EXTRA_JS, FOLHA_HTML } from '../src/ui/galeria-extra.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
+import { FOLHA_HTML } from '../src/ui/folha.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 
 const PASTA = 'RAIZ_PASTA_0001';

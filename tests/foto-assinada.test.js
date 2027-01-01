@@ -22,7 +22,7 @@
 //     dar 404 no endereço que o Google guardou, e a ferramenta de remoção dele
 //     só aceita endereço de domínio verificado, o que o lh3 nunca vai ser.
 import { limpaMemoDoR2 } from '../src/r2-limite.js';
-import { GALERIA_JS } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { aplicaSenhaPrevia } from '../src/index.js';
 import { saveEvents } from '../src/projetos.js';
@@ -149,7 +149,7 @@ describe('1. as páginas emitem o endereço assinado, e a rota o serve', () => {
     const sec = dados.secoes[0];
     expect(sec.fotos.map((/** @type {any[]} */ f) => f[0])).toEqual([F1, F2, F3]);
     expect(sec.as).toHaveLength(3 * ASSINATURA_CURTA_LEN);
-    // O que o script faz (src/ui/galeria.js, `lh3`): fatia `as` na ordem das fotos.
+    // O que o script faz (src/ui/galeria-js.js, `lh3`): fatia `as` na ordem das fotos.
     const k = (/** @type {number} */ i) => `${dados.slug}.${sec.as.slice(i * ASSINATURA_CURTA_LEN, (i + 1) * ASSINATURA_CURTA_LEN)}`;
     expect((await pede(`/f/${F2}/400?k=${k(1)}`)).status).toBe(200);
     // A assinatura é DA foto: a da primeira não abre a segunda.

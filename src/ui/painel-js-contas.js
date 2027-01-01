@@ -1,5 +1,5 @@
 // O script do painel, no navegador: as planilhas CSV e a aba Contas. É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 import { CATEGORIAS as CATEGORIAS_CONTAS, COLUNAS_CSV, REPETE as REPETE_CONTAS, TIPOS as TIPOS_CONTAS } from '../contas.js';
 import { jsonParaScript } from '../html.js';

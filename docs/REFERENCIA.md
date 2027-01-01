@@ -1985,8 +1985,8 @@ primeira foto é pré-carregada no `<head>` com o mesmo `srcset`. Antes/depois
 
 **Script como arquivo e primeira fileira no servidor (4.1.0, #252/#253).** O
 script da galeria (~100 KB) saiu do HTML: é servido em `/galeria.<hash>.js`
-(`GALERIA_JS` em `src/ui/galeria.js`; o hash FNV-1a do próprio texto, calculado
-na carga do módulo) com `Cache-Control: immutable` de um ano, carregado com
+(fonte em `src/ui/galeria-js.js`; o hash FNV-1a é do próprio texto, calculado no
+build) com `Cache-Control: immutable` de um ano, carregado com
 `nonce` e `defer` — os dados continuam no `<script type="application/json"
 id="g-dados">`, antes dele. E a primeira linha da primeira seção vem pronta no
 `<main>` (`primeiraFileiraHTML`): a mesma conta da grade do script com os

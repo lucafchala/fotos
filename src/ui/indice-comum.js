@@ -6,7 +6,7 @@
 import { honeypotFieldHTML } from '../security.js';
 import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR, AQUECE_LARGURAS, GALERIA_LARGURAS } from '../config.js';
 import { EMBUTIDO_FONTE } from './navegador-embutido.js';
-import { FOLHA_HTML, FOLHA_CSS, BTN_CSS, JS_TEMPO_DO_AVISO } from './galeria-extra.js';
+import { FOLHA_HTML, FOLHA_CSS, BTN_CSS, JS_TEMPO_DO_AVISO } from './folha.js';
 import { SUBIDA_JS, PIXELS_JS } from './subida.js';
 
 /** O CSS do diálogo e do resultado da busca pelo rosto (usa as variáveis de cor da página). */
@@ -749,7 +749,7 @@ export const SCRIPT_ROSTO = `(function () {
     document.getElementById('rs-res').hidden = true;
   });
   // ---- Baixar todas as fotos do resultado ----
-  // O fluxo é o da galeria (galeria-extra.js: a folha, o ZIP em partes, os
+  // O fluxo é o da galeria (galeria-js-extra.js: a folha, o ZIP em partes, os
   // lotes do compartilhar no celular, a fila com espera única, a confirmação
   // acima de 10): vem como o mesmo arquivo imutável e é carregado no primeiro
   // toque. Cada foto passa pelo mesmo /baixar/ de sempre (mesmo portão, mesma

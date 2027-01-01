@@ -128,9 +128,12 @@ export function pastaDoDrive(link) {
 
 // Ordem natural ("2" antes de "10"), sem diferenciar maiúscula/acento — é como
 // o fotógrafo numera os arquivos e como o Drive mostra quando ordena por nome.
-const COLLATOR = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+// Montado no primeiro uso: custa 6 ms, e no topo do módulo toda cópia nova do Worker
+// pagava, inclusive para servir página que não ordena nada.
+/** @type {Intl.Collator | undefined} */
+let comparador;
 /** @param {string} a @param {string} b */
-export const ordemNatural = (a, b) => COLLATOR.compare(a, b);
+export const ordemNatural = (a, b) => (comparador ??= new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })).compare(a, b);
 
 // ---------------------------------------------------------------------------
 // Créditos por pasta de autor (v3.1)

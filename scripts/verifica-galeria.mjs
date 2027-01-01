@@ -19,8 +19,9 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { abreNavegador, roteiro } from './roteiro.mjs';
-import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { galeriaHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { nomeAmigavel } from '../src/nomes.js';
 import { VENDOR } from '../src/content/vendor.js';

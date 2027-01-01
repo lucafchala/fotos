@@ -14,7 +14,8 @@ import { saveEvents, getEvents } from '../src/projetos.js';
 import { DEFAULT_EVENT, FAIXA_MAX_FOTOS } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { eventHTML } from '../src/ui/event.js';
-import { GALERIA_JS, galeriaHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { galeriaHTML } from '../src/ui/galeria.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const TOKEN = 'e'.repeat(64);

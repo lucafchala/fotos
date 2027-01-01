@@ -2,7 +2,8 @@
 // moram no script da página. Erram caladas: um dia somado errado faria o dono
 // conferir com o extrato e não achar a doação que falta.
 import { describe, it, expect } from 'vitest';
-import { PAINEL_JS, dashboardHTML } from '../src/ui/dashboard.js';
+import { PAINEL_JS } from '../src/ui/painel-js.js';
+import { dashboardHTML } from '../src/ui/dashboard.js';
 import { centavosDe, TIPOS } from '../src/contas.js';
 
 /** As funções tiradas do script, como em tests/metricas-painel.test.js. */

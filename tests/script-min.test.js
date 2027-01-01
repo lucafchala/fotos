@@ -1,26 +1,42 @@
-// Os scripts grandes (galeria e painel) vão pela rede minificados, e a
-// minificação roda no BUILD (npm run build:min, também no `[build]` do
-// wrangler.toml). Este teste reprova se src/content/min.js ficar atrás do
-// fonte: o Worker serviria, calado, o texto inteiro (mais pesado, mas igual).
+// Os scripts da galeria e do painel vão pela rede minificados, e a minificação roda no BUILD
+// (npm run build:min, também no `[build]` do wrangler.toml). O Worker só conhece o gerado
+// (src/content/min.js): este teste reprova se ele ficar atrás do fonte, porque o site
+// serviria, calado, o script antigo; e se o fonte legível voltar para dentro do pacote.
 
 import { describe, it, expect } from 'vitest';
-import { transform } from 'esbuild';
-import { GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
-import { PAINEL_JS, dashboardHTML } from '../src/ui/dashboard.js';
+import { build, transform } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { SCRIPTS } from '../src/content/min.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
+import { dashboardHTML } from '../src/ui/dashboard.js';
+import { PAINEL_JS } from '../src/ui/painel-js.js';
 import worker from '../src/index.js';
 
-describe.each([['galeria', GALERIA_JS], ['galeria-extra', GALERIA_EXTRA_JS], ['painel', PAINEL_JS]])('script %s minificado', (_n, a) => {
-  it('o módulo gerado está em dia com o fonte (rode npm run build:min)', () => {
-    expect(a.servido, `${a.path} sem versão minificada — rode npm run build:min`).not.toBe(a.texto);
-  });
-  it('é o que o esbuild gera hoje a partir do fonte, e é bem menor', async () => {
+const FONTES = [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS];
+
+describe.each(FONTES.map(a => /** @type {const} */ ([a.nome, a])))('script %s minificado', (nome, a) => {
+  it('o gerado é o do fonte de hoje (rode npm run build:min)', async () => {
+    expect(SCRIPTS[nome].path, `${nome} atrasado: rode npm run build:min`).toBe(a.path);
     const { code } = await transform(a.texto, { minify: true, target: 'es2020', legalComments: 'none', charset: 'utf8' });
-    expect(a.servido).toBe(code);
-    expect(a.servido.length).toBeLessThan(a.texto.length * 0.8);
+    expect(SCRIPTS[nome].js).toBe(code);
+    expect(code.length).toBeLessThan(a.texto.length * 0.8);
   });
   it('continua sendo JS válido de script clássico', () => {
-    expect(() => new Function(a.servido)).not.toThrow();
+    expect(() => new Function(SCRIPTS[nome].js)).not.toThrow();
+  });
+});
+
+describe('o pacote que se publica', () => {
+  it('não leva o fonte legível dos scripts: só o minificado', async () => {
+    const r = await build({
+      entryPoints: [fileURLToPath(new URL('../src/index.js', import.meta.url))],
+      bundle: true, write: false, metafile: true, format: 'esm', external: ['cloudflare:workers'], logLevel: 'silent',
+    });
+    const arquivos = Object.keys(r.metafile.inputs);
+    expect(arquivos).toContain('src/content/min.js');
+    expect(arquivos.filter(f => /^src\/ui\/(galeria|painel)-js|script-asset/.test(f))).toEqual([]);
+    expect(Object.keys(SCRIPTS).sort()).toEqual(FONTES.map(a => a.nome).sort());
   });
 });
 
@@ -42,7 +58,7 @@ describe('o painel serve o script como arquivo imutável', () => {
     const r = await worker.fetch(new Request(`https://fotos.lucafchala.com${PAINEL_JS.path}`), /** @type {any} */ (env), /** @type {any} */ (ctx));
     expect(r.status).toBe(200);
     expect(r.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-    expect(await r.text()).toBe(PAINEL_JS.servido);
+    expect(await r.text()).toBe(SCRIPTS.painel.js);
     const outro = await worker.fetch(new Request('https://fotos.lucafchala.com/painel.0000000000.js'), /** @type {any} */ (env), /** @type {any} */ (ctx));
     expect(outro.status).toBe(404);
   });

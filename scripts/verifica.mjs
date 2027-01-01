@@ -6,9 +6,10 @@
 //   npm run verifica -- painel envio     só estes
 //   JUNTOS=2 npm run verifica            menos ao mesmo tempo, em máquina fraca
 //
-// Uma linha por roteiro; do que falhou, a conferência e o motivo.
+// Uma linha por roteiro; do que falhou, a conferência e o motivo. Antes de tudo regera os
+// scripts minificados: é o que o Worker serve, e com o antigo o roteiro olharia o código de ontem.
 
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +43,7 @@ const roda = t => new Promise(pronto => {
 });
 
 const inicio = Date.now();
+execFileSync(process.execPath, ['scripts/build-min.mjs'], { cwd: raiz, stdio: ['ignore', 'ignore', 'inherit'] });
 /** @type {{ ok: boolean, n: number }[]} */
 const fim = [];
 const juntos = Number(process.env.JUNTOS) || availableParallelism() + 2;

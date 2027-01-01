@@ -1,5 +1,5 @@
 // O script do painel, no navegador: o estado, a partida, os cliques delegados, as abas e o menu "Mais ações". É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 import { jsonParaScript } from '../html.js';
 import { ICONES } from './painel-cartao.js';

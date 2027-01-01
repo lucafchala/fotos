@@ -6,7 +6,6 @@ import { chaveVapid, SERVICE_WORKER } from './aviso.js';
 import { apagaIndicesVencidos } from './saidas.js';
 import { varreR2, varreQuadrosDoAcesso } from './foto-rota.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow } from './indexnow.js';
-import { PAINEL_JS } from './ui/dashboard.js';
 import { supportHTML } from './ui/support.js';
 import { privacyHTML } from './ui/privacy.js';
 import { termsHTML } from './ui/terms.js';
@@ -15,8 +14,6 @@ import { gearHTML } from './ui/gear.js';
 import { legalHTML } from './ui/legal.js';
 import { docHTML } from './ui/doc.js';
 import { findDoc } from './content/legal-docs.js';
-import { GALERIA_JS } from './ui/galeria.js';
-import { GALERIA_EXTRA_JS } from './ui/galeria-extra.js';
 import { usoAtualizado } from './r2-limite.js';
 import { handleVideoLeve } from './video-leve.js';
 import { ehPrevia, fetchDaPrevia } from './previa.js';
@@ -40,10 +37,7 @@ import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, s
 import { handleConsentExport, pruneOldConsent } from './consentimento.js';
 import { handleTitular } from './titular.js';
 import { handleRegistraPedido, handleIndicaFoto } from './pedido-de-fora.js';
-import {
-  handleManifest, ICONES_PNG, handleIconePng, handleIcon, handleComingSoonOgImage, FONT_BY_PATH, handleFont, VENDOR_BY_PATH, handleVendor,
-  handleManifestDoAlbum,
-} from './estaticos.js';
+import { FONT_BY_PATH, handleComingSoonOgImage, handleFont, handleIcon, handleIconePng, handleManifest, handleManifestDoAlbum, handleScript, handleVendor, ICONES_PNG, SCRIPT_BY_PATH, VENDOR_BY_PATH } from './estaticos.js';
 import { handleSitemap, indexNowDoCron, handleSitemapGalerias, handleSitemapGaleria, handleRobots, handleLlmsTxt, handleSecurityTxt, handleGpc } from './sitemap.js';
 import { pushToKuma, handleHealthz, handleCspReport } from './saude.js';
 import { handleGetBackup, handleRestoreBackup } from './backup.js';
@@ -271,11 +265,8 @@ const worker = {
       // Bibliotecas vendorizadas (PhotoSwipe da galeria, #235). Mesmo
       // esquema das fontes: busca exata, nome com hash, cache imutável.
       if (method === 'GET' && VENDOR_BY_PATH.has(path)) return await handleVendor(path);
-      // O script da galeria (#252): mesmo esquema, nome com hash do texto.
-      if (method === 'GET' && path === GALERIA_JS.path) return new Response(GALERIA_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
-      if (method === 'GET' && path === GALERIA_EXTRA_JS.path) return new Response(GALERIA_EXTRA_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
-      // O script do painel (a parte estática; os dados seguem inline): idem.
-      if (method === 'GET' && path === PAINEL_JS.path) return new Response(PAINEL_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
+      // Os scripts da galeria e do painel (#252): mesmo esquema, nome com hash do texto.
+      if (method === 'GET' && SCRIPT_BY_PATH.has(path)) return handleScript(path);
 
       // SEO
       if (path === '/sitemap.xml' && method === 'GET') return await handleSitemap(env);

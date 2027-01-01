@@ -1,5 +1,5 @@
 // O script do painel, no navegador: a aba Ajustes: senha, outros aparelhos, backup e os dados de uma pessoa (LGPD). É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 import { PASSWORD_MIN_LENGTH } from '../security.js';
 

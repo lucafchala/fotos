@@ -1,5 +1,5 @@
 // O script do painel, no navegador: a aba Métricas: gráficos, filtros e as contas. É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 export const METRICAS_JS = `
     // ---- Métricas ----

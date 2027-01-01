@@ -2,7 +2,8 @@
 // se confere é o que as funções FAZEM (o corpo do envio, o aviso na tela), sem
 // navegador. Os elementos aceitam tudo e guardam valor, marcação e atributos;
 // layout, foco e HTML gerado não são simulados.
-import { dashboardHTML, PAINEL_JS } from '../../src/ui/dashboard.js';
+import { dashboardHTML } from '../../src/ui/dashboard.js';
+import { PAINEL_JS } from '../../src/ui/painel-js.js';
 
 function elemento() {
   const attrs = new Map(), classes = new Set(), achados = new Map();

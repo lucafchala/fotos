@@ -1,7 +1,7 @@
 // O painel (/dashboard): a página das seis abas. O estilo está em painel-css.js, a tela de
-// login em login.js e o script do navegador nos painel-js-*.js, juntados aqui em ordem e
-// servidos como arquivo (`PAINEL_JS`). Guia: docs/PAINEL.md.
+// login em login.js e o script do navegador nos painel-js-*.js. Guia: docs/PAINEL.md.
 
+import { SCRIPTS } from '../content/min.js';
 import { ACESSO_APARELHOS_MAX, COPIA_DIAS, DOMINIOS_DE_ALBUM, PEDIDO_PRAZO_DIAS, VERSAO } from '../config.js';
 import { CATEGORIAS as CATEGORIAS_CONTAS, REPETE as REPETE_CONTAS, TIPOS as TIPOS_CONTAS } from '../contas.js';
 import { hojeEmSaoPaulo, sortEvents } from '../datas.js';
@@ -13,16 +13,6 @@ import { safeUrl } from '../urls.js';
 import { ajuda, atalhosAlbunsHTML, atalhosSiteHTML } from './painel-atalhos.js';
 import { cardProjetoPainel, ICONES, STATUS_LABELS_SSR } from './painel-cartao.js';
 import { BASE, PAINEL_CSS } from './painel-css.js';
-import { AJUSTES_JS } from './painel-js-ajustes.js';
-import { CONTAS_JS } from './painel-js-contas.js';
-import { FERRAMENTAS_JS } from './painel-js-ferramentas.js';
-import { FORMULARIO_JS } from './painel-js-formulario.js';
-import { INICIO_JS } from './painel-js-inicio.js';
-import { LISTA_JS } from './painel-js-lista.js';
-import { METRICAS_JS } from './painel-js-metricas.js';
-import { PEDIDOS_JS } from './painel-js-pedidos.js';
-import { PROJETO_JS } from './painel-js-projeto.js';
-import { scriptAsset } from './script-asset.js';
 
 /**
  * @param {import('../tipos.js').Evento[]} events
@@ -1141,7 +1131,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
 
   <script nonce="${nonce}">
     // Só os DADOS do pedido ficam inline (let compartilhado no escopo global
-    // com o script externo, PAINEL_JS, que carrega com defer e é imutável:
+    // com o script externo (painel-js.js), que carrega com defer e é imutável:
     // a 2ª abertura do painel sai do cache em vez de reparsear ~200 KB).
     let events = ${eventsJSON};
     let categories = ${categoriesJSON};
@@ -1156,15 +1146,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     // idênticos em todo ambiente.
     const cardProjeto = (${cardProjetoPainel.toString()});
   </script>
-  <script src="${PAINEL_JS.path}" nonce="${nonce}" defer></script>
+  <script src="${SCRIPTS.painel.path}" nonce="${nonce}" defer></script>
 </body>
 </html>`;
 }
-
-
-// O script do painel (a parte estática: tudo menos os dados do pedido) vai como
-// ARQUIVO imutável, igual ao da galeria (GALERIA_JS). Dentro de um template
-// literal: uma crase solta, em comentário ou string, encerra a string.
-const PAINEL_SCRIPT = INICIO_JS + LISTA_JS + FORMULARIO_JS + PROJETO_JS + PEDIDOS_JS + METRICAS_JS + AJUSTES_JS + CONTAS_JS + FERRAMENTAS_JS;
-
-export const PAINEL_JS = scriptAsset('painel', PAINEL_SCRIPT);

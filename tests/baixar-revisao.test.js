@@ -1,8 +1,9 @@
 /* global Blob */
-// A folha de baixar (galeria-extra.js) rodando num DOM de mentira: foto que
+// A folha de baixar (galeria-js-extra.js) rodando num DOM de mentira: foto que
 // saiu do álbum no meio do lote, tentar de novo, e os textos da folha.
 import { describe, it, expect } from 'vitest';
-import { GALERIA_EXTRA_JS, FOLHA_HTML, FOLHA_CSS } from '../src/ui/galeria-extra.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
+import { FOLHA_HTML, FOLHA_CSS } from '../src/ui/folha.js';
 import { domFalso, assenta } from './helpers/dom-falso.js';
 
 const IDS = Array.from({ length: 5 }, (_, i) => 'IDDAFOTO_DE_TESTE_0' + i);

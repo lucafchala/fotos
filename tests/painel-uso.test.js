@@ -1,7 +1,8 @@
 // O que o painel diz e mostra a quem usa (revisão de UX, dez/2026): coisas que
 // erram caladas, porque a página continua abrindo.
 import { describe, it, expect } from 'vitest';
-import { dashboardHTML, PAINEL_JS } from '../src/ui/dashboard.js';
+import { dashboardHTML } from '../src/ui/dashboard.js';
+import { PAINEL_JS } from '../src/ui/painel-js.js';
 
 const html = dashboardHTML([], [], 'n');
 

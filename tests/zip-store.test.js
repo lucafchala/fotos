@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 as crcZlib } from 'node:zlib';
 import { ZIP_STORE_JS } from '../src/ui/zip-store.js';
-import { GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 
 // O MESMO texto que a página roda.
 const criaZipStore = new Function(ZIP_STORE_JS + '; return criaZipStore;')();

@@ -1,6 +1,6 @@
 // O script do painel, no navegador: exportar, destacar, categorias, edição em massa, e o que todos usam: api(), esc(),
 // safeUrl() e o toast. É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 export const FERRAMENTAS_JS = `
     // ---- Exports ----

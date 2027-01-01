@@ -1,6 +1,6 @@
 // O script do painel, no navegador: o que se faz com um projeto: confirmar, QR code, capas do Drive, pastas, duplicar,
 // apagar, ocultar e lançar. É texto
-// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é dashboard.js.
+// dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
 export const PROJETO_JS = `
     // ---- Themed confirm dialog ----

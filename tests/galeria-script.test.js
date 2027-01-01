@@ -2,8 +2,10 @@
 // ano, não dentro do HTML de cada visita.
 import { describe, it, expect } from 'vitest';
 import worker from '../src/index.js';
-import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { galeriaHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { SCRIPTS } from '../src/content/min.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { EVENTO } from './helpers/paginas.js';
 
 const listagem = {
@@ -28,7 +30,7 @@ describe('script da galeria como arquivo', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('Content-Type')).toMatch(/^text\/javascript/);
     expect(r.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-    expect(await r.text()).toBe(GALERIA_JS.servido);
+    expect(await r.text()).toBe(SCRIPTS.galeria.js);
     const outro = await worker.fetch(new Request('https://fotos.lucafchala.com/galeria.0000000000.js'), /** @type {any} */ (env), /** @type {any} */ (ctx));
     expect(outro.status).toBe(404);
   });
@@ -45,6 +47,6 @@ describe('script da galeria como arquivo', () => {
     const r = await worker.fetch(new Request(`https://fotos.lucafchala.com${GALERIA_EXTRA_JS.path}`), /** @type {any} */ (env), /** @type {any} */ (ctx));
     expect(r.status).toBe(200);
     expect(r.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-    expect(await r.text()).toBe(GALERIA_EXTRA_JS.servido);
+    expect(await r.text()).toBe(SCRIPTS['galeria-extra'].js);
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BAIXAR_MODO_JS } from '../src/ui/baixar-modo.js';
-import { GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 
 // O MESMO texto que a página roda.
 const m = new Function(BAIXAR_MODO_JS + '; return { precisaConfirmar, escolheModo, partesDeZip, lotesDeCompartilhar, CONFIRMA_ACIMA, PARTE_ZIP_BYTES, LOTE_COMPARTILHAR_FOTOS };')();
