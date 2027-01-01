@@ -20,15 +20,15 @@ foco é a conformidade.
 
 | Medida | Implementação | Onde |
 | --- | --- | --- |
-| Senha derivada com PBKDF2-SHA256, 100.000 iterações, salt de 128 bits por credencial | `hashPassword()` | `src/utils.js` |
+| Senha derivada com PBKDF2-SHA256, 100.000 iterações, salt de 128 bits por credencial | `hashPassword()` | `src/cripto.js` |
 | Segundo fator: Cloudflare Access na frente do painel (código por e-mail). Pelo `workers.dev`, que não passa por ele, o painel não abre | `semSegundoFator()` | `src/rota-login.js` |
-| Comparação em tempo constante | `timingSafeEqual()` | `src/utils.js` |
-| Iteração gravada junto do hash (permite elevar o custo sem invalidar credenciais) | formato `pbkdf2:<iter>:<salt>:<hash>` | `src/utils.js` |
+| Comparação em tempo constante | `timingSafeEqual()` | `src/cripto.js` |
+| Iteração gravada junto do hash (permite elevar o custo sem invalidar credenciais) | formato `pbkdf2:<iter>:<salt>:<hash>` | `src/cripto.js` |
 | Política de senha: mínimo 12, variedade de classes, rejeição de padrões previsíveis | `validatePassword()` | `src/security.js` |
 | Sem "confiança na primeira execução": sem credencial e sem secret, o login é impossível | `getAdminHash()` | `src/rota-login.js` |
 | Hash executado mesmo sem credencial armazenada, para não vazar por tempo de resposta se o painel tem dono | `handleLogin()` | `src/rota-login.js` |
-| Rate limit em duas camadas: 10/10 min e 60/dia por IP | `checkRateLimit()` | `src/utils.js` |
-| Alerta por e-mail a partir de 5 falhas em 15 min | `noteFailedLogin()` / `sendLoginAlert()` | `src/rota-login.js`, `src/utils.js` |
+| Rate limit em duas camadas: 10/10 min e 60/dia por IP | `checkRateLimit()` | `src/limites.js` |
+| Alerta por e-mail a partir de 5 falhas em 15 min | `noteFailedLogin()` / `sendLoginAlert()` | `src/rota-login.js`, `src/email.js` |
 | Troca de senha revoga todas as outras sessões | `handleChangePassword()` | `src/rota-login.js` |
 | Senhas de projeto (prévia, editora, acesso controlado): PBKDF2; as de prévia antigas (até a 3.8.x) seguem em SHA-256 de uma passada até serem digitadas de novo | `senhaPreviaConfere()` | `src/senha-previa.js` |
 
@@ -161,7 +161,7 @@ fragilidades conhecidas, com o motivo de cada uma:
    varredura por esse caminho gera alerta, mas não é bloqueada: 5 ou mais
    projetos distintos do mesmo IP em 24 h mandam e-mail ao controlador
    (`checkNoscriptSweep()` em `src/rota-drive.js`, `sendNoscriptSweepAlert()` em
-   `src/utils.js`). Para álbum de família ou privado o modelo é
+   `src/email.js`). Para álbum de família ou privado o modelo é
    **consentimento, não sigilo** (#146): por esse caminho o nome passa a ser
    obrigatório, para o registro não sair anônimo, e cada IP abre no máximo 3
    álbuns restritos distintos em 24 h — passado o teto, o portão oferece o

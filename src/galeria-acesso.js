@@ -1,7 +1,10 @@
 // Quem pode ver a galeria de um projeto (`podeVerGaleria`) e o passe de 12 h
 // que o portão do Drive entrega.
 
-import { getEvents, verifySession, albumAbertoAoPublico, isRestrictedAccess, exigeAprovacao } from './utils.js';
+import { getEvents } from './projetos.js';
+import { verifySession } from './sessao.js';
+import { albumAbertoAoPublico } from './albuns.js';
+import { isRestrictedAccess, exigeAprovacao } from './termos.js';
 import { temAcesso } from './acesso.js';
 import { verifyToken, signToken } from './security.js';
 import { signingSecret } from './respostas.js';
@@ -10,7 +13,7 @@ import { indexadorAutorizado } from './busca-regras.js';
 import { portaoDoProjeto } from './rota-entrada.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 // Validade do passe da galeria própria (12 h: o dia do evento inteiro).
@@ -45,7 +48,7 @@ export async function podeVerGaleria(request, env, slug) {
   // (as páginas trocam o 404 pela tela de entrada, ver respondeControle).
   if (await portaoDoProjeto(request, env, event) !== 'ok') return false;
   // Fechado ao público ("Em breve", ou o álbum com domínio próprio antes do
-  // lançamento — utils.js, albumAbertoAoPublico): só com a prévia de senha (o
+  // lançamento — albuns.js, albumAbertoAoPublico): só com a prévia de senha (o
   // easter egg, v3.7) ou a editora.
   // O evento só para aprovados (v6.3.0): a editora (a do álbum vale) e quem
   // tem o cookie de acesso de um aparelho aprovado — fora do "Em breve".

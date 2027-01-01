@@ -14,7 +14,7 @@ import { GALERIA_JS } from '../src/ui/galeria.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
 import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SITE = 'https://fotos.lucafchala.com';

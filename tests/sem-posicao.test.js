@@ -11,7 +11,8 @@ import worker from '../src/index.js';
 import { apagaPosicaoDoTiff, apagaPosicaoDoXmp, formatoComPosicao, semPosicao, COMECO_MAX } from '../src/sem-posicao.js';
 import { comDataDoDownload, CABECALHO_MAX } from '../src/data-download.js';
 import { limpaCacheDrive } from '../src/drive.js';
-import { saveEvents, stripImageMetadata } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { stripImageMetadata } from '../src/metadados.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const HEIC = Uint8Array.from(Buffer.from(

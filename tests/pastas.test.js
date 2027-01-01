@@ -12,9 +12,9 @@ import { aposAbertura } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { arvoreDePastas, limpaCacheDrive } from '../src/drive.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { PAINEL_PASTAS_MAX, DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/painel-cartao.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 

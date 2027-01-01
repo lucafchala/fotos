@@ -16,7 +16,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
-import { saveEvents, getEvents, degradedHealth, resetDegraded } from '../src/utils.js';
+import { saveEvents, getEvents } from '../src/projetos.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
 import { GALERIA_MAX_OCULTAS, VOLTARAM_AVISO_DIA, SUMIRAM_AVISO_DIA, SUMIRAM_CONFERIR_MAX, SUMIRAM_RETENCAO_DIAS, SUMIRAM_TENTATIVAS_MAX, SUMIRAM_RETENTA_MIN } from '../src/config.js';
 import { ctxColetor } from './helpers/ctx.js';
 import { r2Falso } from './helpers/r2.js';

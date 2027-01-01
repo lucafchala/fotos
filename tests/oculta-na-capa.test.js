@@ -4,7 +4,8 @@
 // sem a foto oculta (prova que o teste enxerga a foto ali) e com ela oculta.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { saveEvents, bumpCounter } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { bumpCounter } from '../src/contadores.js';
 import { limpaCacheDrive } from '../src/drive.js';
 import { withDurableObjects } from './helpers/do.js';
 

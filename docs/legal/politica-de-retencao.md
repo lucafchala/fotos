@@ -152,8 +152,8 @@ Independe dos prazos acima. Procedimento em
 | --- | --- | --- |
 | Log de consentimento | `CONSENT_RETENTION_DAYS` | `src/consentimento.js` |
 | Pedidos de remoção | `REMOVAL_RETENTION_DAYS` | `src/rota-pedidos.js` |
-| Sessão (absoluta) | `SESSION_TTL_SECS` | `src/utils.js` |
-| Sessão (inatividade) | `SESSION_IDLE_SECS` | `src/utils.js` |
+| Sessão (absoluta) | `SESSION_TTL_SECS` | `src/sessao.js` |
+| Sessão (inatividade) | `SESSION_IDLE_SECS` | `src/sessao.js` |
 | Nonce de página do Drive | `DRIVE_NONCE_TTL_SECS` | `src/config.js` |
 | Token de formulário | `FORM_TOKEN_TTL_SECS` e, no pedido de acesso com câmera, `ACESSO_TOKEN_TTL_SECS` | `src/config.js` |
 | Passe da galeria de família ou privada | `GALERIA_PASSE_SECS` | `src/galeria-acesso.js` |

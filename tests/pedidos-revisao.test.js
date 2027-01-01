@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { sanitizeRestoredEvent } from '../src/index.js';
 import { migraLegado, podaResolvidos, chavePedido, CHAVE_LEGADA } from '../src/pedidos.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
-import { cotaDeEmail, sessionRecord, resetDegraded, sendResolvedEmail, sendLoginAlert, degradedHealth } from '../src/utils.js';
+import { cotaDeEmail, sendResolvedEmail, sendLoginAlert } from '../src/email.js';
+import { sessionRecord } from '../src/sessao.js';
+import { resetDegraded, degradedHealth } from '../src/degradacao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { pedidosGravados, relogioAdiantavel } from './helpers/pedidos.js';
 

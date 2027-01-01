@@ -13,7 +13,9 @@
 import { AUTOR_AVISO_DIA } from './config.js';
 import { achaFoto, emailDoAutor, listaPasta, alvoDaGaleria } from './drive.js';
 import { opcoesDaLista } from './sumiram.js';
-import { checkRateLimit, noteDegraded, errMessage, sendAutorEmail } from './utils.js';
+import { checkRateLimit } from './limites.js';
+import { noteDegraded, errMessage } from './degradacao.js';
+import { sendAutorEmail } from './email.js';
 
 /**
  * @typedef {'pedido' | 'removida' | 'mantida_na_galeria' | 'mantida' | 'devolvida' | 'oculta' | 'restaurada'} TipoAviso
@@ -21,7 +23,7 @@ import { checkRateLimit, noteDegraded, errMessage, sendAutorEmail } from './util
 
 /**
  * Avisa o autor da foto, se houver e-mail. Nunca lança.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {Record<string, any>} evento o projeto (traz driveUrl e galeriaCreditos)
  * @param {{ fotoId: string, tipo: TipoAviso, motivo?: string, ocultada?: boolean, capitulo?: string, capituloNome?: string, listagem?: import('./drive.js').ListagemDrive }} o
  * @returns {Promise<'enviado' | 'sem-chave' | 'sem-autor' | 'sem-email' | 'repetido' | 'teto' | 'erro'>}

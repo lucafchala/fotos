@@ -13,7 +13,9 @@
 // Lugar novo que guarde nome, e-mail ou telefone entra em LUGARES. Tabela nova do D1
 // também: tests/titular.test.js cobra a decisão.
 
-import { getEvents, enderecoDaFoto, FUSO_DONO } from './utils.js';
+import { getEvents } from './projetos.js';
+import { enderecoDaFoto } from './albuns.js';
+import { FUSO_DONO } from './datas.js';
 import { ACESSO_PEDIDO_VALIDADE_DIAS, EMAIL_RE } from './config.js';
 import { checkAuth, jsonErr, jsonSemCache, readJsonBody, SITE_URL } from './respostas.js';
 import { listaPedidos, porCriacaoDesc } from './pedidos.js';
@@ -25,8 +27,8 @@ import { chaveDoEmail, leListaDeEmails } from './controle.js';
 import { normalizaCreditos, nomeEEmail } from './drive.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  * @typedef {{ nome: string, email: string, telefone: string }} Pessoa o que quem responde escreveu
  * @typedef {{ id: string, igual: boolean, titulo: string, linhas: [string, string][] }} Achado
  * @typedef {{ id: string, titulo: string, sobre: string, achados: Achado[], mais: number }} Grupo

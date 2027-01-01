@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { withDurableObjects } from './helpers/do.js';
 import { centavosDe, reais, validaLancamento, normalizaContas, totais, duracao, meta, META, reaisCheios, visaoPublica, importaCSV, leCSV, COLUNAS_CSV, contasVazias } from '../src/contas.js';
 import { contasHTML } from '../src/ui/contas.js';
-import { validateSlug } from '../src/utils.js';
+import { validateSlug } from '../src/slug.js';
 
 const HOJE = '2026-12-22';
 const l = (/** @type {any} */ o) => ({ id: 'x', tipo: 'gasto', data: '2026-12-01', descricao: 'Servidor', categoria: 'servidor', centavos: 100, original: '', devolver: false, estimado: false, nota: '', ...o });

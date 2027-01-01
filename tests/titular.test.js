@@ -7,7 +7,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import worker from '../src/index.js';
 import { comparaNome, comparaTelefone, lePessoa, textoDaResposta, TITULAR_ACHADOS_MAX } from '../src/titular.js';
-import { resetDegraded, sessionRecord } from '../src/utils.js';
+import { resetDegraded } from '../src/degradacao.js';
+import { sessionRecord } from '../src/sessao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 

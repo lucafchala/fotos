@@ -6,7 +6,8 @@
 // derruba as outras sessões, então quem ficava fora do painel era o dono.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { handleChangePassword } from '../src/index.js';
-import { hashPassword, verifyPassword, sessionCookie } from '../src/utils.js';
+import { hashPassword, verifyPassword } from '../src/cripto.js';
+import { sessionCookie } from '../src/sessao.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 

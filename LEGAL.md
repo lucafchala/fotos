@@ -42,7 +42,7 @@ PBKDF2-SHA256 100k + comparação tempo-constante; sessão HttpOnly/Secure/SameS
 8. **Publicação em veículo de terceiros (jornal escolar "O Búfalo") — atenção redobrada.** Quando a foto for publicada por um terceiro (o jornal do colégio), e não só pelo fotógrafo: (i) o veículo/escola tem base legal/consentimento própria para a publicação; (ii) imagens de **menores** em jornal escolar pedem **autorização específica e informada do responsável legal** para aquela publicação, além do aceite genérico do site — coberta pela pendência operacional #119; (iii) cabe **termo de autorização dedicado** nomeando a publicação. Prática adotada: para "O Búfalo", usar fotos de quem aceitou os Termos na versão ≥ 2026-06-18 (ou obter autorização específica), com cuidado redobrado quando houver menores.
 
 ## Onde editar
-Textos: `src/ui/terms.js` e `src/ui/privacy.js`. A versão dos Termos é `TERMS_VERSION` em `src/utils.js` (cada aceite grava essa versão + hash do texto). Retenções: `CONSENT_RETENTION_DAYS` (`src/consentimento.js`) e `REMOVAL_RETENTION_DAYS` (`src/rota-pedidos.js`).
+Textos: `src/ui/terms.js` e `src/ui/privacy.js`. A versão dos Termos é `TERMS_VERSION` em `src/termos.js` (cada aceite grava essa versão + hash do texto). Retenções: `CONSENT_RETENTION_DAYS` (`src/consentimento.js`) e `REMOVAL_RETENTION_DAYS` (`src/rota-pedidos.js`).
 
 ## Nota sobre a Central de Transparência (2026-08)
 

@@ -11,12 +11,13 @@
 //  - o bloco "Sair dos outros aparelhos" está no lugar certo e ligado.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
 import worker, { handleGetBackup } from '../src/index.js';
-import { degradedHealth, resetDegraded, BACKUP_ULTIMO_KEY, limpaBackupUltimo } from '../src/utils.js';
-import { loginHTML } from '../src/ui/dashboard.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { BACKUP_ULTIMO_KEY, limpaBackupUltimo } from '../src/projetos.js';
+import { loginHTML } from '../src/ui/login.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
+import { fonteDoPainel } from './helpers/fonte.js';
 
 const TOKEN = 'a'.repeat(64);
 const AGORA = Date.parse('2026-10-17T15:00:00Z');
@@ -227,11 +228,11 @@ describe('o painel lê backup:ultimo na abertura', () => {
 // a mesma técnica de tests/metricas-painel.test.js e dos pares de
 // tests/security.test.js. O fuso do node não entra: as contas usam o
 // hojeEmSaoPaulo() do próprio painel, que fixa America/Sao_Paulo.
-const fonte = readFileSync(new URL('../src/ui/dashboard.js', import.meta.url), 'utf8');
+const fonte = fonteDoPainel();
 /** @param {RegExp} re @param {string} nome */
 function tira(re, nome) {
   const m = fonte.match(re);
-  if (!m) throw new Error(`${nome} não encontrada em dashboard.js — o teste precisa ser reapontado`);
+  if (!m) throw new Error(`${nome} não encontrada no fonte do painel — o teste precisa ser reapontado`);
   return m[0].replace(/\\\\/g, '\\');   // dentro do template literal, toda barra está dobrada
 }
 const cliente = new Function(`

@@ -12,12 +12,14 @@
 // prazo próprio, e o D1 (onde estão os aceites) já volta no tempo sozinho.
 
 import { COPIA_DIAS } from './config.js';
-import { getEvents, getCategories, hojeEmSaoPaulo, noteDegraded, errMessage } from './utils.js';
+import { getEvents, getCategories } from './projetos.js';
+import { hojeEmSaoPaulo } from './datas.js';
+import { noteDegraded, errMessage } from './degradacao.js';
 import { getContas } from './rota-contas.js';
 import { dataSecurityHeaders } from './security.js';
 import { checkAuth, jsonOk, jsonErr } from './respostas.js';
 
-/** @typedef {import('./utils.js').Env} Env */
+/** @typedef {import('./tipos.js').Env} Env */
 
 const PREFIXO = 'copia:';
 const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;

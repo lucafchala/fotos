@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { saveEvents, readTopFotos, deleteCounters, bumpCounter, resetDegraded } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { readTopFotos, deleteCounters, bumpCounter } from '../src/contadores.js';
+import { resetDegraded } from '../src/degradacao.js';
 import { relatorioHTML, graficoDiario, creditoDoRelatorio } from '../src/ui/relatorio.js';
 import { withDurableObjects } from './helpers/do.js';
 import { confereNonceDaPagina } from './helpers/nonce.js';

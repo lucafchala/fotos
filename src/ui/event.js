@@ -1,6 +1,11 @@
 // A página de um projeto (/<slug>): capa, o portão do Drive, pedido de remoção.
 
-import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, CAMPOS_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
+import { escape, jsonParaScript, FOOTER_CSS, CAMPOS_CSS, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, analyticsBeaconHTML } from '../html.js';
+import { PERSON_LD, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H } from '../cartao.js';
+import { formatDatePT, formatDateCurta, hojeEmSaoPaulo } from '../datas.js';
+import { youtubeMaisFrom, tagsTopoFrom, safeUrl } from '../urls.js';
+import { ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN } from '../termos.js';
+import { perfBootScript } from '../perf-pagina.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY, PEDIDO_PRAZO_DIAS } from '../config.js';
@@ -26,7 +31,7 @@ const SITE_URL = 'https://fotos.lucafchala.com';
  * na altura da página), só que no tamanho da maioria das capas daquele
  * evento, não num 3:2 que ninguém escolheu. Qualquer capa sem medida → null,
  * e o CSS fica no 3:2 de sempre.
- * @param {import('../utils.js').Evento} event
+ * @param {import('../tipos.js').Evento} event
  * @param {string[]} photos
  * @returns {number | null}
  */
@@ -46,13 +51,13 @@ export function proporcaoDaCapa(event, photos) {
 }
 
 /**
- * @param {import('../utils.js').Evento} registro
+ * @param {import('../tipos.js').Evento} registro
  * @param {number|string} year
  * @param {string|null} analyticsToken
  * @param {string} [nonce]
  * @param {string} [driveNonce]
  * @param {string} [removalFormToken]
- * @param {import('../utils.js').Evento | null} [destaque] o álbum em destaque máximo (faixa no topo)
+ * @param {import('../tipos.js').Evento | null} [destaque] o álbum em destaque máximo (faixa no topo)
  * @param {((id: string) => string) | null} [assinaCapa] de `assinadorDeCapas`; sem ele, as capas saem do lh3
  */
 export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce = '', removalFormToken = '', destaque = null, assinaCapa = null) {
@@ -1910,7 +1915,7 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
         showDriveHint('só um instante, o acesso ainda está carregando');
       }
     }
-    // Mesma regra de nomeDeConsentimento() no servidor (src/utils.js), presa
+    // Mesma regra de nomeDeConsentimento() no servidor (src/termos.js), presa
     // por um teste de par: 2+ caracteres, ao menos uma letra.
     function nomeOk(v) {
       const s = String(v || '').trim();

@@ -2,7 +2,10 @@
 // serve.
 
 import { INDEXNOW_CAMINHO, respostaDaChave } from './indexnow.js';
-import { getEvents, albumAbertoAoPublico, RESERVED_SLUGS, filhosDoAlbum, quemFazOAlbum, escape } from './utils.js';
+import { getEvents } from './projetos.js';
+import { albumAbertoAoPublico, filhosDoAlbum, quemFazOAlbum } from './albuns.js';
+import { RESERVED_SLUGS } from './slug.js';
+import { escape } from './html.js';
 import { emBreveHTML } from './ui/em-breve.js';
 import { generateNonce, htmlSecurityHeaders, dataSecurityHeaders } from './security.js';
 import { DOMINIOS_DE_ALBUM, PALETA_ALBUM } from './config.js';
@@ -11,8 +14,8 @@ import { handleRobots } from './sitemap.js';
 import { temPrevia, temEditora } from './rota-previa.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**

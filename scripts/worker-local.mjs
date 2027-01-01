@@ -22,7 +22,7 @@
 /* global document */
 import http from 'node:http';
 import worker from '../src/index.js';
-import { hashPassword } from '../src/utils.js';
+import { hashPassword } from '../src/cripto.js';
 import { CHAVE_RESEND_RECUSADA } from '../src/previa.js';
 import { withDurableObjects } from '../tests/helpers/do.js';
 

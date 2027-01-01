@@ -33,12 +33,13 @@ import {
   ACESSO_SELFIE_MAX_BYTES, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_LISTA_MAX_NOMES, ACESSO_QUADROS, ACESSO_PENDENTES_MAX,
 } from './config.js';
 import { signToken, verifyToken } from './security.js';
-import { aprovacaoLigada, noteDegraded } from './utils.js';
+import { aprovacaoLigada } from './termos.js';
+import { noteDegraded } from './degradacao.js';
 import { diasDoControle } from './controle.js';
 import { leConferencia, podeConferirDeNovo } from './acesso-prova.js';
 
 /**
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Evento} Evento
  * @typedef {{ pessoa: string, aparelho: string }} Acesso
  * @typedef {{ id: string, slug: string, nome: string, recado: string, aparelho: string, status: string, criado_em: string, decidido_em: string, pessoa: string, aparelho_id: string, entregue: number, desafio: string, conferencia: string, auto?: number }} PedidoDeAcesso
  */

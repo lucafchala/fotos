@@ -11,7 +11,7 @@
 //     backup não lança, e o formulário aberto desde antes da hora não desfaz o
 //     lançamento ao salvar.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { comLancamentos, albumSurpresa, albumLancado } from '../src/utils.js';
+import { comLancamentos, albumSurpresa, albumLancado } from '../src/albuns.js';
 import { normalizaLancamento, normalizeEventFields, sanitizeRestoredEvent } from '../src/index.js';
 import { emBreveHTML, dataDoLancamento, SCRIPT_CONTAGEM } from '../src/ui/em-breve.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
@@ -64,7 +64,7 @@ describe('a troca na hora (comLancamentos)', () => {
   it('getEvents troca sozinho quando o relógio passa da hora', async () => {
     vi.useFakeTimers({ now: AGORA, toFake: ['Date'] });
     vi.resetModules();
-    const { getEvents } = await import('../src/utils.js');
+    const { getEvents } = await import('../src/projetos.js');
     const env = /** @type {any} */ ({ FOTOS: kv([{ ...ALBUM, lancarEm: DAQUI_A(30) }]) });
     expect((await getEvents(env))[0].comingSoon).toBe(true);
     vi.setSystemTime(AGORA + 31 * 60000);

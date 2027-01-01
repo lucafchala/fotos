@@ -321,8 +321,8 @@ function b64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// Comparação em tempo constante sobre strings ASCII. Duplicada de utils.js de
-// propósito: security.js não importa utils.js para que a dependência aponte só
+// Comparação em tempo constante sobre strings ASCII. Duplicada de cripto.js de
+// propósito: security.js não importa cripto.js para que a dependência aponte só
 // num sentido (utils -> security), sem ciclo.
 /**
  * @param {string} a

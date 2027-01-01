@@ -5,7 +5,7 @@ import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta } from '../src/drive.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { nomesDaListagem, nomeAmigavel, limpaParte, extDe, horaLegivel } from '../src/nomes.js';
 import { withDurableObjects } from './helpers/do.js';
 

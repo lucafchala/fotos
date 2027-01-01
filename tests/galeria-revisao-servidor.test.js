@@ -9,7 +9,7 @@ import { apagaCopiasDaFoto, copiaOriginalParaR2, varreR2 } from '../src/foto-rot
 import { r2TemEspaco, limpaMemoDoR2 } from '../src/r2-limite.js';
 import { AUTOR_PADRAO } from '../src/config.js';
 import { limpaMemoDoAlbum } from '../src/snapshot.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { ctxColetor } from './helpers/ctx.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';

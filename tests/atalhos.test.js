@@ -9,7 +9,7 @@
 
 import { aposAbertura } from './helpers/trechos.js';
 import { describe, it, expect } from 'vitest';
-import { atalhosHTML } from '../src/ui/dashboard.js';
+import { atalhosHTML } from '../src/ui/painel-atalhos.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
 

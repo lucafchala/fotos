@@ -10,7 +10,7 @@ import { entreTags } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { sanitizeRestoredEvent, normalizeEventFields } from '../src/index.js';
 import { normalizaFaixa } from '../src/drive.js';
-import { saveEvents, getEvents } from '../src/utils.js';
+import { saveEvents, getEvents } from '../src/projetos.js';
 import { DEFAULT_EVENT, FAIXA_MAX_FOTOS } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { eventHTML } from '../src/ui/event.js';

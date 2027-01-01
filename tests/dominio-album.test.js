@@ -9,7 +9,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import worker, { rotaDoDominioDeAlbum } from '../src/index.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SLUG = DOMINIOS_DE_ALBUM['entrenos2026.com'].slug;
@@ -185,7 +185,7 @@ describe('domínio de álbum (entrenos2026.com)', () => {
 
 describe('a marca do Entre Nós nas páginas do álbum (v3.7.1)', () => {
   it('ícone, ícone da tela inicial e nome no cartão são do álbum; sem o manifest do fotos', async () => {
-    const { marcaDoAlbum } = await import('../src/utils.js');
+    const { marcaDoAlbum } = await import('../src/albuns.js');
     expect(marcaDoAlbum(SLUG)).toEqual({ icone: '/icon-entrenos.svg', apple: '/apple-touch-entrenos.png', siteName: 'Entre Nós · Turma 2026 · Colégio Santa Cruz', nome: 'Entre Nós', aviso: 'Não é um site do Colégio Santa Cruz.' });
     expect(marcaDoAlbum('outro-projeto')).toBeNull();
     const { galeriaHTML } = await import('../src/ui/galeria.js');

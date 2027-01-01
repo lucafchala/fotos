@@ -6,7 +6,7 @@
 // quando o álbum chega — e o da senha de prévia, quando o projeto tem uma. A mesma página vai, como Worker à parte, no prompt do Cowork, para o
 // domínio ter algo no ar antes do merge.
 
-import { escape, fontFaceAlbumCSS } from '../utils.js';
+import { escape, fontFaceAlbumCSS } from '../html.js';
 
 /**
  * "20 de novembro, às 20h" (ou "às 20h30"), no horário de Brasília.

@@ -7,10 +7,14 @@ import {
 import { contasHTML } from './ui/contas.js';
 import { CORPO_JSON_MAX, DOMINIOS_DE_ALBUM } from './config.js';
 import { checkAuth, readJsonBody, jsonErr, jsonSemCache, html, adminHtml, notFound, errorPage } from './respostas.js';
-import { csvResponse, generateId, hojeEmSaoPaulo, noteDegraded, noteKvFailure, verifySession } from './utils.js';
+import { csvResponse } from './csv.js';
+import { generateId } from './slug.js';
+import { hojeEmSaoPaulo } from './datas.js';
+import { noteDegraded, noteKvFailure } from './degradacao.js';
+import { verifySession } from './sessao.js';
 import { leVersionado, gravaVersionado, MudouNoMeio } from './gravacao.js';
 
-/** @typedef {import('./utils.js').Env} Env */
+/** @typedef {import('./tipos.js').Env} Env */
 /** @typedef {import('./contas.js').Contas} Contas */
 
 const CHAVE = 'contas';

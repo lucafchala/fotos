@@ -9,7 +9,7 @@
 // Só o que o painel gera é aceito, e o resto lança (o roteiro registra como
 // falha): PNG de 8 bits por canal, RGB ou RGBA, sem entrelaçamento (o que o
 // canvas.toBlob produz); SVG com o <path> de módulos "M x y h n v1 h-n z" de
-// svgDoQr (src/ui/dashboard.js).
+// svgDoQr (src/ui/painel-js-projeto.js).
 
 import { inflateSync } from 'node:zlib';
 

@@ -4,7 +4,9 @@
 // impressão vira papel branco, sem o botão. Tudo é contagem — nenhum dado
 // pessoal de visitante entra aqui.
 
-import { escape, fontFaceAlbumCSS, formatDatePT, safeUrl } from '../utils.js';
+import { escape, fontFaceAlbumCSS } from '../html.js';
+import { formatDatePT } from '../datas.js';
+import { safeUrl } from '../urls.js';
 import { urlLh3 } from '../drive.js';
 import { PALETA_ALBUM as P } from '../config.js';
 

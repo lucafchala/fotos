@@ -3,7 +3,7 @@
 // src/href; (2) a página não carrega o player antes do clique; (3) a CSP e a
 // Permissions-Policy liberam exatamente os dois hosts que o recurso usa.
 import { describe, it, expect } from 'vitest';
-import { youtubeIdFrom } from '../src/utils.js';
+import { youtubeIdFrom } from '../src/urls.js';
 import { normalizeEventFields, mergeRestore } from '../src/index.js';
 import { DEFAULT_EVENT } from '../src/config.js';
 import { eventHTML } from '../src/ui/event.js';
@@ -158,7 +158,7 @@ describe('cabeçalhos para o player', () => {
 // `youtubeId` (não uma lista no lugar dele): uma reversão automática do
 // deploy volta a um código que só conhece `youtubeId`, e a capa não pode sumir.
 describe('mais vídeos do YouTube (#209)', async () => {
-  const { youtubeMaisFrom, MAX_VIDEOS_EXTRAS } = await import('../src/utils.js');
+  const { youtubeMaisFrom, MAX_VIDEOS_EXTRAS } = await import('../src/urls.js');
   const { eventHTML: pagina } = await import('../src/ui/event.js');
   const A = 'aaaaaaaaaaa', B = 'bbbbbbbbbbb', C = 'ccccccccccc';
 
@@ -199,7 +199,7 @@ describe('mais vídeos do YouTube (#209)', async () => {
 
 // Playlists em `youtubeMais`: guardadas como { id, vertical:false, lista:true }.
 describe('playlists do YouTube em "Mais vídeos"', async () => {
-  const { youtubeMaisFrom, youtubeListaIdFrom } = await import('../src/utils.js');
+  const { youtubeMaisFrom, youtubeListaIdFrom } = await import('../src/urls.js');
   const { eventHTML: pagina } = await import('../src/ui/event.js');
   const L = 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf';
   const A = 'aaaaaaaaaaa';

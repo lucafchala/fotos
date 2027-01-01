@@ -10,7 +10,7 @@
 // operação no D1 conta como uma. Ler = 1; gravar = 1; marcar como conferida = 1.
 
 import { AUTOR_PADRAO, FOTO_ALBUM_MEM_S, GALERIA_SNAPSHOT_CONFERE_S, SUMIRAM_FILA_MAX } from './config.js';
-import { ehPromessaDeOutroPedido, noteDegraded } from './utils.js';
+import { ehPromessaDeOutroPedido, noteDegraded } from './degradacao.js';
 
 /** @typedef {{ CONSENT_DB?: D1Database }} EnvSnapshot */
 

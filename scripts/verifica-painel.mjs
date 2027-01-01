@@ -41,7 +41,7 @@ import { sobeWorker, entraNoPainel, SENHA_DE_TESTE } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 import { metricasDeExemplo } from '../src/previa.js';
-import { hojeEmSaoPaulo } from '../src/utils.js';
+import { hojeEmSaoPaulo } from '../src/datas.js';
 import { d1Sqlite } from '../tests/helpers/d1.js';
 
 const PRINTS = process.env.VERIFICA_PRINTS || '';

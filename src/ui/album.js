@@ -15,7 +15,10 @@
 // As capas e as contagens vêm do RESUMO dos capítulos (drive.js), como os
 // cartões do índice simples: nenhuma listagem a mais.
 
-import { enderecoDoAlbum, jsonParaScript, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, footerLegalLinksHTML } from '../utils.js';
+import { enderecoDoAlbum, marcaDoAlbum, paiDoAlbum } from '../albuns.js';
+import { jsonParaScript, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, footerLegalLinksHTML } from '../html.js';
+import { exigeAprovacao } from '../termos.js';
+import { socialMetaHTML, previewDescription } from '../cartao.js';
 import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio, idDaCapa, comCapasVisiveis, projetoDoAutorPadrao } from '../drive.js';
 import { urlFoto, cartaoPeloSite } from '../foto-rota.js';
 import { HONEYPOT_CSS } from '../security.js';
@@ -50,7 +53,7 @@ export function rotuloDoPeriodo(p) {
  * (v3.8.8, foto-rota.js): o que não está aqui sai sem assinatura, e a rota das
  * fotos responde 404 — tests/foto-assinada.test.js confere que nenhum endereço
  * da página renderizada fica de fora.
- * @param {import('../utils.js').Evento} event
+ * @param {import('../tipos.js').Evento} event
  * @param {Record<string, import('../drive.js').ResumoCap>} resumo
  * @returns {string[]}
  */
@@ -267,7 +270,7 @@ const ICONE_ROSTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 
 /**
  * @param {{
- *   event: import('../utils.js').Evento,
+ *   event: import('../tipos.js').Evento,
  *   titulo: string,
  *   caps: { id: string, slug: string, nome: string }[],
  *   resumo: Record<string, import('../drive.js').ResumoCap>,

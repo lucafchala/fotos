@@ -35,7 +35,7 @@ const CAP_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
 /**
  * As credenciais da AWS, ou null (busca desligada no site inteiro).
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @returns {import('./aws.js').CredAws | null}
  */
 export function credAws(env) {

@@ -1,11 +1,16 @@
 // O portão do Drive: o link liberado com aceite, o código por e-mail e a
 // contagem de cliques. É o único lugar em que o endereço real do Drive sai.
 
-import {
-  getEvents, validateSlug, albumAbertoAoPublico, takeToken, noteKvFailure, bumpCounter, generateId, noteDegraded, safeUrl, TERMS_VERSION,
-  CONSENT_LABEL, ACCESS_TYPES, ACCESS_DECLARATIONS, isRestrictedAccess, nomeDeConsentimento, sendErrorAlert, sha256Hex, checkRateLimit,
-  sendDriveCodeEmail, emailCanonico, cotaDeEmail, ipParaLimite, sendNoscriptSweepAlert,
-} from './utils.js';
+import { getEvents } from './projetos.js';
+import { validateSlug, generateId } from './slug.js';
+import { albumAbertoAoPublico } from './albuns.js';
+import { takeToken, checkRateLimit, ipParaLimite } from './limites.js';
+import { noteKvFailure, noteDegraded } from './degradacao.js';
+import { bumpCounter } from './contadores.js';
+import { safeUrl } from './urls.js';
+import { TERMS_VERSION, CONSENT_LABEL, ACCESS_TYPES, ACCESS_DECLARATIONS, isRestrictedAccess, nomeDeConsentimento } from './termos.js';
+import { sendErrorAlert, sendDriveCodeEmail, emailCanonico, cotaDeEmail, sendNoscriptSweepAlert } from './email.js';
+import { sha256Hex } from './cripto.js';
 import {
   DRIVE_CLICK_BUCKET, DRIVE_NONCE_TTL_SECS, NOSCRIPT_RESTRITOS_POR_IP, DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, EMAIL_CODE_VERIFY_BUCKET,
   GATE_METODOS, EMAIL_CODE_TTL_SECS, EMAIL_CODE_SEND_BUCKET, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_PER_IP_PER_DAY, EMAIL_CODE_DAILY_CAP, EMAIL_RE,
@@ -19,8 +24,8 @@ import { portaoDoProjeto, codigoAleatorio, umaLinhaErro } from './rota-entrada.j
 import { cookieGaleria } from './galeria-acesso.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------
@@ -347,7 +352,7 @@ export async function handleDriveCode(request, env, ctx) {
 // continuam iguais, para as linhas antigas e novas se lerem do mesmo jeito;
 // com vídeos, entra '+videos' no fim.
 /**
- * @param {import('./utils.js').Evento} event
+ * @param {import('./tipos.js').Evento} event
  */
 export function driveTarget(event) {
   const base = event.driveUrlInstagram ? 'both' : 'full';

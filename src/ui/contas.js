@@ -2,7 +2,7 @@
 // domínio do álbum. Página de servidor, sem script. Recebe só visaoPublica()
 // (src/contas.js): aqui não chega doação individual nem nome de ninguém.
 
-import { escape, fontFaceAlbumCSS } from '../utils.js';
+import { escape, fontFaceAlbumCSS } from '../html.js';
 import { CORES_DO_ALBUM, PAPEL_DO_ALBUM } from './album.js';
 import { PALETA_ALBUM as P, DOMINIOS_DE_ALBUM } from '../config.js';
 import { CATEGORIAS, REPETE, dataBR, reais, reaisCheios } from '../contas.js';

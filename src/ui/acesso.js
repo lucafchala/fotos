@@ -10,7 +10,7 @@
 //     para o celular. Os dados vêm de /api/acesso/painel; o que a pessoa
 //     digitou entra na página SEMPRE por textContent, nunca como HTML.
 
-import { escape, fontFaceAlbumCSS } from '../utils.js';
+import { escape, fontFaceAlbumCSS } from '../html.js';
 import { honeypotFieldHTML, HONEYPOT_FIELD } from '../security.js';
 import { PALETA_ALBUM as P, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, ACESSO_CORTE_DIAS } from '../config.js';
 

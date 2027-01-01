@@ -10,7 +10,7 @@ Galeria do fotógrafo Luca F. Chala (`fotos.lucafchala.com`) e o álbum da Turma
 | `npm run confere` | lint, tipos, testes, cobertura e bundle, em cerca de 1 min. É o check `checks` da CI |
 | `npm run verifica -- galeria painel` | dirigir o site de verdade num Chromium: `galeria`, `painel`, `celular`, `evento`, `envio`, `previa`. Sem nome, todos, em uns 3 min; é o outro job da CI |
 | `npx vitest run --project unit tests/drive-gate.test.js` | um arquivo de teste |
-| `npm run build:min` | depois de mexer em `src/ui/galeria*.js` ou `src/ui/dashboard.js` |
+| `npm run build:min` | depois de mexer no script da galeria (`src/ui/galeria*.js`, `subida.js`, `apresentacao.js`) ou do painel (`src/ui/painel-*.js`) |
 | `npm run build:legal` | depois de mexer em `docs/legal/` ou no `SECURITY.md` |
 
 ## O que o código não conta

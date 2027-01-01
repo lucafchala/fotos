@@ -4,7 +4,8 @@
 // exato em que os três defeitos apareciam.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { hojeEmSaoPaulo, dataHoraBR, sendErrorAlert } from '../src/utils.js';
+import { hojeEmSaoPaulo, dataHoraBR } from '../src/datas.js';
+import { sendErrorAlert } from '../src/email.js';
 import { eventHTML } from '../src/ui/event.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 

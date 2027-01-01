@@ -1,7 +1,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { describe, it, expect } from 'vitest';
 
-// O corte de sessões (src/utils.js, `encerraOutrasSessoes`) no KV de VERDADE.
+// O corte de sessões (src/sessao.js, `encerraOutrasSessoes`) no KV de VERDADE.
 //
 // A suíte `unit` prova a lógica contra um dublê; o que ela não pode afirmar é
 // que a plataforma ACEITA o que pedimos: `cacheTtl` de 30 s no `get`,

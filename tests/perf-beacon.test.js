@@ -1,10 +1,10 @@
 // Contrato do beacon de performance ampliado: INP, CLS e erros de JavaScript
-// (handlePerfBeacon em src/rota-metricas.js, script em perfBootScript, src/utils.js).
+// (handlePerfBeacon em src/rota-metricas.js, script em perfBootScript, src/perf-pagina.js).
 // O comportamento antigo (204 sempre, Origin, números implausíveis) continua
 // em tests/drive-gate.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { handlePerfBeacon } from '../src/index.js';
-import { perfBootScript, limparMensagemErro, PERF_ERR_LEN, PERF_ERR_MAX } from '../src/utils.js';
+import { perfBootScript, limparMensagemErro, PERF_ERR_LEN, PERF_ERR_MAX } from '../src/perf-pagina.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 

@@ -13,17 +13,26 @@ import {
   generateNonce, contentSecurityPolicy, htmlSecurityHeaders, adminHtmlSecurityHeaders,
   dataSecurityHeaders, honeypotTripped, honeypotFieldHTML, HONEYPOT_FIELD,
 } from '../src/security.js';
-import { csvCell, stripImageMetadata, bytesFromBase64, base64FromBytes, sessionCookie, sessionTokenFromCookie, clientFingerprint, TERMS_VERSION, verifySession, readCounter, verifyPassword, hashPassword, escape, toHttps, eventTime, hojeEmSaoPaulo } from '../src/utils.js';
+import { csvCell } from '../src/csv.js';
+import { stripImageMetadata, bytesFromBase64, base64FromBytes } from '../src/metadados.js';
+import { sessionCookie, sessionTokenFromCookie, clientFingerprint, verifySession } from '../src/sessao.js';
+import { TERMS_VERSION } from '../src/termos.js';
+import { readCounter } from '../src/contadores.js';
+import { verifyPassword, hashPassword } from '../src/cripto.js';
+import { escape } from '../src/html.js';
+import { toHttps } from '../src/urls.js';
+import { eventTime, hojeEmSaoPaulo } from '../src/datas.js';
 import { withDurableObjects } from './helpers/do.js';
 import { pedidosGravados, relogioAdiantavel } from './helpers/pedidos.js';
 import worker, { sanitizeRestoredRequest, signingSecretProblem, mintFormToken, trimRequests, handleLogout, handleChangePassword } from '../src/index.js';
 import { FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, SIGNING_SECRET_MIN_LENGTH, EMAIL_RE } from '../src/config.js';
 import { renderMarkdown, resolveDocHref } from '../src/ui/markdown.js';
 import { eventHTML } from '../src/ui/event.js';
-import { degradedHealth, resetDegraded, getEvents } from '../src/utils.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { getEvents } from '../src/projetos.js';
 import { LEGAL_DOCS } from '../src/content/legal-docs.js';
 import { readFileSync, readdirSync } from 'node:fs';
-import { fonteDoServidor } from './helpers/fonte.js';
+import { fonteDoPainel, fonteDoServidor } from './helpers/fonte.js';
 
 // Lidos como texto para as guardas estruturais: há acoplamentos entre cliente e
 // servidor (nome de campo de formulário) que nenhum tipo garante e cujo modo de
@@ -2579,7 +2588,7 @@ describe('"Em breve": fora do sitemap e com noindex até publicar', () => {
 describe('export de CSV do navegador: mesma defesa do servidor', () => {
   // O `csvCell()` do servidor (testado lá em cima) neutraliza injeção de
   // fórmula, mas quem baixa "solicitações de remoção" e "métricas" no painel
-  // passa pelo `toCSV()` que vive DENTRO do template literal de dashboard.js —
+  // passa pelo `toCSV()` que vive DENTRO do template literal do painel —
   // fora do alcance do lint, do tsc e de qualquer import. Ele fazia só a
   // citação de CSV enquanto o comentário dizia "matches server", e é justamente
   // o export do navegador que carrega `message` e `value`: texto cru do
@@ -2588,11 +2597,11 @@ describe('export de CSV do navegador: mesma defesa do servidor', () => {
   // O teste EXTRAI a função do template e a executa, em vez de procurar uma
   // string na fonte: uma guarda que casa com o texto mas não com o
   // comportamento é a guarda que continua passando depois de alguém quebrá-la.
-  const dashboardSource = readFileSync(new URL('../src/ui/dashboard.js', import.meta.url), 'utf8');
+  const dashboardSource = fonteDoPainel();
 
   function browserToCSV() {
     const m = dashboardSource.match(/function toCSV\(cols, rows\)\{[\s\S]*?\n {4}\}/);
-    if (!m) throw new Error('toCSV não encontrado em dashboard.js — o teste precisa ser reapontado');
+    if (!m) throw new Error('toCSV não encontrado no fonte do painel — o teste precisa ser reapontado');
     // Dentro do template literal toda barra invertida está dobrada.
     return new Function(`${m[0].replace(/\\\\/g, '\\')}; return toCSV;`)();
   }
@@ -2734,7 +2743,7 @@ describe('corpo JSON que é JSON válido mas não é objeto', () => {
 describe('pares cliente/servidor: as duas cópias têm de concordar', () => {
   // Regra escrita em dois lugares é corrigida num só (AGENTS.md): daí o teste.
   //
-  // O painel reimplementa à mão funções que já existem em `utils.js`, porque o
+  // O painel reimplementa à mão funções que já existem no servidor, porque o
   // browser não tem `import` para dentro de um template literal. Isso é aceito;
   // o que não é aceito é as duas versões DIVERGIREM sem ninguém notar — foi
   // assim que a defesa contra injeção de fórmula do CSV ficou faltando só no
@@ -2746,17 +2755,17 @@ describe('pares cliente/servidor: as duas cópias têm de concordar', () => {
   // servidor. Afirma a CONCORDÂNCIA, não o comportamento de uma delas — a
   // versão que só testa o servidor é a que já deixou passar os dois defeitos
   // acima.
-  const dashboardSource = readFileSync(new URL('../src/ui/dashboard.js', import.meta.url), 'utf8');
+  const dashboardSource = fonteDoPainel();
 
   /** Extrai uma função do template literal e a devolve executável. */
   function doPainel(nome, re) {
     const m = dashboardSource.match(re);
-    if (!m) throw new Error(`${nome} não encontrada em dashboard.js — o teste precisa ser reapontado`);
+    if (!m) throw new Error(`${nome} não encontrada no fonte do painel — o teste precisa ser reapontado`);
     // Dentro do template literal toda barra invertida está dobrada.
     return new Function(`${m[0].replace(/\\\\/g, '\\')}; return ${nome};`)();
   }
 
-  it('esc() do painel devolve o mesmo que escape() de utils.js', () => {
+  it('esc() do painel devolve o mesmo que escape() de html.js', () => {
     const esc = doPainel('esc', /function esc\(s\) \{[\s\S]*?\n {4}\}/);
     const entradas = [
       'Maria', '<script>alert(1)</script>', 'a & b', 'aspa " dupla', "aspa ' simples",
@@ -2768,7 +2777,7 @@ describe('pares cliente/servidor: as duas cópias têm de concordar', () => {
     for (const v of entradas) expect(esc(v), `entrada ${JSON.stringify(v)}`).toBe(escape(v));
   });
 
-  it('safeUrl() do painel devolve o mesmo que toHttps() de utils.js', () => {
+  it('safeUrl() do painel devolve o mesmo que toHttps() de urls.js', () => {
     const safeUrlPainel = doPainel('safeUrl', /function safeUrl\(u\) \{[\s\S]*?\n {4}\}/);
     const entradas = [
       'https://ok.example/x', 'http://ok.example/x', 'javascript:alert(1)',
@@ -2781,7 +2790,7 @@ describe('pares cliente/servidor: as duas cópias têm de concordar', () => {
     for (const v of entradas) expect(safeUrlPainel(v), `entrada ${JSON.stringify(v)}`).toBe(toHttps(v));
   });
 
-  it('hojeEmSaoPaulo() do painel devolve o mesmo dia que a de utils.js (#192)', () => {
+  it('hojeEmSaoPaulo() do painel devolve o mesmo dia que a de datas.js (#192)', () => {
     const doCliente = doPainel('hojeEmSaoPaulo', /function hojeEmSaoPaulo\(agora = new Date\(\)\) \{[\s\S]*?\n {4}\}/);
     const instantes = [
       '2026-09-25T23:59:59Z', '2026-09-26T00:00:00Z', '2026-09-26T02:59:59Z', '2026-09-26T03:00:00Z',
@@ -2793,7 +2802,7 @@ describe('pares cliente/servidor: as duas cópias têm de concordar', () => {
     }
   });
 
-  it('byDate() do painel ordena igual a eventTime() de utils.js', () => {
+  it('byDate() do painel ordena igual a eventTime() de datas.js', () => {
     const byDate = new Function(
       `${dashboardSource.match(/const byDate = [^;]+;/)[0].replace(/\\\\/g, '\\')} return byDate;`)();
     const eventos = [

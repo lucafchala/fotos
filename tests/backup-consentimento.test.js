@@ -16,10 +16,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import worker from '../src/index.js';
-import { getEvents, resetDegraded, degradedHealth } from '../src/utils.js';
+import { getEvents } from '../src/projetos.js';
+import { resetDegraded, degradedHealth } from '../src/degradacao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { pedidosGravados } from './helpers/pedidos.js';
 import { d1Sqlite } from './helpers/d1.js';
+import { fonteDoPainel } from './helpers/fonte.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const TOKEN = 'e'.repeat(64);
@@ -414,10 +416,10 @@ describe('prévia de PR: o registro de consentimento não entra', () => {
 // ---------------------------------------------------------------------------
 // Os avisos do painel rodam NO NAVEGADOR: o teste tira as funções do fonte da
 // página e as executa no node (a técnica de tests/backup-lembrete.test.js).
-const fontePainel = readFileSync(new URL('../src/ui/dashboard.js', import.meta.url), 'utf8');
+const fontePainel = fonteDoPainel();
 function tira(re, nome) {
   const m = fontePainel.match(re);
-  if (!m) throw new Error(`${nome} não encontrada em dashboard.js — o teste precisa ser reapontado`);
+  if (!m) throw new Error(`${nome} não encontrada no fonte do painel — o teste precisa ser reapontado`);
   return m[0].replace(/\\\\/g, '\\');
 }
 const painel = new Function(`

@@ -1,6 +1,9 @@
 // A Política de Privacidade (/privacidade). Mudou o que se promete? Muda o código também.
 
-import { footerLegalLinksHTML, FOOTER_CSS, PRIVACY_UPDATED, formatDatePT, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '../html.js';
+import { PRIVACY_UPDATED } from '../termos.js';
+import { formatDatePT } from '../datas.js';
+import { socialMetaHTML } from '../cartao.js';
 
 export function privacyHTML() {
   return `<!DOCTYPE html>

@@ -12,7 +12,8 @@
 //  5. o mais recente de cada rótulo vence.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { noteDegraded, resetDegraded, guardaDegradacoes, degradacoesDeTodos, degradedHealth, saveEvents } from '../src/utils.js';
+import { noteDegraded, resetDegraded, guardaDegradacoes, degradacoesDeTodos, degradedHealth } from '../src/degradacao.js';
+import { saveEvents } from '../src/projetos.js';
 import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
 import { ctxColetor } from './helpers/ctx.js';
 

@@ -14,7 +14,10 @@
 // data e sem agenda. O álbum com domínio próprio e o projeto com texto de
 // abertura (Entre Nós) já têm a tela deles e ficam de fora.
 
-import { escape, albumLancado, albumSurpresa, exigeAprovacao, safeUrl, sizedDriveThumb, driveSrcset, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML } from '../utils.js';
+import { escape, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML } from '../html.js';
+import { albumLancado, albumSurpresa } from '../albuns.js';
+import { exigeAprovacao } from '../termos.js';
+import { safeUrl, sizedDriveThumb, driveSrcset } from '../urls.js';
 import { comCapasVisiveis } from '../drive.js';
 
 const FUSO = 'America/Sao_Paulo';
@@ -25,7 +28,7 @@ const FUSO = 'America/Sao_Paulo';
  * listado (albumLancado). Quem já está no ar com uma data futura esquecida no
  * painel não some por isso. Não decide quem é dono, prévia ou editora: isso é
  * do roteador (src/index.js).
- * @param {import('../utils.js').Evento | undefined | null} e
+ * @param {import('../tipos.js').Evento | undefined | null} e
  * @param {number} [agora]
  * @returns {string}
  */
@@ -134,7 +137,7 @@ export function faltaPorExtenso(ms) {
 }
 
 /**
- * @param {import('../utils.js').Evento} registro
+ * @param {import('../tipos.js').Evento} registro
  * @param {{ nonce: string, ate: string, agora?: number, linkICS?: string, ogImage?: string }} p
  *   `ate`: o ISO do lançamento; `linkICS` e a data só com "Mostrar contagem".
  */

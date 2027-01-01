@@ -2,10 +2,11 @@
 
 import { CONSENT_COLS, CONSENT_RETENTION_DAYS } from './consentimento.js';
 import { planoPago, normalizaOcultas, normalizaFaixa, normalizaPendentes, normalizaCreditos, periodoValido, normalizaProporcoes, idDriveValido } from './drive.js';
-import {
-  noteDegraded, errMessage, ACCESS_TYPES, MAX_CATEGORY_LEN, isRestrictedAccess, exigeAprovacao, validateSlug, toHttps, youtubeIdFrom,
-  youtubeMaisFrom, getEvents, getCategories, registraUltimoBackup, saveEvents, saveCategories, MAX_CATEGORIES,
-} from './utils.js';
+import { noteDegraded, errMessage } from './degradacao.js';
+import { ACCESS_TYPES, isRestrictedAccess, exigeAprovacao } from './termos.js';
+import { MAX_CATEGORY_LEN, getEvents, getCategories, registraUltimoBackup, saveEvents, saveCategories, MAX_CATEGORIES } from './projetos.js';
+import { validateSlug } from './slug.js';
+import { toHttps, youtubeIdFrom, youtubeMaisFrom } from './urls.js';
 import { ehPrevia } from './previa.js';
 import {
   GALERIA_ABERTURA_MAX, GALERIA_RECADO_MAX, DEFAULT_EVENT, LANCAMENTO_MAX_DIAS, GALERIA_ESTILOS, CONTROLE_DIAS_MAX, GALERIA_REMOCAO_MOTIVOS,
@@ -26,8 +27,8 @@ import { dataSecurityHeaders } from './security.js';
 import { checkAuth, readJsonBody, jsonOk, jsonErr } from './respostas.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------

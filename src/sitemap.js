@@ -5,7 +5,11 @@ import {
   pastaDoDrive, planoPago, DriveError, listaCapitulos, comOrdemDoDono, politicaDaGaleria, listaPasta, ehVideo, semOcultas, normalizaOcultas,
   alvoDaGaleria,
 } from './drive.js';
-import { isRestrictedAccess, exigeAprovacao, origemDoAlbum, albumLancado, getEvents, escape, enderecoDoAlbum, enderecoDoEvento, noteDegraded } from './utils.js';
+import { isRestrictedAccess, exigeAprovacao } from './termos.js';
+import { origemDoAlbum, albumLancado, enderecoDoAlbum, enderecoDoEvento } from './albuns.js';
+import { getEvents } from './projetos.js';
+import { escape } from './html.js';
+import { noteDegraded } from './degradacao.js';
 import { LEGAL_DOCS } from './content/legal-docs.js';
 import { controleLigado, validadeDaGaleria } from './controle.js';
 import { assinadorDeFotos, fotoParaBuscador } from './foto-rota.js';
@@ -17,8 +21,8 @@ import { SITEMAP_PROJETOS_COM_CAPITULOS_PAGO } from './config.js';
 import { opcoesDaLista } from './sumiram.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------

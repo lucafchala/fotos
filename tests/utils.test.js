@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import {
-  escape, validateSlug, formatDatePT, formatDateCurta, eventTime, sortEvents, sizedDriveThumb,
-  driveSrcset, timingSafeEqual, toHttps, safeUrl, isLikelyImage, csvCell, hashPassword, verifyPassword,
-  sendErrorAlert, emailCanonico, sendRemovalEmail, sendResolvedEmail, sendSupportEmail, sendConfirmationEmail,
-  errMessage, truncateText, previewDescription, ogImageFor, socialMetaHTML,
-  OG_IMAGE_W, OG_IMAGE_H,
-} from '../src/utils.js';
+import { escape } from '../src/html.js';
+import { validateSlug } from '../src/slug.js';
+import { formatDatePT, formatDateCurta, eventTime, sortEvents } from '../src/datas.js';
+import { sizedDriveThumb, driveSrcset, toHttps, safeUrl } from '../src/urls.js';
+import { timingSafeEqual, hashPassword, verifyPassword } from '../src/cripto.js';
+import { isLikelyImage } from '../src/metadados.js';
+import { csvCell } from '../src/csv.js';
+import { sendErrorAlert, emailCanonico, sendRemovalEmail, sendResolvedEmail, sendSupportEmail, sendConfirmationEmail } from '../src/email.js';
+import { errMessage } from '../src/degradacao.js';
+import { truncateText, previewDescription, ogImageFor, socialMetaHTML, OG_IMAGE_W, OG_IMAGE_H } from '../src/cartao.js';
 
 // Build a base64 string from raw bytes (mirrors how the browser sends uploads).
 const b64 = (...bytes) => Buffer.from(bytes).toString('base64');

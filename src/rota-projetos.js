@@ -9,10 +9,13 @@ import {
   normalizaOcultas, normalizaFaixa, normalizaPendentes, normalizaCreditos, normalizaAjusteHorario, periodoValido, pastaDoDrive, listaCapitulos,
   politicaDaGaleria, medeCapas, idDaCapa,
 } from './drive.js';
-import {
-  toHttps, ACCESS_TYPES, youtubeIdFrom, youtubeMaisFrom, albumLancado, RESERVED_SLUGS, getEvents, saveEvents, getCategories, validateSlug,
-  generateId, exigeAprovacao, noteDegraded, deleteCounters, saveAgenda, limpaAgenda, noteKvFailure, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN,
-} from './utils.js';
+import { toHttps, youtubeIdFrom, youtubeMaisFrom } from './urls.js';
+import { ACCESS_TYPES, exigeAprovacao } from './termos.js';
+import { albumLancado } from './albuns.js';
+import { RESERVED_SLUGS, validateSlug, generateId } from './slug.js';
+import { getEvents, saveEvents, getCategories, saveAgenda, limpaAgenda, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN } from './projetos.js';
+import { noteDegraded, noteKvFailure } from './degradacao.js';
+import { deleteCounters } from './contadores.js';
 import { chavePixValida } from './pix.js';
 import { normalizaBuscaLeituras, apagaBuscaDoProjeto, apagaEstadoDoIndexador } from './busca.js';
 import { normalizaDisponivelAte } from './controle.js';
@@ -29,8 +32,8 @@ import { apagaApagadasDoProjeto } from './sumiram.js';
 import { apagaAcessoDoProjeto, moveAcessoDoProjeto } from './acesso.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------

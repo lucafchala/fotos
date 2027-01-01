@@ -30,7 +30,12 @@
 // projeto (ou na do Instagram dele). A chave da Drive API nunca chega a esta
 // página.
 
-import { escape, jsonParaScript, marcaDoAlbum, baseDaGaleria, enderecoDoEvento, enderecoDoAlbum, safeUrl, formatDatePT, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, origemDoAlbum, previewDescription, isRestrictedAccess, PERSON_LD } from '../utils.js';
+import { escape, jsonParaScript, fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML } from '../html.js';
+import { marcaDoAlbum, baseDaGaleria, enderecoDoEvento, enderecoDoAlbum, origemDoAlbum } from '../albuns.js';
+import { safeUrl } from '../urls.js';
+import { formatDatePT } from '../datas.js';
+import { socialMetaHTML, previewDescription, PERSON_LD } from '../cartao.js';
+import { isRestrictedAccess } from '../termos.js';
 import { VENDOR } from '../content/vendor.js';
 import { PALETA_ALBUM as P, GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, MINIATURA_DPR_DEGRAUS, fatorMiniatura, GALERIA_MINIATURA_TENTATIVAS, TURNSTILE_SITE_KEY, AUTOR_PADRAO, AQUECE_LARGURAS, EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO, PEDIDO_PRAZO_DIAS } from '../config.js';
 import { ehVideo, ordemDosAutores, ehOAutorPadrao, projetoDoAutorPadrao } from '../drive.js';
@@ -180,7 +185,7 @@ function assinaturasDaSecao(fotos, assina) {
 
 /**
  * @param {{
- *   event: import('../utils.js').Evento,
+ *   event: import('../tipos.js').Evento,
  *   listagem: import('../drive.js').ListagemDrive | null,
  *   erro: { codigo: string, mensagem: string } | null,
  *   nonce: string,
@@ -198,7 +203,7 @@ function assinaturasDaSecao(fotos, assina) {
  *   assina?: (id: string) => string,
  *   fotoDoLink?: string,
  *   dataDoEvento?: { atual: string, auto: string } | null,
- *   destaque?: import('../utils.js').Evento | null,
+ *   destaque?: import('../tipos.js').Evento | null,
  *   acessoComo?: string,
  *   rosto?: { token: string, idx?: number } | null,
  *   busca?: boolean,

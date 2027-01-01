@@ -1,4 +1,4 @@
-// Defeitos do painel que erravam calados (revisão do src/ui/dashboard.js).
+// Defeitos do painel que erravam calados (revisão do fonte do painel).
 import { describe, it, expect } from 'vitest';
 import { painel, assenta } from './helpers/painel-dom.js';
 import { dashboardHTML, PAINEL_JS } from '../src/ui/dashboard.js';

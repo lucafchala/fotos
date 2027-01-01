@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mergeRestore } from '../src/index.js';
-import { sessionRecord, resetDegraded } from '../src/utils.js';
+import { sessionRecord } from '../src/sessao.js';
+import { resetDegraded } from '../src/degradacao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 

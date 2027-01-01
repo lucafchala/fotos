@@ -6,11 +6,13 @@
 
 import { SIGNING_SECRET_MIN_LENGTH, DRIVE_NONCE_TTL_SECS, FORM_TOKEN_TTL_SECS, ACESSO_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, CORPO_JSON_MAX } from './config.js';
 import { signToken, htmlSecurityHeaders, adminHtmlSecurityHeaders, dataSecurityHeaders } from './security.js';
-import { noteDegraded, verifySession, noteKvFailure, CorpoGrandeDemais, lerTexto } from './utils.js';
+import { noteDegraded, noteKvFailure } from './degradacao.js';
+import { verifySession } from './sessao.js';
+import { CorpoGrandeDemais, lerTexto } from './corpo.js';
 import { paginaDeErroHTML } from './ui/erro.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 export const SITE_URL = 'https://fotos.lucafchala.com';

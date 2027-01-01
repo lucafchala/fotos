@@ -1,19 +1,23 @@
 // Entrada do painel: a página, o login, a saída e a troca de senha.
 
-import { loginHTML, dashboardHTML } from './ui/dashboard.js';
-import {
-  getEvents, getCategories, getAgenda, getUltimoBackup, verifySession, noteKvFailure, checkRateLimit, hashPassword, verifyPassword, generateToken,
-  lerTexto, SESSION_TTL_SECS, sessionCookie, sessionRecord, sendLoginAlert, noteDegraded, sendErrorAlert, sessionTokenFromRequest,
-  encerraOutrasSessoes, ehPrevia,
-} from './utils.js';
+import { loginHTML } from './ui/login.js';
+import { dashboardHTML } from './ui/dashboard.js';
+import { getEvents, getCategories, getAgenda, getUltimoBackup } from './projetos.js';
+import { verifySession, SESSION_TTL_SECS, sessionCookie, sessionRecord, sessionTokenFromRequest, encerraOutrasSessoes } from './sessao.js';
+import { noteKvFailure, noteDegraded } from './degradacao.js';
+import { checkRateLimit } from './limites.js';
+import { hashPassword, verifyPassword, generateToken } from './cripto.js';
+import { lerTexto } from './corpo.js';
+import { sendLoginAlert, sendErrorAlert } from './email.js';
+import { ehPrevia } from './ambiente.js';
 import { adminHtml, PAINEL_INDISPONIVEL_MSG, checkTurnstile, redirect, checkAuth, readJsonBody, jsonOk, jsonErr, SITE_URL } from './respostas.js';
 import { dataSecurityHeaders, validatePassword } from './security.js';
 import { CORPO_FORMULARIO_MAX } from './config.js';
 import { respondeLimpando } from './limpa-navegador.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**
@@ -283,7 +287,7 @@ export async function handleLogout(request, env, ctx) {
   // que autentica o pedido. Com o padrão `(?:__Host-)?session=` que estava
   // aqui, um cookie legado plantado por um vizinho de domínio fazia este delete
   // apagar o registro errado — o logout dizia ter saído e a sessão de verdade
-  // seguia aceita. Ver sessionTokenFromCookie() em utils.js.
+  // seguia aceita. Ver sessionTokenFromCookie() em sessao.js.
   const token = sessionTokenFromRequest(request);
   // Este delete é a revogação, não limpeza: o cookie some do browser de
   // qualquer forma, mas sem isto o token continuaria aceito até o TTL de 24h.
@@ -376,7 +380,7 @@ export async function handleChangePassword(request, env, ctx) {
     // Mesmo leitor do `verifySession`: a sessão preservada tem de ser a que
     // está fazendo a troca. Com o padrão antigo, um cookie legado plantado
     // fazia a varredura poupar o token do vizinho e apagar o do próprio admin,
-    // deslogando quem acabou de trocar a senha. Ver utils.js.
+    // deslogando quem acabou de trocar a senha. Ver sessao.js.
     const currentToken = sessionTokenFromRequest(request);
     if (currentToken) await encerraOutrasSessoes(env, currentToken);
   } catch (e) {
@@ -401,7 +405,7 @@ export async function handleChangePassword(request, env, ctx) {
 // ---------------------------------------------------------------------------
 // Encerra o painel em todos os aparelhos menos o de quem pede — o que se faz
 // ao perder o celular ou esquecer o painel aberto num computador alheio, sem
-// precisar trocar a senha. A implementação é `encerraOutrasSessoes` (utils.js),
+// precisar trocar a senha. A implementação é `encerraOutrasSessoes` (sessao.js),
 // a mesma da troca de senha; ver lá o marcador de revogação.
 //
 // POST sem corpo: admin-only (checkAuth) e atrás do portão de origem do

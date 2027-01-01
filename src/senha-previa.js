@@ -1,7 +1,7 @@
 // Formato e conferência da senha da prévia, da editora e do controle por
 // projeto. Só o hash é guardado; os cookies levam um pedaço dele.
 
-import { hashPassword, verifyPassword, sha256Hex, timingSafeEqual } from './utils.js';
+import { hashPassword, verifyPassword, sha256Hex, timingSafeEqual } from './cripto.js';
 
 // ---------------------------------------------------------------------------
 // Prévia do álbum com senha (v3.7): o easter egg da página "em breve"

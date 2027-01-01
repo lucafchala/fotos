@@ -15,7 +15,7 @@ import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
 import { intervaloPedido, fatiaDoTotal, videoDoR2, apagaCopiasDaFoto } from '../src/foto-rota.js';
 import { esqueceAchados, qualidadeLeve, chaveLeve } from '../src/video-leve.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { withDurableObjects } from './helpers/do.js';
 import { r2Falso } from './helpers/r2.js';
 

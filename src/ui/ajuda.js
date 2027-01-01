@@ -6,7 +6,8 @@
 // de repetir a explicação. Cada resposta descreve o que o código faz hoje
 // (nomes de botão iguais aos da tela); mudou o comportamento, muda aqui.
 
-import { escape, fontFaceAlbumCSS, marcaDoAlbum } from '../utils.js';
+import { escape, fontFaceAlbumCSS } from '../html.js';
+import { marcaDoAlbum } from '../albuns.js';
 import { CORES_DO_ALBUM, PAPEL_DO_ALBUM } from './album.js';
 import { PALETA_ALBUM as P } from '../config.js';
 

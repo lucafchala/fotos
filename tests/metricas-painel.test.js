@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { fonteDoPainel } from './helpers/fonte.js';
 
 // As contas dos gráficos de Métricas (v2, #215) moram no script do painel —
 // o navegador não tem `import` para dentro de um template literal. Estes
@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 // inteira, nenhum NaN no SVG (um NaN some do desenho sem erro nenhum no
 // console), e os rótulos do eixo x terminando sempre em hoje.
 
-const fonte = readFileSync(new URL('../src/ui/dashboard.js', import.meta.url), 'utf8');
+const fonte = fonteDoPainel();
 
 const NOMES = [
   'escalaMetricas', 'recorteMetricas', 'recorteGaleria', 'taxaAbertura', 'pctTaxa', 'variacao', 'indicePico', 'mediaPorSemana',
@@ -22,7 +22,7 @@ const NOMES = [
 /** Tira `function nome(...) { ... }` do script (fecha no `}` de 4 espaços). */
 function extrai(nome) {
   const m = fonte.match(new RegExp(`\\n    function ${nome}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}`));
-  if (!m) throw new Error(`${nome} não encontrada em dashboard.js — o teste precisa ser reapontado`);
+  if (!m) throw new Error(`${nome} não encontrada no fonte do painel — o teste precisa ser reapontado`);
   // Funções de uma linha fecham na mesma linha: a regex acima as pega até o
   // próximo fechamento, então cada uma é conferida pelo nome no começo.
   return m[0];

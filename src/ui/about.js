@@ -1,4 +1,5 @@
-import { PERSON_LD_COMPLETO, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML, escape } from '../utils.js';
+import { PERSON_LD_COMPLETO, socialMetaHTML } from '../cartao.js';
+import { jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, escape } from '../html.js';
 
 // "Sobre" (About) page — mirrors privacy.js structure (same head, dark
 // theme, back link, footer). The only dynamic content is the agenda badge

@@ -8,10 +8,16 @@ import {
   CONTROLE_CODIGO_TENTATIVAS, CONTROLE_CODIGO_TENTATIVAS_ENDERECO_HORA, CORPO_FORMULARIO_MAX,
 } from './config.js';
 import { hashSenhaPrevia, senhaPreviaConfere } from './senha-previa.js';
-import {
-  noteDegraded, verifySession, validateSlug, getEvents, checkRateLimit, peekRateLimit, sha256Hex, takeToken, sendDriveCodeEmail, sendErrorAlert,
-  cotaDeEmail, haCotaDeEmail, saveEvents, aprovacaoLigada, lerFormulario, baseDaGaleria,
-} from './utils.js';
+import { noteDegraded } from './degradacao.js';
+import { verifySession } from './sessao.js';
+import { validateSlug } from './slug.js';
+import { getEvents, saveEvents } from './projetos.js';
+import { checkRateLimit, peekRateLimit, takeToken } from './limites.js';
+import { sha256Hex } from './cripto.js';
+import { sendDriveCodeEmail, sendErrorAlert, cotaDeEmail, haCotaDeEmail } from './email.js';
+import { aprovacaoLigada } from './termos.js';
+import { lerFormulario } from './corpo.js';
+import { baseDaGaleria } from './albuns.js';
 import {
   normalizaListaDeEmails, leListaDeEmails, gravaListaDeEmails, metodosDoControle, leControle, controleLigado, validadeDaGaleria, cookieDeControle,
   emailNaLista, chaveDoEmail, apagaCookieDeControle,
@@ -25,8 +31,8 @@ import { respondeCadeado } from './rota-acesso.js';
 import { respondeLimpando } from './limpa-navegador.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // Seis dígitos uniformes. Nada de `x % 1e6`: 2^32 não é múltiplo de 1e6 e o

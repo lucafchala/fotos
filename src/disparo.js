@@ -14,7 +14,8 @@
 import { leResumoDoIndexador, leVistoDoIndexador, normalizaBuscaLeituras } from './busca.js';
 import { ROSTO_FOTOS_POR_DIA } from './config.js';
 import { normalizaOcultas } from './drive.js';
-import { noteDegraded, sha256Hex } from './utils.js';
+import { noteDegraded } from './degradacao.js';
+import { sha256Hex } from './cripto.js';
 
 const REPO = 'lucafchala/fotos';
 const FLUXO = 'rosto.yml';
@@ -31,7 +32,7 @@ export const DISPARO_ESPERAS_S = [DISPARO_CRON_S, 1800, 6 * 3600];
 /** Uma volta completa por dia mesmo sem mudança: é ela que vence os 30 dias da foto que sumiu. */
 export const DISPARO_DIARIO_S = 24 * 3600;
 
-/** O segredo existe e tem cara de token? @param {Partial<import('./utils.js').Env>} env */
+/** O segredo existe e tem cara de token? @param {Partial<import('./tipos.js').Env>} env */
 export function tokenDeDisparo(env) {
   const t = String(env.GH_ACTIONS_TOKEN || '').trim();
   return t.length >= 20 ? t : '';
@@ -67,7 +68,7 @@ export async function indexadorRodando(token) {
 /**
  * Pede uma execução do workflow. `slug` restringe a rodada a um projeto.
  * Nunca lança e nunca devolve o token.
- * @param {Partial<import('./utils.js').Env>} env
+ * @param {Partial<import('./tipos.js').Env>} env
  * @param {{ slug?: string }} [opcoes]
  * @returns {Promise<{ ok: boolean, motivo: 'pedido'|'sem-token'|'rodando'|'erro' }>}
  */
@@ -96,7 +97,7 @@ const buscaLigada = e => !!e && !!e.slug && (e.buscaRosto === true || e.buscaTex
 /**
  * A conta de um projeto, ou `null` quando o indexador nunca contou. Conta só das
  * leituras não diz nada sobre os rostos de quem ligou a busca pelo rosto depois.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {any} e
  */
 async function contaDoProjeto(env, e) {
@@ -107,7 +108,7 @@ async function contaDoProjeto(env, e) {
 /**
  * A conta de cada projeto com a busca pelo rosto ligada. Só lê o que está
  * guardado (KV/D1); nada de AWS.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {any[]} eventos
  */
 export async function progressoDosProjetos(env, eventos) {
@@ -120,7 +121,7 @@ export async function progressoDosProjetos(env, eventos) {
 /**
  * Tudo que muda o trabalho do indexador num projeto, em 16 letras: o hash da lista
  * de cada pasta (D1), as fotos ocultas e as buscas ligadas. '' = não deu para saber.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {any} e
  */
 export async function assinaturaDoAlbum(env, e) {
@@ -143,7 +144,7 @@ export async function assinaturaDoAlbum(env, e) {
  *   'mudou'     o álbum não é mais o da última volta;
  *   'diaria'    a última volta completa faz mais de um dia;
  *   ''          nada.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {any} e
  * @param {number} [agora]
  * @returns {Promise<{ porque: 'sem-conta'|'pendente'|'mudou'|'diaria'|'', assinatura: string, pendentes: number }>}
@@ -164,7 +165,7 @@ const chaveDoPedido = slug => `rosto:pedido:${slug}`;
 
 /**
  * O cron: pede uma volta do indexador se algum projeto com busca precisa dela.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {any[]} eventos
  * @param {number} [agora]
  */

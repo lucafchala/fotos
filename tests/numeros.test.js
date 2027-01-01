@@ -7,7 +7,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { limpaCacheDrive } from '../src/drive.js';
 import worker from '../src/index.js';
-import { saveEvents, validateSlug } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { validateSlug } from '../src/slug.js';
 import { numerosDoAlbum, numerosHTML } from '../src/ui/numeros.js';
 import { comDatasDoDono } from '../src/ui/album.js';
 import { withDurableObjects } from './helpers/do.js';

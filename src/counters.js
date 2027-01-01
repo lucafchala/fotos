@@ -2,7 +2,8 @@
 // RateLimiter (janela fixa, balde de fichas, lease e a vez de gravar).
 
 import { DurableObject } from 'cloudflare:workers';
-import { toCount, hojeEmSaoPaulo, diaMenos } from './utils.js';
+import { toCount } from './contadores.js';
+import { hojeEmSaoPaulo, diaMenos } from './datas.js';
 import { METRICAS_RETENCAO_DIAS } from './config.js';
 
 // ---------------------------------------------------------------------------
@@ -310,7 +311,7 @@ export class Counter extends DurableObject {
     for (let i = 0; i < apagar.length; i += 128) await this.ctx.storage.delete(apagar.slice(i, i + 128));
   }
 
-  // Degradações (v3.11.0, src/utils.js `guardaDegradacoes`): a cópia que
+  // Degradações (v3.11.0, src/degradacao.js `guardaDegradacoes`): a cópia que
   // sobrevive à troca de isolate. Só na instância `degradacoes` — um objeto
   // separado do dos contadores, para não misturar com a série. Cada rótulo é
   // uma chave `g:<rótulo>` com o instante e o detalhe; a gravação poda o que

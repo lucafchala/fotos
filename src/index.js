@@ -23,7 +23,11 @@ import { ehPrevia, fetchDaPrevia } from './previa.js';
 import { retomaSumidas } from './sumiram.js';
 import { completaMedidas } from './voltaram.js';
 import { handleContasPagina, handleContasAPI } from './rota-contas.js';
-import { getEvents, getAgenda, CorpoGrandeDemais, EventosIlegiveis, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
+import { getEvents, getAgenda, EventosIlegiveis } from './projetos.js';
+import { CorpoGrandeDemais } from './corpo.js';
+import { noteDegraded, guardaDegradacoes, errMessage } from './degradacao.js';
+import { toCount } from './contadores.js';
+import { sendErrorAlert } from './email.js';
 import { insiste, MudouNoMeio } from './gravacao.js';
 import { disparoDoCron } from './disparo.js';
 import { releAlbunsParados } from './rele-albuns.js';
@@ -123,9 +127,9 @@ export {
 export { Counter, RateLimiter } from './counters.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
- * @typedef {import('./utils.js').Pedido} Pedido
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
+ * @typedef {import('./tipos.js').Pedido} Pedido
  */
 
 // Prefill text for the support form, keyed by the ?tema= query param — cosmetic
@@ -143,7 +147,7 @@ const TEMA_PREFILLS = {
 // KV guarda contador como string; `toCount()` é o portão que transforma lixo/
 // ausência em 0, para que um valor corrompido nunca vire "NaN" gravado de
 // volta (o que envenenaria a chave permanentemente). Implementação em
-// utils.js; reexportado aqui para não quebrar quem já importava daqui.
+// contadores.js; reexportado aqui para não quebrar quem já importava daqui.
 export { toCount };
 
 // Regexes de rota, hoisted para não recompilar um RegExp por requisição —

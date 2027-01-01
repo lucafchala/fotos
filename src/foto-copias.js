@@ -3,11 +3,13 @@
 
 import { apagaCopiasDaFoto, assinadorDeFotos } from './foto-rota.js';
 import { comCapasVisiveis, idDaCapa, normalizaOcultas } from './drive.js';
-import { albumAbertoAoPublico, albumListado, getEvents, noteDegraded } from './utils.js';
+import { albumAbertoAoPublico, albumListado } from './albuns.js';
+import { getEvents } from './projetos.js';
+import { noteDegraded } from './degradacao.js';
 import { signingSecret } from './respostas.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 /**
@@ -52,7 +54,7 @@ export async function comChaveDaFoto(env, slug, achados) {
  * público: com "Em breve" ela responde 404, e a página faria um pedido perdido
  * antes de cair no lh3 (a foto oculta nem chega à página, `comCapasVisiveis`). `CAPAS_NO_SITE = "0"` desliga.
  * @param {Env} env
- * @param {import('./utils.js').Evento} evento
+ * @param {import('./tipos.js').Evento} evento
  * @returns {Promise<((id: string) => string) | null>}
  */
 export async function assinadorDeCapas(env, evento) {
@@ -72,7 +74,7 @@ export async function assinadorDeCapas(env, evento) {
  * O mesmo para a home inteira (#137): o assinador de cada álbum que tem capa
  * pela rota. Só os das listas entram: os outros nem aparecem na home.
  * @param {Env} env
- * @param {import('./utils.js').Evento[]} eventos
+ * @param {import('./tipos.js').Evento[]} eventos
  * @returns {Promise<Map<string, (id: string) => string>>}
  */
 export async function assinaturasDasCapas(env, eventos) {

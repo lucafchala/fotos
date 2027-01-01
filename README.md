@@ -389,7 +389,7 @@ roteiros; o que cada um cobre, e como escrever outro, está em
 Para achar onde está cada coisa: `npm run mapa -- <termo>`.
 
 A galeria e o painel vão minificados (esbuild). Depois de mexer em
-`src/ui/galeria.js`, `src/ui/galeria-extra.js` ou `src/ui/dashboard.js`, rode `npm run build:min`; o teste
+`src/ui/galeria*.js` ou num `src/ui/painel-js-*.js`, rode `npm run build:min`; o teste
 `script-min` reprova se esquecer. Duas medições à mão (precisam de Chromium):
 `node --import ./scripts/node-com-workers.mjs scripts/mede-velocidade.mjs` (o
 painel) e `node scripts/mede-visualizador.mjs` (o visualizador).

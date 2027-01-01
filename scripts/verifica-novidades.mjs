@@ -21,7 +21,7 @@ import { mkdirSync } from 'node:fs';
 import { abreNavegador } from './roteiro.mjs';
 import { sobeWorker, entraNoPainel } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
-import { hashPassword } from '../src/utils.js';
+import { hashPassword } from '../src/cripto.js';
 import { normalizaListaDeEmails, gravaListaDeEmails } from '../src/controle.js';
 import { d1Sqlite } from '../tests/helpers/d1.js';
 import { r2Falso } from '../tests/helpers/r2.js';

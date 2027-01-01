@@ -1,6 +1,9 @@
-// Os Termos de uso (/termos). Texto novo sobe `TERMS_VERSION` (src/utils.js).
+// Os Termos de uso (/termos). Texto novo sobe `TERMS_VERSION` (src/termos.js).
 
-import { TERMS_VERSION, formatDatePT, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { TERMS_VERSION } from '../termos.js';
+import { formatDatePT } from '../datas.js';
+import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '../html.js';
+import { socialMetaHTML } from '../cartao.js';
 
 export function termsHTML() {
   return `<!DOCTYPE html>

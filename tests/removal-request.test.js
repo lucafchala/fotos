@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { handleRemovalRequest } from '../src/index.js';
-import { degradedHealth, resetDegraded } from '../src/utils.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { pedidosGravados, relogioAdiantavel } from './helpers/pedidos.js';
 
@@ -93,7 +93,7 @@ const baseEnv = (extra = {}) => withDurableObjects({
 async function coldHandler() {
   vi.resetModules();
   const index = await import('../src/index.js');
-  const utils = await import('../src/utils.js');
+  const utils = await import('../src/degradacao.js');
   utils.resetDegraded();
   return { handle: index.handleRemovalRequest, degraded: utils.degradedHealth };
 }

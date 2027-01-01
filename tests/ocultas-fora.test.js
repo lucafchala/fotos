@@ -3,7 +3,8 @@
 // foto tinha saído (6.25.0, #507). O dono vê essas fotos em Pedidos e decide.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker from '../src/index.js';
-import { resetDegraded, sessionRecord } from '../src/utils.js';
+import { resetDegraded } from '../src/degradacao.js';
+import { sessionRecord } from '../src/sessao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 import { painel } from './helpers/painel-dom.js';

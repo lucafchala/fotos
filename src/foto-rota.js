@@ -30,7 +30,8 @@
 import { r2TemEspaco } from './r2-limite.js';
 import { PRAZO_FOTO_GOOGLE_MS, PRAZO_COPIA_ORIGINAL_MS, ACESSO_CORTE_DIAS } from './config.js';
 import { idDriveValido, idDaCapa, urlLh3 } from './drive.js';
-import { sizedDriveThumb, driveSrcset, ogImageFor, OG_IMAGE_W, OG_IMAGE_H } from './utils.js';
+import { sizedDriveThumb, driveSrcset } from './urls.js';
+import { ogImageFor, OG_IMAGE_W, OG_IMAGE_H } from './cartao.js';
 import { assinaCurta, confereCurta } from './security.js';
 
 /** As larguras servidas; o pedido sobe para a próxima da lista. */

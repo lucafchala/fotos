@@ -5,7 +5,8 @@
 
 import { describe, it, expect } from 'vitest';
 import worker from '../src/index.js';
-import { saveEvents, eventYear } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { eventYear } from '../src/datas.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { withDurableObjects } from './helpers/do.js';
 

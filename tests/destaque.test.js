@@ -9,7 +9,7 @@
 //  5. o painel tem o interruptor e grava o campo (faltou até a 3.4.0).
 import { describe, it, expect, vi } from 'vitest';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, destaqueParaApi, destaqueEmbedJs, DESTAQUE_CSS, DESTAQUE_EMBED_JS } from '../src/ui/destaque.js';
-import { albumLancado } from '../src/utils.js';
+import { albumLancado } from '../src/albuns.js';
 import { OG_ENTRENOS } from '../src/content/og-entrenos.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { normalizeEventFields } from '../src/index.js';

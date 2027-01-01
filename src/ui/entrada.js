@@ -16,7 +16,7 @@
 // O que a pessoa digita nunca entra na página como HTML: tudo é textContent.
 // JS dentro de template literal: sem crase, dollar-chave e barra invertida.
 
-import { escape } from '../utils.js';
+import { escape } from '../html.js';
 import { honeypotFieldHTML, HONEYPOT_FIELD } from '../security.js';
 import { PALETA_ALBUM as P, CONTROLE_CODIGO_TTL_SECS } from '../config.js';
 import { pagina, CSS_CADEADO, ICONE_CADEADO } from './acesso.js';

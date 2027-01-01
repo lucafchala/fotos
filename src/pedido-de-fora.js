@@ -6,14 +6,17 @@
 // nada mostra onde ela está no Drive, e o mesmo arquivo pode voltar pela pasta. Com ela,
 // o pedido segue o caminho de todos (src/rota-pedidos.js), com prazo e lembrete.
 
-import { generateId, getEvents, hojeEmSaoPaulo, noteKvFailure } from './utils.js';
+import { generateId } from './slug.js';
+import { getEvents } from './projetos.js';
+import { hojeEmSaoPaulo } from './datas.js';
+import { noteKvFailure } from './degradacao.js';
 import { EMAIL_RE, GALERIA_REMOCAO_MOTIVOS } from './config.js';
 import { checkAuth, jsonErr, jsonOk, readJsonBody } from './respostas.js';
 import { gravaPedido, lePedido } from './pedidos.js';
 import { fotoDoLink, fotoNoPedido } from './mesma-foto.js';
 import { normalizaOcultas } from './drive.js';
 
-/** @typedef {import('./utils.js').Env} Env */
+/** @typedef {import('./tipos.js').Env} Env */
 
 /** O pedido mais antigo que dá para registrar. Antes disto, é erro de digitação. */
 export const PEDIDO_DE_FORA_DIAS = 90;

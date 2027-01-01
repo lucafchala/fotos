@@ -11,7 +11,11 @@ import { GALERIA_EXTRA_JS } from './galeria-extra.js';
 import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { albumHTML, ordemDaLinha } from './album.js';
-import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, escape, jsonParaScript, origemDoAlbum, formatDatePT, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, isRestrictedAccess } from '../utils.js';
+import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, origemDoAlbum } from '../albuns.js';
+import { escape, jsonParaScript, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML } from '../html.js';
+import { formatDatePT } from '../datas.js';
+import { socialMetaHTML, previewDescription } from '../cartao.js';
+import { isRestrictedAccess } from '../termos.js';
 import { urlLh3, comCapasVisiveis, descreveRenovacao, capVazio, projetoDoAutorPadrao } from '../drive.js';
 import { urlFoto, cartaoPeloSite } from '../foto-rota.js';
 import { TURNSTILE_SITE_KEY, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO, AUTOR_PADRAO } from '../config.js';
@@ -19,7 +23,7 @@ import { TURNSTILE_SITE_KEY, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO, AUTOR_PADRA
 
 /**
  * @param {{
- *   event: import('../utils.js').Evento,
+ *   event: import('../tipos.js').Evento,
  *   caps: import('../drive.js').CapitulosDrive,
  *   resumo: Record<string, import('../drive.js').ResumoCap>,
  *   ocultas: string[],

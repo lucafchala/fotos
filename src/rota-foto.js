@@ -4,7 +4,11 @@
 import { lerRotaFoto, lerChaveFoto, respondeFoto, assinaturaDaFotoConfere, fotoDeCapaDoEvento } from './foto-rota.js';
 import { normalizaOcultas } from './drive.js';
 import { fotoNoSnapshot } from './snapshot.js';
-import { getEvents, verifySession, albumAbertoAoPublico, noteKvFailure, exigeAprovacao } from './utils.js';
+import { getEvents } from './projetos.js';
+import { verifySession } from './sessao.js';
+import { albumAbertoAoPublico } from './albuns.js';
+import { noteKvFailure } from './degradacao.js';
+import { exigeAprovacao } from './termos.js';
 import { temAcesso } from './acesso.js';
 import { controleLigado, validadeDaGaleria } from './controle.js';
 import { signingSecret } from './respostas.js';
@@ -13,7 +17,7 @@ import { indexadorAutorizado } from './busca-regras.js';
 import { portaoDoProjeto } from './rota-entrada.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 // ---------------------------------------------------------------------------

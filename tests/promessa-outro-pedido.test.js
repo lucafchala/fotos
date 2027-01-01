@@ -5,7 +5,7 @@
 // esperava a do outro tem de refazer no próprio pedido, não cair num 500.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { limpaCacheDrive, leComRenovacao } from '../src/drive.js';
-import { ehPromessaDeOutroPedido } from '../src/utils.js';
+import { ehPromessaDeOutroPedido } from '../src/degradacao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';
 import { d1Sqlite } from './helpers/d1.js';

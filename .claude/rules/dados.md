@@ -1,6 +1,9 @@
 ---
 paths:
-  - "src/utils.js"
+  - "src/projetos.js"
+  - "src/sessao.js"
+  - "src/degradacao.js"
+  - "src/contadores.js"
   - "src/gravacao.js"
   - "src/counters.js"
   - "src/backup.js"

@@ -4,7 +4,7 @@
 // salvar exige sessão.
 import { describe, it, expect, vi } from 'vitest';
 import { withDurableObjects } from './helpers/do.js';
-import { limpaAgenda, AGENDA_MAX_LEN } from '../src/utils.js';
+import { limpaAgenda, AGENDA_MAX_LEN } from '../src/projetos.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { aboutHTML } from '../src/ui/about.js';
 import { dashboardHTML } from './helpers/painel-inline.js';

@@ -5,7 +5,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { aplicaSenhaEditora } from '../src/index.js';
-import { getEvents, saveEvents, resetDegraded, degradedHealth, sessionRecord } from '../src/utils.js';
+import { getEvents, saveEvents } from '../src/projetos.js';
+import { resetDegraded, degradedHealth } from '../src/degradacao.js';
+import { sessionRecord } from '../src/sessao.js';
 import { gravaVersionado, leVersionado, insiste, MudouNoMeio } from '../src/gravacao.js';
 import { getContas, gravaContas } from '../src/rota-contas.js';
 import { readJsonBody } from '../src/respostas.js';
@@ -232,7 +234,7 @@ describe('o que não pode sair do lugar quando o pedido é refeito', () => {
     /** @type {string[]} */
     const faltam = [];
     let vistas = 0;
-    for (const arq of readdirSync(src).filter(f => f.endsWith('.js') && !['index.js', 'utils.js', 'gravacao.js'].includes(f))) {
+    for (const arq of readdirSync(src).filter(f => f.endsWith('.js') && !['index.js', 'projetos.js', 'gravacao.js'].includes(f))) {
       const partes = readFileSync(new URL(arq, src), 'utf8').split(/^(?=(?:export )?(?:async )?function )/m);
       const nome = (/** @type {string} */ p) => /^(?:export )?(?:async )?function (\w+)/.exec(p)?.[1] || '';
       let quem = partes.filter(p => /\b(saveEvents|gravaContas)\(env/.test(p) && nome(p) !== 'gravaContas').map(nome);

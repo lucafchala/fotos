@@ -5,7 +5,7 @@
 // .test.js de dentro de outro registraria os testes dele de novo, em dobro.
 
 import { varreBlocos } from './trechos.js';
-import { loginHTML } from '../../src/ui/dashboard.js';
+import { loginHTML } from '../../src/ui/login.js';
 import { dashboardHTML } from './painel-inline.js';
 import { galleryHTML } from '../../src/ui/gallery.js';
 import { eventHTML } from '../../src/ui/event.js';

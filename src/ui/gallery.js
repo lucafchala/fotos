@@ -3,7 +3,12 @@
 import { capaDoCartao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, jsonParaScript, PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, formatDateCurta, formatDatePT, sortEvents, eventYear, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
+import { escape, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, analyticsBeaconHTML } from '../html.js';
+import { PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, socialMetaHTML, previewDescription } from '../cartao.js';
+import { formatDateCurta, formatDatePT, sortEvents, eventYear } from '../datas.js';
+import { perfBootScript } from '../perf-pagina.js';
+import { safeUrl } from '../urls.js';
+import { albumListado } from '../albuns.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 const SITE_TITLE = 'Fotos de Luca F. Chala · Eventos, formaturas e viagens';
@@ -37,7 +42,7 @@ const SOON_WIDTHS = [320];
 const SOON_FEATURED_WIDTHS = [640];
 
 /**
- * @param {import('../utils.js').Evento[]} events
+ * @param {import('../tipos.js').Evento[]} events
  * @param {string|null} analyticsToken
  * @param {string} [nonce]
  * @param {string} [agenda] selo de agenda (#211); vazio, nada aparece
@@ -51,13 +56,13 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
   const visible = sortEvents(safe.filter(e => albumListado(e)));
   // Destaque máximo (v3.3): álbum marcado, lançado ou em contagem (src/ui/destaque.js).
   const destaque = albumEmDestaque(safe);
-  /** @type {import('../utils.js').Evento[]} */
+  /** @type {import('../tipos.js').Evento[]} */
   const pinned = [];
-  /** @type {import('../utils.js').Evento[]} */
+  /** @type {import('../tipos.js').Evento[]} */
   const rest = [];
   for (const e of visible) (e.pinned === true ? pinned : rest).push(e);
 
-  /** @param {import('../utils.js').Evento} e */
+  /** @param {import('../tipos.js').Evento} e */
   const yearOf = eventYear;
 
   // Uma <picture> em vez de uma <img> solta: o `<source type="image/webp">`
@@ -70,7 +75,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
   // simples com o `src` de sempre, que é o comportamento certo para um host
   // cujas larguras não controlamos.
   /**
-   * @param {import('../utils.js').Evento} e o álbum dono da capa
+   * @param {import('../tipos.js').Evento} e o álbum dono da capa
    * @param {string} base URL já normalizada por safeUrl()
    * @param {number[]} widths
    * @param {string} sizes
@@ -92,11 +97,11 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
   // O cartão abre a PÁGINA DO PROJETO (02/12/2026, pedido do dono; desfaz a
   // "galeria direta" de 01/12): a descrição, os créditos e os vídeos moram
   // nela, e o botão "Ver e baixar as fotos" leva à galeria.
-  /** @param {import('../utils.js').Evento} e */
+  /** @param {import('../tipos.js').Evento} e */
   const destinoDoCartao = e => `/${e.slug}`;
 
   /**
-   * @param {import('../utils.js').Evento} e
+   * @param {import('../tipos.js').Evento} e
    * @param {{ hidden?: boolean, featured?: boolean, pinned?: boolean, priority?: boolean, year?: string }} [opts]
    */
   const cardHTML = (e, { hidden = false, featured = false, pinned: isPinned = false, priority = false, year = yearOf(e) } = {}) => {

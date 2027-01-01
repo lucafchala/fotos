@@ -13,9 +13,9 @@
 // pasta), numa passada só: ~40 ms com 16 mil fotos.
 
 import { idDriveValido, normalizaOcultas } from './drive.js';
-import { noteDegraded } from './utils.js';
+import { noteDegraded } from './degradacao.js';
 
-/** @typedef {import('./utils.js').Evento} Evento */
+/** @typedef {import('./tipos.js').Evento} Evento */
 /** @typedef {{ slug: string, id: string, evento?: string, live?: string }} Copia de que projeto, o identificador dela lá, o evento do álbum em que está e, no Live Photo, o do vídeo */
 
 /** @typedef {{ id: string, nome?: string, medidas?: number[] }} Procurada a foto; com o nome e [largura, altura, bytes], quando quem procura os guardou */

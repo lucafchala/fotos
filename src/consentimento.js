@@ -2,11 +2,11 @@
 // colunas, o hash dos Termos, a exportação em CSV e a retenção.
 
 import { termsHTML } from './ui/terms.js';
-import { csvResponse } from './utils.js';
+import { csvResponse } from './csv.js';
 import { checkAuth, jsonErr } from './respostas.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 export const CONSENT_RETENTION_DAYS = 1825; // image-use consent rows purged after this (~5 anos — prazo prescricional de reparação civil)

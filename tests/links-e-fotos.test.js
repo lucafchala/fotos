@@ -8,7 +8,7 @@
 import { limpaMemoDoR2 } from '../src/r2-limite.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { rotaDoDominioDeAlbum } from '../src/index.js';
-import { baseDaGaleria, enderecoDoEvento } from '../src/utils.js';
+import { baseDaGaleria, enderecoDoEvento } from '../src/albuns.js';
 import { lerRotaFoto, respondeFoto, larguraServida, urlFoto, larguraDaCapa } from '../src/foto-rota.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 

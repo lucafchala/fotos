@@ -9,7 +9,7 @@
 //  2. TODO envio conta nela — o código por e-mail e os alertas também;
 //  3. os alertas ao dono têm vagas que o resto do site não gasta.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cotaDeEmail, sendErrorAlert, sendLoginAlert } from '../src/utils.js';
+import { cotaDeEmail, sendErrorAlert, sendLoginAlert } from '../src/email.js';
 import { EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 
@@ -102,8 +102,8 @@ describe('cada envio do site conta no teto', () => {
     return /** @type {any} */ (withDurableObjects({ RESEND_API_KEY: 're_x', ADMIN_EMAIL: 'dono@site.test', FOTOS }));
   };
 
-  it('a lista acima cobre todo send* do utils (o do código é conferido por quem o chama)', async () => {
-    const utils = await import('../src/utils.js');
+  it('a lista acima cobre todo send* do src/email.js (o do código é conferido por quem o chama)', async () => {
+    const utils = await import('../src/email.js');
     const todos = Object.keys(utils).filter(k => /^send\w+(Email|Alert)$/.test(k) && k !== 'sendDriveCodeEmail');
     expect(Object.keys(envios).sort()).toEqual(todos.sort());
   });
@@ -112,7 +112,7 @@ describe('cada envio do site conta no teto', () => {
     it(`${nome}: com o teto gasto nada vai ao Resend; com vaga, vai`, async () => {
       // Um dia por envio: as travas de tempo dos alertas vivem no módulo.
       vi.setSystemTime(new Date(Date.UTC(2027, 0, 2 + i * 3, 12)));
-      const utils = await import('../src/utils.js');
+      const utils = await import('../src/email.js');
       const mandados = vi.fn(async () => Response.json({ id: 'x' }));
       vi.stubGlobal('fetch', mandados);
       const gasto = ambiente();
@@ -135,7 +135,7 @@ describe('o código por e-mail conta no teto do site', () => {
     const store = new Map();
     const FOTOS = { async get(/** @type {string} */ k) { return store.get(k) ?? null; }, async put(/** @type {string} */ k, /** @type {string} */ v) { store.set(k, v); }, async delete() {}, async list() { return { keys: [], list_complete: true, cursor: null }; } };
     const env = /** @type {any} */ (withDurableObjects({ FOTOS, RESEND_API_KEY: 're_x', ADMIN_EMAIL: 'dono@site.test', SIGNING_SECRET: 's'.repeat(48), TURNSTILE_SECRET_KEY: 'ts' }));
-    const { saveEvents } = await import('../src/utils.js');
+    const { saveEvents } = await import('../src/projetos.js');
     await saveEvents(env, [{ id: '1', slug: 'projeto-comum', title: 'Projeto', accessType: 'public', gate: 'email', driveUrl: 'https://drive.google.com/drive/folders/RAIZ_PASTA_0001' }]);
     const { handleDriveCode, mintDriveNonce } = await import('../src/index.js');
     const pedeCodigo = async (/** @type {string} */ email) => handleDriveCode(new Request('https://fotos.lucafchala.com/api/drive-code', {

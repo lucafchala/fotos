@@ -9,7 +9,7 @@ import worker, { mintFormToken } from '../src/index.js';
 import { colecoes, MARCA_SAIU, saiuDaBusca } from '../src/rosto.js';
 import { aplicaSenhaEditora } from '../src/rota-previa.js';
 import { cookieDeAcesso, esqueceCancelados, chaveDaSelfie } from '../src/acesso.js';
-import { saveEvents, getEvents } from '../src/utils.js';
+import { saveEvents, getEvents } from '../src/projetos.js';
 import { ACESSO_CONFERENCIAS_DIA } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';

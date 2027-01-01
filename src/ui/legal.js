@@ -1,4 +1,7 @@
-import { footerLegalLinksHTML, FOOTER_CSS, TERMS_VERSION, PRIVACY_UPDATED, formatDatePT, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '../html.js';
+import { TERMS_VERSION, PRIVACY_UPDATED } from '../termos.js';
+import { formatDatePT } from '../datas.js';
+import { socialMetaHTML } from '../cartao.js';
 import { LEGAL_DOCS } from '../content/legal-docs.js';
 
 // Central de Transparência — hub que reúne privacidade, termos, segurança e

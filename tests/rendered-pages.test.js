@@ -30,7 +30,9 @@ import { aboutHTML } from '../src/ui/about.js';
 import { supportHTML } from '../src/ui/support.js';
 import { privacyHTML } from '../src/ui/privacy.js';
 import { termsHTML } from '../src/ui/terms.js';
-import { perfBootScript, degradedHealth, resetDegraded, fontPreloadHTML, fontFaceCSS } from '../src/utils.js';
+import { perfBootScript } from '../src/perf-pagina.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { fontPreloadHTML, fontFaceCSS } from '../src/html.js';
 import { TURNSTILE_SITE_KEY } from '../src/config.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -691,7 +693,7 @@ describe('JSON-LD da página de projeto', () => {
 describe('beacon da Web Analytics', () => {
   // O atributo data-cf-beacon é delimitado por ASPA SIMPLES e JSON.stringify
   // não escapa `'`. Era a mesma linha copiada na galeria e na página de
-  // projeto — virou função em utils.js justamente porque a correção precisava
+  // projeto — virou função em html.js justamente porque a correção precisava
   // valer nas duas, e uma delas ficaria para trás (foi como o leitor de cookie
   // de sessão divergiu).
   it('sobrevive a um token com apóstrofo, nas duas páginas', () => {

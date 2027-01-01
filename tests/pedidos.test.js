@@ -4,7 +4,7 @@ import {
   listaPedidos, lePedido, migraLegado, podaResolvidos, regravaPedido, chavePedido, CHAVE_LEGADA,
   LOTE_DE_LEITURA, JANELA_MESMA_CHAVE_MS,
 } from '../src/pedidos.js';
-import { resetDegraded, degradedHealth } from '../src/utils.js';
+import { resetDegraded, degradedHealth } from '../src/degradacao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { pedidosGravados, relogioAdiantavel } from './helpers/pedidos.js';
 

@@ -19,7 +19,7 @@ import worker, { mintFormToken } from '../src/index.js';
 import { colecoes, MARCA_SAIU } from '../src/rosto.js';
 import { desfazUmaSaida, registraSaida } from '../src/saidas.js';
 import { gravaEstadoDoIndexador, ajusteDoAlbum, comOAlbumDeHoje } from '../src/busca.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { AQUECE_LARGURAS, ROSTO_AUSENTE_DIAS, ROSTO_AUSENTES_AVISO } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';

@@ -1,14 +1,14 @@
 // Disparo do indexador pelo Worker (#349): o helper, o cron, a rota "Indexar
 // agora" (só dono, limite de 2 min), a rota de progresso e o indicador do painel.
-import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { disparaIndexador, disparoDoCron, tokenDeDisparo } from '../src/disparo.js';
-import { cardProjetoPainel } from '../src/ui/dashboard.js';
+import { cardProjetoPainel } from '../src/ui/painel-cartao.js';
 import { ROSTO_FOTOS_POR_DIA } from '../src/config.js';
 import { gravaEstadoDoIndexador, gravaVistoDoIndexador } from '../src/busca.js';
 import { withDurableObjects } from './helpers/do.js';
+import { fonteDoPainel } from './helpers/fonte.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 const SESSAO = 'e'.repeat(64);
@@ -181,7 +181,7 @@ describe('o painel', () => {
     expect(html).toContain('id="rosto-topo"');
     expect(html).toContain('data-onclick="indexarAgora"');
     // O script do painel vai minificado (build:min); o texto e a cadência dele ficam no fonte.
-    const fonte = readFileSync(new URL('../src/ui/dashboard.js', import.meta.url), 'utf8');
+    const fonte = fonteDoPainel();
     expect(fonte).toContain("'Rostos: tudo indexado'");
     expect(fonte).toMatch(/setTimeout\(carregaRostos,\s*20000\)/);
   });

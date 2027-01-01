@@ -2,7 +2,8 @@
 // fotos ocultas.
 
 import { idDriveValido, normalizaFaixa, normalizaOcultas, normalizaPendentes } from './drive.js';
-import { getEvents, saveEvents, verifySession } from './utils.js';
+import { getEvents, saveEvents } from './projetos.js';
+import { verifySession } from './sessao.js';
 import { readJsonBody, jsonOk, jsonErr, checkAuth } from './respostas.js';
 import { CAP_SLUG_RE } from './galeria-acesso.js';
 import { autorizaNoAlbum } from './rota-previa.js';
@@ -14,7 +15,7 @@ import { lugaresDasFotos, ondeAparecem } from './mesma-foto.js';
 import { saiuAPedido } from './rota-pedidos.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 /**

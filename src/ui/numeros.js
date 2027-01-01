@@ -4,7 +4,8 @@
 // (drive.js, registraResumo), com as datas do dono por cima (comDatasDoDono):
 // nenhuma leitura nova do Drive, nenhum dado de visitante.
 
-import { escape, fontFaceAlbumCSS, marcaDoAlbum } from '../utils.js';
+import { escape, fontFaceAlbumCSS } from '../html.js';
+import { marcaDoAlbum } from '../albuns.js';
 import { CORES_DO_ALBUM, PAPEL_DO_ALBUM, mesDoEvento } from './album.js';
 import { PALETA_ALBUM as P } from '../config.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';

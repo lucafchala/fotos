@@ -15,7 +15,10 @@ import { insiste } from './gravacao.js';
 import { medidasNoBanco } from './mesma-foto.js';
 import { gravaPedido, listaPedidos, mandouRemover } from './pedidos.js';
 import { fotosDaListagem } from './snapshot.js';
-import { checkRateLimit, getEvents, noteDegraded, saveEvents, sendVoltaramAlert } from './utils.js';
+import { checkRateLimit } from './limites.js';
+import { getEvents, saveEvents } from './projetos.js';
+import { noteDegraded } from './degradacao.js';
+import { sendVoltaramAlert } from './email.js';
 
 /**
  * Nome e bytes num texto só. Sem o " (1)" que o aparelho põe em quem baixa de novo.
@@ -24,7 +27,7 @@ import { checkRateLimit, getEvents, noteDegraded, saveEvents, sendVoltaramAlert 
  */
 const chave = (nome, bytes) => String(nome || '').normalize('NFC').toLowerCase().replace(/(?: ?\(\d{1,3}\))+(?=\.[a-z0-9]{1,5}$)/, '') + '|' + Number(bytes);
 
-/** Os arquivos que um pedido em vigor mandou tirar do ar. @param {import('./utils.js').Env} env */
+/** Os arquivos que um pedido em vigor mandou tirar do ar. @param {import('./tipos.js').Env} env */
 async function removidos(env) {
   const mandados = (await listaPedidos(env)).filter(r => r.fotoId && r.fotoNome && Array.isArray(r.fotoMedidas) && mandouRemover(r));
   return new Set(mandados.map(r => chave(r.fotoNome, r.fotoMedidas[2])));
@@ -33,7 +36,7 @@ async function removidos(env) {
 /**
  * Quem envia: este arquivo é o de uma foto que saiu a pedido? Sem conseguir ler os
  * pedidos, o arquivo passa, e a leitura da pasta confere de novo.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {string} nome
  * @param {number} bytes
  */
@@ -51,7 +54,7 @@ export async function foiRemovido(env, nome, bytes) {
  * fica oculto na mesma leitura, e o dono recebe um e-mail com o link.
  * Só o que é NOVO na pasta: o que já estava lá quando o pedido foi decidido
  * é o "Ainda no ar" do painel, e quem decide é o dono. Nunca lança.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {{ evento: Record<string, any>, capitulo: string }} info
  * @param {unknown} anterior a listagem de antes
  * @param {unknown} nova a recém-lida
@@ -97,7 +100,7 @@ export async function ocultaAsQueVoltaram(env, { evento, capitulo }, anterior, n
  * O pedido de antes da 6.22.0 não guardava as medidas da foto, e sem elas o arquivo
  * não é reconhecido. Enquanto ele está em alguma pasta, o banco sabe. Roda uma vez
  * por dia; cada pedido é completado uma vez só.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @returns {Promise<number>} quantos pedidos foram completados
  */
 export async function completaMedidas(env) {

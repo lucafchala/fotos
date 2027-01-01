@@ -27,7 +27,7 @@
 import { CONTROLE_DIAS_PADRAO, CONTROLE_DIAS_MAX, CONTROLE_LISTA_MAX, VALIDADE_AVISO_DIAS, EMAIL_RE } from './config.js';
 import { signToken, verifyToken } from './security.js';
 
-/** @typedef {import('./utils.js').Evento} Evento */
+/** @typedef {import('./tipos.js').Evento} Evento */
 
 /** @param {Evento | undefined | null} e */
 export const controleLigado = e => !!e && e.accessType !== 'aprovacao'
@@ -111,7 +111,7 @@ const DOMINIO_RE = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-
 /**
  * Um endereço ou domínio, sem o apelido `+` e com os pontos do Gmail
  * desfeitos: a mesma regra do código do portão do Drive (emailCanonico em
- * utils.js, repetida aqui em duas linhas para o módulo não depender dele).
+ * email.js, repetida aqui em duas linhas para o módulo não depender dele).
  * @param {string} email em minúsculas, já com formato de e-mail
  * @returns {{ ok: true, chave: string, dominio: string } | { ok: false }}
  */

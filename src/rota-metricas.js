@@ -3,10 +3,13 @@
 //
 // O estado daqui (`perfErrJanela`, `perfSomaJanela`) existe uma vez só, por isolate.
 
-import {
-  getEvents, readCounters, readSerie, hojeEmSaoPaulo, diaMenos, validateSlug, readTopFotos, verifySession, noteKvFailure, limparMensagemErro,
-  PERF_ERR_MAX,
-} from './utils.js';
+import { getEvents } from './projetos.js';
+import { readCounters, readSerie, readTopFotos } from './contadores.js';
+import { hojeEmSaoPaulo, diaMenos } from './datas.js';
+import { validateSlug } from './slug.js';
+import { verifySession } from './sessao.js';
+import { noteKvFailure } from './degradacao.js';
+import { limparMensagemErro, PERF_ERR_MAX } from './perf-pagina.js';
 import { checkAuth, jsonOk, jsonErr, adminHtml, redirect, notFound, readJsonBody } from './respostas.js';
 import { alvoDaGaleria, urlLh3, parseCreditos, comCapasVisiveis, normalizaOcultas } from './drive.js';
 import { METRICAS_DIAS_MAX, GATE_METODOS } from './config.js';
@@ -14,7 +17,7 @@ import { relatorioHTML } from './ui/relatorio.js';
 import { PAINEL_INDISPONIVEL_HTML } from './rota-login.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 // ---------------------------------------------------------------------------
@@ -289,7 +292,7 @@ export async function handleRelatorioPage(request, env, slug, url, nonce) {
 }
 
 // Beacon de performance real dos visitantes (um por visita, amostrado a 10%
-// no cliente — ver perfBootScript em utils.js). Além dos tempos de carga leva
+// no cliente — ver perfBootScript em perf-pagina.js). Além dos tempos de carga leva
 // INP e CLS (PerformanceObserver) e até PERF_ERR_MAX erros de JavaScript da
 // visita, já sem URL/e-mail/token (ver limparMensagemErro).
 //

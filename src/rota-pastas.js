@@ -2,7 +2,9 @@
 // QR do projeto.
 
 import { listaApagadas, opcoesDaLista } from './sumiram.js';
-import { getEvents, origemDoAlbum, enderecoDoAlbum, exigeAprovacao } from './utils.js';
+import { getEvents } from './projetos.js';
+import { origemDoAlbum, enderecoDoAlbum } from './albuns.js';
+import { exigeAprovacao } from './termos.js';
 import { SUMIRAM_RETENCAO_DIAS } from './config.js';
 import { checkAuth, jsonOk, jsonErr, SITE_URL } from './respostas.js';
 import { qrLinhas } from './qr.js';
@@ -12,14 +14,14 @@ import { CAP_SLUG_RE } from './galeria-acesso.js';
 import { comChaveDaFoto } from './foto-copias.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 /**
  * "Fotos apagadas recentemente" de um projeto (últimos 30 dias; ver
  * src/sumiram.js e migrations/0004). Só o dono.
  * @param {Request} request
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {URL} url
  */
 export async function handleGaleriaApagadas(request, env, url) {

@@ -8,7 +8,13 @@ import {
   DriveError, registraResumo, comPrefixoDeCapitulo, politicaDoInstagram, planoPago, capVazio, achaFoto, achaArquivo, ehVideo, urlOriginal, erroDaApi,
   idDriveValido, idDaCapa, comCapasVisiveis,
 } from './drive.js';
-import { getEvents, baseDaGaleria, verifySession, albumLancado, isRestrictedAccess, exigeAprovacao, filhosDoAlbum, bumpCounter, takeToken, escape } from './utils.js';
+import { getEvents } from './projetos.js';
+import { baseDaGaleria, albumLancado, filhosDoAlbum } from './albuns.js';
+import { verifySession } from './sessao.js';
+import { isRestrictedAccess, exigeAprovacao } from './termos.js';
+import { bumpCounter } from './contadores.js';
+import { takeToken } from './limites.js';
+import { escape } from './html.js';
 import { html, notFound, signingSecret, mintFormToken, adminHtml, redirect, tooManyRequests, contentDisposition, jsonOk, errorPage, jsonErr } from './respostas.js';
 import { podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO, escopoDaRemocao } from './galeria-acesso.js';
 import { ajudaHTML } from './ui/ajuda.js';
@@ -39,8 +45,8 @@ import { dataSecurityHeaders } from './security.js';
 import { qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**

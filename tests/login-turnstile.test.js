@@ -12,8 +12,9 @@
 
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import worker, { handleLogin } from '../src/index.js';
-import { degradedHealth, resetDegraded, hashPassword } from '../src/utils.js';
-import { loginHTML } from '../src/ui/dashboard.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { hashPassword } from '../src/cripto.js';
+import { loginHTML } from '../src/ui/login.js';
 import { TURNSTILE_SITE_KEY } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { varreBlocos } from './helpers/trechos.js';

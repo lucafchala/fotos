@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { hashPassword } from '../src/utils.js';
+import { hashPassword } from '../src/cripto.js';
 import { withDurableObjects } from './helpers/do.js';
 
 // Queda de KV FORA do caminho das fotos (issue #118).
@@ -70,7 +70,7 @@ const enviosResend = () => globalThis.fetch.mock.calls.filter(([u]) => hostDe(u)
 async function isolateFrio() {
   vi.resetModules();
   const index = await import('../src/index.js');
-  const utils = await import('../src/utils.js');
+  const utils = await import('../src/degradacao.js');
   utils.resetDegraded();
   return { worker: index.default, index, degradacoes: utils.degradedHealth };
 }

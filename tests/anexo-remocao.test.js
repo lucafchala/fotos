@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { stripImageMetadata, resetDegraded } from '../src/utils.js';
+import { stripImageMetadata } from '../src/metadados.js';
+import { resetDegraded } from '../src/degradacao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { pedidosGravados, relogioAdiantavel } from './helpers/pedidos.js';
 

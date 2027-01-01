@@ -13,11 +13,12 @@
 //
 // A lista é lida sob demanda e guardada por GALERIA_LISTA_TTL_S na memória do
 // isolate e na Cache API (grátis, sem cota de escrita — o mesmo padrão da cópia
-// da lista de eventos em utils.js). A lista não gasta escrita de KV (o resumo
+// da lista de eventos em projetos.js). A lista não gasta escrita de KV (o resumo
 // dos capítulos, mais abaixo, gasta poucas).
 
 import { lerSnapshot, gravaSnapshot, comEmConferido, acertaPastasDoProjeto } from './snapshot.js';
-import { tomaLease, soltaLease, ehPromessaDeOutroPedido } from './utils.js';
+import { tomaLease, soltaLease } from './limites.js';
+import { ehPromessaDeOutroPedido } from './degradacao.js';
 import { creditoDaDescricao } from './envio.js';
 import {
   GALERIA_LISTA_TTL_S, GALERIA_PERIODOS_S, GALERIA_SNAPSHOT_MEM_S, GALERIA_MAX_FOTOS, GALERIA_MAX_PASTAS,
@@ -810,7 +811,7 @@ export function normalizaProporcoes(v) {
  * Mede as capas que ainda não têm proporção conhecida. Devolve o mapa só das
  * capas da lista atual (capa retirada some do mapa). Falha de uma medição
  * deixa a capa de fora — a página cai no 3:2 de antes, nada quebra.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {string[]} urls fotos de capa do evento
  * @param {(id: string) => string} idDe extrai o ID do Drive da URL
  * @param {unknown} [conhecidas] o mapa já gravado no evento
@@ -1510,7 +1511,7 @@ export function normalizaPendentes(v, ocultas) {
  * houver, a primeira capa de capítulo escolhida (`capasEventos`). Só o próprio
  * registro do evento: nada de leitura nova ao Drive na home. Nunca uma foto
  * oculta (`comCapasVisiveis`).
- * @param {import('./utils.js').Evento} registro
+ * @param {import('./tipos.js').Evento} registro
  * @returns {string}
  */
 export function capaDoCartao(registro) {
@@ -2401,7 +2402,7 @@ const envioFresco = g => Date.now() - Date.parse(g.em) < (g.completo ? ENVIO_TTL
  * capítulo e por subpasta, até ENVIO_MAX_CHAMADAS). Guardada na memória do
  * isolate, na Cache API e no KV; vencida, é servida na hora e relida em
  * segundo plano (leComRenovacao, a mesma regra da galeria).
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {CapitulosDrive} caps
  * @param {unknown} creditos o campo de créditos do projeto
  * @param {{ ctx?: { waitUntil?: (p: Promise<any>) => void }, atualizar?: boolean }} [opts]

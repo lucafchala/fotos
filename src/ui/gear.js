@@ -1,4 +1,5 @@
-import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '../html.js';
+import { socialMetaHTML } from '../cartao.js';
 
 // Static "Equipamento" (gear list) page — mirrors about.js's structure (same
 // head, back link, footer, CSS var schema for prefers-color-scheme light

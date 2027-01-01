@@ -14,9 +14,10 @@ import jsQR from 'jsqr';
 import worker from '../src/index.js';
 import { qrMatriz, qrLinhas, QR_VERSAO_MAX } from '../src/qr.js';
 import { limpaCacheDrive, slugBaseDeCapitulo } from '../src/drive.js';
-import { saveEvents, validateSlug } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { validateSlug } from '../src/slug.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/painel-cartao.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 

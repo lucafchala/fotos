@@ -10,7 +10,7 @@
 //  3. o teto global cabe o público do dia, e a cota da AWS mora num lugar só.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken } from '../src/index.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import {
   ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_PUBLICO_DO_DIA, ROSTO_BUSCAS_POR_PESSOA,
   ROSTO_AWS_TPS, ROSTO_TENTATIVAS_NO_PICO, esperaDaBuscaNoPico,

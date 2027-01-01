@@ -11,7 +11,7 @@ Três perguntas, uma função para cada. Rota nova chama a função; um `if` pr�
 
 | Pergunta | Função |
 | --- | --- |
-| O público já pode ver este álbum? | `albumAbertoAoPublico()` (`src/utils.js`); `albumLancado`, `albumSurpresa` e `albumListado` saem dela |
+| O público já pode ver este álbum? | `albumAbertoAoPublico()` (`src/albuns.js`); `albumLancado`, `albumSurpresa` e `albumListado` saem dela |
 | Este visitante entra nesta galeria? | `podeVerGaleria()` (`src/galeria-acesso.js`) |
 | O projeto tem senha, código, aprovação ou validade vencida? | `portaoDoProjeto()` (`src/rota-entrada.js`): `ok`, `vencida` ou `entrada` |
 

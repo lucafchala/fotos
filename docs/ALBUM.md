@@ -74,7 +74,7 @@ com a página já aberta:
 
 ### Link de uma foto (v3.9.0)
 
-Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (o código são os 10 primeiros caracteres do ID da foto no Drive; o ID inteiro também vale). Quem monta é `enderecoDaFoto()` em `src/utils.js` (servidor) e `enderecoDaFoto` dentro do script da galeria (navegador). O servidor lê o `?foto=` e o cartão do WhatsApp mostra a própria foto (`fotoDaLista()` em `src/ui/galeria.js`); foto oculta nunca vira cartão. O `#foto=` antigo continua abrindo.
+Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (o código são os 10 primeiros caracteres do ID da foto no Drive; o ID inteiro também vale). Quem monta é `enderecoDaFoto()` em `src/albuns.js` (servidor) e `enderecoDaFoto` dentro do script da galeria (navegador). O servidor lê o `?foto=` e o cartão do WhatsApp mostra a própria foto (`fotoDaLista()` em `src/ui/galeria.js`); foto oculta nunca vira cartão. O `#foto=` antigo continua abrindo.
 
 ### Ajuda e cartão para os stories (v3.9.0)
 
@@ -102,9 +102,9 @@ Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (
 
 ## Lançamento: nada é público antes do OK do dono
 
-Um álbum está **lançado** (`albumLancado`, em `src/utils.js`) quando está **visível** e **fora do "Em breve"**.
+Um álbum está **lançado** (`albumLancado`, em `src/albuns.js`) quando está **visível** e **fora do "Em breve"**.
 
-Desde a 3.8.8 há **uma regra só** para "o público pode ver este álbum?" (`albumAbertoAoPublico`, em `src/utils.js`), usada pela galeria, pela raiz do domínio, pela home, pelo `/api/recentes`, pelos sitemaps, pelo portão do Drive e pelas fotos (`/f/`). Para o álbum com domínio próprio, **qualquer um dos dois** interruptores fecha: "Em breve" marcado, ou "Visível" desmarcado.
+Desde a 3.8.8 há **uma regra só** para "o público pode ver este álbum?" (`albumAbertoAoPublico`, em `src/albuns.js`), usada pela galeria, pela raiz do domínio, pela home, pelo `/api/recentes`, pelos sitemaps, pelo portão do Drive e pelas fotos (`/f/`). Para o álbum com domínio próprio, **qualquer um dos dois** interruptores fecha: "Em breve" marcado, ou "Visível" desmarcado.
 
 | | Antes do lançamento | Depois |
 |---|---|---|
@@ -135,7 +135,7 @@ Para a editora, ou quem mais você quiser, ver o álbum pronto antes do lançame
 
 ### Endereço e marca do álbum (v3.7.1)
 
-- **entrenos2026.com mostra o álbum na própria raiz** depois do lançamento (e, antes, para quem tem a prévia). `/galeria/entrenos2026` nesse domínio leva à raiz; os eventos moram em `entrenos2026.com/<evento>` (o caminho longo leva lá, 301). O endereço oficial é `https://entrenos2026.com/` (`enderecoDoAlbum`, em `src/utils.js`).
+- **entrenos2026.com mostra o álbum na própria raiz** depois do lançamento (e, antes, para quem tem a prévia). `/galeria/entrenos2026` nesse domínio leva à raiz; os eventos moram em `entrenos2026.com/<evento>` (o caminho longo leva lá, 301). O endereço oficial é `https://entrenos2026.com/` (`enderecoDoAlbum`, em `src/albuns.js`).
 - **As páginas do álbum usam a marca dele** (`marcaDoAlbum`):
   - ícone "EN" e ícone de tela inicial `/apple-touch-entrenos.png` (gerado do SVG, em `src/content/icone-entrenos-png.js`);
   - o nome do álbum na aba e no `og:site_name`;

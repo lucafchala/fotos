@@ -14,3 +14,10 @@ export function fonteDoServidor(menos = []) {
     .map(f => readFileSync(new URL(f, SRC), 'utf8'))
     .join('\n');
 }
+
+/** O painel inteiro como texto: dashboard.js, a tela de login e os painel-*.js. */
+export function fonteDoPainel() {
+  return ['dashboard.js', 'login.js', ...readdirSync(new URL('ui/', SRC)).filter(f => /^painel-.*\.js$/.test(f))]
+    .map(f => readFileSync(new URL(`ui/${f}`, SRC), 'utf8'))
+    .join('\n');
+}
