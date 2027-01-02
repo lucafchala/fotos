@@ -1682,10 +1682,15 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       await someAviso(page);
       // O que veio só com "Foto nº 12".
       const semFoto = page.locator(`#req-${PEDIDOS[0].id}`);
+      // Numa máquina lenta os temporizadores da janela atrasam, e se espalham: quem já está
+      // digitando não pode perder o foco para o "Fechar", ou o Enter fecha a janela sem enviar.
+      await page.evaluate(() => { const de = window.setTimeout; /** @type {any} */ (window).setTimeout = (/** @type {any} */ f, /** @type {number} */ ms, /** @type {any[]} */ ...a) => de(f, ms > 0 && ms < 100 ? (ms - 25) * 40 : ms, ...a); });
       await aciona(semFoto.locator('[data-action="indicaFoto"]'), toque);
       await page.waitForSelector('#rp-form', { timeout: 5000 });
       registra(await page.locator('#rp-form .field').count() === 1, `${rotulo}: indicar a foto: só pede o link`);
-      await page.fill('#rp-link', 'a de camisa azul');
+      await page.locator('#rp-link').focus();
+      await page.keyboard.type('a de camisa azul', { delay: 30 });
+      registra(await page.locator('#rp-link').inputValue() === 'a de camisa azul', `${rotulo}: indicar a foto: a janela não tira o foco de quem já está digitando`, await page.evaluate(() => [/** @type {HTMLInputElement} */ (document.getElementById('rp-link')).value, document.activeElement?.id]));
       await page.press('#rp-link', 'Enter');
       await page.waitForSelector('#rp-erro:not([hidden])', { timeout: 5000 });
       await page.fill('#rp-link', link(COPIAS[0][0]));
