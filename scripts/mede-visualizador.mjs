@@ -17,6 +17,7 @@ import { galeriaHTML } from '../src/ui/galeria.js';
 import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { VENDOR } from '../src/content/vendor.js';
+import { textoPublico } from './publico.mjs';
 import { adminHtmlSecurityHeaders } from '../src/security.js';
 
 /** @type {any} */
@@ -102,7 +103,7 @@ async function visita(browser, o) {
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS_MEDIDA });
     if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
     const v = VENDOR.find(x => x.path === u.pathname);
-    if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
+    if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: textoPublico(v.path) });
     return route.fulfill({ status: 204, body: '' });
   });
   await page.goto('https://fotos.test/galeria/formatura');

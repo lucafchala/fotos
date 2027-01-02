@@ -78,6 +78,17 @@ preview_urls = true
 [build]
 command = "npm run build:min"
 
+# Os scripts, as fontes e o PhotoSwipe, servidos pela Cloudflare sem acordar o Worker: não
+# contam como requisição, e o Worker tem metade do peso. A pasta sai do `[build]` acima
+# (scripts/publico.mjs), com os cabeçalhos no `_headers` dela. Endereço que não existe lá
+# segue para o Worker, como qualquer página.
+[assets]
+directory = "publico"
+# O Worker não usa: é por ele que os testes no workerd leem a pasta.
+binding = "ARQUIVOS"
+html_handling = "none"
+not_found_handling = "none"
+
 # Plano do Workers (v3.6): "gratis" ou "pago". "pago" desde 07/11/2026
 # (Workers Paid assinado pelo dono, v3.7). Com "pago", a galeria lê
 # pastas grandes inteiras (tetos GALERIA_*_PAGO em src/config.js). Trocar para

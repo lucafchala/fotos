@@ -25,6 +25,7 @@ import worker from '../src/index.js';
 import { hashPassword } from '../src/cripto.js';
 import { CHAVE_RESEND_RECUSADA } from '../src/previa.js';
 import { withDurableObjects } from '../tests/helpers/do.js';
+import { servePublico } from './publico.mjs';
 
 /** Senha do painel nos roteiros (passa na política de senha do site). */
 export const SENHA_DE_TESTE = 'Senha-De-Teste-2026!';
@@ -171,7 +172,8 @@ export async function sobeWorker(o = {}) {
       });
       // ctx.waitUntil coletado e aguardado no fim (VERIFICACAO §2, pegadinha 2).
       const ctx = { waitUntil: (/** @type {Promise<unknown>} */ p) => { pendentes.push(Promise.resolve(p).catch(() => {})); }, passThroughOnException() {} };
-      const r = await worker.fetch(request, /** @type {any} */ (env), /** @type {any} */ (ctx));
+      // Como em produção: script, fonte e PhotoSwipe a Cloudflare serve antes do Worker.
+      const r = servePublico(request) || await worker.fetch(request, /** @type {any} */ (env), /** @type {any} */ (ctx));
       /** @type {Record<string, string | string[]>} */
       const saida = {};
       r.headers.forEach((v, k) => { if (k !== 'set-cookie') saida[k] = v; });

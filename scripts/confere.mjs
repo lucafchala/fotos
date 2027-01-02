@@ -10,6 +10,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { garantePublico } from './publico.mjs';
 
 /** @type {Record<string, string>} */
 const PASSOS = {
@@ -60,5 +61,7 @@ const roda = nome => new Promise(pronto => {
   });
 });
 
+// Antes de abrir os passos: as duas suítes e o bundle precisam da pasta, e montariam cada um a sua.
+garantePublico();
 const fim = await Promise.all((pedidos.length ? pedidos : Object.keys(PASSOS)).map(roda));
 process.exit(fim.every(Boolean) ? 0 : 1);

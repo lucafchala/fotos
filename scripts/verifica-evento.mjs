@@ -32,6 +32,7 @@ import { assinadorDeFotos } from '../src/foto-rota.js';
 import { htmlSecurityHeaders } from '../src/security.js';
 import { SCRIPTS } from '../src/content/min.js';
 import { VENDOR } from '../src/content/vendor.js';
+import { textoPublico } from './publico.mjs';
 import { dedos, visto } from './gestos.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
@@ -147,9 +148,9 @@ async function abre(o = {}) {
     if (u.host === 'cloudflareinsights.com') { estado.beacon.envio++; return route.fulfill({ status: 204, body: '' }); }
     if (u.host !== 'fotos.test') return route.fulfill({ status: 204, body: '' });
     const script = Object.values(SCRIPTS).find(s => s.path === u.pathname);
-    if (script) return o.semVisor && script === SCRIPTS.visor ? route.abort() : route.fulfill({ contentType: 'text/javascript', body: script.js });
+    if (script) return o.semVisor && script === SCRIPTS.visor ? route.abort() : route.fulfill({ contentType: 'text/javascript', body: textoPublico(script.path) });
     const lib = VENDOR.find(v => v.path === u.pathname);
-    if (lib) return route.fulfill({ contentType: lib.contentType, body: lib.texto });
+    if (lib) return route.fulfill({ contentType: lib.contentType, body: textoPublico(lib.path) });
     if (u.pathname === '/api/perf') { estado.perf.push(JSON.parse(r.postData() || '{}')); return route.fulfill({ status: 204, body: '' }); }
     // Os cabeçalhos de verdade (CSP estrita com o nonce da página inclusive).
     if (u.pathname === '/evento') return route.fulfill({ status: 200, headers: htmlSecurityHeaders(NONCE), body: o.html || HTML });

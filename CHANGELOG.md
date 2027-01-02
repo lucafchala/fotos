@@ -14,6 +14,10 @@ primeira seção daqui divergirem, ou se o README ficar para trás.
 - **O fotos.lucafchala.com abre a página seguinte mais rápido.** No Chrome, o projeto começa a abrir quando o dedo encosta, e não quando solta. No álbum já era assim.
 - **Painel: as aberturas por evento voltam a contar todo mundo.** Quem passava de um evento para outro dentro do álbum, no Chrome, quase nunca entrava na conta. Os números vão subir a partir de agora: é a mesma gente, contada certo.
 
+**Por dentro**
+
+- Os scripts, as fontes e o PhotoSwipe saem do servidor de arquivos da Cloudflare, e não mais de dentro do Worker. Não contam como requisição, e o Worker ficou com quase metade do peso (de 1.273 para 674 KB).
+
 ## [6.37.1] — 02/01/2027
 
 - **Painel: a janela não fecha mais na cara de quem já está digitando.** Num computador lento, abrir "Indicar a foto" e começar a escrever podia jogar o foco para o botão "Fechar": a barra de espaço ou o Enter fechavam a janela, sem enviar. Vale para todas as janelas do painel.

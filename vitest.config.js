@@ -1,6 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { cloudflareTest } from '@cloudflare/vitest-plugin';
+import { garantePublico } from './scripts/publico.mjs';
+
+// As duas suítes leem `publico/`, que não vai para o repositório: num clone novo, monta antes.
+garantePublico();
 
 // Duas suítes, de propósito, com contratos diferentes:
 //

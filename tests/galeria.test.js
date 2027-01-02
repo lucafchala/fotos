@@ -928,14 +928,6 @@ describe('contentDisposition — o nome do Drive, sem limpeza', () => {
 });
 
 describe('bibliotecas vendorizadas', () => {
-  it.each(VENDOR.map(v => [v.path, v]))('%s sai com o tipo certo e cache imutável', async (_p, v) => {
-    const res = await get(v.path, { logado: false });
-    expect(res.status).toBe(200);
-    expect(res.headers.get('Content-Type')).toBe(v.contentType);
-    expect(res.headers.get('Cache-Control')).toMatch(/immutable/);
-    expect(await res.text()).toBe(v.texto);
-  });
-
   it('caminho fora do mapa é 404 (busca exata, não prefixo)', async () => {
     const res = await get('/vendor/photoswipe.js', { logado: false });
     expect(res.status).toBe(404);

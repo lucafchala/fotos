@@ -7,3 +7,5 @@ coverage/
 .rosto-estado.json
 capturas-celular/
 .wrangler-previa-permanente.toml
+# Os arquivos que a Cloudflare serve sem o Worker: montados no build (scripts/publico.mjs).
+publico/

@@ -37,6 +37,15 @@ routes = [
   { pattern = "preview.entrenos2026.com", custom_domain = true },
 ]
 
+# Os arquivos servidos sem o Worker, como em produção (wrangler.toml).
+[build]
+command = "npm run build:min"
+
+[assets]
+directory = "publico"
+html_handling = "none"
+not_found_handling = "none"
+
 [vars]
 AMBIENTE = "previa"
 # Mesmo plano de produção (a conta é Workers Paid): sem isto a prévia lê

@@ -1,6 +1,7 @@
-// Empacota as bibliotecas de terceiros vendorizadas em `vendor/` num módulo
-// JS (`src/content/vendor.js`) — mesmo motivo do build-fonts.mjs: o Worker não
-// tem sistema de arquivos, e a CSP só aceita script da própria origem.
+// O endereço de cada biblioteca de terceiros de `vendor/`, em
+// `src/content/vendor.js`. Os arquivos vão para `publico/` no `npm run build:min`
+// (scripts/publico.mjs), que este comando chama no fim: a CSP só aceita script da
+// própria origem.
 //
 // Hoje é só o PhotoSwipe (visualizador da galeria própria, #235). Ver
 // `vendor/photoswipe/README.md` para a origem exata e como atualizar.
@@ -33,7 +34,6 @@ const vendor = ARQUIVOS.map(({ nome, source, ext, contentType }) => {
     path: `/vendor/${nome}.${sha256.slice(0, 10)}.${ext}`,
     contentType,
     sha256,
-    texto,
   };
 });
 
