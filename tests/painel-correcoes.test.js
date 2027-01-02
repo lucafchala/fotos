@@ -1,5 +1,5 @@
 // Defeitos do painel que erravam calados (revisão do fonte do painel).
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { painel, assenta } from './helpers/painel-dom.js';
 import { dashboardHTML } from '../src/ui/dashboard.js';
 import { PAINEL_JS } from '../src/ui/painel-js.js';
@@ -250,6 +250,25 @@ describe('alterações não salvas', () => {
     await assenta();
     expect(p.el('f-ctl-emails').value).toBe('a@exemplo.com\nnovo@exemplo.com');
     expect(p.g.isFormDirty()).toBe(true);
+  });
+
+  it('o rascunho volta já na abertura do painel, com as capas', async () => {
+    // restoreDraft() roda antes de o resto do script acabar: uma `let` declarada depois dele, e
+    // usada no caminho, derruba a recuperação em silêncio (só um console.error).
+    const guardado = new Map();
+    const troca = { sessionStorage: { getItem: (/** @type {string} */ k) => guardado.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => guardado.set(k, v), removeItem: (/** @type {string} */ k) => guardado.delete(k) } };
+    const capas = ['https://lh3.googleusercontent.com/d/CAPA_1', 'https://lh3.googleusercontent.com/d/CAPA_2'];
+    const antes = painel([ev({ photos: capas })], api, ['openForm', 'stashDraft'], troca);
+    antes.g.openForm('e1');
+    await assenta();
+    antes.el('f-title').value = 'Mudei o título';
+    expect(antes.g.stashDraft()).toBe(true);
+    const erros = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const depois = painel([ev({ photos: capas })], api, ['photoList'], troca);
+    expect(erros.mock.calls).toEqual([]);
+    expect(depois.aviso()).toContain('Recuperei');
+    expect([depois.el('f-title').value, depois.g.photoList]).toEqual(['Mudei o título', capas]);
+    erros.mockRestore();
   });
 
   it('senha digitada ou "Tirar a senha" contam, sem ir para o rascunho', async () => {

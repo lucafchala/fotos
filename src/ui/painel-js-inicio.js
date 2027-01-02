@@ -24,6 +24,9 @@ export const INICIO_JS = `
     // Menu "Mais ações" aberto agora (no máximo um). Declarado aqui em cima:
     // renderEventList() o fecha e roda já na inicialização.
     let menuAberto = null;
+    // As capas já aceitam arrastar? Aqui em cima pelo mesmo motivo: recuperar um
+    // rascunho desenha a lista de capas na inicialização.
+    let ordenando = false;
     let massMode = false;
     let selectedIds = new Set();
     let editingId = null;

@@ -565,7 +565,6 @@ export const FORMULARIO_JS = `
       e.preventDefault();
       movePhoto(Number(b.dataset.i), Number(b.dataset.i) + passo);
     });
-    let ordenando = false;
     function ligaOrdem() {
       if (ordenando || photoList.length < 2) return;
       ordenando = true;
