@@ -13,6 +13,7 @@
 import { escape, fontFaceAlbumCSS } from '../html.js';
 import { honeypotFieldHTML, HONEYPOT_FIELD } from '../security.js';
 import { PALETA_ALBUM as P, ACESSO_NOME_MAX, ACESSO_RECADO_MAX, ACESSO_PEDIDO_VALIDADE_DIAS, ACESSO_CORTE_DIAS } from '../config.js';
+import { icone } from './icone.js';
 
 /** A marca do álbum com domínio próprio (`marcaDoAlbum`); null: a do site. @typedef {{ icone: string, apple: string } | null} Marca */
 
@@ -28,7 +29,7 @@ export const ACESSO_ACEITE_V1 = `Autorizo que as três fotos do meu rosto tirada
 // Derivado dos textos acima, para as duas versões nunca divergirem.
 export const ACESSO_ACEITE_PROJETO = ACESSO_ACEITE.replaceAll('fotos da festa', 'fotos deste projeto');
 
-const ICONE_CADEADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const ICONE_CADEADO = icone('lock');
 export { ICONE_CADEADO };
 
 const CSS_BASE = `
@@ -204,10 +205,10 @@ main{width:min(30rem,100%);min-height:100vh;min-height:100svh;display:flex;flex-
 @media (prefers-reduced-motion:reduce){.passo.entra,.passo.entra-tras,.bio.tem .bio-oval img,.bio-flash.vai,.ac-icone.espera::after,.bio-tempo.corre::after{animation:none!important}.ac-check circle,.ac-check path{animation:none!important;stroke-dashoffset:0}}
 `;
 
-const ICONE_VOLTAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-const ICONE_RELOGIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
-const ICONE_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const ICONE_ALERTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>';
+const ICONE_VOLTAR = icone('chevronLeft');
+const ICONE_RELOGIO = icone('clock');
+const ICONE_OK = icone('check');
+const ICONE_ALERTA = icone('circleAlert');
 // O contorno de um rosto, tracejado, no oval antes de a câmera abrir.
 const GUIA_DO_ROSTO = '<svg class="bio-guia" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 6" stroke-linecap="round" aria-hidden="true"><ellipse cx="50" cy="44" rx="25" ry="31"/><path d="M14 100c4-17 18-25 36-25s32 8 36 25"/></svg>';
 

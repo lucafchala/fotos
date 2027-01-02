@@ -2,7 +2,9 @@
 // imports: album.js e galeria.js o usam, e ajuda.js importa album.js (um
 // import de volta faria um ciclo).
 
-const ICONE_AJUDA = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+import { icone } from './icone.js';
+
+const ICONE_AJUDA = icone('circleQuestionMark', { tam: 18 });
 
 /**
  * O botão "Ajuda" dos rodapés do álbum (v3.9.1): o mesmo em todas as páginas

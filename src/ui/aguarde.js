@@ -19,6 +19,7 @@ import { albumLancado, albumSurpresa } from '../albuns.js';
 import { exigeAprovacao } from '../termos.js';
 import { safeUrl, sizedDriveThumb, driveSrcset } from '../urls.js';
 import { comCapasVisiveis } from '../drive.js';
+import { icone } from './icone.js';
 
 const FUSO = 'America/Sao_Paulo';
 
@@ -222,14 +223,14 @@ h1{font-size:clamp(1.875rem,7vw,2.75rem);font-weight:800;line-height:1.1;letter-
 ${fundo}
 <main>
 ${capa}
-<p class="selo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Em breve</p>
+<p class="selo">${icone('clock')}Em breve</p>
 <h1>${escape(titulo)}</h1>
 ${comRelogio ? `<p class="sub">As fotos chegam em</p>
 <div class="relogio" id="relogio" data-ate="${escape(ate)}" data-agora="${agora}" aria-hidden="true"><div><b id="r-d">${v[0]}</b><i>dias</i></div><div><b id="r-h">${dois(v[1])}</b><i>horas</i></div><div><b id="r-m">${dois(v[2])}</b><i>min</i></div><div><b id="r-s">${dois(v[3])}</b><i>seg</i></div></div>
 <p class="quando"><strong><time datetime="${escape(ate)}">${escape(dataPorExtenso(ate))}</time></strong><span class="fuso" id="fuso" data-ate="${escape(ate)}">horário de Brasília</span></p>` : `<p class="sub">As fotos deste projeto estão chegando. Volte em breve.</p>`}
 <div class="acoes">
-${comRelogio && linkICS ? `<a class="btn btn-main" href="${escape(linkICS)}" download><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg>Adicionar à agenda</a>` : ''}
-<button type="button" class="btn${comRelogio && linkICS ? '' : ' btn-main'}" id="copiar"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar link</button>
+${comRelogio && linkICS ? `<a class="btn btn-main" href="${escape(linkICS)}" download>${icone('calendarPlus')}Adicionar à agenda</a>` : ''}
+<button type="button" class="btn${comRelogio && linkICS ? '' : ' btn-main'}" id="copiar">${icone('copy')}Copiar link</button>
 </div>
 <p class="aviso" id="aviso" role="status" aria-live="polite"></p>
 ${comRelogio ? `<p class="sr" id="anuncio" role="status" aria-live="polite" aria-atomic="true">${escape(faltaPorExtenso(falta))}</p>` : ''}

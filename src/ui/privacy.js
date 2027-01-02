@@ -4,6 +4,7 @@ import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '
 import { PRIVACY_UPDATED } from '../termos.js';
 import { formatDatePT } from '../datas.js';
 import { socialMetaHTML } from '../cartao.js';
+import { icone } from './icone.js';
 
 export function privacyHTML() {
   return `<!DOCTYPE html>
@@ -72,7 +73,7 @@ export function privacyHTML() {
 <body>
   <header>
     <a href="/" class="back">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       Voltar
     </a>
   </header>

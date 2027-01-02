@@ -409,6 +409,7 @@ npm run build:legal
 npm run build:fonts
 npm run build:vendor
 npm run build:icons
+npm run build:lucide
 npm run build:min
 ```
 

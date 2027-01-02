@@ -8,17 +8,10 @@
 // cenas.js, a música em trilha.js, e o arquivo de vídeo em ../video.js, que vem à parte.
 // Carregado no toque (src/ui/retro.js no álbum, videoDasFavoritas na galeria).
 
+import { pause, play, volume2, volumeX, x as xis } from '../../content/lucide.js';
 import { carrega, chaveDe, entre, fotoDa, guardadas, H, monta, pintaEm, solta, veste, W } from './cenas.js';
 import { CSS } from './estilo.js';
 import { TAXA, trilha } from './trilha.js';
-
-const IC = {
-  x: 'M6 6l12 12M18 6L6 18',
-  pausa: 'M9 6v12M15 6v12',
-  toca: 'M8 5.500v13l11-6.500z',
-  som: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11',
-  mudo: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5',
-};
 
 /** @param {string} tag @param {string} [classe] @param {Node} [pai] @param {string} [texto] @returns {any} */
 function el(tag, classe, pai, texto) {
@@ -28,15 +21,8 @@ function el(tag, classe, pai, texto) {
   if (pai) pai.appendChild(e);
   return e;
 }
-/** @param {HTMLElement} bt @param {keyof typeof IC} nome */
-function icone(bt, nome) {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  s.setAttribute('viewBox', '0 0 24 24');
-  s.setAttribute('aria-hidden', 'true');
-  p.setAttribute('d', IC[nome]);
-  s.appendChild(p);
-  bt.replaceChildren(s);
-}
+/** @param {HTMLElement} bt @param {string} desenho */
+const icone = (bt, desenho) => { bt.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${desenho}</svg>`; };
 
 /** O aparelho comprime vídeo neste tamanho? @param {number} larg @param {number} alt */
 async function sabeVideo(larg, alt) {
@@ -84,8 +70,8 @@ function abre(D) {
     b.setAttribute('aria-label', nome);
     return b;
   });
-  icone(bX, 'x');
-  icone(bPausa, 'pausa');
+  icone(bX, xis);
+  icone(bPausa, pause);
   const fala = el('p', 'rt-fala', palco), espera = el('div', 'rt-espera', palco);
   fala.setAttribute('aria-live', 'polite');
 
@@ -143,7 +129,7 @@ function abre(D) {
   try { mudo = localStorage.getItem('rt-mudo') === '1'; } catch { /* sem armazenamento */ }
   const comSom = trilha(R).then(m => { musica = m; }, () => { /* segue sem som */ });
   bSom.hidden = !ac;
-  const poeMudo = (/** @type {boolean} */ m) => { mudo = m; if (vol) vol.gain.value = m ? 0 : .9; icone(bSom, m ? 'mudo' : 'som'); bSom.setAttribute('aria-label', m ? 'Ligar o som' : 'Tirar o som'); };
+  const poeMudo = (/** @type {boolean} */ m) => { mudo = m; if (vol) vol.gain.value = m ? 0 : .9; icone(bSom, m ? volumeX : volume2); bSom.setAttribute('aria-label', m ? 'Ligar o som' : 'Tirar o som'); };
   poeMudo(mudo);
   bSom.addEventListener('click', () => {
     poeMudo(!mudo);
@@ -203,7 +189,7 @@ function abre(D) {
     else if (partes[i + 1] !== undefined) vaiPara(partes[i + 1]);
     else aoFim();
   }
-  const poePausa = (/** @type {boolean} */ p) => { parado = p; icone(bPausa, p ? 'toca' : 'pausa'); bPausa.setAttribute('aria-label', p ? 'Continuar' : 'Pausar'); };
+  const poePausa = (/** @type {boolean} */ p) => { parado = p; icone(bPausa, p ? play : pause); bPausa.setAttribute('aria-label', p ? 'Continuar' : 'Pausar'); };
 
   // ---- Os gestos: segurar pausa; soltar rápido é toque ----
   let desde = 0;

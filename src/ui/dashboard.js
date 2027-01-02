@@ -13,6 +13,7 @@ import { safeUrl } from '../urls.js';
 import { ajuda, atalhosAlbunsHTML, atalhosSiteHTML } from './painel-atalhos.js';
 import { cardProjetoPainel, ICONES, STATUS_LABELS_SSR } from './painel-cartao.js';
 import { BASE, PAINEL_CSS } from './painel-css.js';
+import { icone } from './icone.js';
 
 /**
  * @param {import('../tipos.js').Evento[]} events
@@ -110,7 +111,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="secao-acoes">
         <button class="btn-sm" id="mass-toggle" data-onclick="toggleMassMode">Selecionar vários</button>
         <button class="btn-add" data-onclick="openForm">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          ${icone('plus', { tam: 14 })}
           Novo projeto
         </button>
       </div>
@@ -596,7 +597,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
       <div class="sheet-head">
         <h2 id="form-title">Adicionar projeto</h2>
         <button class="icon-btn" data-onclick="closeForm" aria-label="Fechar">
-          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          ${icone('x', { tam: 16 })}
         </button>
       </div>
       <div class="rosto-ind" id="rosto-topo" role="status" hidden></div>
@@ -686,7 +687,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <div class="photo-list" id="photo-list" role="group" aria-labelledby="rot-capas"></div>
             <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.25rem">
               <button type="button" class="btn-add-photo" id="btn-add-photo" data-onclick="addPhotoInput">
-                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                ${icone('plus', { tam: 14 })}
                 Adicionar foto
               </button>
               <button type="button" class="btn-sm" id="btn-drive-photos" data-onclick="escolheDoDrive">Escolher do Drive</button>

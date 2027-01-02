@@ -34,6 +34,7 @@ import {
   TURNSTILE_SITE_KEY, ENVIO_PARTE_BYTES, ENVIO_PARTE_MIN_BYTES, ENVIO_PARTE_TETO_BYTES, ENVIO_PARTE_MULTIPLO,
   ENVIO_MAX_BYTES, ENVIO_TIPOS, ENVIO_DECLARACAO, ENVIO_ASSINATURA_MAX, PALETA_ALBUM as P,
 } from '../config.js';
+import { icone } from './icone.js';
 
 // As cores são as do álbum (PALETA_ALBUM, src/config.js): a página de envio é
 // parte dele, e a paleta mora num lugar só desde a 3.9.0.
@@ -89,7 +90,7 @@ a{color:var(--sol)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 `;
 
-const ICONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"/></svg>';
+const ICONE = icone('upload');
 
 /**
  * @typedef {{ p: string, cap: string, evento: string, rotulo: string, url: string }} DestinoDeEnvio

@@ -4,6 +4,7 @@ import { escape, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, fontPreloadHTML, 
 import { socialMetaHTML } from '../cartao.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY } from '../config.js';
+import { icone } from './icone.js';
 
 /**
  * @param {boolean} [sent]
@@ -121,7 +122,7 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
 <body>
   <header>
     <a href="/" class="back">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       Voltar
     </a>
   </header>
@@ -135,7 +136,7 @@ export function supportHTML(sent = false, error = '', values = {}, nonce = '', f
         WhatsApp
       </a>
       <a href="mailto:suporte@lucafchala.com" class="contact-btn btn-email">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg>
+        ${icone('mail')}
         suporte@lucafchala.com
       </a>
     </div>

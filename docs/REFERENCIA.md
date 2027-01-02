@@ -122,6 +122,7 @@ npm run build:fonts
 #    bibliotecas vendorizadas — mesmo contrato das fontes.
 npm run build:vendor
 npm run build:icons     # só quando src/content/icon-svg.js mudar
+npm run build:lucide    # depois de usar um ícone novo da Lucide (src/ui/icone.js)
 
 # 4. Subir o dev server
 npm run dev

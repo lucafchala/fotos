@@ -3,10 +3,12 @@
 // arquivo que a galeria usa (/vendor/): pinça, arrastar com o dedo, elástico na borda, puxar
 // para baixo fecha. Só é buscado quando alguém toca numa foto.
 
+import { maximize } from '../content/lucide.js';
+import { botoesDoVisor, CSS_DOS_BOTOES_DO_VISOR, quadroNoVisor } from '../ui/icone.js';
 import { redeLenta } from './rede.js';
 import { subidaDeFoto } from './subida.js';
 
-const CSS = `
+const CSS = `${CSS_DOS_BOTOES_DO_VISOR}
 .pswp{--pswp-bg:#000}
 .pswp__counter{white-space:nowrap}
 .vz-base{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;padding:1.6rem max(.75rem,env(safe-area-inset-right)) max(.8rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.7));color:#fff;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -21,7 +23,7 @@ const CSS = `
 .vz-toast.on{opacity:1;transform:translateX(-50%)}
 /* O botão responde ao toque na hora, antes de o navegador começar o download. */
 @media (prefers-reduced-motion:no-preference){.vz-baixar.vz-pulso{animation:vz-pulso .5s ease-out}@keyframes vz-pulso{0%{box-shadow:0 0 0 0 rgba(249,222,75,.65);transform:scale(1)}40%{transform:scale(.94)}100%{box-shadow:0 0 0 14px rgba(249,222,75,0);transform:scale(1)}}}`;
-const ICONE_CHEIA = '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M8 8h7v2h-5v5H8zM17 8h7v7h-2v-5h-5zM22 17h2v7h-7v-2h5zM8 17h2v5h5v2H8z"/></svg>';
+const ICONE_CHEIA = quadroNoVisor(maximize);
 
 /** @type {Promise<any> | null} */
 let pedido = null;
@@ -106,7 +108,7 @@ export async function abre(fotos, i, o) {
     dataSource: fotos, index: i, loop: !!o.ciclo, bgOpacity: 1, wheelToZoom: true, preload: [1, 4], showHideAnimationType: 'zoom', returnFocus: false,
     // As contas do zoom são sobre a foto inteira na tela: um toque chega perto, a pinça vai além.
     secondaryZoomLevel: (/** @type {any} */ z) => z.fit * 2.5, maxZoomLevel: (/** @type {any} */ z) => z.fit * 6,
-    closeTitle: 'Fechar (Esc)', zoomTitle: 'Ampliar (Z)', arrowPrevTitle: 'Anterior', arrowNextTitle: 'Próxima', errorMsg: 'A foto não carregou.', indexIndicatorSep: ' de ',
+    ...botoesDoVisor(), closeTitle: 'Fechar (Esc)', zoomTitle: 'Ampliar (Z)', arrowPrevTitle: 'Anterior', arrowNextTitle: 'Próxima', errorMsg: 'A foto não carregou.', indexIndicatorSep: ' de ',
   });
   p.addFilter('itemData', (/** @type {any} */ _, /** @type {number} */ k) => dados(fotos[k]));
   // A miniatura no lugar da foto que ainda vem, em todas, e não só na primeira.

@@ -14,6 +14,7 @@ import { MOTIVOS_HTML } from './motivos-remocao.js';
 import { SUBIDA_JS, PIXELS_JS } from './subida.js';
 import { pastaDoDrive, idDaCapa, comCapasVisiveis, projetoDoAutorPadrao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
+import { icone, iconeInstagram } from './icone.js';
 
 // Larguras das fotos do carrossel/hero, da menor para a maior. A última é a
 // que o servidor emite no src (e o fallback de quem não entende srcset); o
@@ -203,7 +204,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     ? `<div class="hero hero-video" id="yt-hero">
         <a class="yt-facade" href="https://www.youtube.com/watch?v=${escape(ytId)}" target="_blank" rel="noopener" data-action="playVideo" data-yt="${escape(ytId)}" aria-label="Assistir ao vídeo de ${escape(event.title)}">
           <img src="https://i.ytimg.com/vi/${escape(ytId)}/hqdefault.jpg" srcset="https://i.ytimg.com/vi/${escape(ytId)}/hqdefault.jpg 480w, https://i.ytimg.com/vi_webp/${escape(ytId)}/maxresdefault.webp 1280w" sizes="100vw" alt="" fetchpriority="high" decoding="async" data-onerror="heroImgError" data-onload="conferirCapaDeVideo">
-          <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
+          <span class="yt-play">${icone('play', { cheio: true })}</span>
         </a>
       </div>`
     : '';
@@ -222,7 +223,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
               ? `<a class="mv-lista" href="https://www.youtube.com/playlist?list=${escape(v.id)}" target="_blank" rel="noopener">${iconPlay()} Ver playlist no YouTube</a>`
               : `<a class="yt-facade" href="https://www.youtube.com/watch?v=${escape(v.id)}" target="_blank" rel="noopener" data-action="playVideo" data-yt="${escape(v.id)}" data-alvo="yt-mais-${i}" aria-label="Assistir ao vídeo ${i + 2} de ${escape(event.title)}">
               <img src="https://i.ytimg.com/vi/${escape(v.id)}/hqdefault.jpg" alt="" loading="lazy" decoding="async" data-onerror="heroImgError">
-              <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
+              <span class="yt-play">${icone('play', { cheio: true })}</span>
             </a>`}
           </div>`).join('')}
         </div>
@@ -251,10 +252,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         : `<div class="carousel" id="carousel">
           ${comWebp(`<img id="c-img" src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onload="cImgLoad" data-onerror="cImgError" tabindex="0" role="button" aria-label="${escape(rotuloAmpliar)}" data-action="openLightbox" data-keydown="openLightbox">`)}
           <button class="c-btn c-prev" data-action="cGoPrev" aria-label="Anterior">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            ${icone('chevronLeft', { tam: 20 })}
           </button>
           <button class="c-btn c-next" data-action="cGoNext" aria-label="Próxima">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            ${icone('chevronRight', { tam: 20 })}
           </button>
           <div class="c-dots">${photos.map((_, i) => `<span class="c-dot${i === 0 ? ' on' : ''}" data-action="cGoto" data-i="${i}"></span>`).join('')}</div>
           <div class="c-count" id="c-count">1 / ${photos.length}</div>
@@ -684,7 +685,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   <header class="hero-stage">
     ${heroHTML}
     <a href="/" class="back-pill" aria-label="Voltar para todos os projetos">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       <span>Todos os projetos</span>
     </a>
   </header>
@@ -701,18 +702,18 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     <div class="drive-wrap">
       ${event.comingSoon
         ? `<button type="button" class="btn-drive btn-soon" data-action="openSoonModal">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            ${icone('clock')}
             As fotos virão em breve
           </button>`
         : temGaleria
           ? `${galeriaPublica
               ? `<a class="btn-drive" href="/galeria/${escape(event.slug)}" data-action="openGaleria">`
               : '<button type="button" class="btn-drive" data-action="openGaleria">'}
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
+            ${icone('images')}
             Ver e baixar as fotos
           ${galeriaPublica ? '</a>' : '</button>'}`
           : `<button class="btn-drive" data-action="openModal">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
+            ${icone('images')}
             ${ctaLabel}
           </button>`}
     </div>
@@ -721,7 +722,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div class="credits-title">Créditos</div>
       <div class="credits-list">
         ${event.eventCredits ? `<span>Em colaboração com: <strong>${escape(event.eventCredits)}</strong></span>` : ''}
-        ${safeUrl(event.projectUrl) ? `<a href="${escape(safeUrl(event.projectUrl))}" target="_blank" rel="noopener" class="credit-link"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg><span>${escape(event.projectUrl)}</span></a>` : ''}
+        ${safeUrl(event.projectUrl) ? `<a href="${escape(safeUrl(event.projectUrl))}" target="_blank" rel="noopener" class="credit-link">${icone('link', { tam: 16 })}<span>${escape(event.projectUrl)}</span></a>` : ''}
         ${igCreditButtonHTML('1')}
       </div>
     </div>
@@ -731,7 +732,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     <a href="/" class="footer-brand">fotos · Luca F. Chala</a>
     <div class="footer-actions-primary">
       <button class="action-btn" id="btn-share-native" style="display:none" data-action="doNativeShare">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+        ${icone('share')}
         Compartilhar
       </button>
       <!-- encodeURIComponent ANTES do escape(), e os dois são necessários: o
@@ -740,15 +741,15 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
            como fim do parâmetro — "Turma A & B" chegava como "Veja as fotos de
            Turma A " e o resto da frase, com o link, sumia. -->
       <a href="https://wa.me/?text=${escape(encodeURIComponent(`Veja as fotos de ${event.title} em ${SITE_URL.replace(/^https:\/\//, '')}/${event.slug}`))}" target="_blank" rel="noopener" class="action-btn" id="btn-share-wa">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 104 16.1L2 22z"/></svg>
+        ${icone('messageCircle')}
         WhatsApp
       </a>
       <button class="action-btn" id="btn-copy-link" style="display:none" data-action="copyLink">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        ${icone('copy')}
         <span id="copy-label">Copiar link</span>
       </button>
       <button class="action-btn" data-action="openRemModal">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        ${icone('trash2')}
         Solicitar remoção de foto
       </button>
     </div>
@@ -756,10 +757,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   </footer>
 
   ${temGaleria ? `<button class="sticky-cta" id="sticky-cta" data-action="openGaleria">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
+    ${icone('images')}
     Ver e baixar as fotos
   </button>` : !event.comingSoon ? `<button class="sticky-cta" id="sticky-cta" data-action="openModal" aria-label="${ctaLabel}">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
+    ${icone('images')}
     ${ctaLabel}
   </button>` : ''}
 
@@ -769,12 +770,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div class="modal-head">
         <h2 id="modal-titulo" tabindex="-1">${temGaleria ? '<span class="so-galeria">Ver e baixar as fotos</span>' : ''}<span class="so-drive">${ctaLabel}</span></h2>
         <button class="m-close" data-action="closeModal" aria-label="Fechar">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          ${icone('x', { tam: 16 })}
         </button>
       </div>
       <div class="guide-box">
         <div class="destaques">
-          ${temGaleria ? `<p class="destaque so-galeria"><span class="destaque-ic" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/><line x1="2" y1="2" x2="22" y2="22"/></svg></span><span><strong>Sem print, por favor.</strong> Baixe a foto: o print perde qualidade e resolução.</span></p>` : ''}
+          ${temGaleria ? `<p class="destaque so-galeria"><span class="destaque-ic" aria-hidden="true">${icone('cameraOff', { tam: 18 })}</span><span><strong>Sem print, por favor.</strong> Baixe a foto: o print perde qualidade e resolução.</span></p>` : ''}
           ${igCreditButtonHTML('2', 'Postou? Marque')}
         </div>
         ${temGaleria ? `<div class="so-galeria">
@@ -849,12 +850,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           <p class="dv-msg">Esta página ficou aberta por um tempo e precisou ser atualizada. É só confirmar de novo abaixo.</p>
         </div>
         ${galeriaPublica
-          ? `<a id="galeria-link" href="/galeria/${escape(event.slug)}" class="btn-drive-go so-galeria"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>Abrir a galeria</a>`
+          ? `<a id="galeria-link" href="/galeria/${escape(event.slug)}" class="btn-drive-go so-galeria">${icone('images')}Abrir a galeria</a>`
           : ''}
         <div id="drive-links-wrap" class="drive-locked" style="margin-top:1rem">
         ${temGaleria && !galeriaPublica
           ? `<a id="galeria-link" href="#" class="btn-drive-go so-galeria" style="margin-top:0" data-action="galeriaLink">
-              <span class="btn-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg></span>
+              <span class="btn-icon">${icone('images')}</span>
               <span class="btn-spin"><span class="spin"></span></span>
               Abrir a galeria
             </a>`
@@ -862,14 +863,14 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         ${event.driveUrlInstagram || hasVideos
           ? `<div class="drive-opts so-drive">
               <a id="drive-link" href="#" target="_blank" rel="noopener" class="btn-drive-opt" data-action="driveLink">
-                <span class="btn-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
+                <span class="btn-icon">${icone('externalLink')}</span>
                 <span class="btn-spin"><span class="spin"></span></span>
                 <div class="drive-opt-text">${hasVideos
                   ? '<strong>Fotos e vídeos</strong><span>Tudo, nos arquivos originais em alta qualidade</span>'
                   : '<strong>Resolução completa</strong><span>Arquivos originais em alta qualidade</span>'}</div>
               </a>
               ${event.driveUrlInstagram ? `<a id="drive-link-ig" href="#" target="_blank" rel="noopener" class="btn-drive-opt" data-action="driveLink">
-                <span class="btn-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+                <span class="btn-icon">${iconeInstagram()}</span>
                 <span class="btn-spin"><span class="spin"></span></span>
                 <div class="drive-opt-text"><strong>Para o Instagram</strong><span>Já redimensionadas e prontas para postar</span></div>
               </a>` : ''}
@@ -880,7 +881,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
               </a>` : ''}
             </div>`
           : `<a id="drive-link" href="#" target="_blank" rel="noopener" class="btn-drive-go so-drive" data-action="driveLink">
-              <span class="btn-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
+              <span class="btn-icon">${icone('externalLink')}</span>
               <span class="btn-spin"><span class="spin"></span></span>
               Ir para o Google Drive
             </a>`}
@@ -897,7 +898,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div class="modal-head">
         <h2 id="rem-titulo" tabindex="-1">Solicitar remoção de foto</h2>
         <button class="m-close" data-action="closeRemModal" aria-label="Fechar">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          ${icone('x', { tam: 16 })}
         </button>
       </div>
 
@@ -977,7 +978,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       </div>
 
       <div id="rem-success" class="rem-success" tabindex="-1" style="display:none">
-        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" display="block" style="margin:0 auto"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+        ${icone('circleCheck', { tam: 40, traco: 1.5 })}
         Solicitação enviada!<br>
         <span style="font-size:.8rem;color:var(--ok-text-muted)">Respondemos em até ${PEDIDO_PRAZO_DIAS} dias, no e-mail que você informou.</span>
       </div>
@@ -990,7 +991,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div class="modal-head">
         <h2 id="soon-titulo" tabindex="-1">Fotos em breve</h2>
         <button class="m-close" data-action="closeSoonModal" aria-label="Fechar">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          ${icone('x', { tam: 16 })}
         </button>
       </div>
       ${eventIsFuture
@@ -2351,15 +2352,15 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
 
 /** @param {number} size */
 function camIcon(size) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M9 5l1.5-2h3L15 5"/></svg>`;
+  return icone('camera', { tam: size, traco: 1.25 });
 }
 
 /** @param {number} size */
 function clockIcon(size) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+  return icone('clock', { tam: size, traco: 1.25 });
 }
 
 // Triângulo de "play" — marca de vídeo no selo da página e na opção do portão.
 function iconPlay() {
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  return icone('play', { cheio: true });
 }

@@ -1,6 +1,7 @@
 // O que toda página usa: escape, rodapé, fontes, campos, navegação fluida e o beacon.
 
 import { FONTS } from './content/fonts.js';
+import { iconeInstagram } from './ui/icone.js';
 
 /**
  * @param {unknown} str
@@ -84,7 +85,7 @@ export function igCreditButtonHTML(idSuffix, label = 'Marque-me') {
   return `
     <a href="https://instagram.com/lucafchala" target="_blank" rel="noopener" class="ig-credit-btn">
       <span class="ig-credit-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+        ${iconeInstagram({ tam: 16 })}
       </span>
       <span class="ig-credit-text">${label}: <strong>@lucafchala</strong></span>
     </a>`;

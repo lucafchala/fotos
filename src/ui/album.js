@@ -29,6 +29,7 @@ import { brCodePix } from '../pix.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { anelHTML, retroHTML, RETRO_CSS, RETRO_MIN_EVENTOS } from './retro.js';
 import { qrLinhas } from '../qr.js';
+import { icone, iconeEmCss } from './icone.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -168,7 +169,7 @@ const fonteLh3 = (id, larguras, sizes, assina) => `src="${escape(urlFoto(id, lar
 /** Acima disto, os eventos do álbum vão para a grade compacta por ano. */
 export const EVENTOS_COMPACTOS = 8;
 
-const ICONE_CADEADO_CARTAO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const ICONE_CADEADO_CARTAO = icone('lock');
 
 /**
  * Um evento só para aprovados do álbum (v6.3.0), como aparece na linha do
@@ -287,12 +288,12 @@ export function haUmAnoHTML(caps, resumo, capasDe, base, assina, hoje) {
   return `<section class="al-sec al-ha" aria-labelledby="al-ha-t"><h2 id="al-ha-t">${titulo}</h2><ul class="al-ha-l">${achados.map(({ c, r, capa, ha }) => `<li><a class="al-ha-c" href="${escape(`${base}/${c.slug}`)}"><img ${fonteLh3(capa, [320, 480, 640, 960], '(max-width:700px) 76vw, 320px', assina)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="al-nm"><b>${escape(c.nome)}</b><span>${um ? '' : `${tempo(ha)} · `}${r.n === 1 ? '1 foto' : `${r.n.toLocaleString('pt-BR')} fotos`}</span></span></a></li>`).join('')}</ul></section>`;
 }
 
-const ICONE_ENVIAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"/></svg>';
+const ICONE_ENVIAR = icone('upload');
 
-const ICONE_SINO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+const ICONE_SINO = icone('bell');
 
 // Um rosto simples (traço), no botão da busca pelo rosto.
-const ICONE_ROSTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="9.5" cy="10" r=".6" fill="currentColor"/><circle cx="14.5" cy="10" r=".6" fill="currentColor"/><path d="M9 15c1.6 1.3 4.4 1.3 6 0"/></svg>';
+const ICONE_ROSTO = icone('scanFace');
 
 /**
  * @param {{
@@ -993,7 +994,7 @@ body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
 .al-mini .al-nm b{font-size:.9375rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .al-mini .al-nm .ix-sub{font-size:.75rem}
 .al-vazio-msg{color:var(--mudo)}
-.al-vazio{display:block;width:100%;aspect-ratio:16/9;background:#161616 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='11' r='1.5'/%3E%3Cpath d='m21 16-5-5-8 8'/%3E%3C/svg%3E") center/2rem no-repeat}
+.al-vazio{display:block;width:100%;aspect-ratio:16/9;background:#161616 ${iconeEmCss('image', '#8c8c8c')} center/2rem no-repeat}
 .al-sem-foto{padding-top:clamp(3rem,10vh,6rem)}
 .al-tl{list-style:none;position:relative;display:grid;gap:1.25rem;grid-template-columns:1fr}
 .al-tl::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--azul)}

@@ -8,6 +8,7 @@ import { JS_TEMPO_DO_AVISO } from './folha.js';
 import { GALERIA_EXTRA_JS } from './galeria-js-extra.js';
 import { scriptAsset } from './script-asset.js';
 import { SUBIDA_JS } from './subida.js';
+import { botoesDoVisor, icone, iconeNoVisor } from './icone.js';
 
 // O script da página. Sem template literal dentro (o arquivo inteiro já é um),
 // sem barra invertida (seria dobrada pelo template) e sem innerHTML com dado do
@@ -1737,12 +1738,12 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     };
   }
 
-  const ICONE_BAIXAR = '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M15 6h2v12.2l4.3-4.3 1.4 1.4-6.7 6.7-6.7-6.7 1.4-1.4 4.3 4.3zM8 24h16v2H8z"/></svg>';
-  const ICONE_CAPA = '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M7 8h18v16H7zM9 10v9.6l4.5-4.6 3.5 3.5 2.5-2.5L23 19.5V10z"/><circle cx="20" cy="13" r="1.6"/></svg>';
-  const ICONE_BAIXAR_SVG = '<svg viewBox="0 0 32 32" fill="currentColor"><path d="M15 6h2v12.2l4.3-4.3 1.4 1.4-6.7 6.7-6.7-6.7 1.4-1.4 4.3 4.3zM8 24h16v2H8z"/></svg>';
-  const ICONE_CORACAO_PSWP = '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M16 27.500 14.300 26C8.600 20.900 5 17.700 5 13.600 5 10.400 7.500 8 10.600 8c1.800 0 3.500.8 4.600 2.100l.8.9.8-.9C18 8.800 19.700 8 21.500 8 24.500 8 27 10.400 27 13.600c0 4.100-3.600 7.300-9.300 12.400z"/></svg>';
-  const ICONE_COMPARTILHAR = '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M16 5l6 6-1.400 1.400L17 8.800V20h-2V8.800l-3.600 3.600L10 11zM8 15h4v2h-2v9h12v-9h-2v-2h4v13H8z"/></svg>';
-  const ICONE_OCULTAR = '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M16 9c-5.500 0-9.300 4.400-10.500 7 1.200 2.600 5 7 10.500 7s9.300-4.400 10.500-7C25.300 13.400 21.500 9 16 9zm0 11.500a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9zM6.400 5 5 6.400 25.600 27 27 25.600z"/></svg>';
+  const ICONE_BAIXAR = '${iconeNoVisor('download')}';
+  const ICONE_CAPA = '${iconeNoVisor('image')}';
+  const ICONE_BAIXAR_SVG = '${icone('download')}';
+  const ICONE_CORACAO_PSWP = '${iconeNoVisor('heart')}';
+  const ICONE_COMPARTILHAR = '${iconeNoVisor('share')}';
+  const ICONE_OCULTAR = '${iconeNoVisor('eyeOff')}';
 
   // ---- Voltar fecha a camada de cima, como num app ----
   // O visualizador e a folha de download empilham UMA entrada cada no
@@ -1857,6 +1858,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
         // padrão devolvia à miniatura que abriu o visor, sem preventScroll: o
         // navegador rolava a galeria de volta até ela depois de ver outras.
         returnFocus: false,
+        ${Object.entries(botoesDoVisor()).map(([k, v]) => `${k}: '${v}',`).join('\n        ')}
         closeTitle: 'Fechar (Esc)',
         zoomTitle: 'Ampliar (Z)',
         arrowPrevTitle: 'Anterior',
@@ -2076,7 +2078,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     const c = document.createElement('span');
     c.className = 'g-pop';
     c.setAttribute('aria-hidden', 'true');
-    c.innerHTML = ICONE_CORACAO_PSWP;
+    c.innerHTML = '${icone('heart', { cheio: true })}';
     c.style.left = (pt ? pt.x : innerWidth / 2) + 'px';
     c.style.top = (pt ? pt.y : innerHeight / 2) + 'px';
     p.element.appendChild(c);
@@ -2134,7 +2136,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     if (vistas.length > 1 && matchMedia('(min-width: 700px)').matches) {
       pswp.ui.registerElement({
         name: 'g-apresenta', order: 11, isButton: true, title: 'Apresentação (P)',
-        html: '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M11 7v18l14-9z"/></svg>',
+        html: '${iconeNoVisor('play')}',
         onClick: function (_e, _el, p) { telaCheia(); comDl(function (d) { d.apresenta(p); }); },
       });
     }
@@ -2171,7 +2173,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
       // da marcação, até 24). Só o dono vê; o servidor confere a sessão.
       pswp.ui.registerElement({
         name: 'g-faixa', order: 13, isButton: true, title: 'Pôr na faixa da página do projeto',
-        html: '<svg aria-hidden="true" class="pswp__icn" viewBox="0 0 32 32" width="32" height="32"><path d="M16 5l3.4 7 7.600 1.100-5.500 5.400 1.300 7.600L16 22.400l-6.800 3.700 1.300-7.600-5.500-5.400L12.600 12z"/></svg>',
+        html: '${iconeNoVisor('star')}',
         onInit: function (el, p) {
           const sync = function () {
             const f = vistas[p.currIndex];

@@ -52,6 +52,7 @@ import { SCRIPTS } from '../content/min.js';
 import { APRESENTACAO_CSS } from './apresentacao.js';
 import { MOTIVOS_HTML } from './motivos-remocao.js';
 import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR } from './indice-comum.js';
+import { CSS_DOS_BOTOES_DO_VISOR, icone, iconeEmCss } from './icone.js';
 
 // Álbum com domínio próprio (Entre Nós): a página do evento usa a paleta da
 // apresentação do álbum, escura e com o amarelo do Santa, em qualquer tema do
@@ -653,9 +654,9 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-fav{position:absolute;left:0;bottom:0;width:44px;height:44px;display:grid;place-items:center;color:#fff;opacity:0;pointer-events:none;transition:opacity .15s ease-out,transform .12s cubic-bezier(.23,1,.32,1)}
     /* O coração é um fundo em CSS, não um <svg> por miniatura: com centenas de
        fotos, eram dois elementos e um innerHTML a mais por foto na carga. */
-    .g-fav::before{content:"";width:22px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20.5 10.9 19.5C6.2 15.3 3.5 12.8 3.5 9.7 3.5 7.3 5.4 5.5 7.7 5.5c1.6 0 3.2.8 4.3 2.1 1.1-1.3 2.7-2.1 4.3-2.1 2.3 0 4.2 1.8 4.2 4.2 0 3.1-2.7 5.6-7.4 9.8z' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
+    .g-fav::before{content:"";width:22px;height:22px;background:${iconeEmCss('heart', '#fff')} center/contain no-repeat;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
     .g-t.fav .g-fav{opacity:1}
-    .g-t.fav .g-fav::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 20.5 10.9 19.5C6.2 15.3 3.5 12.8 3.5 9.7 3.5 7.3 5.4 5.5 7.7 5.5c1.6 0 3.2.8 4.3 2.1 1.1-1.3 2.7-2.1 4.3-2.1 2.3 0 4.2 1.8 4.2 4.2 0 3.1-2.7 5.6-7.4 9.8z' fill='%23ff6b86' stroke='%23ff6b86' stroke-width='2'/%3E%3C/svg%3E")}
+    .g-t.fav .g-fav::before{background-image:${iconeEmCss('heart', '#ff6b86', true)}}
     @media (hover:hover){
       .g-t:hover .g-fav,.g-t:focus-visible .g-fav{opacity:1;pointer-events:auto}
       .g-fav:active{transform:scale(.9)}
@@ -674,7 +675,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
        o play grande. A detecção é no navegador (ehEscura). */
     .g-t.g-escura{background:linear-gradient(135deg,var(--bg-card-2),var(--bg-card))}
     .g-t.g-escura img.ok{opacity:0}
-    .g-t.g-escura::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(0,0,0,.45) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7v10l8-5z' fill='%23fff'/%3E%3C/svg%3E") center/24px no-repeat;pointer-events:none}
+    .g-t.g-escura::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(0,0,0,.45) ${iconeEmCss('play', '#fff', true)} center/24px no-repeat;pointer-events:none}
     .g-t.sem-mini{background:var(--bg-card-2)}
     .g-t.sem-mini img{display:none}
     .g-t.sem-mini::after{content:attr(data-ext);position:absolute;inset:0;display:grid;place-items:center;color:var(--text-muted);font-size:.8rem;font-weight:600;letter-spacing:.12em}
@@ -697,6 +698,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     ${APRESENTACAO_CSS}
     /* Visualizador: legenda. */
     .pswp{--pswp-bg:#000}
+    ${CSS_DOS_BOTOES_DO_VISOR}
     /* Toque duplo = favoritar (01/12/2026): o coração que salta no ponto tocado. */
     .g-pop{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;pointer-events:none;z-index:20;color:#ff3b5c;animation:g-pop .8s cubic-bezier(.2,.7,.3,1) forwards}
     .g-pop svg{position:static;width:100%;height:100%;fill:currentColor;filter:drop-shadow(0 2px 10px rgba(0,0,0,.45))}
@@ -733,8 +735,8 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     @keyframes g-gira{to{transform:rotate(360deg)}}
     .g-vid-som{position:absolute;right:12px;bottom:calc(30px + env(safe-area-inset-bottom));width:44px;height:44px;border-radius:50%;border:0;padding:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;display:grid;place-items:center}
     .g-vid-som::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--g-som) center/contain no-repeat;mask:var(--g-som) center/contain no-repeat}
-    .g-vid-som{--g-som:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z'/%3E%3C/svg%3E")}
-    .g-vid-som.mudo{--g-som:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z'/%3E%3C/svg%3E")}
+    .g-vid-som{--g-som:${iconeEmCss('volume2', '#000')}}
+    .g-vid-som.mudo{--g-som:${iconeEmCss('volumeX', '#000')}}
     .g-vid-som:focus-visible,.g-vid-barra:focus-visible{outline:2px solid #fff;outline-offset:2px}
     .g-vid-barra{position:absolute;left:0;right:0;bottom:env(safe-area-inset-bottom);height:24px;cursor:pointer;touch-action:none;display:flex;align-items:flex-end}
     .g-vid-barra::before{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.3)}
@@ -742,9 +744,9 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     .g-reel.arrasta .g-vid-barra::before,.g-reel.arrasta .g-vid-prog,.g-vid-barra:hover .g-vid-prog,.g-vid-barra:hover::before{height:6px}
     .g-vid-resta{position:absolute;left:12px;bottom:calc(36px + env(safe-area-inset-bottom));padding:.18rem .55rem;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1.4 'Inter',sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}
     .g-eh-video .pswp__button--zoom{display:none}
-    .pswp__button--g-fav.on .pswp__icn{fill:#ff6b86}
-    .pswp__button--g-ocultar.on .pswp__icn{fill:#ff8a65}
-    .pswp__button--g-capa.on .pswp__icn,.pswp__button--g-faixa.on .pswp__icn{fill:#f9de4b}
+    .pswp__button--g-fav.on .pswp__icn{fill:#ff6b86;stroke:#ff6b86}
+    .pswp__button--g-ocultar.on .pswp__icn{stroke:#ff8a65}
+    .pswp__button--g-capa.on .pswp__icn,.pswp__button--g-faixa.on .pswp__icn{stroke:#f9de4b}.pswp__button--g-faixa.on .pswp__icn{fill:#f9de4b}
     .pswp__counter{white-space:nowrap}
     .g-t.pendente .g-oc{background:#92400e}
     .g-t.pendente img.ok{opacity:.45}
@@ -853,9 +855,9 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
       <div class="g-acoes">
         ${listagem && total ? '<button type="button" class="g-btn g-prim" data-acao="baixar-tudo">Baixar tudo</button>' : ''}
         ${comRosto ? '<button type="button" class="g-btn" id="rs-abrir" hidden>Achar minhas fotos pelo rosto</button>' : ''}
-        ${listagem && total ? '<button type="button" class="g-btn" data-acao="compartilhar" aria-label="Compartilhar a galeria"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Compartilhar</span></button>' : ''}
-        ${listagem && total > 1 ? '<button type="button" class="g-btn" data-acao="apresentar" title="As fotos passam sozinhas, em tela cheia" aria-label="Ver como apresentação"><svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"/></svg><span>Apresentação</span></button>' : ''}
-${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou problema? Fale com a gente" aria-label="Ajuda: dúvida ou problema na galeria"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></a>`}
+        ${listagem && total ? `<button type="button" class="g-btn" data-acao="compartilhar" aria-label="Compartilhar a galeria">${icone('share', { tam: 18 })}<span>Compartilhar</span></button>` : ''}
+        ${listagem && total > 1 ? `<button type="button" class="g-btn" data-acao="apresentar" title="As fotos passam sozinhas, em tela cheia" aria-label="Ver como apresentação">${icone('play', { tam: 18 })}<span>Apresentação</span></button>` : ''}
+${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou problema? Fale com a gente" aria-label="Ajuda: dúvida ou problema na galeria">${icone('circleQuestionMark', { tam: 18 })}</a>`}
       </div>
     </div>
     ${listagem ? chipsProntosHTML(listagem, autores, ordemAutores) : ''}
@@ -873,7 +875,7 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
   ${capitulo && listagem ? navCapitulos(base, capitulo, 'fim', marca ? '' : slug) : ''}
   ${marca ? `<footer class="g-fim"><div class="aj-rodape">${botaoDeAjudaHTML(base)}</div><a href="https://fotos.lucafchala.com/suporte">Algo deu errado? Fale com a gente</a></footer>` : ''}
   <noscript><p class="g-aviso">A galeria precisa de JavaScript.</p></noscript>
-  <button type="button" class="g-topo" id="g-topo" data-acao="topo" aria-label="Voltar ao topo"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M12 5.5 5.5 12l1.4 1.4 4.1-4.1V19h2V9.3l4.1 4.1 1.4-1.4z" fill="currentColor"/></svg></button>
+  <button type="button" class="g-topo" id="g-topo" data-acao="topo" aria-label="Voltar ao topo">${icone('arrowUp', { tam: 22 })}</button>
   ${FOLHA_HTML}
   ${dados && !dono ? `<dialog class="g-rem" id="g-rem" aria-labelledby="g-rem-t">
     <div class="g-rem-c">

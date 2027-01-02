@@ -10,6 +10,7 @@ import { SCRIPTS } from '../content/min.js';
 import { perfBootScript } from '../perf-pagina.js';
 import { safeUrl } from '../urls.js';
 import { albumListado } from '../albuns.js';
+import { icone, iconeEmCss } from './icone.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 const SITE_TITLE = 'Fotos de Luca F. Chala · Eventos, formaturas e viagens';
@@ -140,7 +141,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
                 // mesmo srcset: o navegador baixa uma vez só.
                 + (featured ? pictureHTML(e, base, FEATURED_WIDTHS, FEATURED_SIZES, width, `alt="" aria-hidden="true" class="thumb-fundo" ${loadAttrs}`) : '')
               : `<div class="thumb-ph">${iconCamera()}</div>`}
-          ${(e.driveUrlVideos || e.youtubeId) && !e.comingSoon ? `<span class="video-badge"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Vídeos</span>` : ''}
+          ${(e.driveUrlVideos || e.youtubeId) && !e.comingSoon ? `<span class="video-badge">${icone('play', { cheio: true })}Vídeos</span>` : ''}
         </div>
         <div class="info">
           ${(e.date || featured || isPinned) ? `<div class="meta-line">${e.date ? `<span class="date">${escape(featured ? formatDatePT(e.date) : formatDateCurta(e.date))}</span>` : ''}${(featured || isPinned) ? `<span class="featured-badge">Em destaque</span>` : ''}</div>` : ''}
@@ -368,7 +369,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     /* Foto que não veio mostra o MESMO ícone do card sem capa. Antes daqui ela
        virava um retângulo vazio: quem não tem foto se explicava, quem perdeu a
        foto não. Em CSS, e não em marcação, para não pagar o SVG em todo card. */
-    .thumb.failed::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='%23252525' stroke-width='1.25'%3E%3Crect x='3' y='5' width='18' height='15' rx='2'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M9 5l1.5-2h3L15 5'/%3E%3C/svg%3E") center no-repeat}
+    .thumb.failed::after{content:"";position:absolute;inset:0;background:${iconeEmCss('camera', '#252525')} center no-repeat}
     .thumb.loading img{opacity:0}
     .soon-badge{position:absolute;top:.75rem;right:.75rem;background:rgba(10,10,10,.82);color:#f0ebe5;font-size:.75rem;font-weight:500;letter-spacing:0;line-height:1;padding:.375rem .5rem;border-radius:6px;z-index:2}
     /* Uma única regra de transition: opacity e transform em regras separadas
@@ -758,13 +759,13 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
 }
 
 function iconCamera() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M9 5l1.5-2h3L15 5"/></svg>`;
+  return icone('camera', { tam: 28, traco: 1.5 });
 }
 
 function iconChevron() {
-  return `<svg class="filters-chev" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+  return icone('chevronDown', { tam: 16, classe: 'filters-chev' });
 }
 
 function iconClock() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+  return icone('clock', { tam: 28, traco: 1.5 });
 }

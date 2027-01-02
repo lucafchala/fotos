@@ -1,6 +1,8 @@
 // O script do painel, no navegador: o formulário de projeto: abrir, rascunho, blocos, capas coladas e salvar. É texto
 // dentro de crase: uma crase solta aqui fecha a string. Quem junta os pedaços é painel-js.js.
 
+import { icone } from './icone.js';
+
 export const FORMULARIO_JS = `
     // ---- Form open/close ----
     // prefill (used by duplicateEvent) opens the "new event" form pre-filled
@@ -507,12 +509,12 @@ export const FORMULARIO_JS = `
         container.innerHTML = photoList.map((url, i) => \`
           <div class="photo-row" id="pr-\${i}">
             <div class="photo-row-inner">
-              <button type="button" class="photo-num" data-i="\${i}" title="Arraste para mudar a ordem" aria-label="Foto \${i + 1} de \${photoList.length}: arraste, ou use as setas, para mudar a ordem"><svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></button>
+              <button type="button" class="photo-num" data-i="\${i}" title="Arraste para mudar a ordem" aria-label="Foto \${i + 1} de \${photoList.length}: arraste, ou use as setas, para mudar a ordem">${icone('gripVertical', { tam: 18 })}</button>
               <input type="url" value="\${esc(url)}" placeholder="URL da foto" aria-label="URL da foto \${i + 1}"
                 data-photo-input data-i="\${i}">
               \${i === 0 ? '' : \`<img class="photo-mini" id="pm-\${i}" src="\${esc(url)}" \${url ? 'style="display:block"' : ''} alt="" data-onerror="hide" data-onload="show">\`}
               <button type="button" class="icon-btn danger" data-action="removePhoto" data-i="\${i}" title="Remover" aria-label="Remover foto">
-                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                ${icone('x', { tam: 14 })}
               </button>
             </div>
             \${i === 0 ? '<span class="photo-badge">capa da galeria</span>' : ''}

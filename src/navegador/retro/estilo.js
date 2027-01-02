@@ -11,7 +11,7 @@ export const CSS = `.rt{position:fixed;inset:0;width:100%;height:100%;max-width:
 .rt button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rt button:focus-visible{outline:3px solid #f9de4b;outline-offset:-3px}
 .rt-ic{position:absolute;z-index:4;top:calc(max(10px,env(safe-area-inset-top)) + 8px);width:44px;height:44px;display:grid;place-items:center;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
-.rt-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rt-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
 .rt-x{right:4px}.rt-pausa{right:48px}.rt-som{right:92px}
 /* Sobre o amarelo e o papel, o branco some. */
 .rt-claro .rt-ic{color:#243580;filter:none}.rt-claro .rt-barras i{background:rgba(36,53,128,.28);box-shadow:none}.rt-claro .rt-barras b{background:#243580}

@@ -8,6 +8,7 @@ import { honeypotFieldHTML } from '../security.js';
 import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR, AQUECE_LARGURAS, GALERIA_LARGURAS } from '../config.js';
 import { EMBUTIDO_FONTE } from './navegador-embutido.js';
 import { FOLHA_HTML, FOLHA_CSS, BTN_CSS, JS_TEMPO_DO_AVISO } from './folha.js';
+import { icone } from './icone.js';
 
 /** O CSS do diálogo e do resultado da busca pelo rosto (usa as variáveis de cor da página). */
 export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;font-size:.7rem;opacity:.75}
@@ -179,7 +180,7 @@ export function rostoHTML(base, { semIsca = false, cartao = false, folha = false
     <form method="dialog" id="rs-form">
       <p class="rs-t" id="rs-t">Achar minhas fotos pelo rosto</p>
       <div class="rs-destaques">
-        <p class="rs-destaque" id="rs-dest-buscar"><span class="rs-destaque-ic" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span><strong>A selfie não fica guardada</strong>, nem no site nem na Amazon. Serve só para comparar.</span></p>
+        <p class="rs-destaque" id="rs-dest-buscar"><span class="rs-destaque-ic" aria-hidden="true">${icone('lock', { tam: 18 })}</span><span><strong>A selfie não fica guardada</strong>, nem no site nem na Amazon. Serve só para comparar.</span></p>
       </div>
       <div id="rs-txt-buscar">
         <p>Tire uma selfie (ou escolha uma foto sua) e o site mostra as fotos do álbum em que você provavelmente aparece. Quem compara é a Amazon Rekognition, em São Paulo.</p>

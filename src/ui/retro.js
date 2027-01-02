@@ -4,6 +4,7 @@
 
 import { SCRIPTS } from '../content/min.js';
 import { escape, jsonParaScript } from '../html.js';
+import { icone } from './icone.js';
 
 /** Eventos com capa para valer uma história da turma. */
 export const RETRO_MIN_EVENTOS = 6;
@@ -14,7 +15,7 @@ export const RETRO_MIN_EVENTOS = 6;
  * @param {string} capa o endereço da foto (pequena)
  */
 export function anelHTML(capa) {
-  return `<button type="button" class="al-retro" id="al-retro" hidden><span class="al-retro-anel"><img src="${escape(capa)}" alt="" width="64" height="64" decoding="async" referrerpolicy="no-referrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg></span><span class="al-retro-t">Retrospectiva</span></button>`;
+  return `<button type="button" class="al-retro" id="al-retro" hidden><span class="al-retro-anel"><img src="${escape(capa)}" alt="" width="64" height="64" decoding="async" referrerpolicy="no-referrer">${icone('play', { cheio: true })}</span><span class="al-retro-t">Retrospectiva</span></button>`;
 }
 
 /**
@@ -33,7 +34,7 @@ export const RETRO_CSS = `.al-tit-linha{display:flex;align-items:center;gap:clam
 .al-retro[hidden]{display:none}
 .al-retro-anel{position:relative;display:block;width:72px;height:72px;padding:3px;border-radius:50%;background:conic-gradient(from 200deg,var(--sol),#fff6c9,var(--sol) 55%,#c9a91c,var(--sol));transition:transform .2s cubic-bezier(.22,1,.36,1)}
 .al-retro-anel img{display:block;width:100%;height:100%;border-radius:50%;border:3px solid var(--bg);object-fit:cover;background:var(--esqueleto)}
-.al-retro-anel svg{position:absolute;inset:0;margin:auto;width:30px;height:30px;fill:#fff;filter:drop-shadow(0 1px 4px rgba(0,0,0,.8))}
+.al-retro-anel svg{position:absolute;inset:0;margin:auto;width:30px;height:30px;color:#fff;filter:drop-shadow(0 1px 4px rgba(0,0,0,.8))}
 .al-retro:active .al-retro-anel{transform:scale(.94)}
 .al-retro[aria-busy="true"] .al-retro-anel{animation:al-retro-gira 1s linear infinite}
 @keyframes al-retro-gira{to{transform:rotate(1turn)}}
