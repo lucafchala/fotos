@@ -25,7 +25,7 @@ primeira seção daqui divergirem, ou se o README ficar para trás.
 - **Ícones novos, todos da mesma família.** São da Lucide. Antes, cada um era desenhado à mão, com um traço diferente. No visor eles têm contorno, e aparecem também sobre foto clara; o coração só se enche quando a foto é favorita.
 - **Painel: arraste para mudar a ordem das capas.** A primeira é a capa do projeto. Antes era preciso remover e pôr de novo.
 - **Painel: o QR dos cartazes com a sua marca.** Cantos arredondados, a marca no meio e o título embaixo.
-- **Páginas mais leves.** A do projeto baixa 29% menos; a inicial, 23%; a do álbum, 20%.
+- **Páginas mais leves.** A do projeto baixa 29% menos; a inicial, 21%; a do álbum, 19%.
 
 **Por dentro**
 
