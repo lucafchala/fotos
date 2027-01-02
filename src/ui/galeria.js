@@ -186,6 +186,25 @@ function assinaturasDaSecao(fotos, assina) {
 }
 
 /**
+ * A hora ao longo da galeria, para a barra lateral (src/navegador/barra.js): a posição da foto e os
+ * minutos desde a meia-noite do primeiro dia, em sequência, um ponto a cada cinco minutos.
+ * @param {import('../drive.js').ListagemDrive} listagem @returns {{ dia: string, p: number[] } | null} null se as fotos não dizem a hora, ou se é tudo da mesma
+ */
+export function horasDaGaleria(listagem) {
+  const fotos = listagem.secoes.flatMap(s => s.fotos), horas = fotos.map(f => Number(f[6]) || 0), com = horas.filter(Boolean);
+  if (com.length < fotos.length * 0.6) return null;
+  const dia = String(Math.min(...com)).slice(0, 8), d0 = Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(4, 6)) - 1, Number(dia.slice(6, 8)));
+  /** @type {number[]} */
+  const p = [];
+  horas.forEach((h, i) => {
+    if (!h) return;
+    const t = String(h), m = Math.round((Date.UTC(Number(t.slice(0, 4)), Number(t.slice(4, 6)) - 1, Number(t.slice(6, 8))) - d0) / 60000) + Number(t.slice(8, 10)) * 60 + Math.floor(Number(t.slice(10, 12)) / 5) * 5;
+    if (p[p.length - 1] !== m) p.push(i, m);
+  });
+  return p.length > 4 ? { dia, p } : null;
+}
+
+/**
  * @param {{
  *   event: import('../tipos.js').Evento,
  *   listagem: import('../drive.js').ListagemDrive | null,
@@ -432,6 +451,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, previas = {}, dono =
   // Item 1f: um vídeo (número = duração em segundos) ou um Live Photo (lista
   // [id, nome, bytes] do vídeo dele) leva o `extra` no fim, o que obriga os
   // campos do meio — só então.
+  const horas = listagem ? horasDaGaleria(listagem) : null;
   const fotoDaPagina = (/** @type {import('../drive.js').FotoDrive} */ f) => {
     const r = redes.get(f[0]);
     const autor = f[5] || 0;
@@ -478,6 +498,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, previas = {}, dono =
     amigavel: nomes && listagemBruta ? listagem.secoes.map(sec => nomes.pre[listagemBruta.secoes.findIndex(b => b.caminho === sec.caminho)] || '') : null,
     // Fotos novas (#250): a origem dos minutos de f[10] e a duração da sessão.
     cr0: EPOCA_CRIADA_MS,
+    ...(horas ? { horas } : {}),
     sessao: NOVAS_SESSAO_MIN,
     larguras: GALERIA_LARGURAS,
     lbTeto: Math.max(...AQUECE_LARGURAS),
@@ -644,6 +665,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, previas = {}, dono =
        têm miniaturas dentro (ver enche/esvazia). */
     .g-bloco{contain:layout style}
     .g-t:focus-visible{outline-offset:-3px}
+    #g-main{touch-action:pan-x pan-y}
     .g-t{position:relative;flex:none;height:100%;display:block;background:var(--esqueleto) 0 0/100% 100% no-repeat;overflow:hidden;border-radius:2px;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
     .g-t img{width:100%;height:100%;display:block;object-fit:cover;opacity:0;transition:opacity .2s ease-out}
     .g-t img.ok{opacity:1}
@@ -696,9 +718,11 @@ export function galeriaHTML({ event, listagem, erro, nonce, previas = {}, dono =
     /* Celular: o Compartilhar vira só ícone (o aria-label diz o que é), para os
        quatro botões caberem numa linha só e as fotos subirem na tela. */
     @media (max-width:519px){
-      .g-btn:is([data-acao="compartilhar"],[data-acao="apresentar"]){padding:.5rem;min-width:44px}
-      .g-btn:is([data-acao="compartilhar"],[data-acao="apresentar"]) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+      .g-btn:is([data-acao="compartilhar"],[data-acao="apresentar"],[data-acao="tamanho"]){padding:.5rem;min-width:44px}
+      .g-btn:is([data-acao="compartilhar"],[data-acao="apresentar"],[data-acao="tamanho"]) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
     }
+    /* No celular mais estreito os botões passariam de uma linha; lá fica o gesto. */
+    @media (max-width:359px){ .g-btn[data-acao="tamanho"]{display:none} }
     .g-voltar{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;font-size:.85rem;color:var(--text-muted);text-decoration:none;margin-bottom:.15rem}
     @media (hover:hover){ .g-voltar:hover{color:var(--text)} }
     ${FOLHA_CSS}
@@ -863,6 +887,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, previas = {}, dono =
         ${listagem && total ? '<button type="button" class="g-btn g-prim" data-acao="baixar-tudo">Baixar tudo</button>' : ''}
         ${comRosto ? '<button type="button" class="g-btn" id="rs-abrir" hidden>Achar minhas fotos pelo rosto</button>' : ''}
         ${listagem && total ? `<button type="button" class="g-btn" data-acao="compartilhar" aria-label="Compartilhar a galeria">${icone('share', { tam: 18 })}<span>Compartilhar</span></button>` : ''}
+        ${listagem && total > 3 ? `<button type="button" class="g-btn" data-acao="tamanho" title="Mais fotos na tela" aria-label="Mudar o tamanho das fotos">${icone('grid3x3', { tam: 18 })}<span>Tamanho</span></button>` : ''}
         ${listagem && total > 1 ? `<button type="button" class="g-btn" data-acao="apresentar" title="As fotos passam sozinhas, em tela cheia" aria-label="Ver como apresentação">${icone('play', { tam: 18 })}<span>Apresentação</span></button>` : ''}
 ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou problema? Fale com a gente" aria-label="Ajuda: dúvida ou problema na galeria">${icone('circleQuestionMark', { tam: 18 })}</a>`}
       </div>
@@ -922,7 +947,7 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
   ${comRosto || comBusca ? `<script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
   ${contagemDestaqueHTML(destaque, nonce)}
   ${dados ? `<script type="application/json" id="g-dados" nonce="${nonce}">${jsonParaScript(dados)}</script>
-  ${comBorrao ? `<script src="${SCRIPTS.previa.path}" nonce="${nonce}" defer></script>\n  ` : ''}<script src="${SCRIPTS.galeria.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" data-selecao="${SCRIPTS.selecao.path}" nonce="${nonce}" defer></script>
+  ${comBorrao ? `<script src="${SCRIPTS.previa.path}" nonce="${nonce}" defer></script>\n  ` : ''}<script src="${SCRIPTS.galeria.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" data-selecao="${SCRIPTS.selecao.path}" data-grade="${SCRIPTS.grade.path}" data-barra="${SCRIPTS.barra.path}" nonce="${nonce}" defer></script>
   ${navegadorEmbutidoHTML(nonce)}` : ''}
 </body>
 </html>`;

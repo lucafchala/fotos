@@ -44,11 +44,11 @@ export async function dedos(page) {
       }
       return async () => { await manda('touchEnd'); await page.waitForTimeout(250); };
     },
-    /** Dois dedos que se afastam a partir de (x, y). */
-    pinca: async (/** @type {number} */ x, /** @type {number} */ y) => {
+    /** Dois dedos em volta de (x, y): se afastam ou, com `ate` menor que `de`, se juntam. */
+    pinca: async (/** @type {number} */ x, /** @type {number} */ y, de = 25, ate = 125) => {
       const em = (/** @type {number} */ d) => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }];
-      await manda('touchStart', em(25));
-      for (const d of [45, 65, 85, 105, 125]) { await manda('touchMove', em(d)); await page.waitForTimeout(16); }
+      await manda('touchStart', em(de));
+      for (let i = 1; i <= 5; i++) { await manda('touchMove', em(de + (ate - de) * i / 5)); await page.waitForTimeout(16); }
       await manda('touchEnd');
       await page.waitForTimeout(500);
     },

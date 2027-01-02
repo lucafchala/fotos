@@ -330,12 +330,17 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
   }
 
   let larguraDiagramada = 0;
+  // O tamanho das fotos na grade (src/navegador/grade.js): a fração da altura de sempre. No
+  // celular, uma foto deitada por linha, duas, três ou cinco.
+  function tamanhos() { return window.innerWidth < 700 ? [1, 0.44, 0.27, 0.165] : [1, 0.62, 0.4]; }
+  let tamanho = 0;
+  try { tamanho = Math.min(tamanhos().length - 1, Number(sessionStorage.getItem('galeria:tamanho')) || 0); } catch (e) { tamanho = 0; }
   function diagramaTudo() {
     const estilo = getComputedStyle(grades.length ? grades[0].grade : main);
     const W = Math.floor(main.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight));
     if (!W || W < 50) return;
     larguraDiagramada = main.clientWidth;
-    const alvo = window.innerWidth >= 1200 ? 280 : W < 520 ? 300 : W < 900 ? 260 : 240;
+    const alvo = Math.round((window.innerWidth >= 1200 ? 280 : W < 520 ? 300 : W < 900 ? 260 : 240) * (tamanhos()[tamanho] || tamanhos()[tamanhos().length - 1]));
     const gap = W < 520 ? 3 : 5;
     // Onde cada linha cai na página, aproximado (o título da seção conta como
     // 48 px): decide o que é "primeira tela" na primeira diagramação.
@@ -2458,6 +2463,48 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     document.head.appendChild(s);
   }
 
+  // ---- O tamanho das fotos: dois dedos, ou o botão (src/navegador/grade.js) ----
+  const GRADE = (document.currentScript && document.currentScript.dataset.grade) || '';
+  /** @type {any} */
+  let grade = null;
+  function carregaGrade() {
+    const s = document.createElement('script');
+    s.src = GRADE;
+    s.onload = function () {
+      const cria = /** @type {any} */ (window).fotosGrade;
+      if (typeof cria !== 'function') return;
+      grade = cria({
+        main: main, fotos: fotos, quantos: function () { return tamanhos().length; }, nivel: function () { return tamanho; }, garante: garanteNaGrade,
+        topo: function () { return cab ? Math.max(0, cab.getBoundingClientRect().bottom) : 0; },
+        ocupada: function () { return vendo || !!(folha && !folha.hidden) || !!document.querySelector('dialog[open]'); },
+        refaz: function (n) {
+          tamanho = n;
+          // Vale para os outros eventos desta visita.
+          try { sessionStorage.setItem('galeria:tamanho', String(n)); } catch (e) { /* sem armazenamento */ }
+          diagramaTudo();
+        },
+      });
+    };
+    document.head.appendChild(s);
+  }
+
+  // ---- A barra da hora (src/navegador/barra.js) ----
+  const BARRA = (document.currentScript && document.currentScript.dataset.barra) || '';
+  function carregaBarra() {
+    const s = document.createElement('script');
+    s.src = BARRA;
+    s.onload = function () {
+      const cria = /** @type {any} */ (window).fotosBarra;
+      if (typeof cria !== 'function') return;
+      cria({
+        main: main, horas: D.horas, vistas: function () { return vistas; },
+        topo: function () { return cab ? Math.max(0, cab.getBoundingClientRect().bottom) : 0; },
+        ocupada: function () { return vendo || !!(folha && !folha.hidden) || !!document.querySelector('dialog[open]'); },
+      });
+    };
+    document.head.appendChild(s);
+  }
+
   // ---- Aviso flutuante ----
   const flut = document.getElementById('g-aviso-flut');
   let flutT = 0;
@@ -2717,6 +2764,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     const acao = b.dataset.acao;
     if (acao === 'fechar-folha') { if (dl) dl.fechaFolha(); }
     else if (acao === 'apresentar') comecaApresentacao();
+    else if (acao === 'tamanho') { if (grade) grade.proximo(); }
     else if (acao === 'fechar-rem') fechaRemocao();
     else if (acao === 'rem-tentar') remTentaDeNovo();
     else if (acao === 'pedir-remocao') abreRemocao(lightbox && lightbox.pswp ? vistas[lightbox.pswp.currIndex] : null);
@@ -2813,6 +2861,8 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     // O arquivo de downloads também, depois: o primeiro toque em baixar já o acha.
     ocioso(function () { setTimeout(function () { carregaDl().catch(function () {}); }, 600); });
     if (SELECAO && fotos.length > 1) ocioso(carregaEscolha);
+    if (GRADE && fotos.length > 3) ocioso(carregaGrade);
+    if (BARRA && D.horas && fotos.length > 60) ocioso(carregaBarra);
   });
 })();
 `;

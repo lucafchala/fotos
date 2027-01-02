@@ -39,6 +39,8 @@ const MODULOS = [
   { nome: 'vitais', entrada: 'vitais.js', target: 'es2021' },
   { nome: 'zip', entrada: 'zip.js', target: 'es2021' },
   { nome: 'selecao', entrada: 'selecao.js', target: 'es2021' },
+  { nome: 'grade', entrada: 'grade.js', target: 'es2021' },
+  { nome: 'barra', entrada: 'barra.js', target: 'es2021' },
   { nome: 'previa', entrada: 'previa.js', target: 'es2021' },
   { nome: 'mosaico', entrada: 'mosaico/ver.js', target: 'es2022' },
   { nome: 'monta', entrada: 'mosaico/monta.js', target: 'es2022' },

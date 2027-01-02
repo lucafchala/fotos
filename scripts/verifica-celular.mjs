@@ -177,7 +177,8 @@ for (const tela of TELAS) {
       // O script da galeria é arquivo desde a v4.1.0 (#252).
       if (u === `https://fotos.test${GALERIA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
       if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
-      if (u === `https://fotos.test${SCRIPTS.selecao.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.selecao.js });
+      const modulo = [SCRIPTS.selecao, SCRIPTS.grade, SCRIPTS.barra].find(s => u === `https://fotos.test${s.path}`);
+      if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
       if (/\.(js|css|woff2?)(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: u.endsWith('.css') ? 'text/css' : 'text/javascript', body: '' });
       return route.fulfill({ status: 204, body: '' });
     });
@@ -588,7 +589,8 @@ await cenario('Navegador embutido de app (v3.11.0, src/ui/navegador-embutido.js)
       // dela passou despercebida até a revisão de 23/12/2026.
       if (u === `https://fotos.test${GALERIA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
       if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
-      if (u === `https://fotos.test${SCRIPTS.selecao.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.selecao.js });
+      const modulo = [SCRIPTS.selecao, SCRIPTS.grade, SCRIPTS.barra].find(s => u === `https://fotos.test${s.path}`);
+      if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
       if (/\.(png|jpe?g|webp|svg)(\?|$)|\/f\//.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
       return route.fulfill({ status: 204, body: '' });
     });

@@ -30,7 +30,7 @@ import { assinadorDeFotos } from '../src/foto-rota.js';
 import { SCRIPTS } from '../src/content/min.js';
 import { previasEmBytes } from '../src/previa-borrada.js';
 import { rgbaToThumbHash } from '../vendor/thumbhash/thumbhash.js';
-import { dedos } from './gestos.mjs';
+import { dedos, visto } from './gestos.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 import { GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, AQUECE_LARGURAS, EPOCA_CRIADA_MS, fatorMiniatura, MINIATURA_DPR_TETO } from '../src/config.js';
@@ -373,8 +373,8 @@ async function abre(o = {}) {
     if (u.pathname === GALERIA_JS.path && o.semScript) return route.abort();
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
     if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
-    if (u.pathname === SCRIPTS.selecao.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.selecao.js });
-    if (u.pathname === SCRIPTS.previa.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.previa.js });
+    const modulo = [SCRIPTS.selecao, SCRIPTS.previa, SCRIPTS.grade, SCRIPTS.barra].find(s => s.path === u.pathname);
+    if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
     const v = VENDOR.find(x => x.path === u.pathname);
     if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
     // O vídeo tocado no site (v4.4.0): um WebM de verdade, com Range como o
@@ -3178,6 +3178,115 @@ await cenario('Página de erro', async () => {
   registra(titulo === 'Falta conectar o site ao Google Drive' && passos === 5, 'Sem chave: a página mostra o passo a passo', { titulo, passos });
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Sem chave: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
+});
+
+// ---- O tamanho das fotos (dois dedos) e a barra da hora ----
+// Quatrocentas fotos, das 14h às 20h40, uma por minuto.
+const longa = Array.from({ length: 400 }, (_, i) => /** @type {any} */ (['LONGAFOTO_' + String(i).padStart(6, '0'), 6000, 4000, `l${i}.jpg`, 1000, 0, 20261004140000 + (Math.floor(i / 60) * 100 + i % 60) * 100]));
+longa.forEach(f => POR_ID.set(f[0], f));
+const PAGINA_LONGA = await paginaAssinada({ event: EVENTO, erro: null, nonce: NONCE, listagem: /** @type {any} */ ({ ...LISTAGEM, total: 400, videos: 0, secoes: [{ nome: '', caminho: '', fotos: longa }] }) });
+/** A foto mais perto de (x, y), quantas há na linha dela e o tamanho da página. @param {import('playwright-core').Page} page */
+const grade = (page, x = 110, y = 430) => page.evaluate(([px, py]) => {
+  const longe = (/** @type {Element} */ e) => { const c = e.getBoundingClientRect(); return Math.hypot(Math.max(c.left - px, 0, px - c.right), Math.max(c.top - py, 0, py - c.bottom)); };
+  const t = [...document.querySelectorAll('.g-t')].sort((a, b) => longe(a) - longe(b))[0], l = t && t.closest('.g-linha'), r = t && t.getBoundingClientRect();
+  return { porLinha: l ? l.children.length : 0, foto: t ? Number(/** @type {HTMLElement} */ (t).dataset.i) : -1, meio: r ? Math.round(r.top + r.height / 2) : 0, telas: Math.round(document.documentElement.scrollHeight / window.innerHeight), y: Math.round(window.scrollY) };
+}, [x, y]);
+const comGrade = (/** @type {import('playwright-core').Page} */ page) => page.waitForFunction(() => typeof (/** @type {any} */ (window).fotosGrade) === 'function');
+
+await cenario('Tamanho das fotos com dois dedos', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 2, toque: true, pagina: PAGINA_LONGA });
+  await comGrade(page);
+  const d = await dedos(page), nome = 'Tamanho (dedos)';
+  await page.evaluate(() => window.scrollTo({ top: 20000, behavior: 'instant' }));
+  await espera(page, 400);
+  const passos = [await grade(page)];
+  for (let i = 0; i < 4; i++) { await d.pinca(110, 430, 90, 60); await espera(page, 100); passos.push(await grade(page)); }
+  registra(passos.map(p => p.porLinha).join() === '1,2,3,5,5' && passos[4].telas < passos[0].telas / 15, `${nome}: juntar mostra mais por linha: 1, 2, 3, 5, e ali para`, passos);
+  registra(passos.slice(1).every((p, i) => Math.abs(p.foto - passos[i].foto) <= 3 && Math.abs(p.meio - 430) < 130), `${nome}: a foto entre os dedos não sai do lugar`, passos.map(p => [p.foto, p.meio]));
+  await page.touchscreen.tap(110, 430);
+  await page.waitForSelector('.pswp--open', { timeout: 5000 });
+  const aberta = Number(((await visto(page)).n || '').split(' ')[0]) - 1;
+  await page.goBack();
+  await esperaFechar(page);
+  const voltou = await grade(page);
+  registra(Math.abs(aberta - passos[4].foto) <= 1 && voltou.porLinha === 5, `${nome}: tocar abre a foto, e o voltar mantém o tamanho`, { aberta, voltou });
+  // No tamanho pequeno é que escolher várias rende.
+  await comEscolha(page);
+  const solta = await d.segura(...await centro(page, voltou.foto), [[195, 560]]);
+  await solta();
+  const escolhidas = parseInt((await escolha(page)).n, 10);
+  registra(escolhidas >= 10, `${nome}: segurar e arrastar escolhe muitas de uma vez`, escolhidas);
+  await page.goBack();
+  await espera(page, 300);
+  for (let i = 0; i < 3; i++) await d.pinca(110, 430, 40, 90);
+  const abriu = await grade(page);
+  registra(abriu.porLinha === 1 && Math.abs(abriu.foto - voltou.foto) <= 6, `${nome}: abrir os dedos volta até uma por linha, na mesma parte do evento`, { abriu, voltou });
+  await d.pinca(110, 430, 90, 60);
+  await page.reload();
+  await comGrade(page);
+  await page.evaluate(() => window.scrollTo({ top: 3000, behavior: 'instant' }));
+  await espera(page, 300);
+  registra((await grade(page)).porLinha === 2, `${nome}: o tamanho vale para a próxima página desta visita`, await grade(page));
+  // Um dedo continua rolando.
+  const antes = (await grade(page)).y;
+  await d.desliza([195, 600], [195, 300]);
+  registra((await grade(page)).y > antes + 150, `${nome}: um dedo só continua rolando`, { antes, depois: (await grade(page)).y });
+  await page.locator('[data-acao="tamanho"]').tap();
+  await espera(page, 400);
+  registra((await grade(page)).porLinha === 3, `${nome}: o botão passa ao próximo tamanho`, await grade(page));
+  registra(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${nome}: a página não passa da tela`);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+await cenario('Tamanho das fotos no computador', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 1280, height: 800 }, pagina: PAGINA_LONGA });
+  await comGrade(page);
+  await page.evaluate(() => window.scrollTo({ top: 5000, behavior: 'instant' }));
+  await espera(page, 300);
+  await page.mouse.move(640, 430);
+  const antes = await grade(page, 640);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, 60);
+  await espera(page, 400);
+  const menor = await grade(page, 640);
+  await page.mouse.wheel(0, -60);
+  await espera(page, 400);
+  await page.keyboard.up('Control');
+  const volta = await grade(page, 640);
+  registra(menor.porLinha > antes.porLinha && volta.porLinha === antes.porLinha && Math.abs(menor.foto - antes.foto) <= 6, 'Tamanho (computador): Ctrl e a roda mudam o tamanho, sem perder o lugar', { antes, menor, volta });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Tamanho (computador): sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+await cenario('A barra da hora', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 2, toque: true, pagina: PAGINA_LONGA });
+  await page.waitForFunction(() => !!document.querySelector('.g-hora'));
+  const d = await dedos(page), nome = 'Barra da hora';
+  const barra = () => page.evaluate(() => { const a = /** @type {HTMLElement} */ (document.querySelector('.g-hora')), r = a.getBoundingClientRect(); return { a: a.classList.contains('on'), x: Math.round(r.left + 36), y: Math.round(r.top + 28), hora: (a.querySelector('b') || { textContent: '' }).textContent, marcas: [...document.querySelectorAll('.g-horas.on span')].map(s => s.textContent).join(), rolagem: Math.round(window.scrollY) }; });
+  const parada = await barra();
+  await d.desliza([195, 700], [195, 300]);
+  const rolou = await barra();
+  registra(!parada.a && rolou.a && /^14:/.test(rolou.hora || ''), `${nome}: aparece ao rolar, com a hora das fotos`, { parada, rolou });
+  const solta = await d.segura(rolou.x, rolou.y, [[rolou.x, 560]]);
+  const meio = await barra(), foto = (await grade(page)).foto, certa = 14 * 60 + foto;
+  const [h, m] = (meio.hora || '0:0').split(':').map(Number);
+  registra(meio.rolagem > 40000 && Math.abs(h * 60 + m - certa) <= 8 && /^14h,15h,16h/.test(meio.marcas), `${nome}: arrastar voa pelo evento, e a hora é a da foto que está na tela`, { meio, foto });
+  await solta();
+  await espera(page, 1900);
+  const fim = await barra();
+  registra(!fim.a && !fim.marcas && Math.abs(fim.rolagem - meio.rolagem) < 5, `${nome}: solta, some, e a página fica onde estava`, fim);
+  await page.locator('.g-hora').focus();
+  await page.keyboard.press('ArrowDown');
+  await espera(page, 200);
+  registra((await barra()).rolagem > fim.rolagem + 500, `${nome}: pelo teclado também`, await barra());
+  await verificaAxe(page, registra, 'Galeria com a barra da hora');
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+  const curta = await abre({ viewport: { width: 390, height: 844 }, toque: true });
+  await comGrade(curta.page);
+  registra(await curta.page.locator('.g-hora').count() === 0, `${nome}: galeria em que as fotos não dizem a hora fica sem ela`);
+  await curta.ctx.close();
 });
 
 await browser.close();
