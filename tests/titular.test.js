@@ -284,6 +284,7 @@ it('toda tabela do D1 é procurada, ou se sabe por que não', () => {
     galeria_snapshot: 'a lista de arquivos do Drive; os autores são os dos créditos',
     galeria_apagadas: 'arquivos que sumiram, por 30 dias; os autores são os dos créditos',
     galeria_sumidas_pendentes: 'arquivos a conferir; os autores são os dos créditos',
+    foto_previa: 'uns 25 bytes com as cores de cada foto: um borrão, que não mostra ninguém',
   };
   const pasta = new URL('../migrations/', import.meta.url);
   const tabelas = readdirSync(pasta).flatMap(f => [...readFileSync(new URL(f, pasta), 'utf8').matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+)/g)].map(m => m[1]));

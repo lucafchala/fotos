@@ -179,7 +179,7 @@ para o controlador testar a mudança antes de publicá-la. Código: `src/previa.
 
 ## 11. Cópia da lista de fotos e fotos apagadas (galeria, v3.1)
 
-Tabelas `galeria_snapshot`, `galeria_apagadas` e `galeria_sumidas_pendentes` (D1; esta é a fila de fotos sumidas ainda por conferir, com nome do arquivo, autor e captura, esquema em `migrations/0006_galeria_sumidas_pendentes.sql`, apagada junto com o projeto); as duas primeiras em
+Tabelas `galeria_snapshot`, `galeria_apagadas` e `galeria_sumidas_pendentes` (D1; esta é a fila de fotos sumidas ainda por conferir, com nome do arquivo, autor e captura, esquema em `migrations/0006_galeria_sumidas_pendentes.sql`, apagada junto com o projeto), e `foto_previa` (D1, `migrations/0010_foto_previa.sql`: cerca de 25 bytes por foto com as cores dela, para o borrão que a galeria mostra enquanto a foto carrega; não permite reconhecer ninguém, e sai quando a foto ou a pasta sai); as duas primeiras em
 `migrations/0003_galeria_snapshot.sql` e `0004_galeria_apagadas.sql`; código em
 `src/snapshot.js` e `src/sumiram.js`.
 

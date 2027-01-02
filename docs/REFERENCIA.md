@@ -1827,7 +1827,7 @@ Para rota nova ou dúvida, a fonte é o roteador (`src/index.js`).
 
 - **Rotas:** `/api/aviso/{chave,inscrever,sair}`, `/api/busca` e `/api/busca/{erro,estado,indexar,volta}`, `/api/controle/{encerrar,lista}`, `/api/editora/entrar`, `/api/galeria/{apagadas,capa,data,envio}`, `/api/previa`, `/api/rosto/{atualizar,buscar,desfazer,indexar,progresso,saidas,sair}`, `/api/video-leve`, `/destaque.js`, `/sw.js`, `/manifest-album.json`, `/og-entrenos.jpg`, `/icon-entrenos.svg`, `/apple-touch-entrenos.png`.
 - **Secrets:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`, `PREVIA_EMAIL`.
-- **Tabelas do D1:** `galeria_snapshot`, `galeria_apagadas`, `galeria_sumidas_pendentes`, `busca_foto`, `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`, `controle_email`.
+- **Tabelas do D1:** `galeria_snapshot`, `galeria_apagadas`, `galeria_sumidas_pendentes`, `busca_foto`, `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`, `controle_email`, `foto_previa`.
 - **Chaves de KV:** `aviso:*`, `rosto-*`, `rosto:disparo:*`, `r2:uso`, as do IndexNow e as do resumo do Drive.
 
 ---
@@ -2065,6 +2065,24 @@ grade se refazendo não troca a que já veio. Os modos:
   visualizador, a foto abre com 1 pixel por pixel da tela e sobe para a
   resolução cheia depois de 700 ms parada nela, ou na hora, ao ampliar; a
   pré-carga é só da seguinte.
+
+### Prévia borrada
+
+Enquanto a miniatura não chega, o quadrado mostra um borrão com as cores da foto
+(6.37.0, ThumbHash, `vendor/thumbhash/`). São uns 25 bytes por foto, uma linha
+por pasta em `foto_previa` (D1).
+
+- **Quem calcula é o cron** (`previasDoCron`, `src/previa-borrada.js`): a cada
+  cinco minutos, a pasta cuja lista mudou, até 240 fotos. Pede ao Google a foto
+  com 32 pontos em PNG (`=s32-rp`), que se lê sem biblioteca; o Worker não
+  decodifica JPEG. Com 429 ou erro do Google, para e continua na próxima. Foto
+  que o Google não abre é tentada três vezes. Não há custo: nem Amazon, nem KV.
+- **Na página** vão as 48 primeiras, e a primeira fileira do celular já sai do
+  servidor com o fundo. O resto o script busca em `?previas`, no endereço da
+  própria galeria: mesmo acesso e mesma lista. A resposta começa com a soma dos
+  ids; se a lista do navegador já é outra, ela é ignorada.
+- **Sem prévia** (foto nova, D1 fora do ar, D1 que passou de 150 ms), fica o
+  cinza de antes.
 
 ### Ocultar uma foto
 

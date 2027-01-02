@@ -2,10 +2,10 @@
 paths:
   - "src/ui/galeria*.js"
   - "src/ui/{album,indice-comum,baixar-modo,enviar,subida}.js"
-  - "src/{drive,snapshot,sumiram,rele-albuns,nomes,data-download,sem-posicao,r2-limite,video-leve}.js"
+  - "src/{drive,snapshot,sumiram,rele-albuns,nomes,data-download,sem-posicao,r2-limite,video-leve,previa-borrada,borrao}.js"
   - "src/{foto-rota,foto-copias,rota-foto,rota-galeria}.js"
   - "vendor/**"
-  - "src/navegador/{zip,visor,subida,selecao}.js"
+  - "src/navegador/{zip,visor,subida,selecao,previa}.js"
 ---
 
 # Galeria, lista do Drive e fotos
@@ -38,6 +38,7 @@ paths:
 ## Página e visor
 
 - **Qualidade máxima quando a rede deixa, carregando a menor antes** (regra do dono): economia nunca baixa a qualidade final. A grade pede a densidade cheia; rolando rápido numa rede que não dá conta, a miniatura entra leve e sobe quando o dedo para (`correndo()`). Os visores abrem na maior largura já aquecida no R2 e sobem com a foto parada (`src/ui/subida.js`). Recusada a maior, a que está à vista continua.
+- **Prévia borrada** (`src/previa-borrada.js`): o cron calcula o ThumbHash de cada foto, uma pasta por passada, e guarda no D1. As 48 primeiras vão na página; as outras, no `?previas` da própria galeria, que passa pelo mesmo portão e pela mesma lista. Faltou alguma coisa, fica o cinza.
 - O voltar fecha a foto, não a galeria: abrir o visor empilha uma entrada no histórico. O endereço muda quando a foto assenta (`acertaEndereco`); o Safari lança erro a partir de 100 trocas em 10 s.
 - **Fora da galeria** (página de projeto, "Minhas fotos", busca nas fotos) a foto em tela cheia é `src/navegador/visor.js`: o mesmo PhotoSwipe, buscado no toque. A página entrega a lista (`url(w)`, a miniatura) e acompanha por `aoTrocar`.
 - **Escolher várias** (`src/navegador/selecao.js`, buscado com a página parada): conta a ordem da grade e guarda as fotos, não os elementos, porque a grade tira da página o que ficou longe (foi o que impediu a Viselect). É passageira e termina quando o download começa; a marca que fica é o coração.

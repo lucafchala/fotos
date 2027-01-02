@@ -27,6 +27,8 @@ export default [
         atob: 'readonly',
         AbortSignal: 'readonly',
         AbortController: 'readonly',
+        Blob: 'readonly',
+        DecompressionStream: 'readonly',
       },
     },
     rules: {

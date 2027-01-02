@@ -39,6 +39,7 @@ const MODULOS = [
   { nome: 'vitais', entrada: 'vitais.js', target: 'es2021' },
   { nome: 'zip', entrada: 'zip.js', target: 'es2021' },
   { nome: 'selecao', entrada: 'selecao.js', target: 'es2021' },
+  { nome: 'previa', entrada: 'previa.js', target: 'es2021' },
   { nome: 'video', entrada: 'video.js', target: 'es2022' },
   { nome: 'retro', entrada: 'retro/retro.js', target: 'es2021', busca: { ENDERECO_DO_VIDEO: 'video' } },
 ];

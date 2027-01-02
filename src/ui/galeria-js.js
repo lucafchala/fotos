@@ -235,6 +235,24 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     this.live = live; this.nova = nova; this._el = null; this._img = null; this._passada = false; this._t = 0;
     this._w = 0; this._fator = 0; this._fatorAntes = 0; this._baixa = false; this._subindo = 0;
   }
+  // A prévia borrada: as cores da foto no fundo do quadradinho, até a miniatura chegar
+  // (src/previa-borrada.js). As primeiras vêm na página; as outras, depois da primeira tela.
+  /** @type {any} */
+  const Previa = /** @type {any} */ (window).fotosPrevia;
+  /** @type {any[]} */
+  let previas = (Previa && D.previas) || [];
+  function borra(f) {
+    const h = previas[f.i];
+    if (h && h.length && !f._img.classList.contains('ok')) f._el.style.backgroundImage = Previa.css(h);
+  }
+  function buscaPrevias() {
+    if (!Previa || !D.previasMais) return;
+    Previa.busca(fotos.map(function (f) { return f.id; })).then(function (todas) {
+      if (!todas.length) return;
+      previas = todas;
+      fotos.forEach(function (f) { if (f._el) borra(f); });
+    }).catch(function () { /* sem elas, o fundo é o cinza */ });
+  }
   const FOTO_PROTO = FotoObj.prototype;
   Object.defineProperties(FOTO_PROTO, {
     el: { get: function () { if (!this._el) criaEl(this); return this._el; } },
@@ -283,6 +301,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     foto._el = a;
     foto._img = img;
     pintaFav(foto);
+    borra(foto);
     if (escolha) escolha.pinta(foto);
     if (D.dono) pintaOculta(foto);
     img.addEventListener('load', function () { carregou(foto); });
@@ -296,7 +315,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
       // A maior (rede ruim) falhou: volta para a baixa, que está em cache.
       if (foto._subindo) { desceDeVolta(foto); subirDepois = performance.now() + 30000; return; }
       var n = Number(img.getAttribute('data-t') || 0);
-      if (n >= D.tentativasMini) { img.classList.add('ok'); a.classList.add('sem-mini'); agendaFila(); return; }
+      if (n >= D.tentativasMini) { img.classList.add('ok'); a.classList.add('sem-mini'); a.style.backgroundImage = ''; agendaFila(); return; }
       img.setAttribute('data-t', String(n + 1));
       setTimeout(function () {
         var conjunto = img.getAttribute('srcset'), unica = img.getAttribute('src');
@@ -842,6 +861,8 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
 
   function carregou(f) {
     f.img.classList.add('ok');
+    // O borrão sai depois de a foto aparecer por cima dele (ver .g-t img).
+    if (f.el.style.backgroundImage) setTimeout(function () { f.el.style.backgroundImage = ''; }, 260);
     // Uma medida por vídeo; o bloco pode ser refeito (esvazia), a marca volta.
     if (f.video) { if (f._luz === undefined) f._luz = ehEscura(f.img); if (f._luz) f.el.classList.add('g-escura'); }
     if (f._subindo) {
@@ -2784,6 +2805,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
         history.replaceState(null, '', semFotoNaBusca());
       }
     }
+    buscaPrevias();
     // Aquece o visualizador no tempo ocioso: o primeiro toque abre na hora.
     const ocioso = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1200); };
     // v4.4.0: e o núcleo (pswpModule) também, que antes só vinha no toque.

@@ -28,6 +28,8 @@ import { VENDOR } from '../src/content/vendor.js';
 import { adminHtmlSecurityHeaders } from '../src/security.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
 import { SCRIPTS } from '../src/content/min.js';
+import { previasEmBytes } from '../src/previa-borrada.js';
+import { rgbaToThumbHash } from '../vendor/thumbhash/thumbhash.js';
 import { dedos } from './gestos.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
@@ -372,6 +374,7 @@ async function abre(o = {}) {
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
     if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
     if (u.pathname === SCRIPTS.selecao.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.selecao.js });
+    if (u.pathname === SCRIPTS.previa.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.previa.js });
     const v = VENDOR.find(x => x.path === u.pathname);
     if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
     // O vídeo tocado no site (v4.4.0): um WebM de verdade, com Range como o
@@ -1668,6 +1671,42 @@ await cenario('Favoritas: baixar', async () => {
   registra([...pedidos].sort().join(',') === 'RAIZFOTO_000000?v=max,RAIZFOTO_000003?v=max,RAIZFOTO_000005?v=max',
     'Favoritas: "tamanho máximo" baixa as três, um download por foto', pedidos);
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Favoritas: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// ---- 6a. Prévia borrada: as cores da foto até ela chegar (src/previa-borrada.js) ----
+await cenario('Prévia borrada', async () => {
+  const nome = 'Prévia borrada', ids = TODAS.map(f => String(f[0]));
+  const hash = (/** @type {number} */ i) => rgbaToThumbHash(6, 4, Uint8Array.from({ length: 96 }, (_, k) => (k % 4 === 3 ? 255 : (i * 53 + k * 7) % 256)));
+  const previas = Object.fromEntries(ids.map((id, i) => [id, Buffer.from(hash(i)).toString('base64')]));
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 2, toque: true, pagina: await paginaAssinada({ event: EVENTO, listagem: LISTAGEM, erro: null, nonce: NONCE, dono: false, formToken: 'x', previas }) });
+  // Abre de novo com as fotos presas: é a rede lenta. (Recarregar devolveria a rolagem ao começo.)
+  /** @type {() => void} */
+  let solta = () => {};
+  const presa = new Promise(ok => { solta = () => ok(null); });
+  const pedidos = /** @type {string[]} */ ([]);
+  await page.route(/\/f\//, async r => { await presa; await r.fallback(); });
+  await page.route(/[?]previas=/, r => { pedidos.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from(previasEmBytes(LISTAGEM, previas)) }); });
+  await page.goto('https://fotos.test/galeria/formatura?lenta', { waitUntil: 'domcontentloaded' });
+  await espera(page, 900);
+  const naTela = () => page.evaluate(() => {
+    const ts = [...document.querySelectorAll('.g-t')].filter(a => { const r = a.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; });
+    return { n: ts.length, com: ts.filter(a => /^url\("data:image\/bmp/.test(/** @type {HTMLElement} */ (a).style.backgroundImage)).length, primeira: Number(/** @type {HTMLElement} */ (ts[0]).dataset.i) };
+  });
+  const a = await naTela();
+  registra(a.n > 0 && a.com === a.n, `${nome}: com a rede presa, nenhum quadrado da tela fica cinza`, a);
+  const abriu = await page.evaluate(() => new Promise(ok => { const u = (/** @type {HTMLElement} */ (document.querySelector('.g-t')).style.backgroundImage.match(/"(.*)"/) || [])[1], im = new window.Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok('quebrada'); im.src = u; }));
+  registra(JSON.stringify(abriu) === '[16,11]', `${nome}: o navegador abre a imagem de 16 pontos`, abriu);
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight * 0.6, behavior: 'instant' }));
+  await espera(page, 500);
+  const b = await naTela();
+  registra(b.com === b.n && b.primeira > 48 && pedidos.length === 1, `${nome}: as que não vão na página são buscadas de uma vez só`, { ...b, pedidos });
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, 'previa-borrada.png') });
+  solta();
+  await page.waitForFunction(() => [...document.querySelectorAll('.g-t')].filter(a => { const r = a.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; }).every(a => !(/** @type {HTMLElement} */ (a)).style.backgroundImage), null, { timeout: 6000 }).catch(() => {});
+  const c = await naTela();
+  registra(c.com === 0, `${nome}: chegada a foto, o borrão sai`, c);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
 

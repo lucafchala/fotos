@@ -53,6 +53,8 @@ import { APRESENTACAO_CSS } from './apresentacao.js';
 import { MOTIVOS_HTML } from './motivos-remocao.js';
 import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR } from './indice-comum.js';
 import { CSS_DOS_BOTOES_DO_VISOR, icone, iconeEmCss } from './icone.js';
+import { borraoEmCss, bytesDoHash } from '../borrao.js';
+import { idsDaLista } from '../previa-borrada.js';
 
 // Álbum com domínio próprio (Entre Nós): a página do evento usa a paleta da
 // apresentação do álbum, escura e com o amarelo do Santa, em qualquer tema do
@@ -207,8 +209,10 @@ function assinaturasDaSecao(fotos, assina) {
  *   acessoComo?: string,
  *   rosto?: { token: string, idx?: number } | null,
  *   busca?: boolean,
+ *   previas?: Record<string, string>,
  * }} p
  */
+// `previas` (id da foto → ThumbHash): a prévia borrada, do D1 (src/previa-borrada.js).
 // `indexavel` (padrão false, o lado seguro): a página pode ir para o Google —
 // quem decide é handleGaleriaPagina (álbum público e listado, visitante, fora
 // da prévia, com fotos). Com false, sai o noindex de antes.
@@ -228,7 +232,7 @@ function assinaturasDaSecao(fotos, assina) {
 // `redes` (id da foto da galeria → arquivo da pasta do Instagram, ver casaRedes
 // em drive.js): as fotos que têm "para redes". Só tamanho e nome vão para a
 // página — o id do arquivo do Instagram nunca sai do servidor.
-export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas = [], pendentes = [], formToken = '', indexavel = false, redes = new Map(), avisoRedes = null, listagemBruta = null, capituloNome = '', capitulo = null, host = '', assina = () => '', fotoDoLink = '', dataDoEvento = null, destaque = null, acessoComo = '', rosto = null, busca = false }) {
+export function galeriaHTML({ event, listagem, erro, nonce, previas = {}, dono = true, ocultas = [], pendentes = [], formToken = '', indexavel = false, redes = new Map(), avisoRedes = null, listagemBruta = null, capituloNome = '', capitulo = null, host = '', assina = () => '', fotoDoLink = '', dataDoEvento = null, destaque = null, acessoComo = '', rosto = null, busca = false }) {
   const titulo = String(event.title || event.slug || '');
   const slug = String(event.slug || '');
   const drive = safeUrl(event.driveUrl);
@@ -390,7 +394,9 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     ? `<link rel="preload" as="image" type="image/webp" fetchpriority="high" media="(max-width: 430px)" imagesrcset="${escape(GALERIA_LARGURAS_GRADE.map(x => `${urlFoto(lcp[0], x, assina)} ${x}w`).join(', '))}" imagesizes="${escape(sizesPreload)}">`
     : '';
 
-  const fileiraPronta = listagem ? primeiraFileiraHTML(listagem, assina) : '';
+  const fileiraPronta = listagem ? primeiraFileiraHTML(listagem, assina, previas) : '';
+  // A prévia borrada das primeiras telas; o resto o script busca (src/navegador/previa.js).
+  const borroes = listagem ? idsDaLista(listagem).map(id => previas[id] || '') : [], comBorrao = borroes.some(Boolean);
 
   const conserto = erro ? (CONSERTOS[erro.codigo] || CONSERTOS.falha) : null;
   const avisos = [];
@@ -467,6 +473,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
     autores,
     // A ordem dos botões do filtro de fotógrafo (índices de `autores`).
     ordemAutores,
+    ...(comBorrao ? { previas: borroes.slice(0, PREVIAS_NA_PAGINA), previasMais: borroes.slice(PREVIAS_NA_PAGINA).some(Boolean) } : {}),
     // Prefixo do nome do arquivo de cada seção (na ordem de `secoes`).
     amigavel: nomes && listagemBruta ? listagem.secoes.map(sec => nomes.pre[listagemBruta.secoes.findIndex(b => b.caminho === sec.caminho)] || '') : null,
     // Fotos novas (#250): a origem dos minutos de f[10] e a duração da sessão.
@@ -637,7 +644,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, dono = true, ocultas
        têm miniaturas dentro (ver enche/esvazia). */
     .g-bloco{contain:layout style}
     .g-t:focus-visible{outline-offset:-3px}
-    .g-t{position:relative;flex:none;height:100%;display:block;background:var(--esqueleto);overflow:hidden;border-radius:2px;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+    .g-t{position:relative;flex:none;height:100%;display:block;background:var(--esqueleto) 0 0/100% 100% no-repeat;overflow:hidden;border-radius:2px;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
     .g-t img{width:100%;height:100%;display:block;object-fit:cover;opacity:0;transition:opacity .2s ease-out}
     .g-t img.ok{opacity:1}
     /* A primeira linha (a do LCP) aparece sem esperar o fade do "load": com
@@ -915,7 +922,7 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
   ${comRosto || comBusca ? `<script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
   ${contagemDestaqueHTML(destaque, nonce)}
   ${dados ? `<script type="application/json" id="g-dados" nonce="${nonce}">${jsonParaScript(dados)}</script>
-  <script src="${SCRIPTS.galeria.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" data-selecao="${SCRIPTS.selecao.path}" nonce="${nonce}" defer></script>
+  ${comBorrao ? `<script src="${SCRIPTS.previa.path}" nonce="${nonce}" defer></script>\n  ` : ''}<script src="${SCRIPTS.galeria.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" data-selecao="${SCRIPTS.selecao.path}" nonce="${nonce}" defer></script>
   ${navegadorEmbutidoHTML(nonce)}` : ''}
 </body>
 </html>`;
@@ -1017,9 +1024,10 @@ function fotosDaLinha(rs, W) {
  * CSS esconde (.g-pre).
  * @param {import('../drive.js').ListagemDrive} listagem
  * @param {(id: string) => string} assina
+ * @param {Record<string, string>} [previas] o borrão no fundo, antes de a foto chegar
  * @returns {string}
  */
-export function primeiraFileiraHTML(listagem, assina) {
+export function primeiraFileiraHTML(listagem, assina, previas = {}) {
   const sec = listagem.secoes.find(x => x.fotos.length > 0);
   if (!sec) return '';
   const varias = listagem.secoes.length > 1;
@@ -1041,7 +1049,7 @@ export function primeiraFileiraHTML(listagem, assina) {
     // CSS esconde a fileira fora do celular, mas <img> escondida baixa do
     // mesmo jeito — no desktop era a de 1600 px à toa.
     const cel = '(max-width: 430px)';
-    return `<span class="g-t" style="--r:${Math.round(rs[k] * 1e4) / 1e4}"><picture><source media="${cel}" type="image/webp" srcset="${escape(webp)}" sizes="${escape(sizes)}"><source media="${cel}" srcset="${escape(jpg)}" sizes="${escape(sizes)}"><img src="${GIF_VAZIO}" alt="" fetchpriority="high" decoding="async"></picture></span>`;
+    return `<span class="g-t" style="--r:${Math.round(rs[k] * 1e4) / 1e4}${previas[f[0]] ? `;background-image:${escape(borraoEmCss(bytesDoHash(previas[f[0]]), 10))}` : ''}"><picture><source media="${cel}" type="image/webp" srcset="${escape(webp)}" sizes="${escape(sizes)}"><source media="${cel}" srcset="${escape(jpg)}" sizes="${escape(sizes)}"><img src="${GIF_VAZIO}" alt="" fetchpriority="high" decoding="async"></picture></span>`;
   }).join('');
   const nome = varias ? (nomeDaSecao(sec).nome || 'Fotos') : '';
   return `<section class="g-sec g-pre" id="g-pre" aria-hidden="true"><div class="g-sec-cab${varias ? '' : ' sem-titulo'}">${varias ? `<h2>${escape(nome)}</h2>` : ''}</div><div class="g-grade"><div class="g-linha g-pre-linha">${itens}</div></div></section>`;
@@ -1056,6 +1064,9 @@ export function primeiraFileiraHTML(listagem, assina) {
  * faria o rodapé subir: aí fica como era.
  */
 export const GRADE_RESERVA_MIN = 40;
+
+/** Quantas prévias borradas vão na página (34 letras cada): as primeiras telas do celular e do computador. */
+const PREVIAS_NA_PAGINA = 48;
 
 /**
  * A faixa de chips já no HTML (4.1.2). Ela saía vazia e escondida, e o script

@@ -17,6 +17,7 @@ import { findDoc } from './content/legal-docs.js';
 import { usoAtualizado } from './r2-limite.js';
 import { handleVideoLeve } from './video-leve.js';
 import { ehPrevia, fetchDaPrevia } from './previa.js';
+import { apagaPreviasSoltas, previasDoCron } from './previa-borrada.js';
 import { retomaSumidas } from './sumiram.js';
 import { completaMedidas } from './voltaram.js';
 import { handleContasPagina, handleContasAPI } from './rota-contas.js';
@@ -530,6 +531,8 @@ const worker = {
       await releAlbunsParados(env, evs).catch(e => console.error('galeria: a releitura dos álbuns parados falhou', errMessage(e)));
       await disparoDoCron(env, evs);
     }).catch(e => console.error('rosto: disparo do cron falhou', errMessage(e))));
+    // A prévia borrada das fotos novas (src/previa-borrada.js): uma pasta por execução.
+    ctx.waitUntil(previasDoCron(env).catch(e => console.error('prévia borrada: a passada falhou', errMessage(e))));
     // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
     ctx.waitUntil(getEvents(env).then(evs => retomaSumidas(env, evs)).catch(e => noteDegraded('fotos sumidas: fila não andou', '', e)));
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
@@ -569,6 +572,7 @@ const worker = {
       if (r.retidos) console.log(`rosto: ${r.retidos} índice(s) marcados para apagar ficam guardados (ROSTO_APAGA_INDICE = false)`);
       if (r.falhas || r.semChave) noteDegraded('índice de rostos por apagar', `${r.falhas} com falha na AWS, ${r.semChave} sem as chaves da AWS no Worker; a próxima passada diária tenta de novo`);
     }).catch(e => noteDegraded('índice de rostos por apagar falhou', '', e)));
+    ctx.waitUntil(apagaPreviasSoltas(env).catch(e => console.error('prévia borrada: a faxina falhou', errMessage(e))));
     // A faxina das cópias de fotos ocultas no R2 (v3.8.8): ver a função.
     ctx.waitUntil(faxinaDasOcultasNoR2(env).catch(e => noteDegraded('faxina das fotos ocultas no R2 falhou', '', e)));
     // Evento só para aprovados (v6.3.0): pedido parado há 7 dias é recusado e
