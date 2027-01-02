@@ -314,7 +314,7 @@ export const PEDIDOS_JS = `
       salva.className = 'confirm-ok';
       salva.textContent = id ? 'Indicar' : 'Registrar';
       q('.confirm-foot').appendChild(salva);
-      setTimeout(() => { if (folha.aberta()) q('#rp-link').focus(); }, 40);
+      focaAoAbrir(q('.confirm-sheet'), () => q('#rp-link'), 40);
       q('#rp-form').addEventListener('submit', async ev => {
         ev.preventDefault();
         const val = k => { const el = q('#rp-' + k); return el ? el.value.trim() : ''; };

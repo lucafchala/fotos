@@ -8,6 +8,10 @@ Quando o número sobe, e em que nível, está no comentário de `VERSAO`
 (`src/config.js`). `tests/versao.test.js` reprova se `package.json`, `VERSAO` e a
 primeira seção daqui divergirem, ou se o README ficar para trás.
 
+## [6.37.1] — 02/01/2027
+
+- **Painel: a janela não fecha mais na cara de quem já está digitando.** Num computador lento, abrir "Indicar a foto" e começar a escrever podia jogar o foco para o botão "Fechar": a barra de espaço ou o Enter fechavam a janela, sem enviar. Vale para todas as janelas do painel.
+
 ## [6.37.0] — 02/01/2027
 
 - **Retrospectiva: o álbum conta a história da turma, e a de cada pessoa.** São histórias em tela cheia, como as do Spotify e do Google Fotos, com música e as fotos trocando na batida. A da turma abre pelo círculo ao lado do título do álbum. A de cada um sai da busca pelo rosto: em quantas fotos a pessoa aparece, onde tudo começou, o evento em que mais apareceu. Não gostou de uma foto? "Trocar fotos" põe outra do mesmo evento. No fim ela vira vídeo ou imagem para os stories. Tudo é feito no próprio aparelho: nada é enviado.

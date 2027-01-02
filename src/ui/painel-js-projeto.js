@@ -75,7 +75,7 @@ export const PROJETO_JS = `
         overlay.addEventListener('click', (e) => { if (e.target === overlay) done(false); });
         document.addEventListener('keydown', onKey, true);
         // O que apaga ou descarta começa no lado seguro.
-        setTimeout(() => (typeInput || (danger ? cancelBtn : okBtn)).focus(), 30);
+        focaAoAbrir(overlay, () => typeInput || (danger ? cancelBtn : okBtn), 30);
       });
     }
 
@@ -192,7 +192,7 @@ export const PROJETO_JS = `
         q('#qr-seletor').hidden = false;
         sel.addEventListener('change', function() { carrega(sel.value); });
       }
-      setTimeout(function() { (q('#qr-png').disabled ? q('#qr-fechar') : q('#qr-png')).focus(); }, 30);
+      focaAoAbrir(overlay, function() { return q('#qr-png').disabled ? q('#qr-fechar') : q('#qr-png'); }, 30);
     }
 
     // ---- Botões de projeto fora do menu "⋯" (Entre Nós e os links do álbum) ----
@@ -261,7 +261,7 @@ export const PROJETO_JS = `
       document.addEventListener('keydown', onKey, true);
       overlay.addEventListener('click', function(e) { if (e.target === overlay) fecha(); });
       q('#pa-fechar').addEventListener('click', fecha);
-      setTimeout(function() { const b = q('#pa-fechar'); if (b) b.focus(); }, 30);
+      focaAoAbrir(overlay, function() { return q('#pa-fechar'); }, 30);
       return { q: q, fecha: fecha, aberta: function() { return overlay.isConnected; } };
     }
 

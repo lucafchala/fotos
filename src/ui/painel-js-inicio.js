@@ -372,6 +372,18 @@ export const INICIO_JS = `
     // reabre o formulário com o que estava digitado.
     try { restoreDraft(); } catch(e) { console.error('restoreDraft:', e); }
 
+    // Ao abrir uma janela, o foco vai para dentro dela logo depois. Quem já está num campo não o
+    // perde: numa máquina lenta isto atrasa, a pessoa já digitava, e a barra de espaço caía no
+    // botão "Fechar".
+    function focaAoAbrir(janela, alvo, ms) {
+      setTimeout(function() {
+        const a = document.activeElement;
+        if (!janela.isConnected || (a && janela.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+        const el = alvo();
+        if (el) el.focus();
+      }, ms);
+    }
+
     // ---- Seções (a nav lateral / de baixo) ----
     // A seção aberta fica no sessionStorage da aba: recarregar a página (ou o
     // reload depois de restaurar um backup) volta para onde o dono estava, e
