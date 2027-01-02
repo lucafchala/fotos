@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import worker from '../src/index.js';
 import { fonteDoPreload } from '../scripts/fonte-do-preload.mjs';
+import { servePublico } from '../scripts/publico.mjs';
 import { withDurableObjects } from './helpers/do.js';
 
 const SMOKE = readFileSync(new URL('../scripts/smoke.sh', import.meta.url), 'utf8');
@@ -97,10 +98,19 @@ describe('fonte do smoke', () => {
     const caminho = fonteDoPreload(html);
     // O smoke só segue caminho da própria origem (nem URL absoluta, nem //host).
     expect(caminho).toMatch(/^\/[^/]/);
-    const res = await chama({}, new Request(ALVO + caminho));
+    const res = /** @type {Response} */ (servePublico(new Request(ALVO + caminho)));
     expect(res.status).toBe(200);
     expect((res.headers.get('Content-Type') ?? '').split(';')[0].toLowerCase()).toBe(doSmoke('FONTE_TIPO'));
     expect((res.headers.get('Cache-Control') ?? '').replace(/ /g, '').split(',')).toContain(doSmoke('FONTE_CACHE'));
+  });
+
+  it('o script que o smoke acha na home é um arquivo com o tipo e o cache que ele exige', async () => {
+    const html = await (await chama({}, new Request(`${ALVO}/`))).text();
+    const caminho = (html.match(new RegExp(doSmoke('SCRIPT_RE'))) || [''])[0];
+    const res = servePublico(new Request(ALVO + caminho));
+    expect(res?.status, caminho).toBe(200);
+    expect((res?.headers.get('Content-Type') ?? '').split(';')[0]).toBe(doSmoke('SCRIPT_TIPO'));
+    expect((res?.headers.get('Cache-Control') ?? '').replace(/ /g, '').split(',')).toContain(doSmoke('FONTE_CACHE'));
   });
 });
 

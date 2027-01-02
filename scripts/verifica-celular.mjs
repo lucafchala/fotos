@@ -27,6 +27,7 @@ import { GALERIA_ESTILOS } from '../src/config.js';
 import { SERVICE_WORKER } from '../src/aviso.js';
 import { SCRIPTS } from '../src/content/min.js';
 import { VENDOR } from '../src/content/vendor.js';
+import { textoPublico } from './publico.mjs';
 import { dedos, visto } from './gestos.mjs';
 import { ajudaHTML } from '../src/ui/ajuda.js';
 
@@ -178,7 +179,7 @@ for (const tela of TELAS) {
       if (u === `https://fotos.test${GALERIA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
       if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
       const modulo = [SCRIPTS.selecao, SCRIPTS.grade, SCRIPTS.barra].find(s => u === `https://fotos.test${s.path}`);
-      if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
+      if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: textoPublico(modulo.path) });
       if (/\.(js|css|woff2?)(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: u.endsWith('.css') ? 'text/css' : 'text/javascript', body: '' });
       return route.fulfill({ status: 204, body: '' });
     });
@@ -359,8 +360,8 @@ await cenario('A busca pelo rosto e a busca nas fotos no celular (v3.7.5)', asyn
     const u = route.request().url();
     if (fotoColorida && /\/f\/[A-Za-z0-9_-]+\/800(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: fotoColorida });
     if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
-    const arquivo = [...Object.values(SCRIPTS), ...VENDOR.map(v => ({ path: v.path, js: v.texto, tipo: v.contentType }))].find(s => u === `https://fotos.test${s.path}`);
-    if (arquivo) return route.fulfill({ status: 200, contentType: 'tipo' in arquivo ? arquivo.tipo : 'text/javascript', body: arquivo.js });
+    const arquivo = [...Object.values(SCRIPTS), ...VENDOR].find(s => u === `https://fotos.test${s.path}`);
+    if (arquivo) return route.fulfill({ status: 200, contentType: 'contentType' in arquivo ? arquivo.contentType : 'text/javascript', body: textoPublico(arquivo.path) });
     if (/\/f\/FOTO_[A-Z]+_00\d\/\d+/.test(u)) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#467"/></svg>' });
     if (u.includes('/baixar/')) { baixadas.push(u); return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'X-Nome-Arquivo': 'foto.png', 'Content-Disposition': 'attachment; filename="foto.png"' }, body: PNG }); }
     if (u.startsWith('https://fotos.test/galeria/')) return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>foto</title><p>foto aberta</p>' });
@@ -590,7 +591,7 @@ await cenario('Navegador embutido de app (v3.11.0, src/ui/navegador-embutido.js)
       if (u === `https://fotos.test${GALERIA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
       if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
       const modulo = [SCRIPTS.selecao, SCRIPTS.grade, SCRIPTS.barra].find(s => u === `https://fotos.test${s.path}`);
-      if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
+      if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: textoPublico(modulo.path) });
       if (/\.(png|jpe?g|webp|svg)(\?|$)|\/f\//.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
       return route.fulfill({ status: 204, body: '' });
     });
@@ -687,7 +688,7 @@ await cenario('Página inicial: chegar ao fim carrega mais eventos sozinho (v4.5
   await page.route('**/*', route => {
     const u = route.request().url();
     if (u === 'https://fotos.test/') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: inicio });
-    if (u.endsWith(SCRIPTS.busca.path)) { buscas++; return semRede ? route.abort() : route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.busca.js }); }
+    if (u.endsWith(SCRIPTS.busca.path)) { buscas++; return semRede ? route.abort() : route.fulfill({ status: 200, contentType: 'text/javascript', body: textoPublico(SCRIPTS.busca.path) }); }
     if (/\.(png|jpe?g|webp|svg)(\?|$)|googleusercontent/.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     return route.fulfill({ status: 204, body: '' });
   });
@@ -751,7 +752,7 @@ await cenario('Ajuda: uma pergunta escrita do jeito da pessoa acha a resposta', 
   await page.route('**/*', route => {
     const u = new URL(route.request().url());
     if (u.pathname === '/galeria/album/ajuda') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: pagina });
-    if (u.pathname === SCRIPTS.busca.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.busca.js });
+    if (u.pathname === SCRIPTS.busca.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: textoPublico(SCRIPTS.busca.path) });
     return route.fulfill({ status: 204, body: '' });
   });
   await page.goto('https://fotos.test/galeria/album/ajuda');

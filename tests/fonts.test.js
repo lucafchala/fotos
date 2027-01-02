@@ -1,9 +1,9 @@
 // Inter servido pela própria origem (#131).
 //
 // Três coisas precisam concordar e nenhuma delas quebra de forma visível se
-// divergir: os WOFF2 em `fonts/`, o módulo gerado em `src/content/fonts.js`
-// (que é o que vai no bundle) e o que as páginas e a CSP declaram. Um WOFF2
-// trocado sem `npm run build:fonts` publicaria a fonte antiga com cache de um
+// divergir: os WOFF2 em `fonts/`, os endereços em `src/content/fonts.js` e o
+// que as páginas e a CSP declaram. Um WOFF2 trocado sem `npm run build:fonts`
+// sairia no endereço da fonte antiga, que os navegadores guardam por um
 // ano; um caminho divergente faria o browser cair na fonte do sistema sem
 // erro nenhum além de um 404 no console.
 
@@ -14,34 +14,35 @@ import { FONTS } from '../src/content/fonts.js';
 import { fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML } from '../src/html.js';
 import { contentSecurityPolicy } from '../src/security.js';
 import worker from '../src/index.js';
+import { servePublico } from '../scripts/publico.mjs';
 
 const sha256 = (/** @type {Uint8Array} */ b) => createHash('sha256').update(b).digest('hex');
-const decodifica = (/** @type {string} */ b64) => Uint8Array.from(Buffer.from(b64, 'base64'));
 
 // KV só para o caminho do 404: `/fonts` sem arquivo cai na busca de projeto
 // por slug, que lê a lista de eventos.
 const env = { FOTOS: { async get(/** @type {string} */ k) { return k === 'events' ? '[]' : null; }, async put() {} } };
 const ctx = { waitUntil: () => {} };
-const get = (/** @type {string} */ p, method = 'GET') =>
-  worker.fetch(new Request('https://fotos.lucafchala.com' + p, { method }), /** @type {any} */ (env), /** @type {any} */ (ctx));
+// Como em produção: os arquivos de `publico/` saem antes de o Worker ser chamado.
+const get = async (/** @type {string} */ p, method = 'GET') => {
+  const pedido = new Request('https://fotos.lucafchala.com' + p, { method });
+  return servePublico(pedido) || worker.fetch(pedido, /** @type {any} */ (env), /** @type {any} */ (ctx));
+};
 
 describe('módulo gerado de fontes', () => {
   it('tem o Inter normal e itálico, e as fontes da apresentação do álbum', () => {
     expect(FONTS.map(f => `${f.family} ${f.style}`).sort()).toEqual(['Caveat normal', 'Inter italic', 'Inter normal', 'Open Sans italic', 'Open Sans normal']);
   });
 
-  it.each(FONTS.map(f => [f.source, f]))('%s: o módulo gerado é o arquivo, byte a byte', (_s, f) => {
+  it.each(FONTS.map(f => [f.source, f]))('%s: o endereço gerado é o do arquivo de hoje', (_s, f) => {
     // É isto que substitui o "a CI regenera e compara" do build:legal: um
     // arquivo trocado sem regenerar reprova aqui, com a instrução de conserto.
     const noDisco = readFileSync(new URL('../' + f.source, import.meta.url));
-    const noBundle = decodifica(f.b64);
-    expect(sha256(noBundle), `${f.source} mudou — rode npm run build:fonts`).toBe(sha256(noDisco));
-    expect(f.sha256).toBe(sha256(noDisco));
+    expect(f.sha256, `${f.source} mudou — rode npm run build:fonts`).toBe(sha256(noDisco));
     expect(f.bytes).toBe(noDisco.length);
   });
 
   it.each(FONTS.map(f => [f.path, f]))('%s: é WOFF2 e o nome carrega o hash do conteúdo', (_p, f) => {
-    expect(Buffer.from(decodifica(f.b64).subarray(0, 4)).toString('latin1')).toBe('wOF2');
+    expect(readFileSync(new URL('../' + f.source, import.meta.url)).subarray(0, 4).toString('latin1')).toBe('wOF2');
     // O hash no nome é o que torna `immutable` seguro: conteúdo novo, URL nova.
     expect(f.path).toBe(`/fonts/${f.source.replace(/^fonts\//, '').replace(/\.woff2$/, '')}.${f.sha256.slice(0, 10)}.woff2`);
   });
@@ -61,26 +62,20 @@ describe('módulo gerado de fontes', () => {
 
 describe('rota /fonts/', () => {
   it.each(FONTS.map(f => [f.path, f]))('GET %s devolve o arquivo com cache imutável', async (_p, f) => {
-    // Duas vezes: a segunda sai do cache de bytes decodificados do isolate, e
-    // um buffer reaproveitado que tivesse sido consumido pela primeira resposta
-    // chegaria vazio aqui.
-    //
     // O corpo é comparado byte a byte com o arquivo, NÃO por sha256: para o
     // CodeQL, o que `worker.fetch` devolve pode ser a resposta da troca de
     // senha (é o mesmo roteador), e hash rápido sobre isso vira alerta alto de
     // "senha com hash fraco" (js/insufficient-password-hash). Já aconteceu
     // neste teste; a comparação direta ainda é a prova mais forte das duas.
     const noDisco = readFileSync(new URL('../' + f.source, import.meta.url));
-    for (let i = 0; i < 2; i++) {
-      const res = await get(f.path);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('Content-Type')).toBe('font/woff2');
-      expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-      expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
-      const corpo = Buffer.from(await res.arrayBuffer());
-      expect(corpo.length, `chamada ${i + 1}`).toBe(f.bytes);
-      expect(corpo.equals(noDisco), `chamada ${i + 1}: bytes diferentes do arquivo`).toBe(true);
-    }
+    const res = await get(f.path);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe('font/woff2');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    const corpo = Buffer.from(await res.arrayBuffer());
+    expect(corpo.length).toBe(f.bytes);
+    expect(corpo.equals(noDisco), 'bytes diferentes do arquivo').toBe(true);
   });
 
   it('HEAD tem o status do GET e não leva corpo', async () => {

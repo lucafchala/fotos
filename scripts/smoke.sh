@@ -168,6 +168,27 @@ case "$FONTE" in
     registra "home pré-carrega a fonte" FALHA "caminho relativo inesperado: $FONTE" ;;
 esac
 
+# --- script do site ----------------------------------------------------------
+# Scripts, fontes e PhotoSwipe saem do servidor de arquivos da Cloudflare (`[assets]`
+# do wrangler.toml), e não do Worker. Publicado sem a pasta, o site abre, e nenhum botão
+# funciona.
+SCRIPT_RE='/[a-z-]+\.[0-9a-f]{10}\.js'
+SCRIPT_TIPO='text/javascript'
+SCRIPT=$(curl -s --max-time 20 "$BASE/" | grep -oE "$SCRIPT_RE" | head -n 1 || true)
+if [ -z "$SCRIPT" ]; then
+  registra "script do site" FALHA "a home não cita nenhum"
+else
+  SCRIPT_HDRS=$(mktemp)
+  SCRIPT_CODE=$(http_code -D "$SCRIPT_HDRS" "$BASE$SCRIPT")
+  SCRIPT_CT=$(cabecalho content-type "$SCRIPT_HDRS")
+  SCRIPT_CC=$(cabecalho cache-control "$SCRIPT_HDRS")
+  rm -f "$SCRIPT_HDRS"
+  case "$SCRIPT_CODE ${SCRIPT_CT%%;*} ,${SCRIPT_CC// /}," in
+    "200 $SCRIPT_TIPO "*",$FONTE_CACHE,"*) registra "script do site" OK "$SCRIPT" ;;
+    *) registra "script do site" FALHA "$SCRIPT: $SCRIPT_CODE ${SCRIPT_CT:-sem tipo} ${SCRIPT_CC:-sem cache}" ;;
+  esac
+fi
+
 # --- /api/recentes ---------------------------------------------------------
 # Contrato entre sites (#199): a home lucafchala.com lê esta lista para o
 # widget "Galerias recentes". Uma regressão de rota ou de cabeçalho não quebra

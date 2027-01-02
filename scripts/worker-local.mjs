@@ -25,6 +25,7 @@ import worker from '../src/index.js';
 import { hashPassword } from '../src/cripto.js';
 import { CHAVE_RESEND_RECUSADA } from '../src/previa.js';
 import { withDurableObjects } from '../tests/helpers/do.js';
+import { servePublico } from './publico.mjs';
 
 /** Senha do painel nos roteiros (passa na política de senha do site). */
 export const SENHA_DE_TESTE = 'Senha-De-Teste-2026!';
@@ -36,6 +37,7 @@ export const SENHA_DE_TESTE = 'Senha-De-Teste-2026!';
  *   escritas: string[],
  *   apagadas: string[],
  *   emails: { para: unknown, assunto: unknown }[],
+ *   antemao: string[],
  *   fecha: () => Promise<void>,
  * }} WorkerLocal
  */
@@ -146,7 +148,10 @@ export async function sobeWorker(o = {}) {
   const pendentes = [];
   /** @type {string} */
   let base = '';
+  /** O que o navegador pediu antes do clique (Sec-Purpose): endereço e tipo. @type {string[]} */
+  const antemao = [];
   const servidor = http.createServer(async (req, res) => {
+    if (req.headers['sec-purpose']) antemao.push(`${req.url} ${req.headers['sec-purpose']}`);
     try {
       /** @type {Buffer[]} */
       const pedacos = [];
@@ -167,7 +172,8 @@ export async function sobeWorker(o = {}) {
       });
       // ctx.waitUntil coletado e aguardado no fim (VERIFICACAO §2, pegadinha 2).
       const ctx = { waitUntil: (/** @type {Promise<unknown>} */ p) => { pendentes.push(Promise.resolve(p).catch(() => {})); }, passThroughOnException() {} };
-      const r = await worker.fetch(request, /** @type {any} */ (env), /** @type {any} */ (ctx));
+      // Como em produção: script, fonte e PhotoSwipe a Cloudflare serve antes do Worker.
+      const r = servePublico(request) || await worker.fetch(request, /** @type {any} */ (env), /** @type {any} */ (ctx));
       /** @type {Record<string, string | string[]>} */
       const saida = {};
       r.headers.forEach((v, k) => { if (k !== 'set-cookie') saida[k] = v; });
@@ -191,6 +197,7 @@ export async function sobeWorker(o = {}) {
     escritas,
     emails,
     apagadas,
+    antemao,
     async fecha() {
       await Promise.all(pendentes);
       await new Promise(ok => servidor.close(() => ok(undefined)));

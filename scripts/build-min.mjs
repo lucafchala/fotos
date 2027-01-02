@@ -1,10 +1,10 @@
-// Monta no BUILD os scripts servidos como arquivo imutável e grava em `src/content/min.js` o
-// endereço (com o hash) e o texto minificado de cada um. O Worker só conhece esse arquivo: o
-// fonte legível não entra no pacote.
+// Monta no BUILD os scripts servidos como arquivo imutável. O texto de cada um vai para `publico/`,
+// que a Cloudflare serve sem o Worker (scripts/publico.mjs); o endereço, com o hash, vai para
+// `src/content/min.js`, que é só o que o Worker conhece.
 //
 // Roda sozinho no deploy: `[build] command` do wrangler.toml chama
 // `npm run build:min` antes de empacotar (`wrangler deploy`, `dev`,
-// `versions upload`). O arquivo gerado também vai commitado, e
+// `versions upload`). O `min.js` também vai commitado, e
 // `tests/script-min.test.js` reprova se ele ficar atrás do fonte.
 //
 // Há dois tipos:
@@ -15,7 +15,6 @@
 //   - Módulo (`src/navegador/`): módulos de verdade, com as bibliotecas do npm que eles usam,
 //     juntados num arquivo só. As licenças delas vão no fim do arquivo.
 
-import { renameSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +23,7 @@ import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { PAINEL_JS } from '../src/ui/painel-js.js';
 import { VENDOR } from '../src/content/vendor.js';
+import { gravaPublico, gravaSeMudou } from './publico.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -51,7 +51,7 @@ const MODULOS = [
 const noVendor = (/** @type {string} */ fonte) => JSON.stringify(/** @type {{ path: string }} */ (VENDOR.find(v => v.source === fonte)).path);
 const DO_VENDOR = { PHOTOSWIPE: noVendor('vendor/photoswipe/photoswipe.esm.min.js'), CSS_DO_PHOTOSWIPE: noVendor('vendor/photoswipe/photoswipe.css') };
 
-/** O que vai em src/content/min.js. @returns {Promise<Record<string, { path: string, js: string }>>} */
+/** O endereço e o texto de cada script. @returns {Promise<Record<string, { path: string, js: string }>>} */
 export async function geraScripts() {
   /** @type {Record<string, { path: string, js: string }>} */
   const r = {};
@@ -75,11 +75,7 @@ export async function geraScripts() {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const scripts = await geraScripts();
   for (const { path, js } of Object.values(scripts)) console.log(`${path}: ${js.length} bytes`);
-  // Grava ao lado e troca de nome: a suíte também roda isto, e outra execução em
-  // paralelo leria o arquivo pela metade.
-  const DESTINO = join(ROOT, 'src/content/min.js');
-  const PROVISORIO = `${DESTINO}.${process.pid}.tmp`;
-  writeFileSync(PROVISORIO,
-    `// ARQUIVO GERADO — não edite à mão. Gerar: npm run build:min\nexport const SCRIPTS = ${JSON.stringify(scripts, null, 2)};\n`);
-  renameSync(PROVISORIO, DESTINO);
+  gravaPublico(scripts);
+  gravaSeMudou(join(ROOT, 'src/content/min.js'),
+    `// ARQUIVO GERADO — não edite à mão. Gerar: npm run build:min\nexport const SCRIPTS = ${JSON.stringify(Object.fromEntries(Object.entries(scripts).map(([nome, { path }]) => [nome, { path }])), null, 2)};\n`);
 }

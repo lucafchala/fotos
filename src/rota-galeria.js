@@ -43,6 +43,7 @@ import { comDataDoDownload, comTamanho, ehJpeg } from './data-download.js';
 import { formatoComPosicao, semPosicao } from './sem-posicao.js';
 import { dataSecurityHeaders } from './security.js';
 import { previasDaPasta, previasEmBytes } from './previa-borrada.js';
+import { ehDeAntemao, comAvisoDeAbertura, respostaDaAbertura } from './busca-antecipada.js';
 import { qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
 
 /**
@@ -227,7 +228,8 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
   const listagemBruta = listagem;
   if (listagem && !dono) listagem = semOcultas(listagem, ocultas);
   if (soPrevias) return respostaDasPrevias(listagem, await previas, !!dono || isRestrictedAccess(event) || exigeAprovacao(event));
-  const contaGaleria = contaAberturaDaGaleria(request, env, ctx, slug, !dono && !!listagem, capSlug);
+  const conta = contaAberturaDaGaleria(request, env, ctx, slug, !dono && !!listagem, capSlug);
+  if (url.searchParams.has('abriu')) return respostaDaAbertura(conta.cookies);
   // Indexável: álbum público listado, visto por visitante, fora da prévia, e
   // com fotos (página de erro ou pasta vazia não vai para o Google).
   const indexavel = !dono && !ehPrevia(env) && galeriaIndexavel(event) && !!listagem && listagem.total > 0;
@@ -303,23 +305,24 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
     ...(alvo.kind === 'ok' && capitulo ? { capitulo: { slug: capitulo.slug, nome: capitulo.nome, ...vizinhosNaFaixa(eventosDaFaixa, capitulo.slug, resumoNav(alvo.anterior), resumoNav(alvo.proximo)), eventos: eventosDaFaixa } } : {}),
     ...(dono ? { ocultas, pendentes: normalizaPendentes(event.ocultasPendentes, ocultas).map(p => p.id) } : {}),
   });
+  const corpo = conta.avisa ? comAvisoDeAbertura(pagina, nonce) : pagina;
   /** @type {Response} */
   let res;
   if (dono || isRestrictedAccess(event) || exigeAprovacao(event)) {
     // Dono, família/privado e o evento só para aprovados: o perfil do painel
     // (no-store, noindex) — o que é de passe nunca fica em cache nem vai para busca.
-    res = adminHtml(pagina, 200, nonce, opcoesCam);
+    res = adminHtml(corpo, 200, nonce, opcoesCam);
   } else {
     // Visitante de álbum público: o perfil de página pública. `private`: a
     // página leva o nonce da CSP, e um cache compartilhado o repetiria para
     // todos; `no-cache`: cada visita revalida, então foto oculta some em até 2 min
     // (o prazo da propagação do painel, não "na hora"; a economia de cota é a listagem de 10 min do listaPasta, não este
     // HTML). Sem `no-store`, o voltar/avançar do navegador funciona (bfcache).
-    res = html(pagina, 200, nonce, opcoesCam);
+    res = html(corpo, 200, nonce, opcoesCam);
     res.headers.set('Cache-Control', 'private, no-cache');
     if (!indexavel) res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
-  for (const c of contaGaleria) res.headers.append('Set-Cookie', c);
+  for (const c of conta.cookies) res.headers.append('Set-Cookie', c);
   // Lista sendo lida pela primeira vez por outro visitante: 503 curto, sem
   // cache, e a própria página se recarrega (meta refresh) em poucos segundos.
   if (erro && erro.codigo === 'carregando') {
@@ -366,7 +369,8 @@ async function respondeIndiceDaGaleria(request, env, ctx, o) {
   if (atualizar) return redirect(volta);
   const ocultas = normalizaOcultas(event.fotosOcultas);
   const resumo = comDatasDoDono(await lerResumo(alvo.raiz.id, env), alvo.caps.caps, event.datasEventos);
-  const contaGaleria = contaAberturaDaGaleria(request, env, ctx, slug, !dono && alvo.caps.caps.length > 0, '');
+  const conta = contaAberturaDaGaleria(request, env, ctx, slug, !dono && alvo.caps.caps.length > 0, '');
+  if (new URL(request.url).searchParams.has('abriu')) return respostaDaAbertura(conta.cookies);
   const indexavel = !dono && !ehPrevia(env) && galeriaIndexavel(event) && alvo.caps.caps.length > 0;
   // Busca pelo rosto (v3.2): o token do formulário só sai quando a busca vale.
   // Quem entrou pela senha da prévia testa as duas buscas antes do lançamento.
@@ -390,44 +394,44 @@ async function respondeIndiceDaGaleria(request, env, ctx, o) {
   // Busca pelo rosto ligada: a câmera abre só nesta página (camera=(self)).
   const opcoesCam = rosto ? { camera: true } : undefined;
   const pagina = galeriaIndiceHTML({ event, caps: alvo.caps, resumo, ocultas, dono, indexavel, nonce, rosto, busca, host, assina, envioSite, acessoComo: await quemEntrou(request, env, event, dono), fechados, contas: !!event.pixChave && await contasPublicadas(env) });
+  const corpo = conta.avisa ? comAvisoDeAbertura(pagina, nonce) : pagina;
   /** @type {Response} */
   let res;
   if (dono || isRestrictedAccess(event) || exigeAprovacao(event)) {
-    res = adminHtml(pagina, 200, nonce, opcoesCam);
+    res = adminHtml(corpo, 200, nonce, opcoesCam);
   } else {
-    res = html(pagina, 200, nonce, opcoesCam);
+    res = html(corpo, 200, nonce, opcoesCam);
     res.headers.set('Cache-Control', 'private, no-cache');
     if (!indexavel) res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
-  for (const c of contaGaleria) res.headers.append('Set-Cookie', c);
+  for (const c of conta.cookies) res.headers.append('Set-Cookie', c);
   return res;
 }
 
 /**
  * Conta uma abertura da galeria (`galeria_views:<slug>`), com a mesma noção
  * de "visita" da página do projeto: um navegador por hora, por projeto
- * (cookie `gv_<slug>`, preso ao caminho da galeria). O dono, o HEAD e o
- * prefetch não contam, nem robôs conhecidos (`ehRobo`). Com capítulos, conta
- * também `galeria_views:<slug>:<capítulo>`. Devolve os Set-Cookie a pôr na
- * resposta (lista vazia se nada contou).
+ * (cookie `gv_<slug>`, preso ao caminho da galeria). O dono e o HEAD não
+ * contam, nem robôs conhecidos (`ehRobo`). A página buscada antes do clique
+ * também não: ela avisa quando abrir (`avisa`, busca-antecipada.js). Com
+ * capítulos, conta também `galeria_views:<slug>:<capítulo>`.
  * @param {Request} request
  * @param {Env} env
  * @param {ExecutionContext | undefined} ctx
  * @param {string} slug
  * @param {boolean} pode visitante com a lista carregada
  * @param {string} [capSlug]
- * @returns {string[]} os Set-Cookie a pôr na resposta
+ * @returns {{ cookies: string[], avisa: boolean }} os Set-Cookie a pôr na resposta
  */
 function contaAberturaDaGaleria(request, env, ctx, slug, pode, capSlug = '') {
-  if (!pode || request.method !== 'GET') return [];
+  if (!pode || request.method !== 'GET') return { cookies: [], avisa: false };
   // Robô conhecido não abre galeria: o Google rastreia `/galeria/<slug>` desde a
   // v3 e cada rastreio virava uma "abertura" (e a taxa passava de 100%). O
   // indexador do próprio site, com o token dele, também não (13/12/2026).
-  if (ehRobo(request) || indexadorAutorizado(request, env)) return [];
-  if ((request.headers.get('Sec-Purpose') || '').includes('prefetch')) return [];
+  if (ehRobo(request) || indexadorAutorizado(request, env)) return { cookies: [], avisa: false };
   const cookies = request.headers.get('Cookie') || '';
-  /** @type {string[]} */
-  const sai = [];
+  /** @type {[contador: string, cookie: string][]} */
+  const falta = [];
   // O caminho do cookie é o da galeria NESTE endereço (13/12/2026): no domínio
   // do álbum ela mora em "/" e "/<evento>", e o cookie preso a /galeria/<slug>
   // nunca voltava — cada página aberta no entrenos2026.com contava de novo.
@@ -436,19 +440,19 @@ function contaAberturaDaGaleria(request, env, ctx, slug, pode, capSlug = '') {
   // qualquer capítulo.
   const nome = `gv_${slug}`;
   if (!cookies.includes(`${nome}=1`)) {
-    bumpCounter(env, ctx || null, `galeria_views:${slug}`);
-    sai.push(`${nome}=1; Max-Age=3600; Path=${base || '/'}; SameSite=Lax; Secure`);
+    falta.push([`galeria_views:${slug}`, `${nome}=1; Max-Age=3600; Path=${base || '/'}; SameSite=Lax; Secure`]);
   }
   // O capítulo: a mesma regra, com o cookie preso ao caminho dele. O "_" nunca
   // existe num slug, então projeto+capítulo não se confundem.
   if (capSlug) {
     const nomeCap = `gv_${slug}_${capSlug}`;
     if (!cookies.includes(`${nomeCap}=1`)) {
-      bumpCounter(env, ctx || null, `galeria_views:${slug}:${capSlug}`);
-      sai.push(`${nomeCap}=1; Max-Age=3600; Path=${base}/${capSlug}; SameSite=Lax; Secure`);
+      falta.push([`galeria_views:${slug}:${capSlug}`, `${nomeCap}=1; Max-Age=3600; Path=${base}/${capSlug}; SameSite=Lax; Secure`]);
     }
   }
-  return sai;
+  if (ehDeAntemao(request)) return { cookies: [], avisa: falta.length > 0 };
+  for (const [contador] of falta) bumpCounter(env, ctx || null, contador);
+  return { cookies: falta.map(f => f[1]), avisa: false };
 }
 
 /**

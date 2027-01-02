@@ -20,6 +20,7 @@ import { controleLigado, validadeDaGaleria } from './controle.js';
 import { respondeControle, comFaixaDoProjeto } from './rota-entrada.js';
 import { assinadorDeCapas, assinaturasDasCapas } from './foto-copias.js';
 import { ROBO_UA_RE } from './config.js';
+import { ehDeAntemao, comAvisoDeAbertura, respostaDaAbertura } from './busca-antecipada.js';
 
 /**
  * @typedef {import('./tipos.js').Env} Env
@@ -204,20 +205,20 @@ export async function handleEventPage(request, env, slug, ctx, nonce, headOnly =
   // "visita", e o GET real seguinte não contaria (o visitante já apareceria
   // como "já contado" pelo cookie de um HEAD).
   const alreadyCounted = (request.headers.get('Cookie') || '').includes(`${cookieName}=1`);
-  // A galeria faz prefetch da página do projeto no hover (speculation rules em
-  // gallery.js). Isso é uma aposta do BROWSER, não uma visita: contar aqui
-  // transformaria /api/metrics em contador de mouse passando por cima, e o
-  // Set-Cookie abaixo ainda marcaria "já contado", fazendo a visita de verdade
-  // — a que veio depois do clique — não contar. Mesmo motivo do headOnly acima.
-  const prefetch = (request.headers.get('Sec-Purpose') || '').includes('prefetch');
   // Robô conhecido (Googlebot, verificado pelo Cloudflare...) não é visita.
   // Lista conservadora: números do painel PODEM incluir robôs desconhecidos.
-  const counts = !alreadyCounted && !headOnly && !prefetch && !ehRobo(request);
+  const visita = !alreadyCounted && !headOnly && !ehRobo(request);
+  // Buscada antes do clique, ainda é aposta do navegador: a página avisa quando
+  // abrir, e a visita conta aí (busca-antecipada.js).
+  const antemao = ehDeAntemao(request);
+  const counts = visita && !antemao;
   if (counts) {
     // Uma chamada ao Durable Object `Counter` por visita contada, fora do
     // caminho da resposta (waitUntil). Ver bumpCounter() em contadores.js.
     bumpCounter(env, ctx, `views:${slug}`);
   }
+  const cookie = `${cookieName}=1; Max-Age=3600; Path=/${slug}; Secure; SameSite=Lax`;
+  if (new URL(request.url).searchParams.has('abriu')) return respostaDaAbertura(counts ? [cookie] : []);
 
   // Nonce assinado para este slug, gasto no /api/drive-link — amarra "pedi o
   // link" a "carreguei esta página", senão um token Turnstile varreria slugs.
@@ -227,13 +228,10 @@ export async function handleEventPage(request, env, slug, ctx, nonce, headOnly =
     assinadorDeCapas(env, event),
   ]);
 
-  const res = html(
-    eventHTML(event, year, env.CF_ANALYTICS_TOKEN ?? null, nonce, driveNonce, removalFormToken, ((d) => (d && d.slug !== event.slug ? d : null))(albumEmDestaque(events)), assinaCapa),
-    200,
-    nonce
-  );
+  const pagina = eventHTML(event, year, env.CF_ANALYTICS_TOKEN ?? null, nonce, driveNonce, removalFormToken, ((d) => (d && d.slug !== event.slug ? d : null))(albumEmDestaque(events)), assinaCapa);
+  const res = html(visita && antemao ? comAvisoDeAbertura(pagina, nonce) : pagina, 200, nonce);
   if (unlisted || restricted || !albumAbertoAoPublico(event) || controleLigado(event) || validadeDaGaleria(event).estado !== 'sem') res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  if (counts) res.headers.append('Set-Cookie', `${cookieName}=1; Max-Age=3600; Path=/${slug}; Secure; SameSite=Lax`);
+  if (counts) res.headers.append('Set-Cookie', cookie);
   return await comFaixaDoProjeto(res, request, env, event);
 }
 

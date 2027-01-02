@@ -137,16 +137,46 @@ export function fontPreloadHTML() {
   return normal ? `<link rel="preload" href="${normal.path}" as="font" type="font/woff2" crossorigin>` : '';
 }
 
+/** O domínio em que a Cloudflare recusa o "prefetch" (Speed Brain). */
+const SO_PREPARO = 'fotos.lucafchala.com';
+
+/**
+ * A página seguinte chega antes do clique (Speculation Rules). No álbum é
+ * "prefetch": baixa só o HTML, com o mouse 200 ms no link ou no toque.
+ *
+ * No fotos isso nunca chegava: o Speed Brain, ligado nesse domínio, responde 503
+ * na borda a todo "prefetch" (#483). O que ele deixa passar é o preparo
+ * ("prerender"), que abre a página inteira, escondida. Como ele roda o script e
+ * baixa as fotos, só vale no toque ("conservative"), quando a pessoa já está
+ * abrindo. As duas regras juntas não servem: no toque o "prefetch" sai primeiro,
+ * é recusado e leva o preparo junto.
+ *
+ * Link com "?" fica fora: cada foto da grade é um `?foto=…` que abre o visor, e
+ * até a 6.37.1 todo toque numa foto baixava a galeria inteira de novo. E o
+ * suporte também: a verificação anti-robô dele começa ao carregar, e não é para
+ * começar escondida.
+ *
+ * Só em página cujo link leva direto ao destino. Na do projeto, "Ver as fotos"
+ * abre antes a janela de aceite, e a galeria seria preparada sem ele.
+ * A visita conta quando a página abre: src/busca-antecipada.js.
+ * @param {string} nonce
+ * @param {string} [host] o domínio da página
+ */
+export function regrasDeBuscaHTML(nonce, host = SO_PREPARO) {
+  if (!nonce) return '';
+  const where = { and: [{ href_matches: '/*' }, ...['/api/*', '/dashboard*', '/suporte', '*/baixar/*', '/f/*', '/sair', '/*\\?(.+)'].map(f => ({ not: { href_matches: f } }))] };
+  const regras = host === SO_PREPARO ? { prerender: [{ where, eagerness: 'conservative' }] } : { prefetch: [{ where, eagerness: 'moderate' }] };
+  return `<script type="speculationrules" nonce="${escape(nonce)}">${JSON.stringify(regras)}</script>`;
+}
+
 /**
  * Navegação fluida nas páginas do álbum (v3.8.3): a troca de página com uma
- * transição curta (View Transitions, sem JS) e o prefetch da página que a
- * pessoa já está tocando ou com o mouse em cima ("moderate": hover de 200 ms
- * ou toque). Só "prefetch" (baixa o HTML, não executa): a contagem de
- * aberturas ignora "Sec-Purpose: prefetch" (contaAberturaDaGaleria).
+ * transição curta (View Transitions, sem JS) e a página seguinte buscada antes
+ * do clique.
  * @param {string} nonce
+ * @param {string} [host] o domínio da página
  */
-export function navegacaoFluidaHTML(nonce) {
-  const regras = { prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: '/api/*' } }, { not: { href_matches: '/dashboard*' } }, { not: { href_matches: '*/baixar/*' } }, { not: { href_matches: '/f/*' } }, { not: { href_matches: '/sair' } }] }, eagerness: 'moderate' }] };
+export function navegacaoFluidaHTML(nonce, host) {
   // v3.9.4: resposta NO TOQUE (antes a página ficava parada até o HTML novo
   // chegar): uma barra no topo e o cartão tocado esmaecido. Só para link
   // interno de página (nunca foto, download, API ou nova aba); "pageshow"
@@ -158,7 +188,7 @@ html.navegando #nav-carrega{opacity:1;animation:nav-carrega 6s cubic-bezier(.1,.
 html.navegando [data-nav-alvo]{opacity:.55;transition:opacity .12s ease-out}
 @keyframes nav-carrega{from{transform:scaleX(.12)}to{transform:scaleX(.94)}}
 @media (prefers-reduced-motion:reduce){html.navegando #nav-carrega{animation:none;transform:scaleX(.6)}}</style>
-  ${nonce ? `<script type="speculationrules" nonce="${escape(nonce)}">${JSON.stringify(regras)}</script><script nonce="${escape(nonce)}" data-nav>${toque}</script>` : ''}`;
+  ${nonce ? `${regrasDeBuscaHTML(nonce, host)}<script nonce="${escape(nonce)}" data-nav>${toque}</script>` : ''}`;
 }
 
 export function photoPreconnectHTML() {

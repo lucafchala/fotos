@@ -314,6 +314,7 @@ const ICONE_ROSTO = icone('scanFace');
  *   buscaFotos?: string,
  *   scripts: string,
  *   nonce?: string,
+ *   host?: string,
  *   assina?: (id: string) => string,
  *   envioSite?: string,
  *   fechados?: EventoFechado[],
@@ -559,7 +560,7 @@ export function albumHTML(p) {
     ${p.buscaFotos ? BUSCA_CSS : ''}
     ${HONEYPOT_CSS}
   </style>
-  ${navegacaoFluidaHTML(p.nonce || '')}
+  ${navegacaoFluidaHTML(p.nonce || '', p.host)}
 </head>
 <body class="al al-${estilo}">
   ${p.barraDono}

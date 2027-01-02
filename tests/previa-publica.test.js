@@ -15,6 +15,9 @@ import { spawnSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { execPath, env as ambienteDoTeste } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { SCRIPTS } from '../src/content/min.js';
+import { FONTS } from '../src/content/fonts.js';
+import { VENDOR } from '../src/content/vendor.js';
 import {
   SEGREDOS_DA_PREVIA, PREFIXO, segredosDoBuild, argumentosDoWrangler, geraSegredo,
 } from '../scripts/previa-publica.mjs';
@@ -224,6 +227,8 @@ describe('o wrangler de verdade, contra uma API falsa da Cloudflare', () => {
     expect(KV_DA_PREVIA).not.toBe('');
     /** @type {{ metodo: string, caminho: string, env?: Record<string, any> }[]} */
     const pedidos = [];
+    /** Os arquivos de `publico/` que o wrangler diz ter para mandar. @type {string[]} */
+    let arquivos = [];
     const servidor = createServer((req, res) => {
       /** @type {Buffer[]} */
       const partes = [];
@@ -243,7 +248,9 @@ describe('o wrangler de verdade, contra uma API falsa da Cloudflare', () => {
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ success: true, errors: [], messages: [], result }));
         };
-        if (/\/previews\/[^/]+$/.test(caminho)) responde({ id: 'prev-1', slug: 'teste', name: 'teste', urls: [] });
+        // Sem pacote nenhum a mandar ("já tenho todos"), o jwt já é o recibo do envio.
+        if (/\/assets-upload-session$/.test(caminho)) { arquivos = Object.keys(JSON.parse(Buffer.concat(partes).toString('utf8')).manifest); responde({ jwt: 'recibo-falso', buckets: [] }); }
+        else if (/\/previews\/[^/]+$/.test(caminho)) responde({ id: 'prev-1', slug: 'teste', name: 'teste', urls: [] });
         else if (/\/deployments\/latest$/.test(caminho)) responde({ id: 'dep-0', migration_tag: 'v1' });
         else if (/\/deployments$/.test(caminho)) responde({ id: 'dep-1', env: {}, urls: [] });
         else if (/\/workers\/workers\/[^/]+$/.test(caminho)) responde({ previews_base_config: {} });
@@ -289,6 +296,8 @@ describe('o wrangler de verdade, contra uma API falsa da Cloudflare', () => {
     expect(enviado.AMBIENTE).toEqual({ type: 'plain_text', text: 'previa' });
     expect(enviado.FOTOS?.namespace_id).toBe(KV_DA_PREVIA);
     expect(Object.keys(enviado)).not.toContain('TURNSTILE_SECRET_KEY');
+    // Os scripts e as fontes vão junto: sem eles, a prévia abre e nada funciona.
+    expect(arquivos.sort()).toEqual([...Object.values(SCRIPTS), ...FONTS, ...VENDOR].map((a) => a.path).sort());
     expect(saida).not.toContain('re_valor_do_teste_que_nao_pode_vazar');
     expect(saida).not.toContain(enviado.SIGNING_SECRET.text);
   }, 120_000);

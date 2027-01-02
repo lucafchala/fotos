@@ -1,13 +1,10 @@
-// Arquivos servidos de dentro do Worker: manifestos, ícones, fontes, a imagem "em breve",
-// o PhotoSwipe e os scripts da galeria e do painel.
+// Os arquivos pequenos que ainda saem de dentro do Worker: manifestos, ícones e a imagem "em breve".
+// Os scripts, as fontes e o PhotoSwipe a Cloudflare serve sozinha, sem passar por aqui (`publico/`).
 
 import { dataSecurityHeaders } from './security.js';
 import { ICONES } from './content/icons.js';
 import { ICON_SVG } from './content/icon-svg.js';
-import { FONTS } from './content/fonts.js';
 import { OG_EM_BREVE_B64 } from './content/og-em-breve.js';
-import { VENDOR } from './content/vendor.js';
-import { SCRIPTS } from './content/min.js';
 import { DOMINIOS_DE_ALBUM, PALETA_ALBUM } from './config.js';
 
 export function handleManifest() {
@@ -60,61 +57,6 @@ export function handleComingSoonOgImage() {
   return new Response(bytes, {
     status: 200,
     headers: { ...dataSecurityHeaders('image/png', { store: true }), 'Cache-Control': 'public, max-age=604800' },
-  });
-}
-
-// Os WOFF2 do Inter, servidos daqui em vez do Google Fonts (#131). O nome leva
-// um pedaço do sha256 do arquivo (ver scripts/build-fonts.mjs), então a URL
-// muda sempre que o conteúdo muda — daí poder dizer `immutable` por um ano sem
-// risco de prender alguém numa fonte velha.
-//
-// Decodificado uma vez por isolate: o base64 tem ~65 KB por face, e toda
-// página pede a fonte. `new Response()` COPIA os bytes que recebe, então
-// reaproveitar o mesmo Uint8Array entre respostas é seguro (o teste em
-// tests/workers/ prova isso no workerd, não num dublê).
-export const FONT_BY_PATH = new Map(FONTS.map(f => [f.path, f]));
-/** @type {Map<string, Uint8Array>} */
-const fontBytes = new Map();
-
-/** @param {string} path */
-export function handleFont(path) {
-  let bytes = fontBytes.get(path);
-  if (!bytes) {
-    const font = /** @type {typeof FONTS[number]} */ (FONT_BY_PATH.get(path));
-    // Laço simples, não `Uint8Array.from(str, fn)`: o callback por byte custava
-    // ~6–8 ms de CPU por fonte (medido em node, set/2026) — quase todo o
-    // orçamento de 10 ms do plano gratuito, pago na 1ª fonte de cada isolate
-    // novo. Numa rajada de público a Cloudflare abre muitos isolates de uma vez.
-    const bin = atob(font.b64);
-    bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    fontBytes.set(path, bytes);
-  }
-  return new Response(bytes, {
-    status: 200,
-    headers: { ...dataSecurityHeaders('font/woff2', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' },
-  });
-}
-
-export const VENDOR_BY_PATH = new Map(VENDOR.map(v => [v.path, v]));
-
-/** @param {string} path */
-export function handleVendor(path) {
-  const v = /** @type {typeof VENDOR[number]} */ (VENDOR_BY_PATH.get(path));
-  return new Response(v.texto, {
-    status: 200,
-    headers: { ...dataSecurityHeaders(v.contentType, { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' },
-  });
-}
-
-/** Os scripts da galeria e do painel, minificados no build (npm run build:min). */
-export const SCRIPT_BY_PATH = new Map(Object.values(SCRIPTS).map(s => [s.path, s.js]));
-
-/** @param {string} path */
-export function handleScript(path) {
-  return new Response(SCRIPT_BY_PATH.get(path), {
-    status: 200,
-    headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' },
   });
 }
 

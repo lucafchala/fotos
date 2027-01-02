@@ -24,30 +24,19 @@ describe('script da galeria como arquivo', () => {
     expect(html.indexOf('id="g-dados"')).toBeLessThan(html.indexOf(GALERIA_JS.path));
   });
 
-  it('a rota serve o texto com cache imutável; outro hash é 404', async () => {
+  it('o endereço de outra versão é 404: o Worker não serve script', async () => {
     const env = { EVENTS: { get: async () => null, put: async () => {}, list: async () => ({ keys: [] }) } };
     const ctx = { waitUntil() {}, passThroughOnException() {} };
-    const r = await worker.fetch(new Request(`https://fotos.lucafchala.com${GALERIA_JS.path}`), /** @type {any} */ (env), /** @type {any} */ (ctx));
-    expect(r.status).toBe(200);
-    expect(r.headers.get('Content-Type')).toMatch(/^text\/javascript/);
-    expect(r.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-    expect(await r.text()).toBe(SCRIPTS.galeria.js);
     const outro = await worker.fetch(new Request('https://fotos.lucafchala.com/galeria.0000000000.js'), /** @type {any} */ (env), /** @type {any} */ (ctx));
     expect(outro.status).toBe(404);
   });
 
-  it('os downloads vêm num segundo arquivo imutável, citado pelo principal e fora do HTML (#254)', async () => {
+  it('os downloads vêm num segundo arquivo imutável, citado pelo principal e fora do HTML (#254)', () => {
     expect(GALERIA_EXTRA_JS.path).toMatch(/^\/galeria-extra\.[0-9a-f]{10}\.js$/);
     expect(GALERIA_JS.texto).toContain(GALERIA_EXTRA_JS.path);
     expect(GALERIA_JS.texto).not.toContain('function baixaZip');
     expect(GALERIA_EXTRA_JS.texto).toContain('function baixaZip');
     const html = galeriaHTML({ event: EVENTO, listagem, erro: null, nonce: 'N', dono: false });
     expect(html).not.toContain(GALERIA_EXTRA_JS.path);
-    const env = { EVENTS: { get: async () => null, put: async () => {}, list: async () => ({ keys: [] }) } };
-    const ctx = { waitUntil() {}, passThroughOnException() {} };
-    const r = await worker.fetch(new Request(`https://fotos.lucafchala.com${GALERIA_EXTRA_JS.path}`), /** @type {any} */ (env), /** @type {any} */ (ctx));
-    expect(r.status).toBe(200);
-    expect(r.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-    expect(await r.text()).toBe(SCRIPTS['galeria-extra'].js);
   });
 });

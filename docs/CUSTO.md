@@ -35,7 +35,7 @@ Medido por `tests/galeria-pico.test.js`, que também reprova se crescer.
 
 | O que a pessoa faz | Requisições ao Worker |
 | --- | --- |
-| Abre a galeria ou um capítulo | 2: a página e as cores das fotos. Na primeira visita, mais uns 11 arquivos, que o navegador guarda por um ano |
+| Abre a galeria ou um capítulo | 2: a página e as cores das fotos. Scripts, fontes e PhotoSwipe não contam: a Cloudflare os serve sem o Worker (`publico/`) |
 | Percorre as fotos | 1 por miniatura que entra na tela e 1 por foto aberta (nada na volta, por 4 h) |
 | Baixa uma foto | 2 (a sonda e o arquivo) |
 | Compartilha ou salva no Fotos | 1 |
@@ -47,7 +47,7 @@ Medido por `tests/galeria-pico.test.js`, que também reprova se crescer.
 | Download | 0 | 2 (limite e contagem) | 0 |
 | Lista vencida | 0 | 1 (o lease, só quem relê) | 1 no mundo todo |
 
-Mil pessoas que rolam 200 fotos e baixam 5 dão umas 223 mil requisições, 2% da
+Mil pessoas que rolam 200 fotos e baixam 5 dão umas 212 mil requisições, 2% da
 franquia do mês. A página de um capítulo com 6.000 fotos custa perto de 4 ms de CPU.
 
 O que muda essa conta: escrita de KV ou `list` em caminho público, repetição

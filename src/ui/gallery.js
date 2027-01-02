@@ -3,7 +3,7 @@
 import { capaDoCartao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, analyticsBeaconHTML } from '../html.js';
+import { escape, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, analyticsBeaconHTML, regrasDeBuscaHTML } from '../html.js';
 import { PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, socialMetaHTML, previewDescription } from '../cartao.js';
 import { formatDateCurta, formatDatePT, sortEvents, eventYear } from '../datas.js';
 import { SCRIPTS } from '../content/min.js';
@@ -460,15 +460,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     .thumb.loading img{opacity:1}
   </style></noscript>
   ${perfBootScript('gallery', !!analyticsToken, nonce)}
-  <!-- Prefetch no hover (~200ms) ou no pointerdown, não na carga: só gasta com
-       o link que o visitante já demonstrou querer. "prefetch", nunca
-       "prerender" — prerender EXECUTA o JS da página, e dispararia o beacon de
-       performance e o da Cloudflare por uma visita que talvez não aconteça.
-       Do lado do servidor, handleEventPage() ignora "Sec-Purpose: prefetch"
-       na contagem, senão a métrica passaria a contar hover. -->
-  <script type="speculationrules" nonce="${escape(nonce)}">
-    {"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":"/dashboard*"}},{"not":{"href_matches":"/api/*"}}]},"eagerness":"moderate"}]}
-  </script>
+  ${regrasDeBuscaHTML(nonce)}
 </head>
 <body>
   ${faixaDestaqueHTML(destaque)}

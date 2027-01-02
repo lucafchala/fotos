@@ -38,7 +38,7 @@ import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, s
 import { handleConsentExport, pruneOldConsent } from './consentimento.js';
 import { handleTitular } from './titular.js';
 import { handleRegistraPedido, handleIndicaFoto } from './pedido-de-fora.js';
-import { FONT_BY_PATH, handleComingSoonOgImage, handleFont, handleIcon, handleIconePng, handleManifest, handleManifestDoAlbum, handleScript, handleVendor, ICONES_PNG, SCRIPT_BY_PATH, VENDOR_BY_PATH } from './estaticos.js';
+import { handleComingSoonOgImage, handleIcon, handleIconePng, handleManifest, handleManifestDoAlbum, ICONES_PNG } from './estaticos.js';
 import { handleSitemap, indexNowDoCron, handleSitemapGalerias, handleSitemapGaleria, handleRobots, handleLlmsTxt, handleSecurityTxt, handleGpc } from './sitemap.js';
 import { pushToKuma, handleHealthz, handleCspReport } from './saude.js';
 import { handleGetBackup, handleRestoreBackup } from './backup.js';
@@ -264,14 +264,8 @@ const worker = {
       if (path === '/icon-entrenos.svg' && method === 'GET') return new Response(ICONE_ALBUM_SVG, { headers: { ...dataSecurityHeaders('image/svg+xml', { store: true }), 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
       if (path === '/apple-touch-entrenos.png' && method === 'GET') return new Response(Uint8Array.from(atob(ICONE_ENTRENOS_PNG_B64), c => c.charCodeAt(0)), { headers: { ...dataSecurityHeaders('image/png', { store: true }), 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
       if (path === '/og-entrenos.jpg' && method === 'GET') return new Response(Uint8Array.from(atob(OG_ENTRENOS.b64), c => c.charCodeAt(0)), { headers: { ...dataSecurityHeaders('image/jpeg', { store: true }), 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
-      // Fonte da própria origem (#131). Busca exata num mapa, não prefixo:
-      // só os arquivos gerados existem, qualquer outro /fonts/… cai no 404.
-      if (method === 'GET' && FONT_BY_PATH.has(path)) return await handleFont(path);
-      // Bibliotecas vendorizadas (PhotoSwipe da galeria, #235). Mesmo
-      // esquema das fontes: busca exata, nome com hash, cache imutável.
-      if (method === 'GET' && VENDOR_BY_PATH.has(path)) return await handleVendor(path);
-      // Os scripts da galeria e do painel (#252): mesmo esquema, nome com hash do texto.
-      if (method === 'GET' && SCRIPT_BY_PATH.has(path)) return handleScript(path);
+      // Fontes, PhotoSwipe e scripts nem chegam aqui: a Cloudflare os serve de `publico/`
+      // (`[assets]` do wrangler.toml). O que chega é endereço de outra versão, e dá 404.
 
       // SEO
       if (path === '/sitemap.xml' && method === 'GET') return await handleSitemap(env);

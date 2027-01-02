@@ -1,6 +1,6 @@
-// Empacota os WOFF2 de `fonts/` em `src/content/fonts.js` — um Worker não tem
-// sistema de arquivos, então os bytes precisam estar no bundle (o mesmo motivo
-// do `build-legal-docs.mjs`). Servir da própria origem é o que tira o Google
+// O endereço de cada WOFF2 de `fonts/`, em `src/content/fonts.js`. Os arquivos
+// vão para `publico/` no `npm run build:min` (scripts/publico.mjs), que este
+// comando chama no fim. Servir da própria origem é o que tira o Google
 // Fonts do caminho: cada página carregava o CSS e os WOFF2 de lá, entregando
 // o IP de todo visitante a um terceiro no exterior (#131).
 //
@@ -61,7 +61,6 @@ const fonts = FACES.map(({ file, family, style }) => {
     unicodeRange: LATIN,
     sha256,
     bytes: bytes.length,
-    b64: bytes.toString('base64'),
   };
 });
 

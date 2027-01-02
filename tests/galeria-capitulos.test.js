@@ -534,6 +534,23 @@ describe('contadores por capítulo', () => {
     expect(v).toEqual({ 'galeria_views:formatura': 0, 'galeria_views:formatura:2024-festa': 0 });
   });
 
+  it('aberta a página que o navegador buscou antes do clique, a visita conta: no projeto e no evento', async () => {
+    const pede = (busca = '', headers = {}) => worker.fetch(new Request(SITE + '/galeria/formatura/2024-festa' + busca, { headers }), env, ctx);
+    expect(await (await pede('', { 'Sec-Purpose': 'prefetch' })).text()).toContain("'?abriu'");
+    const aviso = await pede('?abriu');
+    expect(aviso.status).toBe(204);
+    expect(aviso.headers.getSetCookie().map(c => c.split('=')[0])).toEqual(['gv_formatura', 'gv_formatura_2024-festa']);
+    await pede('?abriu', { Cookie: 'gv_formatura=1; gv_formatura_2024-festa=1' });
+    await get('/galeria/formatura/2024-festa?abriu', { dono: true });
+    await fundo();
+    const v = await contadores(['galeria_views:formatura', 'galeria_views:formatura:2024-festa']);
+    expect(v).toEqual({ 'galeria_views:formatura': 1, 'galeria_views:formatura:2024-festa': 1 });
+    // No índice também; e a página que já contou não leva o aviso.
+    const indice = headers => worker.fetch(new Request(SITE + '/galeria/formatura', { headers: { 'Sec-Purpose': 'prefetch', ...headers } }), env, ctx).then(r => r.text());
+    expect(await indice({})).toContain("'?abriu'");
+    expect(await indice({ Cookie: 'gv_formatura=1' })).not.toContain("'?abriu'");
+  });
+
   it('capítulo desconhecido não cria contador', async () => {
     await get('/galeria/formatura/nao-existe');
     expect(await contadores(['galeria_views:formatura:nao-existe', 'galeria_views:formatura'])).toEqual({ 'galeria_views:formatura:nao-existe': 0, 'galeria_views:formatura': 0 });

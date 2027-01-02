@@ -25,6 +25,7 @@ import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { nomeAmigavel } from '../src/nomes.js';
 import { VENDOR } from '../src/content/vendor.js';
+import { textoPublico } from './publico.mjs';
 import { adminHtmlSecurityHeaders } from '../src/security.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
 import { SCRIPTS } from '../src/content/min.js';
@@ -374,9 +375,9 @@ async function abre(o = {}) {
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
     if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
     const modulo = [SCRIPTS.selecao, SCRIPTS.previa, SCRIPTS.grade, SCRIPTS.barra].find(s => s.path === u.pathname);
-    if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
+    if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: textoPublico(modulo.path) });
     const v = VENDOR.find(x => x.path === u.pathname);
-    if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
+    if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: textoPublico(v.path) });
     // O vídeo tocado no site (v4.4.0): um WebM de verdade, com Range como o
     // servidor. `videoFalha`: a rota responde 502 (o player cai no Drive).
     const vm = u.pathname.match(/^\/galeria\/formatura(?:\/cerimonia)?\/video\/([A-Za-z0-9_-]+)$/);
