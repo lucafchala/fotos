@@ -30,6 +30,7 @@ import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
 import { anelHTML, retroHTML, RETRO_CSS, RETRO_MIN_EVENTOS } from './retro.js';
 import { qrLinhas } from '../qr.js';
 import { icone, iconeEmCss } from './icone.js';
+import { mosaicoDoProjeto } from '../mosaico.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -491,6 +492,8 @@ export function albumHTML(p) {
     const periodo = mes ? rotuloDoPeriodo([mes, mes]) : '';
     itens.splice(f.i, 0, `<li>${periodo ? `<span class="al-mes">${escape(periodo)}</span>` : ''}${cartaoFechadoHTML(f.f, false)}</li>`);
   }
+  // O mosaico da turma, quando o dono publicou um (src/mosaico.js).
+  const mo = mosaicoDoProjeto(event), mosaico = mo ? `<section class="al-sec al-mo" aria-labelledby="al-mo-t"><a href="${base}/mosaico"><img src="${base}/mosaico/${mo.v}/mini" alt="" width="960" height="640" loading="lazy" decoding="async"><span><b id="al-mo-t">Mosaico da turma</b><i>${mo.fotos.toLocaleString('pt-BR')} fotos formam uma só. Dê zoom até se achar.</i></span></a></section>` : '';
   const haUmAno = restrito || soAprovados ? '' : haUmAnoHTML(caps, resumo, capasDe, base, assina, p.hoje || hojeEmSaoPaulo());
   // Muitos eventos (v3.8.2): a linha do tempo vira uma grade compacta,
   // separada por ano, com atalhos para cada ano. Poucos: o desenho do estilo.
@@ -567,6 +570,7 @@ export function albumHTML(p) {
     ${p.rostoDialog}
     ${buscaTopo ? `<section class="al-sec al-procurar" aria-label="Procurar nas fotos">${buscaTopo}</section>` : ''}
     ${buscaRes ? `<section class="al-sec al-busca" aria-label="Resultado da busca nas fotos">${buscaRes}</section>` : ''}
+    ${mosaico}
     ${haUmAno}
     ${envio}
     ${linha}
@@ -982,6 +986,12 @@ body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
 .al-ano{font-family:'Open Sans',sans-serif;font-size:.9375rem;font-weight:600;color:var(--sol);margin:1.5rem 0 .75rem;scroll-margin-top:1rem}
 .al-grade{list-style:none;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
 .al-card.al-mini{margin-top:0}
+.al-mo a{position:relative;display:block;overflow:hidden;border-radius:18px;background:var(--card);color:#fff;text-decoration:none;isolation:isolate}
+.al-mo img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:50% 40%}
+@media (min-width:760px){.al-mo img{aspect-ratio:3/1}}
+.al-mo span{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:.15rem;padding:3.5rem 1.1rem 1rem;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.82))}
+.al-mo b{font-size:1.25rem;font-weight:600;letter-spacing:-.01em}
+.al-mo i{font-style:normal;font-size:.9375rem;color:#e6e1db}
 .al-ha-l{list-style:none;display:flex;gap:.75rem;margin:0 calc(-1*var(--pad));padding:0 var(--pad) .25rem;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 var(--pad)}
 .al-ha-l li{flex:0 0 min(76vw,20rem);scroll-snap-align:start}
 .al-ha-c{display:block;border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--borda);color:inherit;text-decoration:none}

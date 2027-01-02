@@ -15,6 +15,7 @@ export const STATUS_LABELS_SSR = { 'em-edicao': 'Em edição', 'em-revisao': 'Em
 // usa exatamente os mesmos.
 export const ICONES = {
   projetos: icone('layoutGrid', { tam: 16 }),
+  mosaico: icone('grid3x3', { tam: 16 }),
   pedidos: icone('inbox', { tam: 16 }),
   metricas: icone('chartColumn', { tam: 16 }),
   contas: icone('receiptText', { tam: 16 }),
@@ -122,6 +123,7 @@ export function cardProjetoPainel(e, h, marcado) {
     + itemMenu + '"pin">' + h.icones.destaque + '<span>' + (e.pinned ? 'Remover destaque' : 'Destacar na galeria') + '</span></button>'
     + itemMenu + '"vis">' + (visivel ? h.icones.ocultar : h.icones.mostrar) + '<span>' + (visivel ? 'Ocultar da galeria' : 'Mostrar na galeria') + '</span></button>'
     + (!visivel || e.comingSoon ? itemMenu + '"lancar">' + h.icones.destaque + '<span>Lançar agora…</span></button>' : '')
+    + (e.galeriaCapitulos && e.galeriaAbertura ? '<a class="menu-item" role="menuitem" href="/galeria/' + slug + '/mosaico">' + h.icones.mosaico + '<span>Mosaico da turma</span></a>' : '')
     + itemMenu + '"dup">' + h.icones.duplicar + '<span>Duplicar</span></button>'
     + '<div class="menu-sep" role="separator"></div>'
     + '<button type="button" class="menu-item danger" role="menuitem" data-id="' + id + '" data-action="del">' + h.icones.excluir + '<span>Excluir…</span></button>'

@@ -830,7 +830,7 @@ for (const conexao of ['3g', 'economia']) {
 for (const [nome, viewport, toque] of /** @type {const} */ ([['computador', { width: 1440, height: 900 }, false], ['celular', { width: 390, height: 844 }, true]])) await cenario(`Apresentação, ${nome}`, async () => {
   const { ctx, page, estado } = await abre({ viewport, dpr: toque ? 3 : 1, toque });
   const ve = () => page.evaluate(() => ({
-    show: !!document.querySelector('.pswp.g-show'), aberto: !!document.querySelector('.pswp--open'),
+    show: !!document.querySelector('.pswp.g-show'), aberto: !!document.querySelector('.pswp--open'), telaCheia: !!document.fullscreenElement,
     n: (document.querySelector('.pswp__counter') || { textContent: '' }).textContent, barra: getComputedStyle(document.querySelector('.pswp__top-bar') || document.body).opacity,
   }));
   /** @param {(v: Awaited<ReturnType<typeof ve>>) => boolean} f @param {number} ms */
@@ -853,8 +853,8 @@ for (const [nome, viewport, toque] of /** @type {const} */ ([['computador', { wi
     registra(voltou.show && andou.show && /^3 /.test(andou.n || ''), 'Apresentação, computador: P recomeça, e a seta adianta sem parar', { voltou, andou });
   }
   await page.goBack();
-  const fechou = await ate(v => !v.aberto, 3000);
-  registra(!fechou.aberto && !(await page.evaluate(() => document.fullscreenElement)) && estado.erros.length === 0 && estado.csp.length === 0, `Apresentação, ${nome}: o voltar fecha e sai da tela cheia, sem erro`, [...estado.erros, ...estado.csp]);
+  const fechou = await ate(v => !v.aberto && !v.telaCheia, 6000);
+  registra(!fechou.aberto && !fechou.telaCheia && estado.erros.length === 0 && estado.csp.length === 0, `Apresentação, ${nome}: o voltar fecha e sai da tela cheia, sem erro`, { fechou, erros: [...estado.erros, ...estado.csp] });
   await ctx.close();
 });
 

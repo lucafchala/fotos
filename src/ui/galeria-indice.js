@@ -11,6 +11,7 @@ import { SCRIPTS } from '../content/min.js';
 import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR } from './indice-comum.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { albumHTML, ordemDaLinha } from './album.js';
+import { mosaicoDoProjeto } from '../mosaico.js';
 import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, origemDoAlbum } from '../albuns.js';
 import { escape, jsonParaScript, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML } from '../html.js';
 import { formatDatePT } from '../datas.js';
@@ -114,7 +115,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   if (String(event.galeriaAbertura || '').trim()) {
     return albumHTML({
       event, titulo, caps: visiveis, resumo, ocultasSet, restrito, indexavel, origem: origemDoAlbum(slug),
-      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base, { cartao: true, folha: true }) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite, acessoComo, fechados, contas,
+      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base, { cartao: true, folha: true, mosaico: !!mosaicoDoProjeto(event) }) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite, acessoComo, fechados, contas,
     });
   }
 

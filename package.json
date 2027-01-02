@@ -66,6 +66,7 @@
     "client-zip": "2.6.0",
     "fuse.js": "7.5.0",
     "mediabunny": "1.66.8",
+    "openseadragon": "6.1.1",
     "qr-code-styling": "1.9.2",
     "sortablejs": "1.15.7",
     "web-vitals": "6.2.3"

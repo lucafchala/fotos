@@ -114,6 +114,7 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
   const ajuda = /^\/ajuda(?:\/([a-z]+))?$/.exec(path);
   if (ajuda) return { servir: `/galeria/${album.slug}/ajuda${ajuda[1] ? `/${ajuda[1]}` : ''}` };
   if (path === '/numeros') return { servir: `/galeria/${album.slug}/numeros` };
+  if (/^\/mosaico(?:\/|$)/.test(path)) return { servir: `/galeria/${album.slug}${path}` };
   // Evento só para aprovados (v6.3.0): "entrenos2026.com/<slug>" (e o que vem
   // depois: capítulo, baixar, vídeo) é a galeria DELE, e "/acesso" é a página
   // de quem aprova. Antes do link curto de capítulo: um capítulo do álbum com

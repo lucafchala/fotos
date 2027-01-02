@@ -143,6 +143,9 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   do resultado da busca pelo rosto (em quantas fotos aparece, onde tudo começou, e a
   câmera que entra na foto até ela). Vira vídeo vertical para os stories, feito no
   próprio aparelho (6.37.0).
+- **Mosaico da turma.** A foto da turma feita com milhares de fotos do álbum: dá para
+  aproximar até cada uma, e "Me achar" leva às da pessoa. O dono monta no painel e baixa
+  em tamanho de pôster (6.37.0).
 - **Busca pelo rosto.** A pessoa tira uma selfie (a câmera pega três quadros em
   sequência: de frente, virar, sorrir) e vê as fotos em que aparece, em todos
   os eventos ("minhas fotos"). A busca é em etapas: a 1ª selfie procura sozinha

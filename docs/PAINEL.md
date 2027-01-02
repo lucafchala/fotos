@@ -333,6 +333,7 @@ prometido.
 | Destacar na galeria / Remover destaque | `pin` | alterna `pinned` | `PUT /api/events/<id>` com `{ pinned }` |
 | Ocultar da galeria / Mostrar na galeria | `vis` | alterna `visible` | `PUT /api/events/<id>` com `{ visible }` |
 | Lançar agora… | `lancar` | só em projeto oculto ou "Em breve" | — |
+| Mosaico da turma | — | só em álbum com texto de abertura: leva à página onde ele é montado, publicado e tirado do ar ([`ALBUM.md`](./ALBUM.md#o-mosaico-da-turma-6370)) | — |
 | Duplicar | `dup` | abre o formulário de "novo evento" preenchido | nenhuma até salvar (`POST /api/events`) |
 | Excluir… | `del` | pede digitar o título; depois exclui | `DELETE /api/events/<id>` |
 

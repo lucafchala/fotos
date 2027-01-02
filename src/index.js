@@ -75,6 +75,8 @@ import { handleGallery, handleRecentes, handleLancamentoICS, handleEventPage, ha
 import { handleCapaDoEvento, handleFaixaDoProjeto, handleDataDoEvento, handleOcultarFoto } from './rota-galeria-dono.js';
 import { handleNumeros, handleAjuda, handleGaleriaPagina, handleGaleriaBaixar, handleGaleriaVideo } from './rota-galeria.js';
 import { rotaDoDominioDeAlbum } from './rota-dominio.js';
+import { limpaMosaicos } from './mosaico.js';
+import { handleMosaico, handleMosaicoAlvo, handleMosaicoFotos, handleMosaicoPedaco, handleMosaicoPublica, handleMosaicoTira } from './rota-mosaico.js';
 import { handleAviso, avisosDoCron } from './rota-aviso.js';
 
 // Reexportados: os testes e os scripts importam tudo daqui.
@@ -164,6 +166,8 @@ const GALERIA_AJUDA_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/ajuda(?:\/([a-z]+))?
 // "Turma em números" (v3.9.1), também antes do capítulo.
 const RELATORIO_RE = /^\/dashboard\/relatorio\/([a-z0-9][a-z0-9-]*)$/;
 const GALERIA_NUMEROS_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/numeros$/;
+// O mosaico da turma: a página, e cada pedaço dele (src/mosaico.js).
+const MOSAICO_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/mosaico(?:\/([0-9a-f]{10})\/([a-z0-9-]{1,12}))?$/;
 const GALERIA_CAP_BAIXAR_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/baixar\/([A-Za-z0-9_-]{10,200})$/;
 // O vídeo tocado no próprio site (v4.4.0): o mesmo id e as mesmas checagens
 // do download, mas com Range e sem anexo nem contagem.
@@ -317,6 +321,10 @@ const worker = {
       if (path === '/api/galeria/data' && method === 'POST') return await insiste(ctx, () => handleDataDoEvento(request, env));
       if (path === '/api/editora/entrar' && method === 'POST') return await handleEditoraEntrar(request, env);
       if (path === '/api/galeria/remocao' && method === 'POST') return await handleGaleriaRemocao(request, env, ctx);
+      if (path === '/api/mosaico' && method === 'POST') return await handleMosaicoPublica(request, env, url, ctx);
+      if (path === '/api/mosaico' && method === 'DELETE') return await handleMosaicoTira(request, env, url, ctx);
+      if (path === '/api/mosaico/fotos' && method === 'GET') return await handleMosaicoFotos(request, env, url, ctx);
+      if (path === '/api/mosaico/alvo' && method === 'GET') return await handleMosaicoAlvo(request, env, url);
       if (path === '/api/rosto/buscar' && method === 'POST') return await handleRosto(request, env, 'buscar', ctx);
       if (path === '/api/rosto/atualizar' && method === 'POST') return await handleRosto(request, env, 'atualizar', ctx);
       if (path === '/api/rosto/sair' && method === 'POST') return await handleRosto(request, env, 'sair', ctx);
@@ -479,6 +487,8 @@ const worker = {
       if (ajudaMatch && method === 'GET') return await handleAjuda(request, env, ajudaMatch[1], ajudaMatch[2] || '', nonce);
       const numerosMatch = path.match(GALERIA_NUMEROS_RE);
       if (numerosMatch && method === 'GET') return await handleNumeros(request, env, numerosMatch[1], nonce, ctx);
+      const mosaicoMatch = path.match(MOSAICO_RE);
+      if (mosaicoMatch && method === 'GET') return mosaicoMatch[2] ? await handleMosaicoPedaco(request, env, mosaicoMatch[1], mosaicoMatch[2], mosaicoMatch[3]) : await handleMosaico(request, env, mosaicoMatch[1], nonce);
       const capMatch = path.match(GALERIA_CAP_RE);
       if (capMatch && method === 'GET') return await handleGaleriaPagina(request, env, capMatch[1], url, nonce, ctx, capMatch[2]);
 
@@ -575,6 +585,7 @@ const worker = {
     ctx.waitUntil(apagaPreviasSoltas(env).catch(e => console.error('prévia borrada: a faxina falhou', errMessage(e))));
     // A faxina das cópias de fotos ocultas no R2 (v3.8.8): ver a função.
     ctx.waitUntil(faxinaDasOcultasNoR2(env).catch(e => noteDegraded('faxina das fotos ocultas no R2 falhou', '', e)));
+    ctx.waitUntil(limpaMosaicos(env).catch(e => noteDegraded('faxina do mosaico da turma falhou', '', e)));
     // Evento só para aprovados (v6.3.0): pedido parado há 7 dias é recusado e
     // a selfie sai do R2; o dono recebe o resumo dos pedidos novos.
     ctx.waitUntil(acessoDoCron(env).catch(e => noteDegraded('acesso: poda dos pedidos falhou', '', e)));

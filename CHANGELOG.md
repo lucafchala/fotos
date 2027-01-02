@@ -12,6 +12,7 @@ primeira seção daqui divergirem, ou se o README ficar para trás.
 
 - **Retrospectiva: o álbum conta a história da turma, e a de cada pessoa.** São histórias em tela cheia, como as do Spotify e do Google Fotos, com música e as fotos trocando na batida. A da turma abre pelo círculo ao lado do título do álbum. A de cada um sai da busca pelo rosto: em quantas fotos a pessoa aparece, onde tudo começou, o evento em que mais apareceu. Não gostou de uma foto? "Trocar fotos" põe outra do mesmo evento. No fim ela vira vídeo ou imagem para os stories. Tudo é feito no próprio aparelho: nada é enviado.
 - **Vídeo das favoritas.** Com quatro fotos marcadas com o coração, o filtro *Favoritas* oferece "Fazer um vídeo": vertical, com música, pronto para postar. Vale em todas as galerias.
+- **Mosaico da turma.** A foto da turma feita com as fotos do álbum: de longe é ela; com zoom, são milhares de fotos, e um toque diz de que evento é cada uma. "Me achar" leva às fotos em que a pessoa aparece. O dono monta pelo painel, em poucos minutos, vê como fica antes de publicar, e pode baixar em tamanho de pôster. Enquanto não publicar, nada aparece.
 - **Escolher várias fotos de uma vez.** Na galeria, segure uma foto e arraste até a última, como no Google Fotos; no computador, arraste com o mouse. Um toque põe ou tira outra, e a barra de baixo baixa ou favorita todas.
 - **As cores da foto enquanto ela carrega.** No lugar do quadrado cinza, a galeria mostra um borrão da própria foto até ela chegar.
 - **Apresentação.** O botão ▶ passa as fotos do evento sozinhas, em tela cheia, com a tela acordada.
@@ -28,7 +29,7 @@ primeira seção daqui divergirem, ou se o README ficar para trás.
 
 **Por dentro**
 
-- O que é trabalho de especialista vem de biblioteca pronta (`dependencies`, montadas por `src/navegador/`): Mediabunny (vídeo), client-zip, Fuse.js, SortableJS, qr-code-styling e web-vitals, além do PhotoSwipe.
+- O que é trabalho de especialista vem de biblioteca pronta (`dependencies`, montadas por `src/navegador/`): Mediabunny (vídeo), OpenSeadragon (mosaico), client-zip, Fuse.js, SortableJS, qr-code-styling e web-vitals, além do PhotoSwipe.
 - A velocidade medida no painel (Métricas) é a mesma conta do Google Search Console. Os números podem mudar um pouco a partir daqui, sem o site ter mudado.
 - O pacote publicado leva só o script minificado, e cada cópia nova do Worker liga mais rápido. Os dois maiores arquivos do código foram divididos por assunto.
 

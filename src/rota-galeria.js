@@ -67,7 +67,7 @@ async function eventosFechadosDe(env, event) {
  * num link com `download`, o navegador salvaria a página no lugar da foto.
  * @param {Request} request @param {Env} env @param {string} slug @param {{ arquivo?: boolean }} [o]
  */
-async function semAcesso(request, env, slug, { arquivo = false } = {}) {
+export async function semAcesso(request, env, slug, { arquivo = false } = {}) {
   if (!await faltaSoOPasse(request, env, slug)) return notFound();
   const res = !arquivo ? redirect(`/${slug}`)
     : (request.headers.get('Accept') || '').includes('text/html') ? errorPage('Entre de novo', `Esta galeria é só para convidados, e o acesso vale 12 horas. Entre pela <a href="/${slug}">página do projeto</a>.`, 403)

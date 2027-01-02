@@ -44,8 +44,10 @@ export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;fo
 .rs-erro{color:var(--warn-text);min-height:1.2em;margin:.4rem 0}
 .rs-espera{min-height:1.2em;margin:.2rem 0;font-size:.9rem;color:var(--text-muted)}
 .rs-acoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;margin-top:.6rem}
-.rs-btn{min-height:44px;padding:0 1rem;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:.9rem;cursor:pointer}
+.rs-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 1rem;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:.9rem;cursor:pointer}
 .rs-btn-1{background:var(--accent);border-color:var(--accent);color:var(--bg-page);font-weight:600}
+a.rs-btn{text-decoration:none}
+.rs-btn[hidden]{display:none}
 .rs-btn:disabled{opacity:.5;cursor:default}
 /* Destaque da janela (02/12/2026, como na janela "Ver e baixar as fotos"):
    a selfie que não fica guardada, no topo, em dourado, com entrada curta e
@@ -167,15 +169,14 @@ export const ROSTO_FOLHA_CSS = `.g-folha{--bg-card-2:var(--bg-card);--accent-tex
 ${BTN_CSS}
 ${FOLHA_CSS}`;
 
-/** O diálogo da busca pelo rosto (o script liga o botão; sem JS, nada aparece). */
-/** @param {string} [base] o começo dos links da galeria (para "Como funciona") */
 /**
- * @param {string} [base]
- * @param {{ semIsca?: boolean, cartao?: boolean, folha?: boolean }} [opts] `semIsca`: a página já tem o campo-isca; `cartao`: o cartão "minhas fotos" (só o álbum); `folha`: a folha de baixar (a galeria já tem a sua)
+ * O diálogo da busca pelo rosto (o script liga o botão; sem JS, nada aparece).
+ * @param {string} [base] o começo dos links da galeria (para "Como funciona")
+ * @param {{ semIsca?: boolean, cartao?: boolean, folha?: boolean, mosaico?: boolean }} [opts] `semIsca`: a página já tem o campo-isca; `cartao`: o cartão "minhas fotos" (só o álbum); `folha`: a folha de baixar (a galeria já tem a sua); `mosaico`: há um mosaico da turma no ar
  *   (o pedido de remoção da galeria de página única, 6.5.0): o script lê o
  *   mesmo `id`, e repetir o campo duplicaria o `id`.
  */
-export function rostoHTML(base, { semIsca = false, cartao = false, folha = false } = {}) {
+export function rostoHTML(base, { semIsca = false, cartao = false, folha = false, mosaico = false } = {}) {
   return `<dialog class="rs" id="rs" aria-labelledby="rs-t">
     <form method="dialog" id="rs-form">
       <p class="rs-t" id="rs-t">Achar minhas fotos pelo rosto</p>
@@ -229,7 +230,7 @@ export function rostoHTML(base, { semIsca = false, cartao = false, folha = false
       <div class="rs-acoes"><button type="button" class="rs-btn" id="rs-cam-cancelar">Cancelar</button></div>
     </div>
   </dialog>
-  <section class="rs-res" id="rs-res" hidden aria-live="polite"><h2 id="rs-res-t" tabindex="-1"></h2><p id="rs-res-sub"></p><div class="rs-baixar" id="rs-baixar" hidden></div><div class="rs-grupos" id="rs-grade"></div>${cartao ? '<p class="rs-cartao-linha" id="rs-cartao-linha" hidden><button type="button" class="rs-btn rs-btn-1" id="rs-retro" hidden>Ver a minha retrospectiva</button> <button type="button" class="rs-btn rs-btn-1" id="rs-cartao-abrir">Criar cartão para os stories</button></p>' : ''}<p class="rs-de-novo"><button type="button" class="rs-btn" id="rs-de-novo">Tentar com outra selfie</button> <button type="button" class="rs-link" id="rs-esquecer">Esquecer neste aparelho</button></p></section>
+  <section class="rs-res" id="rs-res" hidden aria-live="polite"><h2 id="rs-res-t" tabindex="-1"></h2><p id="rs-res-sub"></p><div class="rs-baixar" id="rs-baixar" hidden></div><div class="rs-grupos" id="rs-grade"></div>${cartao ? '<p class="rs-cartao-linha" id="rs-cartao-linha" hidden><button type="button" class="rs-btn rs-btn-1" id="rs-retro" hidden>Ver a minha retrospectiva</button> <button type="button" class="rs-btn rs-btn-1" id="rs-cartao-abrir">Criar cartão para os stories</button>' + (mosaico ? ` <a class="rs-btn" href="${escape(base || '')}/mosaico#eu">Me achar no mosaico</a>` : '') + '</p>' : ''}<p class="rs-de-novo"><button type="button" class="rs-btn" id="rs-de-novo">Tentar com outra selfie</button> <button type="button" class="rs-link" id="rs-esquecer">Esquecer neste aparelho</button></p></section>
   ${cartao ? `<dialog class="rs rs-cartao" id="rs-cartao" aria-labelledby="rs-cartao-t">
     <h2 id="rs-cartao-t">Seu cartão</h2>
     <p class="rs-cartao-sub">Feito aqui no seu celular, com as suas melhores fotos. Nada é enviado: só sai daqui se você compartilhar.</p>

@@ -64,6 +64,7 @@ com a página já aberta:
 | `#avisar` | leva ao botão "Avisar quando chegar foto nova" (ligar pede o toque da pessoa: o navegador só pergunta assim) | `SCRIPT_AVISO` |
 | `#apoiar` | rola até "Apoie o projeto" (Pix) | `id="apoiar"` na seção |
 | `#eventos` | a linha do tempo (já existia) | `id="eventos"` |
+| `/mosaico#eu` | o mosaico da turma, já na foto da pessoa (com a busca pelo rosto feita no aparelho) | `src/navegador/mosaico/ver.js` |
 
 - Em `#enviar/...`, maiúscula, acento, hífen e espaço não contam (`Estudos%20do%20Meio/XINGU` vale). Evento que não existe, ou sem pasta de envio: a lista inteira. Pasta que não existe no evento: todas as do evento.
 - Fechou a janela: o `#` sai do endereço (`history.replaceState`), para recarregar a página não reabrir e o mesmo link, tocado de novo, abrir outra vez. O `#minhas-fotos` que o resultado da busca pelo rosto põe no endereço não é destes e fica.
@@ -96,6 +97,26 @@ Histórias em tela cheia, no espírito do Spotify Wrapped e do Recap do Google F
 - **A música** é composta pelo próprio site, no aparelho (`retro/trilha.js`): não há arquivo para baixar nem direito autoral de ninguém. As fotos trocam na batida. O alto-falante, no alto, tira o som, e o aparelho lembra. No vídeo ela vai junto onde o navegador comprime AAC (iPhone com iOS 26 em diante, Chrome); nos outros, o vídeo sai mudo e a página diz.
 - **O vídeo das favoritas** usa as mesmas cenas: com quatro fotos marcadas ou mais, o filtro *Favoritas* da galeria oferece **Fazer um vídeo** (`videoDasFavoritas`, em `galeria-js.js`). Vale em qualquer galeria, com as cores dela.
 - O tocador (15 KB) só é baixado no toque, e o montador do vídeo (55 KB), só quando alguém o pede. As fotos entram e saem da memória conforme a cena: dezenas abertas derrubam um celular.
+
+### O mosaico da turma (6.37.0)
+
+A foto da turma feita com as fotos do álbum, em `/mosaico`. De longe se vê a turma; com zoom, cada foto. Tocar numa diz de que evento ela é e leva até lá. **Me achar** passa pelas fotos que a busca pelo rosto encontrou naquele aparelho; quem ainda não buscou é levado à busca, e o resultado traz de volta.
+
+**Montar** (uma vez, no computador, uns minutos): painel → **⋯** do álbum → **Mosaico da turma**.
+
+1. **Escolha a foto da turma.** Deitada, com as pessoas grandes e o fundo simples, ela aparece melhor de longe. O resultado surge em segundos, desenhado com as prévias borradas. Não gostou? Outra foto, ou **Encaixar de outro jeito**.
+2. **Publicar no álbum.** O navegador baixa as miniaturas, monta tudo e envia. Deixe a aba aberta. Antes disso ninguém vê nada; depois, a entrada aparece na abertura do álbum.
+3. Com um no ar, a mesma página tem **Montar de novo** (quando chegarem muitas fotos), **Baixar para imprimir** (folha A1 a 300 pontos por polegada) e **Tirar do ar**.
+
+O que convém saber:
+
+- **Precisa das cores de cada foto**, que o site calcula sozinho para a [prévia borrada](./REFERENCIA.md#prévia-borrada): na primeira vez, umas 6 horas para 12 mil fotos. A página diz quantas faltam.
+- **Com 9.216 fotos ou mais, nenhuma se repete** (96 × 96). Com menos, a grade diminui e cada foto aparece até quatro vezes, longe uma da outra. Só entram as que o visitante vê, sem vídeo.
+- **Foto ocultada depois** some do mosaico junto com o resto do site: no lugar fica um borrão. A imagem é apagada do R2 no dia seguinte. Se a foto voltar, só montando de novo.
+- **A foto da turma não é ligada ao álbum:** se alguém pedir a remoção justamente dela, tire o mosaico do ar ou monte com outra.
+- Ocupa uns 15 MB no R2 e não tem custo por mês.
+
+Código: `src/mosaico.js` (guardar e servir), `src/navegador/mosaico/` (`encaixe.js`, que escolhe a foto de cada célula; `monta.js`, do dono; `ver.js`, de quem visita, com a OpenSeadragon) e `src/mosaico-regras.js`, o que os dois lados precisam dizer igual.
 
 ### Fotos pelo próprio site e o R2 (v3.8.3)
 - As páginas pedem `/f/<id>/<largura>?k=<álbum>.<assinatura>`; o site busca no Google uma vez e guarda no cache da Cloudflare e no navegador por 4 horas (`FOTO_CACHE_S`; era uma semana até a 3.8.7).

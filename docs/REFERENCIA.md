@@ -825,9 +825,13 @@ Todo POST passa pelo portão de CSRF. Armadilhas do controle de acesso: [`.claud
 | POST | `/api/galeria/faixa` | dono | A foto marcada (ou desmarcada) na faixa da página do projeto (`faixaFotos`, até 24) |
 | GET | `/api/metrics/fotos` | dono | As 10 fotos mais baixadas (total e 90 dias) |
 | GET | `/dashboard/relatorio/<slug>` | dono | O relatório do projeto para o cliente (A4, para imprimir ou salvar em PDF) |
+| GET | `/galeria/<slug>/mosaico` (no domínio do álbum, `/mosaico`) | quem vê o álbum | O [mosaico da turma](./ALBUM.md#o-mosaico-da-turma-6370) (6.37.0). Sem um publicado, leva ao álbum; para o dono, é onde se monta |
+| GET | `…/mosaico/<versão>/<pedaço>` | quem vê o álbum | `<nível>-<x>-<y>` (um ladrilho), `c<bloco>` (as fotos das células), `indice` (para "Me achar"), `cartao` (a prévia do link) e `mini`. 404 no ladrilho fino com foto oculta ou fora do álbum |
+| GET | `/api/mosaico/fotos?slug=` e `/api/mosaico/alvo?slug=` | dono | As fotos que podem entrar, com as cores; e a foto da turma usada, para montar de novo |
+| POST, DELETE | `/api/mosaico?slug=` | dono | Publicar (o corpo é o pacote, até 40 MB) e tirar do ar |
 | GET | `/painel.<hash>.js` e `/galeria-extra.<hash>.js` | qualquer um | O JS do painel e a folha de download da galeria, imutáveis e minificados (`npm run build:min`) |
 
-Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEmail`/`controleAprovacao` e `controleDias`, `disponivelAte`, `lancarContagem`, `faixaFotos`, `galeriaAjusteHorario`, `buscaLeituras`.
+Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEmail`/`controleAprovacao` e `controleDias`, `disponivelAte`, `lancarContagem`, `faixaFotos`, `galeriaAjusteHorario`, `buscaLeituras`. Fora dele, `mosaico` (6.37.0): a versão, a grade e o tipo do mosaico publicado, gravado só por `/api/mosaico`.
 
 ### Autenticadas (cookie `__Host-session` válido)
 
@@ -1829,6 +1833,7 @@ Para rota nova ou dúvida, a fonte é o roteador (`src/index.js`).
 - **Secrets:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`, `PREVIA_EMAIL`.
 - **Tabelas do D1:** `galeria_snapshot`, `galeria_apagadas`, `galeria_sumidas_pendentes`, `busca_foto`, `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`, `controle_email`, `foto_previa`.
 - **Chaves de KV:** `aviso:*`, `rosto-*`, `rosto:disparo:*`, `r2:uso`, as do IndexNow e as do resumo do Drive.
+- **No R2:** `w/` e `o/` (cópias das fotos), `v/` (vídeos leves), `acesso/` (selfies dos pedidos), `mosaico/<slug>/<versão>.pacote` e `.json` (o mosaico da turma).
 
 ---
 

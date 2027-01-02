@@ -1845,7 +1845,7 @@ export function pastaInstagram(event) {
  */
 
 // Slugs que colidiriam com rotas da própria galeria.
-const SLUGS_RESERVADOS = new Set(['baixar', 'sitemap']);
+const SLUGS_RESERVADOS = new Set(['baixar', 'sitemap', 'mosaico']);
 const ANO_RE = /^(?:19|20)\d{2}(?!\d)/;
 
 /**

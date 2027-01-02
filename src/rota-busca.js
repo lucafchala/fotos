@@ -48,7 +48,7 @@ import { marcaFotosNovas } from './aviso.js';
  * @param {Env} env
  * @param {Evento | undefined} evento
  */
-async function liberadoNasBuscas(request, env, evento) {
+export async function liberadoNasBuscas(request, env, evento) {
   if (!evento) return false;
   if (await verifySession(env, request)) return true;
   // Controle de acesso (#136) e validade (#441): as buscas só para quem passou.

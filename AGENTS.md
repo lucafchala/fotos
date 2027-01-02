@@ -8,7 +8,7 @@ Galeria do fotógrafo Luca F. Chala (`fotos.lucafchala.com`) e o álbum da Turma
 | --- | --- |
 | `npm run mapa -- <termo>` | achar onde está cada coisa: o arquivo e o que ele é |
 | `npm run confere` | lint, tipos, testes, cobertura e bundle, em cerca de 1 min. É o check `checks` da CI |
-| `npm run verifica -- galeria painel` | dirigir o site de verdade num Chromium: `galeria`, `painel`, `celular`, `evento`, `envio`, `previa`. Sem nome, todos, em uns 3 min; é o outro job da CI |
+| `npm run verifica -- galeria painel` | dirigir o site de verdade num Chromium: `galeria`, `painel`, `celular`, `evento`, `envio`, `retro`, `mosaico`, `previa`. Sem nome, todos, em uns 3 min; é o outro job da CI |
 | `npx vitest run --project unit tests/drive-gate.test.js` | um arquivo de teste |
 | `npm run build:min` | depois de mexer no script da galeria (`src/ui/galeria*.js`, `subida.js`, `apresentacao.js`), do painel (`src/ui/painel-*.js`) ou em `src/navegador/` |
 | `npm run build:lucide` | depois de usar um ícone novo: `icone('nome')`, de `src/ui/icone.js`, com o nome do [site da Lucide](https://lucide.dev/icons) |

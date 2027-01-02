@@ -237,7 +237,9 @@ describe('o que não pode sair do lugar quando o pedido é refeito', () => {
     for (const arq of readdirSync(src).filter(f => f.endsWith('.js') && !['index.js', 'projetos.js', 'gravacao.js'].includes(f))) {
       const partes = readFileSync(new URL(arq, src), 'utf8').split(/^(?=(?:export )?(?:async )?function )/m);
       const nome = (/** @type {string} */ p) => /^(?:export )?(?:async )?function (\w+)/.exec(p)?.[1] || '';
-      let quem = partes.filter(p => /\b(saveEvents|gravaContas)\(env/.test(p) && nome(p) !== 'gravaContas').map(nome);
+      // Quem insiste por dentro, com a gravação dentro do `insiste`, não precisa do roteador.
+      const porDentro = (/** @type {string} */ p) => (p.match(/\b(?:saveEvents|gravaContas)\(env/g) || []).length === 1 && /\breturn insiste\(ctx, async \(\) => \{[^]*?\bsaveEvents\(env[^]*?\n {2}\}\);/.test(p);
+      let quem = partes.filter(p => /\b(saveEvents|gravaContas)\(env/.test(p) && nome(p) !== 'gravaContas' && !porDentro(p)).map(nome);
       // Função interna (não é a rota): quem a chama é que passa pelo roteador.
       quem = quem.flatMap(n => (n.startsWith('handle') ? [n] : partes.filter(p => p.includes(`${n}(`) && nome(p) !== n).map(nome)));
       for (const n of quem) { vistas++; if (!roteador.includes(`insiste(ctx, () => ${n}(`)) faltam.push(`${arq}: ${n}`); }

@@ -223,7 +223,7 @@ export const PAINEL_CSS = `
        baixo no celular (o polegar alcança e o texto cabe inteiro) */
     .mais{position:relative}
     .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:230px;background:#171717;border:1px solid #2a2a2a;border-radius:12px;padding:.35rem;box-shadow:0 18px 40px rgba(0,0,0,.55)}
-    .menu-item{display:flex;align-items:center;gap:.6rem;width:100%;min-height:42px;padding:0 .75rem;background:none;border:none;border-radius:8px;color:var(--text2);font-size:.85rem;text-align:left;text-decoration:none}
+    .menu-item{text-decoration:none;display:flex;align-items:center;gap:.6rem;width:100%;min-height:42px;padding:0 .75rem;background:none;border:none;border-radius:8px;color:var(--text2);font-size:.85rem;text-align:left;text-decoration:none}
     .menu-item:hover,.menu-item:focus-visible{background:var(--bg3);color:var(--text)}
     .menu-item svg{width:16px;height:16px;flex-shrink:0}
     .menu-item.danger{color:var(--red-texto)}

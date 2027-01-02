@@ -28,6 +28,7 @@ import { marcaIndiceParaApagar, cancelaApagarIndice, apagaIndiceDoAlbum, temIndi
 import { apagaInscricoes } from './aviso.js';
 import { credAws } from './rosto.js';
 import { apagaSnapshotsDoProjeto, acertaPastasDoProjeto, lerSnapshot } from './snapshot.js';
+import { apagaMosaico } from './mosaico.js';
 import { apagaApagadasDoProjeto } from './sumiram.js';
 import { apagaAcessoDoProjeto, moveAcessoDoProjeto } from './acesso.js';
 
@@ -565,6 +566,7 @@ export async function handleDeleteEvent(request, env, path) {
   await apagaBuscaDoProjeto(env, removed.slug);
   await apagaEstadoDoIndexador(env, removed.slug);
   await apagaRostosEAvisosDoProjeto(env, removed);
+  await apagaMosaico(env, removed);
   // Evento só para aprovados (v6.3.0): pedidos, pessoas, aparelhos (com os
   // cancelamentos) e a lista de nomes (D1), e os quadros do rosto (R2).
   // Roda para qualquer projeto: um que já foi "Só aprovados" e mudou de tipo

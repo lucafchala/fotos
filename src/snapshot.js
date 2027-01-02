@@ -324,7 +324,7 @@ export function semeiaVooDoAlbum(slug, p) { idsEmVoo.set(slug, p); }
  * @param {string} slug
  * @returns {Promise<Set<string> | null>}
  */
-function idsDoAlbum(env, slug) {
+export function idsDoAlbum(env, slug) {
   const mem = idsDoAlbumMem.get(slug);
   if (mem && mem.ate > Date.now()) return Promise.resolve(mem.ids);
   const voo = idsEmVoo.get(slug);
