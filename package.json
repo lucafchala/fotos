@@ -41,7 +41,7 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
-    "@cloudflare/workers-types": "^5.20261217.1",
+    "@cloudflare/workers-types": "^5.20261227.1",
     "@eslint/js": "^10.0.1",
     "@types/sortablejs": "1.15.9",
     "@vitest/coverage-v8": "^5.1.2",
@@ -54,7 +54,7 @@
     "sharp": "^0.35.5",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.176.2"
+    "wrangler": "^4.177.0"
   },
   "overrides": {
     "sharp": "^0.35.5",
