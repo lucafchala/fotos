@@ -15,6 +15,7 @@
 // As capas e as contagens vêm do RESUMO dos capítulos (drive.js), como os
 // cartões do índice simples: nenhuma listagem a mais.
 
+import { hojeEmSaoPaulo, MESES as MESES_INTEIROS } from '../datas.js';
 import { enderecoDoAlbum, marcaDoAlbum, paiDoAlbum } from '../albuns.js';
 import { jsonParaScript, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, footerLegalLinksHTML } from '../html.js';
 import { exigeAprovacao } from '../termos.js';
@@ -262,6 +263,30 @@ function gradeDeEventos(caps, resumo, capasDe, base, assina, fechados = []) {
   return `<section class="al-sec" id="eventos" aria-labelledby="al-eventos-t"><span class="al-kick">Linha do tempo</span><h2 id="al-eventos-t">Os ${caps.length + fechados.length} eventos</h2>${atalhos}${corpo}</section>`;
 }
 
+/** Quantos eventos "Há um ano" mostra, no máximo. */
+const HA_UM_ANO_MAX = 8;
+/**
+ * "Há um ano" (6.37.0): os eventos deste mesmo mês nos anos anteriores, do mais recente para o
+ * mais antigo. Sem nenhum, não há seção. Evento só com o ano (o dono corrigiu a data, ou ela veio
+ * do nome da pasta) fica de fora: o mês dele não é certo.
+ * Os cartões não são `ix-card`: o indexador e o "N novas" contariam o evento duas vezes.
+ * @param {{ id: string, slug: string, nome: string }[]} caps
+ * @param {Record<string, import('../drive.js').ResumoCap>} resumo
+ * @param {(id: string) => string[]} capasDe @param {string} base @param {(id: string) => string} assina
+ * @param {string} hoje AAAA-MM-DD, em São Paulo
+ */
+export function haUmAnoHTML(caps, resumo, capasDe, base, assina, hoje) {
+  const ano = Number(hoje.slice(0, 4)), mes = Number(hoje.slice(5, 7));
+  const achados = caps.map(c => ({ c, r: resumo[c.id], am: mesDoEvento(resumo[c.id]), capa: capasDe(c.id)[0] }))
+    .filter(x => x.capa && x.am % 100 === mes && Math.floor(x.am / 100) < ano && !/^\d{4}$/.test(String(x.r.rotulo || '')))
+    .sort((a, b) => b.am - a.am).slice(0, HA_UM_ANO_MAX)
+    .map(x => ({ ...x, ha: ano - Math.floor(x.am / 100) }));
+  if (!achados.length) return '';
+  const tempo = (/** @type {number} */ n) => (n === 1 ? 'há um ano' : `há ${n} anos`), nomeDoMes = MESES_INTEIROS[mes - 1];
+  const um = achados.every(x => x.ha === achados[0].ha), titulo = um ? `${tempo(achados[0].ha).replace('há', 'Há')}, em ${nomeDoMes}` : `Em ${nomeDoMes}, nos outros anos`;
+  return `<section class="al-sec al-ha" aria-labelledby="al-ha-t"><h2 id="al-ha-t">${titulo}</h2><ul class="al-ha-l">${achados.map(({ c, r, capa, ha }) => `<li><a class="al-ha-c" href="${escape(`${base}/${c.slug}`)}"><img ${fonteLh3(capa, [320, 480, 640, 960], '(max-width:700px) 76vw, 320px', assina)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="al-nm"><b>${escape(c.nome)}</b><span>${um ? '' : `${tempo(ha)} · `}${r.n === 1 ? '1 foto' : `${r.n.toLocaleString('pt-BR')} fotos`}</span></span></a></li>`).join('')}</ul></section>`;
+}
+
 const ICONE_ENVIAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"/></svg>';
 
 const ICONE_SINO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
@@ -292,7 +317,8 @@ const ICONE_ROSTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  *   fechados?: EventoFechado[],
  *   acessoComo?: string,
  *   contas?: boolean,
- * }} p
+ *   hoje?: string,
+ * }} p `hoje`: AAAA-MM-DD (o padrão é hoje, em São Paulo)
  */
 export function albumHTML(p) {
   const { titulo, resumo, ocultasSet, restrito, indexavel, origem } = p;
@@ -464,6 +490,7 @@ export function albumHTML(p) {
     const periodo = mes ? rotuloDoPeriodo([mes, mes]) : '';
     itens.splice(f.i, 0, `<li>${periodo ? `<span class="al-mes">${escape(periodo)}</span>` : ''}${cartaoFechadoHTML(f.f, false)}</li>`);
   }
+  const haUmAno = restrito || soAprovados ? '' : haUmAnoHTML(caps, resumo, capasDe, base, assina, p.hoje || hojeEmSaoPaulo());
   // Muitos eventos (v3.8.2): a linha do tempo vira uma grade compacta,
   // separada por ano, com atalhos para cada ano. Poucos: o desenho do estilo.
   const compacta = caps.length > EVENTOS_COMPACTOS;
@@ -539,6 +566,7 @@ export function albumHTML(p) {
     ${p.rostoDialog}
     ${buscaTopo ? `<section class="al-sec al-procurar" aria-label="Procurar nas fotos">${buscaTopo}</section>` : ''}
     ${buscaRes ? `<section class="al-sec al-busca" aria-label="Resultado da busca nas fotos">${buscaRes}</section>` : ''}
+    ${haUmAno}
     ${envio}
     ${linha}
     ${quem}
@@ -953,6 +981,12 @@ body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
 .al-ano{font-family:'Open Sans',sans-serif;font-size:.9375rem;font-weight:600;color:var(--sol);margin:1.5rem 0 .75rem;scroll-margin-top:1rem}
 .al-grade{list-style:none;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
 .al-card.al-mini{margin-top:0}
+.al-ha-l{list-style:none;display:flex;gap:.75rem;margin:0 calc(-1*var(--pad));padding:0 var(--pad) .25rem;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 var(--pad)}
+.al-ha-l li{flex:0 0 min(76vw,20rem);scroll-snap-align:start}
+.al-ha-c{display:block;border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--borda);color:inherit;text-decoration:none}
+.al-ha-c img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:var(--esqueleto)}
+.al-ha-c .al-nm{flex-direction:column;gap:.125rem}
+.al-ha-c .al-nm span{font-size:.8125rem;color:var(--mudo)}
 .al-mini img,.al-mini .al-vazio{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--esqueleto)}
 .al-mini .al-nm{flex-direction:column;gap:.125rem;padding:.5rem .75rem .75rem}
 /* Quatro linhas, não duas: com o texto ampliado ou mais espaçado o nome do evento perdia o fim. */

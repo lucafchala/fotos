@@ -81,6 +81,10 @@ Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (
 - **Ajuda:** `/ajuda` e `/ajuda/<tema>` no domínio do álbum (`/galeria/<slug>/ajuda` no site). O texto mora só em `src/ui/ajuda.js` (`TEMAS_DE_AJUDA`); mudou um botão ou um comportamento, muda lá. O tema *Apoiar* só aparece com Pix cadastrado.
 - **Cartão "minhas fotos":** montado no celular (canvas), com as miniaturas assinadas do próprio site. Nada vai ao servidor. **Só no álbum** (projeto com Texto de abertura, 6.8.0): a galeria comum não o oferece nem fala dele na ajuda (`rostoHTML({ cartao: true })` e `rs-dados.cartao`, ligados só em `galeria-indice` no modo álbum).
 
+### Há um ano (6.37.0)
+
+Na abertura do álbum, antes da linha do tempo: os eventos deste mesmo mês nos anos anteriores, com a capa de cada um (`haUmAnoHTML`, em `src/ui/album.js`). Sai sozinho do mês das fotos, sem nada para cadastrar, e some nos meses sem nenhum. Evento em que o dono corrigiu só o ano fica de fora: o mês dele não é certo. Para incluí-lo, escolha também o mês.
+
 ### A retrospectiva (6.37.0)
 
 Histórias em tela cheia, no espírito do Spotify Wrapped e do Recap do Google Fotos, que viram vídeo. Código em `src/ui/retro.js` (a porta) e `src/navegador/`: `retro/` (o tocador, as cenas e a música) e `video.js` (o arquivo).

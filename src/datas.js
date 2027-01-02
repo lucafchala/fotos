@@ -1,5 +1,8 @@
 // Datas no fuso do dono: por extenso, curtas, hoje em São Paulo, e a ordem dos projetos.
 
+/** Os meses por extenso. */
+export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
 /** @typedef {import('./tipos.js').Evento} Evento */
 
 /**
@@ -11,10 +14,6 @@ export function formatDatePT(dateStr) {
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
   const [year, month, day] = parts;
-  const months = [
-    'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
-  ];
   // Number.isInteger, e não só a faixa: `parseInt('ab', 10)` é NaN, e NaN
   // reprova as DUAS comparações (`NaN < 1` e `NaN > 12` são ambas falsas), então
   // a data malformada atravessava o portão e saía como "NaN de undefined de
@@ -22,7 +21,7 @@ export function formatDatePT(dateStr) {
   const m = parseInt(month, 10);
   const d = parseInt(day, 10);
   if (!Number.isInteger(m) || m < 1 || m > 12 || !Number.isInteger(d)) return dateStr;
-  return `${d} de ${months[m - 1]} de ${year}`;
+  return `${d} de ${MESES[m - 1]} de ${year}`;
 }
 
 /**
