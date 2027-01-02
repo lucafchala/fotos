@@ -5,7 +5,7 @@ paths:
   - "src/{drive,snapshot,sumiram,rele-albuns,nomes,data-download,sem-posicao,r2-limite,video-leve}.js"
   - "src/{foto-rota,foto-copias,rota-foto,rota-galeria}.js"
   - "vendor/**"
-  - "src/navegador/{zip,visor,subida}.js"
+  - "src/navegador/{zip,visor,subida,selecao}.js"
 ---
 
 # Galeria, lista do Drive e fotos
@@ -40,6 +40,7 @@ paths:
 - **Qualidade máxima quando a rede deixa, carregando a menor antes** (regra do dono): economia nunca baixa a qualidade final. A grade pede a densidade cheia; rolando rápido numa rede que não dá conta, a miniatura entra leve e sobe quando o dedo para (`correndo()`). Os visores abrem na maior largura já aquecida no R2 e sobem com a foto parada (`src/ui/subida.js`). Recusada a maior, a que está à vista continua.
 - O voltar fecha a foto, não a galeria: abrir o visor empilha uma entrada no histórico. O endereço muda quando a foto assenta (`acertaEndereco`); o Safari lança erro a partir de 100 trocas em 10 s.
 - **Fora da galeria** (página de projeto, "Minhas fotos", busca nas fotos) a foto em tela cheia é `src/navegador/visor.js`: o mesmo PhotoSwipe, buscado no toque. A página entrega a lista (`url(w)`, a miniatura) e acompanha por `aoTrocar`.
+- **Escolher várias** (`src/navegador/selecao.js`, buscado com a página parada): conta a ordem da grade e guarda as fotos, não os elementos, porque a grade tira da página o que ficou longe (foi o que impediu a Viselect). É passageira e termina quando o download começa; a marca que fica é o coração.
 - O zoom só ganha resolução porque o `srcset` vai até o original: o PhotoSwipe guarda o maior `sizes` já usado.
 - `medeTopo()` mede o que fica preso no alto (`--topo`, `--recua`). Não use `content-visibility` nas seções: o navegador supõe a altura, e tocar num chip para longe do título.
 - O CSS do PhotoSwipe entra antes do `<style>` da página, senão as regras `.pswp` daqui perdem. A pré-carga da primeira foto repete a escada da `<img>`; mudou uma, mude a outra, ou baixa dois arquivos.

@@ -17,8 +17,8 @@ describe('script da galeria como arquivo', () => {
   it('a página aponta para o arquivo, com nonce e defer, e não leva o texto', () => {
     const html = galeriaHTML({ event: EVENTO, listagem, erro: null, nonce: 'N', dono: false });
     expect(GALERIA_JS.path).toMatch(/^\/galeria\.[0-9a-f]{10}\.js$/);
-    // Com o endereço do que ela só busca no toque (o vídeo das favoritas e o ZIP).
-    expect(html).toContain(`<script src="${GALERIA_JS.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" nonce="N" defer></script>`);
+    // Com o endereço do que ela só busca no toque (o vídeo das favoritas, o ZIP e a escolha de várias).
+    expect(html).toContain(`<script src="${GALERIA_JS.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" data-selecao="${SCRIPTS.selecao.path}" nonce="N" defer></script>`);
     expect(html).not.toContain('function linkDireto');
     // Os dados continuam no HTML, ANTES do script (defer roda depois deles).
     expect(html.indexOf('id="g-dados"')).toBeLessThan(html.indexOf(GALERIA_JS.path));

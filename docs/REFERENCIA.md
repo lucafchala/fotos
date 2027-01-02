@@ -1968,6 +1968,13 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   com as de todos os eventos: cada página conta e mostra só as dela, e nada é
   apagado por não estar na listagem. Teto de 5000; cheia, recusa a nova.
   Enquanto um link `#sel=` está aberto, o ano lembrado não filtra.
+- **Escolher várias** (6.37.0, `src/navegador/selecao.js`): segurar uma foto
+  (380 ms) e arrastar leva tudo o que há entre ela e o dedo, na ordem da grade;
+  perto da borda a página rola sozinha. No mouse, arrastar já começa. Com a
+  barra aberta, o toque põe ou tira, o Shift leva até a foto, X escolhe a que
+  está em foco, e Esc, o ✕ ou o voltar largam. "Favoritar" e "Baixar" valem para
+  todas; mudar o filtro larga as que saíram da tela. Não é uma segunda marca:
+  some quando o download começa.
 - **A tela avisa:** filtros que não se cruzam mostram "Nenhuma foto com estes
   filtros" e "Limpar filtros"; um `?foto=` de foto que saiu mostra um aviso; no
   celular, o corte do link em 300 favoritas também é avisado.

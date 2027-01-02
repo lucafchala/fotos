@@ -915,7 +915,7 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
   ${comRosto || comBusca ? `<script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
   ${contagemDestaqueHTML(destaque, nonce)}
   ${dados ? `<script type="application/json" id="g-dados" nonce="${nonce}">${jsonParaScript(dados)}</script>
-  <script src="${SCRIPTS.galeria.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" nonce="${nonce}" defer></script>
+  <script src="${SCRIPTS.galeria.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" data-selecao="${SCRIPTS.selecao.path}" nonce="${nonce}" defer></script>
   ${navegadorEmbutidoHTML(nonce)}` : ''}
 </body>
 </html>`;

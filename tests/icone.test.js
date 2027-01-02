@@ -22,7 +22,7 @@ describe('ícones', () => {
   });
 
   it('página nenhuma desenha ícone de 24 × 24 à mão (o que a Lucide não tem são as marcas)', () => {
-    const achados = fontes(SRC).filter(f => f.endsWith('.js') && !/content|icone\.js$/.test(f))
+    const achados = fontes(SRC).filter(f => f.endsWith('.js') && !f.includes('/content/') && !f.endsWith('/icone.js'))
       .flatMap(f => [...readFileSync(f, 'utf8').matchAll(/<svg[^>]*viewBox="0 0 24 24"[^>]*>\s*<[a-z]+ [^>]{0,60}/g)].map(m => `${f.slice(SRC.length)}: ${m[0].slice(-60)}`));
     expect(achados.filter(a => !/M17\.472 14\.382/.test(a)), 'use icone(nome), de src/ui/icone.js').toEqual([]); // o WhatsApp
   });

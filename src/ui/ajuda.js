@@ -41,11 +41,11 @@ export const TEMAS_DE_AJUDA = [
     resumo: 'Uma foto, várias ou o evento inteiro, e o link de uma foto.',
     perguntas: [
       { p: 'Como baixo uma foto?', r: 'Abra a foto e toque em <b>Baixar</b>: sai o arquivo original, na qualidade total da câmera (no iPhone, toque em <b>Salvar imagem</b> na janela que abrir). A foto entra no seu celular com a data do dia em que você baixou, no topo da galeria (a data original fica guardada no arquivo, como comentário). Quer a versão mais leve, para redes? Toque no ícone de baixar, no alto da tela.' },
-      { p: 'E várias de uma vez?', r: 'Toque no <b>coração</b> das fotos que quiser (dentro da foto aberta), depois em <b>Favoritas</b> no topo e em <b>Baixar</b>. Para o evento inteiro, use <b>Baixar tudo</b>.' },
+      { p: 'E várias de uma vez?', r: 'Na grade, <b>segure uma foto</b> e arraste até a última, ou solte e toque nas outras. Aparece uma barra embaixo: toque em <b>Baixar</b>. No computador, arraste com o mouse. Para o evento inteiro, use <b>Baixar tudo</b>.' },
       { p: 'Apareceu "Você está na fila"', r: 'Muita gente está baixando ao mesmo tempo. O site tenta de novo sozinho: deixe a página aberta.' },
       { p: 'No iPhone, onde a foto vai parar?', r: 'Se ela for para o app Arquivos, abra a foto lá e toque em Compartilhar → <b>Salvar imagem</b> para mandá-la para o app Fotos.' },
       { p: 'Como mando uma foto para alguém?', r: 'Abra a foto e toque em <b>Compartilhar</b>. O link abre direto naquela foto, e no WhatsApp a prévia já mostra a própria foto.' },
-      { p: 'Posso guardar as que gostei?', r: 'Toque no coração (<b>Favoritar</b>) nas fotos que você gostou. Depois dá para ver só as favoritas e mandar todas num link só. Elas ficam só neste aparelho, e no iPhone somem se você passar 7 dias sem abrir o site: para não perder, abra <b>Favoritas</b>, toque em <b>Compartilhar</b> e mande o link para você.' },
+      { p: 'Posso guardar as que gostei?', r: 'Toque no coração (<b>Favoritar</b>) nas fotos que você gostou, ou segure uma foto na grade para marcar várias. Depois dá para ver só as favoritas e mandar todas num link só. Elas ficam só neste aparelho, e no iPhone somem se você passar 7 dias sem abrir o site: para não perder, abra <b>Favoritas</b>, toque em <b>Compartilhar</b> e mande o link para você.' },
     ],
   },
   {

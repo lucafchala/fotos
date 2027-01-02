@@ -18,6 +18,17 @@ export async function dedos(page) {
       await manda('touchEnd');
       await page.waitForTimeout(500);
     },
+    /** Segura em (x, y) e passa por cada ponto, sem soltar. Devolve quem solta. @param {number} x @param {number} y @param {[number, number][]} [caminho] */
+    segura: async (x, y, caminho = []) => {
+      await manda('touchStart', [{ x, y }]);
+      await page.waitForTimeout(550);
+      let [a, b] = [x, y];
+      for (const [c, d] of caminho) {
+        for (let i = 1; i <= 6; i++) { await manda('touchMove', [{ x: a + (c - a) * i / 6, y: b + (d - b) * i / 6 }]); await page.waitForTimeout(16); }
+        [a, b] = [c, d];
+      }
+      return async () => { await manda('touchEnd'); await page.waitForTimeout(250); };
+    },
     /** Dois dedos que se afastam a partir de (x, y). */
     pinca: async (/** @type {number} */ x, /** @type {number} */ y) => {
       const em = (/** @type {number} */ d) => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }];

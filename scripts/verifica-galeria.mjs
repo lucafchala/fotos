@@ -27,6 +27,8 @@ import { nomeAmigavel } from '../src/nomes.js';
 import { VENDOR } from '../src/content/vendor.js';
 import { adminHtmlSecurityHeaders } from '../src/security.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
+import { SCRIPTS } from '../src/content/min.js';
+import { dedos } from './gestos.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 import { GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, AQUECE_LARGURAS, EPOCA_CRIADA_MS, fatorMiniatura, MINIATURA_DPR_TETO } from '../src/config.js';
@@ -369,6 +371,7 @@ async function abre(o = {}) {
     if (u.pathname === GALERIA_JS.path && o.semScript) return route.abort();
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
     if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
+    if (u.pathname === SCRIPTS.selecao.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.selecao.js });
     const v = VENDOR.find(x => x.path === u.pathname);
     if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
     // O vídeo tocado no site (v4.4.0): um WebM de verdade, com Range como o
@@ -452,6 +455,8 @@ const larguraAtualDoVisualizador = page => page.evaluate(() => {
 
 /** @param {import('playwright-core').Page} page */
 const espera = (page, ms = 700) => page.waitForTimeout(ms);
+/** O visor fecha em 0,4 a 0,9 s, conforme a máquina: espera por ele, e não por um tempo fixo. @param {import('playwright-core').Page} page */
+const esperaFechar = async page => { await page.waitForSelector('.pswp', { state: 'detached', timeout: 5000 }).catch(() => {}); await page.waitForTimeout(100); };
 
 /**
  * Espera a imagem do slide atual ser a pedida com pelo menos `minimo` de
@@ -897,14 +902,14 @@ await cenario('Visualizador no desktop', async () => {
   const altAberta = await page.evaluate(() => [...document.querySelectorAll('.pswp__item[aria-hidden="false"] img')].map(im => /** @type {HTMLImageElement} */ (im).alt).find(Boolean) || '');
   registra(altAberta === `Formatura 2026 — foto 2 de ${TODAS.length}`, 'Desktop: a foto aberta no visualizador tem o mesmo alt da grade', altAberta);
   await page.keyboard.press('Escape');
-  await espera(page, 700);
+  await esperaFechar(page);
   registra(!(await page.locator('.pswp--open').count()) && !page.url().includes('foto='), 'Desktop: Esc fecha e limpa o link', page.url());
   // Voltar do navegador com a foto aberta fecha a FOTO e fica na galeria.
   await page.locator('.g-t').nth(3).click();
   await page.waitForSelector('.pswp--open');
   await espera(page, 700);
   await page.evaluate(() => history.back());
-  await espera(page, 700);
+  await esperaFechar(page);
   registra(!(await page.locator('.pswp--open').count()) && new URL(page.url()).pathname === '/galeria/formatura' && !page.url().includes('foto='),
     'Desktop: voltar com a foto aberta fecha a foto e fica na galeria', page.url());
   // 6.0.9: o voltar dado DURANTE a animação de abertura (o PhotoSwipe ignora
@@ -942,7 +947,7 @@ await cenario('Visualizador no desktop', async () => {
     await espera(page, 900);
     registra((await page.locator('.pswp--zoomed-in').count()) === 1, 'Desktop: clique simples ainda amplia');
     await page.keyboard.press('Escape');
-    await espera(page, 700);
+    await esperaFechar(page);
   }
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Desktop: visualizador sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   if (PRINTS) {
@@ -1027,7 +1032,7 @@ for (const escuro of [false, true]) await cenario(`Visor no iPhone: Baixar e vol
   await espera(page, 500);
   const vista = await page.evaluate(() => document.querySelector('.pswp__item[aria-hidden="false"] img.pswp__img')?.getAttribute('alt') || '');
   await page.keyboard.press('Escape');
-  await espera(page, 900);
+  await esperaFechar(page); await espera(page, 300);
   const fim = await page.evaluate(() => {
     const a = /** @type {HTMLElement} */ (document.activeElement);
     const b = a.getBoundingClientRect();
@@ -1074,7 +1079,7 @@ for (const escuro of [false, true]) await cenario(`Baixar em um toque: iPhone${e
   registra((await page.locator('.pswp__button--g-baixar-grande .g-bg-t').textContent()) === 'Baixar', `iPhone${escuro ? ' (escuro)' : ''}: o botão volta a dizer "Baixar"`, '');
   // A dica não volta: fecha e abre outra foto.
   await page.keyboard.press('Escape');
-  await espera(page, 600);
+  await esperaFechar(page);
   await page.locator('.g-t').nth(1).tap();
   await page.waitForSelector('.pswp--open');
   await espera(page, 700);
@@ -1125,7 +1130,7 @@ await cenario('Link direto', async () => {
   const legenda = await page.locator('.pswp__g-legenda').textContent();
   registra(legenda === 'Foto de Luca F. Chalafesta-5 · Festa', 'Link direto #foto= abre na foto certa, com a seção e o crédito na legenda', legenda);
   await page.evaluate(() => history.back());
-  await espera(page, 700);
+  await esperaFechar(page);
   registra(!(await page.locator('.pswp--open').count()) && page.url() === 'https://fotos.test/galeria/formatura' && (await page.evaluate(() => [...document.querySelectorAll('.g-bloco')].reduce((n, b) => n + Number(/** @type {HTMLElement} */ (b).dataset.n || 0), 0))) === TODAS.length,
     'Link direto: voltar fecha a foto e fica na galeria (não sai do site)', page.url());
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Link direto: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
@@ -1194,7 +1199,7 @@ for (const [nome, opcoes] of /** @type {const} */ ([
 
     // Foto 2 (índice 1): tem as duas versões, com o mesmo nome nas duas.
     await page.evaluate(() => history.back());
-    await espera(page, 700);
+    await esperaFechar(page);
     await clica(page.locator('.g-t').nth(1));
     await page.waitForSelector('.pswp--open');
     await espera(page, 800);
@@ -1293,7 +1298,7 @@ await cenario('iPhone', async () => {
   await espera(page, 600);
   const depois1 = { folha: await page.locator('#g-folha').isHidden(), foto: (await page.locator('.pswp--open').count()) === 1 };
   await page.evaluate(() => history.back());
-  await espera(page, 700);
+  await esperaFechar(page);
   const depois2 = { foto: (await page.locator('.pswp--open').count()) === 1, url: page.url() };
   registra(depois1.folha && depois1.foto && !depois2.foto && depois2.url === 'https://fotos.test/galeria/formatura',
     'iPhone: voltar fecha a folha, depois a foto, e fica na galeria', { depois1, depois2 });
@@ -1663,6 +1668,113 @@ await cenario('Favoritas: baixar', async () => {
   registra([...pedidos].sort().join(',') === 'RAIZFOTO_000000?v=max,RAIZFOTO_000003?v=max,RAIZFOTO_000005?v=max',
     'Favoritas: "tamanho máximo" baixa as três, um download por foto', pedidos);
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Favoritas: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// ---- 6b. Escolher várias: segurar uma foto e arrastar (src/navegador/selecao.js) ----
+/** O que a pessoa vê da escolha, e a entrada dela no histórico. @param {import('playwright-core').Page} page */
+const escolha = page => page.evaluate(() => {
+  const barra = /** @type {HTMLElement | null} */ (document.querySelector('.g-sel'));
+  return {
+    barra: !!barra && !barra.hidden, n: barra && !barra.hidden ? (/** @type {HTMLElement} */ (barra.querySelector('.g-sel-n')).textContent || '') : '',
+    quais: [...document.querySelectorAll('.g-t.sel')].map(a => Number(/** @type {HTMLElement} */ (a).dataset.i)).join(','),
+    topo: (history.state && history.state.g) || '', aberta: !!document.querySelector('.pswp--open'), y: Math.round(window.scrollY),
+  };
+});
+/** @param {import('playwright-core').Page} page @param {number} i */
+const centro = async (page, i) => { const b = /** @type {any} */ (await page.locator(`.g-t[data-i="${i}"]`).boundingBox()); return /** @type {[number, number]} */ ([b.x + b.width / 2, b.y + b.height / 2]); };
+/** @param {import('playwright-core').Page} page */
+const comEscolha = page => page.waitForFunction(() => typeof (/** @type {any} */ (window).fotosSelecao) === 'function');
+
+await cenario('Escolher várias com o dedo', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 2, toque: true });
+  await comEscolha(page);
+  const d = await dedos(page), nome = 'Escolher várias (dedo)';
+  const [x0, y0] = await centro(page, 0);
+  await d.desliza([x0, y0 + 200], [x0, y0 - 60]);
+  const rolou = await escolha(page);
+  registra(rolou.y > 100 && !rolou.barra, `${nome}: deslizar o dedo continua rolando, sem escolher nada`, rolou);
+
+  // Segura uma, desce pela tela: leva as que estão entre ela e o dedo.
+  const [de, ate] = await page.evaluate(() => {
+    const meio = [...document.querySelectorAll('.g-t')].map(a => ({ i: Number(/** @type {HTMLElement} */ (a).dataset.i), r: a.getBoundingClientRect() })).filter(({ r }) => r.top + r.height / 2 > 260 && r.top + r.height / 2 < window.innerHeight - 130).map(x => x.i);
+    return [Math.min(...meio), Math.max(...meio)];
+  });
+  const solta = await d.segura(...await centro(page, de), [await centro(page, ate)]);
+  const meio = await escolha(page), faixa = Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+  registra(faixa.length > 1 && meio.quais === faixa.join(',') && meio.y === rolou.y, `${nome}: segurar e arrastar leva todas do caminho, sem rolar a página`, { ...meio, de, ate });
+  await solta();
+  const solto = await escolha(page);
+  registra(solto.n === `${faixa.length} fotos` && solto.topo === 'sel' && !solto.aberta, `${nome}: ao soltar, a barra diz quantas, e a foto não abre`, solto);
+  await d.toca(...await centro(page, de));
+  await espera(page, 250);
+  const sem1 = await escolha(page);
+  registra(sem1.quais === faixa.slice(1).join(',') && !sem1.aberta, `${nome}: com a barra aberta, um toque tira (ou põe) a foto`, sem1);
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, 'escolher-varias-celular.png') });
+  await page.goBack();
+  await espera(page, 300);
+  const voltou = await escolha(page);
+  registra(!voltou.barra && !voltou.quais && !voltou.topo && new URL(page.url()).pathname === '/galeria/formatura', `${nome}: o voltar larga a escolha e fica na galeria`, voltou);
+
+  // O dedo parado no pé da tela: a página rola sozinha, e a grade virtual não perde as de cima.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await espera(page, 300);
+  const larga = await d.segura(x0, y0, [[x0, 838]]);
+  await espera(page, 1500);
+  const longe = await escolha(page);
+  await larga();
+  const fim = await escolha(page);
+  registra(longe.y > 1500 && parseInt(fim.n, 10) > 8, `${nome}: com o dedo no pé da tela, a página rola e segue escolhendo`, { longe, fim });
+  await page.locator('.g-sel-f').tap();
+  await espera(page, 400);
+  const fav = await page.evaluate(() => JSON.parse(localStorage.getItem('galeria:fav:formatura') || '[]').length);
+  const depois = await escolha(page);
+  registra(fav === parseInt(fim.n, 10) && !depois.barra && !depois.topo, `${nome}: "Favoritar" guarda todas de uma vez e encerra a escolha`, { fav, fim: fim.n, depois, aviso: await page.locator('#g-aviso-flut').textContent() });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+await cenario('Escolher várias com o mouse', async () => {
+  const { ctx, page, estado } = await abre({});
+  await comEscolha(page);
+  const nome = 'Escolher várias (mouse)';
+  const arrasta = async (/** @type {number} */ de, /** @type {number} */ ate) => { await page.mouse.move(...await centro(page, de)); await page.mouse.down(); await page.mouse.move(...await centro(page, ate), { steps: 8 }); await page.mouse.up(); await espera(page, 200); };
+  await arrasta(1, 4);
+  const a = await escolha(page);
+  registra(a.quais === '1,2,3,4' && a.n === '4 fotos' && !a.aberta, `${nome}: arrastar de uma foto a outra leva as do meio, e a foto não abre`, a);
+  await page.locator('.g-t[data-i="6"]').click({ modifiers: ['Shift'] });
+  const b = await escolha(page);
+  registra(b.n === '6 fotos', `${nome}: Shift e clique leva tudo até ela`, b);
+  await arrasta(2, 3);
+  const c = await escolha(page);
+  registra(c.quais === '1,4,5,6', `${nome}: arrastar a partir de uma escolhida tira`, c);
+  registra(/, escolhida$/.test(await page.locator('.g-t[data-i="1"]').getAttribute('aria-label') || ''), `${nome}: o leitor de tela ouve "escolhida"`, '');
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, 'escolher-varias-desktop.png') });
+  await page.locator('.g-sel-p').click();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  registra(await page.locator('#g-folha-t').textContent() === 'Baixar 4 fotos', `${nome}: "Baixar" abre a folha com elas`, await page.locator('#g-folha-t').textContent());
+  await page.keyboard.press('Escape');
+  await espera(page, 300);
+  const d = await escolha(page);
+  registra(d.n === '4 fotos' && d.topo === 'sel', `${nome}: fechar a folha sem baixar mantém a escolha`, d);
+  const antes = estado.downloads.length;
+  await page.locator('.g-sel-p').click();
+  await page.locator('.g-op[data-v="max"]').click();
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('g-folha')).hidden, null, { timeout: 12000 });
+  await espera(page, 400);
+  const e = await escolha(page);
+  registra(!e.barra && !e.topo, `${nome}: baixadas, a escolha termina e não sobra entrada no histórico`, { ...e, baixou: estado.downloads.length - antes });
+  await page.locator('.g-t[data-i="3"]').focus();
+  await page.keyboard.press('x');
+  const f = await escolha(page);
+  await page.keyboard.press('Escape');
+  await espera(page, 250);
+  const g = await escolha(page);
+  registra(f.quais === '3' && !g.barra, `${nome}: pelo teclado, X escolhe a foto em foco e Esc larga`, { f, g });
+  await page.locator('.g-t[data-i="0"]').click();
+  await page.waitForSelector('.pswp--open');
+  registra(true, `${nome}: sem escolha aberta, o clique continua abrindo a foto`, '');
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
 

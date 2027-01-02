@@ -283,6 +283,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     foto._el = a;
     foto._img = img;
     pintaFav(foto);
+    if (escolha) escolha.pinta(foto);
     if (D.dono) pintaOculta(foto);
     img.addEventListener('load', function () { carregou(foto); });
     // Miniatura que falhou (o site ou o Google recusou na rajada do
@@ -929,6 +930,8 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
   let filtroLink = null;
   const MAX_LINK = 300;
   let vendo = false;
+  /** A escolha de várias fotos (src/navegador/selecao.js), depois de buscada. @type {any} */
+  let escolha = null;
   const chips = document.getElementById('g-chips');
   const cab = document.getElementById('g-topo-cab');
   /** @type {HTMLButtonElement[]} */
@@ -976,6 +979,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     const fn = filtroAtivo();
     vistas = fn ? fotos.filter(fn) : fotos;
     mostraSemResultado(fotos.length > 0 && !vistas.length);
+    if (escolha) escolha.confere();
   }
   // Filtros que não se cruzam ("2025" + um fotógrafo de 2026): sem isto, página em branco.
   /** @type {HTMLElement | null} */
@@ -1033,7 +1037,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     const gosto = fav.has(f.id);
     f.el.classList.toggle('fav', gosto);
     // O coração é só visual (aria-hidden): o leitor de tela ouve o estado no nome.
-    f.el.setAttribute('aria-label', (f.video ? 'Vídeo ' : f.live ? 'Live Photo ' : 'Foto ') + semExt(f.nome) + (f.video && f.dur > 0 ? ', ' + fmtDur(f.dur) : '') + (f.nova ? ', nova' : '') + (gosto ? ', favorita' : ''));
+    f.el.setAttribute('aria-label', (f.video ? 'Vídeo ' : f.live ? 'Live Photo ' : 'Foto ') + semExt(f.nome) + (f.video && f.dur > 0 ? ', ' + fmtDur(f.dur) : '') + (f.nova ? ', nova' : '') + (gosto ? ', favorita' : '') + (escolha && escolha.tem(f) ? ', escolhida' : ''));
   }
 
   /** @returns {boolean} se a foto ficou favorita */
@@ -1053,6 +1057,20 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
       else { recalculaVistas(); agendaDiagrama(); }
     }
     return !era && !cheia;
+  }
+  /** Favorita várias de uma vez; se todas já eram, tira todas. */
+  function favoritaVarias(lista) {
+    releFav();
+    const tira = lista.every(function (f) { return fav.has(f.id); });
+    let n = 0;
+    lista.forEach(function (f) { if (tira) fav.delete(f.id); if (tira || guardaFav(f.id)) n++; });
+    salvaFav();
+    fotos.forEach(pintaFav);
+    atualizaChips();
+    avisa(n < lista.length ? FAV_CHEIA : n + (tira ? (n === 1 ? ' removida das favoritas' : ' removidas das favoritas') : (n === 1 ? ' favorita guardada' : ' favoritas guardadas') + (SOMEM_EM_7 ? ' por 7 dias' : '') + ', só neste aparelho'));
+    if (!filtroFav) return;
+    if (!favoritas().length) ligaFiltroFav(false);
+    else { recalculaVistas(); agendaDiagrama(); }
   }
   // ---- Seleção por link (#213) ----
   // As favoritas viram um link com os ids no fragmento: quem abre vê só elas.
@@ -2365,7 +2383,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
 
   const folha = document.getElementById('g-folha');
 
-  const GALERIA_EXTRA = '${GALERIA_EXTRA_JS.path}', ZIP = (document.currentScript && document.currentScript.dataset.zip) || '';
+  const GALERIA_EXTRA = '${GALERIA_EXTRA_JS.path}', ZIP = (document.currentScript && document.currentScript.dataset.zip) || '', SELECAO = (document.currentScript && document.currentScript.dataset.selecao) || '';
   /** @type {any} */
   let dl = null;
   /** @type {Promise<any> | null} */
@@ -2378,7 +2396,9 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
       /** @type {any} */ (window).__galeriaX = {
         D: D, fotos: fotos, enderecoDaFoto: enderecoDaFoto, semExt: semExt, fmtBytes: fmtBytes,
         noTopo: noTopo, empilha: empilha, avisa: avisa, extDoNome: extDoNome,
-        favoritas: favoritas, folha: folha, get vistas() { return vistas; }, zip: ZIP, dl: null
+        favoritas: favoritas, folha: folha, get vistas() { return vistas; }, zip: ZIP, dl: null,
+        // O download começou: a escolha de fotos cumpriu o papel dela.
+        comecou: function () { if (escolha) escolha.sai(); }
       };
       const s = document.createElement('script');
       s.src = GALERIA_EXTRA;
@@ -2397,6 +2417,24 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
   function comDl(fn) {
     if (dl) { fn(dl); return; }
     carregaDl().then(fn, function () { avisa('Sem conexão para baixar agora. Tente de novo.'); });
+  }
+
+  // ---- Escolher várias: segurar uma foto e arrastar (src/navegador/selecao.js) ----
+  function carregaEscolha() {
+    const s = document.createElement('script');
+    s.src = SELECAO;
+    s.onload = function () {
+      const cria = /** @type {any} */ (window).fotosSelecao;
+      if (typeof cria !== 'function') return;
+      escolha = cria({
+        main: main, fotos: fotos, vistas: function () { return vistas; }, noTopo: noTopo, empilha: empilha, nomeia: pintaFav,
+        topo: function () { return cab ? Math.max(0, cab.getBoundingClientRect().bottom) : 0; },
+        ocupada: function () { return vendo || !!(folha && !folha.hidden) || !!document.querySelector('dialog[open]'); },
+        ehFavorita: function (f) { return fav.has(f.id); }, favorita: favoritaVarias,
+        baixa: function (lista) { comDl(function (d) { d.abreFolha(lista); }); },
+      });
+    };
+    document.head.appendChild(s);
   }
 
   // ---- Aviso flutuante ----
@@ -2637,6 +2675,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     if (!a) return;
     const f = fotos[Number(a.dataset.i)];
     if (!f) return;
+    if (escolha && escolha.ativa()) { e.preventDefault(); escolha.toca(f, e.shiftKey); return; }
     if (alvo.closest('.g-fav')) { e.preventDefault(); alternaFav(f); return; }
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // nova aba: o ?foto= abre lá
     e.preventDefault();
@@ -2703,6 +2742,9 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
   window.addEventListener('popstate', function () {
     if (folha && !folha.hidden && !noTopo('folha') && dl) dl.fechaFolha(true);
     if (rem && rem.open && !noTopo('rem')) fechaRemocao(true);
+    // A escolha de fotos. Encerrada com a folha por cima, a entrada dela sobrou: pula.
+    if (escolha && escolha.ativa()) { if (!noTopo('sel') && !noTopo('folha') && !noTopo('foto') && !noTopo('rem')) escolha.sai(true); }
+    else if (noTopo('sel')) history.back();
     if (lightbox && lightbox.pswp && !noTopo('foto') && !noTopo('folha') && !noTopo('rem')) lightbox.pswp.close();
     if (!(history.state && history.state.g) && 'scrollRestoration' in history) history.scrollRestoration = 'auto';
   });
@@ -2748,6 +2790,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     ocioso(function () { preparaLightbox().then(function () { return import(D.core); }).catch(function () {}); });
     // O arquivo de downloads também, depois: o primeiro toque em baixar já o acha.
     ocioso(function () { setTimeout(function () { carregaDl().catch(function () {}); }, 600); });
+    if (SELECAO && fotos.length > 1) ocioso(carregaEscolha);
   });
 })();
 `;

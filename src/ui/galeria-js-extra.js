@@ -19,6 +19,8 @@ const SCRIPT_EXTRA = `(function () {
   // (galeriaX): assim dois carregamentos ao mesmo tempo não se atropelam.
   const X = (document.currentScript && document.currentScript.galeriaX) || window.__galeriaX;
   const { D, fotos, enderecoDaFoto, semExt, fmtBytes, noTopo, empilha, avisa, extDoNome, favoritas, folha } = X;
+  // Só a galeria precisa saber que o download começou (a busca pelo rosto também usa este arquivo).
+  const comecou = X.comecou || function () {};
   // ---- Downloads ----
   // O arquivo baixado é SEMPRE o do Drive: os mesmos bytes e o mesmo nome. O
   // site não redimensiona, não renomeia, não recodifica. "Tamanho máximo" é o
@@ -80,6 +82,7 @@ const SCRIPT_EXTRA = `(function () {
   async function baixaZip(todos, v, botao, jaContadas) {
     if (!folhaMsg || !folhaOps || !todos.length) return;
     if (zipVivo || filaViva) { folhaMsg.textContent = 'Já há um download em andamento. Espere ele terminar.'; return; }
+    comecou();
     const contadas = jaContadas || new Set();
     const minha = geracao;
     const VAZIO = new Error('vazio');
@@ -518,6 +521,7 @@ const SCRIPT_EXTRA = `(function () {
     // Toque duplo durante a sonda, ou fila de outro download andando: um por vez.
     if (diretoEmCurso || filaViva || zipVivo) { avisa('Já há um download em andamento. Espere ele terminar.'); return; }
     diretoEmCurso = true;
+    comecou();
     try {
       avisa('Download iniciado');
       const s = await sondaDownload(f, 'max');
@@ -807,7 +811,7 @@ const SCRIPT_EXTRA = `(function () {
     geracao++;
     if (folha.hidden) focoAntes = document.activeElement;
     folhaT.textContent = 'Baixar tudo';
-    folhaMsg.textContent = '';
+    folhaMsg.textContent = fotos.length > 1 ? 'Quer só algumas? Na grade, segure uma foto e arraste até a última.' : '';
     folhaOps.replaceChildren();
     /** @type {HTMLElement | null} */
     let primeiro = null;
@@ -882,6 +886,7 @@ const SCRIPT_EXTRA = `(function () {
     if (!folhaMsg || !lista.length) return;
     // Já há uma fila andando nesta aba: uma tentativa por vez.
     if (filaViva || zipVivo) { folhaMsg.textContent = 'Já há um download em andamento. Espere ele terminar.'; return; }
+    comecou();
     const minha = geracao;
     // Atravessa os "Tentar de novo": o aviso do fim conta o lote inteiro.
     const conta = soma || { baixadas: 0, sumidas: 0 };
@@ -949,6 +954,7 @@ const SCRIPT_EXTRA = `(function () {
 
   async function salvarNoFotos(lista, v, botao, rotulo, defineAoToque, soma, jaContadas) {
     if (!folhaMsg) return;
+    comecou();
     const minha = geracao;
     const lotes = emLotes(lista, v);
     const conta = soma || { baixadas: 0, sumidas: 0 };
