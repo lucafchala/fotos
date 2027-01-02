@@ -1,10 +1,11 @@
 ---
 paths:
   - "src/ui/galeria*.js"
-  - "src/ui/{album,indice-comum,baixar-modo,zip-store,enviar,subida}.js"
+  - "src/ui/{album,indice-comum,baixar-modo,enviar,subida}.js"
   - "src/{drive,snapshot,sumiram,rele-albuns,nomes,data-download,sem-posicao,r2-limite,video-leve}.js"
   - "src/{foto-rota,foto-copias,rota-foto,rota-galeria}.js"
   - "vendor/**"
+  - "src/navegador/zip.js"
 ---
 
 # Galeria, lista do Drive e fotos

@@ -36,7 +36,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { abreNavegador, roteiro } from './roteiro.mjs';
 import jsQR from 'jsqr';
-import { decodificaPng, rasterizaSvgDoQr } from './qr-no-node.mjs';
+import sharp from 'sharp';
 import { sobeWorker, entraNoPainel, SENHA_DE_TESTE } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
@@ -1406,10 +1406,88 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
   });
 }
 
+// ---- Ordem das capas e a busca que perdoa erro -------------------------------
+// A primeira capa é a do projeto: arrastar (src/navegador/ordena.js) ou as setas do teclado
+// mudam a ordem, e a descrição de cada foto vai junto. Na lista, a busca acha mesmo com a
+// palavra escrita errada (src/navegador/busca.js).
+for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
+  ['iPhone 390@3', { width: 390, height: 844 }, 3, true],
+  ['Computador 1440@1', { width: 1440, height: 900 }, 1, false],
+])) await cenario(`Ordem das capas, ${rotulo}`, async () => {
+  const capas = ['A', 'B', 'C'].map(x => lh(`CAPA_${x}_AAAAAAAAAA`));
+  const { w, ctx, page, estado } = await abre(viewport, dpr, toque, { ...SEMENTE, events: JSON.stringify([{ ...EVENTOS[0], photos: capas, thumbnailUrl: capas[0], photoAlts: ['foto A', '', 'foto C'] }, ...EVENTOS.slice(1)]) });
+  const ordem = () => page.evaluate(() => ({
+    fotos: [...document.querySelectorAll('#photo-list input')].map(i => (/** @type {HTMLInputElement} */ (i).value.match(/CAPA_(.)/) || [])[1]).join(''),
+    descricoes: /** @type {HTMLTextAreaElement} */ (document.getElementById('f-photo-alts')).value,
+    capa: [...document.querySelectorAll('#photo-list .photo-row')].findIndex(r => r.textContent?.includes('capa da galeria')),
+  }));
+  await aciona(page.locator('#evt-ev1 [data-action="edit"]'), toque);
+  await page.waitForSelector('#overlay.open');
+  await aciona(page.locator('#ftab-fotos'), toque);
+  const pegas = page.locator('#photo-list .photo-num');
+  await pegas.nth(2).scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => 'fotosOrdena' in window);
+  const de = /** @type {{ x: number, y: number, width: number, height: number }} */ (await pegas.nth(2).boundingBox()), para = /** @type {{ x: number, y: number, width: number, height: number }} */ (await pegas.nth(0).boundingBox());
+  const x = de.x + de.width / 2, y0 = de.y + de.height / 2, y1 = para.y + 4;
+  if (toque) {
+    const cdp = await ctx.newCDPSession(page);
+    const toca = (/** @type {'touchStart' | 'touchMove' | 'touchEnd'} */ type, /** @type {number} */ y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    await toca('touchStart', y0);
+    for (let i = 1; i <= 12; i++) { await toca('touchMove', y0 + (y1 - y0) * i / 12); await page.waitForTimeout(25); }
+    await page.waitForTimeout(250);
+    await toca('touchEnd', y1);
+  } else {
+    await page.mouse.move(x, y0);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) { await page.mouse.move(x, y0 + (y1 - y0) * i / 12); await page.waitForTimeout(25); }
+    await page.waitForTimeout(250);
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(300);
+  const a = await ordem();
+  registra(a.fotos === 'CAB' && a.descricoes === 'foto C\nfoto A' && a.capa === 0, `${rotulo}: arrastar a terceira para o alto faz dela a capa, com a descrição junto`, a);
+  await pegas.nth(0).focus();
+  await page.keyboard.press('ArrowDown');
+  const b = await ordem();
+  const foco = await page.evaluate(() => document.activeElement?.getAttribute('data-i'));
+  registra(b.fotos === 'ACB' && b.descricoes === 'foto A\nfoto C' && foco === '1', `${rotulo}: a seta do teclado também muda a ordem, e o foco segue a foto`, { ...b, foco });
+  const salvo = page.waitForRequest(r => r.url().includes('/api/events') && r.method() !== 'GET', { timeout: 8000 });
+  await aciona(page.locator('#submit-btn'), toque);
+  const corpo = (await salvo).postDataJSON();
+  const fotos = (corpo.photos || corpo.event?.photos || []).map((/** @type {string} */ u) => (u.match(/CAPA_(.)/) || [])[1]).join('');
+  registra(fotos === 'ACB', `${rotulo}: e é essa ordem que se salva`, fotos || corpo);
+  registra(!estado.erros.length && !estado.csp.length, `${rotulo}: ordem das capas sem erro de JS nem CSP`, estado);
+  await ctx.close();
+  await w.fecha();
+});
+await cenario('Busca que perdoa erro, na lista de projetos', async () => {
+  const { w, ctx, page, estado } = await abre({ width: 1440, height: 900 }, 1, false);
+  const busca = async (/** @type {string} */ q) => {
+    await page.fill('#evt-search', q);
+    await page.waitForTimeout(250);
+    return page.evaluate(() => ({ conta: document.getElementById('evt-count')?.textContent, cartoes: [...document.querySelectorAll('#evt-list [id^="evt-ev"]')].map(c => c.id) }));
+  };
+  const r = { erro: await busca('medcina'), ordem: await busca('joao casamento'), igual: await busca('baile'), nada: await busca('xadrez') };
+  registra(r.erro.conta === '1 projeto parecido' && r.erro.cartoes.join() === 'evt-ev1', 'lista: "medcina" acha a Medicina, e diz que é parecido', r.erro);
+  registra(r.ordem.cartoes.join() === 'evt-ev2' && r.igual.conta === '1 projeto encontrado', 'lista: sem acento e em qualquer ordem, como antes não fazia', r);
+  registra(r.nada.cartoes.length === 0, 'lista: o que não existe continua sem resultado', r.nada);
+  registra(!estado.erros.length && !estado.csp.length, 'lista: busca sem erro de JS nem CSP', estado);
+  await ctx.close();
+  await w.fecha();
+});
+
 // ---- QR code do projeto (item k, #251) --------------------------------------
-// O servidor devolve a matriz; o navegador desenha o PNG e monta o SVG. Aqui
-// baixa-se os dois arquivos de verdade e decodifica-se com o jsqr: o QR tem de
-// levar ao link certo, com o título embaixo e sem erro de JS nem de CSP.
+// O navegador desenha o PNG e o SVG, com a marca no meio (src/navegador/qr.js). Aqui
+// baixa-se os dois arquivos de verdade e decodifica-se com o jsqr, no tamanho baixado e
+// pequeno, como num cartaz visto de longe: o QR tem de levar ao link certo, com o título
+// embaixo e sem erro de JS nem de CSP.
+/** @param {string} caminho @param {number} [lado] @returns {Promise<{ w: number, h: number, lido: string | null }>} */
+async function leQr(caminho, lado) {
+  const img = sharp(caminho).flatten({ background: '#fff' });
+  const { data, info } = await (lado ? img.resize({ width: lado }) : img).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const r = jsQR(new Uint8ClampedArray(data), info.width, info.height);
+  return { w: info.width, h: info.height, lido: r && r.data };
+}
 for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
   ['iPhone 390@3', { width: 390, height: 844 }, 3, true],
   ['Computador 1440@1', { width: 1440, height: 900 }, 1, false],
@@ -1435,8 +1513,7 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       }
       registra(await page.locator('#qr-png').isEnabled() && await page.locator('#qr-svg').isEnabled(), `${rotulo}: Baixar PNG e Baixar SVG ficam ativos`);
 
-      // O QR baixado é lido no Node (scripts/qr-no-node.mjs), não num canvas
-      // do navegador: no Chromium 158 (playwright-core 1.65) o page.evaluate
+      // O QR baixado é lido no Node (sharp), não num canvas do navegador: no Chromium 158 (playwright-core 1.65) o page.evaluate
       // logo depois de um download morria com "Execution context was
       // destroyed", até numa aba nova (#302). O que se prova é o arquivo que a
       // pessoa recebe.
@@ -1447,18 +1524,15 @@ for (const [rotulo, viewport, dpr, toque] of /** @type {const} */ ([
       const anotaNav = (/** @type {import('playwright-core').Frame} */ f) => { if (f === page.mainFrame()) navegou.push(f.url().slice(0, 80)); };
       page.on('framenavigated', anotaNav);
       const [dlPng] = await Promise.all([page.waitForEvent('download'), aciona(page.locator('#qr-png'), toque)]);
-      const pxPng = decodificaPng(readFileSync(await dlPng.path()));
-      const lidoPng = jsQR(pxPng.data, pxPng.w, pxPng.h);
-      registra(dlPng.suggestedFilename() === 'qr-formatura-medicina-2026.png' && pxPng.w >= 1000 && !!lidoPng && lidoPng.data === url,
-        `${rotulo}: o PNG baixado é grande e decodifica para o link`, { nome: dlPng.suggestedFilename(), w: pxPng.w, h: pxPng.h, lido: lidoPng && lidoPng.data });
+      const arqPng = await dlPng.path(), png = await leQr(arqPng), deLonge = await leQr(arqPng, 180);
+      registra(dlPng.suggestedFilename() === 'qr-formatura-medicina-2026.png' && png.w >= 1000 && png.h > png.w && png.lido === url && deLonge.lido === url,
+        `${rotulo}: o PNG baixado é grande e leva ao link, também visto pequeno`, { nome: dlPng.suggestedFilename(), png, deLonge });
 
-      // SVG: baixa, rasteriza os módulos e decodifica; o título vem no texto.
       const [dlSvg] = await Promise.all([page.waitForEvent('download'), aciona(page.locator('#qr-svg'), toque)]);
       const texto = readFileSync(await dlSvg.path(), 'utf8');
-      const pxSvg = rasterizaSvgDoQr(texto);
-      const lidoSvg = jsQR(pxSvg.data, pxSvg.w, pxSvg.h);
-      registra(dlSvg.suggestedFilename() === 'qr-formatura-medicina-2026.svg' && texto.includes('Formatura Medicina 2026') && !!lidoSvg && lidoSvg.data === url,
-        `${rotulo}: o SVG baixado tem o título embaixo e decodifica para o link`, { nome: dlSvg.suggestedFilename(), lido: lidoSvg && lidoSvg.data });
+      const svg = await leQr(await dlSvg.path(), 900);
+      registra(dlSvg.suggestedFilename() === 'qr-formatura-medicina-2026.svg' && texto.includes('Formatura Medicina 2026') && texto.includes('data:image/png;base64') && svg.lido === url,
+        `${rotulo}: o SVG baixado tem o título embaixo, a marca dentro dele e leva ao link`, { nome: dlSvg.suggestedFilename(), svg });
       await page.waitForTimeout(500);
       page.off('framenavigated', anotaNav);
       registra(navegou.length === 0 && /\/dashboard/.test(page.url()), `${rotulo}: baixar o PNG e o SVG não tira a aba do painel`, { navegou, url: page.url().slice(0, 80) });

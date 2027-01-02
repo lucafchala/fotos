@@ -99,7 +99,7 @@ export { handleSupportRequest, handleRemovalRequest, pruneResolvedRemovalRequest
 export { handleLogin, handleLogout, handleChangePassword, handleRevokeOtherSessions } from './rota-login.js';
 export { normalizeEventFields, erroDoEventoSoParaAprovados, pastaDentroDoAlbum, normalizaLancamento } from './rota-projetos.js';
 export { handleGaleriaApagadas, handleQr, handlePastas, handlePastaFotos } from './rota-pastas.js';
-export { handleMetricsDiario, handleMetricsFotos, errosDoBeacon, handlePerfBeacon } from './rota-metricas.js';
+export { handleMetricsDiario, handleMetricsFotos, handlePerfBeacon } from './rota-metricas.js';
 export { ehRobo } from './rota-paginas.js';
 export { normalizaDatasEventos, normalizaCapasEventos } from './rota-galeria-dono.js';
 export { handleNumeros, handleAjuda, handleGaleriaPagina, vizinhosNaFaixa, handleGaleriaBaixar, handleGaleriaVideo } from './rota-galeria.js';

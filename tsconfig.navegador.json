@@ -1,0 +1,15 @@
+{
+  "//": [
+    "src/navegador/ roda no navegador, não no Worker: outros tipos globais (DOM). O tsc é",
+    "quem acha nome que não existe e propriedade errada ali; `noImplicitAny` fica desligado",
+    "porque são funções curtas de desenho, que a anotação só repetiria."
+  ],
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "types": [],
+    "noImplicitAny": false
+  },
+  "include": ["src/navegador/**/*.js", "src/navegador/*.d.ts"],
+  "exclude": ["node_modules"]
+}

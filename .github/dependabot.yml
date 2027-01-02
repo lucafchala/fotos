@@ -17,8 +17,12 @@ updates:
           - "vitest"
           - "@vitest/*"
           - "@cloudflare/vitest-plugin"
-      # O resto num PR só por semana, em vez de um por pacote (o grupo de
-      # cima vem antes: o vitest e a família não caem aqui).
+      # O que vai ao navegador de quem visita (src/navegador/): num PR à parte,
+      # porque atualizar muda o site, e não só a bancada.
+      bibliotecas:
+        dependency-type: "production"
+      # O resto num PR só por semana, em vez de um por pacote (os grupos de
+      # cima vêm antes: o vitest e a família não caem aqui).
       ferramentas:
         patterns:
           - "*"

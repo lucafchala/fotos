@@ -590,7 +590,8 @@ fechar, corpo rolável e rodapé **fixo** com **Cancelar** e **Salvar**
 O `pinned` **não** está no formulário: é o item "Destacar" do menu.
 
 **Fotos de capa.** Até 6 (`photoList`); a primeira é a "capa da galeria", com
-pré-visualização maior. "Escolher do Drive" (#217) abre as fotos do projeto
+pré-visualização maior. Arrastar pelos pontinhos, ou as setas do teclado neles, muda a
+ordem, e a descrição da foto vai junto (`movePhoto`, 6.37.0). "Escolher do Drive" (#217) abre as fotos do projeto
 numa grade (com capítulos, primeiro se escolhe um): tocar marca, na ordem em que
 vão entrar; tocar de novo desmarca; "Usar" acrescenta no fim da lista, e falta
 salvar. Não aparecem vídeos nem fotos ocultas, e o que já é capa não se escolhe

@@ -1,31 +1,34 @@
-// Os scripts da galeria e do painel vão pela rede minificados, e a minificação roda no BUILD
-// (npm run build:min, também no `[build]` do wrangler.toml). O Worker só conhece o gerado
-// (src/content/min.js): este teste reprova se ele ficar atrás do fonte, porque o site
-// serviria, calado, o script antigo; e se o fonte legível voltar para dentro do pacote.
+// Os scripts servidos como arquivo são montados no BUILD (npm run build:min, também no
+// `[build]` do wrangler.toml). O Worker só conhece o gerado (src/content/min.js): este teste
+// reprova se ele ficar atrás do fonte, porque o site serviria, calado, o script antigo; e se o
+// fonte legível voltar para dentro do pacote.
 
 import { describe, it, expect } from 'vitest';
-import { build, transform } from 'esbuild';
+import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
+import { geraScripts } from '../scripts/build-min.mjs';
 import { SCRIPTS } from '../src/content/min.js';
 import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { dashboardHTML } from '../src/ui/dashboard.js';
 import { PAINEL_JS } from '../src/ui/painel-js.js';
-import { RETRO_JS } from '../src/ui/retro-js.js';
 import worker from '../src/index.js';
 
-const FONTES = [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS, RETRO_JS];
+const hoje = await geraScripts();
 
-describe.each(FONTES.map(a => /** @type {const} */ ([a.nome, a])))('script %s minificado', (nome, a) => {
-  it('o gerado é o do fonte de hoje (rode npm run build:min)', async () => {
-    expect(SCRIPTS[nome].path, `${nome} atrasado: rode npm run build:min`).toBe(a.path);
-    const { code } = await transform(a.texto, { minify: true, target: 'es2020', legalComments: 'none', charset: 'utf8' });
-    expect(SCRIPTS[nome].js).toBe(code);
-    expect(code.length).toBeLessThan(a.texto.length * 0.8);
+describe.each(Object.keys(hoje))('script %s', nome => {
+  it('o gerado é o do fonte de hoje (rode npm run build:min)', () => {
+    expect(SCRIPTS[nome]?.path, `${nome} atrasado: rode npm run build:min`).toBe(hoje[nome].path);
+    expect(SCRIPTS[nome].js === hoje[nome].js).toBe(true);
   });
   it('continua sendo JS válido de script clássico', () => {
     expect(() => new Function(SCRIPTS[nome].js)).not.toThrow();
   });
+});
+
+it.each([GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS].map(a => /** @type {const} */ ([a.nome, a])))('%s vai minificado, no endereço do fonte', (nome, a) => {
+  expect(SCRIPTS[nome].path).toBe(a.path);
+  expect(SCRIPTS[nome].js.length).toBeLessThan(a.texto.length * 0.8);
 });
 
 describe('o pacote que se publica', () => {
@@ -36,8 +39,11 @@ describe('o pacote que se publica', () => {
     });
     const arquivos = Object.keys(r.metafile.inputs);
     expect(arquivos).toContain('src/content/min.js');
-    expect(arquivos.filter(f => /^src\/ui\/(galeria|painel|retro|mp4)-js|script-asset/.test(f))).toEqual([]);
-    expect(Object.keys(SCRIPTS).sort()).toEqual(FONTES.map(a => a.nome).sort());
+    expect(arquivos.filter(f => /^src\/ui\/(galeria|painel)-js|script-asset|^src\/navegador\/|^node_modules\//.test(f))).toEqual([]);
+    expect(Object.keys(SCRIPTS).sort()).toEqual(Object.keys(hoje).sort());
+  });
+  it('a licença de cada biblioteca vai junto', () => {
+    expect(SCRIPTS.video.js).toMatch(/Mozilla Public[\s\S]*License, v\. 2\.0/);
   });
 });
 

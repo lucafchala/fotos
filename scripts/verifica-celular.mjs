@@ -25,6 +25,8 @@ import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { GALERIA_ESTILOS } from '../src/config.js';
 import { SERVICE_WORKER } from '../src/aviso.js';
+import { SCRIPTS } from '../src/content/min.js';
+import { ajudaHTML } from '../src/ui/ajuda.js';
 
 const SAIDA = process.env.CAPTURAS || 'capturas-celular';
 // Slug do álbum verificado (padrão entrenos2026). Vem de --slug= ou VERIFICA_SLUG.
@@ -691,10 +693,12 @@ await cenario('Página inicial: chegar ao fim carrega mais eventos sozinho (v4.5
   const page = await ctx.newPage();
   /** @type {string[]} */
   const erros = [];
+  let buscas = 0, semRede = true;
   page.on('pageerror', e => erros.push(String(e).slice(0, 160)));
   await page.route('**/*', route => {
     const u = route.request().url();
     if (u === 'https://fotos.test/') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: inicio });
+    if (u.endsWith(SCRIPTS.busca.path)) { buscas++; return semRede ? route.abort() : route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.busca.js }); }
     if (/\.(png|jpe?g|webp|svg)(\?|$)|googleusercontent/.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     return route.fulfill({ status: 204, body: '' });
   });
@@ -731,7 +735,44 @@ await cenario('Página inicial: chegar ao fim carrega mais eventos sozinho (v4.5
   await page.waitForTimeout(150);
   const busca = await visiveis();
   registra(busca === 11, 'Início: a busca segue filtrando (11 com "Evento 3")', busca);
+  // A busca que perdoa erro vem no primeiro toque no campo; aqui a rede falhou nessa hora.
+  const conta = () => page.evaluate(() => document.getElementById('result-count')?.textContent);
+  await page.fill('#search', 'Evneto 3');
+  await page.waitForTimeout(200);
+  const semEla = await visiveis();
+  semRede = false;
+  await page.fill('#search', 'Evneto 37');
+  await page.waitForTimeout(400);
+  const comEla = { n: await visiveis(), conta: await conta() };
+  registra(buscas >= 2 && semEla === 0 && comEla.n === 1 && comEla.conta === '1 projeto parecido', 'Início: com erro de digitação também acha; sem rede, vale a busca de antes e ela tenta de novo', { buscas, semEla, comEla });
+  await page.fill('#search', 'xadrez');
+  await page.waitForTimeout(200);
+  registra(await visiveis() === 0 && await page.locator('#no-results').isVisible(), 'Início: o que não existe continua sem resultado', await conta());
   registra(!erros.length, 'Início: sem erro de JS', erros);
+  await ctx.close();
+});
+
+await cenario('Ajuda: uma pergunta escrita do jeito da pessoa acha a resposta', async () => {
+  const pagina = String(ajudaHTML({ event: { slug: 'album', title: 'Álbum', pixChave: 'x' }, tema: '', base: '/galeria/album', nonce: 'n', contas: true }));
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  /** @type {string[]} */
+  const erros = [];
+  page.on('pageerror', e => erros.push(String(e).slice(0, 160)));
+  await page.route('**/*', route => {
+    const u = new URL(route.request().url());
+    if (u.pathname === '/galeria/album/ajuda') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: pagina });
+    if (u.pathname === SCRIPTS.busca.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.busca.js });
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.goto('https://fotos.test/galeria/album/ajuda');
+  await page.locator('#aj-q').tap();
+  await page.waitForFunction(() => 'fotosBusca' in window);
+  const pergunta = async (/** @type {string} */ q) => { await page.fill('#aj-q', q); return page.evaluate(() => ({ abertas: [...document.querySelectorAll('details[data-q]:not([hidden])')].map(d => d.querySelector('summary')?.textContent), nada: !document.getElementById('aj-nada')?.hidden })); };
+  const baixar = await pergunta('como baixo todas as fotos'), errada = await pergunta('quanto cutsa'), nada = await pergunta('xadrez');
+  registra(baixar.abertas.includes('Como baixo uma foto?') && errada.abertas.includes('O álbum custa alguma coisa?') && baixar.abertas.length < 6, 'Ajuda: a pergunta inteira e a com erro de digitação acham a resposta', { baixar, errada });
+  registra(nada.nada && !nada.abertas.length, 'Ajuda: sem resposta, diz que não achou', nada);
+  registra(!erros.length, 'Ajuda: sem erro de JS', erros);
   await ctx.close();
 });
 

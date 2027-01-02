@@ -507,7 +507,7 @@ export const FORMULARIO_JS = `
         container.innerHTML = photoList.map((url, i) => \`
           <div class="photo-row" id="pr-\${i}">
             <div class="photo-row-inner">
-              <span class="photo-num">\${i + 1}</span>
+              <button type="button" class="photo-num" data-i="\${i}" title="Arraste para mudar a ordem" aria-label="Foto \${i + 1} de \${photoList.length}: arraste, ou use as setas, para mudar a ordem"><svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></svg></button>
               <input type="url" value="\${esc(url)}" placeholder="URL da foto" aria-label="URL da foto \${i + 1}"
                 data-photo-input data-i="\${i}">
               \${i === 0 ? '' : \`<img class="photo-mini" id="pm-\${i}" src="\${esc(url)}" \${url ? 'style="display:block"' : ''} alt="" data-onerror="hide" data-onload="show">\`}
@@ -524,6 +524,7 @@ export const FORMULARIO_JS = `
       if (pasteBtn) pasteBtn.style.display = photoList.length >= 6 ? 'none' : '';
       const driveBtn = document.getElementById('btn-drive-photos');
       if (driveBtn) driveBtn.style.display = photoList.length >= 6 ? 'none' : '';
+      ligaOrdem();
       // Adicionar, remover e colar fotos são cliques, não 'input': o resumo do
       // bloco recolhido ("2 capas") ficava velho até a próxima digitação.
       atualizaResumos();
@@ -544,6 +545,31 @@ export const FORMULARIO_JS = `
         const inputs = document.querySelectorAll('.photo-row-inner input');
         if (inputs.length) inputs[inputs.length - 1].focus();
       }, 50);
+    }
+
+    // Arrastar (src/navegador/ordena.js) ou as setas do teclado: a primeira é a capa.
+    function movePhoto(de, para) {
+      if (para < 0 || para >= photoList.length || de === para) return;
+      const alts = document.getElementById('f-photo-alts');
+      const linhas = alts.value.split('\\n');
+      while (linhas.length < photoList.length) linhas.push('');
+      for (const l of [photoList, linhas]) l.splice(para, 0, l.splice(de, 1)[0]);
+      alts.value = linhas.join('\\n').replace(/\\n+$/, '');
+      renderPhotoList();
+      document.getElementById('photo-list').querySelectorAll('.photo-num')[para].focus();
+    }
+    document.getElementById('photo-list').addEventListener('keydown', function(e) {
+      const b = e.target.closest('.photo-num');
+      const passo = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+      if (!b || !passo) return;
+      e.preventDefault();
+      movePhoto(Number(b.dataset.i), Number(b.dataset.i) + passo);
+    });
+    let ordenando = false;
+    function ligaOrdem() {
+      if (ordenando || photoList.length < 2) return;
+      ordenando = true;
+      modulo('ordena').then(function() { window.fotosOrdena(document.getElementById('photo-list'), '.photo-num', movePhoto); }, function() { ordenando = false; });
     }
 
     function removePhotoInput(i) {

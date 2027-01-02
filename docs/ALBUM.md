@@ -83,13 +83,15 @@ Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (
 
 ### A retrospectiva (6.37.0)
 
-Histórias em tela cheia, no espírito do Spotify Wrapped e do Recap do Google Fotos, que viram vídeo. Código em `src/ui/retro.js` (a porta), `retro-js.js` (o tocador) e `mp4-js.js` (o arquivo).
+Histórias em tela cheia, no espírito do Spotify Wrapped e do Recap do Google Fotos, que viram vídeo. Código em `src/ui/retro.js` (a porta) e `src/navegador/`: `retro/` (o tocador, as cenas e a música) e `video.js` (o arquivo).
 
 - **A da turma:** o anel ao lado do título do álbum, com `RETRO_MIN_EVENTOS` eventos com capa ou mais. Os eventos, os anos e as capas saem da própria página: a capa que o dono escolheu para o evento é a que aparece. Não há texto nem foto para cadastrar.
 - **A de cada pessoa:** no resultado da busca pelo rosto, com 6 fotos certas de 2 eventos ou mais (as de "Talvez seja você" ficam de fora). Conta em quantas fotos ela aparece, onde tudo começou, o evento em que mais apareceu, e entra numa foto até o rosto dela. **Trocar fotos**, no fim, põe outra do mesmo evento.
 - **O zoom** usa `b`, a posição do rosto que a Amazon já devolvia na busca e era descartada. Vai só nas 80 mais parecidas, só para quem fez a busca, e não é guardada no site.
-- **O vídeo** sai em MP4 vertical (1080 × 1920; 720 × 1280 no aparelho que não dá conta), sem som, montado quadro a quadro no aparelho. Precisa de WebCodecs (iPhone com iOS 16.4 em diante); sem ele, oferece a imagem. Nada vai ao servidor.
-- O tocador (10 KB) só é baixado no toque. As fotos entram e saem da memória conforme a cena: dezenas abertas derrubam um celular.
+- **O vídeo** sai em MP4 vertical (1080 × 1920; 720 × 1280 no aparelho que não dá conta), montado quadro a quadro no aparelho, pelo Mediabunny. Precisa de WebCodecs (iPhone com iOS 16.4 em diante); sem ele, oferece a imagem. Nada vai ao servidor.
+- **A música** é composta pelo próprio site, no aparelho (`retro/trilha.js`): não há arquivo para baixar nem direito autoral de ninguém. As fotos trocam na batida. O alto-falante, no alto, tira o som, e o aparelho lembra. No vídeo ela vai junto onde o navegador comprime AAC (iPhone com iOS 26 em diante, Chrome); nos outros, o vídeo sai mudo e a página diz.
+- **O vídeo das favoritas** usa as mesmas cenas: com quatro fotos marcadas ou mais, o filtro *Favoritas* da galeria oferece **Fazer um vídeo** (`videoDasFavoritas`, em `galeria-js.js`). Vale em qualquer galeria, com as cores dela.
+- O tocador (15 KB) só é baixado no toque, e o montador do vídeo (55 KB), só quando alguém o pede. As fotos entram e saem da memória conforme a cena: dezenas abertas derrubam um celular.
 
 ### Fotos pelo próprio site e o R2 (v3.8.3)
 - As páginas pedem `/f/<id>/<largura>?k=<álbum>.<assinatura>`; o site busca no Google uma vez e guarda no cache da Cloudflare e no navegador por 4 horas (`FOTO_CACHE_S`; era uma semana até a 3.8.7).

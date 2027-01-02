@@ -1,7 +1,8 @@
-// A retrospectiva no navegador de verdade (src/ui/retro.js e retro-js.js), com o Worker real:
-// o anel na abertura do álbum, a história da turma, a da pessoa (com o resultado da busca pelo
-// rosto já guardado no aparelho) e o vídeo, que tem de sair tocável.
-/* global document, window, navigator, performance, sessionStorage, createImageBitmap, VideoEncoder, btoa */
+// A retrospectiva no navegador de verdade (src/ui/retro.js e src/navegador/retro/), com o Worker
+// real: o anel na abertura do álbum, a história da turma, a da pessoa (com o resultado da busca
+// pelo rosto já guardado no aparelho), a das favoritas, a música e o vídeo, que tem de sair
+// tocável.
+/* global document, window, navigator, performance, sessionStorage, createImageBitmap, VideoEncoder, AudioEncoder, AudioContext, AudioBufferSourceNode, btoa */
 import { sobeWorker } from './worker-local.mjs';
 import { abreNavegador, roteiro } from './roteiro.mjs';
 import { d1Sqlite } from '../tests/helpers/d1.js';
@@ -109,6 +110,39 @@ await cenario('A da turma: abre pelo anel, anda sozinha, pausa e fecha', async (
   await ctx.close();
 });
 
+await cenario('A música acompanha a história, e dá para tirar o som', async () => {
+  // O que o navegador manda tocar: de que ponto da música, e o volume.
+  const espia = (/** @type {import('playwright-core').BrowserContext} */ c) => c.addInitScript(() => {
+    const w = /** @type {any} */ (window), toca = AudioBufferSourceNode.prototype.start, ganho = AudioContext.prototype.createGain;
+    w.tocou = [];
+    AudioBufferSourceNode.prototype.start = function (...a) { if (this.context instanceof AudioContext) w.tocou.push({ de: a[1] || 0, dura: this.buffer?.duration }); return toca.apply(this, /** @type {any} */ (a)); };
+    AudioContext.prototype.createGain = function () { const g = ganho.call(this); w.volume = () => g.gain.value; w.contexto = this; return g; };
+  });
+  const { ctx, page } = await abre(CELULAR, '', espia);
+  await page.locator('#al-retro').tap();
+  await ate(page, x => x.aberta && x.partes[0] > 0.1);
+  await page.waitForFunction(() => /** @type {any} */ (window).tocou.length > 0, null, { timeout: 15000 }).catch(() => {});
+  const um = await page.evaluate(() => { const w = /** @type {any} */ (window); return { tocou: w.tocou, volume: w.volume(), estado: w.contexto.state }; });
+  registra(um.tocou.length >= 1 && um.tocou[0].dura > 15 && um.volume > 0.5, 'a música toca junto, do tamanho da história', um);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(700);
+  const pulou = await page.evaluate(() => /** @type {any} */ (window).tocou.at(-1).de);
+  registra(pulou > 2, 'pular de parte leva a música junto', pulou);
+  await page.locator('.rt-pausa').tap();
+  await page.waitForTimeout(300);
+  const pausada = await page.evaluate(() => /** @type {any} */ (window).contexto.state);
+  await page.locator('.rt-som').tap();
+  const mudo = await page.evaluate(() => ({ volume: /** @type {any} */ (window).volume(), rotulo: document.querySelector('.rt-som')?.getAttribute('aria-label') }));
+  registra(pausada === 'suspended' && mudo.volume === 0 && mudo.rotulo === 'Ligar o som', 'pausar para a música, e o alto-falante tira o som', { pausada, ...mudo });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const fechada = await page.evaluate(() => /** @type {any} */ (window).contexto.state);
+  await page.locator('#al-retro').tap();
+  await ate(page, x => x.aberta && x.partes[0] > 0.05);
+  registra(fechada === 'closed' && await page.locator('.rt-som').getAttribute('aria-label') === 'Ligar o som', 'fechar desliga a música, e quem tirou o som o encontra desligado', fechada);
+  await ctx.close();
+});
+
 await cenario('O vídeo e a imagem', async () => {
   const { ctx, page } = await abre();
   await page.locator('#al-retro').tap();
@@ -147,6 +181,9 @@ await cenario('O vídeo e a imagem', async () => {
       for (let i = 0; i < d.length; i += 4) s.add(`${d[i] >> 5},${d[i + 1] >> 5},${d[i + 2] >> 5}`);
       return { w: el.videoWidth, h: el.videoHeight, dur: el.duration, cores: s.size };
     }, arq.b64) };
+    // Este Chromium não comprime AAC; onde comprime, a música tem de ir dentro do arquivo.
+    const aac = await page.evaluate(async () => { try { return !!(await AudioEncoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 })).supported; } catch { return false; } });
+    registra(Buffer.from(arq.b64, 'base64').includes('mp4a') === aac && (await page.locator('.rt-nota').textContent() || '').includes('sai sem som') === !aac, 'a música vai no arquivo quando o aparelho sabe; quando não, a página avisa', { aac });
     registra(/Compartilhar o vídeo/.test(pronto.botoes[0] || '') && v.tipo === 'video/mp4' && v.w === 1080 && v.h === 1920 && v.dur > 15 && v.dur < 30 && v.cores > 4, 'o vídeo sai tocável: MP4, 1080 × 1920, com as fotos dentro', { pronto: pronto.botoes[0], ...v });
   }
   await ctx.close();
@@ -186,6 +223,29 @@ await cenario('A da pessoa: sai do resultado da busca pelo rosto', async () => {
   await page.getByRole('button', { name: 'Pronto, ver de novo' }).click();
   const r = await ate(page, x => !x.botoes.length && x.partes[0] > 0.05 && x.partes[1] === 0);
   registra(r.partes[1] === 0 && !r.botoes.length, 'e a história recomeça', r);
+  await ctx.close();
+});
+
+await cenario('O vídeo das favoritas, na galeria de um evento', async () => {
+  const { ctx, page } = await abre({ viewport: { width: 1280, height: 860 } });
+  await page.goto(`${w.url}/galeria/album/${slugDe(1)}`);
+  await page.locator('.g-t').first().waitFor();
+  const marca = async (/** @type {number} */ i) => { await page.locator('.g-t').nth(i).hover(); await page.locator('.g-t').nth(i).locator('.g-fav').click(); };
+  for (const i of [0, 1, 2]) await marca(i);
+  await page.locator('.g-chip[data-acao="filtro-fav"]').click();
+  await page.waitForTimeout(300);
+  const comTres = await page.locator('[data-acao="video-fav"]').count();
+  await page.locator('.g-chip[data-acao="filtro-fav"]').click();
+  await marca(3);
+  await page.locator('.g-chip[data-acao="filtro-fav"]').click();
+  const bt = page.locator('[data-acao="video-fav"]');
+  await bt.waitFor();
+  registra(comTres === 0 && await bt.textContent() === 'Fazer um vídeo', 'com quatro favoritas aparece "Fazer um vídeo"; com três, ainda não', comTres);
+  await bt.click();
+  const v = await ate(page, x => x.aberta && x.partes[0] > 0.1);
+  registra(v.aberta && /os melhores momentos/.test(v.fala) && await cores(page) > 4, 'abre com as fotos marcadas', v);
+  const f = await ateOFim(page);
+  registra(f.botoes.length >= 2 && !f.botoes.includes('Trocar fotos') && f.botoes.includes('Ver de novo'), 'no fim, compartilhar e ver de novo (quem escolheu as fotos foi a pessoa)', f.botoes);
   await ctx.close();
 });
 

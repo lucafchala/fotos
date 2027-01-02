@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 /** @type {Record<string, string>} */
 const PASSOS = {
   lint: 'npx eslint src tests scripts eslint.config.js --max-warnings 0',
-  tipos: 'npx tsc -p tsconfig.json',
+  tipos: 'npx tsc -p tsconfig.json && npx tsc -p tsconfig.navegador.json',
   // A cobertura é medida na mesma passada dos testes: os limiares estão no vitest.config.js.
   unit: 'npx vitest run --project unit --coverage',
   workers: 'npx vitest run --project workers',

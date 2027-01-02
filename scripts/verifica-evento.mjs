@@ -24,12 +24,13 @@
 // os celulares baixavam 3 fotos de 1600 px só para abrir a página.
 
 // As funções passadas a addInitScript/evaluate rodam DENTRO do Chromium.
-/* global navigator, MouseEvent, document, window, localStorage, PerformanceObserver, getComputedStyle */
+/* global navigator, MouseEvent, document, window, localStorage, performance, Event, PerformanceObserver, getComputedStyle */
 import { abreNavegador, roteiro } from './roteiro.mjs';
 import { eventHTML } from '../src/ui/event.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
 import { htmlSecurityHeaders } from '../src/security.js';
+import { SCRIPTS } from '../src/content/min.js';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 
@@ -108,7 +109,7 @@ const abertas = [];
 /**
  * @param {{ viewport?: { width: number, height: number }, dpr?: number, turnstile?: 'ok'|'erro'|'bloqueado', html?: string,
  *   driveLink?: (n: number, body: any) => { status: number, json: any } | Promise<{ status: number, json: any }>,
- *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean, rotaFora?: boolean, recusaAcima?: number }} o
+ *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean, rotaFora?: boolean, recusaAcima?: number, sorteada?: boolean }} o
  */
 async function abre(o = {}) {
   const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: o.dpr || 3, colorScheme: o.escuro ? 'dark' : 'light' });
@@ -118,9 +119,11 @@ async function abre(o = {}) {
       Object.defineProperty(navigator, 'connection', { value: { saveData: true, effectiveType: '4g' } });
     });
   }
+  // Visita sorteada para medir a velocidade (1 em cada 10).
+  if (o.sorteada !== undefined) await page.addInitScript(s => { Math.random = () => (s ? 0.01 : 0.9); }, o.sorteada);
   const estado = {
     fotos: /** @type {string[]} */ ([]), rota: /** @type {string[]} */ ([]), driveLink: 0, driveCode: 0, erros: /** @type {string[]} */ ([]), corpos: /** @type {any[]} */ ([]),
-    csp: /** @type {string[]} */ ([]), beacon: { script: 0, envio: 0 }, turnstile: 0,
+    csp: /** @type {string[]} */ ([]), beacon: { script: 0, envio: 0 }, turnstile: 0, perf: /** @type {any[]} */ ([]),
   };
   abertas.push({
     nome: `${o.html === HTML_FAMILIA ? 'família' : o.html === HTML_COM_BEACON ? 'beacon' : o.html === HTML_GALERIA ? 'galeria' : 'público'} ${(o.viewport || { width: 390 }).width}@${o.dpr || 3}`
@@ -141,6 +144,9 @@ async function abre(o = {}) {
     if (u.host === 'static.cloudflareinsights.com') { estado.beacon.script++; return route.fulfill({ contentType: 'text/javascript', body: BEACON_FALSO }); }
     if (u.host === 'cloudflareinsights.com') { estado.beacon.envio++; return route.fulfill({ status: 204, body: '' }); }
     if (u.host !== 'fotos.test') return route.fulfill({ status: 204, body: '' });
+    const script = Object.values(SCRIPTS).find(s => s.path === u.pathname);
+    if (script) return route.fulfill({ contentType: 'text/javascript', body: script.js });
+    if (u.pathname === '/api/perf') { estado.perf.push(JSON.parse(r.postData() || '{}')); return route.fulfill({ status: 204, body: '' }); }
     // Os cabeçalhos de verdade (CSP estrita com o nonce da página inclusive).
     if (u.pathname === '/evento') return route.fulfill({ status: 200, headers: htmlSecurityHeaders(NONCE), body: o.html || HTML });
     if (u.pathname.startsWith('/galeria/')) return route.fulfill({ contentType: 'text/html', body: '<title>A galeria</title>' });
@@ -747,6 +753,46 @@ try {
     const cfg = await page.evaluate(() => (/** @type {any} */ (window)).__beacon?.cfg || '');
     registra(estado.beacon.script === 1 && estado.beacon.envio === 1 && cfg.includes('tok-de-teste'),
       'Web Analytics: o beacon carrega (nonce + host liberado) e fala com o cloudflareinsights.com (connect-src)', { ...estado.beacon, cfg });
+    await ctx.close();
+  });
+
+  // ---- 7a. A velocidade, medida em 1 de cada 10 visitas -----------------------
+  // Quem mede é o web-vitals (src/navegador/vitais.js); aqui se confere que o que
+  // chega ao painel é o que aconteceu na página, e que só sai uma vez.
+  await cenario('Velocidade: 1 em cada 10 visitas mede e manda uma vez', async () => {
+    const some = (/** @type {import('playwright-core').Page} */ page) => page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    });
+    const fora = await abre({ html: HTML_COM_BEACON, sorteada: false });
+    registra(!(await fora.page.evaluate(p => performance.getEntriesByType('resource').some(r => r.name.endsWith(p)), SCRIPTS.vitais.path)), 'velocidade: a visita que não foi sorteada nem baixa o medidor');
+    await fora.ctx.close();
+    const { ctx, page, estado } = await abre({ html: HTML_COM_BEACON, sorteada: true });
+    const visto = await page.evaluate(async () => {
+      const ultimo = await new Promise(ok => { new PerformanceObserver(l => ok(l.getEntries().at(-1)?.startTime)).observe({ type: 'largest-contentful-paint', buffered: true }); });
+      // Um salto de layout, um clique lento e dois erros iguais, com endereço dentro.
+      const faixa = document.createElement('div');
+      faixa.style.height = '300px';
+      document.body.prepend(faixa);
+      await new Promise(r => setTimeout(r, 100));
+      const b = document.createElement('button');
+      b.id = 'lento';
+      b.textContent = 'lento';
+      b.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:200px;z-index:9999';
+      b.onclick = () => { const t = performance.now(); while (performance.now() - t < 150); };
+      document.body.append(b);
+      for (const f of ['ana', 'bia']) setTimeout(() => { throw new Error(`GET https://x.test/${f}.jpg falhou`); });
+      return { lcp: ultimo };
+    });
+    await page.click('#lento');
+    await page.waitForTimeout(400);
+    await some(page);
+    await some(page);
+    await page.waitForTimeout(300);
+    const p = estado.perf[0] || {};
+    registra(estado.perf.length === 1 && p.page === 'event' && Math.abs(p.lcp - visto.lcp) <= 1 && p.fcp > 0 && p.fcp <= p.lcp && p.cls > 0.05 && p.inp >= 150 && p.inp < 1000 && p.nav.ttfb >= 0 && p.imgCount > 0 && p.vw === 390,
+      'velocidade: LCP, INP, CLS e as fotos chegam com o que aconteceu, num envio só', { n: estado.perf.length, visto, p });
+    registra(JSON.stringify(p.errs) === JSON.stringify([{ k: 'error', m: 'Uncaught Error: GET <url> falhou' }]), 'velocidade: os erros vão juntos, sem endereço e sem repetir', p.errs);
     await ctx.close();
   });
 

@@ -1,4 +1,4 @@
-// A porta da retrospectiva (o tocador está em retro-js.js): o anel ao lado do título do
+// A porta da retrospectiva (o tocador está em src/navegador/retro/): o anel ao lado do título do
 // álbum e o script pequeno que só busca o tocador no toque. Vale para álbum aberto com
 // eventos que bastem; a da pessoa sai do resultado da busca pelo rosto (indice-comum.js).
 
@@ -69,6 +69,9 @@ export const SCRIPT_RETRO = `(function () {
   function toca(bt, dados) {
     bt.setAttribute('aria-busy', 'true');
     var t = bt.querySelector('.al-retro-t') || bt, antes = t.textContent;
+    // O som nasce aqui, dentro do toque: depois de buscar o tocador, o iPhone já não deixa.
+    var Som = window.AudioContext || window.webkitAudioContext;
+    try { dados.som = Som ? new Som() : null; if (dados.som) dados.som.resume(); } catch (e) { dados.som = null; }
     traz().then(function (r) {
       dados.titulo = D.titulo; dados.selo = D.selo; dados.endereco = D.endereco; dados.volta = bt;
       r.abre(dados);

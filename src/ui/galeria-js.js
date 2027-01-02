@@ -1358,6 +1358,15 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
         c.title = 'Um link que abre a galeria só com estas fotos';
         c.textContent = 'Compartilhar';
         chips.appendChild(c);
+        if (favoritas().filter(function (f) { return !f.video; }).length >= VIDEO_MIN && typeof HTMLDialogElement === 'function') {
+          const v = document.createElement('button');
+          v.type = 'button';
+          v.className = 'g-chip';
+          v.dataset.acao = 'video-fav';
+          v.title = 'Os melhores momentos num vídeo vertical, para os stories';
+          v.textContent = 'Fazer um vídeo';
+          chips.appendChild(v);
+        }
       }
     }
     chips.hidden = !chips.childElementCount;
@@ -2300,6 +2309,37 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     abre(Math.max(0, i));
   }
 
+  // ---- O vídeo das favoritas (src/navegador/retro/, o tocador da retrospectiva) ----
+  // Só vem no toque. A letra é a desta página; as cores, as do álbum ou o dourado do site.
+  const RETRO = (document.currentScript && document.currentScript.dataset.retro) || '';
+  function videoDasFavoritas(bt) {
+    const lista = favoritas().filter(function (f) { return !f.video; });
+    if (lista.length < VIDEO_MIN) { avisa('Marque pelo menos ' + VIDEO_MIN + ' fotos com o coração'); return; }
+    // O som nasce dentro do toque: depois de buscar o tocador, o iPhone já não deixa.
+    const Som = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
+    let som = null;
+    try { som = Som ? new Som() : null; if (som) som.resume(); } catch (e) { som = null; }
+    const toca = function () {
+      const h1 = document.getElementById('g-h1'), meta = document.querySelector('.g-meta'), autores = document.querySelector('.g-autores');
+      const noAlbum = Array.from(document.fonts).some(function (x) { return x.family.indexOf('Caveat') >= 0; });
+      /** @type {any} */ (window).fotosRetro.abre({
+        melhores: true, semMao: !noAlbum, volta: bt, som: som,
+        titulo: (h1 && h1.textContent) || D.titulo, selo: D.cap ? D.titulo : ((meta && meta.textContent) || '').split(' · ')[0],
+        credito: autores ? autores.textContent.replace('Fotos de', 'Fotos de ').replace('  ', ' ').trim() : '',
+        endereco: location.host + location.pathname,
+        letra: getComputedStyle(document.body).fontFamily, cor: noAlbum ? {} : { sol: '#d9b56a' },
+        eventos: [{ nome: '', fotos: lista.map(function (f) { return { id: f.id, k: K[f.id] || D.slug, r: f.w / f.h }; }) }]
+      });
+    };
+    if (/** @type {any} */ (window).fotosRetro) { toca(); return; }
+    bt.disabled = true;
+    const s = document.createElement('script');
+    s.src = RETRO;
+    s.onload = function () { bt.disabled = false; toca(); };
+    s.onerror = function () { bt.disabled = false; s.remove(); avisa('Sem conexão. Tente de novo.'); };
+    document.head.appendChild(s);
+  }
+
   // ---- Downloads: vivem em /galeria-extra.<hash>.js (#254) ----
   // A folha de baixar, o ZIP, os lotes e a fila (src/ui/galeria-js-extra.js) não
   // fazem falta para a grade aparecer: vêm num segundo arquivo imutável, no
@@ -2315,13 +2355,15 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     return e === 'jpeg' ? 'jpg' : e;
   }
 
+  // Com menos fotos que isto não há história para contar.
+  const VIDEO_MIN = 4;
   function favoritas() {
     return fotos.filter(function (f) { return fav.has(f.id); });
   }
 
   const folha = document.getElementById('g-folha');
 
-  const GALERIA_EXTRA = '${GALERIA_EXTRA_JS.path}';
+  const GALERIA_EXTRA = '${GALERIA_EXTRA_JS.path}', ZIP = (document.currentScript && document.currentScript.dataset.zip) || '';
   /** @type {any} */
   let dl = null;
   /** @type {Promise<any> | null} */
@@ -2334,7 +2376,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
       /** @type {any} */ (window).__galeriaX = {
         D: D, fotos: fotos, enderecoDaFoto: enderecoDaFoto, semExt: semExt, fmtBytes: fmtBytes,
         noTopo: noTopo, empilha: empilha, avisa: avisa, extDoNome: extDoNome,
-        favoritas: favoritas, folha: folha, get vistas() { return vistas; }, dl: null
+        favoritas: favoritas, folha: folha, get vistas() { return vistas; }, zip: ZIP, dl: null
       };
       const s = document.createElement('script');
       s.src = GALERIA_EXTRA;
@@ -2629,6 +2671,7 @@ ${SUBIDA_JS}  // A lista de eventos (v3.8.2): fecha com toque fora ou Esc; abert
     else if (acao === 'filtro-tipo') ligaFiltroTipo(b.dataset.tipo === 'video' ? 'video' : 'foto');
     else if (acao === 'filtro-sec') ligaFiltroSec(Number(b.dataset.sec));
     else if (acao === 'compartilhar-fav') compartilhaFavoritas();
+    else if (acao === 'video-fav') videoDasFavoritas(b);
     else if (acao === 'sai-link') saiDoLink();
     else if (acao === 'limpa-filtros') limpaFiltros();
     else if (acao === 'guarda-link') guardaDoLink();

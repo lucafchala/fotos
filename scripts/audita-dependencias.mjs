@@ -8,8 +8,8 @@
 // o que importa:
 //
 //   1. O que VAI AO AR (dependências de produção, `npm audit --omit=dev`):
-//      qualquer aviso de severidade moderada ou acima reprova. Hoje o site não
-//      tem nenhuma; se alguém acrescentar, a régua é esta.
+//      qualquer aviso de severidade moderada ou acima reprova. São as bibliotecas que
+//      rodam no navegador de quem visita (src/navegador/, montadas no build).
 //   2. Ferramentas de DESENVOLVIMENTO (wrangler, vitest, eslint...), alta ou
 //      crítica: reprova quando o advisory TEM versão corrigida publicada, porque
 //      aí o conserto é atualizar. Sem versão corrigida, não há o que atualizar:
@@ -25,9 +25,9 @@
 // Se a consulta ao GitHub falhar, o advisory conta como "tem conserto" e
 // reprova (falha fechada): melhor rodar de novo do que deixar passar.
 //
-// O que vai ao ar só sai de `src/` e `vendor/`; `tests/security.test.js` prende
-// que `src/` não importa pacote do npm, então uma ferramenta de dev não entra
-// no bundle por engano.
+// O que vai ao ar só sai de `src/` e `vendor/`; tests/audita-dependencias.test.js prende
+// que só `src/navegador/` importa pacote do npm, e só os de `dependencies`, com a versão
+// exata: uma ferramenta de dev não entra no site por engano.
 
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';

@@ -62,18 +62,18 @@ export const LISTA_JS = `
       fechaMenus();
       const filter = filtroStatusAtual();
       const catFilter = document.getElementById('category-filter')?.value || '';
-      const q = (document.getElementById('evt-search')?.value || '').trim().toLowerCase();
+      const q = (document.getElementById('evt-search')?.value || '').trim();
       const byStatus =
         filter === 'todos' ? events :
         filter === 'ativos' ? events.filter(e => (e.status || 'entregue') !== 'arquivado') :
         events.filter(e => (e.status || 'entregue') === filter);
       const byCategory = catFilter ? byStatus.filter(e => (e.category || '') === catFilter) : byStatus;
-      const filtered = q
-        ? byCategory.filter(e =>
-            (e.title || '').toLowerCase().includes(q) ||
-            (e.slug || '').toLowerCase().includes(q) ||
-            (e.category || '').toLowerCase().includes(q))
-        : byCategory;
+      // A busca que perdoa erro (src/navegador/busca.js) vem na primeira letra; enquanto
+      // não chega, vale o texto igual.
+      const textoDo = e => [e.title, e.slug, e.category].join(' ');
+      const achados = q && window.fotosBusca ? window.fotosBusca(byCategory.map(textoDo))(q) : null;
+      if (q && !achados) modulo('busca').then(renderEventList, () => { /* sem rede, fica a igual */ });
+      const filtered = !q ? byCategory : byCategory.filter((e, i) => achados ? achados.achou[i] : textoDo(e).toLowerCase().includes(q.toLowerCase()));
       // Ordem escolhida (data é a de sempre); o destaque vai sempre primeiro.
       const ordem = (document.getElementById('evt-ordem') || {}).value || 'data';
       const POS_STATUS = { 'em-edicao': 0, 'em-revisao': 1, 'entregue': 2, 'arquivado': 3 };
@@ -106,7 +106,7 @@ export const LISTA_JS = `
       // A conta é sempre a da lista que aparece: com uma categoria escolhida,
       // "Todos" contava todos os eventos do site, não os da categoria.
       count.textContent = q
-        ? \`\${sorted.length} \${noun(sorted.length)} encontrado\${sorted.length !== 1 ? 's' : ''}\`
+        ? \`\${sorted.length} \${noun(sorted.length)} \${achados && achados.parecido ? 'parecido' : 'encontrado'}\${sorted.length !== 1 ? 's' : ''}\`
         : filter === 'todos' ? \`\${sorted.length} \${noun(sorted.length)}\` :
           filter === 'ativos' ? \`\${sorted.length} \${noun(sorted.length)} ativo\${sorted.length !== 1 ? 's' : ''}\` :
           \`\${sorted.length} \${noun(sorted.length)} (\${STATUS_LABELS[filter]})\`;

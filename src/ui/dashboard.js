@@ -681,7 +681,7 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
             <!-- Parágrafo, e não rótulo de campo: titula uma LISTA de campos.
                  A lista se apresenta como grupo com este título. -->
             <p class="rotulo-campo" id="rot-capas">Fotos de capa <span class="dica-rotulo">(até 6)</span></p>
-            ${ajuda('dica-capas', `A primeira foto aparece como miniatura na galeria.`,
+            ${ajuda('dica-capas', `A primeira é a capa do projeto. Arraste para mudar a ordem.`,
               `Escolha as fotos na pasta do projeto, ou cole links do Drive ou URLs diretas de imagem.`, { estilo: 'margin-bottom:.625rem' })}
             <div class="photo-list" id="photo-list" role="group" aria-labelledby="rot-capas"></div>
             <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.25rem">
@@ -1138,6 +1138,8 @@ export function dashboardHTML(events, categories = [], nonce = '', agenda = '', 
     // O último backup baixado (ISO), ou null: Ajustes → Dados escreve o "há N
     // dias" daqui (mostraUltimoBackup), e downloadBackup() o atualiza no lugar.
     let backupUltimo = ${backupUltimoJSON};
+    // Onde está o que o painel busca quando precisa (função modulo()).
+    const MODULOS = ${jsonParaScript({ busca: SCRIPTS.busca.path, qr: SCRIPTS.qr.path, ordena: SCRIPTS.ordena.path })};
     // O card de evento: a MESMA fonte do servidor — o código da função
     // cardProjetoPainel() de painel-cartao.js, inteiro (toString), entre
     // parênteses; assim o nome que o bundler der à função não importa. Fica

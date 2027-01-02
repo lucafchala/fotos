@@ -3,11 +3,10 @@
 
 import { listaApagadas, opcoesDaLista } from './sumiram.js';
 import { getEvents } from './projetos.js';
-import { origemDoAlbum, enderecoDoAlbum } from './albuns.js';
+import { origemDoAlbum, enderecoDoAlbum, marcaDoAlbum } from './albuns.js';
 import { exigeAprovacao } from './termos.js';
-import { SUMIRAM_RETENCAO_DIAS } from './config.js';
+import { SUMIRAM_RETENCAO_DIAS, PALETA_ALBUM } from './config.js';
 import { checkAuth, jsonOk, jsonErr, SITE_URL } from './respostas.js';
-import { qrLinhas } from './qr.js';
 import { pastaDoDrive, alvoDaGaleria, DriveError, arvoreDePastas, fotosSoltas, listaPasta, ehVideo, semOcultas, normalizaOcultas } from './drive.js';
 import { urlDaPasta } from './rota-envio.js';
 import { CAP_SLUG_RE } from './galeria-acesso.js';
@@ -37,8 +36,8 @@ export async function handleGaleriaApagadas(request, env, url) {
 // API: QR code do projeto (v3.1, #251)
 // ---------------------------------------------------------------------------
 // O link público da galeria do projeto (o ÍNDICE de eventos quando a galeria é
-// por capítulos) ou o de um capítulo, já como matriz de módulos (src/qr.js): o
-// navegador do dono só desenha e baixa PNG/SVG. Sem `cap`, devolve também a
+// por capítulos) ou o de um capítulo, com a marca e a cor do álbum: quem
+// desenha é o navegador do dono (src/navegador/qr.js). Sem `cap`, devolve também a
 // lista de capítulos (nome e slug) para o seletor — uma leitura do índice, que
 // já vem do cache. Projeto sem pasta do Drive não tem galeria: o QR leva à
 // página do projeto.
@@ -74,11 +73,11 @@ export async function handleQr(request, env, url) {
   const caminho = !temGaleria ? `/${slug}` : capSlug ? `/galeria/${slug}/${capSlug}` : `/galeria/${slug}`;
   // O QR da galeria de um álbum com domínio próprio leva ao domínio dele.
   const alvoUrl = temGaleria && !capSlug ? enderecoDoAlbum(slug) : (temGaleria ? origemDoAlbum(slug) : SITE_URL) + caminho;
-  const qr = qrLinhas(alvoUrl);
+  const marca = marcaDoAlbum(slug);
   return jsonOk({
     slug, url: alvoUrl, titulo: nomeCap ? `${titulo} · ${nomeCap}` : titulo,
     destino: !temGaleria ? 'projeto' : capSlug ? 'capitulo' : event.galeriaCapitulos ? 'indice' : 'galeria',
-    n: qr.n, linhas: qr.linhas, capitulos,
+    icone: marca ? marca.apple : '/icon-512.png', cor: marca ? PALETA_ALBUM.azul : '#141414', capitulos,
   });
 }
 

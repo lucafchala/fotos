@@ -22,7 +22,8 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
 
 ### Para quem visita
 
-- **Página inicial.** Os eventos em cartões, com busca e filtro de categoria.
+- **Página inicial.** Os eventos em cartões, com busca (que perdoa erro de
+  digitação, desde a 6.37.0) e filtro de categoria.
   Ao chegar ao fim da lista, os próximos 12 entram sozinhos (4.5.0); o botão
   "Carregar mais" continua para quem navega pelo teclado.
 - **Página do projeto.** Capa em carrossel, descrição, data, créditos e o botão
@@ -57,8 +58,8 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
 - **Baixar tudo.** O botão "Baixar tudo" baixa as fotos do evento pelo próprio
   site; com um filtro ligado (um ano, um fotógrafo), só o que está na tela.
   Acima de 10 fotos a folha **pergunta antes** (com o tamanho estimado) e baixa
-  do melhor jeito do aparelho (6.8.0, #248): no computador, num **ZIP** só (no
-  disco, ou em partes de 300 MB); no iPhone, no iPad e no Android com a folha de
+  do melhor jeito do aparelho (6.8.0, #248): no computador, num **ZIP** só, de
+  qualquer tamanho (no Safari e no Firefox, em partes de 300 MB); no iPhone, no iPad e no Android com a folha de
   compartilhar, em lotes de 10; sem isso, uma a uma pela fila. Desde a 3.7.2 a galeria do visitante não
   leva à pasta do Drive: com atalhos e subpastas o Drive não junta tudo, e quem
   não é dono da pasta de destino não entra.
@@ -71,8 +72,9 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
   o ✓, faz parte das favoritas). No visualizador, o toque duplo (ou o clique
   duplo) favorita a foto e um coração salta no ponto (6.1.0); o zoom fica na
   pinça, na lupa e no clique simples. Com o filtro "Favoritas" ligado, o topo
-  oferece "Baixar" e "Compartilhar"; este manda um link `#sel=…` com até 300
-  fotos. As favoritas ficam só no aparelho, e o link compartilhado não é
+  oferece "Baixar", "Compartilhar" e, com quatro fotos ou mais, "Fazer um
+  vídeo" (6.37.0): vertical, com música, montado no próprio aparelho.
+  "Compartilhar" manda um link `#sel=…` com até 300 fotos. As favoritas ficam só no aparelho, e o link compartilhado não é
   gravado no servidor; álbuns de família e privados continuam pedindo o passe.
   Num álbum com vários eventos, cada um conta e mostra só as suas favoritas, e
   abrir um não apaga as dos outros.

@@ -80,71 +80,8 @@ export const PROJETO_JS = `
     }
 
     // ---- QR code do projeto (#251) ----
-    // A matriz vem do servidor (GET /api/qr, src/qr.js); aqui só se desenha e
-    // se baixa — PNG em alta resolução (canvas) e SVG (vetorial), os dois com o
-    // título embaixo. O leitor tem de receber a margem de 4 módulos: ela está
-    // dentro da imagem (wm = n + 8).
-    function quebraTituloQr(texto, maxChars) {
-      const linhas = [];
-      let atual = '';
-      String(texto).split(' ').forEach(function(p) {
-        if (atual && (atual + ' ' + p).length > maxChars) { linhas.push(atual); atual = p; }
-        else atual = atual ? atual + ' ' + p : p;
-      });
-      if (atual) linhas.push(atual);
-      return linhas;
-    }
-    function geometriaQr(qr, titulo) {
-      const wm = qr.n + 8;
-      const fs = wm / 20;
-      const linhas = quebraTituloQr(titulo, Math.floor(wm * 0.92 / (fs * 0.55)));
-      return { wm: wm, fs: fs, linhas: linhas, hm: wm + fs * 0.4 + fs * 1.3 * linhas.length + fs * 0.4 };
-    }
-    function baselineQr(g, i) { return g.wm + g.fs * 0.4 + g.fs * (0.95 + 1.3 * i); }
-    function desenhaQr(canvas, qr, titulo, alvoPx) {
-      const g = geometriaQr(qr, titulo);
-      const s = Math.max(2, Math.floor(alvoPx / g.wm));
-      canvas.width = g.wm * s;
-      canvas.height = Math.ceil(g.hm * s);
-      const c = canvas.getContext('2d');
-      c.fillStyle = '#fff';
-      c.fillRect(0, 0, canvas.width, canvas.height);
-      c.fillStyle = '#000';
-      qr.linhas.forEach(function(linha, y) {
-        for (let x = 0; x < linha.length; x++) if (linha.charAt(x) === '1') c.fillRect((x + 4) * s, (y + 4) * s, s, s);
-      });
-      c.textAlign = 'center';
-      c.textBaseline = 'alphabetic';
-      g.linhas.forEach(function(t, i) {
-        let px = g.fs * s;
-        c.font = '600 ' + px + 'px Arial, Helvetica, sans-serif';
-        const larg = c.measureText(t).width;
-        if (larg > canvas.width * 0.94) { px = px * canvas.width * 0.94 / larg; c.font = '600 ' + px + 'px Arial, Helvetica, sans-serif'; }
-        c.fillText(t, canvas.width / 2, baselineQr(g, i) * s);
-      });
-    }
-    function svgDoQr(qr, titulo) {
-      const g = geometriaQr(qr, titulo);
-      let d = '';
-      qr.linhas.forEach(function(linha, y) {
-        let x = 0;
-        while (x < linha.length) {
-          if (linha.charAt(x) === '1') {
-            let f = x;
-            while (f < linha.length && linha.charAt(f) === '1') f++;
-            d += 'M' + (x + 4) + ' ' + (y + 4) + 'h' + (f - x) + 'v1h-' + (f - x) + 'z';
-            x = f;
-          } else x++;
-        }
-      });
-      const hm = Math.ceil(g.hm * 100) / 100;
-      const textos = g.linhas.map(function(t, i) {
-        return '<text x="' + (g.wm / 2) + '" y="' + baselineQr(g, i).toFixed(2) + '" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="600" font-size="' + g.fs.toFixed(3) + '" fill="#000">' + esc(t) + '</text>';
-      }).join('');
-      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + g.wm + ' ' + hm + '" width="' + (g.wm * 20) + '" height="' + Math.ceil(hm * 20) + '">'
-        + '<title>' + esc(titulo) + '</title><rect width="100%" height="100%" fill="#fff"/>'
-        + '<path d="' + d + '" fill="#000" shape-rendering="crispEdges"/>' + textos + '</svg>';
-    }
+    // O link, a marca e a cor vêm do servidor (GET /api/qr); quem desenha é
+    // src/navegador/qr.js, em PNG grande e em SVG, com o título embaixo.
     function baixaArquivoQr(blob, nome) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -204,13 +141,11 @@ export const PROJETO_JS = `
       q('#qr-fechar').addEventListener('click', fecha);
       q('#qr-png').addEventListener('click', function() {
         if (!atual) return;
-        const tela = document.createElement('canvas');
-        desenhaQr(tela, atual, atual.titulo, 1800);
-        tela.toBlob(function(blob) { if (blob) baixaArquivoQr(blob, 'qr-' + ev.slug + (capAtual ? '-' + capAtual : '') + '.png'); }, 'image/png');
+        atual.tela.toBlob(function(blob) { if (blob) baixaArquivoQr(blob, 'qr-' + ev.slug + (capAtual ? '-' + capAtual : '') + '.png'); }, 'image/png');
       });
       q('#qr-svg').addEventListener('click', function() {
         if (!atual) return;
-        baixaArquivoQr(new Blob([svgDoQr(atual, atual.titulo)], { type: 'image/svg+xml' }), 'qr-' + ev.slug + (capAtual ? '-' + capAtual : '') + '.svg');
+        baixaArquivoQr(atual.svg, 'qr-' + ev.slug + (capAtual ? '-' + capAtual : '') + '.svg');
       });
       // Trocar de capítulo depressa: só a resposta do último pedido vale.
       let ultimo = 0;
@@ -219,15 +154,16 @@ export const PROJETO_JS = `
         q('#qr-png').disabled = true;
         q('#qr-svg').disabled = true;
         try {
-          const r = await api('GET', '/api/qr?slug=' + encodeURIComponent(ev.slug) + (cap ? '&cap=' + encodeURIComponent(cap) : ''));
+          const [r] = await Promise.all([api('GET', '/api/qr?slug=' + encodeURIComponent(ev.slug) + (cap ? '&cap=' + encodeURIComponent(cap) : '')), modulo('qr')]);
+          const feito = await window.fotosQr.qrDoCartaz(r);
           if (meu !== ultimo) return null;
-          atual = r;
+          atual = feito;
           capAtual = cap;
-          const tela = q('#qr-tela');
-          tela.hidden = false;
-          desenhaQr(tela, r, r.titulo, 320);
-          tela.style.width = Math.min(tela.width, 320) + 'px';
-          tela.setAttribute('aria-label', 'QR code de ' + r.titulo);
+          feito.tela.className = 'qr-tela';
+          feito.tela.id = 'qr-tela';
+          feito.tela.setAttribute('role', 'img');
+          feito.tela.setAttribute('aria-label', 'QR code de ' + r.titulo);
+          q('#qr-tela').replaceWith(feito.tela);
           q('#qr-url').textContent = r.url;
           q('#qr-aviso').textContent = r.destino === 'projeto' ? 'Este projeto ainda não tem pasta do Drive: o QR leva à página do projeto.'
             : r.destino === 'indice' ? 'O QR leva ao índice de eventos do projeto.' : r.destino === 'capitulo' ? 'O QR leva direto a este evento.' : 'O QR leva à galeria do projeto.';

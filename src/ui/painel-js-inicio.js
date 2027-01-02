@@ -9,6 +9,18 @@ export const INICIO_JS = `
     // crase solta, em comentário ou string, encerra a string e quebra o módulo.
     // Ícones: a MESMA fonte do servidor.
     const ICONES = ${jsonParaScript(ICONES)};
+    // O que só um pedaço do painel usa (src/navegador/) vem quando é preciso, uma vez.
+    const pedidos = {};
+    function modulo(nome) {
+      if (!pedidos[nome]) pedidos[nome] = new Promise(function(ok, falha) {
+        const s = document.createElement('script');
+        s.src = MODULOS[nome];
+        s.onload = ok;
+        s.onerror = function() { delete pedidos[nome]; s.remove(); falha(new Error('sem conexão. Tente de novo.')); };
+        document.head.appendChild(s);
+      });
+      return pedidos[nome];
+    }
     // Menu "Mais ações" aberto agora (no máximo um). Declarado aqui em cima:
     // renderEventList() o fecha e roda já na inicialização.
     let menuAberto = null;

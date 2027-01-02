@@ -373,13 +373,14 @@ describe('respostas e medidas velhas', () => {
   it('o QR do capítulo anterior, chegando por último, não toma o lugar do escolhido', async () => {
     /** @type {Record<string, Function>} */
     const soltar = {};
-    const resposta = (/** @type {string} */ cap) => ({ titulo: cap || 'indice', url: 'https://fotos.test/' + cap, destino: 'capitulo', capitulos: [{ slug: 'a', nome: 'A' }, { slug: 'b', nome: 'B' }], tamanho: 21, modulos: [], linhas: [] });
+    const resposta = (/** @type {string} */ cap) => ({ titulo: cap || 'indice', url: 'https://fotos.test/' + cap, destino: 'capitulo', capitulos: [{ slug: 'a', nome: 'A' }, { slug: 'b', nome: 'B' }] });
     const p = painel([ev()], (m, url) => {
       if (!url.startsWith('/api/qr')) return [200, []];
       const cap = new URL(url, 'https://x').searchParams.get('cap') || '';
       return cap ? new Promise(r => { soltar[cap] = () => r([200, resposta(cap)]); }) : [200, resposta('')];
-    }, ['abreQr', 'desenhaQr']);
-    p.g.desenhaQr = () => {};
+    }, ['abreQr', 'modulo']);
+    p.g.modulo = async () => {};
+    /** @type {any} */ (p.window).fotosQr = { qrDoCartaz: async () => ({ tela: { setAttribute() {} }, svg: {} }) };
     await p.g.abreQr('e1');
     const janela = p.criados.find(e => e.innerHTML.includes('qr-sheet'));
     const sel = janela.querySelector('#qr-alvo');

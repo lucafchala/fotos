@@ -773,7 +773,7 @@ export const SCRIPT_ROSTO = `(function () {
         flut.textContent = t; flut.classList.add('on');
         clearTimeout(flutT); flutT = setTimeout(function () { flut.classList.remove('on'); }, tempoDoAviso(t));
       },
-      dl: null
+      zip: D.zip, dl: null
     };
   }
   function carregaDl() {

@@ -6,6 +6,7 @@
 // de repetir a explicação. Cada resposta descreve o que o código faz hoje
 // (nomes de botão iguais aos da tela); mudou o comportamento, muda aqui.
 
+import { SCRIPTS } from '../content/min.js';
 import { escape, fontFaceAlbumCSS } from '../html.js';
 import { marcaDoAlbum } from '../albuns.js';
 import { CORES_DO_ALBUM, PAPEL_DO_ALBUM } from './album.js';
@@ -170,20 +171,34 @@ const SCRIPT = `(function () {
   var secoes = Array.prototype.slice.call(document.querySelectorAll('.aj-sec'));
   var nada = document.getElementById('aj-nada');
   var cartoes = document.querySelector('.aj-temas');
+  // Quem entende erro de digitação e pergunta inteira (src/navegador/busca.js) vem no
+  // primeiro toque; até lá, todas as palavras têm de aparecer.
+  var busca = null, pedida = false;
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); }
-  campo.addEventListener('input', function () {
+  function traz() {
+    if (pedida) return;
+    pedida = true;
+    var s = document.createElement('script');
+    s.src = '${SCRIPTS.busca.path}';
+    s.onload = function () { busca = window.fotosBusca(itens.map(function (d) { return d.getAttribute('data-q'); })); filtra(); };
+    s.onerror = function () { pedida = false; s.remove(); };
+    document.head.appendChild(s);
+  }
+  function filtra() {
     var termos = norm(campo.value).split(' ').filter(Boolean);
+    var achou = busca && termos.length ? busca(campo.value).achou : itens.map(function (d) { return termos.every(function (t) { return d.getAttribute('data-q').indexOf(t) >= 0; }); });
     var algum = false;
-    itens.forEach(function (d) {
-      var ok = termos.every(function (t) { return d.getAttribute('data-q').indexOf(t) >= 0; });
-      d.hidden = !ok;
-      d.open = ok && termos.length > 0;
-      if (ok) algum = true;
+    itens.forEach(function (d, i) {
+      d.hidden = !achou[i];
+      d.open = achou[i] && termos.length > 0;
+      if (achou[i]) algum = true;
     });
     secoes.forEach(function (s) { s.hidden = !s.querySelector('details:not([hidden])'); });
     if (cartoes) cartoes.hidden = termos.length > 0;
     nada.hidden = algum;
-  });
+  }
+  campo.addEventListener('focus', traz);
+  campo.addEventListener('input', function () { traz(); filtra(); });
 })();`;
 
 /** @param {string} s */

@@ -6,6 +6,7 @@ import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqu
 import { escape, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, analyticsBeaconHTML } from '../html.js';
 import { PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, socialMetaHTML, previewDescription } from '../cartao.js';
 import { formatDateCurta, formatDatePT, sortEvents, eventYear } from '../datas.js';
+import { SCRIPTS } from '../content/min.js';
 import { perfBootScript } from '../perf-pagina.js';
 import { safeUrl } from '../urls.js';
 import { albumListado } from '../albuns.js';
@@ -529,10 +530,23 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
       }
       // "aniversario" acha "Aniversário".
       function semAcento(s){ return String(s || '').normalize('NFD').replace(/\\p{M}/gu, ''); }
-      function matches(card, q){
+      function textoDe(card){ return card.getAttribute('data-title') + ' ' + card.getAttribute('data-cat'); }
+      // A busca que perdoa erro (src/navegador/busca.js) vem quando alguém toca no campo;
+      // enquanto não chega, vale só o texto igual.
+      var busca = null, buscaPedida = false, achados = null;
+      function trazBusca(){
+        if (buscaPedida) return;
+        buscaPedida = true;
+        var s = document.createElement('script');
+        s.src = '${SCRIPTS.busca.path}';
+        s.onload = function(){ busca = /** @type {any} */ (window).fotosBusca(allCards.map(textoDe)); if (isFiltering()) apply(); };
+        s.onerror = function(){ buscaPedida = false; s.remove(); };
+        document.head.appendChild(s);
+      }
+      function matches(card, q, i){
         if (activeCat !== 'all' && card.getAttribute('data-cat') !== activeCat) return false;
         if (!q) return true;
-        return semAcento(card.getAttribute('data-title') + ' ' + card.getAttribute('data-cat')).indexOf(semAcento(q)) !== -1;
+        return achados ? achados.achou[i] : semAcento(textoDe(card)).toLowerCase().indexOf(semAcento(q)) !== -1;
       }
       function syncHeadings(){
         var heads = document.querySelectorAll('[data-year-head]');
@@ -547,10 +561,11 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
         var q = searchEl ? searchEl.value.trim().toLowerCase() : '';
         var filtering = isFiltering();
         var idx = 0, matchCount = 0;
+        achados = q && busca ? busca(q) : null;
         for (var i = 0; i < allCards.length; i++){
           var card = allCards[i], show;
           if (filtering){
-            show = matches(card, q);
+            show = matches(card, q, i);
           } else if (card.hasAttribute('data-card')){
             show = idx < shown; idx++;
           } else {
@@ -564,7 +579,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
         if (filterStatus) {
           filterStatus.classList.toggle('show', filtering);
           if (filtering && resultCount) {
-            resultCount.textContent = matchCount + ' projeto' + (matchCount !== 1 ? 's' : '') + ' encontrado' + (matchCount !== 1 ? 's' : '');
+            var s = matchCount !== 1 ? 's' : '';
+            resultCount.textContent = matchCount + ' projeto' + s + (achados && achados.parecido ? ' parecido' : ' encontrado') + s;
           }
         }
         syncHeadings();
@@ -590,7 +606,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
         } catch(_) {}
       }
 
-      if (searchEl) searchEl.addEventListener('input', function(){ shown = BATCH; apply(); });
+      if (searchEl) searchEl.addEventListener('focus', trazBusca);
+      if (searchEl) searchEl.addEventListener('input', function(){ trazBusca(); shown = BATCH; apply(); });
       if (chips) chips.addEventListener('click', function(ev){
         var chip = ev.target.closest('[data-cat]');
         if (!chip) return;
@@ -636,7 +653,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
       try {
         var qp = new URLSearchParams(location.search);
         var qVal = qp.get('q'), catVal = qp.get('cat');
-        if (qVal && searchEl) searchEl.value = qVal;
+        if (qVal && searchEl) { searchEl.value = qVal; trazBusca(); }
         if (catVal && chips) {
           var chipEls = chips.querySelectorAll('.chip'), found = null;
           for (var ci = 0; ci < chipEls.length; ci++) {

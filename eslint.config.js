@@ -34,6 +34,12 @@ export default [
     },
   },
   {
+    // Roda no navegador (src/navegador/, tsconfig.navegador.json): quem acha nome que não
+    // existe ali é o tsc, com os tipos do DOM.
+    files: ['src/navegador/**/*.js'],
+    rules: { 'no-undef': 'off' },
+  },
+  {
     // The suite was previously unlinted, so a typo'd global or an unused import
     // in a test only surfaced as a confusing runtime failure. Same rules as src,
     // plus the Node/Vitest globals the tests legitimately reach for.
@@ -55,6 +61,8 @@ export default [
         Buffer: 'readonly',
         structuredClone: 'readonly',
         globalThis: 'readonly',
+        File: 'readonly',
+        WritableStream: 'readonly',
         // Válidos tanto em node quanto no workerd, então servem para as duas
         // suítes (`unit` e `workers`).
         setTimeout: 'readonly',

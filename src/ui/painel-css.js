@@ -456,7 +456,10 @@ export const PAINEL_CSS = `
     /* photo list */
     .photo-list{display:flex;flex-direction:column;gap:.5rem;margin-bottom:.625rem}
     .photo-row-inner{display:flex;align-items:center;gap:.5rem}
-    .photo-num{font-size:.7rem;font-weight:600;color:var(--text3);width:1rem;flex-shrink:0;text-align:center}
+    .photo-num{display:grid;place-items:center;width:28px;height:44px;margin-left:-.35rem;flex-shrink:0;border:0;background:none;color:var(--text3);cursor:grab;touch-action:none;border-radius:6px}
+    .photo-num:hover{color:var(--text)}
+    .arrastando{opacity:.35}
+    .sortable-drag{cursor:grabbing}
     .photo-row-inner input{flex:1;background:var(--bg2);border:1px solid var(--borda-campo);color:var(--text);padding:.65rem .75rem;border-radius:7px;font-size:.82rem;outline:none;transition:border-color .2s;min-width:0}
     .photo-row-inner input:focus{border-color:#9a9a9a}
     .photo-mini{width:36px;height:36px;border-radius:5px;object-fit:cover;flex-shrink:0;background:var(--bg3);display:none}

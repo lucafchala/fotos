@@ -1,60 +1,40 @@
-// A retrospectiva (src/ui/retro-js.js, mp4-js.js, retro.js): o arquivo de vídeo por dentro, o
-// roteiro da história e o que a busca pelo rosto devolve para o zoom. O que só o navegador
-// prova (tocar, pausar, compartilhar, o vídeo tocável) está em scripts/verifica-retro.mjs.
+// A retrospectiva (src/navegador/retro/, src/ui/retro.js): o roteiro da história, o compasso da
+// música e o que a busca pelo rosto devolve para o zoom. O que só o navegador prova (tocar,
+// pausar, compartilhar, o vídeo tocável) está em scripts/verifica-retro.mjs.
 
 import { describe, it, expect, vi } from 'vitest';
-import { MP4_JS } from '../src/ui/mp4-js.js';
-import { RETRO_JS } from '../src/ui/retro-js.js';
 import { buscaPorRosto } from '../src/rosto.js';
+import { SUBIDA_JS } from '../src/ui/subida.js';
 
-describe('o MP4 feito no aparelho', () => {
-  const { mp4 } = new Function(`${MP4_JS}; return { mp4 };`)();
-  const quadros = [[1, 2, 3, 4, 5], [6, 7], [8, 9, 10], [11, 12, 13, 14]].map((d, i) => ({ dados: Uint8Array.from(d), chave: i % 2 === 0 }));
-  const le = async () => new Uint8Array(await mp4(1080, 1920, quadros, Uint8Array.from([1, 66, 0, 40])).arrayBuffer());
-  const u32 = (/** @type {Uint8Array} */ b, /** @type {number} */ i) => new DataView(b.buffer, b.byteOffset).getUint32(i);
-  /** As caixas de um trecho: nome → [início do conteúdo, fim]. @param {Uint8Array} b @param {number} i @param {number} f */
-  function caixas(b, i, f) {
-    /** @type {Record<string, [number, number]>} */
-    const r = {};
-    while (i < f) { const n = u32(b, i); expect(n).toBeGreaterThanOrEqual(8); r[String.fromCharCode(...b.slice(i + 4, i + 8))] = [i + 8, i + n]; i += n; }
-    expect(i).toBe(f);
-    return r;
-  }
+// O mínimo de navegador para carregar os módulos: aqui só se escolhem cenas, não se pinta.
+vi.stubGlobal('matchMedia', () => ({ matches: false }));
+const { monta } = await import('../src/navegador/retro/cenas.js');
+const { BATIDA } = await import('../src/navegador/retro/trilha.js');
+const { redeLenta } = await import('../src/navegador/rede.js');
 
-  it('o índice vem antes dos dados e aponta para o primeiro quadro', async () => {
-    const b = await le(), topo = caixas(b, 0, b.length);
-    expect(Object.keys(topo)).toEqual(['ftyp', 'moov', 'mdat']);
-    const trak = caixas(b, ...caixas(b, ...topo.moov).trak), minf = caixas(b, ...caixas(b, ...trak.mdia).minf), stbl = caixas(b, ...minf.stbl);
-    expect(u32(b, stbl.stco[0] + 8)).toBe(topo.mdat[0]);
-    expect([...b.slice(...topo.mdat)]).toEqual(quadros.flatMap(q => [...q.dados]));
-    // Tamanho de cada quadro, e quais são os inteiros (é por eles que o player avança).
-    expect(u32(b, stbl.stsz[0] + 8)).toBe(4);
-    expect([0, 1, 2, 3].map(i => u32(b, stbl.stsz[0] + 12 + i * 4))).toEqual([5, 2, 3, 4]);
-    expect([u32(b, stbl.stss[0] + 4), u32(b, stbl.stss[0] + 8), u32(b, stbl.stss[0] + 12)]).toEqual([2, 1, 3]);
-  });
-
-  it('diz a duração e o tamanho certos', async () => {
-    const b = await le(), moov = caixas(b, ...caixas(b, 0, b.length).moov), trak = caixas(b, ...moov.trak);
-    const escala = u32(b, moov.mvhd[0] + 12), dur = u32(b, moov.mvhd[0] + 16);
-    expect(dur / escala).toBeCloseTo(4 / 30);
-    expect([u32(b, trak.tkhd[1] - 8) / 65536, u32(b, trak.tkhd[1] - 4) / 65536]).toEqual([1080, 1920]);
+describe('a rede lenta tem uma definição só', () => {
+  it('a do módulo e a que vai à página como texto respondem igual', () => {
+    const casos = [undefined, {}, { saveData: true }, { effectiveType: '4g' }, { effectiveType: '3g' }, { effectiveType: 'slow-2g' }, { effectiveType: '4g', saveData: true }];
+    for (const connection of casos) {
+      const daPagina = new Function('navigator', `${SUBIDA_JS}; return redeLenta();`)({ connection });
+      vi.stubGlobal('navigator', { connection });
+      expect(redeLenta(), JSON.stringify(connection)).toBe(daPagina);
+    }
+    vi.stubGlobal('navigator', {});
   });
 });
 
 describe('o roteiro da história', () => {
-  // O script roda com o mínimo de navegador: só o monta(), que escolhe cenas e fotos.
-  /** @type {any} */
-  const janela = {};
-  new Function('window', 'document', 'matchMedia', 'navigator', 'addEventListener', RETRO_JS.texto)(janela, { createElement: () => ({ getContext: () => null }) }, () => ({ matches: false }), {}, () => {});
-  const monta = janela.fotosRetro.monta;
   const evento = (/** @type {string} */ nome, /** @type {string} */ ano, /** @type {number} */ n, extra = {}) => ({ nome, ano, fotos: Array.from({ length: n }, (_, i) => ({ id: `${nome}-${i}`, k: 'k', sim: 97, ...extra })) });
   const base = { titulo: 'Álbum', selo: 'Selo', endereco: 'album.test' };
   const grupos = (/** @type {any} */ r) => r.cenas.map((/** @type {any} */ c) => c.grupo).filter((/** @type {string} */ g, /** @type {number} */ i, /** @type {string[]} */ a) => a[i - 1] !== g);
 
-  it('as cenas se emendam sem buraco, e o total é a soma', () => {
+  it('as cenas se emendam sem buraco, no compasso da música', () => {
     const r = monta({ ...base, pessoal: true, total: 30, nEventos: 8, eventos: Array.from({ length: 8 }, (_, i) => evento(`E${i}`, '2026', 3)) });
     let t = 0;
     for (const c of r.cenas) { expect(c.ini).toBeCloseTo(t); t += c.dur; }
+    // A foto troca na batida: toda cena começa em meia batida inteira.
+    for (const c of r.cenas) expect(Math.abs(c.ini / BATIDA * 2 - Math.round(c.ini / BATIDA * 2)), c.grupo).toBeLessThan(1e-6);
     expect(r.total).toBeCloseTo(t);
     // Cabe num story (60 s), com folga.
     expect(r.total).toBeLessThan(35);
@@ -81,6 +61,15 @@ describe('o roteiro da história', () => {
     expect(montagem.filter((/** @type {any} */ c) => !c.fotos.length).map((/** @type {any} */ c) => c.fala)).toEqual(['2023', '2024', '2025', '2026']);
     expect(r.cenas.at(-1).fotos).toHaveLength(12);
     expect(r.total).toBeLessThan(60);
+  });
+
+  it('a das favoritas mostra cada foto marcada, e para de crescer antes de um minuto', () => {
+    const favoritas = (/** @type {number} */ n) => monta({ ...base, melhores: true, eventos: [evento('', '', n)] });
+    const dez = favoritas(10);
+    const vistas = new Set(dez.cenas.flatMap((/** @type {any} */ c) => c.fotos.map((/** @type {any} */ v) => v.ev.fotos[v.i % v.ev.fotos.length].id)));
+    expect(vistas.size).toBe(10);
+    expect(favoritas(4).total).toBeGreaterThan(8);
+    expect(favoritas(300).total).toBeLessThan(60);
   });
 });
 

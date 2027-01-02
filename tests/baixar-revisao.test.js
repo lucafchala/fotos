@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { FOLHA_HTML, FOLHA_CSS } from '../src/ui/folha.js';
+import { juntaEmZip } from '../src/navegador/zip.js';
 import { domFalso, assenta } from './helpers/dom-falso.js';
 
 const IDS = Array.from({ length: 5 }, (_, i) => 'IDDAFOTO_DE_TESTE_0' + i);
@@ -35,13 +36,15 @@ function monta({ aparelho = 'computador', status = () => 200 } = {}) {
   const ponte = {
     D: { slug: 'album', cap: '', amigavel: null }, fotos: [], fav: new Set(), vistas: [], folha: dom.el('g-folha'),
     favoritas: () => [], enderecoDaFoto: () => '/', semExt: (/** @type {string} */ n) => n.replace(/\.[^.]+$/, ''), extDoNome: () => 'jpg',
-    fmtBytes: (/** @type {number} */ n) => (n ? n + ' B' : ''), noTopo: () => false, empilha() {}, avisa: (/** @type {string} */ t) => avisos.push(t), dl: /** @type {any} */ (null),
+    fmtBytes: (/** @type {number} */ n) => (n ? n + ' B' : ''), noTopo: () => false, empilha() {}, avisa: (/** @type {string} */ t) => avisos.push(t), zip: '/zip.js', dl: /** @type {any} */ (null),
   };
   dom.document.currentScript = { galeriaX: ponte };
+  // O <script> do ZIP "chega" logo depois de posto na página, com o módulo de verdade.
+  dom.document.aoInserir = (/** @type {any} */ c) => { if (c.tagName === 'SCRIPT') globalThis.setTimeout(() => { dom.window.fotosZip = { juntaEmZip }; c.onload(); }, 0); };
   dom.roda(GALERIA_EXTRA_JS.texto);
   const botao = (/** @type {string} */ texto) => dom.el('g-folha-ops').querySelectorAll('button').find((/** @type {any} */ b) => b.textContent.includes(texto));
   const msg = () => dom.el('g-folha-msg').textContent;
-  const passa = async () => { for (let i = 0; i < 8; i++) { await assenta(); await new Promise(r => setTimeout(r, 2)); } };
+  const passa = async () => { for (let i = 0; i < 20; i++) { await assenta(); await new Promise(r => setTimeout(r, 2)); } };
   return { dom, dl: ponte.dl, pedidos, baixados, avisos, lotes, botao, msg, passa };
 }
 const nome = (/** @type {string} */ u) => Number(u.match(/TESTE_0(\d)/)?.[1]);

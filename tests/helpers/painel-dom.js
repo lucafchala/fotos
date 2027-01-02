@@ -16,7 +16,7 @@ function elemento() {
     },
     setAttribute: (k, v) => attrs.set(k, String(v)), getAttribute: k => attrs.has(k) ? attrs.get(k) : null,
     removeAttribute: k => attrs.delete(k), hasAttribute: k => attrs.has(k),
-    ouvintes: /** @type {Record<string, Function>} */ ({}), addEventListener(t, fn) { this.ouvintes[t] = fn; }, removeEventListener() {}, appendChild(f) { return f; }, append() {}, insertBefore() {}, replaceChildren() {}, remove() {},
+    ouvintes: /** @type {Record<string, Function>} */ ({}), addEventListener(t, fn) { this.ouvintes[t] = fn; }, removeEventListener() {}, appendChild(f) { return f; }, append() {}, insertBefore() {}, replaceChildren() {}, replaceWith() {}, remove() {},
     // O mesmo seletor devolve o mesmo filho: o teste lê o que a função escreveu nele.
     querySelector(s) { if (!achados.has(s)) achados.set(s, elemento()); return achados.get(s); }, querySelectorAll: () => [], closest: () => null, matches: () => false, contains: () => false,
     getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }), focus() {}, blur() {}, click() {}, select() {}, scrollIntoView() {}, scrollTo() {},
@@ -61,7 +61,7 @@ export function painel(eventos, api = () => [200, {}], nomes = [], troca = {}) {
     requestAnimationFrame: fn => setTimeout_(fn, 0), ResizeObserver: undefined, ...troca,
   };
   const g = new Function(...Object.keys(ambiente), inline + '\n' + PAINEL_JS.texto + `\nreturn { ${saida} };`)(...Object.values(ambiente));
-  return { g, el, criados, pedidos, location, relogio, aviso: () => el('toast').textContent };
+  return { g, el, window, criados, pedidos, location, relogio, aviso: () => el('toast').textContent };
 }
 
 /** Deixa as respostas pendentes do fetch de mentira chegarem. */

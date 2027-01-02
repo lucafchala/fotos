@@ -1033,15 +1033,6 @@ ${troca}
 .al-hero:not(.al-sem-foto) .al-hero-txt::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.86) 6rem,rgba(0,0,0,.92))}
 .al-hero-txt>*{position:relative}
 .al-hero .al-tit{font-size:clamp(2.5rem,9vw,4.5rem);margin:.5rem 0 0}
-/* No celular a foto deitada virava um recorte ampliado, escondido atrás do texto. Aqui ela
-   fica inteira numa faixa no alto, e o texto começa onde a sombra já dá 4.5:1. */
-@media (max-width:700px){
-.al-hero:not(.al-sem-foto){--faixa:clamp(230px,38svh,420px)}
-.al-hero:not(.al-sem-foto) .al-slides{position:absolute;inset:0 0 auto;height:var(--faixa);overflow:hidden}
-.al-hero:not(.al-sem-foto) .al-slides::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,10,10,0) 40%,rgba(10,10,10,.86) calc(100% - 5rem),var(--bg))}
-.al-hero:not(.al-sem-foto) .al-hero-txt{align-self:flex-start;padding-top:calc(var(--faixa) - 5rem)}
-.al-hero:not(.al-sem-foto) .al-hero-txt::before{content:none}
-}
 .al-desce{position:absolute;z-index:1;left:50%;bottom:.5rem;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;width:44px;height:44px;color:var(--mudo);font-size:1.4rem}
 .ix-dono+.al-hero{min-height:calc(100svh - 40px)}`;
 }
