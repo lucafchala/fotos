@@ -1,6 +1,20 @@
 // Gestos de dedo de verdade (pelo protocolo do Chromium, e não eventos inventados na página) e o
 // que se vê do visor de fotos, para os roteiros.
-/* global document, innerWidth */
+/* global document, innerWidth, scrollY, requestAnimationFrame */
+
+/**
+ * Espera a página parar de rolar. Depois de um dedo que desliza ela segue por inércia, e numa
+ * máquina lenta por bem mais tempo; o toque seguinte só a pararia.
+ * @param {import('playwright-core').Page} page
+ */
+const parada = page => page.evaluate(() => /** @type {Promise<void>} */ (new Promise(pronto => {
+  let y = NaN, desde = 0;
+  const olha = (/** @type {number} */ t) => {
+    if (scrollY !== y) { y = scrollY; desde = t; } else if (t - desde > 250) { pronto(); return; }
+    requestAnimationFrame(olha);
+  };
+  requestAnimationFrame(olha);
+})));
 
 /** @param {import('playwright-core').Page} page */
 export async function dedos(page) {
@@ -17,6 +31,7 @@ export async function dedos(page) {
       for (let i = 1; i <= 8; i++) { await manda('touchMove', [{ x: de[0] + (para[0] - de[0]) * i / 8, y: de[1] + (para[1] - de[1]) * i / 8 }]); await page.waitForTimeout(12); }
       await manda('touchEnd');
       await page.waitForTimeout(500);
+      await parada(page);
     },
     /** Segura em (x, y) e passa por cada ponto, sem soltar. Devolve quem solta. @param {number} x @param {number} y @param {[number, number][]} [caminho] */
     segura: async (x, y, caminho = []) => {
