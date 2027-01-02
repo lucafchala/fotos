@@ -8,7 +8,7 @@ Quando o número sobe, e em que nível, está no comentário de `VERSAO`
 (`src/config.js`). `tests/versao.test.js` reprova se `package.json`, `VERSAO` e a
 primeira seção daqui divergirem, ou se o README ficar para trás.
 
-## [6.37.1] — ainda não publicada
+## [6.37.1] — 02/01/2027
 
 - **Painel: a janela não fecha mais na cara de quem já está digitando.** Num computador lento, abrir "Indicar a foto" e começar a escrever podia jogar o foco para o botão "Fechar": a barra de espaço ou o Enter fechavam a janela, sem enviar. Vale para todas as janelas do painel.
 
