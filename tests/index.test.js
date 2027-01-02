@@ -732,10 +732,12 @@ describe('contagem de visita da página de projeto', () => {
   it('a página buscada antes do clique avisa quando abre, e a visita conta aí, uma vez', async () => {
     const { res, env } = await pede({ 'Sec-Purpose': 'prefetch' });
     const html = await res.text(), nonce = /nonce-([^']+)'/.exec(res.headers.get('Content-Security-Policy'))[1];
-    expect(html).toMatch(new RegExp(`<script nonce="${nonce.replace(/[+/=]/g, '\\$&')}">[^<]*\\?abriu[^<]*</script></body>`));
-    const { res: aviso } = await pede({}, '?abriu', env);
-    expect(aviso.status).toBe(204);
-    const cookie = aviso.headers.get('Set-Cookie') || '';
+    const aviso = html.slice(html.lastIndexOf('<script '), html.lastIndexOf('</body>'));
+    expect(aviso).toContain(`<script nonce="${nonce}">`);
+    expect(aviso).toContain("fetch(location.pathname+'?abriu'");
+    const { res: aberta } = await pede({}, '?abriu', env);
+    expect(aberta.status).toBe(204);
+    const cookie = aberta.headers.get('Set-Cookie') || '';
     expect(cookie).toContain('fv_casamento-ana=1');
     expect(await readCounter(env, 'views:casamento-ana')).toBe(1);
     await pede({ Cookie: 'fv_casamento-ana=1' }, '?abriu', env);
