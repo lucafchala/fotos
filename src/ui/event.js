@@ -1178,7 +1178,8 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
     function cImgError(el) { el.style.opacity = '0'; if (window.cImgSettled) cImgSettled(); }
     document.addEventListener('error', function(e) {
       var t = e.target;
-      if (!t || !t.dataset) return;
+      // O visor cuida das fotos dele: recusada a maior, fica a que estava à vista.
+      if (!t || !t.dataset || t.closest('.pswp')) return;
       if (voltaCapa(t)) return;
       if (t.dataset.onload === 'conferirCapaDeVideo' && conferirCapaDeVideo(t, true)) return;
       if (t.dataset.onerror === 'heroImgError') heroImgError(t);

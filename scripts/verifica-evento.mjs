@@ -359,6 +359,8 @@ try {
     await page.waitForTimeout(300);
     const l = await vista(page.locator(NO_VISOR)), c = await vista(page.locator('#c-img'));
     registra(l.ok && c.ok && l.src.includes('/1600?') && larguras(estado).length > 1 && estado.fotos.length === 0, 'tela grande, recusada a maior: fica a de 1600, pela rota, sem ir ao lh3', { l, c, pedidas: larguras(estado), lh3: estado.fotos });
+    const capas = await page.evaluate(() => /** @type {string[]} */ (new Function('return PHOTOS')()).filter(u => !/\/f\//.test(u)).length);
+    registra(capas === 0, 'tela grande, recusada a maior: as outras capas seguem pela rota', capas);
     await ctx.close();
   });
   await cenario('Tela grande: economia de dados', async () => {
