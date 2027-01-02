@@ -46,7 +46,7 @@ describe('"Há um ano" no álbum', () => {
       event: { slug: 'a', title: 'Álbum', accessType: 'public', galeriaAbertura: 'x', capasEventos: { b: 'CAPA_ESCOLHIDA_01' } }, titulo: 'Álbum', ...d, ocultasSet: new Set(['CAPA_OCULTA_0001']),
       restrito: false, indexavel: true, origem: 'https://x.test', barraDono: '', avisoTrunc: '', botaoRosto: false, rostoDialog: '', scripts: '', nonce: 'n', assina: () => 'k', hoje: HOJE, ...extra,
     }));
-    const parte = (/** @type {string} */ h) => h.match(/<section class="al-sec al-ha"[\s\S]*?<\/section>/)?.[0] || '';
+    const parte = (/** @type {string} */ h) => { const i = h.indexOf('<section class="al-sec al-ha"'); return i < 0 ? '' : h.slice(i, h.indexOf('</section>', i)); };
     const h = parte(pagina());
     expect(nomes(h).sort()).toEqual(['Copa', 'Junina']);
     expect(h).toContain('/f/CAPA_ESCOLHIDA_01/');

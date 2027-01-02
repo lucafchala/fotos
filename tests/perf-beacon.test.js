@@ -448,7 +448,7 @@ describe('perfBootScript — os erros desde o começo, a medida à parte', () =>
   const js = perfBootScript('event', true, 'N0NCE');
 
   it('busca quem mede só nas visitas sorteadas, sem disputar a rede com as fotos', () => {
-    const corpo = js.replace(/^<script[^>]*>|<\/script>$/g, '');
+    const corpo = js.slice(js.indexOf('>') + 1, js.lastIndexOf('</script>'));
     const roda = (/** @type {number} */ sorte) => {
       /** @type {any[]} */
       const postos = [];

@@ -19,7 +19,12 @@ const blocos = pagina => [...pagina.matchAll(BLOCO)].map(m => ({ tag: m[1], atri
 const essencia = b => (b.tag === 'script' && /\b(?:type|src)=/.test(b.atributos) ? b.corpo
   : transformSync(b.corpo, { loader: b.tag === 'style' ? 'css' : 'js', minify: true, legalComments: 'none', charset: 'utf8' }).code);
 /** O que há fora de <script>, <style> e comentário. @param {string} pagina */
-const resto = pagina => pagina.replace(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g, '');
+function resto(pagina) {
+  const partes = [];
+  let i = 0;
+  for (const m of pagina.matchAll(/<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1>/g)) { partes.push(pagina.slice(i, m.index)); i = m.index + m[0].length; }
+  return partes.concat(pagina.slice(i)).join('');
+}
 
 const soltos = { SCRIPT_NOVAS: SCRIPT_NOVAS('album'), SCRIPT_ROSTO, SCRIPT_VISOR, SCRIPT_AVISO, SCRIPT_BUSCA, SCRIPT_ENVIO, SCRIPT_ENVIO_PAGINA, SCRIPT_TROCA, SCRIPT_ENVIAR };
 const TODAS = {
@@ -51,6 +56,16 @@ describe('o que não é comentário fica', () => {
       '<script nonce="N">const T = "// oi /* x */ <!-- y -->"; f(a / b); // no fim da linha fica</script>',
     ];
     for (const p of igual) expect(semComentarios(p)).toBe(p);
+  });
+  it('código entre dois comentários fica, mesmo começando com um', () => {
+    const js = ['  /** @type {any} */ (window).x = 1;', 'f();', '/* some */', '  /*', '   * some', '   */', 'g();', '// some', 'h(/* fica */);'];
+    expect(semComentarios(`<script nonce="N">\n${js.join('\n')}\n</script>`)).toBe('<script nonce="N">\n  /** @type {any} */ (window).x = 1;\nf();\ng();\nh(/* fica */);\n</script>');
+  });
+  it('comentário sem fim fica como está, e muitos deles não travam', () => {
+    for (const p of ['<p>a</p><!-- aberto <script>x</script>', '<script>\n/* aberto\nx();\n</script>', '<style>a{} /* aberto</style>']) expect(semComentarios(p)).toBe(p);
+    const t = Date.now();
+    for (const s of ['<!--', '<script', '<style>', '<script>\n/*\n']) semComentarios(s.repeat(60_000));
+    expect(Date.now() - t).toBeLessThan(1500);
   });
   it('vale para toda página que passa por html(), e a de projeto encolhe de verdade', async () => {
     const antes = paginas().event;
