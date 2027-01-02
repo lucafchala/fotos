@@ -5,6 +5,7 @@ import { PERSON_LD, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H }
 import { formatDatePT, formatDateCurta, hojeEmSaoPaulo } from '../datas.js';
 import { youtubeMaisFrom, tagsTopoFrom, safeUrl } from '../urls.js';
 import { ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN } from '../termos.js';
+import { SCRIPTS } from '../content/min.js';
 import { perfBootScript } from '../perf-pagina.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
@@ -658,18 +659,6 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .cookie-notice a:hover{text-decoration:underline}
     .cookie-notice button{flex-shrink:0;min-height:44px;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;padding:0 1rem;border-radius:8px;font-size:.8125rem;font-weight:500;cursor:pointer;transition:background-color .16s var(--ease)}
     .cookie-notice button:hover{background:color-mix(in srgb,var(--cta-bg) 88%,var(--text))}
-    /* lightbox — chrome sits on a full-bleed dark scrim, same "always dark,
-       contrast against the photo not the page" rule as the carousel controls. */
-    .lightbox-ov{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:90;display:none;align-items:center;justify-content:center}
-    .lightbox-ov.open{display:flex}
-    /* A tela inteira é a caixa, e a foto cabe nela (contain): trocar de foto
-       não mexe em layout. Clique
-       na faixa fora da foto fecha, como no fundo (lbForaDaFoto). */
-    #lb-img{width:100%;height:100%;object-fit:contain;transition:transform .2s ease;touch-action:pan-y}
-    .lb-close{position:absolute;top:1rem;right:1rem;background:rgba(0,0,0,.55);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:1.4rem;line-height:1;cursor:pointer;z-index:2}
-    .lb-prev{left:1rem}.lb-next{right:1rem}
-    /* right:auto: sem ele, o right do .c-count esticava o contador numa barra. */
-    #lb-count{bottom:1rem;right:auto;left:50%;transform:translateX(-50%)}
     @media (prefers-reduced-motion: reduce){
       *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
       .banner-dot{animation:none}
@@ -1011,19 +1000,6 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     </div>
   </div>` : ''}
 
-  <!-- LIGHTBOX -->
-  <div class="modal-ov lightbox-ov" id="lightbox" role="dialog" aria-modal="true" aria-label="Foto ampliada">
-    <button class="lb-close" id="lb-fechar" data-action="closeLightbox" aria-label="Fechar">×</button>
-    <button class="c-btn lb-prev" data-action="cGoPrev" aria-label="Anterior" style="display:none">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-    </button>
-    <img id="lb-img" alt="">
-    <button class="c-btn lb-next" data-action="cGoNext" aria-label="Próxima" style="display:none">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-    </button>
-    <div class="c-count" id="lb-count" style="display:none"></div>
-  </div>
-
   <aside class="cookie-notice" id="cookie-notice" aria-label="Aviso de cookies">
     <span>Usamos cookies essenciais e medição anônima de acesso. <a href="/privacidade">Saiba mais</a>.</span>
     <button id="cookie-ok" type="button">Entendi</button>
@@ -1108,45 +1084,39 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     const ALERT_EXPIRES  = ${alertExpiresJSON};
 
     let lastFocused = null;
-    // Foto corrente do carrossel/lightbox. Declarada aqui em cima, antes de
-    // qualquer função que a leia: o clique delegado logo abaixo já a usa.
+    // Foto corrente do carrossel. Declarada aqui em cima, antes de qualquer
+    // função que a leia: o clique delegado logo abaixo já a usa.
     let cur = 0;
-    // Lightbox ampliado? O clique delegado também lê (fora da foto só fecha sem zoom).
-    let lbZoomed = false;
 
 ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
     const subida = subidaDeFoto();
-    const LB_ZOOM = 2.2;
     // A largura que o endereço pede; 0 = foto de fora, que não tem versões.
     function larguraDaUrl(u) {
       const r = ROTA_FOTO.exec(u || '');
       const m = r ? [0, r[3]] : /=w([0-9]+)(?:-rw)?$/.exec(u || '');
       return m ? Number(m[1]) : 0;
     }
-    // Leva o <img> para a versão que cobre a foto com esse zoom. Parada na tela (zoom 1),
-    // espera um instante e só com a rede boa; ampliada, na hora.
-    function sobeFoto(img, zoom) {
+    // A foto parada na página vai para a versão que cobre a caixa dela: depois de um
+    // instante, só com a rede boa, e depois do carregamento, para a maior não disputar a
+    // rede com o resto da página. Em tela cheia, quem cuida disso é o visor.
+    function sobeFoto(img) {
       const i = cur, tem = larguraDaUrl(img.currentSrc || img.src);
       subida.agenda(function(maior) {
-        if (!tem || !img.naturalWidth || (zoom === 1 && (lbZoomed || redeLenta()))) return false;
-        const px = pixelsNaTela(img) * zoom;
-        const w = larguraQueCobre(px, redeLenta() ? PHOTO_MAIORES.slice(0, 1) : PHOTO_MAIORES);
+        if (!tem || !img.naturalWidth || redeLenta() || document.querySelector('.pswp')) return false;
+        const px = pixelsNaTela(img), w = larguraQueCobre(px, PHOTO_MAIORES);
         if (px <= tem || w <= tem) return false;
         maior.src = urlNaLargura(PHOTOS[i], w, PHOTO_WEBP, LH3, PHOTO_MAX_SUFFIX);
         return true;
       }, function(maior) {
-        if (cur !== i || lbZoomed !== (zoom > 1)) return;
+        if (cur !== i) return;
         soltaSrcset(img);
         img.src = maior.src;
-      }, zoom > 1 ? 0 : undefined);
+      });
     }
-    // A que está à vista: a ampliada ou a da página. Depois do carregamento, para a
-    // maior não disputar a rede com o resto da página.
     function fotoParada(img) {
-      const aberto = document.getElementById('lightbox').classList.contains('open');
-      if (!img || aberto !== (img.id === 'lb-img')) return;
-      if (document.readyState === 'complete') sobeFoto(img, 1);
-      else addEventListener('load', function() { sobeFoto(img, 1); }, { once: true });
+      if (!img) return;
+      if (document.readyState === 'complete') sobeFoto(img);
+      else addEventListener('load', function() { sobeFoto(img); }, { once: true });
     }
 
     // ---- Delegated handlers (CSP: no inline on* attributes) ----
@@ -1218,7 +1188,7 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
       if (!t || !t.dataset) return;
       if (t.dataset.onload === 'cImgLoad') cImgLoad(t);
       else if (t.dataset.onload === 'conferirCapaDeVideo') conferirCapaDeVideo(t, false);
-      if (t.id === 'c-img' || t.id === 'lb-img' || t.closest('.hero-foto')) fotoParada(t);
+      if (t.id === 'c-img' || t.closest('.hero-foto')) fotoParada(t);
     }, true);
     // A capa pode ter falhado antes de este script existir: a rota é do próprio
     // site, e um 404 volta mais rápido que o resto da página.
@@ -1238,8 +1208,6 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
       // no celular o toque fora é acidental e apagaria um formulário longo.
       if (t.id === 'rem-modal') { if (!remTemDados()) closeRemModal(); return; }
       if (t.id === 'soon-modal') { closeSoonModal(); return; }
-      if (t.id === 'lightbox') { closeLightbox(); return; }
-      if (t.id === 'lb-img' && !lbZoomed && lbForaDaFoto(t, e.clientX, e.clientY)) { closeLightbox(); return; }
       var el = t.closest('[data-action]');
       if (!el) return;
       switch (el.dataset.action) {
@@ -1254,7 +1222,6 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
         case 'closeRemModal': closeRemModal(); break;
         case 'submitRemoval': submitRemoval(); break;
         case 'closeSoonModal': closeSoonModal(); break;
-        case 'closeLightbox': closeLightbox(); break;
         case 'toggleDriveName': toggleDriveName(); break;
         case 'retryDriveLink': retryDriveLink(); break;
         case 'showDriveEmail': showDriveEmail(); break;
@@ -2046,7 +2013,6 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
       if (!PHOTOS.length) return;
       cur = ((n % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
       subida.larga();
-      lbResetZoom();
       const img = document.getElementById('c-img');
       const car = document.getElementById('carousel');
       if (img) {
@@ -2065,84 +2031,42 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
       const cnt = document.getElementById('c-count');
       if (cnt) cnt.textContent = (cur + 1) + ' / ' + PHOTOS.length;
       preloadAround();
-      const lb = document.getElementById('lightbox');
-      if (lb && lb.classList.contains('open')) {
-        const lbImg = document.getElementById('lb-img'); if (lbImg) { lbImg.src = fotoUrl(cur); lbImg.setAttribute('alt', ALTS[cur] || ''); }
-        const lbCnt = document.getElementById('lb-count'); if (lbCnt) lbCnt.textContent = (cur + 1) + ' / ' + PHOTOS.length;
-      }
     }
     function cGo(dir) { if (window.perfCount) window.perfCount('navCount'); cGoto(cur + dir); }
 
-    // ---- Lightbox (preview photos only — not the Drive delivery flow) ----
-    let lbLastFocused = null;
+    // ---- A foto em tela cheia (src/navegador/visor.js, o PhotoSwipe da galeria) ----
+    let visorPedido = null;
+    function trazVisor() {
+      if (!visorPedido) visorPedido = new Promise(function(ok, falha) {
+        const s = document.createElement('script');
+        s.src = '${SCRIPTS.visor.path}';
+        s.onload = function() { ok(window.fotosVisor); };
+        s.onerror = function() { visorPedido = null; s.remove(); falha(new Error('rede')); };
+        document.head.appendChild(s);
+      });
+      return visorPedido;
+    }
     function openLightbox(i) {
       if (!PHOTOS.length) return;
-      lbLastFocused = document.activeElement;
-      document.getElementById('lightbox').classList.add('open');
-      document.body.style.overflow = 'hidden';
-      document.querySelector('.lb-prev').style.display = PHOTOS.length > 1 ? '' : 'none';
-      document.querySelector('.lb-next').style.display = PHOTOS.length > 1 ? '' : 'none';
-      document.getElementById('lb-count').style.display = PHOTOS.length > 1 ? '' : 'none';
-      lbResetZoom();
-      cGoto(i);
-      // O foco entra no visualizador: sem isto, o Tab andava pela página atrás.
-      document.getElementById('lb-fechar').focus();
+      const img = /** @type {HTMLImageElement | null} */ (document.querySelector('.hero-foto img, #c-img'));
+      trazVisor().then(function(v) {
+        return v.abre(PHOTOS.map(function(_, k) {
+          return {
+            url: function(w) { return urlNaLargura(PHOTOS[k], w, PHOTO_WEBP, LH3, PHOTO_MAX_SUFFIX); },
+            mini: function() { return (k === cur && img && img.currentSrc) || fotoUrl(k); },
+            get el() { return k === cur ? img : null; }, alt: ALTS[k] || ''
+          };
+        }), i, {
+          leves: PHOTO_WS, maiores: PHOTO_MAIORES, ciclo: true, aoFalhar: capasNoLh3,
+          // A página acompanha: ao fechar, é a foto que se via.
+          aoTrocar: function(k) { if (k !== cur) { if (window.perfCount) window.perfCount('navCount'); cGoto(k); } }
+        });
+      }).catch(function() { /* sem rede, a foto da página continua */ });
     }
-    function closeLightbox() {
-      document.getElementById('lightbox').classList.remove('open');
-      document.body.style.overflow = '';
-      lbResetZoom();
-      subida.larga();
-      fotoParada(document.querySelector('.hero-foto img, #c-img'));
-      if (lbLastFocused && lbLastFocused.focus) lbLastFocused.focus();
-    }
-    // O <img> do lightbox ocupa a tela inteira e a foto, com object-fit:
-    // contain, só parte dela: o clique na faixa escura ao redor é "fora".
-    function lbForaDaFoto(img, x, y) {
-      const r = img.getBoundingClientRect();
-      const nw = img.naturalWidth, nh = img.naturalHeight;
-      if (!nw || !nh || !r.width || !r.height) return false;
-      const k = Math.min(r.width / nw, r.height / nh);
-      const w = nw * k, h = nh * k;
-      const l = r.left + (r.width - w) / 2, t = r.top + (r.height - h) / 2;
-      return x < l || x > l + w || y < t || y > t + h;
-    }
-    function lbResetZoom() {
-      lbZoomed = false;
-      const img = document.getElementById('lb-img');
-      if (img) { img.style.transform = ''; img.style.transformOrigin = ''; }
-    }
-    function lbToggleZoom(x, y) {
-      const img = document.getElementById('lb-img');
-      if (!img) return;
-      lbZoomed = !lbZoomed;
-      if (lbZoomed) {
-        // Mais pixels para o zoom. Navegar volta ao tamanho de tela (cGoto troca o src).
-        sobeFoto(img, LB_ZOOM);
-        const r = img.getBoundingClientRect();
-        img.style.transformOrigin = ((x - r.left) / r.width * 100) + '% ' + ((y - r.top) / r.height * 100) + '%';
-        img.style.transform = 'scale(' + LB_ZOOM + ')';
-      } else { img.style.transform = ''; }
-    }
-    (function() {
-      const lbImg = document.getElementById('lb-img');
-      if (!lbImg) return;
-      let lbTx = 0, lbTy = 0, lbLastTap = 0, lbFimToque = 0;
-      // O celular também gera dblclick depois do toque duplo: desfazia o zoom.
-      lbImg.addEventListener('dblclick', e => { if (Date.now() - lbFimToque > 800) lbToggleZoom(e.clientX, e.clientY); });
-      lbImg.addEventListener('touchstart', e => { lbTx = e.touches[0].clientX; lbTy = e.touches[0].clientY; }, { passive: true });
-      lbImg.addEventListener('touchend', e => {
-        const now = Date.now(), t = e.changedTouches[0];
-        lbFimToque = now;
-        // Só dedo parado conta como toque: dois deslizes rápidos não ampliam.
-        const parado = Math.abs(t.clientX - lbTx) < 12 && Math.abs(t.clientY - lbTy) < 12;
-        if (parado && now - lbLastTap < 300) { lbToggleZoom(t.clientX, t.clientY); lbLastTap = 0; return; }
-        lbLastTap = parado ? now : 0;
-        if (lbZoomed) return;
-        const dx = lbTx - t.clientX;
-        if (Math.abs(dx) > 40 && PHOTOS.length > 1) cGo(dx > 0 ? 1 : -1);
-      });
-    })();
+    // O dedo (ou o mouse) na foto já chama o visor: quando o toque termina, ele está pronto.
+    document.querySelectorAll('.hero-foto img, #c-img').forEach(function(img) {
+      img.addEventListener('pointerdown', function() { trazVisor().then(function(v) { return v.prepara(); }).catch(function() { /* o clique tenta de novo */ }); });
+    });
     const car = document.getElementById('carousel');
     if (car) {
       let tx = 0;
@@ -2337,7 +2261,6 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
       if (open.id === 'modal') closeModal();
       else if (open.id === 'rem-modal') closeRemModal();
       else if (open.id === 'soon-modal') closeSoonModal();
-      else if (open.id === 'lightbox') closeLightbox();
     }
     document.addEventListener('keydown', function(e) {
       var open = document.querySelector('.modal-ov.open');
@@ -2353,7 +2276,7 @@ ${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
         else if (!e.shiftKey && (fora || a === last)) { e.preventDefault(); first.focus(); }
         return;
       }
-      if ((!open || open.id === 'lightbox') && PHOTOS.length > 1) {
+      if (!open && !document.querySelector('.pswp') && PHOTOS.length > 1) {
         if (e.key === 'ArrowLeft') cGo(-1);
         else if (e.key === 'ArrowRight') cGo(1);
       }

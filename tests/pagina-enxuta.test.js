@@ -8,7 +8,7 @@ import { transformSync } from 'esbuild';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { semComentarios, html } from '../src/respostas.js';
 import { paginas, variacoes } from './helpers/paginas.js';
-import { SCRIPT_NOVAS, SCRIPT_ROSTO, SCRIPT_VISOR, SCRIPT_AVISO, SCRIPT_BUSCA, ROSTO_CSS, VISOR_CSS, BUSCA_CSS } from '../src/ui/indice-comum.js';
+import { SCRIPT_NOVAS, SCRIPT_ROSTO, SCRIPT_VISOR, SCRIPT_AVISO, SCRIPT_BUSCA, ROSTO_CSS, BUSCA_CSS } from '../src/ui/indice-comum.js';
 import { SCRIPT_ENVIO, SCRIPT_ENVIO_PAGINA, SCRIPT_TROCA } from '../src/ui/album.js';
 import { SCRIPT_ENVIAR } from '../src/ui/enviar.js';
 
@@ -25,7 +25,7 @@ const soltos = { SCRIPT_NOVAS: SCRIPT_NOVAS('album'), SCRIPT_ROSTO, SCRIPT_VISOR
 const TODAS = {
   ...variacoes(),
   ...Object.fromEntries(Object.entries(soltos).map(([n, s]) => [n, `<script nonce="N">${s}</script>`])),
-  estilos: `<style>${ROSTO_CSS}${VISOR_CSS}${BUSCA_CSS}</style>`,
+  estilos: `<style>${ROSTO_CSS}${BUSCA_CSS}</style>`,
 };
 
 describe('a página sem comentários é a mesma página', () => {

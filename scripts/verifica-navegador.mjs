@@ -103,7 +103,7 @@ for (const caminho of lista) {
   await ctx.close();
 }
 
-// 3. Página de projeto: o lightbox abre e fecha sem erro (o carrossel já morreu
+// 3. Página de projeto: a foto em tela cheia abre e fecha sem erro (o carrossel já morreu
 //    em TDZ engolido por try/catch, sem nenhum teste acusar). Usa o primeiro
 //    projeto do sitemap que tenha foto de capa.
 {
@@ -116,17 +116,18 @@ for (const caminho of lista) {
     const alvo = page.locator('[data-action="openLightbox"]').first();
     if (await alvo.count() > 0) {
       await alvo.click({ force: true });
-      const aberto = await page.evaluate(() => document.getElementById('lightbox')?.classList.contains('open'));
+      const aberto = await page.waitForSelector('.pswp--open', { timeout: 5000 }).then(() => true, () => false);
+      await page.waitForTimeout(500);
       await page.keyboard.press('Escape');
-      const fechado = await page.evaluate(() => !document.getElementById('lightbox')?.classList.contains('open'));
-      registra(Boolean(aberto && fechado && erros.length === 0), `lightbox (${projeto})`,
+      const fechado = await page.waitForSelector('.pswp', { state: 'detached', timeout: 3000 }).then(() => true, () => false);
+      registra(Boolean(aberto && fechado && erros.length === 0), `foto em tela cheia (${projeto})`,
         [aberto ? 'abriu' : 'NÃO abriu', fechado ? 'fechou com Esc' : 'NÃO fechou', ...erros].join(' · '));
       testado = true;
     }
     await ctx.close();
     if (testado) break;
   }
-  if (!testado) registra(false, 'lightbox da página de projeto', 'nenhum projeto com foto de capa no sitemap — semeie um no KV local');
+  if (!testado) registra(false, 'foto em tela cheia na página de projeto', 'nenhum projeto com foto de capa no sitemap — semeie um no KV local');
 }
 
 // 4. Login do painel: senha errada mostra o aviso, sem erro de script.

@@ -1,0 +1,45 @@
+// Gestos de dedo de verdade (pelo protocolo do Chromium, e não eventos inventados na página) e o
+// que se vê do visor de fotos, para os roteiros.
+/* global document, innerWidth */
+
+/** @param {import('playwright-core').Page} page */
+export async function dedos(page) {
+  const cdp = await page.context().newCDPSession(page);
+  /** @param {'touchStart' | 'touchMove' | 'touchEnd'} type @param {{ x: number, y: number, id?: number }[]} [touchPoints] */
+  const manda = (type, touchPoints = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const toca = async (/** @type {number} */ x, /** @type {number} */ y) => { await manda('touchStart', [{ x, y }]); await manda('touchEnd'); };
+  return {
+    toca,
+    tocaDuas: async (/** @type {number} */ x, /** @type {number} */ y) => { await toca(x, y); await page.waitForTimeout(80); await toca(x, y); await page.waitForTimeout(500); },
+    /** De um ponto a outro, em 8 passos. @param {[number, number]} de @param {[number, number]} para */
+    desliza: async (de, para) => {
+      await manda('touchStart', [{ x: de[0], y: de[1] }]);
+      for (let i = 1; i <= 8; i++) { await manda('touchMove', [{ x: de[0] + (para[0] - de[0]) * i / 8, y: de[1] + (para[1] - de[1]) * i / 8 }]); await page.waitForTimeout(12); }
+      await manda('touchEnd');
+      await page.waitForTimeout(500);
+    },
+    /** Dois dedos que se afastam a partir de (x, y). */
+    pinca: async (/** @type {number} */ x, /** @type {number} */ y) => {
+      const em = (/** @type {number} */ d) => [{ x: x - d, y, id: 1 }, { x: x + d, y, id: 2 }];
+      await manda('touchStart', em(25));
+      for (const d of [45, 65, 85, 105, 125]) { await manda('touchMove', em(d)); await page.waitForTimeout(16); }
+      await manda('touchEnd');
+      await page.waitForTimeout(500);
+    },
+  };
+}
+
+/**
+ * O visor como a pessoa o vê: aberto, "2 de 4", a largura da foto em telas, e o endereço da
+ * imagem que está à vista.
+ * @param {import('playwright-core').Page} page
+ */
+export const visto = page => page.evaluate(() => {
+  const raiz = document.querySelector('.pswp--open'), item = raiz && raiz.querySelector('.pswp__item[aria-hidden="false"]');
+  const img = /** @type {HTMLImageElement | null | undefined} */ (item && item.querySelector('img.pswp__img:not(.pswp__img--placeholder)')), r = img && img.getBoundingClientRect();
+  return {
+    aberto: !!raiz, n: raiz ? (raiz.querySelector('.pswp__counter') || { textContent: '' }).textContent : '',
+    telas: r ? Math.round(r.width / innerWidth * 100) / 100 : 0, caixa: r && { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
+    src: img ? img.currentSrc || img.src : '', alt: img ? img.alt : '', carregou: !!img && img.naturalWidth > 0,
+  };
+});

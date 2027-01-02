@@ -51,7 +51,7 @@ import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { SCRIPTS } from '../content/min.js';
 import { APRESENTACAO_CSS } from './apresentacao.js';
 import { MOTIVOS_HTML } from './motivos-remocao.js';
-import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
+import { SCRIPT_ROSTO, ROSTO_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_VISOR } from './indice-comum.js';
 
 // Álbum com domínio próprio (Entre Nós): a página do evento usa a paleta da
 // apresentação do álbum, escura e com o amarelo do Santa, em qualquer tema do
@@ -910,7 +910,7 @@ ${marca ? '' : `<a class="g-btn g-ajuda" href="/suporte" title="Dúvida ou probl
   <script nonce="${nonce}">${SCRIPT_ROSTO}</script>` : ''}
   ${comBusca ? `<script type="application/json" id="bf-dados" nonce="${nonce}">${jsonParaScript({ slug, base, caps: { '': titulo }, ordem: [''] })}</script>
   <script nonce="${nonce}">${SCRIPT_BUSCA}</script>` : ''}
-  ${comRosto || comBusca ? `<style>${VISOR_CSS}</style><script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
+  ${comRosto || comBusca ? `<script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
   ${contagemDestaqueHTML(destaque, nonce)}
   ${dados ? `<script type="application/json" id="g-dados" nonce="${nonce}">${jsonParaScript(dados)}</script>
   <script src="${SCRIPTS.galeria.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" nonce="${nonce}" defer></script>

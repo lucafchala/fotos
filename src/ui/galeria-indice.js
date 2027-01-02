@@ -8,7 +8,7 @@
 
 import { HONEYPOT_CSS } from '../security.js';
 import { SCRIPTS } from '../content/min.js';
-import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
+import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR } from './indice-comum.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { albumHTML, ordemDaLinha } from './album.js';
 import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, origemDoAlbum } from '../albuns.js';
@@ -108,7 +108,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   ${comBusca ? `<script type="application/json" id="bf-dados" nonce="${nonce}">${jsonParaScript({ slug, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug) })}</script>
   <script nonce="${nonce}">${SCRIPT_BUSCA}</script>` : ''}
   ${!isRestrictedAccess(event) && !soAprovados && String(event.galeriaAbertura || '').trim() ? `<script nonce="${nonce}">${SCRIPT_AVISO}</script>` : ''}
-  ${comRosto || comBusca ? `<style>${VISOR_CSS}</style><script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
+  ${comRosto || comBusca ? `<script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
   ${navegadorEmbutidoHTML(nonce)}`;
   // Com texto de abertura, o índice vira a apresentação do álbum (v3.3).
   if (String(event.galeriaAbertura || '').trim()) {

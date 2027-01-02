@@ -3,11 +3,11 @@
 // novas" dos cartões e a busca pelo rosto. Ficam aqui para as duas páginas não
 // divergirem.
 
+import { SCRIPTS } from '../content/min.js';
 import { honeypotFieldHTML } from '../security.js';
 import { EPOCA_CRIADA_MS, NOVAS_SESSAO_MIN, NOVAS_RESUMO_MAX, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR, AQUECE_LARGURAS, GALERIA_LARGURAS } from '../config.js';
 import { EMBUTIDO_FONTE } from './navegador-embutido.js';
 import { FOLHA_HTML, FOLHA_CSS, BTN_CSS, JS_TEMPO_DO_AVISO } from './folha.js';
-import { SUBIDA_JS, PIXELS_JS } from './subida.js';
 
 /** O CSS do diálogo e do resultado da busca pelo rosto (usa as variáveis de cor da página). */
 export const ROSTO_CSS = `.ix-visto-m{display:inline-block;margin-left:.45rem;font-size:.7rem;opacity:.75}
@@ -1084,282 +1084,54 @@ export const SCRIPT_ROSTO = `(function () {
 // ---------------------------------------------------------------------------
 // Visualizador das "minhas fotos" e da busca (v3.8.6): tocar numa foto do
 // resultado abre em tela cheia e dá para passar por TODAS as do resultado,
-// de todos os eventos (deslizar, setas do teclado, botões). "Ver no evento" e
-// "Baixar" em cada uma. Sem biblioteca: as fotos vêm de /f/<id>/<largura>.
+// de todos os eventos. "Ver no evento" e "Baixar" em cada uma. Aqui fica só a
+// lista; quem mostra é o PhotoSwipe (src/navegador/visor.js), que vem no toque.
 // ---------------------------------------------------------------------------
-export const VISOR_CSS = `
-.vz{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff;overflow:hidden;touch-action:none}
-.vz::backdrop{background:#000}
-.vz-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none;transition:opacity .15s ease}
-.vz-img.carregando{opacity:.35}
-/* Troca de foto com fade e um fio de desfoque: a foto nova "assenta" em vez de piscar (dica de UI: crossfade com blur). */
-@media (prefers-reduced-motion:no-preference){.vz-img{transition:opacity .15s ease,filter .15s ease}.vz-img.carregando{filter:blur(6px)}}
-/* Elástico na borda: deslizar além da primeira ou da última foto empurra a imagem e ela volta. Por classe + keyframes (CSP: sem style=). */
-@media (prefers-reduced-motion:no-preference){
-.vz-img.vz-borda-e{animation:vz-borda-e .32s cubic-bezier(.22,1.2,.36,1)}
-.vz-img.vz-borda-d{animation:vz-borda-d .32s cubic-bezier(.22,1.2,.36,1)}
-@keyframes vz-borda-e{0%{transform:translateX(0)}35%{transform:translateX(28px)}100%{transform:translateX(0)}}
-@keyframes vz-borda-d{0%{transform:translateX(0)}35%{transform:translateX(-28px)}100%{transform:translateX(0)}}
-}
-.vz-img{transform-origin:50% 50%;will-change:transform}
-.vz.vz-zoom .vz-topo,.vz.vz-zoom .vz-base,.vz.vz-zoom .vz-seta{opacity:.15;transition:opacity .2s}
-.vz-topo,.vz-base{position:absolute;left:0;right:0;display:flex;align-items:center;gap:.5rem;padding:max(.6rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) .6rem max(.75rem,env(safe-area-inset-left));background:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,0));z-index:2}
-.vz-topo{top:0}
-.vz-base{bottom:0;padding:.6rem max(.75rem,env(safe-area-inset-right)) max(.8rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.7));justify-content:space-between;flex-wrap:wrap}
-.vz-n{font-size:.85rem;opacity:.85;margin-right:auto;font-variant-numeric:tabular-nums}
-.vz-ev{font-size:.95rem;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw}
-.vz-b{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 .9rem;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;font:inherit;font-size:.9rem;text-decoration:none;cursor:pointer}
-.vz-b:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.vz-baixar{background:#f9de4b;border-color:#f9de4b;color:#141a33;font-weight:700}
-/* Pulso ao confirmar: o botão responde ao toque na hora, antes do navegador começar o download (limiar de Doherty: < 400 ms). */
-@media (prefers-reduced-motion:no-preference){.vz-baixar.vz-pulso{animation:vz-pulso .5s ease-out}@keyframes vz-pulso{0%{box-shadow:0 0 0 0 rgba(249,222,75,.65);transform:scale(1)}40%{transform:scale(.94)}100%{box-shadow:0 0 0 14px rgba(249,222,75,0);transform:scale(1)}}}
-.vz-toast{position:absolute;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));z-index:3;transform:translateX(-50%) translateY(8px);background:#111;color:#f0ebe5;font-size:.85rem;padding:.55rem .95rem;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none;opacity:0;transition:opacity .2s ease-out,transform .2s ease-out}
-.vz-toast.on{opacity:1;transform:translateX(-50%)}
-@media (prefers-reduced-motion:reduce){.vz-toast{transition:opacity .1s linear;transform:translateX(-50%)}}
-.vz-seta{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:48px;height:48px;padding:0;font-size:1.6rem;line-height:1;background:rgba(0,0,0,.45)}
-.vz-ant{left:max(.5rem,env(safe-area-inset-left))}
-.vz-prox{right:max(.5rem,env(safe-area-inset-right))}
-.vz-seta[hidden]{display:none}
-`;
-
 // Fora de crase, dollar-chave e barra invertida: é JS dentro de template literal.
 export const SCRIPT_VISOR = `(function () {
-${SUBIDA_JS}${PIXELS_JS}  var dlg = null, img, nEl, evEl, verA, baixarA, antB, proxB, cheiaB, lista = [], i = 0, x0 = 0, y0 = 0, toque = false, empurrou = false;
-  // Abre no que já está no R2; parada na tela, ou ampliada, sobe (src/ui/subida.js).
-  var LARGURAS = ${JSON.stringify(AQUECE_LARGURAS.filter(w => w >= 800))};
+  // Abre no que já está no R2; parada na tela, ou ampliada, sobe.
+  var LEVES = ${JSON.stringify(AQUECE_LARGURAS.filter(w => w >= 800))};
   var MAIORES = ${JSON.stringify(GALERIA_LARGURAS.filter(w => w > Math.max(...AQUECE_LARGURAS)))};
-  var subida = subidaDeFoto();
-  // Zoom (v3.8.7): pinça com dois dedos, toque duplo, clique duplo ou rodinha.
-  var escala = 1, tx = 0, ty = 0, pinca = null, ultimoToque = 0, ultimoX = 0, ultimoY = 0, arrasto = null, fimDoToque = 0;
-  function monta() {
-    // Montado por createElement (sem innerHTML, como os outros scripts da página).
-    function el(tag, cls, attrs, texto) {
-      var n = document.createElement(tag);
-      if (cls) n.className = cls;
-      Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); });
-      if (texto) n.textContent = texto;
-      return n;
-    }
-    dlg = el('dialog', 'vz', { 'aria-label': 'Foto em tela cheia' });
-    img = el('img', 'vz-img', { alt: '', decoding: 'async', referrerpolicy: 'no-referrer', draggable: 'false' });
-    var topo = el('div', 'vz-topo');
-    nEl = el('span', 'vz-n', { 'aria-live': 'polite' });
-    cheiaB = el('button', 'vz-b', { type: 'button', 'data-vz': 'cheia' }, 'Tela cheia');
-    cheiaB.hidden = true;
-    var fecharB = el('button', 'vz-b', { type: 'button', 'data-vz': 'fechar', 'aria-label': 'Fechar' }, '✕');
-    topo.appendChild(nEl); topo.appendChild(cheiaB); topo.appendChild(fecharB);
-    antB = el('button', 'vz-b vz-seta vz-ant', { type: 'button', 'data-vz': 'ant', 'aria-label': 'Foto anterior' }, '‹');
-    proxB = el('button', 'vz-b vz-seta vz-prox', { type: 'button', 'data-vz': 'prox', 'aria-label': 'Próxima foto' }, '›');
-    var base = el('div', 'vz-base');
-    evEl = el('span', 'vz-ev');
-    verA = el('a', 'vz-b', { 'data-vz': 'ver' }, 'Ver no evento');
-    baixarA = el('a', 'vz-b vz-baixar', { 'data-vz': 'baixar', download: '' }, 'Baixar');
-    base.appendChild(evEl); base.appendChild(verA); base.appendChild(baixarA);
-    // v3.9.4: "Download iniciado" embaixo, no toque, para ninguém tocar de novo.
-    var toastEl = el('div', 'vz-toast', { role: 'status', 'aria-live': 'polite' }), toastT = 0;
-    [img, topo, antB, proxB, base, toastEl].forEach(function (n) { dlg.appendChild(n); });
-    document.body.appendChild(dlg);
-    if (document.fullscreenEnabled && dlg.requestFullscreen) cheiaB.hidden = false;
-    img.addEventListener('load', function () { img.classList.remove('carregando'); });
-    dlg.addEventListener('click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('[data-vz]') : null;
-      if (!a) return;
-      var o = a.getAttribute('data-vz');
-      if (o === 'fechar') fecha();
-      else if (o === 'ant') vai(i - 1);
-      else if (o === 'prox') vai(i + 1);
-      else if (o === 'baixar') { pulsa(baixarA, 'vz-pulso'); toastEl.textContent = 'Download iniciado'; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
-      else if (o === 'cheia') { if (document.fullscreenElement) document.exitFullscreen(); else dlg.requestFullscreen().catch(function () {}); }
+  var pedido = null;
+  function traz() {
+    if (!pedido) pedido = new Promise(function (ok, falha) {
+      var s = document.createElement('script');
+      s.src = '${SCRIPTS.visor.path}';
+      s.onload = function () { ok(window.fotosVisor); };
+      s.onerror = function () { pedido = null; s.remove(); falha(new Error('rede')); };
+      document.head.appendChild(s);
     });
-    dlg.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); if (i === 0) pulsa(img, 'vz-borda-e'); else vai(i - 1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); if (i === lista.length - 1) pulsa(img, 'vz-borda-d'); else vai(i + 1); }
-    });
-    dlg.addEventListener('cancel', function (e) { e.preventDefault(); fecha(); });
-    // Deslizar: para os lados troca a foto; para baixo fecha (só sem zoom). No
-    // celular pelos eventos de TOQUE (v3.8.7: o iPhone cancelava o gesto do
-    // ponteiro sobre a imagem e parecia que só havia uma foto); no computador,
-    // pelo mouse.
-    function gesto(dx, dy) {
-      if (escala > 1) return;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
-        var alvo = dx < 0 ? i + 1 : i - 1;
-        // Sem foto desse lado: o elástico avisa que acabou (e não parece travado).
-        if (alvo < 0 || alvo >= lista.length) pulsa(img, dx > 0 ? 'vz-borda-e' : 'vz-borda-d'); else vai(alvo);
-      }
-      else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) fecha();
-    }
-    function controle(t) { return t && t.closest && t.closest('[data-vz]'); }
-    function dist(a, b) { return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
-    dlg.addEventListener('touchstart', function (e) {
-      if (controle(e.target)) { toque = false; pinca = null; return; }
-      if (e.touches.length === 2) {
-        toque = false;
-        pinca = { d: dist(e.touches[0], e.touches[1]), e: escala, mx: (e.touches[0].clientX + e.touches[1].clientX) / 2, my: (e.touches[0].clientY + e.touches[1].clientY) / 2, tx: tx, ty: ty };
-        return;
-      }
-      if (e.touches.length !== 1) return;
-      toque = true; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
-      arrasto = escala > 1 ? { x: x0, y: y0, tx: tx, ty: ty } : null;
-    }, { passive: true });
-    dlg.addEventListener('touchmove', function (e) {
-      if (pinca && e.touches.length === 2) {
-        e.preventDefault();
-        var nova = Math.min(4, Math.max(1, pinca.e * dist(e.touches[0], e.touches[1]) / pinca.d));
-        // Mantém parado o ponto entre os dedos.
-        var k = nova / pinca.e;
-        var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-        aplica(nova, pinca.tx * k + (pinca.mx - cx) * (1 - k), pinca.ty * k + (pinca.my - cy) * (1 - k));
-        return;
-      }
-      if (toque) {
-        e.preventDefault();
-        if (arrasto) aplica(escala, arrasto.tx + e.touches[0].clientX - arrasto.x, arrasto.ty + e.touches[0].clientY - arrasto.y);
-      }
-    }, { passive: false });
-    dlg.addEventListener('touchend', function (e) {
-      fimDoToque = Date.now();
-      if (pinca) { if (e.touches.length < 2) { pinca = null; if (escala < 1.05) aplica(1, 0, 0); } return; }
-      if (!toque) return;
-      toque = false;
-      var t = e.changedTouches[0];
-      var agora = Date.now();
-      var parado = Math.abs(t.clientX - x0) < 12 && Math.abs(t.clientY - y0) < 12;
-      // Toque duplo: amplia no ponto tocado; de novo, volta.
-      if (parado && agora - ultimoToque < 320 && Math.abs(t.clientX - ultimoX) < 30 && Math.abs(t.clientY - ultimoY) < 30) { ultimoToque = 0; alterna(t.clientX, t.clientY); return; }
-      if (parado) { ultimoToque = agora; ultimoX = t.clientX; ultimoY = t.clientY; return; }
-      if (!arrasto) gesto(t.clientX - x0, t.clientY - y0);
-      arrasto = null;
-    });
-    dlg.addEventListener('touchcancel', function () { toque = false; pinca = null; arrasto = null; });
-    var mouse = false;
-    dlg.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && !controle(e.target)) { mouse = true; x0 = e.clientX; y0 = e.clientY; arrasto = escala > 1 ? { x: x0, y: y0, tx: tx, ty: ty } : null; } });
-    dlg.addEventListener('pointermove', function (e) { if (mouse && arrasto) aplica(escala, arrasto.tx + e.clientX - arrasto.x, arrasto.ty + e.clientY - arrasto.y); });
-    dlg.addEventListener('pointerup', function (e) { if (!mouse) return; mouse = false; if (!arrasto) gesto(e.clientX - x0, e.clientY - y0); arrasto = null; });
-    // O celular também gera um clique duplo de mouse depois do toque duplo: ignorado.
-    img.addEventListener('dblclick', function (e) { if (Date.now() - fimDoToque > 800) alterna(e.clientX, e.clientY); });
-    dlg.addEventListener('wheel', function (e) {
-      if (controle(e.target)) return;
-      e.preventDefault();
-      var nova = Math.min(4, Math.max(1, escala * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
-      var k = nova / escala, cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-      if (nova === 1) aplica(1, 0, 0); else aplica(nova, tx * k + (e.clientX - cx) * (1 - k), ty * k + (e.clientY - cy) * (1 - k));
-    }, { passive: false });
-    img.addEventListener('dragstart', function (e) { e.preventDefault(); });
-    window.addEventListener('popstate', function () { if (dlg.open && empurrou) { empurrou = false; fechaJa(); } });
+    return pedido;
   }
-  // f.k: o álbum e a assinatura da foto (v3.8.8), lidos do link da grade.
-  // A largura de abertura, antes de saber a proporção da foto: o lado menor da tela em
-  // pixels reais, com densidade até 2x.
-  function larguraAlvo() {
-    return larguraQueCobre(Math.min(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio || 1, 2) * 1.5, LARGURAS);
-  }
-  function src(f, w) { return '/f/' + encodeURIComponent(f.id) + '/' + w + (f.k ? '?k=' + encodeURIComponent(f.k) : ''); }
-  // Aplica o zoom; a foto não sai da tela. Ampliada, pede a versão maior.
-  // Liga uma classe de animação por um instante; religar (reflow) permite repetir a cada toque.
-  function pulsa(n, cls) {
-    n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls);
-    n.addEventListener('animationend', function f() { n.classList.remove(cls); n.removeEventListener('animationend', f); });
-  }
-  function aplica(e, x, y) {
-    escala = e;
-    var mx = (escala - 1) * window.innerWidth / 2, my = (escala - 1) * window.innerHeight / 2;
-    tx = Math.max(-mx, Math.min(mx, x)); ty = Math.max(-my, Math.min(my, y));
-    img.style.transform = escala > 1 ? 'translate(' + tx + 'px,' + ty + 'px) scale(' + escala + ')' : '';
-    if (escala > 1.3) pedeGrande();
-    dlg.classList.toggle('vz-zoom', escala > 1);
-  }
-  // tem: a largura que está à vista; 0 enquanto é a miniatura.
-  var tem = 0, pedida = null;
-  function sobe(f, zoom) {
-    subida.agenda(function (maior) {
-      if (lista[i] !== f || (zoom === 1 && (!tem || escala > 1 || redeLenta()))) return false;
-      var px = pixelsNaTela(img) * zoom;
-      var w = larguraQueCobre(px, redeLenta() ? MAIORES.slice(0, 2) : MAIORES);
-      if (px <= tem || w <= tem) return false;
-      maior.src = src(f, w);
-      maior.vzLargura = w;
-      return true;
-    }, function (maior) { if (lista[i] === f) { tem = maior.vzLargura; img.src = maior.src; } }, zoom > 1 ? 0 : undefined);
-  }
-  // Uma vez por foto.
-  function pedeGrande() {
-    if (pedida === lista[i]) return;
-    pedida = lista[i];
-    sobe(pedida, 2.5);
-  }
-  function alterna(x, y) {
-    if (escala > 1) { aplica(1, 0, 0); return; }
-    var cx = window.innerWidth / 2, cy = window.innerHeight / 2;
-    aplica(2.5, (cx - x) * 1.5, (cy - y) * 1.5);
-  }
-  function vai(k) {
-    if (k < 0 || k >= lista.length) return;
-    i = k;
-    var f = lista[i];
-    var w = larguraAlvo();
-    var cheia = src(f, w);
-    subida.larga();
-    aplica(1, 0, 0);
-    pedida = null; tem = 0;
-    // Na hora, a miniatura da grade (já está em cache); a foto boa entra quando
-    // chega. Antes o visor esperava a foto grande com a anterior borrada.
-    img.removeAttribute('srcset');
-    img.classList.add('carregando');
-    img.src = src(f, 400);
-    var pre = new Image();
-    pre.onload = function () { if (lista[i] === f && !tem) { tem = w; img.src = cheia; if (escala === 1) sobe(f, 1); } };
-    pre.src = cheia;
-    nEl.textContent = (i + 1) + ' de ' + lista.length;
-    evEl.textContent = f.ev || '';
-    verA.href = f.href;
-    baixarA.href = f.baixar;
-    antB.hidden = i === 0;
-    proxB.hidden = i === lista.length - 1;
-    // Já pede a vizinha: passar para a próxima não espera.
-    // 4 à frente e 1 atrás, no MESMO tamanho que o visor vai pedir (aproveita o cache).
-    [i + 1, i + 2, i + 3, i + 4, i - 1].forEach(function (j) { if (lista[j]) { var p = new Image(); p.src = src(lista[j], w); } });
-    if (f.aoAbrir) f.aoAbrir();
-  }
-  function fechaJa() { subida.larga(); if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); dlg.close(); img.removeAttribute('src'); img.removeAttribute('srcset'); }
-  function fecha() { if (empurrou) { empurrou = false; history.back(); } fechaJa(); }
-  window.fotosVisor = function (itens, k) {
-    if (!dlg) monta();
-    lista = itens;
-    if (!dlg.open) {
-      dlg.showModal();
-      // Voltar (botão do celular) fecha a foto, não sai da página.
-      try { history.pushState({ vz: 1 }, '', location.href); empurrou = true; } catch (e) { empurrou = false; }
-    }
-    vai(k);
-    var b = dlg.querySelector('[data-vz="fechar"]');
-    if (b) b.focus({ preventScroll: true });
-  };
   // Liga as grades de resultado (minhas fotos e busca): toque abre o visor;
   // com Ctrl/Cmd/meio, segue o link (nova aba).
   function liga(id, slug, chaveUlt) {
     var grade = document.getElementById(id);
     if (!grade) return;
+    // O dedo na foto já chama o visor: quando o toque termina, ele está pronto.
+    grade.addEventListener('pointerdown', function () { traz().then(function (v) { return v.prepara(); }).catch(function () { /* o clique tenta de novo */ }); });
     grade.addEventListener('click', function (e) {
       var a = e.target && e.target.closest ? e.target.closest('a[data-id]') : null;
       if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
       e.preventDefault();
-      var as = grade.querySelectorAll('a[data-id]');
-      var itens = [], k = 0;
-      for (var j = 0; j < as.length; j++) {
-        var el = as[j];
-        if (el === a) k = j;
-        var sec = el.closest('.rs-ev');
-        var h = sec ? sec.querySelector('h3') : null;
-        var cap = el.getAttribute('data-cap') || '';
-        var fid = el.getAttribute('data-id');
-        itens.push({
-          id: fid, k: el.getAttribute('data-k') || '', href: el.getAttribute('href'), ev: h && h.firstChild ? h.firstChild.textContent : '',
-          baixar: '/galeria/' + encodeURIComponent(slug) + (cap ? '/' + encodeURIComponent(cap) : '') + '/baixar/' + encodeURIComponent(fid),
-          aoAbrir: (function (x) { return function () { try { sessionStorage.setItem(chaveUlt, x); } catch (er) { /* sem armazenamento */ } }; })(fid)
+      var as = Array.prototype.slice.call(grade.querySelectorAll('a[data-id]'));
+      var fotos = as.map(function (el) {
+        var sec = el.closest('.rs-ev'), h = sec ? sec.querySelector('h3') : null, evento = h && h.firstChild ? h.firstChild.textContent : '';
+        var cap = el.getAttribute('data-cap') || '', fid = el.getAttribute('data-id'), k = el.getAttribute('data-k') || '', mini = el.querySelector('img');
+        // k: o álbum e a assinatura da foto (v3.8.8), lidos do link da grade.
+        var url = function (w) { return '/f/' + encodeURIComponent(fid) + '/' + w + (k ? '?k=' + encodeURIComponent(k) : ''); };
+        return {
+          id: fid, url: url, el: mini, mini: function () { return (mini && mini.currentSrc) || url(400); },
+          legenda: evento, alt: evento ? 'Foto de ' + evento : 'Foto', ver: el.getAttribute('href'),
+          baixar: '/galeria/' + encodeURIComponent(slug) + (cap ? '/' + encodeURIComponent(cap) : '') + '/baixar/' + encodeURIComponent(fid)
+        };
+      });
+      traz().then(function (v) {
+        return v.abre(fotos, as.indexOf(a), {
+          leves: LEVES, maiores: MAIORES,
+          aoTrocar: function (i) { try { sessionStorage.setItem(chaveUlt, fotos[i].id); } catch (er) { /* sem armazenamento */ } }
         });
-      }
-      window.fotosVisor(itens, k);
+      }).catch(function () { location.href = a.getAttribute('href'); });
     }, true);
   }
   var rs = document.getElementById('rs-dados'), bf = document.getElementById('bf-dados');

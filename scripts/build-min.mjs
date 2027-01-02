@@ -23,6 +23,7 @@ import { build, transform } from 'esbuild';
 import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { PAINEL_JS } from '../src/ui/painel-js.js';
+import { VENDOR } from '../src/content/vendor.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -31,6 +32,7 @@ const TEXTOS = [GALERIA_JS, GALERIA_EXTRA_JS, PAINEL_JS];
 // endereço de outro módulo que ele busca sozinho, que por isso vem antes na lista.
 /** @type {{ nome: string, entrada: string, target: string, busca?: Record<string, string> }[]} */
 const MODULOS = [
+  { nome: 'visor', entrada: 'visor.js', target: 'es2021' },
   { nome: 'qr', entrada: 'qr.js', target: 'es2022' },
   { nome: 'ordena', entrada: 'ordena.js', target: 'es2022' },
   { nome: 'busca', entrada: 'busca.js', target: 'es2021' },
@@ -39,6 +41,9 @@ const MODULOS = [
   { nome: 'video', entrada: 'video.js', target: 'es2022' },
   { nome: 'retro', entrada: 'retro/retro.js', target: 'es2021', busca: { ENDERECO_DO_VIDEO: 'video' } },
 ];
+
+const noVendor = (/** @type {string} */ fonte) => JSON.stringify(/** @type {{ path: string }} */ (VENDOR.find(v => v.source === fonte)).path);
+const DO_VENDOR = { PHOTOSWIPE: noVendor('vendor/photoswipe/photoswipe.esm.min.js'), CSS_DO_PHOTOSWIPE: noVendor('vendor/photoswipe/photoswipe.css') };
 
 /** O que vai em src/content/min.js. @returns {Promise<Record<string, { path: string, js: string }>>} */
 export async function geraScripts() {
@@ -50,7 +55,9 @@ export async function geraScripts() {
   }
   for (const { nome, entrada, target, busca = {} } of MODULOS) {
     const { outputFiles: [f] } = await build({
-      define: Object.fromEntries(Object.entries(busca).map(([constante, outro]) => [constante, JSON.stringify(r[outro].path)])),
+      define: { ...DO_VENDOR, ...Object.fromEntries(Object.entries(busca).map(([constante, outro]) => [constante, JSON.stringify(r[outro].path)])) },
+      // O PhotoSwipe não entra no pacote: é buscado no endereço que a galeria já usa.
+      external: ['/vendor/*'],
       entryPoints: [join(ROOT, 'src/navegador', entrada)], absWorkingDir: ROOT,
       bundle: true, minify: true, format: 'iife', platform: 'browser', target, charset: 'utf8', legalComments: 'eof', write: false, logLevel: 'error',
     });

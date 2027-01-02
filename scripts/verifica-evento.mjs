@@ -24,13 +24,15 @@
 // os celulares baixavam 3 fotos de 1600 px só para abrir a página.
 
 // As funções passadas a addInitScript/evaluate rodam DENTRO do Chromium.
-/* global navigator, MouseEvent, document, window, localStorage, performance, Event, PerformanceObserver, getComputedStyle */
+/* global navigator, history, document, window, localStorage, performance, Event, PerformanceObserver, getComputedStyle */
 import { abreNavegador, roteiro } from './roteiro.mjs';
 import { eventHTML } from '../src/ui/event.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
 import { htmlSecurityHeaders } from '../src/security.js';
 import { SCRIPTS } from '../src/content/min.js';
+import { VENDOR } from '../src/content/vendor.js';
+import { dedos, visto } from './gestos.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 
@@ -109,10 +111,10 @@ const abertas = [];
 /**
  * @param {{ viewport?: { width: number, height: number }, dpr?: number, turnstile?: 'ok'|'erro'|'bloqueado', html?: string,
  *   driveLink?: (n: number, body: any) => { status: number, json: any } | Promise<{ status: number, json: any }>,
- *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean, rotaFora?: boolean, recusaAcima?: number, sorteada?: boolean }} o
+ *   driveCode?: (body: any) => { status: number, json: any }, saveData?: boolean, escuro?: boolean, rotaFora?: boolean, recusaAcima?: number, sorteada?: boolean, semVisor?: boolean, toque?: boolean }} o
  */
 async function abre(o = {}) {
-  const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: o.dpr || 3, colorScheme: o.escuro ? 'dark' : 'light' });
+  const ctx = await browser.newContext({ viewport: o.viewport || { width: 390, height: 844 }, deviceScaleFactor: o.dpr || 3, colorScheme: o.escuro ? 'dark' : 'light', isMobile: !!o.toque, hasTouch: !!o.toque });
   const page = await ctx.newPage();
   if (o.saveData) {
     await page.addInitScript(() => {
@@ -145,7 +147,9 @@ async function abre(o = {}) {
     if (u.host === 'cloudflareinsights.com') { estado.beacon.envio++; return route.fulfill({ status: 204, body: '' }); }
     if (u.host !== 'fotos.test') return route.fulfill({ status: 204, body: '' });
     const script = Object.values(SCRIPTS).find(s => s.path === u.pathname);
-    if (script) return route.fulfill({ contentType: 'text/javascript', body: script.js });
+    if (script) return o.semVisor && script === SCRIPTS.visor ? route.abort() : route.fulfill({ contentType: 'text/javascript', body: script.js });
+    const lib = VENDOR.find(v => v.path === u.pathname);
+    if (lib) return route.fulfill({ contentType: lib.contentType, body: lib.texto });
     if (u.pathname === '/api/perf') { estado.perf.push(JSON.parse(r.postData() || '{}')); return route.fulfill({ status: 204, body: '' }); }
     // Os cabeçalhos de verdade (CSP estrita com o nonce da página inclusive).
     if (u.pathname === '/evento') return route.fulfill({ status: 200, headers: htmlSecurityHeaders(NONCE), body: o.html || HTML });
@@ -179,6 +183,13 @@ async function aceita(page) {
   await page.locator('[data-action="openModal"]').first().click();
   await page.locator('#drive-consent').check();
 }
+// A foto em tela cheia (src/navegador/visor.js). dispatchEvent, não click(): o PNG de 1 px deixa
+// a <img> minúscula demais para o Playwright aceitar um clique "de verdade".
+const NO_VISOR = '.pswp--open .pswp__item[aria-hidden="false"] img.pswp__img:not(.pswp__img--placeholder)';
+/** @param {import('playwright-core').Page} page */
+const emTelaCheia = async (page, sel = '#c-img') => { await page.locator(sel).dispatchEvent('click'); await page.waitForSelector('.pswp--open', { timeout: 5000 }); await page.waitForTimeout(500); };
+/** A tecla Z amplia, a seta passa. @param {import('playwright-core').Page} page @param {string} t */
+const tecla = async (page, t) => { await page.keyboard.press(t); await page.waitForTimeout(500); };
 /** @param {import('playwright-core').Page} page */
 const pronto = page => page.locator('#drive-link').evaluate(a => a.getAttribute('href') !== '#');
 
@@ -191,13 +202,13 @@ try {
   // Largura = a menor da escada (800/1200/1600) que cobre a tela em pixels
   // físicos; formato WebP para quem decodifica. Android e iPhone pelo mesmo
   // critério — nenhum recebe menos pixels do que a própria tela mostra.
-  // Ampliada (2,2×), a que cobre a foto ampliada; a de mentira daqui é quadrada.
+  // Ampliada (2,5×), a que cobre a foto ampliada; a de mentira daqui é quadrada.
   for (const [nome, viewport, dpr, w, ampliada] of /** @type {const} */ ([
     ['iPhone 390@3', { width: 390, height: 844 }, 3, 1200, 3200],
     ['Android 360@2', { width: 360, height: 780 }, 2, 800, 2048],
-    ['Android Pixel 412@2.625', { width: 412, height: 915 }, 2.625, 1200, 2560],
-    ['Android Galaxy 384@3.75', { width: 384, height: 832 }, 3.75, 1600, 3200],
-    ['Desktop 1440@1', { width: 1440, height: 900 }, 1, 1600, 2048],
+    ['Android Pixel 412@2.625', { width: 412, height: 915 }, 2.625, 1200, 3200],
+    ['Android Galaxy 384@3.75', { width: 384, height: 832 }, 3.75, 1600, 4096],
+    ['Desktop 1440@1', { width: 1440, height: 900 }, 1, 1600, 2560],
   ])) await cenario(`Fotos por aparelho: ${nome}`, async () => {
     const { ctx, page, estado } = await abre({ viewport, dpr });
     await page.waitForTimeout(700);
@@ -213,21 +224,20 @@ try {
     await page.waitForTimeout(400);
     const atual = await page.locator('#c-img').evaluate(i => /** @type {HTMLImageElement} */ (i).currentSrc);
     registra(atual.includes(`FOTO1=w${w}-rw`), `${nome}: ›› troca a foto`, atual.split('/d/')[1]);
-    // dispatchEvent, não click(): o PNG de 1 px deixa a <img> minúscula demais
-    // para o Playwright aceitar um clique "de verdade".
-    await page.locator('#c-img').dispatchEvent('click');
-    await page.waitForTimeout(200);
-    if (/^(iPhone|Desktop)/.test(nome)) await verificaAxe(page, registra, `${nome}: lightbox aberto (tema claro)`);
-    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 10, clientY: 10 })));
-    await page.waitForTimeout(300);
-    registra(estado.fotos.some(f => f === `FOTO1=w${ampliada}-rw`), `${nome}: ampliar pede a que cobre a foto ampliada (w${ampliada})`, estado.fotos.slice(-2));
+    await emTelaCheia(page);
+    if (/^(iPhone|Desktop)/.test(nome)) await verificaAxe(page, registra, `${nome}: visor aberto (tema claro)`);
+    await tecla(page, 'z');
+    const grande = await visto(page);
+    registra(grande.src.endsWith(`FOTO1=w${ampliada}-rw`), `${nome}: ampliar pede a que cobre a foto ampliada (w${ampliada})`, grande);
     // Só com o teclado: fechar, voltar à foto e abrir de novo, na mesma foto.
-    if (/^Desktop/.test(nome)) for (const tecla of ['Enter', 'Space']) {
-      await page.keyboard.press('Escape');
-      await page.locator('#c-img').focus();
-      await page.keyboard.press(tecla);
-      const lb = await page.evaluate(() => ({ aberto: !!document.querySelector('#lightbox.open'), foco: (document.activeElement || {}).id, foto: /** @type {HTMLImageElement} */ (document.getElementById('lb-img')).src, y: window.scrollY }));
-      registra(lb.aberto && lb.foco === 'lb-fechar' && lb.foto.includes('FOTO1') && lb.y === 0, `${nome}: a foto amplia com a tecla ${tecla}`, lb);
+    if (/^Desktop/.test(nome)) for (const t of ['Enter', 'Space']) {
+      await tecla(page, 'Escape');
+      const fechado = await page.evaluate(() => ({ aberto: !!document.querySelector('.pswp'), foco: (document.activeElement || {}).id }));
+      await page.keyboard.press(t);
+      await page.waitForSelector('.pswp--open', { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      const v = await visto(page), dentro = await page.evaluate(() => !!document.activeElement?.closest('.pswp') && window.scrollY === 0);
+      registra(!fechado.aberto && fechado.foco === 'c-img' && v.aberto && dentro && v.src.includes('FOTO1'), `${nome}: Esc devolve o foco à foto, e ela amplia com a tecla ${t}`, { fechado, v, dentro });
     }
     registra(estado.erros.length === 0, `${nome}: sem erro de JS`, estado.erros);
     await ctx.close();
@@ -284,18 +294,15 @@ try {
     const k = `?k=${ASSINA_CAPA(CAPAS_ROTA[0])}`;
     const a = await vista(page.locator('#c-img'));
     registra(a.ok && a.src.endsWith(`/f/${CAPAS_ROTA[0]}/1200${k}`) && estado.fotos.length === 0, 'capa pela rota: carrega por /f/ em w1200 WebP, nada do lh3', { ...a, lh3: estado.fotos });
-    await page.locator('#c-img').dispatchEvent('click');
-    await page.waitForTimeout(300);
+    await emTelaCheia(page);
     // Conta endereços, não pedidos: interceptando, o Playwright desliga o cache
     // HTTP, e o Chromium pode pedir de novo o que na vida real vem do cache (a
     // rota manda max-age; tests/foto-assinada.test.js). O que evita baixar duas
-    // vezes é o lightbox usar o mesmo endereço da página.
-    registra(new Set(estado.rota.filter(u => u.includes(CAPAS_ROTA[0]))).size === 1, 'capa pela rota: o lightbox usa o mesmo endereço da 1ª foto, sem baixar outra', estado.rota);
-    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 10, clientY: 10 })));
-    await page.waitForTimeout(300);
+    // vezes é o visor usar o mesmo endereço da página.
+    registra(new Set(estado.rota.filter(u => u.includes(CAPAS_ROTA[0]))).size === 1, 'capa pela rota: o visor usa o mesmo endereço da 1ª foto, sem baixar outra', estado.rota);
+    await tecla(page, 'z');
     registra(estado.rota.includes(`/f/${CAPAS_ROTA[0]}/3200${k}`), 'capa pela rota: ampliar pede a maior pela rota', estado.rota.slice(-1));
-    await page.locator('.lb-next').dispatchEvent('click');
-    await page.waitForTimeout(400);
+    await tecla(page, 'ArrowRight');
     const b = await vista(page.locator('#c-img'));
     registra(b.ok && b.src.includes(`/f/${CAPAS_ROTA[1]}/1200?k=`) && estado.fotos.length === 0, 'capa pela rota: ›› segue na rota', b);
     registra(estado.erros.length === 0, 'capa pela rota: sem erro de JS', estado.erros);
@@ -307,13 +314,11 @@ try {
     const sel = n > 1 ? '#c-img' : '.hero-foto img';
     const a = await vista(page.locator(sel));
     registra(a.ok && a.src.endsWith(`/d/${CAPAS_ROTA[0]}=w1200-rw`), `rota fora, ${nome}: a capa vem do lh3 e aparece`, a);
-    await page.locator(sel).dispatchEvent('click');
-    await page.waitForTimeout(400);
-    const l = await vista(page.locator('#lb-img'));
-    registra(l.ok && new URL(l.src).host === 'lh3.googleusercontent.com', `rota fora, ${nome}: o lightbox também`, l);
+    await emTelaCheia(page, sel);
+    const l = await vista(page.locator(NO_VISOR));
+    registra(l.ok && new URL(l.src).host === 'lh3.googleusercontent.com', `rota fora, ${nome}: o visor também`, l);
     if (n > 1) {
-      await page.locator('.lb-next').dispatchEvent('click');
-      await page.waitForTimeout(400);
+      await tecla(page, 'ArrowRight');
       const b = await vista(page.locator(sel));
       registra(b.ok && b.src.endsWith(`/d/${CAPAS_ROTA[1]}=w1200-rw`), 'rota fora: ›› vem do lh3', b);
     }
@@ -330,29 +335,29 @@ try {
   /** @param {import('playwright-core').Page} page @param {string} sel @param {number} w */
   const mostra = (page, sel, w) => page.waitForFunction(([s, l]) => { const i = /** @type {HTMLImageElement} */ (document.querySelector(String(s))); return i.complete && i.naturalWidth > 0 && i.currentSrc.includes(`/${l}?`); }, [sel, w], { timeout: 6000 }).then(() => true, () => false);
   for (const [nome, viewport, capa, cheia, zoom] of /** @type {const} */ ([
-    ['MacBook', { width: 1440, height: 900 }, 2048, 2560, 6400],
-    ['4K', { width: 1920, height: 1080 }, 2560, 3200, 6400],
+    ['MacBook', { width: 1440, height: 900 }, 2048, 3200, 6400],
+    ['4K', { width: 1920, height: 1080 }, 2560, 4096, 6400],
   ])) for (const n of [4, 1]) await cenario(`Tela grande, ${nome}: ${n > 1 ? 'carrossel' : 'foto única'}`, async () => {
     const rotulo = `${nome}, ${n > 1 ? 'carrossel' : 'foto única'}`;
     const { ctx, page, estado } = await abre({ html: comRota(n), viewport, dpr: 2 });
     const sel = n > 1 ? '#c-img' : '.hero-foto img';
     registra(larguras(estado)[0] === 1600 && await mostra(page, sel, capa), `${rotulo}: a capa abre em 1600 e sobe para ${capa}`, larguras(estado));
     if (n > 1) registra([1, 2, 3].every(k => larguras(estado, k).every(w => w === 1600)), `${rotulo}: as vizinhas não sobem`, estado.rota);
-    await page.locator(sel).dispatchEvent('click');
-    registra(await mostra(page, '#lb-img', cheia), `${rotulo}: em tela cheia, sobe para ${cheia}`, larguras(estado));
-    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 700, clientY: 400 })));
-    registra(await mostra(page, '#lb-img', zoom), `${rotulo}: ampliada, sobe para ${zoom}`, larguras(estado));
+    await emTelaCheia(page, sel);
+    registra(await mostra(page, NO_VISOR, cheia), `${rotulo}: em tela cheia, sobe para ${cheia}`, larguras(estado));
+    await tecla(page, 'z');
+    registra(await mostra(page, NO_VISOR, zoom), `${rotulo}: ampliada, sobe para ${zoom}`, larguras(estado));
     registra(estado.fotos.length === 0 && estado.erros.length === 0, `${rotulo}: nada do lh3, sem erro de JS`, [...estado.fotos, ...estado.erros]);
     await ctx.close();
   });
   await cenario('Tela grande: a maior recusada', async () => {
     const { ctx, page, estado } = await abre({ html: comRota(4), viewport: { width: 1440, height: 900 }, dpr: 2, recusaAcima: 1600 });
     await page.waitForTimeout(1200);
-    await page.locator('#c-img').dispatchEvent('click');
-    await page.waitForTimeout(1200);
-    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 700, clientY: 400 })));
-    await page.waitForTimeout(600);
-    const l = await vista(page.locator('#lb-img')), c = await vista(page.locator('#c-img'));
+    await emTelaCheia(page);
+    await page.waitForTimeout(700);
+    await tecla(page, 'z');
+    await page.waitForTimeout(300);
+    const l = await vista(page.locator(NO_VISOR)), c = await vista(page.locator('#c-img'));
     registra(l.ok && c.ok && l.src.includes('/1600?') && larguras(estado).length > 1 && estado.fotos.length === 0, 'tela grande, recusada a maior: fica a de 1600, pela rota, sem ir ao lh3', { l, c, pedidas: larguras(estado), lh3: estado.fotos });
     await ctx.close();
   });
@@ -360,10 +365,9 @@ try {
     const { ctx, page, estado } = await abre({ html: comRota(4), viewport: { width: 1440, height: 900 }, dpr: 2, saveData: true });
     await page.waitForTimeout(1500);
     registra(larguras(estado).join() === '1600', 'tela grande com economia de dados: a capa parada não sobe', larguras(estado));
-    await page.locator('#c-img').dispatchEvent('click');
-    await page.waitForTimeout(200);
-    await page.locator('#lb-img').evaluate(el => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 700, clientY: 400 })));
-    registra(await mostra(page, '#lb-img', 2048), 'tela grande com economia de dados: ampliada, sobe um degrau só', larguras(estado));
+    await emTelaCheia(page);
+    await tecla(page, 'z');
+    registra(await mostra(page, NO_VISOR, 2048), 'tela grande com economia de dados: ampliada, sobe um degrau só', larguras(estado));
     await ctx.close();
   });
 
@@ -428,27 +432,62 @@ try {
   });
 
   // ---- 1c. Largura por pixels físicos da janela de AGORA ----------------------
-  // A escolha é refeita a cada troca: o celular deitado com o lightbox aberto
-  // pede a largura da janela deitada, não a da carga (390@3 → 1200; 844@3 →
-  // 1600). O lightbox abre na mesma largura do carrossel (caixa de 100vw).
+  // O celular deitado com a foto aberta pede a largura que ela ocupa deitada, não a da
+  // carga: uma 3:2 tem 390 px em pé (× 3 = 1170) e 585 deitada (× 3 = 1755).
   await cenario('Largura por pixels físicos da janela de AGORA', async () => {
-    const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3 });
-    await page.locator('#c-img').dispatchEvent('click');
-    await page.waitForTimeout(300);
-    const lb0 = await page.locator('#lb-img').evaluate(i => /** @type {HTMLImageElement} */ (i).currentSrc.split('/d/')[1]);
-    registra(lb0 === 'FOTO0=w1200-rw', 'lightbox 390@3: abre na largura da tela em pixels físicos (w1200 WebP)', lb0);
+    const { ctx, page, estado } = await abre({ html: comRota(4), viewport: { width: 390, height: 844 }, dpr: 3 });
+    await emTelaCheia(page);
+    const emPe = await visto(page);
+    registra(emPe.src.includes('/1200?') && emPe.telas === 1, 'visor 390@3: abre na largura da tela em pixels físicos (1200)', emPe);
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.waitForTimeout(200);
-    await page.locator('.lb-next').dispatchEvent('click');
     await page.waitForTimeout(300);
-    const lb1 = await page.locator('#lb-img').evaluate(i => /** @type {HTMLImageElement} */ (i).currentSrc.split('/d/')[1]);
-    registra(lb1 === 'FOTO1=w1600-rw', 'lightbox deitado 844@3: a próxima foto vem na largura da janela de agora (w1600)', lb1);
-    // Clique na faixa escura fora da foto fecha, como no fundo do lightbox.
-    await page.mouse.click(5, 195);
-    await page.waitForTimeout(200);
-    registra(!(await page.locator('#lightbox').evaluate(l => l.classList.contains('open'))), 'lightbox: clique fora da foto (na faixa) fecha');
+    await tecla(page, 'ArrowRight');
+    const deitada = await visto(page);
+    registra(deitada.src.includes('/1600?') && deitada.caixa?.h === 390, 'visor deitado 844@3: a próxima foto vem na largura da janela de agora (1600)', deitada);
+    // Clique na faixa escura fora da foto fecha.
+    await page.mouse.click(30, 330);
+    await page.waitForTimeout(600);
+    registra(!(await visto(page)).aberto, 'visor: clique fora da foto (na faixa) fecha');
     registra(estado.erros.length === 0, 'largura da janela de agora: sem erro de JS', estado.erros);
     await ctx.close();
+  });
+
+  // ---- 1c2. A foto em tela cheia, com os dedos (PhotoSwipe, 6.37.0) ------------
+  await cenario('Visor no celular: dedos, voltar e sem rede', async () => {
+    const { ctx, page, estado } = await abre({ html: comRota(4), toque: true });
+    const d = await dedos(page);
+    const na = () => page.evaluate(() => ({ alt: document.getElementById('c-count')?.textContent, foco: document.activeElement?.id, historia: history.state }));
+    await page.locator('#c-img').tap();
+    await page.waitForSelector('.pswp--open', { timeout: 5000 });
+    await page.waitForTimeout(500);
+    await d.desliza([320, 420], [60, 420]);
+    const um = await visto(page);
+    await d.pinca(195, 420);
+    const pinca = await visto(page);
+    registra(um.n === '2 de 4' && pinca.n === '2 de 4' && pinca.telas > 2, 'visor: o dedo passa a foto, e dois dedos ampliam', { um, pinca });
+    await d.tocaDuas(195, 420);
+    await page.goBack();
+    await page.waitForTimeout(700);
+    const volta = await na();
+    registra(!(await visto(page)).aberto && page.url().endsWith('/evento') && volta.alt === '2 / 4' && volta.foco === 'c-img', 'visor: o voltar fecha a foto e fica na página, que mostra a foto que se via', volta);
+    await page.locator('#c-img').tap();
+    await page.waitForSelector('.pswp--open', { timeout: 5000 });
+    await page.waitForTimeout(500);
+    await d.desliza([320, 420], [60, 420]);
+    await d.desliza([320, 420], [60, 420]);
+    await d.desliza([320, 420], [60, 420]);
+    const roda = await visto(page);
+    await d.desliza([195, 300], [200, 680]);
+    await page.waitForTimeout(300);
+    const fim = await na();
+    registra(roda.n === '1 de 4' && !(await visto(page)).aberto && fim.alt === '1 / 4' && !fim.historia?.vz, 'visor: depois da última vem a primeira, e puxar para baixo fecha sem rastro no histórico', { roda, fim });
+    registra(estado.erros.length === 0, 'visor no celular: sem erro de JS', estado.erros);
+    await ctx.close();
+    const fora = await abre({ html: comRota(4), semVisor: true });
+    await fora.page.locator('#c-img').dispatchEvent('click');
+    await fora.page.waitForTimeout(500);
+    registra(!(await visto(fora.page)).aberto && fora.estado.erros.length === 0 && await fora.page.locator('.c-next').isEnabled(), 'visor: sem rede, o toque não quebra a página', fora.estado.erros);
+    await fora.ctx.close();
   });
 
   // ---- 1d. Turnstile só com intenção ------------------------------------------
@@ -478,9 +517,8 @@ try {
     const { ctx, page, estado } = await abre({ escuro: true });
     await page.waitForTimeout(700);
     await verificaAxe(page, registra, 'iPhone 390@3: página com o carrossel (tema escuro)');
-    await page.locator('#c-img').dispatchEvent('click');
-    await page.waitForTimeout(200);
-    await verificaAxe(page, registra, 'iPhone 390@3: lightbox aberto (tema escuro)');
+    await emTelaCheia(page);
+    await verificaAxe(page, registra, 'iPhone 390@3: visor aberto (tema escuro)');
     registra(estado.erros.length === 0, 'tema escuro: sem erro de JS', estado.erros);
     await ctx.close();
   });
@@ -500,7 +538,7 @@ try {
     const htmlAlts = eventHTML(/** @type {any} */ ({ ...EVENTO, photoAlts: ['Noiva sorrindo', '', 'Bolo de três andares'] }), 2026, '', NONCE, 'drive-nonce', '');
     const { ctx, page, estado } = await abre({ html: htmlAlts });
     const altC = () => page.locator('#c-img').getAttribute('alt');
-    const altL = () => page.locator('#lb-img').getAttribute('alt');
+    const altL = () => page.locator(NO_VISOR).getAttribute('alt');
     const a0 = await altC();
     await page.locator('.c-next').click();
     await page.waitForTimeout(150);
@@ -510,14 +548,11 @@ try {
     const a2 = await altC();
     registra(a0 === 'Noiva sorrindo' && a1 === 'Evento' && a2 === 'Bolo de três andares',
       'texto alternativo: o carrossel troca o alt junto com a foto (vazio = título do projeto)', { a0, a1, a2 });
-    await page.locator('#c-img').dispatchEvent('click');
-    await page.waitForTimeout(200);
+    await emTelaCheia(page);
     const l2 = await altL();
-    await page.locator('.lb-prev').dispatchEvent('click');
-    await page.waitForTimeout(150);
+    await tecla(page, 'ArrowLeft');
     const l1 = await altL();
-    await page.locator('.lb-prev').dispatchEvent('click');
-    await page.waitForTimeout(150);
+    await tecla(page, 'ArrowLeft');
     const l0 = await altL();
     registra(l2 === 'Bolo de três andares' && l1 === 'Evento' && l0 === 'Noiva sorrindo',
       'texto alternativo: o visualizador abre e navega com o alt da foto da vez', { l2, l1, l0 });

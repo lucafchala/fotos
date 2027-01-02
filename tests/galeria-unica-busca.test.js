@@ -15,6 +15,7 @@ import { limpaCacheDrive } from '../src/drive.js';
 import { saveEvents } from '../src/projetos.js';
 import { HONEYPOT_FIELD } from '../src/security.js';
 import { withDurableObjects } from './helpers/do.js';
+import { SCRIPTS } from '../src/content/min.js';
 import { d1Sqlite } from './helpers/d1.js';
 
 const SITE = 'https://fotos.lucafchala.com';
@@ -39,7 +40,7 @@ describe('galeriaHTML de página única', () => {
     expect(dadosDe(h, 'rs-dados')).toMatchObject({ slug: 'festa', token: 'TOK', idx: 7, base: '/galeria/festa', caps: { '': 'Festa' }, ordem: [''] });
     expect(h).toContain('id="bf-form"');
     expect(dadosDe(h, 'bf-dados')).toEqual({ slug: 'festa', base: '/galeria/festa', caps: { '': 'Festa' }, ordem: [''] });
-    expect(h).toContain("dlg = el('dialog', 'vz'");
+    expect(h).toContain(SCRIPTS.visor.path);
     // Os resultados ficam logo abaixo do cabeçalho, não depois de todas as fotos.
     expect(h.indexOf('id="rs-res"')).toBeLessThan(h.indexOf('<main id="g-main"'));
   });

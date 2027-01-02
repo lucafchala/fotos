@@ -1024,20 +1024,3 @@ describe('sem internet, a mensagem é em português', () => {
     expect(SCRIPT_ROSTO.slice(i, SCRIPT_ROSTO.indexOf('return comNovasTentativas(', i))).toContain('}, semRede);');
   });
 });
-
-describe('contador do visualizador da página do projeto', () => {
-  it('não herda o `right` do contador do carrossel (virava uma barra larga)', () => {
-    const html = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
-    expect(html).toMatch(/#lb-count[{][^}]*right:auto/);
-  });
-});
-
-describe('visualizador da página do projeto e o teclado', () => {
-  it('é um diálogo, e abrir leva o foco para dentro (o Tab andava pela página atrás)', () => {
-    const html = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
-    expect(html).toMatch(/id="lightbox" role="dialog" aria-modal="true" aria-label="[^"]+"/);
-    const i = html.indexOf('function openLightbox(');
-    expect(html.slice(i, html.indexOf('function closeLightbox(', i))).toContain("getElementById('lb-fechar').focus()");
-    expect(html).toContain('id="lb-fechar"');
-  });
-});

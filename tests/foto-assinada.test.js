@@ -629,7 +629,7 @@ describe('as peças', () => {
     const semK = scripts.split('\n').filter(l => l.includes("'/f/'") && !l.includes("'?k='"));
     expect(semK).toEqual([]);
     expect(scripts).toContain("a.setAttribute('data-k', r.k || '')");
-    expect(scripts).toContain("k: el.getAttribute('data-k') || ''");
+    expect(scripts).toContain("k = el.getAttribute('data-k') || ''");
     // Lista guardada antes da v3.8.8 (sem `k`) não é reaproveitada.
     expect(scripts).toContain('comChave(s.j.resultados)');
   });
