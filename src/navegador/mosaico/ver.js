@@ -6,7 +6,7 @@ import OpenSeadragon from 'openseadragon';
 import { somaDosIds } from '../../borrao.js';
 import { BLOCO_X, BLOCO_Y, LADRILHO, niveis, recorte } from '../../mosaico-regras.js';
 
-/** @type {{ base: string, album: string, slug: string, colunas: number, linhas: number, eventos: [slug: string, nome: string][], fora: string[], rosto: boolean, certo: number }} */
+/** @type {{ base: string, album: string, slug: string, colunas: number, linhas: number, eventos: [slug: string, nome: string][], fora: string[], certo: number }} */
 const D = JSON.parse(/** @type {HTMLElement} */ (document.getElementById('ms-dados')).textContent || '{}');
 const por = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const palco = por('ms'), aviso = por('ms-aviso'), cartao = por('ms-foto'), bEu = por('ms-eu'), corpo = document.body;
@@ -129,7 +129,9 @@ function mostra(c) {
     if (!f) return;
     const [slug, nome] = D.eventos[f[2]] || ['', ''];
     /** @type {HTMLElement} */ (cartao.firstElementChild).textContent = nome;
-    /** @type {HTMLAnchorElement} */ (cartao.lastElementChild).href = `${slug ? `${D.album === '/' ? '' : D.album}/${slug}` : D.album}?foto=${encodeURIComponent(f[0])}`;
+    const link = /** @type {HTMLAnchorElement} */ (cartao.lastElementChild);
+    link.pathname = slug ? `${D.album === '/' ? '' : D.album}/${slug}` : D.album;
+    link.search = `?foto=${encodeURIComponent(f[0])}`;
     cartao.hidden = false;
   };
   quando();
@@ -172,11 +174,12 @@ function avisa(texto, ms = 2600) {
   avisa.t = setTimeout(() => { aviso.hidden = true; }, ms);
 }
 avisa.t = /** @type {any} */ (0);
-if (eu.length || D.rosto) {
+// Sem busca feita neste aparelho, o link leva a ela, no álbum; o resultado traz de volta (`#eu`).
+const busca = document.getElementById('ms-busca');
+if (busca) busca.hidden = !!eu.length;
+if (eu.length) {
   bEu.hidden = false;
   bEu.addEventListener('click', async () => {
-    // Sem busca feita neste aparelho: ela abre no álbum, e o resultado traz de volta (`#eu`).
-    if (!eu.length) { location.href = `${D.album}#rosto`; return; }
     if (!onde) {
       const r = await fetch(`${D.base}/indice`).catch(() => null);
       if (!r || !r.ok) { avisa('Sem conexão agora. Tente de novo.'); return; }

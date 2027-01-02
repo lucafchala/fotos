@@ -16,8 +16,13 @@ const LADO = 32;
 /** Fotos por passada (o cron é de 5 em 5 minutos) e pedidos ao mesmo tempo: o Google recusa rajada. */
 export const PREVIAS_POR_PASSADA = 240;
 const AO_MESMO_TEMPO = 6;
-/** Foto que não deu prévia (formato que o Google não abre) é tentada mais duas vezes, e depois fica sem. */
-const FALHOU = ['!1', '!2', '!3'];
+/**
+ * Foto sem prévia fica como `!<pontos>`: quatro por vez em que o Google não a abriu, um por vez em
+ * que ele não respondeu. Com doze (três recusas, ou uma hora de silêncio), fica sem: uma foto que
+ * nunca responde não pode segurar a fila das outras pastas.
+ */
+const DESISTE = 12;
+const pontos = (/** @type {string | undefined} */ h) => (h && h[0] === '!' ? Number(h.slice(1)) : 0);
 
 /**
  * Os pontos de um PNG pequeno, em RGBA. Só o que interessa aqui: 8 bits por canal, sem entrelaçar.
@@ -65,11 +70,13 @@ export async function pontosDoPng(b) {
 
 /**
  * @param {string} id @param {typeof fetch} f
- * @returns {Promise<string>} o ThumbHash em base64; '' se a foto não dá prévia. Lança se o Google pediu calma ou não respondeu.
+ * @returns {Promise<string | null>} o ThumbHash em base64; '' se a foto não dá prévia; null se o
+ *   Google não respondeu direito. Lança se ele pediu calma.
  */
 async function calcula(id, f) {
-  const r = await f(`https://lh3.googleusercontent.com/d/${id}=s${LADO}-rp`, { signal: AbortSignal.timeout(8000) });
-  if (r.status === 429 || r.status >= 500) throw new Error(`o Google respondeu ${r.status}`);
+  const r = await f(`https://lh3.googleusercontent.com/d/${id}=s${LADO}-rp`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (r && r.status === 429) throw new Error('o Google respondeu 429');
+  if (!r || r.status >= 500) return null;
   const p = r.ok ? await pontosDoPng(new Uint8Array(await r.arrayBuffer())).catch(() => null) : null;
   return p ? btoa(String.fromCharCode(...rgbaToThumbHash(p.w, p.h, p.rgba))).replace(/=+$/, '') : '';
 }
@@ -90,17 +97,22 @@ export async function previasDoCron(env, f = fetch) {
   const ids = idsDaLista(JSON.parse(String(r.dados)));
   /** @type {Record<string, string>} */
   const antes = r.prontas ? JSON.parse(String(r.prontas)) : {}, prontas = Object.fromEntries(ids.filter(id => antes[id]).map(id => [id, antes[id]]));
-  const pendentes = ids.filter(id => !prontas[id] || prontas[id] === FALHOU[0] || prontas[id] === FALHOU[1]), fila = pendentes.slice(0, PREVIAS_POR_PASSADA);
-  let feitas = 0, parou = '';
+  const falta = (/** @type {string} */ id) => !prontas[id] || (prontas[id][0] === '!' && pontos(prontas[id]) < DESISTE);
+  const fila = ids.filter(falta).slice(0, PREVIAS_POR_PASSADA);
+  let feitas = 0, mudas = 0, parou = '';
   await Promise.all(Array.from({ length: AO_MESMO_TEMPO }, async () => {
     for (let id = fila.shift(); id && !parou; id = fila.shift()) {
-      try { prontas[id] = (await calcula(id, f)) || FALHOU[FALHOU.indexOf(prontas[id]) + 1]; feitas++; } catch (e) { parou = errMessage(e); }
+      try {
+        const h = await calcula(id, f);
+        prontas[id] = h || `!${pontos(prontas[id]) + (h === null ? 1 : 4)}`;
+        if (h !== null) feitas++; else if (++mudas > 4) parou = 'o Google não respondeu';
+      } catch (e) { parou = errMessage(e); }
     }
   }));
   // Só no log: sem prévia, a galeria mostra o cinza de sempre, e isso não é problema para o status.
   if (parou) console.error('prévia borrada: a passada parou antes do fim', parou);
   else if (feitas && fila.length === 0 && !Object.values(prontas).some(p => p[0] !== '!')) console.error('prévia borrada: nenhuma foto da pasta veio em PNG');
-  const faltam = pendentes.length - feitas + ids.filter(id => prontas[id] === FALHOU[0] || prontas[id] === FALHOU[1]).length;
+  const faltam = ids.filter(falta).length;
   await db.prepare('INSERT INTO foto_previa (chave, lista, dados) VALUES (?1, ?2, ?3) ON CONFLICT(chave) DO UPDATE SET lista = ?2, dados = ?3')
     .bind(r.chave, faltam ? '' : r.hash, JSON.stringify(prontas)).run();
   return { feitas, faltam };

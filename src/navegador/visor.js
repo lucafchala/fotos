@@ -61,14 +61,24 @@ function desenhada(el) {
   return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - el.naturalHeight * e) / 2, w };
 }
 
+let abrindo = false;
+/**
+ * Dois toques antes de o visor chegar (a rede lenta, quem toca duas vezes para ampliar) abrem um só.
+ * @type {typeof monta}
+ */
+export async function abre(fotos, i, o) {
+  if (abrindo || document.querySelector('.pswp')) return;
+  abrindo = true;
+  try { await monta(fotos, i, o); } finally { abrindo = false; }
+}
+
 /**
  * @param {Foto[]} fotos @param {number} i
  * @param {{ leves: number[], maiores: number[], ciclo?: boolean, aoTrocar?: (i: number) => void, aoFalhar?: () => void }} o
  *   `leves`: as larguras de abrir, da menor para a maior, já prontas no site; `maiores`, as da
  *   foto parada na tela e do zoom; `aoFalhar`: troca os endereços das fotos pelos de reserva
  */
-export async function abre(fotos, i, o) {
-  if (document.querySelector('.pswp')) return;
+async function monta(fotos, i, o) {
   const PhotoSwipe = await prepara();
   const gira = (/** @type {number} */ k) => (o.ciclo ? (k + fotos.length) % fotos.length : k);
 

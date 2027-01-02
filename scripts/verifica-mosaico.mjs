@@ -118,7 +118,7 @@ await cenario('A turma abre no celular', async () => {
   registra(longe.cheio && !longe.deVerdade && !pedidos.some(u => u.startsWith('/f/')), 'celular: de longe são só os ladrilhos, sem baixar foto do álbum', longe);
   registra(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'celular: a página não passa da tela');
   await dedos(page).then(d => d.toca(200, 430));
-  const perto = await ate(page, v => v.deVerdade && !!v.nome), href = await page.locator('#ms-foto a').getAttribute('href') || '';
+  const perto = await ate(page, v => v.deVerdade && !!v.nome), href = await page.locator('#ms-foto a').evaluate(x => /** @type {HTMLAnchorElement} */ (x).pathname + /** @type {HTMLAnchorElement} */ (x).search);
   const evento = EVENTOS.indexOf(perto.nome), qual = Number((href.match(/foto=FOTO_(\d{5})/) || [])[1]);
   registra(perto.deVerdade && evento >= 0 && qual % 3 === evento && /^\/galeria\/turma\/[a-z-]+\?foto=/.test(href), 'celular: tocar numa foto aproxima, troca pela de verdade e diz o evento certo', { ...perto, href });
   await page.locator('[data-ms="tudo"]').tap();
@@ -133,7 +133,7 @@ await cenario('A turma abre no celular', async () => {
 await cenario('Me achar', async () => {
   const { ctx, page } = await nova(CELULAR), eu = [10, 11, 12];
   await page.goto(`${w.url}/galeria/turma/mosaico`);
-  await page.locator('#ms-eu').tap();
+  await page.locator('#ms-busca').tap();
   await page.waitForSelector('#rs[open]');
   registra(new URL(page.url()).pathname === '/galeria/turma', '"Me achar" sem busca feita neste aparelho: abre a busca pelo rosto, no álbum', page.url());
   // O resultado que a busca deixaria guardado: três certas e uma de "Talvez seja você".
@@ -150,7 +150,7 @@ await cenario('Me achar', async () => {
   await page.waitForSelector('#ms-eu:not([hidden])');
   const lista = JSON.parse(r2.objetos.get(`mosaico/turma/${projeto().mosaico.v}.json`)?.corpo || '{}'), vezes = lista.celas.filter((/** @type {number} */ f) => eu.map(id).includes(lista.fotos[f][0])).length;
   await page.locator('#ms-eu').tap();
-  const v = await ate(page, x => x.deVerdade && !!x.nome), texto = await page.locator('#ms-eu').innerText(), href = await page.locator('#ms-foto a').getAttribute('href') || '';
+  const v = await ate(page, x => x.deVerdade && !!x.nome), texto = await page.locator('#ms-eu').innerText(), href = await page.locator('#ms-foto a').evaluate(x => /** @type {HTMLAnchorElement} */ (x).pathname + /** @type {HTMLAnchorElement} */ (x).search);
   registra(texto === `Você, 1 de ${vezes}` && eu.map(id).some(f => href.includes(f)), '"Me achar" vai até a primeira foto da pessoa e diz em quantas ela está', { texto, vezes, href, v });
   await page.locator('#ms-eu').tap();
   await page.waitForTimeout(600);

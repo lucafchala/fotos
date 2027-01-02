@@ -490,6 +490,17 @@ try {
     await fora.page.waitForTimeout(500);
     registra(!(await visto(fora.page)).aberto && fora.estado.erros.length === 0 && await fora.page.locator('.c-next').isEnabled(), 'visor: sem rede, o toque não quebra a página', fora.estado.erros);
     await fora.ctx.close();
+    // Quem toca duas vezes para ampliar, antes de o visor chegar.
+    const lento = await abre({ html: comRota(4), toque: true });
+    await lento.page.route('**/visor.*.js', async r => { await new Promise(ok => setTimeout(ok, 900)); await r.fallback(); });
+    await lento.page.locator('#c-img').dispatchEvent('click');
+    await lento.page.waitForTimeout(150);
+    await lento.page.locator('#c-img').dispatchEvent('click');
+    await lento.page.waitForSelector('.pswp--open', { timeout: 8000 });
+    await lento.page.waitForTimeout(800);
+    const quantos = await lento.page.locator('.pswp').count();
+    registra(quantos === 1 && lento.estado.erros.length === 0, 'visor: dois toques antes de ele chegar abrem um só', { quantos, erros: lento.estado.erros });
+    await lento.ctx.close();
   });
 
   // ---- 1d. Turnstile só com intenção ------------------------------------------

@@ -72,7 +72,7 @@ export function mosaicoHTML({ event, mosaico: m, base, dono, rosto, nonce, orige
   const slug = String(event.slug), album = String(event.title || 'Álbum'), marca = marcaDoAlbum(slug), aqui = `${base}/mosaico`;
   const celas = m ? m.colunas * m.linhas : 0;
   const frase = !m ? '' : m.fotos === celas ? `${num(celas)} fotos do álbum formam esta, sem repetir nenhuma. Dê zoom até se achar.` : `${num(m.fotos)} fotos do álbum formam esta. Dê zoom até se achar.`;
-  const dados = m ? { base: `${aqui}/${m.v}`, album: base || '/', slug, colunas: m.colunas, linhas: m.linhas, eventos: m.eventos, fora: m.fora, rosto, certo: ROSTO_LIMIAR } : null;
+  const dados = m ? { base: `${aqui}/${m.v}`, album: base || '/', slug, colunas: m.colunas, linhas: m.linhas, eventos: m.eventos, fora: m.fora, certo: ROSTO_LIMIAR } : null;
   const doDono = { slug, album, tem: !!m, voltar: base || '/' };
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -96,9 +96,10 @@ export function mosaicoHTML({ event, mosaico: m, base, dono, rosto, nonce, orige
     </header>
     <main id="ms" aria-label="A foto da turma, feita com as fotos do álbum: aproxime para ver cada uma"><noscript><img src="${escape(`${aqui}/${m.v}/cartao`)}" alt="A foto da turma, feita com as fotos do álbum" width="1200" height="630" style="width:100%;height:100%;object-fit:contain"></noscript></main>
     <p class="ms-aviso" id="ms-aviso" role="status" hidden></p>
-    <div class="ms-foto" id="ms-foto" aria-live="polite" hidden><b></b><a class="ms-b sol" href="#">Ver no evento</a></div>
+    <div class="ms-foto" id="ms-foto" aria-live="polite" hidden><b></b><a class="ms-b sol" href="${escape(base || '/')}">Ver no evento</a></div>
     <div class="ms-botoes">
-      <button type="button" class="ms-b" id="ms-eu" hidden>${icone('scanFace')}<span>Me achar</span></button>
+      <button type="button" class="ms-b" id="ms-eu" hidden>${icone('scanFace')}<span>Me achar</span></button>${rosto ? `
+      <a class="ms-b" id="ms-busca" href="${escape(base || '/')}#rosto">${icone('scanFace')}<span>Me achar</span></a>` : ''}
       <button type="button" class="ms-b so" data-ms="menos" aria-label="Afastar">${icone('zoomOut')}</button>
       <button type="button" class="ms-b so" data-ms="mais" aria-label="Aproximar">${icone('zoomIn')}</button>
       <button type="button" class="ms-b so" data-ms="tudo" aria-label="Ver o mosaico inteiro">${icone('minimize')}</button>

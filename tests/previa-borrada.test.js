@@ -112,6 +112,25 @@ describe('o cron', () => {
     expect(await passa(semA1().f)).toBe(null);
   });
 
+  it('fotos que nunca respondem (erro 500, demora) não seguram as outras pastas para sempre', async () => {
+    guarda('P', ids(8));
+    guarda('Q', ids(2, 'B'), 'h2', '2026-01-01T00:00:00Z');
+    // Seis de oito dão erro, sempre: sozinhas na fila, pareceriam o Google fora do ar.
+    const ruim = () => google(id => { if (!id.startsWith('FOTO_A_') || Number(id.slice(-1)) < 2) return null; if (id.endsWith('5')) throw new TypeError('rede'); return new Response('', { status: 500 }); });
+    expect(await passa(ruim().f)).toEqual({ feitas: 2, faltam: 6 });
+    let n = 1;
+    while (!linha('Q') && n < 40) { await passa(ruim().f); n++; }
+    expect([n <= 26, linha('P')?.lista, linha('Q')?.lista]).toEqual([true, 'h1', 'h2']);
+  });
+
+  it('o Google fora do ar: para depois de poucas, e as fotos voltam a ser tentadas', async () => {
+    guarda('P', ids(60));
+    const g = google(() => new Response('', { status: 503 }));
+    expect(await passa(g.f)).toEqual({ feitas: 0, faltam: 60 });
+    expect(g.pedidos.length).toBeLessThan(12);
+    expect(await passa(google().f)).toEqual({ feitas: 60, faltam: 0 });
+  });
+
   it('a prévia de pasta que saiu do site some na faxina do dia', async () => {
     guarda('P', ids(1));
     guarda('Q', ids(1, 'B'));
