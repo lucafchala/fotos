@@ -11,7 +11,7 @@ import { entreTagsOuErro } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { listaPasta, limpaCacheDrive, normalizaCreditos, parseCreditos, emailDoAutor, chavePasta, ehOAutorPadrao, projetoDoAutorPadrao } from '../src/drive.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { normalizeEventFields } from '../src/index.js';
 import { withDurableObjects } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { navegacaoFluidaHTML } from '../src/utils.js';
+import { navegacaoFluidaHTML } from '../src/html.js';
 import { entreTagsOuErro } from './helpers/trechos.js';
 
 // v3.9.4: resposta no toque ao abrir uma página do álbum.

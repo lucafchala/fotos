@@ -8,7 +8,13 @@ import {
   DriveError, registraResumo, comPrefixoDeCapitulo, politicaDoInstagram, planoPago, capVazio, achaFoto, achaArquivo, ehVideo, urlOriginal, erroDaApi,
   idDriveValido, idDaCapa, comCapasVisiveis,
 } from './drive.js';
-import { getEvents, baseDaGaleria, verifySession, albumLancado, isRestrictedAccess, exigeAprovacao, filhosDoAlbum, bumpCounter, takeToken, escape } from './utils.js';
+import { getEvents } from './projetos.js';
+import { baseDaGaleria, albumLancado, filhosDoAlbum } from './albuns.js';
+import { verifySession } from './sessao.js';
+import { isRestrictedAccess, exigeAprovacao } from './termos.js';
+import { bumpCounter } from './contadores.js';
+import { takeToken } from './limites.js';
+import { escape } from './html.js';
 import { html, notFound, signingSecret, mintFormToken, adminHtml, redirect, tooManyRequests, contentDisposition, jsonOk, errorPage, jsonErr } from './respostas.js';
 import { podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO, escopoDaRemocao } from './galeria-acesso.js';
 import { ajudaHTML } from './ui/ajuda.js';
@@ -36,11 +42,12 @@ import { nomeAmigavel } from './nomes.js';
 import { comDataDoDownload, comTamanho, ehJpeg } from './data-download.js';
 import { formatoComPosicao, semPosicao } from './sem-posicao.js';
 import { dataSecurityHeaders } from './security.js';
+import { previasDaPasta, previasEmBytes } from './previa-borrada.js';
 import { qualidadeLeve, chaveLeve, achadoNaMemoria, guardaAchado } from './video-leve.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**
@@ -60,7 +67,7 @@ async function eventosFechadosDe(env, event) {
  * num link com `download`, o navegador salvaria a página no lugar da foto.
  * @param {Request} request @param {Env} env @param {string} slug @param {{ arquivo?: boolean }} [o]
  */
-async function semAcesso(request, env, slug, { arquivo = false } = {}) {
+export async function semAcesso(request, env, slug, { arquivo = false } = {}) {
   if (!await faltaSoOPasse(request, env, slug)) return notFound();
   const res = !arquivo ? redirect(`/${slug}`)
     : (request.headers.get('Accept') || '').includes('text/html') ? errorPage('Entre de novo', `Esta galeria é só para convidados, e o acesso vale 12 horas. Entre pela <a href="/${slug}">página do projeto</a>.`, 403)
@@ -122,6 +129,16 @@ export async function handleGaleriaPagina(request, env, slug, url, nonce, ctx, c
   return evento ? await comFaixaDoProjeto(res, request, env, evento) : res;
 }
 
+/**
+ * `?previas` no endereço da galeria: os borrões da lista inteira, para quem já pode vê-la.
+ * @param {import('./drive.js').ListagemDrive | null} listagem @param {Record<string, string>} previas @param {boolean} deQuemEntrou não fica no cache do navegador
+ */
+function respostaDasPrevias(listagem, previas, deQuemEntrou) {
+  const headers = dataSecurityHeaders('application/octet-stream', { store: !deQuemEntrou });
+  if (!listagem) return new Response(null, { status: 404, headers });
+  return new Response(previasEmBytes(listagem, previas), { headers: { ...headers, 'X-Robots-Tag': 'noindex', ...(deQuemEntrou ? {} : { 'Cache-Control': 'private, max-age=3600' }) } });
+}
+
 /** @param {Request} request @param {Env} env @param {string} slug @param {URL} url @param {string} nonce @param {ExecutionContext} [ctx] @param {string} [capSlug] */
 async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlug = '') {
   // Lançamento marcado (v6.8): antes da hora, a tela de espera (qualquer projeto).
@@ -156,6 +173,8 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
     return await respondeIndiceDaGaleria(request, env, ctx, { event, slug, alvo, dono: !!dono, nonce, atualizar, volta });
   }
   const pasta = alvo.kind === 'ok' ? alvo.pasta : null;
+  // A prévia borrada (src/previa-borrada.js) não segura a página: sem resposta no prazo, sai sem ela.
+  const soPrevias = url.searchParams.has('previas'), previas = pasta ? previasDaPasta(env, pasta.id, soPrevias ? 0 : 150) : {};
   if (alvo.kind === 'erro') {
     erro = { codigo: alvo.codigo, mensagem: alvo.mensagem };
   } else if (pasta) {
@@ -207,6 +226,7 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
   // dono vê todas, com as ocultas marcadas, para poder trazê-las de volta.
   const listagemBruta = listagem;
   if (listagem && !dono) listagem = semOcultas(listagem, ocultas);
+  if (soPrevias) return respostaDasPrevias(listagem, await previas, !!dono || isRestrictedAccess(event) || exigeAprovacao(event));
   const contaGaleria = contaAberturaDaGaleria(request, env, ctx, slug, !dono && !!listagem, capSlug);
   // Indexável: álbum público listado, visto por visitante, fora da prévia, e
   // com fotos (página de erro ou pasta vazia não vai para o Google).
@@ -277,7 +297,7 @@ async function galeriaPaginaSemFaixa(request, env, slug, url, nonce, ctx, capSlu
     busca: buscaDaPagina,
     acessoComo: await quemEntrou(request, env, event, !!dono),
     destaque: destaqueDaFaixa,
-    event, listagem, erro, nonce, dono: !!dono, indexavel, redes, avisoRedes, formToken, listagemBruta, assina,
+    event, listagem, erro, nonce, previas: await previas, dono: !!dono, indexavel, redes, avisoRedes, formToken, listagemBruta, assina,
     capituloNome: capitulo ? capitulo.nome : '', host: new URL(request.url).hostname, fotoDoLink: url.searchParams.get('foto') || '',
     ...(dono && dataDoEvento ? { dataDoEvento } : {}),
     ...(alvo.kind === 'ok' && capitulo ? { capitulo: { slug: capitulo.slug, nome: capitulo.nome, ...vizinhosNaFaixa(eventosDaFaixa, capitulo.slug, resumoNav(alvo.anterior), resumoNav(alvo.proximo)), eventos: eventosDaFaixa } } : {}),

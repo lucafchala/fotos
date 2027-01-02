@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import worker, { handleHealthz, handleLogin } from '../src/index.js';
-import { hashPassword } from '../src/utils.js';
+import { hashPassword } from '../src/cripto.js';
 import { withDurableObjects } from './helpers/do.js';
 import { aboutHTML } from '../src/ui/about.js';
 import { gearHTML } from '../src/ui/gear.js';
@@ -367,11 +367,11 @@ describe('healthz quando a lista vem da cópia de sobrevivência', () => {
       driveUrl: 'https://drive.google.com/drive/folders/ok', comingSoon: true }];
     vi.resetModules();
     {
-      const u = await import('../src/utils.js');
+      const u = await import('../src/projetos.js');
       await u.getEvents({ FOTOS: { async get() { return JSON.stringify(EV); }, async put() {} } }, true);
     }
     vi.resetModules();
-    const utils = await import('../src/utils.js');
+    const utils = await import('../src/projetos.js');
     const idx = await import('../src/index.js');
     const down = { FOTOS: { async get() { throw new Error('KV GET failed: 503'); }, async put() { throw new Error('nope'); } } };
 
@@ -398,7 +398,7 @@ describe('healthz quando a lista vem da cópia de sobrevivência', () => {
     vi.stubGlobal('caches', fakeCaches());
     const EV = [{ id: '1', slug: 'a', title: 'A', visible: true, driveUrl: 'https://drive.google.com/drive/folders/x' }];
     vi.resetModules();
-    const utils = await import('../src/utils.js');
+    const utils = await import('../src/projetos.js');
     const idx = await import('../src/index.js');
     const up = { FOTOS: { async get() { return JSON.stringify(EV); }, async put() {} } };
     await utils.getEvents(up, true);                       // deixa a cópia pronta

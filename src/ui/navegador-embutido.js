@@ -34,7 +34,7 @@
 // O script mora numa template string: sem crase, sem dólar-chave e sem barra
 // invertida dentro dele.
 
-import { escape } from '../utils.js';
+import { escape } from '../html.js';
 
 /**
  * Os nomes que os apps põem no user agent do navegador embutido. `; wv[)]` é

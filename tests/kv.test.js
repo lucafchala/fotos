@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import {
-  checkRateLimit, ipParaLimite, getEvents, saveEvents, getCategories, DEFAULT_CATEGORIES, getAgenda,
-  MAX_CATEGORIES, MAX_CATEGORY_LEN,
-  degradedHealth, resetDegraded, noteDegraded,
-  bumpCounter, readCounter, readCounters, deleteCounters, hashPassword,
-} from '../src/utils.js';
+import { checkRateLimit, ipParaLimite } from '../src/limites.js';
+import { getEvents, saveEvents, getCategories, DEFAULT_CATEGORIES, getAgenda, MAX_CATEGORIES, MAX_CATEGORY_LEN } from '../src/projetos.js';
+import { degradedHealth, resetDegraded, noteDegraded } from '../src/degradacao.js';
+import { bumpCounter, readCounter, readCounters, deleteCounters } from '../src/contadores.js';
+import { hashPassword } from '../src/cripto.js';
 import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';
 
@@ -279,7 +278,8 @@ describe('readCounters — leitura em lote', () => {
 // que decide o resultado destes casos.
 async function coldIsolate() {
   vi.resetModules();
-  return import('../src/utils.js');
+  const [projetos, degradacao] = await Promise.all([import('../src/projetos.js'), import('../src/degradacao.js')]);
+  return { ...projetos, ...degradacao };
 }
 
 const EVENTS = [{ id: '1', slug: 'piauifut-2026', title: 'PiauiFut+ 2026', visible: true,
@@ -455,7 +455,7 @@ describe('resilience to corrupted KV values', () => {
   // eventos-ilegiveis.test.js).
   it.each([JSON.stringify({ oops: true }), '{not json'])('o visitante recebe [] com %j', async events => {
     vi.resetModules();
-    const { getEvents: ler } = await import('../src/utils.js');
+    const { getEvents: ler } = await import('../src/projetos.js');
     expect(await ler({ FOTOS: fakeKV({ events }) })).toEqual([]);
   });
 
@@ -479,13 +479,13 @@ describe('logout quando o KV recusa o delete', () => {
 
   // `coldIsolate()` acima chama `vi.resetModules()`, então um `import` dinâmico
   // depois dele devolve um registro NOVO: o `index.js` recém-carregado enxerga
-  // um `utils.js` recém-carregado, com outro mapa de degradações — e não o que
+  // um `degradacao.js` recém-carregado, com outro mapa de degradações — e não o que
   // o import do topo deste arquivo leu. Os dois módulos têm que vir do mesmo
   // registro, senão o teste confere um mapa que ninguém escreveu e falha só
   // quando roda junto com o resto da suíte.
   async function carregar() {
     const index = await import('../src/index.js');
-    const utils = await import('../src/utils.js');
+    const utils = await import('../src/degradacao.js');
     utils.resetDegraded();
     return { handleLogout: index.handleLogout, degradedHealth: utils.degradedHealth };
   }
@@ -606,7 +606,7 @@ describe('formulário de suporte quando o envio falha', () => {
   it('registra a degradação: o canal de contato estar mudo precisa aparecer no painel', async () => {
     mockFetch({ resendOk: false });
     const { handleSupportRequest } = await import('../src/index.js');
-    const { degradedHealth: lidos, resetDegraded: limpa } = await import('../src/utils.js');
+    const { degradedHealth: lidos, resetDegraded: limpa } = await import('../src/degradacao.js');
     limpa();
 
     await handleSupportRequest(pedido(), env(), 'nonce');
@@ -619,7 +619,7 @@ describe('formulário de suporte quando o envio falha', () => {
   it('envio que deu certo continua sendo sucesso, sem degradação', async () => {
     mockFetch({ resendOk: true });
     const { handleSupportRequest } = await import('../src/index.js');
-    const { degradedHealth: lidos, resetDegraded: limpa } = await import('../src/utils.js');
+    const { degradedHealth: lidos, resetDegraded: limpa } = await import('../src/degradacao.js');
     limpa();
 
     const res = await handleSupportRequest(pedido(), env(), 'nonce');
@@ -662,7 +662,7 @@ describe('troca de senha quando a varredura de sessões falha', () => {
 
   it('registra a degradação em vez de só logar', async () => {
     const { handleChangePassword } = await import('../src/index.js');
-    const { degradedHealth: lidos, resetDegraded: limpa } = await import('../src/utils.js');
+    const { degradedHealth: lidos, resetDegraded: limpa } = await import('../src/degradacao.js');
     limpa();
 
     // Com os Durable Objects: a troca de senha passa pelo limite de tentativas

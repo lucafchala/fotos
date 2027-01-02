@@ -16,7 +16,9 @@
 import { confereNonceDaPagina } from './helpers/nonce.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintDriveNonce, mintFormToken, podeVerGaleria, familiaDaBusca, erroDoEventoSoParaAprovados, acessoDoCron } from '../src/index.js';
-import { saveEvents, albumAbertoAoPublico, albumListado, getEvents, baseDaGaleria, enderecoDoAlbum, degradedHealth } from '../src/utils.js';
+import { saveEvents, getEvents } from '../src/projetos.js';
+import { albumAbertoAoPublico, albumListado, baseDaGaleria, enderecoDoAlbum } from '../src/albuns.js';
+import { degradedHealth } from '../src/degradacao.js';
 import { varreQuadrosDoAcesso } from '../src/foto-rota.js';
 import {
   chaveDoNome, nomeConfere, achaNaLista, normalizaLista, nomeLimpo, descreveAparelho, quadroDoPedido, chaveDaSelfie,

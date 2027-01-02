@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive } from '../src/drive.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { assinadorDeFotos, urlFoto } from '../src/foto-rota.js';
 import { limpaMemoDoAlbum } from '../src/snapshot.js';
 import { limpaMemoDoR2 } from '../src/r2-limite.js';

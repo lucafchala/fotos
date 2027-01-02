@@ -6,7 +6,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker from '../src/index.js';
 import { guardaCopiaDoDia } from '../src/copia-diaria.js';
 import { COPIA_DIAS } from '../src/config.js';
-import { resetDegraded, degradedHealth, sessionRecord } from '../src/utils.js';
+import { resetDegraded, degradedHealth } from '../src/degradacao.js';
+import { sessionRecord } from '../src/sessao.js';
 import { withDurableObjects } from './helpers/do.js';
 import { painel } from './helpers/painel-dom.js';
 

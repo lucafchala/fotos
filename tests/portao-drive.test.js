@@ -28,7 +28,6 @@ describe('portão do Drive: o que a página afirma e onde fica', () => {
   it('a janela do portão fica acima do aviso de cookies no celular', () => {
     const z = (/** @type {string} */ s) => Number((css(s).match(/z-index:(\d+)/) || [])[1]);
     expect(z('.modal-ov')).toBeGreaterThan(z('.cookie-notice'));
-    expect(z('.modal-ov')).toBeLessThan(z('.lightbox-ov'));
   });
 
   it('o aviso de bloqueador tem folga antes do campo de nome', () => {

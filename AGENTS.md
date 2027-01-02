@@ -1,6 +1,6 @@
 # fotos
 
-Galeria do fotógrafo Luca F. Chala (`fotos.lucafchala.com`) e o álbum da Turma 2026 (`entrenos2026.com`), num Cloudflare Worker só. JavaScript em módulos ES, sem framework, sem TypeScript e sem dependência em produção: a única biblioteca servida é o PhotoSwipe, em `vendor/`. As páginas são funções que devolvem HTML (`src/ui/`). Os dados moram em KV, D1, Durable Objects e R2; as fotos vêm do Google Drive. Código, textos e commits em português.
+Galeria do fotógrafo Luca F. Chala (`fotos.lucafchala.com`) e o álbum da Turma 2026 (`entrenos2026.com`), num Cloudflare Worker só. JavaScript em módulos ES, sem framework e sem TypeScript. As páginas são funções que devolvem HTML (`src/ui/`). O Worker não importa pacote do npm; no navegador, o que é trabalho de especialista vem de biblioteca pronta: o PhotoSwipe, em `vendor/`, e as de `dependencies`, montadas por `src/navegador/`. Os dados moram em KV, D1, Durable Objects e R2; as fotos vêm do Google Drive. Código, textos e commits em português.
 
 ## Comandos
 
@@ -8,9 +8,10 @@ Galeria do fotógrafo Luca F. Chala (`fotos.lucafchala.com`) e o álbum da Turma
 | --- | --- |
 | `npm run mapa -- <termo>` | achar onde está cada coisa: o arquivo e o que ele é |
 | `npm run confere` | lint, tipos, testes, cobertura e bundle, em cerca de 1 min. É o check `checks` da CI |
-| `npm run verifica -- galeria painel` | dirigir o site de verdade num Chromium: `galeria`, `painel`, `celular`, `evento`, `envio`, `previa`. Sem nome, todos, em uns 3 min; é o outro job da CI |
+| `npm run verifica -- galeria painel` | dirigir o site de verdade num Chromium: `galeria`, `painel`, `celular`, `evento`, `envio`, `retro`, `mosaico`, `previa`. Sem nome, todos, em uns 3 min; é o outro job da CI |
 | `npx vitest run --project unit tests/drive-gate.test.js` | um arquivo de teste |
-| `npm run build:min` | depois de mexer em `src/ui/galeria*.js` ou `src/ui/dashboard.js` |
+| `npm run build:min` | depois de mexer no script da galeria (`src/ui/galeria*.js`, `subida.js`, `apresentacao.js`), do painel (`src/ui/painel-*.js`) ou em `src/navegador/` |
+| `npm run build:lucide` | depois de usar um ícone novo: `icone('nome')`, de `src/ui/icone.js`, com o nome do [site da Lucide](https://lucide.dev/icons) |
 | `npm run build:legal` | depois de mexer em `docs/legal/` ou no `SECURITY.md` |
 
 ## O que o código não conta

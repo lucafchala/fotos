@@ -18,7 +18,7 @@ const fonte = (/** @type {string} */ nome) => readFileSync(new URL(`../src/ui/${
 
 describe('acessibilidade: o que o axe acusou', () => {
   it('o visualizador de fotos tem nome (aria-label no .pswp)', () => {
-    const js = fonte('galeria');
+    const js = fonte('galeria-js');
     const registra = js.slice(js.indexOf('function registraUi()'), js.indexOf("name: 'g-fav'"));
     expect(registra).toContain("pswp.element.setAttribute('aria-label', 'Fotos em tela cheia')");
   });

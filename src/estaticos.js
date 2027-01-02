@@ -1,5 +1,5 @@
-// Arquivos servidos de dentro do Worker: manifestos, ícones, fontes, a imagem
-// "em breve" e o PhotoSwipe.
+// Arquivos servidos de dentro do Worker: manifestos, ícones, fontes, a imagem "em breve",
+// o PhotoSwipe e os scripts da galeria e do painel.
 
 import { dataSecurityHeaders } from './security.js';
 import { ICONES } from './content/icons.js';
@@ -7,6 +7,7 @@ import { ICON_SVG } from './content/icon-svg.js';
 import { FONTS } from './content/fonts.js';
 import { OG_EM_BREVE_B64 } from './content/og-em-breve.js';
 import { VENDOR } from './content/vendor.js';
+import { SCRIPTS } from './content/min.js';
 import { DOMINIOS_DE_ALBUM, PALETA_ALBUM } from './config.js';
 
 export function handleManifest() {
@@ -103,6 +104,17 @@ export function handleVendor(path) {
   return new Response(v.texto, {
     status: 200,
     headers: { ...dataSecurityHeaders(v.contentType, { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' },
+  });
+}
+
+/** Os scripts da galeria e do painel, minificados no build (npm run build:min). */
+export const SCRIPT_BY_PATH = new Map(Object.values(SCRIPTS).map(s => [s.path, s.js]));
+
+/** @param {string} path */
+export function handleScript(path) {
+  return new Response(SCRIPT_BY_PATH.get(path), {
+    status: 200,
+    headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' },
   });
 }
 

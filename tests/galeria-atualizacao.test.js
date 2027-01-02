@@ -13,7 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { normalizeEventFields } from '../src/index.js';
 import { limpaCacheDrive, periodoValido, politicaDaGaleria, descreveRenovacao } from '../src/drive.js';
 import { hashDaListagem } from '../src/snapshot.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { ctxColetor } from './helpers/ctx.js';
 import { withDurableObjects } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';

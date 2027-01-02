@@ -12,4 +12,4 @@ paths:
 - Documento novo entra em `DOCS` (`scripts/build-legal-docs.mjs`): dali saem o endereço, o card, a rota e o sitemap. O endereço é público e não muda.
 - Página nenhuma leva ao GitHub, fora o "Código-fonte" do rodapé. A CI confere o texto do fonte.
 - **O que o texto promete precisa estar no código.** Interruptor ou frase ("sai do Google", "é apagado em 30 dias"): liste as rotas que ela cobre e teste cada uma.
-- Mudou o que a pessoa aceita: suba `TERMS_VERSION` (`src/utils.js`). O registro de aceites no D1 é prova e não se reescreve.
+- Mudou o que a pessoa aceita: suba `TERMS_VERSION` (`src/termos.js`). O registro de aceites no D1 é prova e não se reescreve.

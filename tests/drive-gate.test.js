@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { handleDriveLink, handleDriveCode, handlePerfBeacon, handleTrackDrive, toCount, mintDriveNonce } from '../src/index.js';
 import { signToken } from '../src/security.js';
-import { saveEvents, ACCESS_DECLARATIONS, readCounter, degradedHealth, resetDegraded, nomeDeConsentimento, NOME_CONSENTIMENTO_MIN } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { ACCESS_DECLARATIONS, nomeDeConsentimento, NOME_CONSENTIMENTO_MIN } from '../src/termos.js';
+import { readCounter } from '../src/contadores.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
 import { eventHTML } from '../src/ui/event.js';
 import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
 import { DRIVE_GATE_BUCKET, DRIVE_GATE_NOSCRIPT_BUCKET, EMAIL_CODE_VERIFY_BUCKET, DRIVE_CLICK_BUCKET, EMAIL_CODE_DAILY_CAP, EMAIL_CODE_PER_IP_PER_DAY, EMAIL_CODE_PER_ADDRESS_PER_HOUR, EMAIL_CODE_TTL_SECS } from '../src/config.js';
@@ -67,7 +70,7 @@ let env;
 
 beforeEach(async () => {
   env = withDurableObjects({ FOTOS: fakeKV(), TURNSTILE_SECRET_KEY: 'secret' });
-  // Seeds KV *and* the isolate-local cache in src/utils.js, which would
+  // Seeds KV *and* the isolate-local cache in src/projetos.js, which would
   // otherwise leak the previous test's events into this one.
   await saveEvents(env, structuredClone(EVENTS));
 });
@@ -579,7 +582,7 @@ describe('handleDriveLink — KV de leitura totalmente fora', () => {
   async function coldWithMirror(caches) {
     vi.resetModules();
     {
-      const u = await import('../src/utils.js');
+      const u = await import('../src/projetos.js');
       await u.getEvents({ FOTOS: fakeKV({ events: JSON.stringify(EVENTS) }) }, true);
     }
     vi.resetModules();

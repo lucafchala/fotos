@@ -11,7 +11,8 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { degradedHealth, resetDegraded, hashPassword } from '../src/utils.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { hashPassword } from '../src/cripto.js';
 
 const TOKEN = 'a'.repeat(64);
 const PEDIDO = {

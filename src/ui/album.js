@@ -15,7 +15,11 @@
 // As capas e as contagens vêm do RESUMO dos capítulos (drive.js), como os
 // cartões do índice simples: nenhuma listagem a mais.
 
-import { enderecoDoAlbum, jsonParaScript, marcaDoAlbum, paiDoAlbum, exigeAprovacao, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, footerLegalLinksHTML } from '../utils.js';
+import { hojeEmSaoPaulo, MESES as MESES_INTEIROS } from '../datas.js';
+import { enderecoDoAlbum, marcaDoAlbum, paiDoAlbum } from '../albuns.js';
+import { jsonParaScript, escape, fontFaceAlbumCSS, photoPreconnectHTML, navegacaoFluidaHTML, footerLegalLinksHTML } from '../html.js';
+import { exigeAprovacao } from '../termos.js';
+import { socialMetaHTML, previewDescription } from '../cartao.js';
 import { urlLh3, pastaDoDrive, parseCreditos, chavesDeEnvio, idDaCapa, comCapasVisiveis, projetoDoAutorPadrao } from '../drive.js';
 import { urlFoto, cartaoPeloSite } from '../foto-rota.js';
 import { HONEYPOT_CSS } from '../security.js';
@@ -23,7 +27,10 @@ import { ROSTO_CSS, ROSTO_FOLHA_CSS, BUSCA_CSS } from './indice-comum.js';
 import { GALERIA_ESTILOS, DOMINIOS_DE_ALBUM, PALETA_ALBUM as P, AUTOR_PADRAO } from '../config.js';
 import { brCodePix } from '../pix.js';
 import { botaoDeAjudaHTML, BOTAO_AJUDA_CSS } from './botao-ajuda.js';
+import { anelHTML, retroHTML, RETRO_CSS, RETRO_MIN_EVENTOS } from './retro.js';
 import { qrLinhas } from '../qr.js';
+import { icone, iconeEmCss } from './icone.js';
+import { mosaicoDoProjeto } from '../mosaico.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -50,7 +57,7 @@ export function rotuloDoPeriodo(p) {
  * (v3.8.8, foto-rota.js): o que não está aqui sai sem assinatura, e a rota das
  * fotos responde 404 — tests/foto-assinada.test.js confere que nenhum endereço
  * da página renderizada fica de fora.
- * @param {import('../utils.js').Evento} event
+ * @param {import('../tipos.js').Evento} event
  * @param {Record<string, import('../drive.js').ResumoCap>} resumo
  * @returns {string[]}
  */
@@ -163,7 +170,7 @@ const fonteLh3 = (id, larguras, sizes, assina) => `src="${escape(urlFoto(id, lar
 /** Acima disto, os eventos do álbum vão para a grade compacta por ano. */
 export const EVENTOS_COMPACTOS = 8;
 
-const ICONE_CADEADO_CARTAO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const ICONE_CADEADO_CARTAO = icone('lock');
 
 /**
  * Um evento só para aprovados do álbum (v6.3.0), como aparece na linha do
@@ -258,16 +265,40 @@ function gradeDeEventos(caps, resumo, capasDe, base, assina, fechados = []) {
   return `<section class="al-sec" id="eventos" aria-labelledby="al-eventos-t"><span class="al-kick">Linha do tempo</span><h2 id="al-eventos-t">Os ${caps.length + fechados.length} eventos</h2>${atalhos}${corpo}</section>`;
 }
 
-const ICONE_ENVIAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"/></svg>';
+/** Quantos eventos "Há um ano" mostra, no máximo. */
+const HA_UM_ANO_MAX = 8;
+/**
+ * "Há um ano" (6.37.0): os eventos deste mesmo mês nos anos anteriores, do mais recente para o
+ * mais antigo. Sem nenhum, não há seção. Evento só com o ano (o dono corrigiu a data, ou ela veio
+ * do nome da pasta) fica de fora: o mês dele não é certo.
+ * Os cartões não são `ix-card`: o indexador e o "N novas" contariam o evento duas vezes.
+ * @param {{ id: string, slug: string, nome: string }[]} caps
+ * @param {Record<string, import('../drive.js').ResumoCap>} resumo
+ * @param {(id: string) => string[]} capasDe @param {string} base @param {(id: string) => string} assina
+ * @param {string} hoje AAAA-MM-DD, em São Paulo
+ */
+export function haUmAnoHTML(caps, resumo, capasDe, base, assina, hoje) {
+  const ano = Number(hoje.slice(0, 4)), mes = Number(hoje.slice(5, 7));
+  const achados = caps.map(c => ({ c, r: resumo[c.id], am: mesDoEvento(resumo[c.id]), capa: capasDe(c.id)[0] }))
+    .filter(x => x.capa && x.am % 100 === mes && Math.floor(x.am / 100) < ano && !/^\d{4}$/.test(String(x.r.rotulo || '')))
+    .sort((a, b) => b.am - a.am).slice(0, HA_UM_ANO_MAX)
+    .map(x => ({ ...x, ha: ano - Math.floor(x.am / 100) }));
+  if (!achados.length) return '';
+  const tempo = (/** @type {number} */ n) => (n === 1 ? 'há um ano' : `há ${n} anos`), nomeDoMes = MESES_INTEIROS[mes - 1];
+  const um = achados.every(x => x.ha === achados[0].ha), titulo = um ? `${tempo(achados[0].ha).replace('há', 'Há')}, em ${nomeDoMes}` : `Em ${nomeDoMes}, nos outros anos`;
+  return `<section class="al-sec al-ha" aria-labelledby="al-ha-t"><h2 id="al-ha-t">${titulo}</h2><ul class="al-ha-l">${achados.map(({ c, r, capa, ha }) => `<li><a class="al-ha-c" href="${escape(`${base}/${c.slug}`)}"><img ${fonteLh3(capa, [320, 480, 640, 960], '(max-width:700px) 76vw, 320px', assina)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="al-nm"><b>${escape(c.nome)}</b><span>${um ? '' : `${tempo(ha)} · `}${r.n === 1 ? '1 foto' : `${r.n.toLocaleString('pt-BR')} fotos`}</span></span></a></li>`).join('')}</ul></section>`;
+}
 
-const ICONE_SINO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+const ICONE_ENVIAR = icone('upload');
+
+const ICONE_SINO = icone('bell');
 
 // Um rosto simples (traço), no botão da busca pelo rosto.
-const ICONE_ROSTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="9.5" cy="10" r=".6" fill="currentColor"/><circle cx="14.5" cy="10" r=".6" fill="currentColor"/><path d="M9 15c1.6 1.3 4.4 1.3 6 0"/></svg>';
+const ICONE_ROSTO = icone('scanFace');
 
 /**
  * @param {{
- *   event: import('../utils.js').Evento,
+ *   event: import('../tipos.js').Evento,
  *   titulo: string,
  *   caps: { id: string, slug: string, nome: string }[],
  *   resumo: Record<string, import('../drive.js').ResumoCap>,
@@ -288,7 +319,8 @@ const ICONE_ROSTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
  *   fechados?: EventoFechado[],
  *   acessoComo?: string,
  *   contas?: boolean,
- * }} p
+ *   hoje?: string,
+ * }} p `hoje`: AAAA-MM-DD (o padrão é hoje, em São Paulo)
  */
 export function albumHTML(p) {
   const { titulo, resumo, ocultasSet, restrito, indexavel, origem } = p;
@@ -397,7 +429,11 @@ export function albumHTML(p) {
   const buscaRes = p.buscaFotos && corteBusca > 0 ? p.buscaFotos.slice(corteBusca) : '';
   // Aviso de fotos novas no celular (v3.8.4): o script mostra o botão quando
   // o navegador sabe receber aviso (no iPhone, só com o site na Tela de Início).
-  const cabecalho = () => `${kicker ? `<span class="al-kick">${escape(kicker)}</span>` : ''}<h1 class="al-tit">${escape(titulo)}</h1>${intro ? `<div class="al-intro">${intro}</div>` : ''}${meta ? `<p class="al-meta">${escape(meta)}</p>` : ''}${p.acessoComo ? `<p class="al-meta al-entrou">Você entrou como <b>${escape(p.acessoComo)}</b></p>` : ''}${botoes}${linhaLinks}${dicaEnvio}`;
+  // A retrospectiva da turma (src/ui/retro.js): o anel fica ao lado do título.
+  const capaDoAnel = heroi[0] || dosCaps[0] || '';
+  const comAnel = !fechado && !!capaDoAnel && dosCaps.length >= RETRO_MIN_EVENTOS && !!assina(capaDoAnel);
+  const h1 = `<h1 class="al-tit">${escape(titulo)}</h1>`;
+  const cabecalho = () => `${kicker ? `<span class="al-kick">${escape(kicker)}</span>` : ''}${comAnel ? `<div class="al-tit-linha">${h1}${anelHTML(urlFoto(capaDoAnel, 320, assina))}</div>` : h1}${intro ? `<div class="al-intro">${intro}</div>` : ''}${meta ? `<p class="al-meta">${escape(meta)}</p>` : ''}${p.acessoComo ? `<p class="al-meta al-entrou">Você entrou como <b>${escape(p.acessoComo)}</b></p>` : ''}${botoes}${linhaLinks}${dicaEnvio}`;
 
   /** @type {string} */
   let primeiraTela;
@@ -456,6 +492,9 @@ export function albumHTML(p) {
     const periodo = mes ? rotuloDoPeriodo([mes, mes]) : '';
     itens.splice(f.i, 0, `<li>${periodo ? `<span class="al-mes">${escape(periodo)}</span>` : ''}${cartaoFechadoHTML(f.f, false)}</li>`);
   }
+  // O mosaico da turma, quando o dono publicou um (src/mosaico.js).
+  const mo = mosaicoDoProjeto(event), mosaico = mo ? `<section class="al-sec al-mo" aria-labelledby="al-mo-t"><a href="${base}/mosaico"><img src="${base}/mosaico/${mo.v}/mini" alt="" width="960" height="640" loading="lazy" decoding="async"><span><b id="al-mo-t">Mosaico da turma</b><i>${mo.fotos.toLocaleString('pt-BR')} fotos formam uma só. Dê zoom até se achar.</i></span></a></section>` : '';
+  const haUmAno = restrito || soAprovados ? '' : haUmAnoHTML(caps, resumo, capasDe, base, assina, p.hoje || hojeEmSaoPaulo());
   // Muitos eventos (v3.8.2): a linha do tempo vira uma grade compacta,
   // separada por ano, com atalhos para cada ano. Poucos: o desenho do estilo.
   const compacta = caps.length > EVENTOS_COMPACTOS;
@@ -513,6 +552,7 @@ export function albumHTML(p) {
   <style>
     ${fontFaceAlbumCSS()}
     ${CSS_BASE}
+    ${RETRO_CSS}
     ${cssEstilo}
     ${ROSTO_CSS}
     ${p.rostoDialog ? ROSTO_FOLHA_CSS : ''}
@@ -530,6 +570,8 @@ export function albumHTML(p) {
     ${p.rostoDialog}
     ${buscaTopo ? `<section class="al-sec al-procurar" aria-label="Procurar nas fotos">${buscaTopo}</section>` : ''}
     ${buscaRes ? `<section class="al-sec al-busca" aria-label="Resultado da busca nas fotos">${buscaRes}</section>` : ''}
+    ${mosaico}
+    ${haUmAno}
     ${envio}
     ${linha}
     ${quem}
@@ -542,6 +584,7 @@ export function albumHTML(p) {
     ${marca && marca.aviso ? `<p class="al-aviso">${escape(marca.aviso)}</p>` : ''}
     <div class="al-legal">${footerLegalLinksHTML(marca ? 'https://fotos.lucafchala.com' : '')}</div>
   </footer>
+  ${!fechado && (comAnel || p.botaoRosto) ? retroHTML({ titulo: marca ? marca.nome : titulo, selo: kicker, endereco: canonico.replace('https://', '').replace(/\/$/, '') }, p.nonce || '') : ''}
   ${p.scripts}
   ${estilo === 'tela-cheia' && heroi.length > 1 ? `<script nonce="${p.nonce || ''}">${SCRIPT_TROCA}</script>` : ''}
   ${apoio ? `<script nonce="${p.nonce || ''}">${SCRIPT_PIX}</script>` : ''}
@@ -943,13 +986,25 @@ body:has(#rs-abrir:not([hidden])) .al-btns .al-ver{display:none}
 .al-ano{font-family:'Open Sans',sans-serif;font-size:.9375rem;font-weight:600;color:var(--sol);margin:1.5rem 0 .75rem;scroll-margin-top:1rem}
 .al-grade{list-style:none;display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
 .al-card.al-mini{margin-top:0}
+.al-mo a{position:relative;display:block;overflow:hidden;border-radius:18px;background:var(--card);color:#fff;text-decoration:none;isolation:isolate}
+.al-mo img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:50% 40%}
+@media (min-width:760px){.al-mo img{aspect-ratio:3/1}}
+.al-mo span{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:.15rem;padding:3.5rem 1.1rem 1rem;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.82))}
+.al-mo b{font-size:1.25rem;font-weight:600;letter-spacing:-.01em}
+.al-mo i{font-style:normal;font-size:.9375rem;color:#e6e1db}
+.al-ha-l{list-style:none;display:flex;gap:.75rem;margin:0 calc(-1*var(--pad));padding:0 var(--pad) .25rem;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding:0 var(--pad)}
+.al-ha-l li{flex:0 0 min(76vw,20rem);scroll-snap-align:start}
+.al-ha-c{display:block;border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--borda);color:inherit;text-decoration:none}
+.al-ha-c img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;background:var(--esqueleto)}
+.al-ha-c .al-nm{flex-direction:column;gap:.125rem}
+.al-ha-c .al-nm span{font-size:.8125rem;color:var(--mudo)}
 .al-mini img,.al-mini .al-vazio{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--esqueleto)}
 .al-mini .al-nm{flex-direction:column;gap:.125rem;padding:.5rem .75rem .75rem}
 /* Quatro linhas, não duas: com o texto ampliado ou mais espaçado o nome do evento perdia o fim. */
 .al-mini .al-nm b{font-size:.9375rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .al-mini .al-nm .ix-sub{font-size:.75rem}
 .al-vazio-msg{color:var(--mudo)}
-.al-vazio{display:block;width:100%;aspect-ratio:16/9;background:#161616 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238c8c8c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Ccircle cx='9' cy='11' r='1.5'/%3E%3Cpath d='m21 16-5-5-8 8'/%3E%3C/svg%3E") center/2rem no-repeat}
+.al-vazio{display:block;width:100%;aspect-ratio:16/9;background:#161616 ${iconeEmCss('image', '#8c8c8c')} center/2rem no-repeat}
 .al-sem-foto{padding-top:clamp(3rem,10vh,6rem)}
 .al-tl{list-style:none;position:relative;display:grid;gap:1.25rem;grid-template-columns:1fr}
 .al-tl::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--azul)}

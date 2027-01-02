@@ -1,7 +1,8 @@
 // #253: a primeira fileira da galeria vem pronta no HTML (o LCP do celular não
 // espera o script), com a mesma conta da grade do script.
 import { describe, it, expect } from 'vitest';
-import { galeriaHTML, primeiraFileiraHTML, GALERIA_JS } from '../src/ui/galeria.js';
+import { galeriaHTML, primeiraFileiraHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { EVENTO } from './helpers/paginas.js';
 
 const foto = (/** @type {string} */ id, w = 6000, h = 4000) => [id, w, h, `${id}.jpg`, 1000];

@@ -38,6 +38,6 @@ describe('home: busca sem resultado', () => {
     const vazio = html.match(/<p class="empty" id="no-results"[^>]*>([^<]*)<\/p>/);
     expect(vazio && vazio[1]).toBe('Nenhum projeto com essa busca. Confira a grafia ou toque em “Limpar filtros”.');
     expect(html).not.toContain('Nenhum projeto encontrado');
-    expect(html).toMatch(/' projeto' \+ \(matchCount !== 1/);
+    expect(html).toContain("matchCount + ' projeto' + s + (achados && achados.parecido ? ' parecido' : ' encontrado') + s");
   });
 });

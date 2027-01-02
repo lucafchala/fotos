@@ -6,7 +6,9 @@
 // de repetir a explicação. Cada resposta descreve o que o código faz hoje
 // (nomes de botão iguais aos da tela); mudou o comportamento, muda aqui.
 
-import { escape, fontFaceAlbumCSS, marcaDoAlbum } from '../utils.js';
+import { SCRIPTS } from '../content/min.js';
+import { escape, fontFaceAlbumCSS } from '../html.js';
+import { marcaDoAlbum } from '../albuns.js';
 import { CORES_DO_ALBUM, PAPEL_DO_ALBUM } from './album.js';
 import { PALETA_ALBUM as P } from '../config.js';
 
@@ -28,6 +30,7 @@ export const TEMAS_DE_AJUDA = [
       { p: 'O que é "Talvez seja você"?', r: 'São fotos menos parecidas com a selfie: você de lado, de longe ou com pouca luz. Confira uma por uma.' },
       { p: 'Faltou foto minha. E agora?', r: 'A busca é aproximada: pode faltar foto e pode aparecer alguém parecido. Tente outra selfie e, para ter certeza, olhe o evento inteiro: na página do álbum, os eventos estão logo abaixo.' },
       { p: 'Chegaram fotos novas. Preciso buscar de novo?', r: 'Não. No aparelho em que você buscou, <b>Ver minhas fotos</b> confere sozinho as fotos que chegaram depois e marca as novas.' },
+      { p: 'O que é a retrospectiva?', abertura: true, r: 'É a história das suas fotos no álbum: em quantas você aparece, onde tudo começou, o evento em que mais apareceu. Depois da busca, toque em <b>Ver a minha retrospectiva</b>. No fim dá para trocar as fotos e fazer um vídeo para os stories. Tudo é feito no seu aparelho: só sai dele se você compartilhar.' },
       { p: 'Posso fazer um cartão para os stories?', abertura: true, r: 'Sim. Depois da busca, toque em <b>Criar cartão para os stories</b>: o próprio celular monta uma imagem com as suas melhores fotos. Nada é enviado; ela só sai do aparelho se você compartilhar ou baixar.' },
       { p: 'Não quero aparecer na busca', r: 'Na página do álbum, toque em <b>Achar minhas fotos pelo rosto</b> e, no fim da janela, em <b>Não quero aparecer na busca</b>; depois mande uma selfie: o seu rosto sai do índice, inclusive das fotos que chegarem depois. As fotos continuam no álbum; para tirar uma foto, veja <a href="{base}/ajuda/remover">Tirar uma foto do álbum</a>.' },
     ],
@@ -38,11 +41,11 @@ export const TEMAS_DE_AJUDA = [
     resumo: 'Uma foto, várias ou o evento inteiro, e o link de uma foto.',
     perguntas: [
       { p: 'Como baixo uma foto?', r: 'Abra a foto e toque em <b>Baixar</b>: sai o arquivo original, na qualidade total da câmera (no iPhone, toque em <b>Salvar imagem</b> na janela que abrir). A foto entra no seu celular com a data do dia em que você baixou, no topo da galeria (a data original fica guardada no arquivo, como comentário). Quer a versão mais leve, para redes? Toque no ícone de baixar, no alto da tela.' },
-      { p: 'E várias de uma vez?', r: 'Toque no <b>coração</b> das fotos que quiser (dentro da foto aberta), depois em <b>Favoritas</b> no topo e em <b>Baixar</b>. Para o evento inteiro, use <b>Baixar tudo</b>.' },
+      { p: 'E várias de uma vez?', r: 'Na grade, <b>segure uma foto</b> e arraste até a última, ou solte e toque nas outras. Aparece uma barra embaixo: toque em <b>Baixar</b>. No computador, arraste com o mouse. Para o evento inteiro, use <b>Baixar tudo</b>.' },
       { p: 'Apareceu "Você está na fila"', r: 'Muita gente está baixando ao mesmo tempo. O site tenta de novo sozinho: deixe a página aberta.' },
       { p: 'No iPhone, onde a foto vai parar?', r: 'Se ela for para o app Arquivos, abra a foto lá e toque em Compartilhar → <b>Salvar imagem</b> para mandá-la para o app Fotos.' },
       { p: 'Como mando uma foto para alguém?', r: 'Abra a foto e toque em <b>Compartilhar</b>. O link abre direto naquela foto, e no WhatsApp a prévia já mostra a própria foto.' },
-      { p: 'Posso guardar as que gostei?', r: 'Toque no coração (<b>Favoritar</b>) nas fotos que você gostou. Depois dá para ver só as favoritas e mandar todas num link só. Elas ficam só neste aparelho, e no iPhone somem se você passar 7 dias sem abrir o site: para não perder, abra <b>Favoritas</b>, toque em <b>Compartilhar</b> e mande o link para você.' },
+      { p: 'Posso guardar as que gostei?', r: 'Toque no coração (<b>Favoritar</b>) nas fotos que você gostou, ou segure uma foto na grade para marcar várias. Depois dá para ver só as favoritas e mandar todas num link só. Elas ficam só neste aparelho, e no iPhone somem se você passar 7 dias sem abrir o site: para não perder, abra <b>Favoritas</b>, toque em <b>Compartilhar</b> e mande o link para você.' },
     ],
   },
   {
@@ -73,10 +76,11 @@ export const TEMAS_DE_AJUDA = [
   {
     tema: 'navegar',
     titulo: 'Andar pelo álbum',
-    resumo: 'Eventos, busca por palavra, tela cheia e o álbum na tela inicial.',
+    resumo: 'Eventos, tamanho das fotos, busca por palavra, tela cheia e o álbum na tela inicial.',
     perguntas: [
       { p: 'Como acho um evento?', r: 'Na página do álbum, role a tela: os eventos vêm logo abaixo, em ordem de data. Dentro de um evento, as setas levam ao anterior e ao próximo.' },
       { p: 'Dá para procurar por número de camisa ou palavra?', r: 'Sim: use <b>Procurar nas fotos</b> e digite uma coisa (palco, bolo, bola). Número de camisa e palavra de faixa também valem, mas só foram lidos em parte das fotos.' },
+      { p: 'Dá para ver mais fotos de uma vez?', r: 'Dá. Na grade, <b>junte dois dedos</b>: aparecem duas, três ou cinco fotos por linha. Abra os dedos para elas crescerem de novo. O botão <b>Tamanho</b>, no alto, faz o mesmo. Num evento longo, ao rolar aparece uma alça na lateral: arraste para ir direto à hora que você quer.' },
       { p: 'Como vejo em tela cheia?', r: 'Toque na foto. Deslize para os lados para passar as fotos. Para dar zoom, faça pinça (no computador, clique na foto). Tocar duas vezes marca como favorita.' },
       { p: 'Como coloco o álbum na tela inicial?', r: 'No iPhone: no Safari, toque em Compartilhar → <b>Adicionar à Tela de Início</b>. No Android: no menu do navegador (⋮), <b>Adicionar à tela inicial</b>.' },
       { p: 'Como recebo aviso de foto nova?', r: 'Toque em <b>Avisar quando chegar foto nova</b> e permita as notificações. No iPhone, o aviso só funciona com o álbum na tela de início. Chega no máximo um aviso a cada 3 horas.' },
@@ -168,20 +172,34 @@ const SCRIPT = `(function () {
   var secoes = Array.prototype.slice.call(document.querySelectorAll('.aj-sec'));
   var nada = document.getElementById('aj-nada');
   var cartoes = document.querySelector('.aj-temas');
+  // Quem entende erro de digitação e pergunta inteira (src/navegador/busca.js) vem no
+  // primeiro toque; até lá, todas as palavras têm de aparecer.
+  var busca = null, pedida = false;
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''); }
-  campo.addEventListener('input', function () {
+  function traz() {
+    if (pedida) return;
+    pedida = true;
+    var s = document.createElement('script');
+    s.src = '${SCRIPTS.busca.path}';
+    s.onload = function () { busca = window.fotosBusca(itens.map(function (d) { return d.getAttribute('data-q'); })); filtra(); };
+    s.onerror = function () { pedida = false; s.remove(); };
+    document.head.appendChild(s);
+  }
+  function filtra() {
     var termos = norm(campo.value).split(' ').filter(Boolean);
+    var achou = busca && termos.length ? busca(campo.value).achou : itens.map(function (d) { return termos.every(function (t) { return d.getAttribute('data-q').indexOf(t) >= 0; }); });
     var algum = false;
-    itens.forEach(function (d) {
-      var ok = termos.every(function (t) { return d.getAttribute('data-q').indexOf(t) >= 0; });
-      d.hidden = !ok;
-      d.open = ok && termos.length > 0;
-      if (ok) algum = true;
+    itens.forEach(function (d, i) {
+      d.hidden = !achou[i];
+      d.open = achou[i] && termos.length > 0;
+      if (achou[i]) algum = true;
     });
     secoes.forEach(function (s) { s.hidden = !s.querySelector('details:not([hidden])'); });
     if (cartoes) cartoes.hidden = termos.length > 0;
     nada.hidden = algum;
-  });
+  }
+  campo.addEventListener('focus', traz);
+  campo.addEventListener('input', function () { traz(); filtra(); });
 })();`;
 
 /** @param {string} s */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { hojeEmSaoPaulo, dataHoraBR } from '../../src/utils.js';
+import { hojeEmSaoPaulo, dataHoraBR } from '../../src/datas.js';
 
 // #192 depende de o runtime ter os dados de fuso do ICU. Isso é da
 // plataforma, então se prova aqui: um workerd sem eles devolveria a data UTC

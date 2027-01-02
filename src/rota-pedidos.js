@@ -2,11 +2,15 @@
 // e a retenção. O armazenamento fica em pedidos.js.
 
 import { supportHTML } from './ui/support.js';
-import {
-  lerFormulario, checkRateLimit, noteKvFailure, noteDegraded, sendSupportEmail, sendErrorAlert, getEvents, validateSlug, generateId, isLikelyImage,
-  stripImageMetadata, errMessage, CorpoGrandeDemais, sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, saveEvents,
-  hojeEmSaoPaulo, diaMenos, sendPedidosParadosAlert, origemDoAlbum,
-} from './utils.js';
+import { lerFormulario, CorpoGrandeDemais } from './corpo.js';
+import { checkRateLimit } from './limites.js';
+import { noteKvFailure, noteDegraded, errMessage } from './degradacao.js';
+import { sendSupportEmail, sendErrorAlert, sendRemovalEmail, sendConfirmationEmail, sendResolvedEmail, sendMantidaEmail, sendPedidosParadosAlert } from './email.js';
+import { getEvents, saveEvents } from './projetos.js';
+import { validateSlug, generateId } from './slug.js';
+import { isLikelyImage, stripImageMetadata } from './metadados.js';
+import { hojeEmSaoPaulo, diaMenos } from './datas.js';
+import { origemDoAlbum } from './albuns.js';
 import { verifyToken, HONEYPOT_FIELD, honeypotTripped } from './security.js';
 import {
   FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, FORM_LIMIT_PER_HOUR, EMAIL_RE, CORPO_FORMULARIO_MAX, CORPO_REMOCAO_MAX, GALERIA_MAX_OCULTAS,
@@ -27,8 +31,8 @@ import { galeriaIndexavel } from './sitemap.js';
 import { CAP_SLUG_RE, podeVerGaleria, faltaSoOPasse, MSG_PASSE_VENCIDO, escopoDaRemocao } from './galeria-acesso.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Pedido} Pedido
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Pedido} Pedido
  */
 
 export const REMOVAL_RETENTION_DAYS = 180; // dos dados de quem pediu; a foto removida não tem prazo (soAFoto, src/pedidos.js)
@@ -313,7 +317,7 @@ export async function handleRemovalRequest(request, env, ctx) {
   // título. `getEvents` propaga a falha de leitura quando o KV cai sem cópia
   // no isolate nem na Cache API — e propagar AQUI derrubaria o pedido inteiro
   // por causa de um campo cosmético.
-  /** @type {import('./utils.js').Evento | null} */
+  /** @type {import('./tipos.js').Evento | null} */
   let event = null;
   // O link da foto na galeria é a opção que já vem marcada. Com a foto
   // reconhecida, o pedido vale o mesmo que o feito com ela aberta (6.23.0, #503):
@@ -567,7 +571,7 @@ async function comPastasAoLado(env, pedidos) {
     const mandados = pedidos.filter(r => r.fotoId && mandouRemover(r));
     if (!mandados.length) return pedidos;
     const [events, lugares] = await Promise.all([getEvents(env, true), lugaresDasFotos(env, mandados.map(fotoDoPedido))]);
-    /** @type {Map<import('./utils.js').Evento, Pedido[]>} */
+    /** @type {Map<import('./tipos.js').Evento, Pedido[]>} */
     const porProjeto = new Map();
     for (const r of mandados) {
       for (const e of projetosDaFoto(events, r, (lugares && lugares.get(r.fotoId)) || [])) {
@@ -594,7 +598,7 @@ async function comPastasAoLado(env, pedidos) {
 
 /**
  * O projeto do pedido e os outros em que há cópia da foto.
- * @param {import('./utils.js').Evento[]} events
+ * @param {import('./tipos.js').Evento[]} events
  * @param {Pedido} r
  * @param {import('./mesma-foto.js').Copia[]} lugares
  */
@@ -617,7 +621,7 @@ async function comOndeAparecem(env, requests) {
   // antes de a remoção valer para as cópias (6.20.0, #496).
   const mandadas = requests.filter(r => mandouRemover(r) && r.fotoId);
   const lugares = await lugaresDasFotos(env, mandadas.map(fotoDoPedido)) || new Map();
-  /** @type {import('./utils.js').Evento[]} */
+  /** @type {import('./tipos.js').Evento[]} */
   let events = [];
   if (mandadas.length) {
     try { events = await getEvents(env, true); } catch (e) { noteKvFailure('leitura', e, 'onde as fotos removidas ainda aparecem'); }
@@ -834,7 +838,7 @@ export async function handleResolveRequest(request, env, id, ctx) {
  * O começo do endereço da foto e das cópias, para o dono pedir a retirada no Search
  * Console (6.30.0, #525; passo a passo em docs/RELEASE.md): vale para todos os
  * tamanhos dela. Só de galeria que o Google pode ler, cada uma no seu domínio.
- * @param {import('./utils.js').Evento[]} events
+ * @param {import('./tipos.js').Evento[]} events
  * @param {import('./mesma-foto.js').Copia[]} lugares
  */
 const enderecosNoGoogle = (events, lugares) => [...new Set(lugares.flatMap(c => {
@@ -927,7 +931,7 @@ export async function aplicaDesfechoDaFoto(env, req, desfecho, revs) {
 /**
  * Onde está o projeto do pedido. Pelo id, que sobrevive à troca de endereço; o
  * slug só vale para pedidos gravados antes de o id existir.
- * @param {import('./utils.js').Evento[]} events
+ * @param {import('./tipos.js').Evento[]} events
  * @param {Pedido} req
  */
 function indiceDoProjeto(events, req) {
@@ -951,7 +955,7 @@ export async function saiuAPedido(env, foto) {
  * Oculta de novo, nesta lista de projetos, o que um pedido em vigor mandou remover:
  * o backup restaurado pode ser de antes da remoção (6.26.1, #516). Muda a lista recebida.
  * @param {Env} env
- * @param {import('./utils.js').Evento[]} events
+ * @param {import('./tipos.js').Evento[]} events
  * @returns {Promise<number>} quantas fotos voltariam ao ar
  */
 export async function reaplicaRemocoes(env, events) {

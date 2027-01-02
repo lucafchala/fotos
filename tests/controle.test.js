@@ -16,7 +16,7 @@
 import { confereNonceDaPagina } from './helpers/nonce.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintDriveNonce, mintFormToken, podeVerGaleria, portaoDoProjeto, aplicaControle, sanitizeRestoredEvent } from '../src/index.js';
-import { saveEvents, getEvents } from '../src/utils.js';
+import { saveEvents, getEvents } from '../src/projetos.js';
 import { esqueceCancelados, nomeDoCookie } from '../src/acesso.js';
 import {
   normalizaListaDeEmails, emailNaLista, chaveDoEmail, validadeDaGaleria, dataCurta, normalizaDisponivelAte, controleLigado, metodosDoControle,
@@ -24,7 +24,8 @@ import {
 } from '../src/controle.js';
 import { assinadorDeFotos, urlFoto } from '../src/foto-rota.js';
 import { EMAIL_CODE_DAILY_CAP, ENTRADA_CODE_DAILY_CAP, EMAIL_TETO_DIA, EMAIL_RESERVA_ALERTAS } from '../src/config.js';
-import { checkRateLimit, cotaDeEmail } from '../src/utils.js';
+import { checkRateLimit } from '../src/limites.js';
+import { cotaDeEmail } from '../src/email.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';

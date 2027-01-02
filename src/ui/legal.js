@@ -1,5 +1,9 @@
-import { footerLegalLinksHTML, FOOTER_CSS, TERMS_VERSION, PRIVACY_UPDATED, formatDatePT, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '../html.js';
+import { TERMS_VERSION, PRIVACY_UPDATED } from '../termos.js';
+import { formatDatePT } from '../datas.js';
+import { socialMetaHTML } from '../cartao.js';
 import { LEGAL_DOCS } from '../content/legal-docs.js';
+import { icone } from './icone.js';
 
 // Central de Transparência — hub que reúne privacidade, termos, segurança e
 // documentação de conformidade, em vez de espalhar links jurídicos no rodapé.
@@ -27,25 +31,25 @@ const MACHINE_ENDPOINTS = [
 ];
 
 function iconShield() {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+  return icone('shield');
 }
 function iconScale() {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7h6zM19 7l3 7h-6z"/></svg>';
+  return icone('scale');
 }
 function iconLock() {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>';
+  return icone('lock');
 }
 function iconTrash() {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6 7l1 13a1 1 0 001 1h8a1 1 0 001-1l1-13"/></svg>';
+  return icone('trash2');
 }
 function iconUser() {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>';
+  return icone('user');
 }
 function iconBug() {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="7" width="8" height="13" rx="4"/><path d="M8 12H4M20 12h-4M8 17l-3 2M16 17l3 2M8 8L5 6M16 8l3-2M10 4l1 2M14 4l-1 2"/></svg>';
+  return icone('bug');
 }
 function iconArrow() {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  return icone('arrowRight');
 }
 
 export function legalHTML() {
@@ -188,7 +192,7 @@ export function legalHTML() {
 <body>
   <header>
     <a href="/" class="back">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       Voltar
     </a>
   </header>
@@ -386,5 +390,5 @@ export function legalHTML() {
 }
 
 function checkIcon() {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>';
+  return icone('check');
 }

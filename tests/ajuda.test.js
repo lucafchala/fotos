@@ -11,7 +11,8 @@
 import { describe, it, expect } from 'vitest';
 import worker from '../src/index.js';
 import { DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { validateSlug, saveEvents } from '../src/utils.js';
+import { validateSlug } from '../src/slug.js';
+import { saveEvents } from '../src/projetos.js';
 import { ajudaHTML, TEMAS_DE_AJUDA } from '../src/ui/ajuda.js';
 import { privacyHTML } from '../src/ui/privacy.js';
 import { MOTIVOS_HTML } from '../src/ui/motivos-remocao.js';

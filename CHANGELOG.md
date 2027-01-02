@@ -8,7 +8,34 @@ Quando o número sobe, e em que nível, está no comentário de `VERSAO`
 (`src/config.js`). `tests/versao.test.js` reprova se `package.json`, `VERSAO` e a
 primeira seção daqui divergirem, ou se o README ficar para trás.
 
-## [6.36.3] — ainda não publicada
+## [6.37.0] — 02/01/2027
+
+- **Retrospectiva: o álbum conta a história da turma, e a de cada pessoa.** São histórias em tela cheia, como as do Spotify e do Google Fotos, com música e as fotos trocando na batida. A da turma abre pelo círculo ao lado do título do álbum. A de cada um sai da busca pelo rosto: em quantas fotos a pessoa aparece, onde tudo começou, o evento em que mais apareceu. Não gostou de uma foto? "Trocar fotos" põe outra do mesmo evento. No fim ela vira vídeo ou imagem para os stories. Tudo é feito no próprio aparelho: nada é enviado.
+- **Vídeo das favoritas.** Com quatro fotos marcadas com o coração, o filtro *Favoritas* oferece "Fazer um vídeo": vertical, com música, pronto para postar. Vale em todas as galerias.
+- **Mosaico da turma.** A foto da turma feita com as fotos do álbum: de longe é ela; com zoom, são milhares de fotos, e um toque diz de que evento é cada uma. "Me achar" leva às fotos em que a pessoa aparece. O dono monta pelo painel, em poucos minutos, vê como fica antes de publicar, e pode baixar em tamanho de pôster. Enquanto não publicar, nada aparece.
+- **Mais fotos na tela, com dois dedos.** No celular, a galeria mostrava uma foto por linha. Junte dois dedos na grade e aparecem duas, três ou cinco, como no Google Fotos; abra os dedos e elas crescem de novo, sem sair do lugar. No computador, a pinça do trackpad ou o botão *Tamanho*.
+- **Barra da hora.** Num evento longo, ao rolar aparece uma alça na lateral. Arraste e vá direto à hora que quiser.
+- **Escolher várias fotos de uma vez.** Na galeria, segure uma foto e arraste até a última, como no Google Fotos; no computador, arraste com o mouse. Um toque põe ou tira outra, e a barra de baixo baixa ou favorita todas.
+- **As cores da foto enquanto ela carrega.** No lugar do quadrado cinza, a galeria mostra um borrão da própria foto até ela chegar.
+- **Apresentação.** O botão ▶ passa as fotos do evento sozinhas, em tela cheia, com a tela acordada.
+- **"Há um ano".** A abertura do álbum mostra os eventos deste mesmo mês nos anos anteriores.
+- **A foto em tela cheia é a mesma em todo lugar.** Na página do projeto e em "Minhas fotos" agora dá para ampliar com dois dedos, arrastar e puxar para baixo para fechar, como já era na galeria. O voltar do celular fecha a foto, e não a página.
+- **A busca acha mesmo com a palavra escrita errada.** Na página inicial, na ajuda e no painel: "fromatura" encontra a formatura. Na ajuda, dá para escrever a pergunta inteira.
+- **"Baixar todas" num arquivo só, no computador.** No Chrome e no Edge o ZIP vai direto para o disco, de qualquer tamanho. Antes, um evento grande saía em pedaços.
+- **Entrar num álbum pede um toque a menos.** Quem toca em "Abrir a galeria" antes de a verificação terminar não precisa tocar de novo: ela abre sozinha.
+- **Capas e "Minhas fotos" na nitidez da tela.** As capas da página do projeto e as fotos da busca pelo rosto abrem rápido e sobem até o que a tela mostra, como já era na galeria.
+- **Ícones novos, todos da mesma família.** São da Lucide. Antes, cada um era desenhado à mão, com um traço diferente. No visor eles têm contorno, e aparecem também sobre foto clara; o coração só se enche quando a foto é favorita.
+- **Painel: arraste para mudar a ordem das capas.** A primeira é a capa do projeto. Antes era preciso remover e pôr de novo.
+- **Painel: o QR dos cartazes com a sua marca.** Cantos arredondados, a marca no meio e o título embaixo.
+- **Páginas mais leves.** A do projeto baixa 29% menos; a inicial, 21%; a do álbum, 19%.
+
+**Por dentro**
+
+- O que é trabalho de especialista vem de biblioteca pronta (`dependencies`, montadas por `src/navegador/`): Mediabunny (vídeo), OpenSeadragon (mosaico), client-zip, Fuse.js, SortableJS, qr-code-styling e web-vitals, além do PhotoSwipe.
+- A velocidade medida no painel (Métricas) é a mesma conta do Google Search Console. Os números podem mudar um pouco a partir daqui, sem o site ter mudado.
+- O pacote publicado leva só o script minificado, e cada cópia nova do Worker liga mais rápido. Os dois maiores arquivos do código foram divididos por assunto.
+
+## [6.36.3] — 01/01/2027
 
 - **Com a atualização automática desligada, foto nova só aparece quando o dono mandar.** Num projeto com a "Atualização automática da lista de fotos" desligada, a página ainda relia a pasta do Drive depois de um minuto aberta, e a foto que alguém pôs lá aparecia sem ninguém ter conferido. Agora a lista só muda no "Atualizar agora".
 - **Em tela grande, a foto aberta chega à nitidez que a tela mostra.** Num MacBook, num monitor 4K ou num iPad Pro ela parava em 2048 pixels até alguém ampliar. Agora abre rápido, como antes, e logo sobe, com a foto parada na tela. Passar de foto em foto continua igual. Com a rede lenta ou com a economia de dados ligada, só ao ampliar.

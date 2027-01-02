@@ -91,7 +91,7 @@ Mudou o número no código, mude aqui.
 
 | O quê | Prazo | Onde |
 | --- | --- | --- |
-| Sessão do painel | 24 h | `SESSION_TTL_SECS` (`src/utils.js`) |
+| Sessão do painel | 24 h | `SESSION_TTL_SECS` (`src/sessao.js`) |
 | Código por e-mail do portão | 15 min | `EMAIL_CODE_TTL_SECS` |
 | Código de entrada de projeto | 10 min | `CONTROLE_CODIGO_TTL_SECS` |
 | Nonce do Drive | 2 h (a página recarrega sozinha) | `DRIVE_NONCE_TTL_SECS` |

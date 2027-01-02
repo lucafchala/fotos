@@ -9,10 +9,13 @@ import {
   normalizaOcultas, normalizaFaixa, normalizaPendentes, normalizaCreditos, normalizaAjusteHorario, periodoValido, pastaDoDrive, listaCapitulos,
   politicaDaGaleria, medeCapas, idDaCapa,
 } from './drive.js';
-import {
-  toHttps, ACCESS_TYPES, youtubeIdFrom, youtubeMaisFrom, albumLancado, RESERVED_SLUGS, getEvents, saveEvents, getCategories, validateSlug,
-  generateId, exigeAprovacao, noteDegraded, deleteCounters, saveAgenda, limpaAgenda, noteKvFailure, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN,
-} from './utils.js';
+import { toHttps, youtubeIdFrom, youtubeMaisFrom } from './urls.js';
+import { ACCESS_TYPES, exigeAprovacao } from './termos.js';
+import { albumLancado } from './albuns.js';
+import { RESERVED_SLUGS, validateSlug, generateId } from './slug.js';
+import { getEvents, saveEvents, getCategories, saveAgenda, limpaAgenda, saveCategories, MAX_CATEGORIES, MAX_CATEGORY_LEN } from './projetos.js';
+import { noteDegraded, noteKvFailure } from './degradacao.js';
+import { deleteCounters } from './contadores.js';
 import { chavePixValida } from './pix.js';
 import { normalizaBuscaLeituras, apagaBuscaDoProjeto, apagaEstadoDoIndexador } from './busca.js';
 import { normalizaDisponivelAte } from './controle.js';
@@ -25,12 +28,13 @@ import { marcaIndiceParaApagar, cancelaApagarIndice, apagaIndiceDoAlbum, temIndi
 import { apagaInscricoes } from './aviso.js';
 import { credAws } from './rosto.js';
 import { apagaSnapshotsDoProjeto, acertaPastasDoProjeto, lerSnapshot } from './snapshot.js';
+import { apagaMosaico } from './mosaico.js';
 import { apagaApagadasDoProjeto } from './sumiram.js';
 import { apagaAcessoDoProjeto, moveAcessoDoProjeto } from './acesso.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------
@@ -562,6 +566,7 @@ export async function handleDeleteEvent(request, env, path) {
   await apagaBuscaDoProjeto(env, removed.slug);
   await apagaEstadoDoIndexador(env, removed.slug);
   await apagaRostosEAvisosDoProjeto(env, removed);
+  await apagaMosaico(env, removed);
   // Evento só para aprovados (v6.3.0): pedidos, pessoas, aparelhos (com os
   // cancelamentos) e a lista de nomes (D1), e os quadros do rosto (R2).
   // Roda para qualquer projeto: um que já foi "Só aprovados" e mudou de tipo

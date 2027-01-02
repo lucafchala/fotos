@@ -11,11 +11,19 @@ O README tem o resumo (seção "Painel administrativo `/dashboard`"). A armadilh
 mais cara, em poucas linhas, está em `.claude/rules/painel.md` — leia antes de
 mexer no card. O resto está aqui.
 
-Tudo mora em **um arquivo**, `src/ui/dashboard.js` (~6 000 linhas): o CSS, o
-HTML e o script da página são uma template string; o script sai minificado em `/painel.<hash>.js`
-(`npm run build:min`). `loginHTML()`
-desenha a tela de entrada, `dashboardHTML()` desenha o painel, e
-`cardProjetoPainel()` e `ICONES` são exportados à parte (§5).
+O código mora em `src/ui/`, um arquivo por assunto (`npm run mapa -- painel` lista):
+
+| Arquivo | O que tem |
+| --- | --- |
+| `dashboard.js` | `dashboardHTML()`, o HTML das seis abas, e quem junta o script |
+| `login.js` | `loginHTML()`, a tela de entrada |
+| `painel-css.js` | o estilo dos dois |
+| `painel-cartao.js`, `painel-atalhos.js` | `cardProjetoPainel()` e os `ICONES` (§5); os atalhos e a ajuda recolhida |
+| `painel-js-*.js` | o script do navegador, em pedaços: início, lista, formulário, projeto, pedidos, métricas, ajustes, contas e ferramentas |
+
+CSS, HTML e script são template strings. Os pedaços do script são texto concatenado em
+ordem e vivem no mesmo escopo: um enxerga as funções do outro. Ele sai minificado em
+`/painel.<hash>.js` (`npm run build:min`).
 
 > **Vocabulário.** O painel chama de *projeto* cada item da lista (a chave
 > `events` do KV, o mesmo nome do código antigo e da API). *Evento* fica para o
@@ -128,7 +136,7 @@ para cada função": `#enviar`, `#rosto`, `#sair-da-busca`, `#buscar`, `#avisar`
 álbum no fotos; no evento só para aprovados, a página da festa e as duas
 páginas de aprovar. O que é de um projeto abre as janelas do menu "⋯" (as
 pastas do Drive e o QR). A aba é desenhada só no servidor, a partir da lista
-de projetos (`atalhosHTML`, `src/ui/dashboard.js`), e **não escreve link do
+de projetos (`atalhosHTML`, `src/ui/painel-atalhos.js`), e **não escreve link do
 Drive nenhum**: a janela "Pastas e links…" busca na hora, só para o dono. Os
 endereços do site são relativos (valem também na prévia permanente); os do
 álbum são os do domínio dele (`DOMINIOS_DE_ALBUM`). Função nova com endereço
@@ -312,7 +320,7 @@ Cada evento é um card (`.evt-item`, `id="evt-<id>"`), desenhado por
 | Privado / Familiar | `accessType` é `private` / `family` (o público não ganha selo) | `st-acesso` |
 
 "Hoje" é o de São Paulo, não o do navegador nem o UTC (#192): o servidor usa
-`hojeEmSaoPaulo()` de `utils.js`, e o script tem uma cópia presa à do servidor
+`hojeEmSaoPaulo()` de `datas.js`, e o script tem uma cópia presa à do servidor
 por `tests/security.test.js` ("pares cliente/servidor"); `tests/fuso.test.js`
 prende o lado do servidor (a função e o selo "Atrasado" da primeira pintura às
 22:30). Sem isso, um evento aparecia "Atrasado" às 21:00 do próprio dia
@@ -325,6 +333,7 @@ prometido.
 | Destacar na galeria / Remover destaque | `pin` | alterna `pinned` | `PUT /api/events/<id>` com `{ pinned }` |
 | Ocultar da galeria / Mostrar na galeria | `vis` | alterna `visible` | `PUT /api/events/<id>` com `{ visible }` |
 | Lançar agora… | `lancar` | só em projeto oculto ou "Em breve" | — |
+| Mosaico da turma | — | só em álbum com texto de abertura: leva à página onde ele é montado, publicado e tirado do ar ([`ALBUM.md`](./ALBUM.md#o-mosaico-da-turma-6370)) | — |
 | Duplicar | `dup` | abre o formulário de "novo evento" preenchido | nenhuma até salvar (`POST /api/events`) |
 | Excluir… | `del` | pede digitar o título; depois exclui | `DELETE /api/events/<id>` |
 
@@ -391,7 +400,7 @@ no CSS" justamente para não mexer duas vezes. É a família de
 bugs do `AGENTS.md`: uma regra escrita em dois lugares é corrigida num só.
 
 Agora há **uma função**, `cardProjetoPainel(e, h, marcado)`, exportada de
-`src/ui/dashboard.js`:
+`src/ui/painel-cartao.js`:
 
 | Parâmetro | O que é |
 | --- | --- |
@@ -400,7 +409,7 @@ Agora há **uma função**, `cardProjetoPainel(e, h, marcado)`, exportada de
 | `marcado` | `null` fora do modo de seleção; no modo, `true`/`false` diz se a caixa vem marcada |
 
 - **Servidor.** `dashboardHTML()` chama `cardProjetoPainel(e, ajudaServidor, null)`
-  para cada evento. `ajudaServidor` usa `escape`/`safeUrl` de `utils.js` e a
+  para cada evento. `ajudaServidor` usa `escape` (`html.js`) e `safeUrl` (`urls.js`) e a
   `isOverdue` do servidor.
 - **Navegador.** O script da página recebe o **código** da função, por
   `Function.prototype.toString()`, entre parênteses:
@@ -582,7 +591,8 @@ fechar, corpo rolável e rodapé **fixo** com **Cancelar** e **Salvar**
 O `pinned` **não** está no formulário: é o item "Destacar" do menu.
 
 **Fotos de capa.** Até 6 (`photoList`); a primeira é a "capa da galeria", com
-pré-visualização maior. "Escolher do Drive" (#217) abre as fotos do projeto
+pré-visualização maior. Arrastar pelos pontinhos, ou as setas do teclado neles, muda a
+ordem, e a descrição da foto vai junto (`movePhoto`, 6.37.0). "Escolher do Drive" (#217) abre as fotos do projeto
 numa grade (com capítulos, primeiro se escolhe um): tocar marca, na ordem em que
 vão entrar; tocar de novo desmarca; "Usar" acrescenta no fim da lista, e falta
 salvar. Não aparecem vídeos nem fotos ocultas, e o que já é capa não se escolhe
@@ -1087,7 +1097,7 @@ perigo", agora no lugar de cada ação em vez de num cartão à parte.
   aparelhos" (§14).
 - **Sair dos outros aparelhos.** Encerra a sessão do painel em todos os aparelhos
   menos o atual; em outro local, pode levar até 30 s. É a mesma função da troca de
-  senha (`encerraOutrasSessoes`, `src/utils.js`): grava primeiro o marcador
+  senha (`encerraOutrasSessoes`, `src/sessao.js`): grava primeiro o marcador
   `admin_sessions_corte` no KV (TTL de 25 h) e depois apaga os outros registros. O
   `verifySession` consulta o marcador **antes** de renovar o `lastSeen` — sem ele,
   o cache do KV deixava um aparelho revogado entrar por até 30 s e a renovação

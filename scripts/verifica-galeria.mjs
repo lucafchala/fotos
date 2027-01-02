@@ -19,13 +19,18 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { abreNavegador, roteiro } from './roteiro.mjs';
-import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { galeriaHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { nomeAmigavel } from '../src/nomes.js';
 import { VENDOR } from '../src/content/vendor.js';
 import { adminHtmlSecurityHeaders } from '../src/security.js';
 import { assinadorDeFotos } from '../src/foto-rota.js';
+import { SCRIPTS } from '../src/content/min.js';
+import { previasEmBytes } from '../src/previa-borrada.js';
+import { rgbaToThumbHash } from '../vendor/thumbhash/thumbhash.js';
+import { dedos, visto } from './gestos.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
 import { verificaAxe } from './axe.mjs';
 import { GALERIA_LARGURAS, GALERIA_LARGURAS_GRADE, AQUECE_LARGURAS, EPOCA_CRIADA_MS, fatorMiniatura, MINIATURA_DPR_TETO } from '../src/config.js';
@@ -368,6 +373,8 @@ async function abre(o = {}) {
     if (u.pathname === GALERIA_JS.path && o.semScript) return route.abort();
     if (u.pathname === GALERIA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
     if (u.pathname === GALERIA_EXTRA_JS.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
+    const modulo = [SCRIPTS.selecao, SCRIPTS.previa, SCRIPTS.grade, SCRIPTS.barra].find(s => s.path === u.pathname);
+    if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
     const v = VENDOR.find(x => x.path === u.pathname);
     if (v) return route.fulfill({ status: 200, contentType: v.contentType, body: v.texto });
     // O vídeo tocado no site (v4.4.0): um WebM de verdade, com Range como o
@@ -451,6 +458,8 @@ const larguraAtualDoVisualizador = page => page.evaluate(() => {
 
 /** @param {import('playwright-core').Page} page */
 const espera = (page, ms = 700) => page.waitForTimeout(ms);
+/** O visor fecha em 0,4 a 0,9 s, conforme a máquina: espera por ele, e não por um tempo fixo. @param {import('playwright-core').Page} page */
+const esperaFechar = async page => { await page.waitForSelector('.pswp', { state: 'detached', timeout: 5000 }).catch(() => {}); await page.waitForTimeout(100); };
 
 /**
  * Espera a imagem do slide atual ser a pedida com pelo menos `minimo` de
@@ -586,6 +595,42 @@ const miniaturasNaTela = (/** @type {import('playwright-core').Page} */ page) =>
   const m = img.currentSrc.match(/\/f\/([A-Za-z0-9_-]+)\/(\d+)/);
   return { id: m ? m[1] : '', w: m ? Number(m[2]) : 0, css: r.width, naTela: r.bottom > 0 && r.top < window.innerHeight && r.width > 0 };
 }).filter(x => x.naTela && x.id));
+// Rolando rápido (regra do dono: qualidade máxima quando a rede deixa, podendo carregar
+// a menor antes). Na rede que não dá conta, a miniatura entra leve e sobe quando o dedo
+// para; na boa, entra cheia sempre.
+/** Arremesso de dedo: 3.000 px/s por 1,2 s, e para. @param {import('playwright-core').Page} page */
+const arremessa = page => page.evaluate(async () => {
+  const t0 = performance.now(), y0 = window.scrollY;
+  for (let t = 0; t < 1200; t = performance.now() - t0) { window.scrollTo(0, y0 + t * 3); await new Promise(requestAnimationFrame); }
+});
+await cenario('Rolando rápido', async () => {
+  /** Cada foto pedida durante o arremesso e as larguras dela, na ordem. @param {number} cheiaMs */
+  const rola = async cheiaMs => {
+    const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, atrasoFoto: (/** @type {number} */ _n, /** @type {number} */ w) => w >= 400 && w !== 500 ? cheiaMs : 30 });
+    // Umas telas devagar, para a página saber quanto demora a cheia.
+    for (let k = 0; k < 2; k++) { await page.evaluate(() => window.scrollBy(0, window.innerHeight * 0.6)); await espera(page, 1400); }
+    const antes = estado.lh3.length;
+    await arremessa(page);
+    /** @type {Map<string, number[]>} */
+    const pedidas = new Map();
+    // Com a tela parada: de cada miniatura à vista, a largura que mostra e a que cobriria a tela.
+    const naTela = () => page.evaluate(() => [...document.querySelectorAll('.g-grade .g-t img')].map(x => /** @type {HTMLImageElement} */ (x)).filter(x => { const r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; }).map(x => ({ w: Number(x.currentSrc.match(/\/f\/[^/]+\/(\d+)/)?.[1] || 0), precisa: x.getBoundingClientRect().width * 3 })));
+    const fim = Date.now() + 9000;
+    let tela = await naTela();
+    while (Date.now() < fim && !(tela.length && tela.every(x => x.w >= Math.min(x.precisa, 1600)))) { await espera(page, 200); tela = await naTela(); }
+    for (const x of estado.lh3.slice(antes)) pedidas.set(x.id, [...(pedidas.get(x.id) || []), x.w]);
+    registra(estado.erros.length === 0, 'Rolando rápido: sem erro de JS', estado.erros);
+    await ctx.close();
+    return { pedidas, tela, cheia: tela.length >= 2 && tela.every(x => x.w >= Math.min(x.precisa, 1600)) };
+  };
+  const boa = await rola(30), lenta = await rola(700);
+  const duasVezes = [...boa.pedidas.values()].filter(ws => ws.length > 1).length;
+  registra(boa.pedidas.size >= 6 && duasVezes === 0, 'Rolando rápido, rede boa: cada miniatura já entra cheia', { fotos: boa.pedidas.size, duasVezes });
+  const ambas = [...lenta.pedidas].filter(([id]) => boa.pedidas.has(id));
+  const leves = ambas.filter(([id, ws]) => ws[0] < /** @type {number[]} */ (boa.pedidas.get(id))[0]).length;
+  registra(ambas.length >= 6 && leves >= ambas.length * 0.8, 'Rolando rápido, rede que não dá conta: a miniatura entra leve', { fotos: ambas.length, leves });
+  registra(boa.cheia && lenta.cheia, 'Rolando rápido: parado o dedo, a tela fica na densidade cheia, nas duas redes', { boa: boa.tela, lenta: lenta.tela });
+});
 await cenario('Rede muito ruim: 2G', async () => {
   const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 3, toque: true, conexao: '2g', atrasoFoto: () => 300 });
   await page.waitForFunction(() => [...document.querySelectorAll('.g-grade .g-t img')].filter(i => /** @type {HTMLImageElement} */ (i).getBoundingClientRect().top < window.innerHeight).every(i => i.classList.contains('ok')), null, { timeout: 15000 }).catch(() => {});
@@ -781,6 +826,38 @@ for (const conexao of ['3g', 'economia']) {
   });
 }
 
+// A apresentação (▶): as fotos passam sozinhas, um toque para, fechar limpa tudo.
+for (const [nome, viewport, toque] of /** @type {const} */ ([['computador', { width: 1440, height: 900 }, false], ['celular', { width: 390, height: 844 }, true]])) await cenario(`Apresentação, ${nome}`, async () => {
+  const { ctx, page, estado } = await abre({ viewport, dpr: toque ? 3 : 1, toque });
+  const ve = () => page.evaluate(() => ({
+    show: !!document.querySelector('.pswp.g-show'), aberto: !!document.querySelector('.pswp--open'), telaCheia: !!document.fullscreenElement,
+    n: (document.querySelector('.pswp__counter') || { textContent: '' }).textContent, barra: getComputedStyle(document.querySelector('.pswp__top-bar') || document.body).opacity,
+  }));
+  /** @param {(v: Awaited<ReturnType<typeof ve>>) => boolean} f @param {number} ms */
+  const ate = async (f, ms) => { const fim = Date.now() + ms; let v = await ve(); while (Date.now() < fim && !f(v)) { await espera(page, 100); v = await ve(); } return v; };
+  const botao = page.locator('[data-acao="apresentar"]');
+  await (toque ? botao.tap() : botao.click());
+  const comecou = await ate(v => v.show && /^1 /.test(v.n || ''), 8000);
+  const t0 = Date.now();
+  const passou = await ate(v => /^2 /.test(v.n || ''), 9000);
+  registra(comecou.show && /^2 /.test(passou.n || '') && Date.now() - t0 > 3500 && passou.barra === '0', `Apresentação, ${nome}: começa na primeira foto e passa sozinha, sem a barra`, { comecou, passou, ms: Date.now() - t0 });
+  await (toque ? page.touchscreen.tap(190, 400) : page.mouse.click(700, 450));
+  await espera(page, 5800);
+  const parou = await ve();
+  registra(!parou.show && parou.aberto && parou.n === passou.n, `Apresentação, ${nome}: um toque para, e o visor fica na mesma foto`, parou);
+  if (!toque) {
+    await page.keyboard.press('p');
+    const voltou = await ate(v => v.show, 3000);
+    await page.keyboard.press('ArrowRight');
+    const andou = await ate(v => /^3 /.test(v.n || ''), 2000);
+    registra(voltou.show && andou.show && /^3 /.test(andou.n || ''), 'Apresentação, computador: P recomeça, e a seta adianta sem parar', { voltou, andou });
+  }
+  await page.goBack();
+  const fechou = await ate(v => !v.aberto && !v.telaCheia, 6000);
+  registra(!fechou.aberto && !fechou.telaCheia && estado.erros.length === 0 && estado.csp.length === 0, `Apresentação, ${nome}: o voltar fecha e sai da tela cheia, sem erro`, { fechou, erros: [...estado.erros, ...estado.csp] });
+  await ctx.close();
+});
+
 await cenario('Visualizador no desktop', async () => {
   // Desktop: a foto 001 é 6000×4000; a tela tem 1440×900 em DPR 1.
   const { ctx, page, estado } = await abre({ viewport: { width: 1440, height: 900 }, dpr: 1 });
@@ -828,14 +905,14 @@ await cenario('Visualizador no desktop', async () => {
   const altAberta = await page.evaluate(() => [...document.querySelectorAll('.pswp__item[aria-hidden="false"] img')].map(im => /** @type {HTMLImageElement} */ (im).alt).find(Boolean) || '');
   registra(altAberta === `Formatura 2026 — foto 2 de ${TODAS.length}`, 'Desktop: a foto aberta no visualizador tem o mesmo alt da grade', altAberta);
   await page.keyboard.press('Escape');
-  await espera(page, 700);
+  await esperaFechar(page);
   registra(!(await page.locator('.pswp--open').count()) && !page.url().includes('foto='), 'Desktop: Esc fecha e limpa o link', page.url());
   // Voltar do navegador com a foto aberta fecha a FOTO e fica na galeria.
   await page.locator('.g-t').nth(3).click();
   await page.waitForSelector('.pswp--open');
   await espera(page, 700);
   await page.evaluate(() => history.back());
-  await espera(page, 700);
+  await esperaFechar(page);
   registra(!(await page.locator('.pswp--open').count()) && new URL(page.url()).pathname === '/galeria/formatura' && !page.url().includes('foto='),
     'Desktop: voltar com a foto aberta fecha a foto e fica na galeria', page.url());
   // 6.0.9: o voltar dado DURANTE a animação de abertura (o PhotoSwipe ignora
@@ -873,7 +950,7 @@ await cenario('Visualizador no desktop', async () => {
     await espera(page, 900);
     registra((await page.locator('.pswp--zoomed-in').count()) === 1, 'Desktop: clique simples ainda amplia');
     await page.keyboard.press('Escape');
-    await espera(page, 700);
+    await esperaFechar(page);
   }
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Desktop: visualizador sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   if (PRINTS) {
@@ -958,7 +1035,7 @@ for (const escuro of [false, true]) await cenario(`Visor no iPhone: Baixar e vol
   await espera(page, 500);
   const vista = await page.evaluate(() => document.querySelector('.pswp__item[aria-hidden="false"] img.pswp__img')?.getAttribute('alt') || '');
   await page.keyboard.press('Escape');
-  await espera(page, 900);
+  await esperaFechar(page); await espera(page, 300);
   const fim = await page.evaluate(() => {
     const a = /** @type {HTMLElement} */ (document.activeElement);
     const b = a.getBoundingClientRect();
@@ -1005,7 +1082,7 @@ for (const escuro of [false, true]) await cenario(`Baixar em um toque: iPhone${e
   registra((await page.locator('.pswp__button--g-baixar-grande .g-bg-t').textContent()) === 'Baixar', `iPhone${escuro ? ' (escuro)' : ''}: o botão volta a dizer "Baixar"`, '');
   // A dica não volta: fecha e abre outra foto.
   await page.keyboard.press('Escape');
-  await espera(page, 600);
+  await esperaFechar(page);
   await page.locator('.g-t').nth(1).tap();
   await page.waitForSelector('.pswp--open');
   await espera(page, 700);
@@ -1056,7 +1133,7 @@ await cenario('Link direto', async () => {
   const legenda = await page.locator('.pswp__g-legenda').textContent();
   registra(legenda === 'Foto de Luca F. Chalafesta-5 · Festa', 'Link direto #foto= abre na foto certa, com a seção e o crédito na legenda', legenda);
   await page.evaluate(() => history.back());
-  await espera(page, 700);
+  await esperaFechar(page);
   registra(!(await page.locator('.pswp--open').count()) && page.url() === 'https://fotos.test/galeria/formatura' && (await page.evaluate(() => [...document.querySelectorAll('.g-bloco')].reduce((n, b) => n + Number(/** @type {HTMLElement} */ (b).dataset.n || 0), 0))) === TODAS.length,
     'Link direto: voltar fecha a foto e fica na galeria (não sai do site)', page.url());
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Link direto: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
@@ -1125,7 +1202,7 @@ for (const [nome, opcoes] of /** @type {const} */ ([
 
     // Foto 2 (índice 1): tem as duas versões, com o mesmo nome nas duas.
     await page.evaluate(() => history.back());
-    await espera(page, 700);
+    await esperaFechar(page);
     await clica(page.locator('.g-t').nth(1));
     await page.waitForSelector('.pswp--open');
     await espera(page, 800);
@@ -1224,7 +1301,7 @@ await cenario('iPhone', async () => {
   await espera(page, 600);
   const depois1 = { folha: await page.locator('#g-folha').isHidden(), foto: (await page.locator('.pswp--open').count()) === 1 };
   await page.evaluate(() => history.back());
-  await espera(page, 700);
+  await esperaFechar(page);
   const depois2 = { foto: (await page.locator('.pswp--open').count()) === 1, url: page.url() };
   registra(depois1.folha && depois1.foto && !depois2.foto && depois2.url === 'https://fotos.test/galeria/formatura',
     'iPhone: voltar fecha a folha, depois a foto, e fica na galeria', { depois1, depois2 });
@@ -1594,6 +1671,149 @@ await cenario('Favoritas: baixar', async () => {
   registra([...pedidos].sort().join(',') === 'RAIZFOTO_000000?v=max,RAIZFOTO_000003?v=max,RAIZFOTO_000005?v=max',
     'Favoritas: "tamanho máximo" baixa as três, um download por foto', pedidos);
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Favoritas: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// ---- 6a. Prévia borrada: as cores da foto até ela chegar (src/previa-borrada.js) ----
+await cenario('Prévia borrada', async () => {
+  const nome = 'Prévia borrada', ids = TODAS.map(f => String(f[0]));
+  const hash = (/** @type {number} */ i) => rgbaToThumbHash(6, 4, Uint8Array.from({ length: 96 }, (_, k) => (k % 4 === 3 ? 255 : (i * 53 + k * 7) % 256)));
+  const previas = Object.fromEntries(ids.map((id, i) => [id, Buffer.from(hash(i)).toString('base64')]));
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 2, toque: true, pagina: await paginaAssinada({ event: EVENTO, listagem: LISTAGEM, erro: null, nonce: NONCE, dono: false, formToken: 'x', previas }) });
+  // Abre de novo com as fotos presas: é a rede lenta. (Recarregar devolveria a rolagem ao começo.)
+  /** @type {() => void} */
+  let solta = () => {};
+  const presa = new Promise(ok => { solta = () => ok(null); });
+  const pedidos = /** @type {string[]} */ ([]);
+  await page.route(/\/f\//, async r => { await presa; await r.fallback(); });
+  await page.route(/[?]previas=/, r => { pedidos.push(r.request().url()); return r.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from(previasEmBytes(LISTAGEM, previas)) }); });
+  await page.goto('https://fotos.test/galeria/formatura?lenta', { waitUntil: 'domcontentloaded' });
+  await espera(page, 900);
+  const naTela = () => page.evaluate(() => {
+    const ts = [...document.querySelectorAll('.g-t')].filter(a => { const r = a.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; });
+    return { n: ts.length, com: ts.filter(a => /^url\("data:image\/bmp/.test(/** @type {HTMLElement} */ (a).style.backgroundImage)).length, primeira: Number(/** @type {HTMLElement} */ (ts[0]).dataset.i) };
+  });
+  const a = await naTela();
+  registra(a.n > 0 && a.com === a.n, `${nome}: com a rede presa, nenhum quadrado da tela fica cinza`, a);
+  const abriu = await page.evaluate(() => new Promise(ok => { const u = (/** @type {HTMLElement} */ (document.querySelector('.g-t')).style.backgroundImage.match(/"(.*)"/) || [])[1], im = new window.Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok('quebrada'); im.src = u; }));
+  registra(JSON.stringify(abriu) === '[16,11]', `${nome}: o navegador abre a imagem de 16 pontos`, abriu);
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight * 0.6, behavior: 'instant' }));
+  await espera(page, 500);
+  const b = await naTela();
+  registra(b.com === b.n && b.primeira > 48 && pedidos.length === 1, `${nome}: as que não vão na página são buscadas de uma vez só`, { ...b, pedidos });
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, 'previa-borrada.png') });
+  solta();
+  await page.waitForFunction(() => [...document.querySelectorAll('.g-t')].filter(a => { const r = a.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; }).every(a => !(/** @type {HTMLElement} */ (a)).style.backgroundImage), null, { timeout: 6000 }).catch(() => {});
+  const c = await naTela();
+  registra(c.com === 0, `${nome}: chegada a foto, o borrão sai`, c);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+// ---- 6b. Escolher várias: segurar uma foto e arrastar (src/navegador/selecao.js) ----
+/** O que a pessoa vê da escolha, e a entrada dela no histórico. @param {import('playwright-core').Page} page */
+const escolha = page => page.evaluate(() => {
+  const barra = /** @type {HTMLElement | null} */ (document.querySelector('.g-sel'));
+  return {
+    barra: !!barra && !barra.hidden, n: barra && !barra.hidden ? (/** @type {HTMLElement} */ (barra.querySelector('.g-sel-n')).textContent || '') : '',
+    quais: [...document.querySelectorAll('.g-t.sel')].map(a => Number(/** @type {HTMLElement} */ (a).dataset.i)).join(','),
+    topo: (history.state && history.state.g) || '', aberta: !!document.querySelector('.pswp--open'), y: Math.round(window.scrollY),
+  };
+});
+/** @param {import('playwright-core').Page} page @param {number} i */
+const centro = async (page, i) => { const b = /** @type {any} */ (await page.locator(`.g-t[data-i="${i}"]`).boundingBox()); return /** @type {[number, number]} */ ([b.x + b.width / 2, b.y + b.height / 2]); };
+/** @param {import('playwright-core').Page} page */
+const comEscolha = page => page.waitForFunction(() => typeof (/** @type {any} */ (window).fotosSelecao) === 'function');
+
+await cenario('Escolher várias com o dedo', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 2, toque: true });
+  await comEscolha(page);
+  const d = await dedos(page), nome = 'Escolher várias (dedo)';
+  const [x0, y0] = await centro(page, 0);
+  await d.desliza([x0, y0 + 200], [x0, y0 - 60]);
+  const rolou = await escolha(page);
+  registra(rolou.y > 100 && !rolou.barra, `${nome}: deslizar o dedo continua rolando, sem escolher nada`, rolou);
+
+  // Segura uma, desce pela tela: leva as que estão entre ela e o dedo.
+  const [de, ate] = await page.evaluate(() => {
+    const meio = [...document.querySelectorAll('.g-t')].map(a => ({ i: Number(/** @type {HTMLElement} */ (a).dataset.i), r: a.getBoundingClientRect() })).filter(({ r }) => r.top + r.height / 2 > 260 && r.top + r.height / 2 < window.innerHeight - 130).map(x => x.i);
+    return [Math.min(...meio), Math.max(...meio)];
+  });
+  const solta = await d.segura(...await centro(page, de), [await centro(page, ate)]);
+  const meio = await escolha(page), faixa = Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+  registra(faixa.length > 1 && meio.quais === faixa.join(',') && meio.y === rolou.y, `${nome}: segurar e arrastar leva todas do caminho, sem rolar a página`, { ...meio, de, ate });
+  await solta();
+  const solto = await escolha(page);
+  registra(solto.n === `${faixa.length} fotos` && solto.topo === 'sel' && !solto.aberta, `${nome}: ao soltar, a barra diz quantas, e a foto não abre`, solto);
+  await d.toca(...await centro(page, de));
+  await espera(page, 250);
+  const sem1 = await escolha(page);
+  registra(sem1.quais === faixa.slice(1).join(',') && !sem1.aberta, `${nome}: com a barra aberta, um toque tira (ou põe) a foto`, sem1);
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, 'escolher-varias-celular.png') });
+  await page.goBack();
+  await espera(page, 300);
+  const voltou = await escolha(page);
+  registra(!voltou.barra && !voltou.quais && !voltou.topo && new URL(page.url()).pathname === '/galeria/formatura', `${nome}: o voltar larga a escolha e fica na galeria`, voltou);
+
+  // O dedo parado no pé da tela: a página rola sozinha, e a grade virtual não perde as de cima.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await espera(page, 300);
+  const larga = await d.segura(x0, y0, [[x0, 838]]);
+  await espera(page, 1500);
+  const longe = await escolha(page);
+  await larga();
+  const fim = await escolha(page);
+  registra(longe.y > 1500 && parseInt(fim.n, 10) > 8, `${nome}: com o dedo no pé da tela, a página rola e segue escolhendo`, { longe, fim });
+  await page.locator('.g-sel-f').tap();
+  await espera(page, 400);
+  const fav = await page.evaluate(() => JSON.parse(localStorage.getItem('galeria:fav:formatura') || '[]').length);
+  const depois = await escolha(page);
+  registra(fav === parseInt(fim.n, 10) && !depois.barra && !depois.topo, `${nome}: "Favoritar" guarda todas de uma vez e encerra a escolha`, { fav, fim: fim.n, depois, aviso: await page.locator('#g-aviso-flut').textContent() });
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+await cenario('Escolher várias com o mouse', async () => {
+  const { ctx, page, estado } = await abre({});
+  await comEscolha(page);
+  const nome = 'Escolher várias (mouse)';
+  const arrasta = async (/** @type {number} */ de, /** @type {number} */ ate) => { await page.mouse.move(...await centro(page, de)); await page.mouse.down(); await page.mouse.move(...await centro(page, ate), { steps: 8 }); await page.mouse.up(); await espera(page, 200); };
+  await arrasta(1, 4);
+  const a = await escolha(page);
+  registra(a.quais === '1,2,3,4' && a.n === '4 fotos' && !a.aberta, `${nome}: arrastar de uma foto a outra leva as do meio, e a foto não abre`, a);
+  await page.locator('.g-t[data-i="6"]').click({ modifiers: ['Shift'] });
+  const b = await escolha(page);
+  registra(b.n === '6 fotos', `${nome}: Shift e clique leva tudo até ela`, b);
+  await arrasta(2, 3);
+  const c = await escolha(page);
+  registra(c.quais === '1,4,5,6', `${nome}: arrastar a partir de uma escolhida tira`, c);
+  registra(/, escolhida$/.test(await page.locator('.g-t[data-i="1"]').getAttribute('aria-label') || ''), `${nome}: o leitor de tela ouve "escolhida"`, '');
+  if (PRINTS) await page.screenshot({ path: join(PRINTS, 'escolher-varias-desktop.png') });
+  await page.locator('.g-sel-p').click();
+  await page.waitForSelector('#g-folha:not([hidden])');
+  registra(await page.locator('#g-folha-t').textContent() === 'Baixar 4 fotos', `${nome}: "Baixar" abre a folha com elas`, await page.locator('#g-folha-t').textContent());
+  await page.keyboard.press('Escape');
+  await espera(page, 300);
+  const d = await escolha(page);
+  registra(d.n === '4 fotos' && d.topo === 'sel', `${nome}: fechar a folha sem baixar mantém a escolha`, d);
+  const antes = estado.downloads.length;
+  await page.locator('.g-sel-p').click();
+  await page.locator('.g-op[data-v="max"]').click();
+  await page.waitForFunction(() => /** @type {HTMLElement} */ (document.getElementById('g-folha')).hidden, null, { timeout: 12000 });
+  await espera(page, 400);
+  const e = await escolha(page);
+  registra(!e.barra && !e.topo, `${nome}: baixadas, a escolha termina e não sobra entrada no histórico`, { ...e, baixou: estado.downloads.length - antes });
+  await page.locator('.g-t[data-i="3"]').focus();
+  await page.keyboard.press('x');
+  const f = await escolha(page);
+  await page.keyboard.press('Escape');
+  await espera(page, 250);
+  const g = await escolha(page);
+  registra(f.quais === '3' && !g.barra, `${nome}: pelo teclado, X escolhe a foto em foco e Esc larga`, { f, g });
+  await page.locator('.g-t[data-i="0"]').click();
+  await page.waitForSelector('.pswp--open');
+  registra(true, `${nome}: sem escolha aberta, o clique continua abrindo a foto`, '');
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
 
@@ -2958,6 +3178,122 @@ await cenario('Página de erro', async () => {
   registra(titulo === 'Falta conectar o site ao Google Drive' && passos === 5, 'Sem chave: a página mostra o passo a passo', { titulo, passos });
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Sem chave: sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
+});
+
+// ---- O tamanho das fotos (dois dedos) e a barra da hora ----
+// Quatrocentas fotos, das 14h às 20h40, uma por minuto.
+const longa = Array.from({ length: 400 }, (_, i) => /** @type {any} */ (['LONGAFOTO_' + String(i).padStart(6, '0'), 6000, 4000, `l${i}.jpg`, 1000, 0, 20261004140000 + (Math.floor(i / 60) * 100 + i % 60) * 100]));
+longa.forEach(f => POR_ID.set(f[0], f));
+const PAGINA_LONGA = await paginaAssinada({ event: EVENTO, erro: null, nonce: NONCE, listagem: /** @type {any} */ ({ ...LISTAGEM, total: 400, videos: 0, secoes: [{ nome: '', caminho: '', fotos: longa }] }) });
+/** A foto mais perto de (x, y), quantas há na linha dela e o tamanho da página. @param {import('playwright-core').Page} page */
+const grade = (page, x = 110, y = 430) => page.evaluate(([px, py]) => {
+  const longe = (/** @type {Element} */ e) => { const c = e.getBoundingClientRect(); return Math.hypot(Math.max(c.left - px, 0, px - c.right), Math.max(c.top - py, 0, py - c.bottom)); };
+  const t = [...document.querySelectorAll('.g-t')].sort((a, b) => longe(a) - longe(b))[0], l = t && t.closest('.g-linha'), r = t && t.getBoundingClientRect();
+  return { porLinha: l ? l.children.length : 0, foto: t ? Number(/** @type {HTMLElement} */ (t).dataset.i) : -1, meio: r ? Math.round(r.top + r.height / 2) : 0, telas: Math.round(document.documentElement.scrollHeight / window.innerHeight), y: Math.round(window.scrollY) };
+}, [x, y]);
+const comGrade = (/** @type {import('playwright-core').Page} */ page) => page.waitForFunction(() => typeof (/** @type {any} */ (window).fotosGrade) === 'function');
+
+await cenario('Tamanho das fotos com dois dedos', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 2, toque: true, pagina: PAGINA_LONGA });
+  await comGrade(page);
+  const d = await dedos(page), nome = 'Tamanho (dedos)';
+  await page.evaluate(() => window.scrollTo({ top: 20000, behavior: 'instant' }));
+  await espera(page, 400);
+  const passos = [await grade(page)];
+  for (let i = 0; i < 4; i++) { await d.pinca(110, 430, 90, 60); await espera(page, 100); passos.push(await grade(page)); }
+  registra(passos.map(p => p.porLinha).join() === '1,2,3,5,5' && passos[4].telas < passos[0].telas / 15, `${nome}: juntar mostra mais por linha: 1, 2, 3, 5, e ali para`, passos);
+  registra(passos.slice(1).every((p, i) => Math.abs(p.foto - passos[i].foto) <= 3 && Math.abs(p.meio - 430) < 130), `${nome}: a foto entre os dedos não sai do lugar`, passos.map(p => [p.foto, p.meio]));
+  await page.touchscreen.tap(110, 430);
+  await page.waitForSelector('.pswp--open', { timeout: 5000 });
+  const aberta = Number(((await visto(page)).n || '').split(' ')[0]) - 1;
+  await page.goBack();
+  await esperaFechar(page);
+  const voltou = await grade(page);
+  registra(Math.abs(aberta - passos[4].foto) <= 1 && voltou.porLinha === 5, `${nome}: tocar abre a foto, e o voltar mantém o tamanho`, { aberta, voltou });
+  // No tamanho pequeno é que escolher várias rende.
+  await comEscolha(page);
+  const solta = await d.segura(...await centro(page, voltou.foto), [[195, 560]]);
+  await solta();
+  const escolhidas = parseInt((await escolha(page)).n, 10);
+  registra(escolhidas >= 10, `${nome}: segurar e arrastar escolhe muitas de uma vez`, escolhidas);
+  await page.goBack();
+  await espera(page, 300);
+  for (let i = 0; i < 3; i++) await d.pinca(110, 430, 40, 90);
+  const abriu = await grade(page);
+  registra(abriu.porLinha === 1 && Math.abs(abriu.foto - voltou.foto) <= 6, `${nome}: abrir os dedos volta até uma por linha, na mesma parte do evento`, { abriu, voltou });
+  await d.pinca(110, 430, 90, 60);
+  await page.reload();
+  await comGrade(page);
+  await page.evaluate(() => window.scrollTo({ top: 3000, behavior: 'instant' }));
+  await espera(page, 300);
+  registra((await grade(page)).porLinha === 2, `${nome}: o tamanho vale para a próxima página desta visita`, await grade(page));
+  // Um dedo continua rolando.
+  const antes = (await grade(page)).y;
+  await d.desliza([195, 600], [195, 300]);
+  registra((await grade(page)).y > antes + 150, `${nome}: um dedo só continua rolando`, { antes, depois: (await grade(page)).y });
+  await page.locator('[data-acao="tamanho"]').tap();
+  await espera(page, 400);
+  registra((await grade(page)).porLinha === 3, `${nome}: o botão passa ao próximo tamanho`, await grade(page));
+  registra(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${nome}: a página não passa da tela`);
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+await cenario('Tamanho das fotos no computador', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 1280, height: 800 }, pagina: PAGINA_LONGA });
+  await comGrade(page);
+  await page.evaluate(() => window.scrollTo({ top: 5000, behavior: 'instant' }));
+  await espera(page, 300);
+  await page.mouse.move(640, 430);
+  const antes = await grade(page, 640);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, 60);
+  await espera(page, 400);
+  const menor = await grade(page, 640);
+  await page.mouse.wheel(0, -60);
+  await espera(page, 400);
+  await page.keyboard.up('Control');
+  const volta = await grade(page, 640);
+  registra(menor.porLinha > antes.porLinha && volta.porLinha === antes.porLinha && Math.abs(menor.foto - antes.foto) <= 6, 'Tamanho (computador): Ctrl e a roda mudam o tamanho, sem perder o lugar', { antes, menor, volta });
+  // O Safari do Mac manda a pinça do trackpad em eventos próprios, com a escala.
+  await page.evaluate(() => { const m = /** @type {HTMLElement} */ (document.getElementById('g-main')), manda = (/** @type {string} */ t, scale = 1) => m.dispatchEvent(Object.assign(new Event(t, { bubbles: true, cancelable: true }), { scale, clientX: 640, clientY: 430 })); manda('gesturestart'); manda('gesturechange', 0.9); manda('gesturechange', 0.7); });
+  await espera(page, 400);
+  registra((await grade(page, 640)).porLinha === menor.porLinha, 'Tamanho (computador): a pinça do trackpad no Safari também', await grade(page, 640));
+  registra(estado.erros.length === 0 && estado.csp.length === 0, 'Tamanho (computador): sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
+  await ctx.close();
+});
+
+await cenario('A barra da hora', async () => {
+  const { ctx, page, estado } = await abre({ viewport: { width: 390, height: 844 }, dpr: 2, toque: true, pagina: PAGINA_LONGA });
+  await page.waitForFunction(() => !!document.querySelector('.g-hora'));
+  const d = await dedos(page), nome = 'Barra da hora';
+  const barra = () => page.evaluate(() => { const a = /** @type {HTMLElement} */ (document.querySelector('.g-hora')), r = a.getBoundingClientRect(); return { a: a.classList.contains('on'), x: Math.round(r.left + 36), y: Math.round(r.top + 28), hora: (a.querySelector('b') || { textContent: '' }).textContent, marcas: [...document.querySelectorAll('.g-horas.on span')].map(s => s.textContent).join(), rolagem: Math.round(window.scrollY) }; });
+  const parada = await barra();
+  await d.desliza([195, 700], [195, 300]);
+  const rolou = await barra();
+  registra(!parada.a && rolou.a && /^14:/.test(rolou.hora || ''), `${nome}: aparece ao rolar, com a hora das fotos`, { parada, rolou });
+  const solta = await d.segura(rolou.x, rolou.y, [[rolou.x, 560]]);
+  const meio = await barra(), foto = (await grade(page)).foto, certa = 14 * 60 + foto;
+  const [h, m] = (meio.hora || '0:0').split(':').map(Number);
+  registra(meio.rolagem > 40000 && Math.abs(h * 60 + m - certa) <= 8 && /^14h,15h,16h/.test(meio.marcas), `${nome}: arrastar voa pelo evento, e a hora é a da foto que está na tela`, { meio, foto });
+  await solta();
+  await espera(page, 1900);
+  const fim = await barra();
+  registra(!fim.a && !fim.marcas && Math.abs(fim.rolagem - meio.rolagem) < 5, `${nome}: solta, some, e a página fica onde estava`, fim);
+  await page.locator('.g-hora').focus();
+  await page.keyboard.press('ArrowDown');
+  await espera(page, 200);
+  registra((await barra()).rolagem > fim.rolagem + 500, `${nome}: pelo teclado também`, await barra());
+  await verificaAxe(page, registra, 'Galeria com a barra da hora');
+  for (let i = 0; i < 3; i++) await d.pinca(110, 430, 90, 60);
+  await d.desliza([195, 600], [195, 400]);
+  registra(await page.locator('.g-hora').isHidden(), `${nome}: com a galeria curta (cinco por linha), ela não aparece`, await grade(page));
+  registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
+  await ctx.close();
+  const curta = await abre({ viewport: { width: 390, height: 844 }, toque: true });
+  await comGrade(curta.page);
+  registra(await curta.page.locator('.g-hora').count() === 0, `${nome}: galeria em que as fotos não dizem a hora fica sem ela`);
+  await curta.ctx.close();
 });
 
 await browser.close();

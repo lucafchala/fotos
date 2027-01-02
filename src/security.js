@@ -44,7 +44,8 @@ const PERMISSIONS_POLICY = [
   // O Turnstile pede picture-in-picture no iframe dele; negar só enchia o
   // console de "Permissions policy violation" (v3.9.3).
   'microphone=()', 'midi=()', 'payment=()', `picture-in-picture=(self "${CSP_YT_PLAYER}" "${CSP_TURNSTILE}")`,
-  'publickey-credentials-get=()', 'screen-wake-lock=()', 'serial=()',
+  // A tela acesa é da apresentação e da retrospectiva: sem isto ela apaga no meio.
+  'publickey-credentials-get=()', 'screen-wake-lock=(self)', 'serial=()',
   // Sem web-share (v3.9.3): o Chrome não reconhece a diretiva e avisava em
   // toda página; o padrão dela já é 'self', que é o que o site usa.
   'storage-access=()', 'usb=()',
@@ -321,8 +322,8 @@ function b64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// Comparação em tempo constante sobre strings ASCII. Duplicada de utils.js de
-// propósito: security.js não importa utils.js para que a dependência aponte só
+// Comparação em tempo constante sobre strings ASCII. Duplicada de cripto.js de
+// propósito: security.js não importa cripto.js para que a dependência aponte só
 // num sentido (utils -> security), sem ciclo.
 /**
  * @param {string} a

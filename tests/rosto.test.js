@@ -17,7 +17,7 @@ import { buscaPorRosto, imagemValida, idExterno, lerIdExterno, colecoes, credAws
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { galeriaHTML } from '../src/ui/galeria.js';
 import { fotosDaPagina, capitulosDoIndice } from '../scripts/rosto-indexa.mjs';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { ROSTO_IMAGEM_MAX_B64, ROSTO_BUSCA_IP_BUCKET, ROSTO_LIMIAR_BUSCA, ROSTO_ACEITE_BUSCA, ROSTO_ACEITE_SAIR } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';

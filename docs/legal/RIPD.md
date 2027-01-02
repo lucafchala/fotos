@@ -26,7 +26,7 @@ galeria própria. O acesso ao link passa por um portão que exige aceite dos
 Termos de Uso e, conforme a categoria do projeto, uma autodeclaração adicional.
 Cada aceite é registrado com data, versão e hash do texto.
 
-**Categorias de projeto** (`ACCESS_TYPES` em `src/utils.js`), que definem o rigor
+**Categorias de projeto** (`ACCESS_TYPES` em `src/termos.js`), que definem o rigor
 do portão:
 
 | Categoria | O que é | Exigência no portão |

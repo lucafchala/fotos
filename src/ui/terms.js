@@ -1,6 +1,10 @@
-// Os Termos de uso (/termos). Texto novo sobe `TERMS_VERSION` (src/utils.js).
+// Os Termos de uso (/termos). Texto novo sobe `TERMS_VERSION` (src/termos.js).
 
-import { TERMS_VERSION, formatDatePT, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { TERMS_VERSION } from '../termos.js';
+import { formatDatePT } from '../datas.js';
+import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '../html.js';
+import { socialMetaHTML } from '../cartao.js';
+import { icone } from './icone.js';
 
 export function termsHTML() {
   return `<!DOCTYPE html>
@@ -71,7 +75,7 @@ export function termsHTML() {
 <body>
   <header>
     <a href="/" class="back">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       Voltar
     </a>
   </header>

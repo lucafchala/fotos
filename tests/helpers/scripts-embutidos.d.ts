@@ -19,9 +19,15 @@ interface Window {
   /** O mesmo, para as fotos do carrossel da página de projeto. */
   cImgSettled(img: any, ok: boolean): void;
   /** Métricas de performance do beacon (só quando o servidor liga o beacon). */
-  __perf: { marks: Record<string, any> } | undefined;
+  __perf: { page: string; marks: Record<string, any>; errs: { k: string; m: string }[] } | undefined;
   perfMark(k: string, v: any): void;
   perfCount(k: string): void;
+  /** A foto em tela cheia (src/navegador/visor.js), depois que o arquivo chega. */
+  fotosVisor: { prepara(): Promise<any>; abre(fotos: { url(w: number): string; mini(): string; readonly el: HTMLImageElement | null; alt?: string; legenda?: string; ver?: string | null; baixar?: string }[], i: number, o: { leves: number[]; maiores: number[]; ciclo?: boolean; aoTrocar?(i: number): void; aoFalhar?(): void }): Promise<void> };
+  /** O que os módulos de src/navegador/ oferecem ao painel, depois de modulo(). */
+  fotosBusca?(textos: string[]): (q: string) => { achou: boolean[]; parecido: boolean };
+  fotosOrdena(lista: Element | null, pega: string, aoSoltar: (de: number, para: number) => void): void;
+  fotosQr: { qrDoCartaz(o: { url: string; titulo: string; icone: string; cor: string }): Promise<{ tela: HTMLCanvasElement; svg: Blob }> };
   /** O script do Turnstile não carregou (bloqueador): cada formulário tem o seu. */
   __tsBlocked?: boolean;
   __loginTsBlocked?: boolean;

@@ -1,12 +1,14 @@
 // Em que projeto cada busca está ligada e quem é o indexador. Separado das
 // rotas (rota-busca.js) porque a galeria também pergunta.
 
-import { exigeAprovacao, filhosDoAlbum, albumLancado, isRestrictedAccess, timingSafeEqual } from './utils.js';
+import { exigeAprovacao, isRestrictedAccess } from './termos.js';
+import { filhosDoAlbum, albumLancado } from './albuns.js';
+import { timingSafeEqual } from './cripto.js';
 import { credAws } from './rosto.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**

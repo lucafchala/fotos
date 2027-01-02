@@ -7,9 +7,9 @@
 
 import { GALERIA_MAX_CHAMADAS_IG, GALERIA_MAX_CHAMADAS_IG_PAGO } from './config.js';
 import { casaRedes, chaveDeNome, consultaArquivo, idDriveValido, listaPasta, pastaDoDrive, planoPago, politicaDoInstagram } from './drive.js';
-import { noteDegraded } from './utils.js';
+import { noteDegraded } from './degradacao.js';
 
-/** @typedef {import('./utils.js').Evento} Evento */
+/** @typedef {import('./tipos.js').Evento} Evento */
 /** @typedef {import('./mesma-foto.js').Procurada} Procurada */
 
 /** @type {[string, string][]} o campo do projeto e o nome que a página do evento dá à pasta */
@@ -34,7 +34,7 @@ export const temPastaAoLado = evento => pastasAoLado(evento).length > 0;
  *
  * Lê o Drive, com a mesma lista guardada por alguns minutos que a galeria usa. Como
  * ela pode ser de antes de o dono apagar, cada achado é conferido no Drive.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {Evento} evento
  * @param {Procurada[]} fotos
  * @returns {Promise<Map<string, { id: string, onde: string }[]>>} por foto; a que não tem nada fica de fora

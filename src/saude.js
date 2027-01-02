@@ -3,7 +3,13 @@
 //
 // O estado daqui (`healthzMemo`, `_kumaLastPush`) existe uma vez só, por isolate.
 
-import { verifySession, errMessage, validateSlug, getEvents, hashPassword, degradacoesDeTodos, TERMS_VERSION, lerTexto, EventosIlegiveis } from './utils.js';
+import { verifySession } from './sessao.js';
+import { errMessage, degradacoesDeTodos } from './degradacao.js';
+import { validateSlug } from './slug.js';
+import { getEvents, EventosIlegiveis } from './projetos.js';
+import { hashPassword } from './cripto.js';
+import { TERMS_VERSION } from './termos.js';
+import { lerTexto } from './corpo.js';
 import { signingSecretProblem, jsonOk } from './respostas.js';
 import { EVENT_STATUSES } from './projeto-regras.js';
 import { resumoDoR2 } from './r2-limite.js';
@@ -12,8 +18,8 @@ import { HEALTHZ_CONTRATO, VERSAO } from './config.js';
 import { dataSecurityHeaders } from './security.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------

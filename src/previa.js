@@ -1,5 +1,11 @@
 import { TURNSTILE_SITE_KEY, VERSAO } from './config.js';
-import { ehPrevia, getEvents, ipParaLimite, counterStub, hojeEmSaoPaulo, diaMenos, escape, lerTexto } from './utils.js';
+import { ehPrevia } from './ambiente.js';
+import { getEvents } from './projetos.js';
+import { ipParaLimite } from './limites.js';
+import { counterStub } from './contadores.js';
+import { hojeEmSaoPaulo, diaMenos } from './datas.js';
+import { escape } from './html.js';
+import { lerTexto } from './corpo.js';
 
 export { ehPrevia };
 
@@ -18,7 +24,7 @@ export { ehPrevia };
 //      de prévia, não);
 //   2. o Turnstile usa as chaves de TESTE da Cloudflare;
 //   3. e-mail sai de verdade, com "[PRÉVIA]" no assunto (corpoResend, em
-//      utils.js);
+//      email.js);
 //   4. heartbeat do Kuma e Web Analytics ficam desligados mesmo que alguém
 //      copie esses segredos para a prévia: uma prévia batendo o monitor
 //      manteria verde um site de produção caído;

@@ -1,4 +1,6 @@
-import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '../html.js';
+import { socialMetaHTML } from '../cartao.js';
+import { icone } from './icone.js';
 
 // Static "Equipamento" (gear list) page — mirrors about.js's structure (same
 // head, back link, footer, CSS var schema for prefers-color-scheme light
@@ -65,7 +67,7 @@ export function gearHTML() {
 <body>
   <header>
     <a href="/" class="back">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       Voltar
     </a>
   </header>

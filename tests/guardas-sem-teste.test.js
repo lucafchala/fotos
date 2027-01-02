@@ -7,7 +7,10 @@
 // e da busca pelo rosto estão em tests/acesso-rosto.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { handleRemovalRequest, mintFormToken } from '../src/index.js';
-import { saveEvents, verifySession, clientFingerprint, checkRateLimit, sha256Hex } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { verifySession, clientFingerprint } from '../src/sessao.js';
+import { checkRateLimit } from '../src/limites.js';
+import { sha256Hex } from '../src/cripto.js';
 import { validatePassword, signToken } from '../src/security.js';
 import { cookieDeAcesso, leAcesso, temAcesso, cancelados, esqueceCancelados, fechaTodosNoD1, apagaAcessoDoProjeto } from '../src/acesso.js';
 import { cookieDeControle, leControle, gravaListaDeEmails } from '../src/controle.js';

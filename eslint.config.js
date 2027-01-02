@@ -27,11 +27,19 @@ export default [
         atob: 'readonly',
         AbortSignal: 'readonly',
         AbortController: 'readonly',
+        Blob: 'readonly',
+        DecompressionStream: 'readonly',
       },
     },
     rules: {
       'no-unused-vars': ['warn', { args: 'none' }],
     },
+  },
+  {
+    // Roda no navegador (src/navegador/, tsconfig.navegador.json): quem acha nome que não
+    // existe ali é o tsc, com os tipos do DOM.
+    files: ['src/navegador/**/*.js'],
+    rules: { 'no-undef': 'off' },
   },
   {
     // The suite was previously unlinted, so a typo'd global or an unused import
@@ -55,6 +63,8 @@ export default [
         Buffer: 'readonly',
         structuredClone: 'readonly',
         globalThis: 'readonly',
+        File: 'readonly',
+        WritableStream: 'readonly',
         // Válidos tanto em node quanto no workerd, então servem para as duas
         // suítes (`unit` e `workers`).
         setTimeout: 'readonly',

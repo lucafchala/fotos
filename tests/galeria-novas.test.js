@@ -16,7 +16,7 @@ import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta, criadaEmMin, registraResumo, lerResumo } from '../src/drive.js';
 import { EPOCA_CRIADA_MS, NOVAS_JANELA_DIAS, NOVAS_RESUMO_MAX, NOVAS_SESSAO_MIN } from '../src/config.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { withDurableObjects } from './helpers/do.js';
 
 // O script do índice é o que só tem o nonce (o da navegação leva `data-nav`).

@@ -1,13 +1,8 @@
-// Segundo arquivo do script da galeria (#254): a parte de DOWNLOADS (a folha
-// de baixar, o ZIP, as fatias de lote, a fila, "baixar em um toque"). A grade
-// não precisa dela para aparecer — só para quando alguém baixa algo —, então
-// sai do arquivo principal (/galeria.<hash>.js) e vem como asset imutável
-// próprio, buscado no tempo ocioso depois de a grade estar na tela (ou no
-// primeiro toque em baixar, o que vier antes).
+// Segundo arquivo do script da galeria (#254): os DOWNLOADS (a folha de baixar, o ZIP, as
+// fatias de lote, a fila, "baixar em um toque") e a apresentação. A grade não precisa dele
+// para aparecer, então vem à parte, no tempo ocioso ou no primeiro toque em baixar.
 //
-// Mesmo esquema do principal: nome com hash do texto (script-asset.js), cache
-// de um ano, minificado no build (build:min), servido de 'self' (a CSP já
-// aceita; o principal o injeta com um <script src>, sem eval).
+// Fonte legível: não entra no Worker. O que se publica é o minificado (script-asset.js).
 //
 // O principal e este são DOIS scripts clássicos e cada um é uma função
 // fechada, então não enxergam as variáveis um do outro. A ponte é o objeto
@@ -15,8 +10,8 @@
 // que este usa dele: D, fotos, vistas, avisa, empilha, noTopo...), e
 // este devolve as entradas em `X.dl`. Crase aqui dentro fecha a string.
 import { scriptAsset } from './script-asset.js';
-import { ZIP_STORE_JS } from './zip-store.js';
 import { BAIXAR_MODO_JS } from './baixar-modo.js';
+import { APRESENTACAO_JS } from './apresentacao.js';
 
 const SCRIPT_EXTRA = `(function () {
   'use strict';
@@ -24,6 +19,8 @@ const SCRIPT_EXTRA = `(function () {
   // (galeriaX): assim dois carregamentos ao mesmo tempo não se atropelam.
   const X = (document.currentScript && document.currentScript.galeriaX) || window.__galeriaX;
   const { D, fotos, enderecoDaFoto, semExt, fmtBytes, noTopo, empilha, avisa, extDoNome, favoritas, folha } = X;
+  // Só a galeria precisa saber que o download começou (a busca pelo rosto também usa este arquivo).
+  const comecou = X.comecou || function () {};
   // ---- Downloads ----
   // O arquivo baixado é SEMPRE o do Drive: os mesmos bytes e o mesmo nome. O
   // site não redimensiona, não renomeia, não recodifica. "Tamanho máximo" é o
@@ -43,11 +40,10 @@ const SCRIPT_EXTRA = `(function () {
   // iOS) a folha oferece também "Baixar em um ZIP": o navegador busca cada
   // arquivo pelo MESMO /baixar/ de sempre (mesmo portão, mesma fila, mesma
   // contagem de "fotos baixadas": cada foto conta uma vez, também no "Tentar
-  // de novo") e junta os bytes sem tocar neles, sem compressão. Com o seletor de arquivo (Chrome, Edge) o
-  // ZIP é gravado no disco aos poucos; sem ele, é montado em Blob (o navegador
-  // o guarda no disco) e por isso o teto é menor. Quem passa do teto continua
-  // com o download foto a foto, que não tem limite.
-  ${ZIP_STORE_JS}
+  // de novo") e junta os bytes sem tocar neles, sem compressão. Com o seletor
+  // de arquivo (Chrome, Edge) o ZIP é gravado no disco aos poucos, num arquivo
+  // só de qualquer tamanho; sem ele, é montado em Blob e por isso sai em partes.
+  // Quem escreve o formato é src/navegador/zip.js, buscado quando alguém pede.
   ${BAIXAR_MODO_JS}
   function noComputador() {
     try { return !IOS && matchMedia('(hover:hover) and (pointer:fine)').matches; } catch (e) { return false; }
@@ -69,107 +65,94 @@ const SCRIPT_EXTRA = `(function () {
     if (folhaOps) folhaOps.appendChild(p);
     return p;
   }
-  // Espera UM toque numa nova ação (o seletor de arquivo e a folha do iOS só
-  // abrem dentro de um toque). Devolve false se cancelaram ou fecharam a janela.
-  /** @type {((ok: boolean) => void) | null} */
-  let acordaEspera = null;
-  function encerraEspera() { if (acordaEspera) { const f = acordaEspera; acordaEspera = null; f(false); } }
-  function esperaToque(rotulo, msg) {
-    return new Promise(function (resolve) {
-      if (!folhaOps || !folhaMsg) { resolve(false); return; }
-      const b = botaoAcao(rotulo, true);
-      folhaMsg.textContent = msg;
-      b.addEventListener('click', function () { acordaEspera = null; b.remove(); resolve(true); });
-      acordaEspera = function (ok) { b.remove(); resolve(ok); };
-      folhaOps.appendChild(b);
-      b.focus();
+  /** @type {Promise<any> | null} */
+  let zipPedido = null;
+  function trazZip() {
+    if (!zipPedido) zipPedido = new Promise(function (resolve, falha) {
+      const s = document.createElement('script');
+      s.src = X.zip;
+      s.onload = function () { resolve(/** @type {any} */ (window).fotosZip); };
+      s.onerror = function () { zipPedido = null; s.remove(); falha(erroQuePara('Sem conexão. Confira a internet e tente de novo.')); };
+      document.head.appendChild(s);
     });
+    return zipPedido;
   }
   let zipVivo = false;
   /** @param {Set<string>} [jaContadas] o "Tentar de novo" não soma outra vez o que já veio */
   async function baixaZip(todos, v, botao, jaContadas) {
     if (!folhaMsg || !folhaOps || !todos.length) return;
     if (zipVivo || filaViva) { folhaMsg.textContent = 'Já há um download em andamento. Espere ele terminar.'; return; }
+    comecou();
     const contadas = jaContadas || new Set();
-    let sumidas = 0;
     const minha = geracao;
-    const modo = ZIP_COM_DISCO ? 'zip-disco' : 'zip-partes';
-    const teto = ZIP_COM_DISCO ? PARTE_ZIP_DISCO_BYTES * 1.1 : PARTE_ZIP_BYTES * 2;
-    // Um vídeo maior que o teto não cabe em parte nenhuma: parava o ZIP inteiro
-    // depois de baixado. Vai à parte, direto, no fim.
-    const grandes = todos.filter(function (f) { return pesoDe(v)(f) > teto; });
-    const lista = todos.filter(function (f) { return grandes.indexOf(f) < 0; });
-    const pedacos = partesDeZip(lista, modo, pesoDe(v));
-    const total = lista.length;
-    const nomeDe = function (i) { return (D.slug || 'fotos') + (pedacos.length > 1 ? '-parte-' + (i + 1) + '-de-' + pedacos.length : '') + '.zip'; };
+    const VAZIO = new Error('vazio');
     zipVivo = true;
     let cancelado = false;
     const cancelar = botaoAcao('Cancelar', false);
     cancelar.setAttribute('data-acao', 'cancela-zip');
-    cancelar.addEventListener('click', function () { cancelado = true; filaCancelada = true; encerraEspera(); });
+    cancelar.addEventListener('click', function () { cancelado = true; filaCancelada = true; });
     folhaOps.appendChild(cancelar);
     const barra = barraDeProgresso();
-    if (total) avisa('Montando o ZIP com ' + total + ' arquivos' + (pedacos.length > 1 ? ' em ' + pedacos.length + ' partes' : ''));
-    let somado = 0;
-    let feitas = 0;
-    let ok = false;
-    /** @type {any} */
-    let gravavel = null;
-    try {
-      for (let p = 0; p < pedacos.length; p++) {
-        const grupo = pedacos[p];
-        const sufixo = pedacos.length > 1 ? 'Parte ' + (p + 1) + ' de ' + pedacos.length + ': ' : '';
-        const partes = [];
-        gravavel = null;
-        // O seletor de arquivo precisa do toque: na primeira parte abre ANTES
-        // de buscar a primeira foto; nas seguintes, depois de um toque novo.
-        if (ZIP_COM_DISCO) {
-          if (p > 0 && !await esperaToque('Gravar a parte ' + (p + 1) + ' de ' + pedacos.length, 'Parte ' + p + ' de ' + pedacos.length + ' pronta. Toque para escolher onde gravar a próxima.')) throw new Error('Cancelado.');
-          try {
-            const h = await window.showSaveFilePicker({ suggestedName: nomeDe(p), types: [{ description: 'ZIP', accept: { 'application/zip': ['.zip'] } }] });
-            gravavel = await h.createWritable();
-          } catch (e) {
-            if (e && e.name === 'AbortError') throw new Error('Cancelado.');
-            gravavel = null;
-          }
-          if (!gravavel && grupo.reduce(function (t, f) { return t + pesoDe(v)(f); }, 0) > PARTE_ZIP_BYTES * 2) throw new Error('Não foi possível gravar o arquivo. Use o download foto a foto.');
-        }
-        const z = criaZipStore(async function (u8) { if (gravavel) await gravavel.write(u8); else partes.push(u8); });
-        let daParte = 0;
-        let naParte = 0;
-        for (let k = 0; k < grupo.length; k++) {
-          if (cancelado || minha !== geracao) throw new Error('Cancelado.');
-          folhaMsg.textContent = 'Montando o ZIP. ' + sufixo + (k + 1) + ' de ' + grupo.length + ' (' + fmtBytes(somado) + ' no total). Deixe esta janela aberta.';
-          let arq;
-          try {
-            arq = await buscaNaFila(grupo[k], v, minha, botao, contadas.has(grupo[k].id));
-          } catch (e) {
-            // Foto que saiu do álbum (404): as outras seguem.
-            if (!e || !e.sumiu) throw e;
-            sumidas++;
-            barra.value = (feitas + sumidas) / total;
-            continue;
-          }
-          contadas.add(grupo[k].id);
-          naParte++;
-          if (cancelado || minha !== geracao) throw new Error('Cancelado.');
-          somado += arq.size;
-          daParte += arq.size;
-          if (daParte > teto) throw new Error('Esta parte passou do limite de ' + fmtBytes(teto) + '. Baixe foto a foto.');
-          await z.adiciona(arq.name, new Uint8Array(await arq.arrayBuffer()));
-          feitas++;
+    let somado = 0, feitas = 0, sumidas = 0, ok = false;
+    let grandes = [], pedacos = [];
+    // Uma foto por vez, no passo do ZIP.
+    async function* arquivos(grupo, sufixo, total, teto) {
+      let daParte = 0;
+      for (let k = 0; k < grupo.length; k++) {
+        if (cancelado || minha !== geracao) throw new Error('Cancelado.');
+        if (folhaMsg) folhaMsg.textContent = 'Montando o ZIP. ' + sufixo + (k + 1) + ' de ' + grupo.length + ' (' + fmtBytes(somado) + ' no total). Deixe esta janela aberta.';
+        let arq;
+        try {
+          arq = await buscaNaFila(grupo[k], v, minha, botao, contadas.has(grupo[k].id));
+        } catch (e) {
+          // Foto que saiu do álbum (404): as outras seguem.
+          if (!e || !e.sumiu) throw e;
+          sumidas++;
           barra.value = (feitas + sumidas) / total;
-        }
-        // Parte em que nada sobrou: não entrega um ZIP vazio.
-        if (!naParte) {
-          if (gravavel) { await gravavel.abort(); gravavel = null; }
           continue;
         }
-        await z.fim();
-        if (gravavel) { await gravavel.close(); gravavel = null; }
-        else linkBlobZip(new Blob(partes, { type: 'application/zip' }), nomeDe(p));
+        contadas.add(grupo[k].id);
+        if (cancelado || minha !== geracao) throw new Error('Cancelado.');
+        somado += arq.size;
+        daParte += arq.size;
+        if (daParte > teto) throw new Error('Esta parte passou do limite de ' + fmtBytes(teto) + '. Baixe foto a foto.');
+        yield arq;
+        feitas++;
+        barra.value = (feitas + sumidas) / total;
+      }
+      // Parte em que nada sobrou: não entrega um ZIP vazio.
+      if (!daParte) throw VAZIO;
+    }
+    try {
+      const vem = trazZip();
+      vem.catch(function () { /* o erro sai no await, depois do seletor */ });
+      let disco = null;
+      // O seletor de arquivo precisa do toque: abre ANTES de buscar a primeira foto.
+      if (ZIP_COM_DISCO) {
+        try {
+          const h = await window.showSaveFilePicker({ suggestedName: (D.slug || 'fotos') + '.zip', types: [{ description: 'ZIP', accept: { 'application/zip': ['.zip'] } }] });
+          disco = await h.createWritable();
+        } catch (e) {
+          if (e && e.name === 'AbortError') throw new Error('Cancelado.');
+          // Sem permissão para gravar: em partes, como nos outros navegadores.
+        }
+      }
+      // Sem disco, um vídeo maior que o teto não cabe em parte nenhuma: parava o
+      // ZIP inteiro depois de baixado. Vai à parte, direto, no fim.
+      const teto = disco ? Infinity : PARTE_ZIP_BYTES * 2;
+      const lista = [];
+      todos.forEach(function (f) { (pesoDe(v)(f) > teto ? grandes : lista).push(f); });
+      pedacos = disco ? [lista] : partesDeZip(lista, pesoDe(v));
+      if (lista.length) avisa('Montando o ZIP com ' + lista.length + ' arquivos' + (pedacos.length > 1 ? ' em ' + pedacos.length + ' partes' : ''));
+      const zip = await vem;
+      for (let p = 0; p < pedacos.length; p++) {
+        const parte = pedacos.length > 1 ? 'Parte ' + (p + 1) + ' de ' + pedacos.length + ': ' : '';
+        let blob;
+        try { blob = await zip.juntaEmZip(arquivos(pedacos[p], parte, lista.length, teto), disco); } catch (e) { if (e === VAZIO) continue; throw e; }
+        if (!blob) continue;
+        linkBlobZip(blob, (D.slug || 'fotos') + (pedacos.length > 1 ? '-parte-' + (p + 1) + '-de-' + pedacos.length : '') + '.zip');
         // Navegadores seguram vários downloads seguidos: um respiro entre as partes.
-        if (!ZIP_COM_DISCO && p + 1 < pedacos.length) await new Promise(function (r) { setTimeout(r, 1200); });
+        if (p + 1 < pedacos.length) await new Promise(function (r) { setTimeout(r, 1200); });
       }
       ok = true;
     } catch (e) {
@@ -184,7 +167,6 @@ const SCRIPT_EXTRA = `(function () {
       filaCancelada = false;
       cancelar.remove();
       barra.remove();
-      if (gravavel) { try { await gravavel.abort(); } catch (e2) { /* já fechado */ } }
     }
     if (ok && minha === geracao) {
       let aParte = '';
@@ -539,6 +521,7 @@ const SCRIPT_EXTRA = `(function () {
     // Toque duplo durante a sonda, ou fila de outro download andando: um por vez.
     if (diretoEmCurso || filaViva || zipVivo) { avisa('Já há um download em andamento. Espere ele terminar.'); return; }
     diretoEmCurso = true;
+    comecou();
     try {
       avisa('Download iniciado');
       const s = await sondaDownload(f, 'max');
@@ -671,7 +654,6 @@ const SCRIPT_EXTRA = `(function () {
   // escolha de versão e o modo do aparelho (ZIP, lotes no Fotos ou fila).
   function pedeConfirmacao(lista) {
     if (!folha || !folhaT || !folhaOps || !folhaMsg) return;
-    encerraEspera();
     geracao++;
     if (folha.hidden) focoAntes = document.activeElement;
     const n = lista.length;
@@ -703,7 +685,6 @@ const SCRIPT_EXTRA = `(function () {
     if (!folha || !folhaT || !folhaOps || !folhaMsg || !lista.length) return;
     if (!comFolha && semEscolha(lista)) { baixaDireto(lista[0]); return; }
     if (precisaConfirmar(lista.length) && !confirmada) { pedeConfirmacao(lista); return; }
-    encerraEspera();
     geracao++;
     if (folha.hidden) focoAntes = document.activeElement;
     const soVideos = lista.every(function (f) { return f.video; });
@@ -755,7 +736,7 @@ const SCRIPT_EXTRA = `(function () {
     b.dataset.v = v;
     b.addEventListener('click', function () { baixaComum(com, v, null, false, b); });
     if (!zipa) return { raiz: b, foco: b };
-    const partes = partesDeZip(com, ZIP_COM_DISCO ? 'zip-disco' : 'zip-partes', pesoDe(v)).length;
+    const partes = ZIP_COM_DISCO ? 1 : partesDeZip(com, pesoDe(v)).length;
     const quanto = partes > 1 ? 'Em ' + partes + ' partes, uma após a outra' : 'Um arquivo só';
     const z = opcao(muitas ? titulo + ' (ZIP)' : titulo + ' em um ZIP', quanto + ', sem perguntas do navegador · os mesmos arquivos, qualidade original');
     z.dataset.zip = '1';
@@ -827,11 +808,10 @@ const SCRIPT_EXTRA = `(function () {
   // Com filtro ligado (um ano, um fotógrafo), o que está na tela.
   function abreFolhaTudo() {
     if (!folha || !folhaT || !folhaOps || !folhaMsg) return;
-    encerraEspera();
     geracao++;
     if (folha.hidden) focoAntes = document.activeElement;
     folhaT.textContent = 'Baixar tudo';
-    folhaMsg.textContent = '';
+    folhaMsg.textContent = fotos.length > 1 ? 'Quer só algumas? Na grade, segure uma foto e arraste até a última.' : '';
     folhaOps.replaceChildren();
     /** @type {HTMLElement | null} */
     let primeiro = null;
@@ -886,7 +866,6 @@ const SCRIPT_EXTRA = `(function () {
     // "esperar lá fora" achava que a foto ainda viria (#271): diz que parou e
     // como voltar, no aviso de baixo, que fica visível com a folha fechada.
     if (filaViva) avisa('Download cancelado ao fechar a janela. Toque em Baixar de novo para voltar à fila.');
-    encerraEspera();
     geracao++;
     folha.hidden = true;
     if (!peloVoltar && noTopo('folha')) history.back();
@@ -907,6 +886,7 @@ const SCRIPT_EXTRA = `(function () {
     if (!folhaMsg || !lista.length) return;
     // Já há uma fila andando nesta aba: uma tentativa por vez.
     if (filaViva || zipVivo) { folhaMsg.textContent = 'Já há um download em andamento. Espere ele terminar.'; return; }
+    comecou();
     const minha = geracao;
     // Atravessa os "Tentar de novo": o aviso do fim conta o lote inteiro.
     const conta = soma || { baixadas: 0, sumidas: 0 };
@@ -974,6 +954,7 @@ const SCRIPT_EXTRA = `(function () {
 
   async function salvarNoFotos(lista, v, botao, rotulo, defineAoToque, soma, jaContadas) {
     if (!folhaMsg) return;
+    comecou();
     const minha = geracao;
     const lotes = emLotes(lista, v);
     const conta = soma || { baixadas: 0, sumidas: 0 };
@@ -1053,66 +1034,9 @@ const SCRIPT_EXTRA = `(function () {
     fechaFolha();
     avisa(enviadas);
   }
-  X.dl = { abreFolha, abreFolhaTudo, compartilhaFoto, fechaFolha, baixaUmToque, soltaUmToque, mostraDicaBaixar };
+${APRESENTACAO_JS}
+  X.dl = { abreFolha, abreFolhaTudo, compartilhaFoto, fechaFolha, baixaUmToque, soltaUmToque, mostraDicaBaixar, apresenta };
 })();
 `;
-
-/** Os botões da folha (.g-btn): o mesmo da galeria, para a busca pelo rosto reaproveitar. */
-export const BTN_CSS = `.g-btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;font:inherit;font-size:.85rem;font-weight:500;min-height:44px;padding:.5rem 1rem;border-radius:999px;border:1px solid var(--border);background:var(--bg-card-2);color:var(--text);text-decoration:none;cursor:pointer;white-space:nowrap;transition:transform .12s cubic-bezier(.23,1,.32,1),border-color .12s}
-.g-btn:active{transform:scale(.97)}
-.g-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}`;
-
-/** O CSS da folha de baixar e do aviso flutuante (galeria e busca pelo rosto). */
-export const FOLHA_CSS = `/* Folha de download: por cima do visualizador (o PhotoSwipe usa z-index 100000). */
-.g-folha{position:fixed;inset:0;z-index:100010;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);opacity:1;transition:opacity .2s var(--sai),display .2s allow-discrete,overlay .2s allow-discrete}
-.g-folha[hidden]{display:none;opacity:0;transition-duration:.14s}
-@starting-style{ .g-folha{opacity:0} }
-.g-folha-c{transition:transform .2s var(--sai),opacity .2s var(--sai);width:min(30rem,100%);background:var(--bg-card-2);color:var(--text);border-radius:16px 16px 0 0;padding:1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom));box-sizing:border-box;max-height:100vh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
-.g-folha[hidden] .g-folha-c{transform:translateY(16px);opacity:0;transition-duration:.14s}
-@starting-style{ .g-folha-c{transform:translateY(16px);opacity:0} }
-@media (min-width:700px){ .g-folha{align-items:center} .g-folha-c{border-radius:16px} .g-folha[hidden] .g-folha-c{transform:scale(.96)} @starting-style{ .g-folha-c{transform:scale(.96);opacity:0} } }
-.g-folha-t{font-weight:600;font-size:.95rem;margin-bottom:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.g-op{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;width:100%;text-align:left;font:inherit;padding:.8rem .9rem;margin-bottom:.5rem;border-radius:10px;border:1px solid var(--border);background:var(--bg-page);color:var(--text);cursor:pointer}
-.g-op{text-decoration:none;min-height:44px;transition:transform .12s cubic-bezier(.23,1,.32,1),border-color .12s}
-.g-op:active{transform:scale(.985)}
-@media (hover:hover){ .g-op:hover{border-color:var(--text-dim)} }
-.g-op strong{font-size:.9rem;font-weight:600}
-.g-op span{font-size:.76rem;color:var(--text-muted)}
-.g-op.g-pronto{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
-.g-op.g-pronto span{color:var(--accent-text);opacity:.8}
-.g-op[disabled]{opacity:.6;cursor:progress}
-/* iPhone/iPad: cada versão tem dois botões (Salvar no Fotos / Baixar arquivo). */
-.g-ver{margin-bottom:.6rem;padding:.8rem .9rem;border-radius:10px;border:1px solid var(--border);background:var(--bg-page)}
-.g-ver-t{display:flex;flex-direction:column;gap:.15rem;margin-bottom:.65rem}
-.g-ver-t strong{font-size:.9rem;font-weight:600}
-.g-ver-t span{font-size:.76rem;color:var(--text-muted);overflow-wrap:anywhere}
-.g-ver-a{display:flex;flex-wrap:wrap;gap:.5rem}
-.g-ver-a .g-btn{flex:1 1 9rem}
-.g-ver-a .g-prim{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
-.g-ver-a .g-btn[disabled]{opacity:.6;cursor:progress}
-.g-conf{font-size:.95rem;line-height:1.45;margin:0 0 .9rem;color:var(--text)}
-.g-conf-a{display:flex;gap:.6rem}
-.g-conf-a .g-btn{flex:1 1 0;min-height:48px}
-.g-conf-a .g-prim{background:var(--accent);border-color:var(--accent);color:var(--accent-text)}
-.g-prog{display:block;width:100%;height:6px;margin:.2rem 0 .7rem;accent-color:var(--accent)}
-.g-folha-msg{font-size:.8rem;color:var(--text-muted);min-height:1.2em;margin:.2rem 0 .6rem}
-.g-folha-rod{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
-.g-folha-rod a{font-size:.78rem;color:var(--text-muted)}
-.g-aviso-flut{position:fixed;left:16px;right:16px;width:fit-content;max-width:26rem;margin-inline:auto;text-align:center;text-wrap:balance;bottom:calc(84px + env(safe-area-inset-bottom));z-index:100020;background:#111;color:#f0ebe5;font-size:.82rem;padding:.55rem .9rem;border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .2s var(--sai),transform .2s var(--sai)}
-.g-aviso-flut.on{opacity:1;transform:none}`;
-
-/** Quanto o aviso flutuante fica na tela: cresce com o texto, porque 2,6 s não dão para ler uma frase. */
-export const JS_TEMPO_DO_AVISO = 'function tempoDoAviso(t) { return 2600 + Math.max(0, String(t).length - 35) * 60; }';
-
-/** A folha de baixar (a que a galeria-extra preenche) e o aviso flutuante. */
-export const FOLHA_HTML = `<div class="g-folha" id="g-folha" hidden role="dialog" aria-modal="true" aria-labelledby="g-folha-t">
-  <div class="g-folha-c">
-    <p class="g-folha-t" id="g-folha-t">Baixar</p>
-    <div id="g-folha-ops"></div>
-    <p class="g-folha-msg" id="g-folha-msg" aria-live="polite"></p>
-    <div class="g-folha-rod"><button type="button" class="g-btn" data-acao="fechar-folha">Fechar</button></div>
-  </div>
-</div>
-  <div class="g-aviso-flut" id="g-aviso-flut" role="status" aria-live="polite"></div>`;
 
 export const GALERIA_EXTRA_JS = scriptAsset('galeria-extra', SCRIPT_EXTRA);

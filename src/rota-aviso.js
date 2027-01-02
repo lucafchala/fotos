@@ -2,7 +2,12 @@
 // fica em aviso.js.
 
 import { endpointValido, inscreve, desinscreve, enviaPendentes } from './aviso.js';
-import { getEvents, validateSlug, takeToken, isRestrictedAccess, exigeAprovacao, enderecoDoAlbum, enderecoDoEvento, noteDegraded, albumLancado } from './utils.js';
+import { getEvents } from './projetos.js';
+import { validateSlug } from './slug.js';
+import { takeToken } from './limites.js';
+import { isRestrictedAccess, exigeAprovacao } from './termos.js';
+import { enderecoDoAlbum, enderecoDoEvento, albumLancado } from './albuns.js';
+import { noteDegraded } from './degradacao.js';
 import { controleLigado, validadeDaGaleria } from './controle.js';
 import { AVISO_INSCRICAO_IP_BUCKET } from './config.js';
 import { tooManyRequests, readJsonBody, jsonOk, jsonErr } from './respostas.js';
@@ -10,7 +15,7 @@ import { podeVerGaleria } from './galeria-acesso.js';
 import { alvoDaGaleria } from './drive.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 // ---------------------------------------------------------------------------

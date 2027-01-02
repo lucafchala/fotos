@@ -2,10 +2,12 @@
 // lançamento e o que os outros sites leem (/api/recentes, /api/destaque).
 
 import { galleryHTML } from './ui/gallery.js';
-import {
-  getEvents, getAgenda, albumAbertoAoPublico, albumListado, sortEvents, isRestrictedAccess, verifySession, enderecoDoAlbum, albumLancado,
-  albumSurpresa, bumpCounter, eventYear, exigeAprovacao, paiDoAlbum,
-} from './utils.js';
+import { getEvents, getAgenda } from './projetos.js';
+import { albumAbertoAoPublico, albumListado, enderecoDoAlbum, albumLancado, albumSurpresa, paiDoAlbum } from './albuns.js';
+import { sortEvents, eventYear } from './datas.js';
+import { isRestrictedAccess, exigeAprovacao } from './termos.js';
+import { verifySession } from './sessao.js';
+import { bumpCounter } from './contadores.js';
 import { SITE_URL, html, notFound, mintDriveNonce, mintFormToken, redirect } from './respostas.js';
 import { dataSecurityHeaders } from './security.js';
 import { aguardandoLancamento, esperaHTML, lancamentoICS, nomeDoICS } from './ui/aguarde.js';
@@ -20,8 +22,8 @@ import { assinadorDeCapas, assinaturasDasCapas } from './foto-copias.js';
 import { ROBO_UA_RE } from './config.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------
@@ -213,7 +215,7 @@ export async function handleEventPage(request, env, slug, ctx, nonce, headOnly =
   const counts = !alreadyCounted && !headOnly && !prefetch && !ehRobo(request);
   if (counts) {
     // Uma chamada ao Durable Object `Counter` por visita contada, fora do
-    // caminho da resposta (waitUntil). Ver bumpCounter() em utils.js.
+    // caminho da resposta (waitUntil). Ver bumpCounter() em contadores.js.
     bumpCounter(env, ctx, `views:${slug}`);
   }
 

@@ -9,13 +9,13 @@
 // e-mail. As de um pedido de remoção ficam de fora: já têm o "Ainda no ar".
 
 import { idDriveValido, normalizaOcultas } from './drive.js';
-import { getEvents } from './utils.js';
+import { getEvents } from './projetos.js';
 import { listaPedidos, mandouRemover } from './pedidos.js';
 import { aindaVisiveis, lugaresDasFotos, nomeDoLugar, ondeAparecem } from './mesma-foto.js';
 import { aplicaDesfechoDaFoto } from './rota-pedidos.js';
 import { checkAuth, jsonOk, jsonErr, readJsonBody } from './respostas.js';
 
-/** @typedef {import('./utils.js').Env} Env */
+/** @typedef {import('./tipos.js').Env} Env */
 /** @typedef {{ slug: string, id: string, oculta: string, aparece: string[] }} OcultaFora o projeto em que está oculta, a foto, o nome desse lugar e os lugares em que aparece */
 
 // As que o dono olhou e deixou assim: ids de foto. Cabe tudo numa chave.

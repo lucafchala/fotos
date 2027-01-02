@@ -40,7 +40,7 @@ describe('topo da galeria', () => {
 });
 
 describe('toque duplo favorita', () => {
-  const src = readFileSync(new URL('../src/ui/galeria.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/ui/galeria-js.js', import.meta.url), 'utf8');
   it('o visualizador troca o zoom do toque duplo pelo favoritar, e o clique simples ainda amplia', () => {
     expect(src).toContain("lightbox.on('doubleTapAction'");
     expect(src).toContain("lightbox.on('imageClickAction'");

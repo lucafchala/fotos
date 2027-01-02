@@ -20,9 +20,10 @@ import { entreTags, varreBlocos } from './helpers/trechos.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/painel-cartao.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
-import { escape, toHttps } from '../src/utils.js';
+import { escape } from '../src/html.js';
+import { toHttps } from '../src/urls.js';
 import { VERSAO } from '../src/config.js';
 
 afterEach(() => { vi.useRealTimers(); });

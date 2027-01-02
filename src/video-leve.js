@@ -17,7 +17,7 @@
 import { idDriveValido } from './drive.js';
 import { CAPA_LARGURAS, chaveCapa } from './foto-rota.js';
 import { r2TemEspaco } from './r2-limite.js';
-import { lerCorpo, lerTexto } from './utils.js';
+import { lerCorpo, lerTexto } from './corpo.js';
 
 /** As qualidades guardadas (a altura do lado menor, em pixels). */
 export const QUALIDADES_LEVES = ['720', '1080'];

@@ -26,7 +26,10 @@ import {
   SUMIRAM_RETENCAO_DIAS, SUMIRAM_RETENTA_MIN, SUMIRAM_TENTATIVAS_MAX,
 } from './config.js';
 import { consultaArquivo, emailDoAutor, normalizaOcultas, opcoesBasicasDaLista } from './drive.js';
-import { checkRateLimit, dataHoraBR, errMessage, noteDegraded, sendSumiramEmail } from './utils.js';
+import { checkRateLimit } from './limites.js';
+import { dataHoraBR } from './datas.js';
+import { errMessage, noteDegraded } from './degradacao.js';
+import { sendSumiramEmail } from './email.js';
 import { apagaCopiasDaFoto, apagaMiniaturasDaFoto } from './foto-rota.js';
 import { fotosDaListagem, insereSumida } from './snapshot.js';
 import { ocultaAsQueVoltaram } from './voltaram.js';
@@ -69,7 +72,7 @@ const COLUNAS_FILA = 'foto_id, nome, autor, capitulo, secao, captura, rk, de, at
  *     a SUMIRAM_RETENTA_MIN minutos; esgotadas as SUMIRAM_TENTATIVAS_MAX, sai
  *     da fila e o healthz registra.
  * Lança se o D1 falhar: quem chama registra, e a fila segue como estava.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {{ evento: Record<string, any>, capitulo: string }} info
  * @param {LinhaFila[]} lote
  * @returns {Promise<{ novas: { id: string, nome: string, autor: string, secao: string, captura: string }[], removidas: number }>}
@@ -145,7 +148,7 @@ async function processaLote(env, info, lote) {
 
 /**
  * O e-mail-resumo ao dono e as cópias aos autores (cada um com seu teto).
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {{ evento: Record<string, any>, capitulo: string }} info
  * @param {{ id: string, nome: string, autor: string, secao: string, captura: string }[]} novas
  * @param {number} naoConferidas
@@ -194,7 +197,7 @@ async function avisa(env, info, novas, naoConferidas, de, ate, folgaInicial) {
 }
 
 /**
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {{ evento: Record<string, any>, capitulo: string, maxChamadas: number }} info
  * @param {import('./drive.js').ListagemDrive} anterior a foto durável de antes
  * @param {import('./drive.js').ListagemDrive} nova a lista recém-lida
@@ -273,7 +276,7 @@ export async function detectaSumidas(env, info, anterior, nova) {
  * mudar de novo. Uma leitura da fila por execução; com fila vazia não gasta
  * mais nada. Um projeto/capítulo por vez, no máximo SUMIRAM_CONFERIR_MAX
  * consultas ao Drive (a conta do cron é a de uma invocação, 50).
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {Record<string, any>[]} eventos os projetos de hoje (projeto apagado: a fila dele é descartada)
  * @returns {Promise<number>} quantas fotos saíram da fila
  */
@@ -325,7 +328,7 @@ async function tenta(slug, envia) {
 /**
  * "Fotos apagadas recentemente" de um projeto (últimos 30 dias, a mais nova
  * primeiro). Poda as antigas na mesma ida ao banco.
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {string} slug
  * @returns {Promise<{ fotoId: string, nome: string, autor: string, capitulo: string, secao: string, captura: string, sumiuEm: string }[]>}
  */
@@ -348,7 +351,7 @@ export async function listaApagadas(env, slug) {
   }
 }
 
-/** Apaga as linhas de um projeto (projeto apagado). @param {import('./utils.js').Env} env @param {string} slug */
+/** Apaga as linhas de um projeto (projeto apagado). @param {import('./tipos.js').Env} env @param {string} slug */
 export async function apagaApagadasDoProjeto(env, slug) {
   if (!env.CONSENT_DB || !slug) return;
   try {

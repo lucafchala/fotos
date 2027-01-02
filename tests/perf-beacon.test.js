@@ -1,10 +1,14 @@
-// Contrato do beacon de performance ampliado: INP, CLS e erros de JavaScript
-// (handlePerfBeacon em src/rota-metricas.js, script em perfBootScript, src/utils.js).
+// Contrato do beacon de performance: INP, CLS e erros de JavaScript (handlePerfBeacon em
+// src/rota-metricas.js; no navegador, src/perf-pagina.js e src/navegador/vitais.js). O que a
+// página de fato mede e manda está em scripts/verifica-evento.mjs.
 // O comportamento antigo (204 sempre, Origin, números implausíveis) continua
 // em tests/drive-gate.test.js.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { handlePerfBeacon } from '../src/index.js';
-import { perfBootScript, limparMensagemErro, PERF_ERR_LEN, PERF_ERR_MAX } from '../src/utils.js';
+import { readFileSync } from 'node:fs';
+import { perfBootScript } from '../src/perf-pagina.js';
+import { limparMensagemErro, errosDoBeacon } from '../src/erro-de-js.js';
+import { SCRIPTS } from '../src/content/min.js';
 
 const SITE = 'https://fotos.lucafchala.com';
 
@@ -425,9 +429,9 @@ describe('handlePerfBeacon — teto de erros e custo', () => {
 });
 
 describe('limparMensagemErro', () => {
-  it('apara em PERF_ERR_LEN e normaliza espaço e quebra de linha', () => {
+  it('apara em 200 caracteres e normaliza espaço e quebra de linha', () => {
     expect(limparMensagemErro('a\n\n  b\t c')).toBe('a b c');
-    expect(limparMensagemErro('palavra '.repeat(100)).length).toBeLessThanOrEqual(PERF_ERR_LEN);
+    expect(limparMensagemErro('palavra '.repeat(100)).length).toBeLessThanOrEqual(200);
   });
   it('lida com null, undefined e objetos sem lançar', () => {
     expect(limparMensagemErro(null)).toBe('');
@@ -440,21 +444,20 @@ describe('limparMensagemErro', () => {
   });
 });
 
-describe('perfBootScript — beacon com INP, CLS e erros', () => {
+describe('perfBootScript — os erros desde o começo, a medida à parte', () => {
   const js = perfBootScript('event', true, 'N0NCE');
 
-  it('observa layout-shift (CLS) e event (INP) com PerformanceObserver', () => {
-    expect(js).toContain('PerformanceObserver');
-    expect(js).toContain("'layout-shift'");
-    expect(js).toContain("'event'");
-    // INP só conta interação de verdade, e CLS ignora deslocamento após input.
-    expect(js).toContain("e['interactionId']");
-    expect(js).toContain("e['hadRecentInput']");
-  });
-
-  it("escuta 'error' e 'unhandledrejection' na window", () => {
-    expect(js).toContain("window.addEventListener('error'");
-    expect(js).toContain("window.addEventListener('unhandledrejection'");
+  it('busca quem mede só nas visitas sorteadas, sem disputar a rede com as fotos', () => {
+    const corpo = js.slice(js.indexOf('>') + 1, js.lastIndexOf('</script>'));
+    const roda = (/** @type {number} */ sorte) => {
+      /** @type {any[]} */
+      const postos = [];
+      const doc = { addEventListener() {}, createElement: () => ({ setAttribute(/** @type {string} */ k, /** @type {string} */ v) { /** @type {any} */ (this)[k] = v; } }), head: { appendChild: (/** @type {any} */ s) => postos.push(s) } };
+      new Function('document', 'window', 'addEventListener', 'Math', corpo)(doc, { addEventListener() {} }, () => {}, { random: () => sorte });
+      return postos;
+    };
+    expect(roda(0.5)).toEqual([]);
+    expect(roda(0.05)).toMatchObject([{ src: SCRIPTS.vitais.path, async: true, fetchpriority: 'low' }]);
   });
 
   it('a transição entre páginas cancelada não conta como erro: o destino só não a tem', () => {
@@ -471,44 +474,24 @@ describe('perfBootScript — beacon com INP, CLS e erros', () => {
     expect(contados).toEqual(['promessa rejeitada', 'texto solto']);
   });
 
-  it('manda inp, cls e errs no corpo do mesmo sendBeacon', () => {
-    expect(js).toMatch(/inp:inp,cls:[^,]*,errs:errs/);
-    expect((js.match(/sendBeacon/g) ?? []).length).toBe(1);
-  });
-
-  it('usa os mesmos limites do servidor', () => {
-    expect(js).toContain(`errs.length>=${PERF_ERR_MAX}`);
-    expect(js).toContain(`.slice(0,${PERF_ERR_LEN})`);
-  });
-
-  it('sem o beacon ligado, nada disso é emitido (nem observer nem listener)', () => {
+  it('sem o beacon ligado, nada disso é emitido', () => {
     const off = perfBootScript('event', false, 'N0NCE');
-    expect(off).not.toContain('PerformanceObserver');
+    expect(off).not.toContain(SCRIPTS.vitais.path);
     expect(off).not.toContain('unhandledrejection');
-    expect(off).not.toContain('sendBeacon');
   });
 
   it('continua anônimo: sem cookie, storage, ids nem localização', () => {
-    for (const proibido of ['document.cookie', 'localStorage', 'sessionStorage', 'location.', 'userAgent', 'stack']) {
+    const medida = readFileSync(new URL('../src/navegador/vitais.js', import.meta.url), 'utf8');
+    for (const proibido of ['document.cookie', 'localStorage', 'sessionStorage', 'location.', 'userAgent', 'stack', '.entries', 'navigationURL']) {
       expect(js, proibido).not.toContain(proibido);
+      expect(medida, proibido).not.toContain(proibido);
     }
   });
 
-  it('a cópia de clean() no script limpa igual à do servidor', () => {
-    // O template dobra as barras invertidas; o browser as vê simples. Isto é
-    // o que o navegador executa.
-    const m = js.match(/function clean\(v\)\{return ([^\n]*);\}\n/);
-    if (!m) throw new Error('clean() não encontrada no script do beacon — reaponte o teste');
-    const clean = new Function('v', `return ${m[1]};`);
-    const amostras = [
-      'x', '', null, undefined, 'a\nb  c',
-      'GET https://exemplo.com/fotos/ana.jpg?w=600 falhou',
-      'envio para ana.silva@exemplo.com.br falhou',
-      'busca ?utm_source=instagram&utm_medium=bio falhou',
-      'token ' + 'A1b2'.repeat(8) + ' recusado',
-      'erro '.repeat(500),
-      'at foo (https://x.com/a/b.js?v=3:10:5)',
-    ];
-    for (const a of amostras) expect(clean(a), JSON.stringify(a)).toBe(limparMensagemErro(a));
+  it('o que o navegador manda já vai limpo, sem repetir, no formato que o servidor aceita', () => {
+    const errs = [{ k: 'error', m: 'GET https://x.test/ana.jpg falhou' }, { k: 'error', m: 'GET https://x.test/outra.jpg falhou' }, { k: 'rejection', m: 'caiu' }];
+    const limpos = errosDoBeacon(errs);
+    expect(limpos).toEqual([{ k: 'error', m: 'GET <url> falhou' }, { k: 'rejection', m: 'caiu' }]);
+    expect(errosDoBeacon(limpos)).toEqual(limpos);
   });
 });

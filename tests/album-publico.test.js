@@ -12,7 +12,7 @@
 // dois interruptores, para o álbum com domínio próprio e para um projeto comum
 // (que segue como sempre: "oculto" é não listado, e abre por link direto).
 import { describe, it, expect, vi } from 'vitest';
-import { albumAbertoAoPublico, albumListado, albumLancado, albumSurpresa } from '../src/utils.js';
+import { albumAbertoAoPublico, albumListado, albumLancado, albumSurpresa } from '../src/albuns.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const ALBUM = {
@@ -40,7 +40,7 @@ async function pede(eventos, url, init = {}) {
   return w.fetch(new Request(url, { ...init, headers: { 'CF-Connecting-IP': '203.0.113.7', ...(init.headers || {}) } }), withDurableObjects({ FOTOS: kv(eventos) }), ctx);
 }
 
-describe('a regra (utils.js)', () => {
+describe('a regra (albuns.js)', () => {
   it('álbum com domínio próprio: só abre visível E fora do "Em breve"; fechado, é surpresa e não é listado', () => {
     for (const e of ESTADOS) {
       const a = /** @type {any} */ ({ ...ALBUM, ...e });

@@ -1,6 +1,6 @@
 // Tags acima do título da página do projeto: ordem e conteúdo escolhidos pelo dono.
 import { describe, it, expect } from 'vitest';
-import { tagsTopoFrom } from '../src/utils.js';
+import { tagsTopoFrom } from '../src/urls.js';
 import { normalizeEventFields } from '../src/index.js';
 import { DEFAULT_EVENT } from '../src/config.js';
 import { eventHTML } from '../src/ui/event.js';

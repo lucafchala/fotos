@@ -7,11 +7,16 @@
 // para desenhar o índice custaria a cota do Google e o teto de subrequisições).
 
 import { HONEYPOT_CSS } from '../security.js';
-import { GALERIA_EXTRA_JS } from './galeria-extra.js';
-import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR, VISOR_CSS } from './indice-comum.js';
+import { SCRIPTS } from '../content/min.js';
+import { SCRIPT_NOVAS, SCRIPT_ROSTO, ROSTO_CSS, ROSTO_FOLHA_CSS, rostoHTML, SCRIPT_BUSCA, BUSCA_CSS, buscaHTML, SCRIPT_AVISO, SCRIPT_VISOR } from './indice-comum.js';
 import { navegadorEmbutidoHTML } from './navegador-embutido.js';
 import { albumHTML, ordemDaLinha } from './album.js';
-import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, escape, jsonParaScript, origemDoAlbum, formatDatePT, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML, socialMetaHTML, previewDescription, isRestrictedAccess } from '../utils.js';
+import { mosaicoDoProjeto } from '../mosaico.js';
+import { enderecoDoAlbum, baseDaGaleria, marcaDoAlbum, origemDoAlbum } from '../albuns.js';
+import { escape, jsonParaScript, fontFaceCSS, fontPreloadHTML, photoPreconnectHTML, navegacaoFluidaHTML } from '../html.js';
+import { formatDatePT } from '../datas.js';
+import { socialMetaHTML, previewDescription } from '../cartao.js';
+import { isRestrictedAccess } from '../termos.js';
 import { urlLh3, comCapasVisiveis, descreveRenovacao, capVazio, projetoDoAutorPadrao } from '../drive.js';
 import { urlFoto, cartaoPeloSite } from '../foto-rota.js';
 import { TURNSTILE_SITE_KEY, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO, AUTOR_PADRAO } from '../config.js';
@@ -19,7 +24,7 @@ import { TURNSTILE_SITE_KEY, ROSTO_LIMIAR, ROSTO_TENTATIVAS_NO_PICO, AUTOR_PADRA
 
 /**
  * @param {{
- *   event: import('../utils.js').Evento,
+ *   event: import('../tipos.js').Evento,
  *   caps: import('../drive.js').CapitulosDrive,
  *   resumo: Record<string, import('../drive.js').ResumoCap>,
  *   ocultas: string[],
@@ -99,18 +104,18 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   // O cartão "minhas fotos" para os stories é só do álbum (com texto de abertura).
   const emAlbum = !!String(event.galeriaAbertura || '').trim();
   const scripts = `${cartoes.length ? `<script nonce="${nonce}">${SCRIPT_NOVAS(slug)}</script>` : ''}
-  ${comRosto ? `<script type="application/json" id="rs-dados" nonce="${nonce}">${jsonParaScript({ slug, titulo: String(event.title || ''), token: /** @type {{ token: string }} */ (rosto).token, idx: /** @type {{ idx?: number }} */ (rosto).idx || 0, ts: TURNSTILE_SITE_KEY, certo: ROSTO_LIMIAR, tentativas: ROSTO_TENTATIVAS_NO_PICO, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug), cartao: emAlbum, extra: GALERIA_EXTRA_JS.path })}</script>
+  ${comRosto ? `<script type="application/json" id="rs-dados" nonce="${nonce}">${jsonParaScript({ slug, titulo: String(event.title || ''), token: /** @type {{ token: string }} */ (rosto).token, idx: /** @type {{ idx?: number }} */ (rosto).idx || 0, ts: TURNSTILE_SITE_KEY, certo: ROSTO_LIMIAR, tentativas: ROSTO_TENTATIVAS_NO_PICO, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug), cartao: emAlbum, extra: SCRIPTS['galeria-extra'].path, zip: SCRIPTS.zip.path })}</script>
   <script nonce="${nonce}">${SCRIPT_ROSTO}</script>` : ''}
   ${comBusca ? `<script type="application/json" id="bf-dados" nonce="${nonce}">${jsonParaScript({ slug, base, caps: Object.fromEntries(visiveis.map(c => [c.slug, c.nome])), ordem: ordemDaLinha(visiveis, resumo).map(c => c.slug) })}</script>
   <script nonce="${nonce}">${SCRIPT_BUSCA}</script>` : ''}
   ${!isRestrictedAccess(event) && !soAprovados && String(event.galeriaAbertura || '').trim() ? `<script nonce="${nonce}">${SCRIPT_AVISO}</script>` : ''}
-  ${comRosto || comBusca ? `<style>${VISOR_CSS}</style><script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
+  ${comRosto || comBusca ? `<script nonce="${nonce}">${SCRIPT_VISOR}</script>` : ''}
   ${navegadorEmbutidoHTML(nonce)}`;
   // Com texto de abertura, o índice vira a apresentação do álbum (v3.3).
   if (String(event.galeriaAbertura || '').trim()) {
     return albumHTML({
       event, titulo, caps: visiveis, resumo, ocultasSet, restrito, indexavel, origem: origemDoAlbum(slug),
-      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base, { cartao: true, folha: true }) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite, acessoComo, fechados, contas,
+      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base, { cartao: true, folha: true, mosaico: !!mosaicoDoProjeto(event) }) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite, acessoComo, fechados, contas,
     });
   }
 

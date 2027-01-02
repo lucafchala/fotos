@@ -43,7 +43,8 @@
 // sessão o servidor pergunta à pasta se já existe um arquivo com ela. Vale
 // entre aparelhos e entre pessoas, sem banco paralelo.
 
-import { noteDegraded, errMessage, ehPrevia, ehPromessaDeOutroPedido } from './utils.js';
+import { noteDegraded, errMessage, ehPromessaDeOutroPedido } from './degradacao.js';
+import { ehPrevia } from './ambiente.js';
 import {
   ENVIO_TIPOS, ENVIO_ASSINATURA_MIN, ENVIO_ASSINATURA_MAX, ENVIO_SESSAO_TTL_SECS,
   ENVIO_MARGEM_DRIVE_BYTES, ENVIO_AVISO_DRIVE_BYTES, SIGNING_SECRET_MIN_LENGTH,

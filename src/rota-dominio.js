@@ -2,17 +2,20 @@
 // serve.
 
 import { INDEXNOW_CAMINHO, respostaDaChave } from './indexnow.js';
-import { getEvents, albumAbertoAoPublico, RESERVED_SLUGS, filhosDoAlbum, quemFazOAlbum, escape } from './utils.js';
+import { getEvents } from './projetos.js';
+import { albumAbertoAoPublico, filhosDoAlbum, quemFazOAlbum } from './albuns.js';
+import { RESERVED_SLUGS } from './slug.js';
+import { escape } from './html.js';
 import { emBreveHTML } from './ui/em-breve.js';
 import { generateNonce, htmlSecurityHeaders, dataSecurityHeaders } from './security.js';
 import { DOMINIOS_DE_ALBUM, PALETA_ALBUM } from './config.js';
-import { SITE_URL, redirect } from './respostas.js';
+import { SITE_URL, redirect, semComentarios } from './respostas.js';
 import { handleRobots } from './sitemap.js';
 import { temPrevia, temEditora } from './rota-previa.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**
@@ -59,7 +62,7 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
     if (!existe && request && ev && (await temPrevia(request, env, ev) || await temEditora(request, env, ev))) return { servir: `/galeria/${album.slug}` };
     if (!existe) {
       const nonceEb = contagem || previa ? generateNonce() : '';
-      const res = new Response(emBreveHTML({ ...album, contagem, nonce: nonceEb, previa, origem: `https://${dominio}` }), { status: 200, headers: htmlSecurityHeaders(nonceEb) });
+      const res = new Response(semComentarios(emBreveHTML({ ...album, contagem, nonce: nonceEb, previa, origem: `https://${dominio}` })), { status: 200, headers: htmlSecurityHeaders(nonceEb) });
       // Com contagem, sem cache: na hora do lançamento a página recarrega e
       // tem de receber o redirecionamento para a galeria, não a cópia antiga.
       res.headers.set('Cache-Control', contagem || previa ? 'no-cache' : 'public, max-age=60');
@@ -85,7 +88,7 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
   // A editora do álbum (v3.8.1): entrar e sair, no próprio domínio.
   if (path === '/entrar') {
     const erro = url.searchParams.get('erro');
-    const res = new Response(paginaDaEditora(album, erro), { status: 200, headers: htmlSecurityHeaders('') });
+    const res = new Response(semComentarios(paginaDaEditora(album, erro)), { status: 200, headers: htmlSecurityHeaders('') });
     res.headers.set('Cache-Control', 'no-store');
     res.headers.set('X-Robots-Tag', 'noindex');
     return res;
@@ -111,6 +114,7 @@ export async function rotaDoDominioDeAlbum(url, path, env, request) {
   const ajuda = /^\/ajuda(?:\/([a-z]+))?$/.exec(path);
   if (ajuda) return { servir: `/galeria/${album.slug}/ajuda${ajuda[1] ? `/${ajuda[1]}` : ''}` };
   if (path === '/numeros') return { servir: `/galeria/${album.slug}/numeros` };
+  if (/^\/mosaico(?:\/|$)/.test(path)) return { servir: `/galeria/${album.slug}${path}` };
   // Evento só para aprovados (v6.3.0): "entrenos2026.com/<slug>" (e o que vem
   // depois: capítulo, baixar, vídeo) é a galeria DELE, e "/acesso" é a página
   // de quem aprova. Antes do link curto de capítulo: um capítulo do álbum com

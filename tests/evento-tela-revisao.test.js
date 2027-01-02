@@ -76,40 +76,40 @@ describe('a janela leva o foco (M5)', () => {
 });
 
 describe('o visualizador', () => {
-  const toque = (/** @type {any} */ img, /** @type {number} */ x, /** @type {number} */ x2 = x) => {
-    img.dispara('touchstart', { touches: [{ clientX: x, clientY: 100 }] });
-    img.dispara('touchend', { changedTouches: [{ clientX: x2, clientY: 100 }] });
+  // Quem mostra é o PhotoSwipe (src/navegador/visor.js; os gestos, em scripts/verifica-evento.mjs).
+  // Aqui: o que a página entrega a ele, e como ela acompanha.
+  const comVisor = async () => {
+    const t = monta();
+    /** @type {any[]} */
+    const aberto = [];
+    let preparos = 0;
+    t.dom.window.fotosVisor = { prepara: async () => { preparos++; }, abre: async (/** @type {any[]} */ ...a) => { aberto.push(a); } };
+    return { t, aberto, preparos: () => preparos };
   };
 
-  it('o dblclick que o celular gera depois do toque duplo não desfaz o zoom (M6)', async () => {
-    const t = monta();
-    await t.toca('#c-img');
-    const img = t.dom.el('lb-img');
-    toque(img, 100);
+  it('o dedo na foto já chama o visor; o toque abre na foto da vez, com todas', async () => {
+    const { t, aberto, preparos } = await comVisor();
+    await t.toca('[data-action="cGoNext"]');
+    t.dom.el('c-img').dispara('pointerdown');
     await t.passa();
-    toque(img, 100);
-    img.dispara('dblclick', { clientX: 100, clientY: 100 });
-    expect(img.style.transform).toBe('scale(2.2)');
+    expect([preparos(), aberto.length]).toEqual([1, 0]);
+    await t.toca('#c-img');
+    const [fotos, i, o] = aberto[0];
+    expect([fotos.length, i, o.ciclo]).toEqual([4, 1, true]);
+    expect(fotos.map((/** @type {any} */ f) => f.alt)).toEqual(['Alt zero', 'Alt um', 'Evento', 'Evento']);
+    // A foto da página é de onde a da vez cresce; as outras não têm <img> nela.
+    expect(fotos.map((/** @type {any} */ f) => f.el === t.dom.el('c-img'))).toEqual([false, true, false, false]);
+    expect(fotos[2].url(3200)).toBe(`${F[2]}=w3200`);
+    expect(o.maiores.at(-1)).toBe(6400);
+    expect(o.leves.every((/** @type {number} */ w) => w <= 1600)).toBe(true);
   });
 
-  it('dois deslizes rápidos passam duas fotos, sem ampliar (M6)', async () => {
-    const t = monta();
+  it('passar de foto em tela cheia leva a página junto', async () => {
+    const { t, aberto } = await comVisor();
     await t.toca('#c-img');
-    const img = t.dom.el('lb-img');
-    toque(img, 300, 150);
-    toque(img, 300, 150);
-    expect(t.dom.el('lb-count').textContent).toBe('3 / 4');
-    expect(img.style.transform || '').toBe('');
-  });
-
-  it('passar de foto tira o zoom (B8)', async () => {
-    const t = monta();
-    await t.toca('#c-img');
-    const img = t.dom.el('lb-img');
-    img.dispara('dblclick', { clientX: 100, clientY: 100 });
-    expect(img.style.transform).toBe('scale(2.2)');
-    img.dispara('keydown', { key: 'ArrowRight' });
-    expect(img.style.transform).toBe('');
+    aberto[0][2].aoTrocar(3);
+    expect(t.dom.el('c-count').textContent).toBe('4 / 4');
+    expect(aberto[0][0][3].el === t.dom.el('c-img')).toBe(true);
   });
 
   it('o nome acessível da capa leva a descrição da foto (B9)', async () => {

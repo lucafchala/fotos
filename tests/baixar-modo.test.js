@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BAIXAR_MODO_JS } from '../src/ui/baixar-modo.js';
-import { GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 
 // O MESMO texto que a página roda.
 const m = new Function(BAIXAR_MODO_JS + '; return { precisaConfirmar, escolheModo, partesDeZip, lotesDeCompartilhar, CONFIRMA_ACIMA, PARTE_ZIP_BYTES, LOTE_COMPARTILHAR_FOTOS };')();
@@ -29,19 +29,18 @@ describe('baixar muitas fotos: confirmação e modo por aparelho', () => {
 
   it('ZIP sem seletor de arquivo: partes de no máximo 300 MB', () => {
     expect(m.PARTE_ZIP_BYTES).toBe(300e6);
-    const partes = m.partesDeZip(fotos(10, 100e6), 'zip-partes', peso);
+    const partes = m.partesDeZip(fotos(10, 100e6), peso);
     expect(partes.map((p) => p.length)).toEqual([3, 3, 3, 1]);
     expect(partes.every((p) => p.reduce((t, f) => t + f.b, 0) <= 300e6)).toBe(true);
     // Um arquivo maior que a parte vai sozinho, nunca é cortado.
-    const g = m.partesDeZip([{ b: 50e6 }, { b: 400e6 }, { b: 10e6 }], 'zip-partes', peso);
+    const g = m.partesDeZip([{ b: 50e6 }, { b: 400e6 }, { b: 10e6 }], peso);
     expect(g.map((p) => p.length)).toEqual([1, 1, 1]);
     // Tudo cabe: uma parte só, na ordem original.
-    expect(m.partesDeZip(fotos(5, 1e6), 'zip-partes', peso)).toHaveLength(1);
+    expect(m.partesDeZip(fotos(5, 1e6), peso)).toHaveLength(1);
   });
 
-  it('ZIP no disco: parte de até 3 GB e 200 arquivos', () => {
-    expect(m.partesDeZip(fotos(450, 1e6), 'zip-disco', peso).map((p) => p.length)).toEqual([200, 200, 50]);
-    expect(m.partesDeZip(fotos(7, 1e9), 'zip-disco', peso).map((p) => p.length)).toEqual([3, 3, 1]);
+  it('e de no máximo 200 arquivos', () => {
+    expect(m.partesDeZip(fotos(450, 1e6), peso).map((p) => p.length)).toEqual([200, 200, 50]);
   });
 
   it('compartilhar: lotes de 10 (e 80 MB), na ordem', () => {

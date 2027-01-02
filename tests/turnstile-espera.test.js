@@ -54,7 +54,7 @@ describe('galeria: o botão desligado diz por quê', () => {
 
   it('a espera aparece só enquanto falta o token, e não quando o Turnstile falhou', () => {
     // O script da galeria sai num arquivo à parte, não no HTML: lê da fonte.
-    const fonte = readFileSync(new URL('../src/ui/galeria.js', import.meta.url), 'utf8');
+    const fonte = readFileSync(new URL('../src/ui/galeria-js.js', import.meta.url), 'utf8');
     const atualiza = trecho(fonte, 'function remAtualizaBotao()', 'function abreRemocao(');
     expect(atualiza).toContain("espera.hidden = remEnviando || !!remToken || tsEstado === 'falhou' || !!(remTsErro && !remTsErro.hidden);");
     const abre = trecho(fonte, 'function abreRemocao(', 'function fechaRemocao(');

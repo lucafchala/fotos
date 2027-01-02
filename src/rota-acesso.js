@@ -1,10 +1,14 @@
 // Rotas do evento só para aprovados: o cadeado, o pedido com selfie e a página
 // de quem aprova. As regras e o D1 ficam em acesso.js.
 
-import {
-  paiDoAlbum, getEvents, validateSlug, aprovacaoLigada, noteDegraded, exigeAprovacao, marcaDoAlbum, checkRateLimit, sendPedidosDeAcessoAlert,
-  saveEvents, quemFazOAlbum, lerFormulario, baseDaGaleria,
-} from './utils.js';
+import { paiDoAlbum, marcaDoAlbum, quemFazOAlbum, baseDaGaleria } from './albuns.js';
+import { getEvents, saveEvents } from './projetos.js';
+import { validateSlug } from './slug.js';
+import { aprovacaoLigada, exigeAprovacao } from './termos.js';
+import { noteDegraded } from './degradacao.js';
+import { checkRateLimit } from './limites.js';
+import { sendPedidosDeAcessoAlert } from './email.js';
+import { lerFormulario } from './corpo.js';
 import {
   DOMINIOS_DE_ALBUM, TURNSTILE_SITE_KEY, ACESSO_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, ACESSO_PEDIDOS_IP_HORA, ACESSO_PENDENTES_MAX,
   ACESSO_CORPO_MAX, ACESSO_CONFERENCIAS_DIA, ACESSO_CORTE_DIAS, CORPO_FORMULARIO_MAX,
@@ -28,8 +32,8 @@ import { ajusteDoAlbum, comOAlbumDeHoje } from './busca.js';
 import { comChaveDaFoto } from './foto-copias.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 // Pares do painel: as cópias escritas duas (ou quatro) vezes têm de concordar.
 //
-// O painel é um template literal em src/ui/dashboard.js, e o script que ele
+// O painel é template literal (src/ui/dashboard.js e painel-*.js), e o script que ele
 // emite repete regras que o servidor também tem. O browser não importa nada de
 // fora do template, então nenhuma cópia vem da outra: este arquivo lê o fonte
 // como texto, extrai cada cópia e compara. É a técnica do bloco "pares
@@ -17,9 +17,9 @@
 // como âncora, para que duas cópias erradas do mesmo jeito não passem.
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { fonteDoPainel } from './helpers/fonte.js';
 
-const dashboardSource = readFileSync(new URL('../src/ui/dashboard.js', import.meta.url), 'utf8');
+const dashboardSource = fonteDoPainel();
 
 /** Dentro do template literal toda barra invertida está dobrada: desfaz antes de executar ou comparar. */
 function desdobra(trecho) {
@@ -29,7 +29,7 @@ function desdobra(trecho) {
 /** Acha um trecho do fonte. Se ele mudou de forma, falha dizendo o que sumiu, em vez de comparar com nada. */
 function achaNoFonte(re, nome) {
   const m = dashboardSource.match(re);
-  if (!m) throw new Error(`${nome} não encontrado em dashboard.js — o teste precisa ser reapontado`);
+  if (!m) throw new Error(`${nome} não encontrado no fonte do painel — o teste precisa ser reapontado`);
   return m;
 }
 

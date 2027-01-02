@@ -10,7 +10,7 @@ vi.mock('../src/config.js', async orig => ({ ...(await orig()), GALERIA_BAIXAR_B
 
 const { default: worker } = await import('../src/index.js');
 const { limpaCacheDrive } = await import('../src/drive.js');
-const { saveEvents } = await import('../src/utils.js');
+const { saveEvents } = await import('../src/projetos.js');
 const { withDurableObjects } = await import('./helpers/do.js');
 
 const SITE = 'https://fotos.lucafchala.com';

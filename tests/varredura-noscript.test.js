@@ -13,7 +13,9 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { handleDriveLink } from '../src/index.js';
-import { saveEvents, degradedHealth, resetDegraded, resetNoscriptSweepAlert } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { resetNoscriptSweepAlert } from '../src/email.js';
 import { withDurableObjects } from './helpers/do.js';
 import { d1Sqlite } from './helpers/d1.js';
 

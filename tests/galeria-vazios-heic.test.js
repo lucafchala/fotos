@@ -11,7 +11,7 @@ import { entreTagsOuErro, aposAbertura, emOrdem } from './helpers/trechos.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
 import { limpaCacheDrive, listaPasta } from '../src/drive.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const SITE = 'https://fotos.lucafchala.com';

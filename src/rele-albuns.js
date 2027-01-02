@@ -11,7 +11,7 @@ import { alvoDaGaleria, listaPasta, normalizaOcultas, planoPago, politicaDaGaler
 import { opcoesDaLista } from './sumiram.js';
 
 /**
- * @param {import('./utils.js').Env} env
+ * @param {import('./tipos.js').Env} env
  * @param {any[]} eventos
  * @param {number} [agora]
  * @returns {Promise<number>} quantas pastas foram relidas

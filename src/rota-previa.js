@@ -2,13 +2,17 @@
 
 import { PREVIA_SENHA_MIN, PREVIA_COOKIE_DIAS, PREVIA_TENTATIVAS_POR_IP_HORA, PREVIA_TENTATIVAS_POR_DIA, CORPO_FORMULARIO_MAX } from './config.js';
 import { hashSenhaPrevia, marcaDoHash, senhaPreviaConfere } from './senha-previa.js';
-import { exigeAprovacao, getEvents, validateSlug, checkRateLimit, peekRateLimit, lerTexto } from './utils.js';
+import { exigeAprovacao } from './termos.js';
+import { getEvents } from './projetos.js';
+import { validateSlug } from './slug.js';
+import { checkRateLimit, peekRateLimit } from './limites.js';
+import { lerTexto } from './corpo.js';
 import { verifyToken, signToken, dataSecurityHeaders } from './security.js';
 import { signingSecret, readJsonBody, jsonOk, jsonErr, checkAuth } from './respostas.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**

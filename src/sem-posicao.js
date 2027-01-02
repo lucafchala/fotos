@@ -16,7 +16,7 @@
 //
 // O arquivo no Drive continua com a posição: o site não escreve lá.
 
-import { EXIF_VAZIO, metadadoNoComecoDoHeif } from './utils.js';
+import { EXIF_VAZIO, metadadoNoComecoDoHeif } from './metadados.js';
 
 /** Teto do começo do arquivo lido antes de liberar o fluxo. */
 export const COMECO_MAX = 1 << 20;

@@ -9,7 +9,7 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
 
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (lançado).
-- Versão atual: **6.36.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.37.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -22,7 +22,8 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
 
 ### Para quem visita
 
-- **Página inicial.** Os eventos em cartões, com busca e filtro de categoria.
+- **Página inicial.** Os eventos em cartões, com busca (que perdoa erro de
+  digitação, desde a 6.37.0) e filtro de categoria.
   Ao chegar ao fim da lista, os próximos 12 entram sozinhos (4.5.0); o botão
   "Carregar mais" continua para quem navega pelo teclado.
 - **Página do projeto.** Capa em carrossel, descrição, data, créditos e o botão
@@ -46,6 +47,9 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
   curto de mesmo nome vira parte da foto) e fotos HEIC/HEIF do iPhone entram na
   galeria. O vídeo abre como fachada com "Tocar": nada do Google carrega antes
   do toque.
+- **Apresentação.** O botão ▶ passa as fotos sozinhas em tela cheia, 5 segundos cada,
+  com a tela acordada: serve para a TV da sala. Vídeo fica até acabar. Um toque para
+  (6.37.0).
 - **Download em resolução completa.** "Tamanho máximo" entrega o original do
   Drive, byte a byte; "Para redes" entrega o arquivo correspondente da pasta
   "Para o Instagram". O site não redimensiona nem recodifica. O download tem
@@ -54,8 +58,8 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
 - **Baixar tudo.** O botão "Baixar tudo" baixa as fotos do evento pelo próprio
   site; com um filtro ligado (um ano, um fotógrafo), só o que está na tela.
   Acima de 10 fotos a folha **pergunta antes** (com o tamanho estimado) e baixa
-  do melhor jeito do aparelho (6.8.0, #248): no computador, num **ZIP** só (no
-  disco, ou em partes de 300 MB); no iPhone, no iPad e no Android com a folha de
+  do melhor jeito do aparelho (6.8.0, #248): no computador, num **ZIP** só, de
+  qualquer tamanho (no Safari e no Firefox, em partes de 300 MB); no iPhone, no iPad e no Android com a folha de
   compartilhar, em lotes de 10; sem isso, uma a uma pela fila. Desde a 3.7.2 a galeria do visitante não
   leva à pasta do Drive: com atalhos e subpastas o Drive não junta tudo, e quem
   não é dono da pasta de destino não entra.
@@ -68,8 +72,9 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
   o ✓, faz parte das favoritas). No visualizador, o toque duplo (ou o clique
   duplo) favorita a foto e um coração salta no ponto (6.1.0); o zoom fica na
   pinça, na lupa e no clique simples. Com o filtro "Favoritas" ligado, o topo
-  oferece "Baixar" e "Compartilhar"; este manda um link `#sel=…` com até 300
-  fotos. As favoritas ficam só no aparelho, e o link compartilhado não é
+  oferece "Baixar", "Compartilhar" e, com quatro fotos ou mais, "Fazer um
+  vídeo" (6.37.0): vertical, com música, montado no próprio aparelho.
+  "Compartilhar" manda um link `#sel=…` com até 300 fotos. As favoritas ficam só no aparelho, e o link compartilhado não é
   gravado no servidor; álbuns de família e privados continuam pedindo o passe.
   Num álbum com vários eventos, cada um conta e mostra só as suas favoritas, e
   abrir um não apaga as dos outros.
@@ -133,6 +138,14 @@ domínio próprio. O guia completo está em [docs/ALBUM.md](./docs/ALBUM.md).
   ordem de ano, quem fotografou, recado final e Pix para apoiar o projeto.
   Cada evento mora em `entrenos2026.com/<evento>`. A faixa de eventos mostra
   "N de 25", e as setas de anterior/próximo seguem a mesma ordem (6.0.8).
+- **Retrospectiva.** Histórias em tela cheia com as fotos do álbum, no espírito do
+  Spotify Wrapped: a da turma, pelo anel ao lado do título, e a de cada pessoa, que sai
+  do resultado da busca pelo rosto (em quantas fotos aparece, onde tudo começou, e a
+  câmera que entra na foto até ela). Vira vídeo vertical para os stories, feito no
+  próprio aparelho (6.37.0).
+- **Mosaico da turma.** A foto da turma feita com milhares de fotos do álbum: dá para
+  aproximar até cada uma, e "Me achar" leva às da pessoa. O dono monta no painel e baixa
+  em tamanho de pôster (6.37.0).
 - **Busca pelo rosto.** A pessoa tira uma selfie (a câmera pega três quadros em
   sequência: de frente, virar, sorrir) e vê as fotos em que aparece, em todos
   os eventos ("minhas fotos"). A busca é em etapas: a 1ª selfie procura sozinha
@@ -386,7 +399,7 @@ roteiros; o que cada um cobre, e como escrever outro, está em
 Para achar onde está cada coisa: `npm run mapa -- <termo>`.
 
 A galeria e o painel vão minificados (esbuild). Depois de mexer em
-`src/ui/galeria.js`, `src/ui/galeria-extra.js` ou `src/ui/dashboard.js`, rode `npm run build:min`; o teste
+`src/ui/galeria*.js` ou num `src/ui/painel-js-*.js`, rode `npm run build:min`; o teste
 `script-min` reprova se esquecer. Duas medições à mão (precisam de Chromium):
 `node --import ./scripts/node-com-workers.mjs scripts/mede-velocidade.mjs` (o
 painel) e `node scripts/mede-visualizador.mjs` (o visualizador).
@@ -399,6 +412,7 @@ npm run build:legal
 npm run build:fonts
 npm run build:vendor
 npm run build:icons
+npm run build:lucide
 npm run build:min
 ```
 
@@ -445,7 +459,7 @@ npm run build:min
 | [docs/VERIFICACAO.md](./docs/VERIFICACAO.md) | Dirigir o site de verdade num navegador. |
 | [docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md) | Medir o pico contra a prévia antes de um lançamento. |
 | [docs/CODEQL.md](./docs/CODEQL.md) | Ler um alerta do CodeQL que o PR não mostra. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.36. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.37. |
 | [TODO.md](./TODO.md) | Ideias e o que foi decidido não fazer. Tarefas ficam nas Issues. |
 | [SECURITY.md](./SECURITY.md) | Modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [docs/legal/](./docs/legal/) | Conformidade LGPD: ROPA, RIPD, LIA, retenção, transferência, direitos, incidentes e acessibilidade. |

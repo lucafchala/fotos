@@ -655,7 +655,7 @@ export const GATE_METODOS = /** @type {const} */ (['noscript', 'turnstile', 'ema
 // o número é decidido no merge.
 // A 6.0.0 (índice de rostos que nunca se apaga) foi a última MAIOR pela
 // regra antiga; pela de hoje teria sido "Nada".
-export const VERSAO = '6.36.3';
+export const VERSAO = '6.37.0';
 
 // ---------------------------------------------------------------------------
 // Busca pelo rosto (v3.2, Amazon Rekognition — ver docs/ROSTO.md)
@@ -952,7 +952,7 @@ export const ENVIO_PARTE_TETO_BYTES = 16 * 1024 * 1024;
 // inteiro na memória do isolate (128 MB, dividida com os pedidos que ele
 // atende ao mesmo tempo), e antes desta versão só a parte de envio tinha teto:
 // um POST anônimo de 90 MB em /api/drive-link era lido e interpretado inteiro.
-// `lerCorpo` (src/utils.js) para de ler ao passar do teto, com ou sem
+// `lerCorpo` (src/corpo.js) para de ler ao passar do teto, com ou sem
 // Content-Length, e o roteador responde 413.
 // - JSON: de visitante, as selfies da busca pelo rosto (~60 KB cada na
 //   prática; três no teto de ROSTO_IMAGEM_MAX_B64 passariam daqui e levariam

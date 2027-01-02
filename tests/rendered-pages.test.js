@@ -30,7 +30,9 @@ import { aboutHTML } from '../src/ui/about.js';
 import { supportHTML } from '../src/ui/support.js';
 import { privacyHTML } from '../src/ui/privacy.js';
 import { termsHTML } from '../src/ui/terms.js';
-import { perfBootScript, degradedHealth, resetDegraded, fontPreloadHTML, fontFaceCSS } from '../src/utils.js';
+import { perfBootScript } from '../src/perf-pagina.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { fontPreloadHTML, fontFaceCSS } from '../src/html.js';
 import { TURNSTILE_SITE_KEY } from '../src/config.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -691,7 +693,7 @@ describe('JSON-LD da página de projeto', () => {
 describe('beacon da Web Analytics', () => {
   // O atributo data-cf-beacon é delimitado por ASPA SIMPLES e JSON.stringify
   // não escapa `'`. Era a mesma linha copiada na galeria e na página de
-  // projeto — virou função em utils.js justamente porque a correção precisava
+  // projeto — virou função em html.js justamente porque a correção precisava
   // valer nas duas, e uma delas ficaria para trás (foi como o leitor de cookie
   // de sessão divergiu).
   it('sobrevive a um token com apóstrofo, nas duas páginas', () => {
@@ -1003,8 +1005,8 @@ describe('texto alternativo por foto', () => {
 // precisa virar texto nosso logo na saída da chamada.
 describe('sem internet, a mensagem é em português', () => {
   const evento = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
-  const extra = readFileSync(new URL('../src/ui/galeria-extra.js', import.meta.url), 'utf8');
-  const galeria = readFileSync(new URL('../src/ui/galeria.js', import.meta.url), 'utf8');
+  const extra = readFileSync(new URL('../src/ui/galeria-js-extra.js', import.meta.url), 'utf8');
+  const galeria = readFileSync(new URL('../src/ui/galeria-js.js', import.meta.url), 'utf8');
   it.each([
     ['busca nas fotos', SCRIPT_BUSCA, "fetch('/api/busca?slug='", ".then(function (j) {\n        var lista"],
     ['pedido de remoção do projeto', evento, "fetch('/api/removal-request'", 'if (!resp.ok)'],
@@ -1020,22 +1022,5 @@ describe('sem internet, a mensagem é em português', () => {
   it('busca pelo rosto', () => {
     const i = SCRIPT_ROSTO.indexOf("'/api/rosto/buscar'");
     expect(SCRIPT_ROSTO.slice(i, SCRIPT_ROSTO.indexOf('return comNovasTentativas(', i))).toContain('}, semRede);');
-  });
-});
-
-describe('contador do visualizador da página do projeto', () => {
-  it('não herda o `right` do contador do carrossel (virava uma barra larga)', () => {
-    const html = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
-    expect(html).toMatch(/#lb-count[{][^}]*right:auto/);
-  });
-});
-
-describe('visualizador da página do projeto e o teclado', () => {
-  it('é um diálogo, e abrir leva o foco para dentro (o Tab andava pela página atrás)', () => {
-    const html = eventHTML(EVENTO, '2026', null, 'N', 'nd', 'ft');
-    expect(html).toMatch(/id="lightbox" role="dialog" aria-modal="true" aria-label="[^"]+"/);
-    const i = html.indexOf('function openLightbox(');
-    expect(html.slice(i, html.indexOf('function closeLightbox(', i))).toContain("getElementById('lb-fechar').focus()");
-    expect(html).toContain('id="lb-fechar"');
   });
 });

@@ -64,6 +64,7 @@ com a página já aberta:
 | `#avisar` | leva ao botão "Avisar quando chegar foto nova" (ligar pede o toque da pessoa: o navegador só pergunta assim) | `SCRIPT_AVISO` |
 | `#apoiar` | rola até "Apoie o projeto" (Pix) | `id="apoiar"` na seção |
 | `#eventos` | a linha do tempo (já existia) | `id="eventos"` |
+| `/mosaico#eu` | o mosaico da turma, já na foto da pessoa (com a busca pelo rosto feita no aparelho) | `src/navegador/mosaico/ver.js` |
 
 - Em `#enviar/...`, maiúscula, acento, hífen e espaço não contam (`Estudos%20do%20Meio/XINGU` vale). Evento que não existe, ou sem pasta de envio: a lista inteira. Pasta que não existe no evento: todas as do evento.
 - Fechou a janela: o `#` sai do endereço (`history.replaceState`), para recarregar a página não reabrir e o mesmo link, tocado de novo, abrir outra vez. O `#minhas-fotos` que o resultado da busca pelo rosto põe no endereço não é destes e fica.
@@ -74,12 +75,48 @@ com a página já aberta:
 
 ### Link de uma foto (v3.9.0)
 
-Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (o código são os 10 primeiros caracteres do ID da foto no Drive; o ID inteiro também vale). Quem monta é `enderecoDaFoto()` em `src/utils.js` (servidor) e `enderecoDaFoto` dentro do script da galeria (navegador). O servidor lê o `?foto=` e o cartão do WhatsApp mostra a própria foto (`fotoDaLista()` em `src/ui/galeria.js`); foto oculta nunca vira cartão. O `#foto=` antigo continua abrindo.
+Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (o código são os 10 primeiros caracteres do ID da foto no Drive; o ID inteiro também vale). Quem monta é `enderecoDaFoto()` em `src/albuns.js` (servidor) e `enderecoDaFoto` dentro do script da galeria (navegador). O servidor lê o `?foto=` e o cartão do WhatsApp mostra a própria foto (`fotoDaLista()` em `src/ui/galeria.js`); foto oculta nunca vira cartão. O `#foto=` antigo continua abrindo.
 
 ### Ajuda e cartão para os stories (v3.9.0)
 
 - **Ajuda:** `/ajuda` e `/ajuda/<tema>` no domínio do álbum (`/galeria/<slug>/ajuda` no site). O texto mora só em `src/ui/ajuda.js` (`TEMAS_DE_AJUDA`); mudou um botão ou um comportamento, muda lá. O tema *Apoiar* só aparece com Pix cadastrado.
 - **Cartão "minhas fotos":** montado no celular (canvas), com as miniaturas assinadas do próprio site. Nada vai ao servidor. **Só no álbum** (projeto com Texto de abertura, 6.8.0): a galeria comum não o oferece nem fala dele na ajuda (`rostoHTML({ cartao: true })` e `rs-dados.cartao`, ligados só em `galeria-indice` no modo álbum).
+
+### Há um ano (6.37.0)
+
+Na abertura do álbum, antes da linha do tempo: os eventos deste mesmo mês nos anos anteriores, com a capa de cada um (`haUmAnoHTML`, em `src/ui/album.js`). Sai sozinho do mês das fotos, sem nada para cadastrar, e some nos meses sem nenhum. Evento em que o dono corrigiu só o ano fica de fora: o mês dele não é certo. Para incluí-lo, escolha também o mês.
+
+### A retrospectiva (6.37.0)
+
+Histórias em tela cheia, no espírito do Spotify Wrapped e do Recap do Google Fotos, que viram vídeo. Código em `src/ui/retro.js` (a porta) e `src/navegador/`: `retro/` (o tocador, as cenas e a música) e `video.js` (o arquivo).
+
+- **A da turma:** o anel ao lado do título do álbum, com `RETRO_MIN_EVENTOS` eventos com capa ou mais. Os eventos, os anos e as capas saem da própria página: a capa que o dono escolheu para o evento é a que aparece. Não há texto nem foto para cadastrar.
+- **A de cada pessoa:** no resultado da busca pelo rosto, com 6 fotos certas de 2 eventos ou mais (as de "Talvez seja você" ficam de fora). Conta em quantas fotos ela aparece, onde tudo começou, o evento em que mais apareceu, e entra numa foto até o rosto dela. **Trocar fotos**, no fim, põe outra do mesmo evento.
+- **O zoom** usa `b`, a posição do rosto que a Amazon já devolvia na busca e era descartada. Vai só nas 80 mais parecidas, só para quem fez a busca, e não é guardada no site.
+- **O vídeo** sai em MP4 vertical (1080 × 1920; 720 × 1280 no aparelho que não dá conta), montado quadro a quadro no aparelho, pelo Mediabunny. Precisa de WebCodecs (iPhone com iOS 16.4 em diante); sem ele, oferece a imagem. Nada vai ao servidor.
+- **A música** é composta pelo próprio site, no aparelho (`retro/trilha.js`): não há arquivo para baixar nem direito autoral de ninguém. As fotos trocam na batida. O alto-falante, no alto, tira o som, e o aparelho lembra. No vídeo ela vai junto onde o navegador comprime AAC (iPhone com iOS 26 em diante, Chrome); nos outros, o vídeo sai mudo e a página diz.
+- **O vídeo das favoritas** usa as mesmas cenas: com quatro fotos marcadas ou mais, o filtro *Favoritas* da galeria oferece **Fazer um vídeo** (`videoDasFavoritas`, em `galeria-js.js`). Vale em qualquer galeria, com as cores dela.
+- O tocador (15 KB) só é baixado no toque, e o montador do vídeo (55 KB), só quando alguém o pede. As fotos entram e saem da memória conforme a cena: dezenas abertas derrubam um celular.
+
+### O mosaico da turma (6.37.0)
+
+A foto da turma feita com as fotos do álbum, em `/mosaico`. De longe se vê a turma; com zoom, cada foto. Tocar numa diz de que evento ela é e leva até lá. **Me achar** passa pelas fotos que a busca pelo rosto encontrou naquele aparelho; quem ainda não buscou é levado à busca, e o resultado traz de volta.
+
+**Montar** (uma vez, no computador, uns minutos): painel → **⋯** do álbum → **Mosaico da turma**.
+
+1. **Escolha a foto da turma.** Deitada, com as pessoas grandes e o fundo simples, ela aparece melhor de longe. O resultado surge em segundos, desenhado com as prévias borradas. Não gostou? Outra foto, ou **Encaixar de outro jeito**.
+2. **Publicar no álbum.** O navegador baixa as miniaturas, monta tudo e envia. Deixe a aba aberta. Antes disso ninguém vê nada; depois, a entrada aparece na abertura do álbum.
+3. Com um no ar, a mesma página tem **Montar de novo** (quando chegarem muitas fotos), **Baixar para imprimir** (folha A1 a 300 pontos por polegada) e **Tirar do ar**.
+
+O que convém saber:
+
+- **Precisa das cores de cada foto**, que o site calcula sozinho para a [prévia borrada](./REFERENCIA.md#prévia-borrada): na primeira vez, umas 6 horas para 12 mil fotos. A página diz quantas faltam.
+- **Com 9.216 fotos ou mais, nenhuma se repete** (96 × 96). Com menos, a grade diminui e cada foto aparece até quatro vezes, longe uma da outra. Só entram as que o visitante vê, sem vídeo.
+- **Foto ocultada depois** some do mosaico junto com o resto do site: no lugar fica um borrão. A imagem é apagada do R2 no dia seguinte. Se a foto voltar, só montando de novo.
+- **A foto da turma não é ligada ao álbum:** se alguém pedir a remoção justamente dela, tire o mosaico do ar ou monte com outra.
+- Ocupa uns 15 MB no R2 e não tem custo por mês.
+
+Código: `src/mosaico.js` (guardar e servir), `src/navegador/mosaico/` (`encaixe.js`, que escolhe a foto de cada célula; `monta.js`, do dono; `ver.js`, de quem visita, com a OpenSeadragon) e `src/mosaico-regras.js`, o que os dois lados precisam dizer igual.
 
 ### Fotos pelo próprio site e o R2 (v3.8.3)
 - As páginas pedem `/f/<id>/<largura>?k=<álbum>.<assinatura>`; o site busca no Google uma vez e guarda no cache da Cloudflare e no navegador por 4 horas (`FOTO_CACHE_S`; era uma semana até a 3.8.7).
@@ -102,9 +139,9 @@ Um formato só para o site inteiro: `entrenos2026.com/<evento>?foto=<código>` (
 
 ## Lançamento: nada é público antes do OK do dono
 
-Um álbum está **lançado** (`albumLancado`, em `src/utils.js`) quando está **visível** e **fora do "Em breve"**.
+Um álbum está **lançado** (`albumLancado`, em `src/albuns.js`) quando está **visível** e **fora do "Em breve"**.
 
-Desde a 3.8.8 há **uma regra só** para "o público pode ver este álbum?" (`albumAbertoAoPublico`, em `src/utils.js`), usada pela galeria, pela raiz do domínio, pela home, pelo `/api/recentes`, pelos sitemaps, pelo portão do Drive e pelas fotos (`/f/`). Para o álbum com domínio próprio, **qualquer um dos dois** interruptores fecha: "Em breve" marcado, ou "Visível" desmarcado.
+Desde a 3.8.8 há **uma regra só** para "o público pode ver este álbum?" (`albumAbertoAoPublico`, em `src/albuns.js`), usada pela galeria, pela raiz do domínio, pela home, pelo `/api/recentes`, pelos sitemaps, pelo portão do Drive e pelas fotos (`/f/`). Para o álbum com domínio próprio, **qualquer um dos dois** interruptores fecha: "Em breve" marcado, ou "Visível" desmarcado.
 
 | | Antes do lançamento | Depois |
 |---|---|---|
@@ -135,7 +172,7 @@ Para a editora, ou quem mais você quiser, ver o álbum pronto antes do lançame
 
 ### Endereço e marca do álbum (v3.7.1)
 
-- **entrenos2026.com mostra o álbum na própria raiz** depois do lançamento (e, antes, para quem tem a prévia). `/galeria/entrenos2026` nesse domínio leva à raiz; os eventos moram em `entrenos2026.com/<evento>` (o caminho longo leva lá, 301). O endereço oficial é `https://entrenos2026.com/` (`enderecoDoAlbum`, em `src/utils.js`).
+- **entrenos2026.com mostra o álbum na própria raiz** depois do lançamento (e, antes, para quem tem a prévia). `/galeria/entrenos2026` nesse domínio leva à raiz; os eventos moram em `entrenos2026.com/<evento>` (o caminho longo leva lá, 301). O endereço oficial é `https://entrenos2026.com/` (`enderecoDoAlbum`, em `src/albuns.js`).
 - **As páginas do álbum usam a marca dele** (`marcaDoAlbum`):
   - ícone "EN" e ícone de tela inicial `/apple-touch-entrenos.png` (gerado do SVG, em `src/content/icone-entrenos-png.js`);
   - o nome do álbum na aba e no `og:site_name`;

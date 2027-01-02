@@ -3,7 +3,7 @@
 // num campo com letra menor que 16 px (6.23.0). Nada disso quebra nada: só aparece
 // olhando no aparelho.
 import { describe, it, expect } from 'vitest';
-import { CAMPOS_CSS } from '../src/utils.js';
+import { CAMPOS_CSS } from '../src/html.js';
 import { paginas } from './helpers/paginas.js';
 
 describe('campos e botões das páginas públicas', () => {

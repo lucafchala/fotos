@@ -31,6 +31,8 @@ O cabeçalho de `scripts/verifica-<nome>.mjs` diz por extenso.
 | `evento` | a página do projeto: portão do Drive, 429, código por e-mail, Turnstile barrado, capas |
 | `painel` | o painel logado, do login à troca de senha, e o que ele grava no KV |
 | `envio` | "Mandar suas fotos": partes, rede caindo, retomada, duplicata |
+| `retro` | a retrospectiva: o tocador, a música e o vídeo |
+| `mosaico` | o mosaico da turma: montar, publicar, zoom, "Me achar", foto oculta |
 | `previa` | a faixa e o menu "Testes" da prévia de PR |
 
 Variáveis: `SO_CENARIO=<trecho>` roda um cenário, `TUDO=1` mostra o que passou e

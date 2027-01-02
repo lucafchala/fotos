@@ -1,7 +1,8 @@
 // 4.1.4: o formulário "Pedir remoção" explica o que vai acontecer; o
 // "Recebemos o pedido" só aparece depois do envio, na confirmação.
 import { describe, it, expect } from 'vitest';
-import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
+import { galeriaHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
 import { EVENTO } from './helpers/paginas.js';
 import { trechoEntre } from './helpers/trechos.js';
 import { PEDIDO_PRAZO_DIAS } from '../src/config.js';

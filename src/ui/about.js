@@ -1,4 +1,6 @@
-import { PERSON_LD_COMPLETO, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML, escape } from '../utils.js';
+import { PERSON_LD_COMPLETO, socialMetaHTML } from '../cartao.js';
+import { jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, escape } from '../html.js';
+import { icone, iconeInstagram } from './icone.js';
 
 // "Sobre" (About) page — mirrors privacy.js structure (same head, dark
 // theme, back link, footer). The only dynamic content is the agenda badge
@@ -107,7 +109,7 @@ export function aboutHTML(agenda = '', nonce = '') {
 <body>
   <header>
     <a href="/" class="back">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       Voltar
     </a>
   </header>
@@ -140,15 +142,15 @@ export function aboutHTML(agenda = '', nonce = '') {
     <p>Para orçamentos, datas disponíveis ou qualquer dúvida, fale comigo. Respondo o mais rápido que conseguir.</p>
     <div class="cta">
       <a href="https://wa.me/5511989211178" target="_blank" rel="noopener" class="cta-btn btn-whatsapp">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 104 16.1L2 22z"/></svg>
+        ${icone('messageCircle')}
         WhatsApp
       </a>
       <a href="https://instagram.com/lucafchala" target="_blank" rel="noopener" class="cta-btn btn-default">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+        ${iconeInstagram()}
         @lucafchala
       </a>
       <a href="/suporte?tema=orcamento" class="cta-btn btn-default">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg>
+        ${icone('mail')}
         Pedir orçamento
       </a>
     </div>

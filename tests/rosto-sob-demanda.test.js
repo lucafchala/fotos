@@ -7,7 +7,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import worker from '../src/index.js';
-import { saveEvents, resetDegraded, degradedHealth } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { resetDegraded, degradedHealth } from '../src/degradacao.js';
 import { limpaCacheDrive, lerResumo } from '../src/drive.js';
 import { releAlbunsParados } from '../src/rele-albuns.js';
 import { DISPARO_ESPERAS_S, progressoDosProjetos } from '../src/disparo.js';

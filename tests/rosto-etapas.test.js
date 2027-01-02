@@ -9,7 +9,7 @@
 //  5. as fichas contam por etapa (não por selfie enviada de uma vez).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker, { mintFormToken } from '../src/index.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { ROSTO_BUSCA_IP_BUCKET, ROSTO_BUSCA_GLOBAL_BUCKET, ROSTO_ETAPAS_MINIMO } from '../src/config.js';
 
 // n ids de foto no formato dos testes (FOTO_ + 8 letras + 2 dígitos).

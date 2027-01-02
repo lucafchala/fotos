@@ -7,7 +7,7 @@ import worker from '../src/index.js';
 import { ehHoraDoLembrete } from '../src/index.js';
 import { lembraPedidosParados } from '../src/rota-pedidos.js';
 import { PEDIDO_PRAZO_DIAS, PEDIDO_PRAZO_MENOR_DIAS } from '../src/config.js';
-import { resetDegraded, degradedHealth } from '../src/utils.js';
+import { resetDegraded, degradedHealth } from '../src/degradacao.js';
 import { privacyHTML } from '../src/ui/privacy.js';
 import { eventHTML } from '../src/ui/event.js';
 import { listaPedidos } from '../src/pedidos.js';

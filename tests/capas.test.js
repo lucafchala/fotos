@@ -39,12 +39,6 @@ describe('caixa da capa reservada antes de a foto chegar (CLS)', () => {
     expect(emBreve).not.toContain('class="hero hero-foto"');
   });
 
-  it('o lightbox é uma caixa fixa (a tela): trocar de foto não mexe em layout', () => {
-    const r = regra(pagina(3), '#lb-img') ?? '';
-    expect(r).toContain('width:100%');
-    expect(r).toContain('height:100%');
-    expect(r).toContain('object-fit:contain');
-  });
 });
 
 // As funções puras saem do script DA PÁGINA, entre os marcadores, e rodam
@@ -86,11 +80,10 @@ describe('largura de cada foto por pixels físicos (largura CSS × DPR)', () => 
     expect(urlNaLargura('https://exemplo.com/foto.jpg', 800, true, LH3, '=w1600')).toBe('https://exemplo.com/foto.jpg');
   });
 
-  it('carrossel, lightbox e pré-carga pedem a foto por fotoUrl(), com a janela de AGORA', () => {
+  it('o carrossel e a pré-carga pedem a foto por fotoUrl(), com a janela de AGORA', () => {
     const html = pagina(3);
     expect(html).toContain('larguraParaTela(innerWidth, window.devicePixelRatio, PHOTO_WS)');
     expect(html).toContain('img.src = fotoUrl(cur);');
-    expect(html).toContain('lbImg.src = fotoUrl(cur);');
     expect(html).toContain('const u = fotoUrl(i);');
     expect(html).not.toMatch(/\.src = PHOTOS\[/);
   });

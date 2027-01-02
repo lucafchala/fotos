@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import { getEvents, sessionRecord, resetDegraded } from '../src/utils.js';
+import { getEvents } from '../src/projetos.js';
+import { sessionRecord } from '../src/sessao.js';
+import { resetDegraded } from '../src/degradacao.js';
 import { withDurableObjects } from './helpers/do.js';
 
 // `events` truncado no KV: lido como lista vazia, o próximo salvar apagava

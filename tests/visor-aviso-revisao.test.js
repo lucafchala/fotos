@@ -1,20 +1,45 @@
-// O visor em tela cheia (zoom) e o botão "Avisar quando chegar foto nova",
+/* global queueMicrotask */
+// O visor em tela cheia e o botão "Avisar quando chegar foto nova",
 // rodando num DOM de mentira.
 import { describe, it, expect } from 'vitest';
+import { AQUECE_LARGURAS } from '../src/config.js';
 import { SCRIPT_VISOR, SCRIPT_AVISO } from '../src/ui/indice-comum.js';
 import { domFalso, assenta } from './helpers/dom-falso.js';
 
-describe('o visor: ampliar pede a foto maior (B14)', () => {
-  it('troca o src pela maior largura', async () => {
-    const t = domFalso('');
+describe('o visor dos resultados das buscas', () => {
+  // Quem mostra é o PhotoSwipe (src/navegador/visor.js; os gestos, em scripts/verifica-celular.mjs).
+  const grade = `<script type="application/json" id="rs-dados">{"slug":"album"}</script><div id="rs-grade">
+    <section class="rs-ev"><h3>Festa Junina<span>2 fotos</span></h3><a data-id="FOTO_UM" data-cap="festa-junina" data-k="album.assina" href="/galeria/album/festa-junina?foto=FOTO_UM"><img src="/f/FOTO_UM/400"></a><a data-id="FOTO_DOIS" data-cap="festa-junina" data-k="album.assina" href="/x"><img></a></section>
+    <section class="rs-ev"><h3>Gala</h3><a data-id="FOTO_TRES" data-cap="" data-k="" href="/y"><img></a></section></div>`;
+  const toca = async (/** @type {any} */ t, /** @type {string} */ id) => { t.document.querySelector(`a[data-id="${id}"]`).click(); await assenta(); };
+
+  it('leva todas as fotos do resultado, de todos os eventos, com o endereço assinado', async () => {
+    const t = domFalso(grade);
+    /** @type {any[]} */
+    const aberto = [];
+    t.document.aoInserir = (/** @type {any} */ n) => { if (n.tagName === 'SCRIPT') { t.window.fotosVisor = { prepara: async () => {}, abre: async (/** @type {any[]} */ ...a) => { aberto.push(a); } }; queueMicrotask(() => n.onload()); } };
     t.roda(SCRIPT_VISOR);
-    t.window.fotosVisor([{ id: 'FOTO_DE_TESTE_1', k: 'a.x' }], 0);
-    await assenta();
-    const img = t.document.querySelector('.vz-img');
-    expect(img.src).not.toContain('/3200');
-    img.dispara('dblclick', { clientX: 10, clientY: 10 });
-    await assenta();
-    expect(img.src).toBe('/f/FOTO_DE_TESTE_1/3200?k=a.x');
+    await toca(t, 'FOTO_DOIS');
+    const [fotos, i, o] = aberto[0];
+    expect([fotos.length, i, !!o.ciclo]).toEqual([3, 1, false]);
+    expect(fotos[0].url(2048)).toBe('/f/FOTO_UM/2048?k=album.assina');
+    expect(fotos[2].url(800)).toBe('/f/FOTO_TRES/800');
+    expect(fotos.map((/** @type {any} */ f) => f.baixar)).toEqual(['/galeria/album/festa-junina/baixar/FOTO_UM', '/galeria/album/festa-junina/baixar/FOTO_DOIS', '/galeria/album/baixar/FOTO_TRES']);
+    // Abre no que o indexador já deixou no R2; acima disso, só parada na tela ou ampliada.
+    expect(o.leves).toEqual(AQUECE_LARGURAS.filter(w => w >= 800));
+    expect(o.maiores[0]).toBeGreaterThan(o.leves.at(-1));
+    expect(o.maiores.at(-1)).toBe(6400);
+    // A última vista fica marcada quando a pessoa volta.
+    o.aoTrocar(2);
+    expect(t.window.sessionStorage.getItem('rs-ult:album')).toBe('FOTO_TRES');
+  });
+
+  it('sem rede, o toque segue o link da foto', async () => {
+    const t = domFalso(grade);
+    t.document.aoInserir = (/** @type {any} */ n) => { if (n.tagName === 'SCRIPT') queueMicrotask(() => n.onerror()); };
+    t.roda(SCRIPT_VISOR);
+    await toca(t, 'FOTO_TRES');
+    expect(String(t.window.location.href)).toContain('/y');
   });
 });
 

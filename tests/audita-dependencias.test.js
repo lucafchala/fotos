@@ -61,25 +61,31 @@ describe('gate de dependências', () => {
   });
 });
 
-describe('o que vai ao ar não importa pacote do npm', () => {
-  // Se `src/` importasse um pacote, ele entraria no bundle do Worker sendo,
-  // para o npm, dependência de desenvolvimento: o gate o trataria com a régua
-  // mais branda. Só caminho relativo e módulos da plataforma.
+describe('o que vai ao ar só importa o que está em dependencies', () => {
+  // Um pacote em devDependencies que entrasse no site passaria pela régua mais branda do
+  // gate. O Worker não importa nenhum; quem importa é src/navegador/, montado no build.
   /** @param {string} dir @returns {string[]} */
   const arquivos = (dir) => readdirSync(dir).flatMap((n) => {
     const p = join(dir, n);
     return statSync(p).isDirectory() ? arquivos(p) : p.endsWith('.js') ? [p] : [];
   });
-  it('src/ só importa caminho relativo, cloudflare: ou node:', () => {
-    const ruins = [];
-    for (const f of arquivos(new URL('../src', import.meta.url).pathname)) {
-      const t = readFileSync(f, 'utf8');
-      for (const m of t.matchAll(/(?:^|\n)\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|(?:^|\n)\s*import\s*['"]([^'"]+)['"]/g)) {
-        const alvo = m[1] || m[2] || m[3];
-        if (!/^(\.{1,2}\/|cloudflare:|node:)/.test(alvo)) ruins.push(`${f}: ${alvo}`);
-      }
+  const RAIZ = new URL('../src', import.meta.url).pathname;
+  const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  /** @type {{ f: string, alvo: string }[]} */
+  const pacotes = [];
+  for (const f of arquivos(RAIZ)) {
+    for (const m of readFileSync(f, 'utf8').matchAll(/(?:^|\n)\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|(?:^|\n)\s*import\s*['"]([^'"]+)['"]/g)) {
+      const alvo = m[1] || m[2] || m[3];
+      if (!/^(\.{1,2}\/|cloudflare:|node:)/.test(alvo)) pacotes.push({ f: f.slice(RAIZ.length), alvo });
     }
-    expect(ruins).toEqual([]);
+  }
+  it('fora de src/navegador/, nenhum pacote do npm', () => {
+    expect(pacotes.filter(p => !p.f.startsWith('/navegador/'))).toEqual([]);
+  });
+  it('em src/navegador/, só os de dependencies, com a versão exata, e todos em uso', () => {
+    const usados = new Set(pacotes.map(p => p.alvo.split('/').slice(0, p.alvo[0] === '@' ? 2 : 1).join('/')));
+    expect([...usados].sort()).toEqual(Object.keys(dependencies).sort());
+    for (const [nome, versao] of Object.entries(dependencies)) expect(versao, nome).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
 

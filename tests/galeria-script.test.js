@@ -2,8 +2,10 @@
 // ano, não dentro do HTML de cada visita.
 import { describe, it, expect } from 'vitest';
 import worker from '../src/index.js';
-import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { galeriaHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { SCRIPTS } from '../src/content/min.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { EVENTO } from './helpers/paginas.js';
 
 const listagem = {
@@ -15,7 +17,8 @@ describe('script da galeria como arquivo', () => {
   it('a página aponta para o arquivo, com nonce e defer, e não leva o texto', () => {
     const html = galeriaHTML({ event: EVENTO, listagem, erro: null, nonce: 'N', dono: false });
     expect(GALERIA_JS.path).toMatch(/^\/galeria\.[0-9a-f]{10}\.js$/);
-    expect(html).toContain(`<script src="${GALERIA_JS.path}" nonce="N" defer></script>`);
+    // Com o endereço do que ela só busca no toque (o vídeo das favoritas, o ZIP e a escolha de várias).
+    expect(html).toContain(`<script src="${GALERIA_JS.path}" data-retro="${SCRIPTS.retro.path}" data-zip="${SCRIPTS.zip.path}" data-selecao="${SCRIPTS.selecao.path}" data-grade="${SCRIPTS.grade.path}" data-barra="${SCRIPTS.barra.path}" nonce="N" defer></script>`);
     expect(html).not.toContain('function linkDireto');
     // Os dados continuam no HTML, ANTES do script (defer roda depois deles).
     expect(html.indexOf('id="g-dados"')).toBeLessThan(html.indexOf(GALERIA_JS.path));
@@ -28,7 +31,7 @@ describe('script da galeria como arquivo', () => {
     expect(r.status).toBe(200);
     expect(r.headers.get('Content-Type')).toMatch(/^text\/javascript/);
     expect(r.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-    expect(await r.text()).toBe(GALERIA_JS.servido);
+    expect(await r.text()).toBe(SCRIPTS.galeria.js);
     const outro = await worker.fetch(new Request('https://fotos.lucafchala.com/galeria.0000000000.js'), /** @type {any} */ (env), /** @type {any} */ (ctx));
     expect(outro.status).toBe(404);
   });
@@ -45,6 +48,6 @@ describe('script da galeria como arquivo', () => {
     const r = await worker.fetch(new Request(`https://fotos.lucafchala.com${GALERIA_EXTRA_JS.path}`), /** @type {any} */ (env), /** @type {any} */ (ctx));
     expect(r.status).toBe(200);
     expect(r.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
-    expect(await r.text()).toBe(GALERIA_EXTRA_JS.servido);
+    expect(await r.text()).toBe(SCRIPTS['galeria-extra'].js);
   });
 });

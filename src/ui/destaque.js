@@ -16,7 +16,9 @@
 // Cores do álbum da turma (o amarelo e o azul do Colégio Santa Cruz), sem
 // depender do tema da página onde entra.
 
-import { escape, origemDoAlbum, albumLancado, isRestrictedAccess, exigeAprovacao, jsonParaScript } from '../utils.js';
+import { escape, jsonParaScript } from '../html.js';
+import { origemDoAlbum, albumLancado } from '../albuns.js';
+import { isRestrictedAccess, exigeAprovacao } from '../termos.js';
 import { capaDoSite, capaDoSiteSrcset } from '../foto-rota.js';
 import { DOMINIOS_DE_ALBUM } from '../config.js';
 import { capaDoCartao, comCapasVisiveis } from '../drive.js';
@@ -26,7 +28,7 @@ import { dataDoLancamento, chegaEmHTML, SCRIPT_FUSO } from './em-breve.js';
  * O ISO do lançamento quando o álbum está EM CONTAGEM: ainda não lançado, de
  * domínio próprio, com a data marcada no futuro e "Mostrar contagem" ligado
  * (o mesmo interruptor que põe o relógio no domínio do álbum). Senão, ''.
- * @param {import('../utils.js').Evento} e @param {number} [agora]
+ * @param {import('../tipos.js').Evento} e @param {number} [agora]
  */
 export function emContagem(e, agora = Date.now()) {
   if (!e || albumLancado(e) || e.lancarContagem !== true || typeof e.lancarEm !== 'string') return '';
@@ -39,7 +41,7 @@ export function emContagem(e, agora = Date.now()) {
 /**
  * O álbum em destaque, ou null. Se houver mais de um marcado, vale o primeiro
  * fixado; senão, o primeiro da lista. Lançado ou em contagem (emContagem).
- * @param {import('../utils.js').Evento[]} eventos @param {number} [agora]
+ * @param {import('../tipos.js').Evento[]} eventos @param {number} [agora]
  */
 export function albumEmDestaque(eventos, agora = Date.now()) {
   // Nunca o evento só para aprovados (v6.3.0): o destaque mostra título,
@@ -48,7 +50,7 @@ export function albumEmDestaque(eventos, agora = Date.now()) {
   return candidatos.find(e => e.pinned) || candidatos[0] || null;
 }
 
-/** Os textos e o link do destaque. @param {import('../utils.js').Evento} registro */
+/** Os textos e o link do destaque. @param {import('../tipos.js').Evento} registro */
 function dados(registro) {
   const e = comCapasVisiveis(registro);
   const slug = String(e.slug || '');
@@ -72,7 +74,7 @@ function dados(registro) {
   };
 }
 
-/** A faixa fina no topo da página. @param {import('../utils.js').Evento | null} e */
+/** A faixa fina no topo da página. @param {import('../tipos.js').Evento | null} e */
 export function faixaDestaqueHTML(e) {
   if (!e) return '';
   const d = dados(e);
@@ -86,7 +88,7 @@ export function faixaDestaqueHTML(e) {
 /**
  * O relógio da faixa e do cartão (antes do lançamento): um tique por segundo;
  * na hora, troca para "o álbum está no ar". Só sai quando há contagem.
- * @param {import('../utils.js').Evento | null} e @param {string} nonce
+ * @param {import('../tipos.js').Evento | null} e @param {string} nonce
  */
 export function contagemDestaqueHTML(e, nonce) {
   if (!e || !nonce || !emContagem(e)) return '';
@@ -133,7 +135,7 @@ const CAPA_TAMANHOS = '(min-width:1312px) 681px, (min-width:760px) 53vw, 94vw';
 /**
  * A foto do cartão, no tamanho da tela: uma largura só (1200 px em JPEG) pesava
  * três vezes o que o celular precisa, e é a primeira imagem que a home pinta.
- * @param {import('../utils.js').Evento} e @param {string} capa
+ * @param {import('../tipos.js').Evento} e @param {string} capa
  * @param {((id: string) => string) | null} assina
  */
 function fotoDoCartaoHTML(e, capa, assina) {
@@ -145,7 +147,7 @@ function fotoDoCartaoHTML(e, capa, assina) {
 
 /**
  * O cartão grande no começo da home.
- * @param {import('../utils.js').Evento | null} e
+ * @param {import('../tipos.js').Evento | null} e
  * @param {((id: string) => string) | null} [assina] capa pelo site (/f/, #137); sem ele, pelo lh3
  */
 export function cartaoDestaqueHTML(e, assina = null) {
@@ -202,7 +204,7 @@ export const DESTAQUE_CSS = `
 /**
  * Os dados do destaque para os OUTROS sites (GET /api/destaque, CORS aberto).
  * Só o que o aviso desenha; nada de e-mail, pasta ou ID do Drive.
- * @param {import('../utils.js').Evento | null} e
+ * @param {import('../tipos.js').Evento | null} e
  */
 export function destaqueParaApi(e) {
   if (!e) return { ativo: false };

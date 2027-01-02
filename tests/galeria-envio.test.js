@@ -16,7 +16,7 @@ import worker from '../src/index.js';
 import { chavesDeEnvio, pastasDeEnvio, limpaCacheEnvio, limpaCacheDrive } from '../src/drive.js';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { SCRIPT_ENVIO, SCRIPT_ENVIO_PAGINA } from '../src/ui/album.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { withDurableObjects } from './helpers/do.js';
 import { fakeCaches } from './helpers/caches.js';
 

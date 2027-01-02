@@ -1,6 +1,8 @@
-import { escape, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS, socialMetaHTML } from '../utils.js';
+import { escape, footerLegalLinksHTML, FOOTER_CSS, fontPreloadHTML, fontFaceCSS } from '../html.js';
+import { socialMetaHTML } from '../cartao.js';
 import { renderMarkdown } from './markdown.js';
 import { LEGAL_DOCS } from '../content/legal-docs.js';
+import { icone } from './icone.js';
 
 // Página de um documento de conformidade, renderizada do mesmo markdown que é
 // a fonte da verdade (ver scripts/build-legal-docs.mjs) — antes esses docs só
@@ -161,7 +163,7 @@ export function docHTML(doc) {
 <body>
   <header>
     <a href="/legal" class="back">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       Central de Transparência
     </a>
   </header>

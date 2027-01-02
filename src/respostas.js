@@ -6,11 +6,13 @@
 
 import { SIGNING_SECRET_MIN_LENGTH, DRIVE_NONCE_TTL_SECS, FORM_TOKEN_TTL_SECS, ACESSO_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS, CORPO_JSON_MAX } from './config.js';
 import { signToken, htmlSecurityHeaders, adminHtmlSecurityHeaders, dataSecurityHeaders } from './security.js';
-import { noteDegraded, verifySession, noteKvFailure, CorpoGrandeDemais, lerTexto } from './utils.js';
+import { noteDegraded, noteKvFailure } from './degradacao.js';
+import { verifySession } from './sessao.js';
+import { CorpoGrandeDemais, lerTexto } from './corpo.js';
 import { paginaDeErroHTML } from './ui/erro.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 export const SITE_URL = 'https://fotos.lucafchala.com';
@@ -282,6 +284,60 @@ export async function readJsonBody(request, max = CORPO_JSON_MAX) {
 // Política de cabeçalhos mora em security.js; estes helpers só escolhem o
 // perfil (HTML público, painel, ou dado). `nonce` é opcional para páginas de
 // erro (404/500), que não têm script.
+/** O texto sem cada trecho de `abre` até `fecha`. @param {string} texto @param {string} abre @param {string} fecha */
+function semTrechos(texto, abre, fecha) {
+  let saida = '', i = 0;
+  for (;;) {
+    const a = texto.indexOf(abre, i), f = a < 0 ? -1 : texto.indexOf(fecha, a + abre.length);
+    if (f < 0) return saida + texto.slice(i);
+    saida += texto.slice(i, a);
+    i = f + fecha.length;
+  }
+}
+
+/** O script sem as linhas que são só comentário. @param {string} js */
+function semLinhasDeComentario(js) {
+  const linhas = js.split('\n'), fica = [];
+  for (let i = 0; i < linhas.length; i++) {
+    const l = linhas[i].trim();
+    if (l.startsWith('//')) continue;
+    if (l.startsWith('/*')) {
+      let f = i;
+      while (f < linhas.length && !linhas[f].includes('*/')) f++;
+      if (f === linhas.length) return fica.concat(linhas.slice(i)).join('\n');
+      // Com código depois do fim (`/** @type {any} */ (x).y = 1`), a linha fica.
+      if (linhas[f].indexOf('*/') === linhas[f].trimEnd().length - 2) { i = f; continue; }
+    }
+    fica.push(linhas[i]);
+  }
+  return fica.join('\n');
+}
+
+/**
+ * A página sem os comentários do código: eles explicam o script e o estilo a quem mantém, e
+ * iam pela rede a cada visita (a página de projeto cai de 36 para 27 KB comprimida).
+ *
+ * Só mexe em comentário de HTML, em comentário de CSS dentro de <style> e, dentro de
+ * <script>, em linha que é toda comentário. Script com `type` (JSON, regras de navegação) ou
+ * `src` passa igual. tests/pagina-enxuta.test.js confere, página por página, que o código
+ * que sobra é o mesmo.
+ * @param {string} pagina
+ */
+export function semComentarios(pagina) {
+  let saida = '', i = 0;
+  for (const { 0: abre, index } of pagina.matchAll(/<(?:!--|script\b|style\b)/g)) {
+    if (index < i) continue; // dentro do bloco anterior
+    const fecha = { '<!--': '-->', '<script': '</script>', '<style': '</style>' }[abre] || '', f = pagina.indexOf(fecha, index);
+    if (f < 0) break;
+    saida += pagina.slice(i, index);
+    i = f + fecha.length;
+    if (abre === '<!--') continue;
+    const c = pagina.indexOf('>', index) + 1, tag = pagina.slice(index, c), corpo = pagina.slice(c, f);
+    saida += tag + (abre === '<style' ? semTrechos(corpo, '/*', '*/') : /\b(?:type|src)=/.test(tag) ? corpo : semLinhasDeComentario(corpo)) + fecha;
+  }
+  return saida + pagina.slice(i);
+}
+
 /**
  * @param {string} content
  * @param {number} [status]
@@ -289,7 +345,7 @@ export async function readJsonBody(request, max = CORPO_JSON_MAX) {
  * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
  */
 export function html(content, status = 200, nonce = '', opcoes) {
-  return new Response(content, { status, headers: htmlSecurityHeaders(nonce, opcoes) });
+  return new Response(semComentarios(content), { status, headers: htmlSecurityHeaders(nonce, opcoes) });
 }
 
 /**
@@ -299,7 +355,7 @@ export function html(content, status = 200, nonce = '', opcoes) {
  * @param {{ driveFrame?: boolean, camera?: boolean }} [opcoes]
  */
 export function adminHtml(content, status = 200, nonce = '', opcoes) {
-  return new Response(content, { status, headers: adminHtmlSecurityHeaders(nonce, opcoes) });
+  return new Response(semComentarios(content), { status, headers: adminHtmlSecurityHeaders(nonce, opcoes) });
 }
 
 /**

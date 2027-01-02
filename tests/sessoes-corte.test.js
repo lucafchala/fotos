@@ -17,10 +17,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import worker, { handleChangePassword, handleRevokeOtherSessions } from '../src/index.js';
-import {
-  verifySession, encerraOutrasSessoes, degradedHealth, resetDegraded,
-  CORTE_DE_SESSOES_KEY, SESSION_TTL_SECS, clientFingerprint, hashPassword,
-} from '../src/utils.js';
+import { verifySession, encerraOutrasSessoes, CORTE_DE_SESSOES_KEY, SESSION_TTL_SECS, clientFingerprint } from '../src/sessao.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { hashPassword } from '../src/cripto.js';
 
 // A troca de senha pede a atual (v5.2.3): o KV de cada teste ganha o hash dela.
 const SENHA_ATUAL = 'senha atual de teste 2026';

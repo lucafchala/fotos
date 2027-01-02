@@ -5,7 +5,8 @@
 // (scripts/verifica-galeria.mjs, "Chips do servidor").
 
 import { describe, it, expect } from 'vitest';
-import { galeriaHTML, chipsProntosHTML, GRADE_RESERVA_MIN, GALERIA_JS } from '../src/ui/galeria.js';
+import { galeriaHTML, chipsProntosHTML, GRADE_RESERVA_MIN } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
 
 /** @param {string} id @param {number} [autor] */
 const foto = (id, autor = 0) => /** @type {any} */ ([id.padEnd(15, '0'), 6000, 4000, `${id}.jpg`, 1000, autor]);

@@ -10,7 +10,7 @@
 // percorre tudo o que tem guardado, de todos os sites, e a página espera: 1,6 s com 24 mil
 // arquivos num computador rápido, bem mais num celular. Quem sai não fica olhando.
 
-import { escape } from './utils.js';
+import { escape } from './html.js';
 import { adminHtmlSecurityHeaders, dataSecurityHeaders, generateNonce } from './security.js';
 
 // `envio-fotos` é a fila da página de envio (src/ui/enviar.js). O banco pode demorar a

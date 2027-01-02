@@ -44,7 +44,7 @@ describe('quem está em contagem', () => {
     // A festa mora no domínio do álbum (origemDoAlbum dá o entrenos): passaria pela contagem.
     const festa = { ...ALBUM, id: '9', slug: 'festa-de-formatura', accessType: 'aprovacao', albumPai: 'entrenos2026' };
     // Lida a lista de projetos, a festa passa a "morar" no domínio do álbum.
-    const { getEvents } = await import('../src/utils.js');
+    const { getEvents } = await import('../src/projetos.js');
     await getEvents({ FOTOS: kv([ALBUM, festa]) });
     expect(emContagem(festa, AGORA)).toBe(LANCA);
     expect(albumEmDestaque([festa], AGORA)).toBeNull();

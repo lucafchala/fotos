@@ -5,7 +5,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import worker from '../src/index.js';
 import { codigoDoLink, fotoDoLink } from '../src/mesma-foto.js';
-import { resetDegraded, degradedHealth, sessionRecord } from '../src/utils.js';
+import { resetDegraded, degradedHealth } from '../src/degradacao.js';
+import { sessionRecord } from '../src/sessao.js';
 import { GALERIA_REMOCAO_MOTIVOS } from '../src/config.js';
 import { MOTIVOS_HTML } from '../src/ui/motivos-remocao.js';
 import { withDurableObjects } from './helpers/do.js';

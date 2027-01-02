@@ -15,15 +15,20 @@
 //   node scripts/verifica-celular.mjs --slug=outro-album
 //   VERIFICA_SLUG=outro-album node scripts/verifica-celular.mjs
 // Sem nenhum dos dois, o padrão é entrenos2026, como sempre foi.
-/* global screen, document, window, getComputedStyle, NodeFilter, location, requestAnimationFrame */
+/* global history, screen, document, window, getComputedStyle, NodeFilter, location, requestAnimationFrame */
 import { abreNavegador, roteiro } from './roteiro.mjs';
 import { mkdir } from 'node:fs/promises';
 import { galeriaIndiceHTML } from '../src/ui/galeria-indice.js';
 import { galleryHTML } from '../src/ui/gallery.js';
-import { galeriaHTML, GALERIA_JS } from '../src/ui/galeria.js';
-import { GALERIA_EXTRA_JS } from '../src/ui/galeria-extra.js';
+import { galeriaHTML } from '../src/ui/galeria.js';
+import { GALERIA_JS } from '../src/ui/galeria-js.js';
+import { GALERIA_EXTRA_JS } from '../src/ui/galeria-js-extra.js';
 import { GALERIA_ESTILOS } from '../src/config.js';
 import { SERVICE_WORKER } from '../src/aviso.js';
+import { SCRIPTS } from '../src/content/min.js';
+import { VENDOR } from '../src/content/vendor.js';
+import { dedos, visto } from './gestos.mjs';
+import { ajudaHTML } from '../src/ui/ajuda.js';
 
 const SAIDA = process.env.CAPTURAS || 'capturas-celular';
 // Slug do álbum verificado (padrão entrenos2026). Vem de --slug= ou VERIFICA_SLUG.
@@ -172,6 +177,8 @@ for (const tela of TELAS) {
       // O script da galeria é arquivo desde a v4.1.0 (#252).
       if (u === `https://fotos.test${GALERIA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
       if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
+      const modulo = [SCRIPTS.selecao, SCRIPTS.grade, SCRIPTS.barra].find(s => u === `https://fotos.test${s.path}`);
+      if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
       if (/\.(js|css|woff2?)(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: u.endsWith('.css') ? 'text/css' : 'text/javascript', body: '' });
       return route.fulfill({ status: 204, body: '' });
     });
@@ -352,6 +359,9 @@ await cenario('A busca pelo rosto e a busca nas fotos no celular (v3.7.5)', asyn
     const u = route.request().url();
     if (fotoColorida && /\/f\/[A-Za-z0-9_-]+\/800(\?|$)/.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: fotoColorida });
     if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
+    const arquivo = [...Object.values(SCRIPTS), ...VENDOR.map(v => ({ path: v.path, js: v.texto, tipo: v.contentType }))].find(s => u === `https://fotos.test${s.path}`);
+    if (arquivo) return route.fulfill({ status: 200, contentType: 'tipo' in arquivo ? arquivo.tipo : 'text/javascript', body: arquivo.js });
+    if (/\/f\/FOTO_[A-Z]+_00\d\/\d+/.test(u)) return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><rect width="1200" height="800" fill="#467"/></svg>' });
     if (u.includes('/baixar/')) { baixadas.push(u); return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'X-Nome-Arquivo': 'foto.png', 'Content-Disposition': 'attachment; filename="foto.png"' }, body: PNG }); }
     if (u.startsWith('https://fotos.test/galeria/')) return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>foto</title><p>foto aberta</p>' });
     if (u === 'https://fotos.test/' || u.startsWith('https://fotos.test/#')) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
@@ -392,72 +402,51 @@ await cenario('A busca pelo rosto e a busca nas fotos no celular (v3.7.5)', asyn
   // v3.8.8: a miniatura de cada achado sai com o `k` (sem ele a rota das fotos responde 404).
   const semK = await page.locator('#rs-grade a img').evaluateAll(imgs => imgs.map(i => i.getAttribute('src') || '').filter(u => !/\?k=[\w.-]+$/.test(u)));
   registra(semK.length === 0, 'Rosto: as miniaturas do resultado levam a assinatura (k)', semK.slice(0, 2));
-  const clicada = await page.locator('#rs-grade a').nth(1).getAttribute('data-id');
+  const naGrade = await page.locator('#rs-grade a').evaluateAll(as => as.map(a => a.getAttribute('data-id'))), clicada = naGrade[1];
   // v3.8.6: tocar abre a galeria em tela cheia, com TODAS as fotos do resultado.
   await page.locator('#rs-grade a').nth(1).click();
-  await page.waitForSelector('dialog.vz[open]', { timeout: 3000 }).catch(() => {});
-  registra(await page.locator('dialog.vz[open]').count() === 1 && (await page.locator('.vz-n').textContent()) === '2 de 4', 'Visor: tocar na foto abre em tela cheia, na foto tocada ("2 de 4")', await page.locator('.vz-n').textContent().catch(() => ''));
-  const caixaImg = await page.locator('.vz-img').boundingBox();
-  registra(!!caixaImg && caixaImg.width >= 380 && caixaImg.height >= 800, 'Visor: a foto ocupa a tela inteira', caixaImg);
-  // Deslizar para a esquerda: a próxima.
-  const cdp = await ctx.newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 420 }] });
-  for (const x of [250, 200, 150, 120]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 425 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(200);
-  registra((await page.locator('.vz-n').textContent()) === '3 de 4', 'Visor: deslizar para o lado passa para a próxima', await page.locator('.vz-n').textContent());
-  // Elástico na borda (6.7.0): 3ª → 4ª (a última); deslizar de novo para a esquerda não tem foto e tem de empurrar a imagem, sem trocar.
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 420 }] });
-  for (const x of [250, 200, 150, 120]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 425 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(200);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 420 }] });
-  for (const x of [250, 200, 150, 120]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 425 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(60);
-  const naUltima = (await page.locator('.vz-n').textContent()) === '4 de 4';
-  const elastico = await page.locator('.vz-img.vz-borda-d').count();
-  await page.waitForTimeout(500);
-  registra(naUltima && elastico === 1 && await page.locator('.vz-img.vz-borda-d').count() === 0, 'Visor: além da última foto a imagem dá o elástico e a classe sai sozinha', { naUltima, elastico });
+  const abriu = () => page.waitForSelector('.pswp--open', { timeout: 4000 }).then(() => page.waitForTimeout(500), () => {});
+  await abriu();
+  const d = await dedos(page);
+  const v1 = await visto(page);
+  registra(v1.aberto && v1.n === '2 de 4' && v1.telas === 1 && v1.src.includes(`/${clicada}/`), 'Visor: tocar na foto abre em tela cheia, na foto tocada ("2 de 4")', v1);
+  await d.desliza([320, 420], [60, 425]);
+  const v2 = await visto(page);
+  registra(v2.n === '3 de 4', 'Visor: deslizar para o lado passa para a próxima', v2);
+  await d.desliza([320, 420], [60, 425]);
+  await d.desliza([320, 420], [60, 425]);
+  const ultima = await visto(page);
+  registra(ultima.n === '4 de 4' && ultima.caixa?.x === 0, 'Visor: além da última foto ela volta ao lugar, sem recomeçar da primeira', ultima);
   // Volta uma para o resto do roteiro seguir na "3 de 4".
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 120, y: 420 }] });
-  for (const x of [170, 220, 270, 320]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 425 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(200);
-  // Zoom (v3.8.7): toque duplo amplia; ampliada, deslizar não troca a foto; toque duplo volta; pinça amplia.
-  const toqueEm = async (/** @type {number} */ x, /** @type {number} */ y) => {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  };
-  await toqueEm(200, 420); await page.waitForTimeout(80); await toqueEm(200, 420);
-  await page.waitForTimeout(150);
-  registra(/scale\(2\.5\)/.test((await page.locator('.vz-img').getAttribute('style')) || ''), 'Visor: toque duplo amplia a foto', await page.locator('.vz-img').getAttribute('style'));
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 420 }] });
-  for (const x of [250, 200, 150]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 420 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(150);
-  registra((await page.locator('.vz-n').textContent()) === '3 de 4', 'Visor: ampliada, arrastar move a foto (não troca)', await page.locator('.vz-n').textContent());
-  await page.waitForTimeout(400);
-  await toqueEm(200, 420); await page.waitForTimeout(80); await toqueEm(200, 420);
-  await page.waitForTimeout(150);
-  registra(!/scale/.test((await page.locator('.vz-img').getAttribute('style')) || ''), 'Visor: toque duplo de novo volta ao tamanho normal', await page.locator('.vz-img').getAttribute('style'));
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 170, y: 420, id: 1 }, { x: 220, y: 420, id: 2 }] });
-  for (const d of [40, 80, 120]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 170 - d, y: 420, id: 1 }, { x: 220 + d, y: 420, id: 2 }] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.waitForTimeout(150);
-  const escalaPinca = Number((/scale\(([0-9.]+)\)/.exec((await page.locator('.vz-img').getAttribute('style')) || '') || [])[1] || 1);
-  registra(escalaPinca > 2, 'Visor: pinça com dois dedos amplia', escalaPinca);
-  await page.waitForTimeout(400);
-  await toqueEm(200, 420); await page.waitForTimeout(80); await toqueEm(200, 420);
-  await page.waitForTimeout(150);
+  await d.desliza([60, 420], [320, 425]);
+  await d.tocaDuas(200, 420);
+  const ampliada = await visto(page);
+  await d.desliza([300, 420], [150, 420]);
+  const arrastada = await visto(page);
+  registra(ampliada.telas === 2.5 && arrastada.n === '3 de 4' && arrastada.telas === 2.5, 'Visor: toque duplo amplia; ampliada, arrastar move a foto (não troca)', { ampliada, arrastada });
+  await d.tocaDuas(200, 420);
+  const normal = await visto(page);
+  await d.pinca(195, 420);
+  const pinca = await visto(page);
+  registra(normal.telas === 1 && pinca.telas > 2, 'Visor: toque duplo de novo volta ao tamanho normal, e a pinça com dois dedos amplia', { normal, pinca });
+  await d.tocaDuas(200, 420);
+  const larguraPedida = (/** @type {string} */ u) => Number((u.match(/\/f\/[^/]+\/(\d+)/) || [])[1]);
+  registra(larguraPedida(v1.src) <= 1000 && larguraPedida(pinca.src) >= 2048, 'Visor: abre leve e, ampliada, pede a foto maior', { abre: v1.src, ampliada: pinca.src });
   registra(ehBaixarDoAlbum((await page.locator('.vz-baixar').getAttribute('href')) || ''), 'Visor: "Baixar" leva ao original daquela foto', await page.locator('.vz-baixar').getAttribute('href'));
+  await page.screenshot({ path: `${SAIDA}/390-visor.png` });
   // Voltar (botão do celular) fecha o visor e fica no resultado.
   await page.goBack();
+  await page.waitForTimeout(700);
+  registra(!(await visto(page)).aberto && page.url().endsWith('#minhas-fotos') && await page.evaluate(() => document.activeElement?.getAttribute('data-id')) === naGrade[2], 'Visor: voltar fecha a foto e fica no resultado, com o foco na foto que se via', page.url());
+  // Puxar para baixo também fecha, e não deixa rastro no histórico.
+  await page.locator('#rs-grade a').nth(0).click();
+  await abriu();
+  await d.desliza([200, 330], [205, 680]);
   await page.waitForTimeout(300);
-  registra(await page.locator('dialog.vz[open]').count() === 0 && page.url().endsWith('#minhas-fotos'), 'Visor: voltar fecha a foto e fica no resultado', page.url());
+  registra(!(await visto(page)).aberto && await page.evaluate(() => !history.state || !history.state.vz), 'Visor: puxar para baixo fecha, e o voltar seguinte não fica preso', await page.evaluate(() => history.state));
   // "Ver no evento" ainda leva à página do evento, e voltar traz o resultado.
   await page.locator('#rs-grade a').nth(1).click();
-  await page.waitForSelector('dialog.vz[open]', { timeout: 3000 }).catch(() => {});
+  await abriu();
   await page.locator('.vz-base [data-vz="ver"]').click();
   await page.waitForURL(/\/galeria\//);
   await page.goBack();
@@ -509,8 +498,9 @@ await cenario('A busca pelo rosto e a busca nas fotos no celular (v3.7.5)', asyn
   await page.waitForSelector('#bf-res:not([hidden]) #bf-grade a');
   registra(decodeURIComponent(page.url()).endsWith('#busca=bolo'), 'Busca: o endereço guarda o termo', page.url());
   await page.locator('#bf-grade a').first().click();
-  await page.waitForSelector('dialog.vz[open]', { timeout: 3000 }).catch(() => {});
-  registra((await page.locator('.vz-n').textContent().catch(() => '')) === '1 de 2', 'Visor: a busca por palavra também abre em tela cheia', await page.locator('.vz-n').textContent().catch(() => ''));
+  await abriu();
+  const daBusca = await visto(page);
+  registra(daBusca.n === '1 de 2', 'Visor: a busca por palavra também abre em tela cheia', daBusca);
   await page.locator('.vz-base [data-vz="ver"]').click();
   await page.waitForURL(/\/galeria\//);
   await page.goBack();
@@ -599,6 +589,8 @@ await cenario('Navegador embutido de app (v3.11.0, src/ui/navegador-embutido.js)
       // dela passou despercebida até a revisão de 23/12/2026.
       if (u === `https://fotos.test${GALERIA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_JS.texto });
       if (u === `https://fotos.test${GALERIA_EXTRA_JS.path}`) return route.fulfill({ status: 200, contentType: 'text/javascript', body: GALERIA_EXTRA_JS.texto });
+      const modulo = [SCRIPTS.selecao, SCRIPTS.grade, SCRIPTS.barra].find(s => u === `https://fotos.test${s.path}`);
+      if (modulo) return route.fulfill({ status: 200, contentType: 'text/javascript', body: modulo.js });
       if (/\.(png|jpe?g|webp|svg)(\?|$)|\/f\//.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
       return route.fulfill({ status: 204, body: '' });
     });
@@ -690,10 +682,12 @@ await cenario('Página inicial: chegar ao fim carrega mais eventos sozinho (v4.5
   const page = await ctx.newPage();
   /** @type {string[]} */
   const erros = [];
+  let buscas = 0, semRede = true;
   page.on('pageerror', e => erros.push(String(e).slice(0, 160)));
   await page.route('**/*', route => {
     const u = route.request().url();
     if (u === 'https://fotos.test/') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: inicio });
+    if (u.endsWith(SCRIPTS.busca.path)) { buscas++; return semRede ? route.abort() : route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.busca.js }); }
     if (/\.(png|jpe?g|webp|svg)(\?|$)|googleusercontent/.test(u)) return route.fulfill({ status: 200, contentType: 'image/png', body: PNG });
     return route.fulfill({ status: 204, body: '' });
   });
@@ -730,7 +724,44 @@ await cenario('Página inicial: chegar ao fim carrega mais eventos sozinho (v4.5
   await page.waitForTimeout(150);
   const busca = await visiveis();
   registra(busca === 11, 'Início: a busca segue filtrando (11 com "Evento 3")', busca);
+  // A busca que perdoa erro vem no primeiro toque no campo; aqui a rede falhou nessa hora.
+  const conta = () => page.evaluate(() => document.getElementById('result-count')?.textContent);
+  await page.fill('#search', 'Evneto 3');
+  await page.waitForTimeout(200);
+  const semEla = await visiveis();
+  semRede = false;
+  await page.fill('#search', 'Evneto 37');
+  await page.waitForTimeout(400);
+  const comEla = { n: await visiveis(), conta: await conta() };
+  registra(buscas >= 2 && semEla === 0 && comEla.n === 1 && comEla.conta === '1 projeto parecido', 'Início: com erro de digitação também acha; sem rede, vale a busca de antes e ela tenta de novo', { buscas, semEla, comEla });
+  await page.fill('#search', 'xadrez');
+  await page.waitForTimeout(200);
+  registra(await visiveis() === 0 && await page.locator('#no-results').isVisible(), 'Início: o que não existe continua sem resultado', await conta());
   registra(!erros.length, 'Início: sem erro de JS', erros);
+  await ctx.close();
+});
+
+await cenario('Ajuda: uma pergunta escrita do jeito da pessoa acha a resposta', async () => {
+  const pagina = String(ajudaHTML({ event: { slug: 'album', title: 'Álbum', pixChave: 'x' }, tema: '', base: '/galeria/album', nonce: 'n', contas: true }));
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  /** @type {string[]} */
+  const erros = [];
+  page.on('pageerror', e => erros.push(String(e).slice(0, 160)));
+  await page.route('**/*', route => {
+    const u = new URL(route.request().url());
+    if (u.pathname === '/galeria/album/ajuda') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: pagina });
+    if (u.pathname === SCRIPTS.busca.path) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SCRIPTS.busca.js });
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.goto('https://fotos.test/galeria/album/ajuda');
+  await page.locator('#aj-q').tap();
+  await page.waitForFunction(() => 'fotosBusca' in window);
+  const pergunta = async (/** @type {string} */ q) => { await page.fill('#aj-q', q); return page.evaluate(() => ({ abertas: [...document.querySelectorAll('details[data-q]:not([hidden])')].map(d => d.querySelector('summary')?.textContent), nada: !document.getElementById('aj-nada')?.hidden })); };
+  const baixar = await pergunta('como baixo todas as fotos'), errada = await pergunta('quanto cutsa'), nada = await pergunta('xadrez');
+  registra(baixar.abertas.includes('Como baixo uma foto?') && errada.abertas.includes('O álbum custa alguma coisa?') && baixar.abertas.length < 6, 'Ajuda: a pergunta inteira e a com erro de digitação acham a resposta', { baixar, errada });
+  registra(nada.nada && !nada.abertas.length, 'Ajuda: sem resposta, diz que não achou', nada);
+  registra(!erros.length, 'Ajuda: sem erro de JS', erros);
   await ctx.close();
 });
 

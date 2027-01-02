@@ -1,17 +1,28 @@
 // A página de um projeto (/<slug>): capa, o portão do Drive, pedido de remoção.
 
-import { escape, jsonParaScript, PERSON_LD, formatDatePT, formatDateCurta, FOOTER_CSS, CAMPOS_CSS, hojeEmSaoPaulo, youtubeMaisFrom, tagsTopoFrom, safeUrl, ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN, perfBootScript, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H, analyticsBeaconHTML } from '../utils.js';
+import { escape, jsonParaScript, FOOTER_CSS, CAMPOS_CSS, footerLegalLinksHTML, igCreditButtonHTML, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, analyticsBeaconHTML } from '../html.js';
+import { PERSON_LD, socialMetaHTML, previewDescription, OG_IMAGE_W, OG_IMAGE_H } from '../cartao.js';
+import { formatDatePT, formatDateCurta, hojeEmSaoPaulo } from '../datas.js';
+import { youtubeMaisFrom, tagsTopoFrom, safeUrl } from '../urls.js';
+import { ACCESS_DECLARATIONS, isRestrictedAccess, NOME_CONSENTIMENTO_MIN } from '../termos.js';
+import { SCRIPTS } from '../content/min.js';
+import { perfBootScript } from '../perf-pagina.js';
 import { faixaDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
 import { honeypotFieldHTML, HONEYPOT_CSS } from '../security.js';
 import { TURNSTILE_SITE_KEY, PEDIDO_PRAZO_DIAS } from '../config.js';
 import { MOTIVOS_HTML } from './motivos-remocao.js';
+import { SUBIDA_JS, PIXELS_JS } from './subida.js';
 import { pastaDoDrive, idDaCapa, comCapasVisiveis, projetoDoAutorPadrao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
+import { icone, iconeInstagram } from './icone.js';
 
 // Larguras das fotos do carrossel/hero, da menor para a maior. A última é a
 // que o servidor emite no src (e o fallback de quem não entende srcset); o
 // script da página troca o sufixo da maior pela largura da tela.
 const PHOTO_WIDTHS = [800, 1200, 1600];
+// Acima da de abertura: a foto parada sobe para a que cobre a tela, e a ampliada, para
+// a que cobre a foto ampliada (src/ui/subida.js).
+const PHOTO_MAIORES = [2048, 2560, 3200, 4096, 5120, 6400];
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 
@@ -22,7 +33,7 @@ const SITE_URL = 'https://fotos.lucafchala.com';
  * na altura da página), só que no tamanho da maioria das capas daquele
  * evento, não num 3:2 que ninguém escolheu. Qualquer capa sem medida → null,
  * e o CSS fica no 3:2 de sempre.
- * @param {import('../utils.js').Evento} event
+ * @param {import('../tipos.js').Evento} event
  * @param {string[]} photos
  * @returns {number | null}
  */
@@ -42,13 +53,13 @@ export function proporcaoDaCapa(event, photos) {
 }
 
 /**
- * @param {import('../utils.js').Evento} registro
+ * @param {import('../tipos.js').Evento} registro
  * @param {number|string} year
  * @param {string|null} analyticsToken
  * @param {string} [nonce]
  * @param {string} [driveNonce]
  * @param {string} [removalFormToken]
- * @param {import('../utils.js').Evento | null} [destaque] o álbum em destaque máximo (faixa no topo)
+ * @param {import('../tipos.js').Evento | null} [destaque] o álbum em destaque máximo (faixa no topo)
  * @param {((id: string) => string) | null} [assinaCapa] de `assinadorDeCapas`; sem ele, as capas saem do lh3
  */
 export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce = '', removalFormToken = '', destaque = null, assinaCapa = null) {
@@ -193,7 +204,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     ? `<div class="hero hero-video" id="yt-hero">
         <a class="yt-facade" href="https://www.youtube.com/watch?v=${escape(ytId)}" target="_blank" rel="noopener" data-action="playVideo" data-yt="${escape(ytId)}" aria-label="Assistir ao vídeo de ${escape(event.title)}">
           <img src="https://i.ytimg.com/vi/${escape(ytId)}/hqdefault.jpg" srcset="https://i.ytimg.com/vi/${escape(ytId)}/hqdefault.jpg 480w, https://i.ytimg.com/vi_webp/${escape(ytId)}/maxresdefault.webp 1280w" sizes="100vw" alt="" fetchpriority="high" decoding="async" data-onerror="heroImgError" data-onload="conferirCapaDeVideo">
-          <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
+          <span class="yt-play">${icone('play', { cheio: true })}</span>
         </a>
       </div>`
     : '';
@@ -212,7 +223,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
               ? `<a class="mv-lista" href="https://www.youtube.com/playlist?list=${escape(v.id)}" target="_blank" rel="noopener">${iconPlay()} Ver playlist no YouTube</a>`
               : `<a class="yt-facade" href="https://www.youtube.com/watch?v=${escape(v.id)}" target="_blank" rel="noopener" data-action="playVideo" data-yt="${escape(v.id)}" data-alvo="yt-mais-${i}" aria-label="Assistir ao vídeo ${i + 2} de ${escape(event.title)}">
               <img src="https://i.ytimg.com/vi/${escape(v.id)}/hqdefault.jpg" alt="" loading="lazy" decoding="async" data-onerror="heroImgError">
-              <span class="yt-play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></span>
+              <span class="yt-play">${icone('play', { cheio: true })}</span>
             </a>`}
           </div>`).join('')}
         </div>
@@ -241,10 +252,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         : `<div class="carousel" id="carousel">
           ${comWebp(`<img id="c-img" src="${escape(displayPhotos[0])}"${firstSrcsetAttr} alt="${escape(altDe(0))}" fetchpriority="high" decoding="async" data-onload="cImgLoad" data-onerror="cImgError" tabindex="0" role="button" aria-label="${escape(rotuloAmpliar)}" data-action="openLightbox" data-keydown="openLightbox">`)}
           <button class="c-btn c-prev" data-action="cGoPrev" aria-label="Anterior">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+            ${icone('chevronLeft', { tam: 20 })}
           </button>
           <button class="c-btn c-next" data-action="cGoNext" aria-label="Próxima">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+            ${icone('chevronRight', { tam: 20 })}
           </button>
           <div class="c-dots">${photos.map((_, i) => `<span class="c-dot${i === 0 ? ' on' : ''}" data-action="cGoto" data-i="${i}"></span>`).join('')}</div>
           <div class="c-count" id="c-count">1 / ${photos.length}</div>
@@ -649,18 +660,6 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     .cookie-notice a:hover{text-decoration:underline}
     .cookie-notice button{flex-shrink:0;min-height:44px;background:var(--cta-bg);color:var(--cta-text);border:1px solid transparent;padding:0 1rem;border-radius:8px;font-size:.8125rem;font-weight:500;cursor:pointer;transition:background-color .16s var(--ease)}
     .cookie-notice button:hover{background:color-mix(in srgb,var(--cta-bg) 88%,var(--text))}
-    /* lightbox — chrome sits on a full-bleed dark scrim, same "always dark,
-       contrast against the photo not the page" rule as the carousel controls. */
-    .lightbox-ov{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:90;display:none;align-items:center;justify-content:center}
-    .lightbox-ov.open{display:flex}
-    /* A tela inteira é a caixa, e a foto cabe nela (contain): trocar de foto
-       não mexe em layout. Clique
-       na faixa fora da foto fecha, como no fundo (lbForaDaFoto). */
-    #lb-img{width:100%;height:100%;object-fit:contain;transition:transform .2s ease;touch-action:pan-y}
-    .lb-close{position:absolute;top:1rem;right:1rem;background:rgba(0,0,0,.55);border:none;color:#fff;width:40px;height:40px;border-radius:50%;font-size:1.4rem;line-height:1;cursor:pointer;z-index:2}
-    .lb-prev{left:1rem}.lb-next{right:1rem}
-    /* right:auto: sem ele, o right do .c-count esticava o contador numa barra. */
-    #lb-count{bottom:1rem;right:auto;left:50%;transform:translateX(-50%)}
     @media (prefers-reduced-motion: reduce){
       *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
       .banner-dot{animation:none}
@@ -686,7 +685,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   <header class="hero-stage">
     ${heroHTML}
     <a href="/" class="back-pill" aria-label="Voltar para todos os projetos">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      ${icone('chevronLeft')}
       <span>Todos os projetos</span>
     </a>
   </header>
@@ -703,18 +702,18 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     <div class="drive-wrap">
       ${event.comingSoon
         ? `<button type="button" class="btn-drive btn-soon" data-action="openSoonModal">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            ${icone('clock')}
             As fotos virão em breve
           </button>`
         : temGaleria
           ? `${galeriaPublica
               ? `<a class="btn-drive" href="/galeria/${escape(event.slug)}" data-action="openGaleria">`
               : '<button type="button" class="btn-drive" data-action="openGaleria">'}
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
+            ${icone('images')}
             Ver e baixar as fotos
           ${galeriaPublica ? '</a>' : '</button>'}`
           : `<button class="btn-drive" data-action="openModal">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
+            ${icone('images')}
             ${ctaLabel}
           </button>`}
     </div>
@@ -723,7 +722,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div class="credits-title">Créditos</div>
       <div class="credits-list">
         ${event.eventCredits ? `<span>Em colaboração com: <strong>${escape(event.eventCredits)}</strong></span>` : ''}
-        ${safeUrl(event.projectUrl) ? `<a href="${escape(safeUrl(event.projectUrl))}" target="_blank" rel="noopener" class="credit-link"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg><span>${escape(event.projectUrl)}</span></a>` : ''}
+        ${safeUrl(event.projectUrl) ? `<a href="${escape(safeUrl(event.projectUrl))}" target="_blank" rel="noopener" class="credit-link">${icone('link', { tam: 16 })}<span>${escape(event.projectUrl)}</span></a>` : ''}
         ${igCreditButtonHTML('1')}
       </div>
     </div>
@@ -733,7 +732,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     <a href="/" class="footer-brand">fotos · Luca F. Chala</a>
     <div class="footer-actions-primary">
       <button class="action-btn" id="btn-share-native" style="display:none" data-action="doNativeShare">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+        ${icone('share')}
         Compartilhar
       </button>
       <!-- encodeURIComponent ANTES do escape(), e os dois são necessários: o
@@ -742,15 +741,15 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
            como fim do parâmetro — "Turma A & B" chegava como "Veja as fotos de
            Turma A " e o resto da frase, com o link, sumia. -->
       <a href="https://wa.me/?text=${escape(encodeURIComponent(`Veja as fotos de ${event.title} em ${SITE_URL.replace(/^https:\/\//, '')}/${event.slug}`))}" target="_blank" rel="noopener" class="action-btn" id="btn-share-wa">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 104 16.1L2 22z"/></svg>
+        ${icone('messageCircle')}
         WhatsApp
       </a>
       <button class="action-btn" id="btn-copy-link" style="display:none" data-action="copyLink">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        ${icone('copy')}
         <span id="copy-label">Copiar link</span>
       </button>
       <button class="action-btn" data-action="openRemModal">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        ${icone('trash2')}
         Solicitar remoção de foto
       </button>
     </div>
@@ -758,10 +757,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
   </footer>
 
   ${temGaleria ? `<button class="sticky-cta" id="sticky-cta" data-action="openGaleria">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
+    ${icone('images')}
     Ver e baixar as fotos
   </button>` : !event.comingSoon ? `<button class="sticky-cta" id="sticky-cta" data-action="openModal" aria-label="${ctaLabel}">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>
+    ${icone('images')}
     ${ctaLabel}
   </button>` : ''}
 
@@ -771,12 +770,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div class="modal-head">
         <h2 id="modal-titulo" tabindex="-1">${temGaleria ? '<span class="so-galeria">Ver e baixar as fotos</span>' : ''}<span class="so-drive">${ctaLabel}</span></h2>
         <button class="m-close" data-action="closeModal" aria-label="Fechar">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          ${icone('x', { tam: 16 })}
         </button>
       </div>
       <div class="guide-box">
         <div class="destaques">
-          ${temGaleria ? `<p class="destaque so-galeria"><span class="destaque-ic" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/><line x1="2" y1="2" x2="22" y2="22"/></svg></span><span><strong>Sem print, por favor.</strong> Baixe a foto: o print perde qualidade e resolução.</span></p>` : ''}
+          ${temGaleria ? `<p class="destaque so-galeria"><span class="destaque-ic" aria-hidden="true">${icone('cameraOff', { tam: 18 })}</span><span><strong>Sem print, por favor.</strong> Baixe a foto: o print perde qualidade e resolução.</span></p>` : ''}
           ${igCreditButtonHTML('2', 'Postou? Marque')}
         </div>
         ${temGaleria ? `<div class="so-galeria">
@@ -851,12 +850,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
           <p class="dv-msg">Esta página ficou aberta por um tempo e precisou ser atualizada. É só confirmar de novo abaixo.</p>
         </div>
         ${galeriaPublica
-          ? `<a id="galeria-link" href="/galeria/${escape(event.slug)}" class="btn-drive-go so-galeria"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg>Abrir a galeria</a>`
+          ? `<a id="galeria-link" href="/galeria/${escape(event.slug)}" class="btn-drive-go so-galeria">${icone('images')}Abrir a galeria</a>`
           : ''}
         <div id="drive-links-wrap" class="drive-locked" style="margin-top:1rem">
         ${temGaleria && !galeriaPublica
           ? `<a id="galeria-link" href="#" class="btn-drive-go so-galeria" style="margin-top:0" data-action="galeriaLink">
-              <span class="btn-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" stroke-width="1.2"/></svg></span>
+              <span class="btn-icon">${icone('images')}</span>
               <span class="btn-spin"><span class="spin"></span></span>
               Abrir a galeria
             </a>`
@@ -864,14 +863,14 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         ${event.driveUrlInstagram || hasVideos
           ? `<div class="drive-opts so-drive">
               <a id="drive-link" href="#" target="_blank" rel="noopener" class="btn-drive-opt" data-action="driveLink">
-                <span class="btn-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
+                <span class="btn-icon">${icone('externalLink')}</span>
                 <span class="btn-spin"><span class="spin"></span></span>
                 <div class="drive-opt-text">${hasVideos
                   ? '<strong>Fotos e vídeos</strong><span>Tudo, nos arquivos originais em alta qualidade</span>'
                   : '<strong>Resolução completa</strong><span>Arquivos originais em alta qualidade</span>'}</div>
               </a>
               ${event.driveUrlInstagram ? `<a id="drive-link-ig" href="#" target="_blank" rel="noopener" class="btn-drive-opt" data-action="driveLink">
-                <span class="btn-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg></span>
+                <span class="btn-icon">${iconeInstagram()}</span>
                 <span class="btn-spin"><span class="spin"></span></span>
                 <div class="drive-opt-text"><strong>Para o Instagram</strong><span>Já redimensionadas e prontas para postar</span></div>
               </a>` : ''}
@@ -882,7 +881,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
               </a>` : ''}
             </div>`
           : `<a id="drive-link" href="#" target="_blank" rel="noopener" class="btn-drive-go so-drive" data-action="driveLink">
-              <span class="btn-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></span>
+              <span class="btn-icon">${icone('externalLink')}</span>
               <span class="btn-spin"><span class="spin"></span></span>
               Ir para o Google Drive
             </a>`}
@@ -899,7 +898,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div class="modal-head">
         <h2 id="rem-titulo" tabindex="-1">Solicitar remoção de foto</h2>
         <button class="m-close" data-action="closeRemModal" aria-label="Fechar">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          ${icone('x', { tam: 16 })}
         </button>
       </div>
 
@@ -979,7 +978,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       </div>
 
       <div id="rem-success" class="rem-success" tabindex="-1" style="display:none">
-        <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" display="block" style="margin:0 auto"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></svg>
+        ${icone('circleCheck', { tam: 40, traco: 1.5 })}
         Solicitação enviada!<br>
         <span style="font-size:.8rem;color:var(--ok-text-muted)">Respondemos em até ${PEDIDO_PRAZO_DIAS} dias, no e-mail que você informou.</span>
       </div>
@@ -992,7 +991,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       <div class="modal-head">
         <h2 id="soon-titulo" tabindex="-1">Fotos em breve</h2>
         <button class="m-close" data-action="closeSoonModal" aria-label="Fechar">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          ${icone('x', { tam: 16 })}
         </button>
       </div>
       ${eventIsFuture
@@ -1001,19 +1000,6 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         <a href="/suporte" class="btn-drive-go" style="text-decoration:none">Falar comigo</a>`}
     </div>
   </div>` : ''}
-
-  <!-- LIGHTBOX -->
-  <div class="modal-ov lightbox-ov" id="lightbox" role="dialog" aria-modal="true" aria-label="Foto ampliada">
-    <button class="lb-close" id="lb-fechar" data-action="closeLightbox" aria-label="Fechar">×</button>
-    <button class="c-btn lb-prev" data-action="cGoPrev" aria-label="Anterior" style="display:none">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-    </button>
-    <img id="lb-img" alt="">
-    <button class="c-btn lb-next" data-action="cGoNext" aria-label="Próxima" style="display:none">
-      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-    </button>
-    <div class="c-count" id="lb-count" style="display:none"></div>
-  </div>
 
   <aside class="cookie-notice" id="cookie-notice" aria-label="Aviso de cookies">
     <span>Usamos cookies essenciais e medição anônima de acesso. <a href="/privacidade">Saiba mais</a>.</span>
@@ -1071,9 +1057,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       return r ? lh3 + r[2] + '=w' + r[3] + (r[4] ? '' : '-rw') : '';
     }
     // ---- escolha da largura (fim) ----
-    // Ampliar (duplo toque/clique no lightbox) troca por esta largura — igual
-    // para todo aparelho: o zoom de 2,2× pede mais pixels que a tela.
-    const PHOTO_ZOOM_W = 2400;
+    const PHOTO_MAIORES = ${JSON.stringify(PHOTO_MAIORES)};
     const ALTS = ${altsJSON};
     // As URLs como o servidor mandou (na maior largura); a da vez sai de fotoUrl().
     const PHOTOS = ${photosJSON};
@@ -1097,22 +1081,44 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       t.onerror = function() { pronto(false); };
       t.src = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
     })();
-    // URL ampliada da foto i: mesma foto, PHOTO_ZOOM_W de largura.
-    function photoZoomUrl(u) {
-      const r = ROTA_FOTO.exec(u);
-      if (r) return urlNaLargura(u, PHOTO_ZOOM_W, !r[4], LH3, PHOTO_MAX_SUFFIX);
-      if (u.indexOf(LH3) !== 0) return u;
-      return u.replace(/=w[0-9]+(-rw)?$/, function(_m, rw) { return '=w' + PHOTO_ZOOM_W + (rw || ''); });
-    }
     const ALERT_ADDED_AT = ${alertAddedAtJSON};
     const ALERT_EXPIRES  = ${alertExpiresJSON};
 
     let lastFocused = null;
-    // Foto corrente do carrossel/lightbox. Declarada aqui em cima, antes de
-    // qualquer função que a leia: o clique delegado logo abaixo já a usa.
+    // Foto corrente do carrossel. Declarada aqui em cima, antes de qualquer
+    // função que a leia: o clique delegado logo abaixo já a usa.
     let cur = 0;
-    // Lightbox ampliado? O clique delegado também lê (fora da foto só fecha sem zoom).
-    let lbZoomed = false;
+
+${SUBIDA_JS}${PIXELS_JS}    // ---- a foto que sobe de resolução ----
+    const subida = subidaDeFoto();
+    // A largura que o endereço pede; 0 = foto de fora, que não tem versões.
+    function larguraDaUrl(u) {
+      const r = ROTA_FOTO.exec(u || '');
+      const m = r ? [0, r[3]] : /=w([0-9]+)(?:-rw)?$/.exec(u || '');
+      return m ? Number(m[1]) : 0;
+    }
+    // A foto parada na página vai para a versão que cobre a caixa dela: depois de um
+    // instante, só com a rede boa, e depois do carregamento, para a maior não disputar a
+    // rede com o resto da página. Em tela cheia, quem cuida disso é o visor.
+    function sobeFoto(img) {
+      const i = cur, tem = larguraDaUrl(img.currentSrc || img.src);
+      subida.agenda(function(maior) {
+        if (!tem || !img.naturalWidth || redeLenta() || document.querySelector('.pswp')) return false;
+        const px = pixelsNaTela(img), w = larguraQueCobre(px, PHOTO_MAIORES);
+        if (px <= tem || w <= tem) return false;
+        maior.src = urlNaLargura(PHOTOS[i], w, PHOTO_WEBP, LH3, PHOTO_MAX_SUFFIX);
+        return true;
+      }, function(maior) {
+        if (cur !== i) return;
+        soltaSrcset(img);
+        img.src = maior.src;
+      });
+    }
+    function fotoParada(img) {
+      if (!img) return;
+      if (document.readyState === 'complete') sobeFoto(img);
+      else addEventListener('load', function() { sobeFoto(img); }, { once: true });
+    }
 
     // ---- Delegated handlers (CSP: no inline on* attributes) ----
     // 'load'/'error' don't bubble, but a capture-phase listener on document
@@ -1172,7 +1178,8 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     function cImgError(el) { el.style.opacity = '0'; if (window.cImgSettled) cImgSettled(); }
     document.addEventListener('error', function(e) {
       var t = e.target;
-      if (!t || !t.dataset) return;
+      // O visor cuida das fotos dele: recusada a maior, fica a que estava à vista.
+      if (!t || !t.dataset || t.closest('.pswp')) return;
       if (voltaCapa(t)) return;
       if (t.dataset.onload === 'conferirCapaDeVideo' && conferirCapaDeVideo(t, true)) return;
       if (t.dataset.onerror === 'heroImgError') heroImgError(t);
@@ -1183,11 +1190,13 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       if (!t || !t.dataset) return;
       if (t.dataset.onload === 'cImgLoad') cImgLoad(t);
       else if (t.dataset.onload === 'conferirCapaDeVideo') conferirCapaDeVideo(t, false);
+      if (t.id === 'c-img' || t.closest('.hero-foto')) fotoParada(t);
     }, true);
     // A capa pode ter falhado antes de este script existir: a rota é do próprio
     // site, e um 404 volta mais rápido que o resto da página.
     document.querySelectorAll('.hero-foto img, #c-img').forEach(function(img) {
       if (img.complete && !img.naturalWidth) voltaCapa(img);
+      else if (img.complete) fotoParada(img);
     });
     document.querySelectorAll('#yt-hero img').forEach(function(img) {
       if (img.complete) conferirCapaDeVideo(img, !img.naturalWidth);
@@ -1201,8 +1210,6 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       // no celular o toque fora é acidental e apagaria um formulário longo.
       if (t.id === 'rem-modal') { if (!remTemDados()) closeRemModal(); return; }
       if (t.id === 'soon-modal') { closeSoonModal(); return; }
-      if (t.id === 'lightbox') { closeLightbox(); return; }
-      if (t.id === 'lb-img' && !lbZoomed && lbForaDaFoto(t, e.clientX, e.clientY)) { closeLightbox(); return; }
       var el = t.closest('[data-action]');
       if (!el) return;
       switch (el.dataset.action) {
@@ -1217,7 +1224,6 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         case 'closeRemModal': closeRemModal(); break;
         case 'submitRemoval': submitRemoval(); break;
         case 'closeSoonModal': closeSoonModal(); break;
-        case 'closeLightbox': closeLightbox(); break;
         case 'toggleDriveName': toggleDriveName(); break;
         case 'retryDriveLink': retryDriveLink(); break;
         case 'showDriveEmail': showDriveEmail(); break;
@@ -1360,6 +1366,10 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     let driveTsToken   = '';
     let driveTimeout   = null;
     let driveLinkState = 'idle'; // idle | loading | ready | error
+    // Tocou em "Abrir a galeria" antes de o acesso chegar: ela abre sozinha quando ele
+    // chegar, em vez de pedir um segundo toque. Só a galeria: o Drive abre em aba nova, e
+    // aba aberta sem toque o navegador bloqueia.
+    let abreAoLiberar = false;
     let driveLinkResult = null;  // { driveUrl, driveUrlInstagram, driveUrlVideos } cached after a successful fetch
     let driveAttnTimer = null;
     // Depois de um erro, no máximo UMA tentativa sozinha; a seguinte só pelo
@@ -1426,6 +1436,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     function setModoModal(modo) {
       const m = document.getElementById('modal');
       const galeria = modo === 'galeria' && TEM_GALERIA;
+      abreAoLiberar = false;
       m.classList.toggle('modo-galeria', galeria);
       if ((!galeria || !GALERIA_LIVRE) && !portaoAtivo) {
         portaoAtivo = true;
@@ -1442,7 +1453,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       if (!document.getElementById('modal').contains(document.activeElement)) document.getElementById('modal-titulo').focus();
     }
     function onGaleriaLinkClick(e) {
-      if (driveLinkState !== 'ready') { e.preventDefault(); handleBlockedDriveClick(); return; }
+      if (driveLinkState !== 'ready') { e.preventDefault(); abreAoLiberar = handleBlockedDriveClick('só um instante: a galeria já abre'); return; }
       const gal = document.getElementById('galeria-link');
       // Liberou sem passe da galeria (servidor sem a chave da API do Drive):
       // o Drive é o caminho que sobra.
@@ -1838,10 +1849,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         const gal = document.getElementById('galeria-link');
         if (gal && data && typeof data.galeriaUrl === 'string' && data.galeriaUrl.indexOf('/galeria/') === 0) {
           gal.href = data.galeriaUrl;
+          if (abreAoLiberar) { abreAoLiberar = false; location.href = gal.href; }
         }
         focaModo();
         driveAttnTimer = setTimeout(function() { wrap.classList.add('drive-attn'); }, 7000);
       } else if (state === 'error') {
+        abreAoLiberar = false;
         wrap.classList.add('drive-locked');
         wrap.classList.remove('drive-loading');
         if (err) err.style.display = '';
@@ -1862,8 +1875,9 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       window.__driveHintTimer = setTimeout(function() { hint.style.display = 'none'; }, 3500);
     }
     // Clicked while not ready: flash the checkboxes if terms aren't accepted,
-    // otherwise it's just Turnstile/network still resolving — say so.
-    function handleBlockedDriveClick() {
+    // otherwise it's just Turnstile/network still resolving — say so. Devolve se só
+    // falta esperar.
+    function handleBlockedDriveClick(espera) {
       const c = document.getElementById('drive-consent');
       const decl = document.getElementById('drive-declaration');
       const acceptOk = !!(c && c.checked) && (!decl || decl.checked);
@@ -1875,10 +1889,12 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       } else if (faltaNome()) {
         showDriveHint('escreva o seu nome acima para liberar');
       } else {
-        showDriveHint('só um instante, o acesso ainda está carregando');
+        showDriveHint(espera || 'só um instante, o acesso ainda está carregando');
+        return true;
       }
+      return false;
     }
-    // Mesma regra de nomeDeConsentimento() no servidor (src/utils.js), presa
+    // Mesma regra de nomeDeConsentimento() no servidor (src/termos.js), presa
     // por um teste de par: 2+ caracteres, ao menos uma letra.
     function nomeOk(v) {
       const s = String(v || '').trim();
@@ -1903,6 +1919,11 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         i.setAttribute('aria-describedby', 'drive-name-nota');
       }
     }
+    // Nome escrito: o recado que o pedia some na hora, sem esperar sair do campo.
+    document.addEventListener('input', function(e) {
+      const i = document.getElementById('drive-name');
+      if (e.target === i && nomeExigido && nomeOk(i.value)) document.getElementById('drive-gate-hint').style.display = 'none';
+    });
     function faltaNome() {
       const i = document.getElementById('drive-name');
       return nomeExigido && driveTsToken === 'noscript' && !nomeOk(i ? i.value : '');
@@ -1931,6 +1952,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     }
     function closeModal() {
       portaoAtivo = false;
+      abreAoLiberar = false;
       document.getElementById('modal').classList.remove('open');
       document.body.style.overflow = '';
       clearDriveAttn();
@@ -1992,7 +2014,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
     function cGoto(n) {
       if (!PHOTOS.length) return;
       cur = ((n % PHOTOS.length) + PHOTOS.length) % PHOTOS.length;
-      lbResetZoom();
+      subida.larga();
       const img = document.getElementById('c-img');
       const car = document.getElementById('carousel');
       if (img) {
@@ -2011,84 +2033,42 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       const cnt = document.getElementById('c-count');
       if (cnt) cnt.textContent = (cur + 1) + ' / ' + PHOTOS.length;
       preloadAround();
-      const lb = document.getElementById('lightbox');
-      if (lb && lb.classList.contains('open')) {
-        const lbImg = document.getElementById('lb-img'); if (lbImg) { lbImg.src = fotoUrl(cur); lbImg.setAttribute('alt', ALTS[cur] || ''); }
-        const lbCnt = document.getElementById('lb-count'); if (lbCnt) lbCnt.textContent = (cur + 1) + ' / ' + PHOTOS.length;
-      }
     }
     function cGo(dir) { if (window.perfCount) window.perfCount('navCount'); cGoto(cur + dir); }
 
-    // ---- Lightbox (preview photos only — not the Drive delivery flow) ----
-    let lbLastFocused = null;
+    // ---- A foto em tela cheia (src/navegador/visor.js, o PhotoSwipe da galeria) ----
+    let visorPedido = null;
+    function trazVisor() {
+      if (!visorPedido) visorPedido = new Promise(function(ok, falha) {
+        const s = document.createElement('script');
+        s.src = '${SCRIPTS.visor.path}';
+        s.onload = function() { ok(window.fotosVisor); };
+        s.onerror = function() { visorPedido = null; s.remove(); falha(new Error('rede')); };
+        document.head.appendChild(s);
+      });
+      return visorPedido;
+    }
     function openLightbox(i) {
       if (!PHOTOS.length) return;
-      lbLastFocused = document.activeElement;
-      document.getElementById('lightbox').classList.add('open');
-      document.body.style.overflow = 'hidden';
-      document.querySelector('.lb-prev').style.display = PHOTOS.length > 1 ? '' : 'none';
-      document.querySelector('.lb-next').style.display = PHOTOS.length > 1 ? '' : 'none';
-      document.getElementById('lb-count').style.display = PHOTOS.length > 1 ? '' : 'none';
-      lbResetZoom();
-      cGoto(i);
-      // O foco entra no visualizador: sem isto, o Tab andava pela página atrás.
-      document.getElementById('lb-fechar').focus();
+      const img = /** @type {HTMLImageElement | null} */ (document.querySelector('.hero-foto img, #c-img'));
+      trazVisor().then(function(v) {
+        return v.abre(PHOTOS.map(function(_, k) {
+          return {
+            url: function(w) { return urlNaLargura(PHOTOS[k], w, PHOTO_WEBP, LH3, PHOTO_MAX_SUFFIX); },
+            mini: function() { return (k === cur && img && img.currentSrc) || fotoUrl(k); },
+            get el() { return k === cur ? img : null; }, alt: ALTS[k] || ''
+          };
+        }), i, {
+          leves: PHOTO_WS, maiores: PHOTO_MAIORES, ciclo: true, aoFalhar: capasNoLh3,
+          // A página acompanha: ao fechar, é a foto que se via.
+          aoTrocar: function(k) { if (k !== cur) { if (window.perfCount) window.perfCount('navCount'); cGoto(k); } }
+        });
+      }).catch(function() { /* sem rede, a foto da página continua */ });
     }
-    function closeLightbox() {
-      document.getElementById('lightbox').classList.remove('open');
-      document.body.style.overflow = '';
-      lbResetZoom();
-      if (lbLastFocused && lbLastFocused.focus) lbLastFocused.focus();
-    }
-    // O <img> do lightbox ocupa a tela inteira e a foto, com object-fit:
-    // contain, só parte dela: o clique na faixa escura ao redor é "fora".
-    function lbForaDaFoto(img, x, y) {
-      const r = img.getBoundingClientRect();
-      const nw = img.naturalWidth, nh = img.naturalHeight;
-      if (!nw || !nh || !r.width || !r.height) return false;
-      const k = Math.min(r.width / nw, r.height / nh);
-      const w = nw * k, h = nh * k;
-      const l = r.left + (r.width - w) / 2, t = r.top + (r.height - h) / 2;
-      return x < l || x > l + w || y < t || y > t + h;
-    }
-    function lbResetZoom() {
-      lbZoomed = false;
-      const img = document.getElementById('lb-img');
-      if (img) { img.style.transform = ''; img.style.transformOrigin = ''; }
-    }
-    function lbToggleZoom(x, y) {
-      const img = document.getElementById('lb-img');
-      if (!img) return;
-      lbZoomed = !lbZoomed;
-      if (lbZoomed) {
-        // Mais pixels para o zoom, em qualquer aparelho. Navegar volta ao
-        // tamanho de tela (cGoto troca o src).
-        const alta = photoZoomUrl(fotoUrl(cur));
-        if (img.getAttribute('src') !== alta) img.src = alta;
-        const r = img.getBoundingClientRect();
-        img.style.transformOrigin = ((x - r.left) / r.width * 100) + '% ' + ((y - r.top) / r.height * 100) + '%';
-        img.style.transform = 'scale(2.2)';
-      } else { img.style.transform = ''; }
-    }
-    (function() {
-      const lbImg = document.getElementById('lb-img');
-      if (!lbImg) return;
-      let lbTx = 0, lbTy = 0, lbLastTap = 0, lbFimToque = 0;
-      // O celular também gera dblclick depois do toque duplo: desfazia o zoom.
-      lbImg.addEventListener('dblclick', e => { if (Date.now() - lbFimToque > 800) lbToggleZoom(e.clientX, e.clientY); });
-      lbImg.addEventListener('touchstart', e => { lbTx = e.touches[0].clientX; lbTy = e.touches[0].clientY; }, { passive: true });
-      lbImg.addEventListener('touchend', e => {
-        const now = Date.now(), t = e.changedTouches[0];
-        lbFimToque = now;
-        // Só dedo parado conta como toque: dois deslizes rápidos não ampliam.
-        const parado = Math.abs(t.clientX - lbTx) < 12 && Math.abs(t.clientY - lbTy) < 12;
-        if (parado && now - lbLastTap < 300) { lbToggleZoom(t.clientX, t.clientY); lbLastTap = 0; return; }
-        lbLastTap = parado ? now : 0;
-        if (lbZoomed) return;
-        const dx = lbTx - t.clientX;
-        if (Math.abs(dx) > 40 && PHOTOS.length > 1) cGo(dx > 0 ? 1 : -1);
-      });
-    })();
+    // O dedo (ou o mouse) na foto já chama o visor: quando o toque termina, ele está pronto.
+    document.querySelectorAll('.hero-foto img, #c-img').forEach(function(img) {
+      img.addEventListener('pointerdown', function() { trazVisor().then(function(v) { return v.prepara(); }).catch(function() { /* o clique tenta de novo */ }); });
+    });
     const car = document.getElementById('carousel');
     if (car) {
       let tx = 0;
@@ -2283,7 +2263,6 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
       if (open.id === 'modal') closeModal();
       else if (open.id === 'rem-modal') closeRemModal();
       else if (open.id === 'soon-modal') closeSoonModal();
-      else if (open.id === 'lightbox') closeLightbox();
     }
     document.addEventListener('keydown', function(e) {
       var open = document.querySelector('.modal-ov.open');
@@ -2299,7 +2278,7 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
         else if (!e.shiftKey && (fora || a === last)) { e.preventDefault(); first.focus(); }
         return;
       }
-      if ((!open || open.id === 'lightbox') && PHOTOS.length > 1) {
+      if (!open && !document.querySelector('.pswp') && PHOTOS.length > 1) {
         if (e.key === 'ArrowLeft') cGo(-1);
         else if (e.key === 'ArrowRight') cGo(1);
       }
@@ -2374,15 +2353,15 @@ export function eventHTML(registro, year, analyticsToken, nonce = '', driveNonce
 
 /** @param {number} size */
 function camIcon(size) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M9 5l1.5-2h3L15 5"/></svg>`;
+  return icone('camera', { tam: size, traco: 1.25 });
 }
 
 /** @param {number} size */
 function clockIcon(size) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+  return icone('clock', { tam: size, traco: 1.25 });
 }
 
 // Triângulo de "play" — marca de vídeo no selo da página e na opção do portão.
 function iconPlay() {
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  return icone('play', { cheio: true });
 }

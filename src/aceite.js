@@ -1,12 +1,14 @@
 // Grava um aceite de texto (busca pelo rosto, envio, evento da turma) no
 // registro de consentimento.
 
-import { generateId, noteDegraded, TERMS_VERSION, ACCESS_TYPES } from './utils.js';
+import { generateId } from './slug.js';
+import { noteDegraded } from './degradacao.js';
+import { TERMS_VERSION, ACCESS_TYPES } from './termos.js';
 import { getTermsHash } from './consentimento.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**

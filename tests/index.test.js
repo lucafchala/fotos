@@ -1,7 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import worker, { mergeRestore, buildBackup, trimRequests, normalizeEventFields, cronStale, auditSite, driveTarget } from '../src/index.js';
 import { DEFAULT_EVENT } from '../src/config.js';
-import { saveEvents, readCounter, RESERVED_SLUGS } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { readCounter } from '../src/contadores.js';
+import { RESERVED_SLUGS } from '../src/slug.js';
 import { galleryHTML } from '../src/ui/gallery.js';
 import { eventHTML } from '../src/ui/event.js';
 import { withDurableObjects } from './helpers/do.js';
@@ -554,7 +556,7 @@ describe('pasta só de vídeos', () => {
 
 describe('slugs reservados pelas rotas fixas', () => {
   it('toda rota comparada por igualdade (`path === \'/x\'`) está em RESERVED_SLUGS', () => {
-    // A lista mora em utils.js e as rotas em index.js — duas cópias da mesma
+    // A lista mora em slug.js e as rotas em index.js — duas cópias da mesma
     // regra. Este teste é o que as mantém concordando: uma rota nova de um
     // segmento que não entre na lista reprova aqui, antes de um projeto com
     // aquele slug sumir atrás dela.
@@ -651,7 +653,7 @@ describe('saveEvents com a escrita recusada', () => {
   it('não deixa o isolate servir como lista um valor que o KV não gravou', async () => {
     // Isolate frio: o cache de módulo é justamente o que está sob teste.
     vi.resetModules();
-    const utils = await import('../src/utils.js');
+    const utils = await import('../src/projetos.js');
     const store = new Map([['events', JSON.stringify([{ id: 'a', slug: 'velho' }])]]);
     const kv = {
       async get(k) { return store.get(k) ?? null; },

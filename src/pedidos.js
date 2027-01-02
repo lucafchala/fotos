@@ -1,4 +1,5 @@
-import { generateId, noteDegraded } from './utils.js';
+import { generateId } from './slug.js';
+import { noteDegraded } from './degradacao.js';
 
 // ---------------------------------------------------------------------------
 // Pedidos de remoção (LGPD) — um registro por chave (#198)

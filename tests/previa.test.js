@@ -4,7 +4,11 @@ import {
   ehPrevia, comFaixa, MODOS_TURNSTILE, SIMULACOES, LIMITES_DO_APARELHO, ATRASO_LENTO_MS, ESPERA_LOTADO_S,
   CHAVE_RESEND_RECUSADA, CHAVE_DRIVE_RECUSADA, envSimulado, simulacoes, metricasDeExemplo, relogioDaPrevia,
 } from '../src/previa.js';
-import { saveEvents, getEvents, corpoResend, checkRateLimit, degradedHealth, resetDegraded, hojeEmSaoPaulo } from '../src/utils.js';
+import { saveEvents, getEvents } from '../src/projetos.js';
+import { corpoResend } from '../src/email.js';
+import { checkRateLimit } from '../src/limites.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
+import { hojeEmSaoPaulo } from '../src/datas.js';
 import { TURNSTILE_SITE_KEY, VERSAO, FORM_LIMIT_PER_HOUR, FORM_TOKEN_TTL_SECS, FORM_TOKEN_MIN_AGE_SECS } from '../src/config.js';
 import { signToken } from '../src/security.js';
 import { withDurableObjects } from './helpers/do.js';

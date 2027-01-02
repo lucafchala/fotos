@@ -74,7 +74,7 @@ O design é totalmente dark (`#0a0a0a` base, `#f0ebe5` texto), fonte Inter servi
 | CI/CD | GitHub Actions (`deploy.yml`: lint, tipos e testes → migrações D1 → versão sem tráfego → promoção → **smoke em produção** → reversão automática se reprovar → tag; `checks.yml`: lint, tipos, testes, cobertura, bundle dry-run) |
 | Retenção | A execução das 03:00 UTC do cron (`scheduled`) apaga solicitações de remoção resolvidas > 180 dias, entre outras podas |
 | Fontes | Inter variável (SIL OFL 1.1), servido pela própria origem em `/fonts/` — nenhuma fonte de terceiro |
-| Imagens | Hospedadas no Google Drive, servidas via `lh3.googleusercontent.com/d/<fileId>`; as da galeria e as capas da página de projeto (6.13.0) passam pela rota `/f/` do site, com cópia no R2. A galeria e a página de projeto pedem a largura da tela (`=w800`/`=w1200`/`=w1600`, srcset + script) e WebP (`-rw`) para quem decodifica; o zoom do lightbox pede `=w2400` |
+| Imagens | Hospedadas no Google Drive, servidas via `lh3.googleusercontent.com/d/<fileId>`; as da galeria e as capas da página de projeto (6.13.0) passam pela rota `/f/` do site, com cópia no R2. A galeria e a página de projeto pedem a largura da tela (`=w800`/`=w1200`/`=w1600`, srcset + script) e WebP (`-rw`) para quem decodifica; em tela cheia e ampliada, a foto sobe até 6400 |
 | Analytics | Cloudflare Web Analytics beacon (opcional, controlado por `CF_ANALYTICS_TOKEN`) |
 | Anti-bot | Cloudflare Turnstile (modo *managed*) protege os formulários e a liberação do link do Drive |
 | Consentimento | Aceite dos Termos antes do acesso ao Drive, registrado em D1 (`image_use_consent`), retenção ~5 anos |
@@ -122,6 +122,7 @@ npm run build:fonts
 #    bibliotecas vendorizadas — mesmo contrato das fontes.
 npm run build:vendor
 npm run build:icons     # só quando src/content/icon-svg.js mudar
+npm run build:lucide    # depois de usar um ícone novo da Lucide (src/ui/icone.js)
 
 # 4. Subir o dev server
 npm run dev
@@ -824,9 +825,13 @@ Todo POST passa pelo portão de CSRF. Armadilhas do controle de acesso: [`.claud
 | POST | `/api/galeria/faixa` | dono | A foto marcada (ou desmarcada) na faixa da página do projeto (`faixaFotos`, até 24) |
 | GET | `/api/metrics/fotos` | dono | As 10 fotos mais baixadas (total e 90 dias) |
 | GET | `/dashboard/relatorio/<slug>` | dono | O relatório do projeto para o cliente (A4, para imprimir ou salvar em PDF) |
+| GET | `/galeria/<slug>/mosaico` (no domínio do álbum, `/mosaico`) | quem vê o álbum | O [mosaico da turma](./ALBUM.md#o-mosaico-da-turma-6370) (6.37.0). Sem um publicado, leva ao álbum; para o dono, é onde se monta |
+| GET | `…/mosaico/<versão>/<pedaço>` | quem vê o álbum | `<nível>-<x>-<y>` (um ladrilho), `c<bloco>` (as fotos das células), `indice` (para "Me achar"), `cartao` (a prévia do link) e `mini`. 404 no ladrilho fino com foto oculta ou fora do álbum |
+| GET | `/api/mosaico/fotos?slug=` e `/api/mosaico/alvo?slug=` | dono | As fotos que podem entrar, com as cores; e a foto da turma usada, para montar de novo |
+| POST, DELETE | `/api/mosaico?slug=` | dono | Publicar (o corpo é o pacote, até 40 MB) e tirar do ar |
 | GET | `/painel.<hash>.js` e `/galeria-extra.<hash>.js` | qualquer um | O JS do painel e a folha de download da galeria, imutáveis e minificados (`npm run build:min`) |
 
-Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEmail`/`controleAprovacao` e `controleDias`, `disponivelAte`, `lancarContagem`, `faixaFotos`, `galeriaAjusteHorario`, `buscaLeituras`.
+Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEmail`/`controleAprovacao` e `controleDias`, `disponivelAte`, `lancarContagem`, `faixaFotos`, `galeriaAjusteHorario`, `buscaLeituras`. Fora dele, `mosaico` (6.37.0): a versão, a grade e o tipo do mosaico publicado, gravado só por `/api/mosaico`.
 
 ### Autenticadas (cookie `__Host-session` válido)
 
@@ -850,7 +855,7 @@ Campos novos do projeto (todos em `DEFAULT_EVENT`): `controleSenha`/`controleEma
 | GET | `/galeria/<slug>/baixar/<id>?v=redes\|max` | Download de uma foto, com a imagem **sem alteração** (só mudam metadados: no JPEG, a data vira a do download; em JPEG, HEIC, AVIF e nos formatos TIFF, como o DNG do iPhone, **sai a posição do GPS**, `src/sem-posicao.js`; o nome é o do Drive, ou o amigável quando o projeto liga `nomesAmigaveis`): `max` = o original da pasta do projeto, pela Drive API (chave só no servidor); `redes` = o arquivo de mesmo nome da pasta do Instagram do projeto (`driveUrlInstagram`), também pela Drive API. `<id>` é sempre o da foto na galeria; o do arquivo do Instagram sai da listagem do servidor, nunca do pedido. Foto fora da pasta do projeto, sem par no Instagram ou sem pasta do Instagram: 404 sem buscar nada (não é proxy aberto). Mesma regra de quem vê da galeria; foto oculta: 404 para o público. `Disallow` no `robots.txt` e `X-Robots-Tag: noindex` em toda resposta |
 | GET | `/api/pastas?slug=<projeto>` | "Pastas e links…" do painel (401 sem sessão; 404 projeto desconhecido; `no-store`): `{slug, titulo, aprovacao, raiz, site, outras, itens, truncada, erro, soltas, soltasMais}` — `itens` são as subpastas de primeiro nível com `filhas` (as de dentro), lidas na hora por `arvoreDePastas` (`src/drive.js`; 1 chamada à raiz + 1 por subpasta, até `PAINEL_PASTAS_MAX`/`_PAGO`); Drive fora do ar devolve 200 com `raiz` e `erro`. `soltas`: fotos e vídeos direto na raiz de uma galeria por capítulos (`fotosSoltas`, 1 chamada a mais; `soltasMais` = o número é o mínimo) |
 | GET | `/api/pasta-fotos?slug=<projeto>[&cap=<capítulo>][&de=<n>]` | "Escolher do Drive" do painel (#217; 401 sem sessão; 404 projeto ou capítulo desconhecido; 502 com a explicação quando o Drive falha; `no-store`): `{caps, fotos: [{id, k, nome}], total, proximo}`, em partes de `PASTA_FOTOS_POR_VEZ` (120). Usa a mesma listagem guardada da galeria, então abrir a janela não relê o Drive; sem vídeos nem ocultas. Com capítulos e sem `cap`, só `caps` vem preenchido |
-| GET | `/api/qr?slug=<projeto>[&cap=<capítulo>]` | QR code do link da galeria (painel; 401 sem sessão): `{slug, url, titulo, destino, n, linhas, capitulos}`, a matriz como linhas de "0"/"1" (gerador próprio em `src/qr.js`, ISO 18004 até 213 bytes; o pior link do painel, com slugs no teto de 60, tem ~160 — `tests/qr.test.js` prende a conta); sem `cap`, projeto com capítulos devolve o índice e a lista de capítulos; o PNG e o SVG são montados no navegador do dono |
+| GET | `/api/qr?slug=<projeto>[&cap=<capítulo>]` | QR code do link da galeria (painel; 401 sem sessão): `{slug, url, titulo, destino, icone, cor, capitulos}`; sem `cap`, projeto com capítulos devolve o índice e a lista de capítulos. O PNG e o SVG, com a marca no meio, são montados no navegador do dono (`src/navegador/qr.js`, com o qr-code-styling) |
 | POST | `/api/galeria/ocultar` | Oculta ou mostra uma foto da galeria (`{slug, foto, oculta}`): 401 sem sessão do painel, 400 para foto inválida ou `oculta` não booleano, 404 para projeto inexistente, 409 acima do teto de 500 (`GALERIA_MAX_OCULTAS`) ou ao mostrar de novo uma foto removida a pedido (6.26.0); devolve `{ocultas}` |
 | POST | `/api/galeria/remocao` | "Pedir remoção desta foto" da galeria (visitante; `{slug, foto, email, motivo, mensagem, cf-turnstile-response, token, ts, company_website}`): confere o token do formulário, o Turnstile e as regras de acesso do álbum (família/privado exigem o passe ou o token da página dele; "Em breve" é 404), exige a foto na listagem (404) e registra o pedido no painel e por e-mail; **não oculta a foto** (o dono decide). Devolve `{ok}`; acima de 30 pedidos/IP/dia: no plano pago o pedido vai ao painel e por e-mail (no gratuito, só por e-mail) até mais 200; depois, 429 |
 | GET | `/galeria/<slug>/enviar` (no domínio do álbum, `/enviar`) | Página "Mandar suas fotos" (v4.0.0, [`docs/ENVIO.md`](./ENVIO.md)): só com o envio ligado, álbum público por capítulos que o visitante pode ver e pasta de envio nos créditos; senão 404 (503 com o Drive fora). `?evento=<cap>` pré-escolhe o evento. `private, no-store`, `noindex` |
@@ -973,7 +978,7 @@ política a bloqueia). A CI recusa um `<script>` sem nonce no código-fonte
 
 ## Páginas públicas
 
-Todas as páginas públicas (`/`, `/<slug>`, `/sobre`, `/equipamentos`, `/termos`, `/privacidade`, `/suporte`, `/legal` e `/legal/<documento>`) compartilham um rodapé gerado por `footerLegalLinksHTML()` (`src/utils.js`): links Sobre/Equipamento/Suporte/Legal/Código-fonte + linha de copyright com o ano calculado em tempo de request (`© {ano} Luca Ferriani Chala. Todos os direitos reservados.`, com o nome levando a lucafchala.com; sempre correto, sem cron). A função não tem ponto de extensão: já teve um parâmetro `extra`, usado por um único chamador (o "Ver tour novamente" da página de projeto), e ele saiu junto com o tour — rodapé que varia por página é exatamente o que este bloco compartilhado existe para impedir. "Sugestões" propositalmente **não** entrou nesse rodapé (ficaria apertado); vive só no aviso de nova interface, abaixo. A galeria e a página de projeto também mostram, no topo, um **aviso dispensável de "nova interface"** (`updateBannerHTML()`, mesmo `src/utils.js`) com links "Reportar" e "Tem uma sugestão?" para `/suporte?tema=bug` e `/suporte?tema=sugestao` (pré-preenchem a mensagem do formulário); a dispensa é lembrada via `localStorage['fotos:update_banner_dismissed']`, por página (cada uma escuta o próprio botão de fechar). Todas as oito páginas também trazem, comentados no `<head>` (sem efeito nenhum até serem descomentados e preenchidos com um ID real), placeholders prontos pra Microsoft Clarity; a galeria ganha ainda um placeholder de verificação do Google Search Console.
+Todas as páginas públicas (`/`, `/<slug>`, `/sobre`, `/equipamentos`, `/termos`, `/privacidade`, `/suporte`, `/legal` e `/legal/<documento>`) compartilham um rodapé gerado por `footerLegalLinksHTML()` (`src/html.js`): links Sobre/Equipamento/Suporte/Legal/Código-fonte + linha de copyright com o ano calculado em tempo de request (`© {ano} Luca Ferriani Chala. Todos os direitos reservados.`, com o nome levando a lucafchala.com; sempre correto, sem cron). A função não tem ponto de extensão de propósito: rodapé que varia por página é o que este bloco existe para impedir.
 
 Todas as páginas públicas respeitam **`prefers-color-scheme`** automaticamente — sem toggle manual (o experimental foi removido em fase anterior e não volta). Cada arquivo declara seu próprio conjunto de variáveis CSS (`:root{...}` + `@media(prefers-color-scheme:light){:root{...}}`), sem CSS compartilhado entre páginas — mesmo padrão de "cada página é seu próprio template literal" já usado no resto do projeto. Chrome sobreposto a uma foto (pill de voltar, setas/dots/contador do carrossel, badges do card) fica sempre escuro/translúcido nos dois temas, porque a função dele é contraste contra a foto, não contra a página. Os botões de CTA ("Acessar fotos", "Ir para o Drive", "Enviar mensagem") usam a cor de destaque dourada como fundo nos dois temas (`--cta-bg`/`--cta-text`) — mesma cor de marca em vez de inverter pra uma pílula preto/branco conforme o tema. O dashboard admin **não** foi incluído nesse trabalho — continua só escuro.
 
@@ -995,8 +1000,8 @@ Todas as páginas públicas respeitam **`prefers-color-scheme`** automaticamente
 Arquivo grande (~40 KB) porque inclui HTML + CSS + JS inline. Componentes:
 
 - **Banner de novas fotos** (se `photosAlert.active` e dentro da janela de expiração): "Novas fotos adicionadas — há X minutos/horas/dias", atualizado em JS a cada 60s.
-- **Fotos de capa por aparelho**: a 1ª foto vem num `<picture>` com `srcset` 800/1200/1600 (`sizes="100vw"`) em WebP e JPEG; o navegador escolhe a menor largura que cobre a tela em **pixels físicos** antes de qualquer JS rodar. O carrossel e o lightbox usam a mesma escada para cada foto (`fotoUrl()`, refeita a cada troca com a janela de agora — celular deitado pede mais), WebP decidido por decodificação de verdade (não por user-agent — Android e iPhone pelo mesmo critério). Duplo toque no lightbox pede `=w2400` para todos. Com economia de dados (`navigator.connection.saveData`) ou 2G, as vizinhas não são pré-carregadas — a foto da vez continua na mesma qualidade. Medido em out/2026: celular baixava 3 × `=w1600` (~756 KiB cada) só para abrir a página. `npm run verifica:evento` confere tudo isso por aparelho.
-- **Capas pela rota do site (6.13.0, #137)**: `capaDoSite()` (`src/foto-rota.js`) troca o endereço do lh3 por `/f/<id>/<largura>[j]?k=<slug>.<assinatura>` (`j` = JPEG). `assinadorDeCapas()` (`src/foto-copias.js`) assina antes de montar o HTML, e só o que a rota serve ao público: "Em breve" e URL de fora do Google seguem como antes; a capa oculta não sai em lugar nenhum (6.13.1). Se a imagem falhar, o ouvinte de `error` da página (`voltaCapa`) pede a mesma foto, largura e formato ao lh3, e o carrossel para de usar a rota até recarregar. `CAPAS_NO_SITE = "0"` desliga. Desde a 6.14.1 a **home** (grade e destaque) faz o mesmo: `assinaturasDasCapas()` assina os álbuns listados, e a volta ao lh3 mora em `perfBootScript()` (`src/utils.js`), imagem por imagem. O **cartão de link** da home e da página do projeto usa `/f/<id>/og` (`capaDoCartaoDeLink()`): o recorte 1200×630 em JPEG, com cópia em `w/<id>/og.jpg`. Desde a 6.18.2 o cartão da **galeria, do índice e do álbum** também (`cartaoPeloSite()`), sempre pela rota, como as fotos deles: quem diz o que pode sair é a assinatura da página, e `CAPAS_NO_SITE` não mexe nisso. Só a espera ("Em breve") continua no lh3 para o `og:image`.
+- **Fotos de capa por aparelho**: a 1ª foto vem num `<picture>` com `srcset` 800/1200/1600 (`sizes="100vw"`) em WebP e JPEG; o navegador escolhe a menor largura que cobre a tela em **pixels físicos** antes de qualquer JS rodar. O carrossel usa a mesma escada para cada foto (`fotoUrl()`, refeita a cada troca com a janela de agora — celular deitado pede mais), WebP decidido por decodificação de verdade (não por user-agent — Android e iPhone pelo mesmo critério). Em tela cheia quem mostra é o PhotoSwipe (`src/navegador/visor.js`, 6.37.0): abre na largura que já veio, sobe com a foto parada ou ampliada, e o carrossel acompanha a foto que se vê. Com economia de dados (`navigator.connection.saveData`) ou 2G, as vizinhas não são pré-carregadas — a foto da vez continua na mesma qualidade. Medido em out/2026: celular baixava 3 × `=w1600` (~756 KiB cada) só para abrir a página. `npm run verifica:evento` confere tudo isso por aparelho.
+- **Capas pela rota do site (6.13.0, #137)**: `capaDoSite()` (`src/foto-rota.js`) troca o endereço do lh3 por `/f/<id>/<largura>[j]?k=<slug>.<assinatura>` (`j` = JPEG). `assinadorDeCapas()` (`src/foto-copias.js`) assina antes de montar o HTML, e só o que a rota serve ao público: "Em breve" e URL de fora do Google seguem como antes; a capa oculta não sai em lugar nenhum (6.13.1). Se a imagem falhar, o ouvinte de `error` da página (`voltaCapa`) pede a mesma foto, largura e formato ao lh3, e o carrossel para de usar a rota até recarregar. `CAPAS_NO_SITE = "0"` desliga. Desde a 6.14.1 a **home** (grade e destaque) faz o mesmo: `assinaturasDasCapas()` assina os álbuns listados, e a volta ao lh3 mora em `perfBootScript()` (`src/perf-pagina.js`), imagem por imagem. O **cartão de link** da home e da página do projeto usa `/f/<id>/og` (`capaDoCartaoDeLink()`): o recorte 1200×630 em JPEG, com cópia em `w/<id>/og.jpg`. Desde a 6.18.2 o cartão da **galeria, do índice e do álbum** também (`cartaoPeloSite()`), sempre pela rota, como as fotos deles: quem diz o que pode sair é a assinatura da página, e `CAPAS_NO_SITE` não mexe nisso. Só a espera ("Em breve") continua no lh3 para o `og:image`.
 - **Hero**: sem mais a barra "todos os projetos" acima da foto (antigo `<header>` removido) — um pill semitransparente com blur (`.back-pill`), sobreposto no canto superior esquerdo do hero, leva de volta para `/` (carregando o filtro da galeria de onde veio, se aplicável — ver seção da galeria), legível sobre qualquer foto. Se `comingSoon`, mostra placeholder com ícone de relógio + "Em breve". Se 0 fotos, ícone de câmera. Se 1 foto, hero único. Foto única e carrossel ficam numa **caixa 3:2 (teto de 72vh) reservada antes de a foto chegar**, com a foto inteira dentro (`object-fit: contain`, nunca cortada) — sem ela a página descia quando a capa carregava (CLS 0,334 no PageSpeed, #141); desde a 4.1.0 (#254) a caixa tem a **proporção medida** da capa (`capasProporcao`: largura/altura por ID do Drive, medido em `imageMediaMetadata` quando o dono cria ou salva o evento — `medeCapas` em `src/drive.js`, uma chamada por capa *nova*, nenhuma por visita; carrossel usa a mediana, para a caixa não mudar de altura entre fotos; `proporcaoDaCapa` em `src/ui/event.js`). Capa sem medida (chave do Drive ausente, erro da API, evento antigo ainda não salvo) cai no 3:2 de antes. O restore de backup filtra o campo por `normalizaProporcoes`. Se ≥ 2, **carrossel** com botões anterior/próxima, dots, contador (1/N), e swipe touch (`touchstart`/`touchend` com threshold 40px). Tocar/clicar em qualquer foto de preview abre um **lightbox** em tela cheia (setas/swipe para navegar, double-tap ou duplo clique para zoom 2.2×, Escape/fundo/botão fecha) — é só visualização das fotos de prévia já embutidas na página, não tem download nem substitui o fluxo do Drive.
 - **Conteúdo**: data, título grande, descrição longa opcional (`white-space: pre-wrap`, sem espaço morto quando ausente), botão "Acessar fotos" (pulso sutil de atenção se ficar ~11s sem clique).
 - **Modal "Acessar fotos"** (gate real, verificado no servidor): termos + botão de acesso aparecem **juntos e imediatamente** ao abrir — o Turnstile já foi pré-carregado de forma invisível assim que a página abriu (`execution:'execute'`), então normalmente já está pronto; não há mais uma tela de "Carregando…" escondendo os termos. O botão fica visível mas com cor "desabilitada" até o link real chegar; o ícone vira um spinner assim que os termos/declaração são aceitos — não só durante a requisição, mas também no intervalo em que só falta o Turnstile liberar um token (`maybeFetchDriveLink()` acende o spinner nos dois casos). O botão continua clicável nesse intervalo (não trava por CSS); clicar antes de aceitar os termos faz a caixa de aceite piscar e mostra "você precisa aceitar os termos e declarações primeiro" por ~3,5s, e clicar depois de aceitar mas antes do link estar pronto mostra "só um instante, o acesso ainda está carregando" pelo mesmo período (mensagens só aparecem reagindo ao clique, nunca ficam fixas). Assim que Turnstile + Termos estão OK, o link real é buscado automaticamente em `POST /api/drive-link` (sem esperar clique extra); uma vez pronto, um pulso sutil chama atenção se ficar alguns segundos sem clique. Erro de verificação mostra mensagem compacta com opção de tentar de novo **ou receber um código por e-mail** (último recurso, `/api/drive-code`) — a página repete sozinha **uma** vez num erro comum e nunca num 429; no 429 (público inteiro no mesmo Wi-Fi), mostra "Muita gente acessando agora — liberando em N s" e tenta de novo no tempo que o servidor mandou (`Retry-After`), no máximo 5 vezes. Se o Turnstile já falhou antes de o modal abrir (VPN), o modal abre com a opção do código à vista — a linha de contato de emergência ("fale comigo" / "me chame no WhatsApp") usa o mesmo tom vermelho-erro (`.dv-contact` casa com `.dv-msg`), em vez de destoar com uma cor separada. Se um bloqueador de anúncios impede o carregamento do Turnstile, exibe um aviso pedindo para desativá-lo / ativar o JavaScript — o acesso ainda é possível por um caminho mais fraco (sem captcha, rate-limit próprio mais restritivo, auditado como não-verificado), decisão consciente para não travar a entrega a esse público (ver seção LGPD e `SECURITY.md`). A caixa "Antes de acessar" mostra a dica de não tirar print, um aviso permanente para **não compartilhar o link do Drive diretamente** (usar o botão Compartilhar do rodapé, que manda a página do projeto com o mesmo controle de acesso), o botão de crédito do Instagram e (se definido) `eventCredits`; depois do botão, uma dica explica como baixar tudo de uma vez no Drive (selecionar tudo + "Fazer download"). O clique final chama `trackDrive()` antes de abrir o Drive em nova aba.
@@ -1020,7 +1025,7 @@ Arquivo grande (~40 KB) porque inclui HTML + CSS + JS inline. Componentes:
 - Header com link "Voltar".
 - Botões grandes: WhatsApp (`wa.me/5511989211178`) e e-mail (`mailto:suporte@lucafchala.com`).
 - Divisor "ou envie uma mensagem".
-- `?tema=` na URL pré-preenche a mensagem do formulário via `TEMA_PREFILLS` em `src/index.js` — `bug` (link "Reportar" do aviso de nova interface) e `sugestao` (link "Sugestões" do mesmo aviso e do rodapé). Cosmético; nunca confiado no servidor além do texto inicial.
+- `?tema=` na URL pré-preenche a mensagem do formulário via `TEMA_PREFILLS` em `src/index.js`: `bug`, `sugestao`, `remocao` e `orcamento` (o "Pedir orçamento" do /sobre). Cosmético; nunca confiado no servidor além do texto inicial.
 - Formulário POST para `/api/suporte` (form-data, sem fetch — degrada para HTML puro). Campos: nome (opcional), e-mail (opcional, vira `reply_to` se preenchido), mensagem (obrigatório, ≤ 2000 chars). **Turnstile** obrigatório; o botão fica desabilitado até a verificação passar, com **fallback** que o reabilita se o script for bloqueado, mais guarda anti-duplo-envio.
 - Após envio, a página é recarregada e mostra caixa verde "Mensagem enviada!". Em caso de erro, **nome/e-mail/mensagem são preservados** (re-renderizados escapados) para não perder o texto digitado.
 - Erros (campos vazios, rate limit, Turnstile) mostram caixa vermelha. Se um ad-blocker bloqueia o Turnstile, aparece um aviso para desativá-lo / ativar o JS (ou usar WhatsApp/e-mail); um banner `<noscript>` cobre o caso de JavaScript totalmente desativado.
@@ -1037,7 +1042,7 @@ Páginas estáticas simples, sem dados dinâmicos — mesmo esqueleto (header co
 antes de tocar é o **cartão** — não a página. O cartão é montado só a partir do
 `<head>`: nenhum script roda no scraper.
 
-Um bloco só, `socialMetaHTML()` em `src/utils.js`, monta o conjunto para todas
+Um bloco só, `socialMetaHTML()` em `src/cartao.js`, monta o conjunto para todas
 as páginas públicas. Antes cada `<head>` tinha o seu, e eles divergiram: a
 página de projeto não tinha nem `<meta name="description">`, `/privacidade`,
 `/termos` e `/suporte` não tinham tag de Open Graph nenhuma, e nenhuma delas
@@ -1096,7 +1101,7 @@ fotógrafo colaborador ou projeto: declarar `Organization` onde pode haver
 `Person` seria afirmar o que não se sabe.
 
 **Uma pessoa, um `@id`.** O `author` da galeria, o da página de projeto e o
-`ProfilePage` de `/sobre` usam `PERSON_LD` (`src/utils.js`), cujo `@id` é
+`ProfilePage` de `/sobre` usam `PERSON_LD` (`src/cartao.js`), cujo `@id` é
 `https://lucafchala.com/#person` — o mesmo `Person` que a home declara com as
 redes em `sameAs`. É isso que faz o buscador juntar fotos, home e chaves numa
 entidade só quando alguém pesquisa o nome. O `name` também é o de lá, por
@@ -1136,7 +1141,7 @@ ser um link sem cartão, e nada mais no projeto acusaria.
 
 ## Painel administrativo `/dashboard`
 
-Renderizado por `src/ui/dashboard.js` — `loginHTML()` e `dashboardHTML()`; a mesma URL serve uma ou outra conforme a sessão. Desde out/2026 o painel é **em blocos** (#220), pensado para o celular, que é onde o dono mais o usa. Continua template string servida pelo Worker, sem build, sem handler inline (a CSP estrita depende disso: tudo por `data-onclick`/`data-action` delegados) e sem escrita a mais no KV.
+Renderizado por `loginHTML()` (`src/ui/login.js`) e `dashboardHTML()` (`src/ui/dashboard.js`); a mesma URL serve uma ou outra conforme a sessão. Desde out/2026 o painel é **em blocos** (#220), pensado para o celular, que é onde o dono mais o usa. Continua template string servida pelo Worker, sem build, sem handler inline (a CSP estrita depende disso: tudo por `data-onclick`/`data-action` delegados) e sem escrita a mais no KV.
 
 > **A referência completa é [`docs/PAINEL.md`](./PAINEL.md)**: o mapa de cada seção e bloco, o endpoint de cada ação, como o card de evento é montado (e as duas regras dele), o passo a passo para acrescentar um campo ao formulário, as decisões de acessibilidade e de celular, as armadilhas e como verificar. O que segue é o resumo.
 
@@ -1246,7 +1251,7 @@ A página de projeto é, ao mesmo tempo, a **entrega** das fotos e a superfície
 
 ## Autenticação e segurança
 
-### Hash de senha (`utils.js`)
+### Hash de senha (`src/cripto.js`)
 
 ```js
 hashPassword(password, saltHex?, iterations = 100_000)
@@ -1309,7 +1314,7 @@ Já listados em [Rotas HTTP](#rotas-http) — `nosniff`, `frame DENY`, `Referrer
 - Method de remoção: whitelist `['number','url','upload']`.
 - Strings: todas truncadas com `.slice(0, N)` antes de salvar.
 - URLs: `toHttps()` reescreve `http://` para `https://`.
-- HTML: `escape()` em `utils.js` faz `& < > " '` → entidades, aplicado em **todo** valor de usuário antes de interpolar em template.
+- HTML: `escape()` em `src/html.js` faz `& < > " '` → entidades, aplicado em **todo** valor de usuário antes de interpolar em template.
 - CSV: `csvCell()` neutraliza `=` `+` `-` `@` TAB e CR iniciais. Não é
   paranoia — o export de consentimentos carrega `consenter_name`, `user_agent` e
   `referrer`, todos controlados pelo visitante, e Excel/Sheets executam uma
@@ -1539,7 +1544,7 @@ de ficar contido.
 
 ## E-mails transacionais (Resend)
 
-Os templates inline em `utils.js`, todos com `<div style="...">` (CSS inline porque clientes de e-mail são casos especiais):
+Os templates inline em `src/email.js`, todos com `<div style="...">` (CSS inline porque clientes de e-mail são casos especiais):
 
 | Função | Quando | Destinatário | Assunto |
 | --- | --- | --- | --- |
@@ -1566,7 +1571,7 @@ Dois contadores por evento, num **Durable Object** (`Counter`, `src/counters.js`
 
 Desde a v2.0 há um terceiro: `gate:<modo>` — quantos acessos ao Drive o portão liberou por **modo de verificação** (`turnstile`, `email`, `noscript`; só o número, sem projeto nem IP).
 
-Os três passam por `bumpCounter()` (`src/utils.js`), que chama `increment()` no objeto. O runtime serializa as chamadas de um mesmo objeto, então a contagem é **exata** em qualquer formato de tráfego — espalhado ou em rajada — sem nada acumulado em memória. Todos os contadores moram no MESMO objeto: chamada de Durable Object é subrequisição (50 por invocação no plano gratuito), e o painel lê tudo de uma vez. O porquê completo, e as três armadilhas que a migração ensinou, estão em `src/counters.js` e em [`.claude/rules/dados.md`](../.claude/rules/dados.md).
+Os três passam por `bumpCounter()` (`src/contadores.js`), que chama `increment()` no objeto. O runtime serializa as chamadas de um mesmo objeto, então a contagem é **exata** em qualquer formato de tráfego — espalhado ou em rajada — sem nada acumulado em memória. Todos os contadores moram no MESMO objeto: chamada de Durable Object é subrequisição (50 por invocação no plano gratuito), e o painel lê tudo de uma vez. O porquê completo, e as três armadilhas que a migração ensinou, estão em `src/counters.js` e em [`.claude/rules/dados.md`](../.claude/rules/dados.md).
 
 O rate-limit do `/api/track-drive` roda depois das validações de graça (corpo, formato do slug, evento existir e não estar "em breve"), para que POST de lixo não custe escrita nenhuma; sem ele, um flood sustentado inflaria a métrica e gastaria a franquia de escrita do Durable Object.
 
@@ -1826,8 +1831,9 @@ Para rota nova ou dúvida, a fonte é o roteador (`src/index.js`).
 
 - **Rotas:** `/api/aviso/{chave,inscrever,sair}`, `/api/busca` e `/api/busca/{erro,estado,indexar,volta}`, `/api/controle/{encerrar,lista}`, `/api/editora/entrar`, `/api/galeria/{apagadas,capa,data,envio}`, `/api/previa`, `/api/rosto/{atualizar,buscar,desfazer,indexar,progresso,saidas,sair}`, `/api/video-leve`, `/destaque.js`, `/sw.js`, `/manifest-album.json`, `/og-entrenos.jpg`, `/icon-entrenos.svg`, `/apple-touch-entrenos.png`.
 - **Secrets:** `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `ROSTO_INDEXADOR_TOKEN`, `GH_ACTIONS_TOKEN`, `PREVIA_EMAIL`.
-- **Tabelas do D1:** `galeria_snapshot`, `galeria_apagadas`, `galeria_sumidas_pendentes`, `busca_foto`, `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`, `controle_email`.
+- **Tabelas do D1:** `galeria_snapshot`, `galeria_apagadas`, `galeria_sumidas_pendentes`, `busca_foto`, `acesso_pedido`, `acesso_pessoa`, `acesso_aparelho`, `acesso_lista`, `controle_email`, `foto_previa`.
 - **Chaves de KV:** `aviso:*`, `rosto-*`, `rosto:disparo:*`, `r2:uso`, as do IndexNow e as do resumo do Drive.
+- **No R2:** `w/` e `o/` (cópias das fotos), `v/` (vídeos leves), `acesso/` (selfies dos pedidos), `mosaico/<slug>/<versão>.pacote` e `.json` (o mosaico da turma).
 
 ---
 
@@ -1838,14 +1844,14 @@ Para rota nova ou dúvida, a fonte é o roteador (`src/index.js`).
 - **`overrides` do `package.json`** (`sharp`, `undici`): fixam uma dependência *transitiva* quando a que a puxa a prende numa versão com aviso de segurança. `undici` (`^7.29.1`, 2026-10): `miniflare`, puxado pelo `wrangler` e pelo `@cloudflare/vitest-plugin`, fixa `undici@7.29.0` exato, e o `npm audit --audit-level=high` do `security.yml` reprovava os PRs. **Remova o override quando o `miniflare` publicado já trouxer `undici` ≥ 7.29.1** (confira com `npm ls undici` sem ele); override esquecido esconde aviso novo do mesmo pacote.
 - **Gate de dependências (`scripts/audita-dependencias.mjs`, job "Dependências"):** o que vai ao ar (`npm audit --omit=dev`) reprova a partir de moderado. Nas ferramentas de desenvolvimento, alto ou crítico reprova quando o advisory tem versão corrigida no GitHub (`first_patched_version`); sem conserto publicado, vira aviso no resumo do job e volta a reprovar sozinho quando o conserto sair. Não há lista de exceções. Consulta ao GitHub que falha conta como "tem conserto" (falha fechada). `tests/audita-dependencias.test.js` prende a regra e que `src/` não importa pacote do npm. Origem: GHSA-fc5q-39xc-vjpf (picomatch <= 4.0.7, puxada pelo vitest), sem versão corrigida, reprovava todo PR em nov/2026.
 - **Sem TypeScript**, sem JSX. Template strings + `escape()`.
-- **`escape()`** (em `utils.js`) é o único mecanismo de escape de **HTML**. Use sempre que interpolar valor de usuário. JSON inline em `<script>` usa `.replace(/</g, '\\u003c').replace(/>/g, '\\u003e')` em vez de `escape()`.
+- **`escape()`** (em `src/html.js`) é o único mecanismo de escape de **HTML**. Use sempre que interpolar valor de usuário. JSON inline em `<script>` usa `.replace(/</g, '\\u003c').replace(/>/g, '\\u003e')` em vez de `escape()`.
 - **`safeUrl()`** é coisa diferente e **não substitui** o `escape()`: é allowlist de *esquema* (deixa passar só `https:`, promove `http:`, mata `javascript:`/`data:`), e não escapa aspas — `https://x/" onload="…` passa inteiro por ela. Num atributo HTML use as duas, `escape(safeUrl(v))`; numa atribuição de propriedade no cliente (`el.href = v`) o `safeUrl()` basta, porque não há HTML sendo parseado. Nenhuma das duas sozinha cobre os dois ataques — ver `SECURITY.md`, seção *Invariants for contributors*.
-- **`toCount()`** (em `utils.js`) é obrigatório ao ler contador vindo de fora do Durable Object (o KV pré-migração, um backup). Contadores são strings; um valor corrompido lido com `parseInt` cru vira `NaN`, e `String(NaN)` gravado de volta envenena o contador para sempre.
+- **`toCount()`** (em `src/contadores.js`) é obrigatório ao ler contador vindo de fora do Durable Object (o KV pré-migração, um backup). Contadores são strings; um valor corrompido lido com `parseInt` cru vira `NaN`, e `String(NaN)` gravado de volta envenena o contador para sempre.
 - **`generateId()`** → 16 bytes random hex (32 chars). Usado para event id e removal request id.
 - **`formatDatePT(dateStr)`** → "12 de maio de 2025" (mês em português, dia/ano numéricos). Aceita `YYYY-MM-DD`; retorna string original se inválida.
 - **`toHttps(url)`** → reescreve `http://` para `https://`, no-op caso contrário. Aplicado em todo URL de foto/Drive ao salvar.
 - **CSS variables**: o dashboard usa seu próprio esquema (`--bg`/`--bg2`/`--bg3`/`--text`/`--text2`/`--text3`/`--accent`/`--red`/`--green`, declarado uma vez no `BASE`, herdado em todos os panels, sempre escuro). As páginas públicas têm seu próprio esquema, independente e não intercompatível com o do dashboard (`--bg-page`/`--text`/`--accent`/etc., variando um pouco por arquivo conforme o que cada um precisa), com um bloco `@media(prefers-color-scheme:light)` sobrescrevendo os valores no tema claro — ver "Páginas públicas" acima.
-- **Fonte e dicas de conexão**: o Inter sai de `/fonts/` (bytes em `src/content/fonts.js`, gerado por `npm run build:fonts` a partir de `fonts/*.woff2`). Toda página chama `fontPreloadHTML()` no `<head>` e `fontFaceCSS()` no começo do `<style>`, ambas em `utils.js` — não escreva a tag nem o `@font-face` à mão numa página nova. O preload leva `crossorigin` mesmo sendo a mesma origem: busca de fonte é sempre CORS, e o browser mantém pools de conexão separados para CORS e não-CORS, então sem o atributo o arquivo desce duas vezes. O único preconnect que sobrou é o das fotos (`photoPreconnectHTML()`, sem `crossorigin`: `<img>` busca em modo não-CORS). `tests/rendered-pages.test.js` trava preload e `@font-face` apontando para o mesmo arquivo em toda página, recusa qualquer menção ao Google Fonts e recusa preconnect a host que a CSP não permite.
+- **Fonte e dicas de conexão**: o Inter sai de `/fonts/` (bytes em `src/content/fonts.js`, gerado por `npm run build:fonts` a partir de `fonts/*.woff2`). Toda página chama `fontPreloadHTML()` no `<head>` e `fontFaceCSS()` no começo do `<style>`, ambas em `src/html.js` — não escreva a tag nem o `@font-face` à mão numa página nova. O preload leva `crossorigin` mesmo sendo a mesma origem: busca de fonte é sempre CORS, e o browser mantém pools de conexão separados para CORS e não-CORS, então sem o atributo o arquivo desce duas vezes. O único preconnect que sobrou é o das fotos (`photoPreconnectHTML()`, sem `crossorigin`: `<img>` busca em modo não-CORS). `tests/rendered-pages.test.js` trava preload e `@font-face` apontando para o mesmo arquivo em toda página, recusa qualquer menção ao Google Fonts e recusa preconnect a host que a CSP não permite.
 - **Acessibilidade**: `aria-label` nos botões de ícone do carrossel/modal, `autocomplete` apropriado nos forms, foco gerenciado nos modais.
 - **Mobile-first**: media queries só para "subir" colunas/larguras. Sheets mobile saem do bottom; em ≥ 580px viram modal centralizado.
 
@@ -1853,7 +1859,7 @@ Para rota nova ou dúvida, a fonte é o roteador (`src/index.js`).
 
 ## Como o Drive vira foto na página
 
-Em `src/ui/dashboard.js`, `convertDriveUrl(url)` aceita três formatos de link do Google Drive:
+Em `src/ui/painel-js-formulario.js`, `convertDriveUrl(url)` aceita três formatos de link do Google Drive:
 
 | Entrada | Saída |
 | --- | --- |
@@ -1949,6 +1955,11 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   fotos / 80 MB (a folha do iOS segura tudo na memória da aba); se o sistema
   recusar os arquivos (`canShare`), cai sozinho no "Baixar arquivo". Ser iOS é a
   única checagem de plataforma da página.
+- **Apresentação** (6.37.0, `src/ui/apresentacao.js`, no arquivo extra): ▶ na barra da
+  galeria e no visor em tela larga, ou a tecla P. Passa por `pswp.goTo()` com esmaecer
+  (View Transitions, onde há), conta os 5 s a partir de a foto estar na tela, mantém a
+  tela acordada (Wake Lock) e pede a tela cheia dentro do toque (o iPhone não tem).
+  Toque, espaço, P ou sair da tela cheia param.
 - **Sem escolha, sem folha** (4.8.0): uma foto só, sem versão de redes, sem
   Live Photo e fora do iPhone (`semEscolha()`) baixa direto por `baixaDireto()`:
   aviso "Download iniciado", sonda, `<a download>`. Se a sonda disser que o
@@ -1962,6 +1973,23 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   com as de todos os eventos: cada página conta e mostra só as dela, e nada é
   apagado por não estar na listagem. Teto de 5000; cheia, recusa a nova.
   Enquanto um link `#sel=` está aberto, o ano lembrado não filtra.
+- **Escolher várias** (6.37.0, `src/navegador/selecao.js`): segurar uma foto
+  (380 ms) e arrastar leva tudo o que há entre ela e o dedo, na ordem da grade;
+  perto da borda a página rola sozinha. No mouse, arrastar já começa. Com a
+  barra aberta, o toque põe ou tira, o Shift leva até a foto, X escolhe a que
+  está em foco, e Esc, o ✕ ou o voltar largam. "Favoritar" e "Baixar" valem para
+  todas; mudar o filtro larga as que saíram da tela. Não é uma segunda marca:
+  some quando o download começa.
+- **Tamanho das fotos** (6.37.0, `src/navegador/grade.js`): dois dedos mudam a
+  altura das linhas entre quatro tamanhos no celular (uma foto deitada por linha,
+  duas, três ou cinco) e três no computador, onde vale a pinça do trackpad, Ctrl e a
+  roda, ou o botão. A foto sob os dedos fica parada, e as outras andam do lugar
+  antigo ao novo. Abre sempre no maior; a escolha vale para as outras páginas da
+  mesma aba (`sessionStorage`).
+- **Barra da hora** (6.37.0, `src/navegador/barra.js`): em galeria com mais de seis
+  telas, uma alça na lateral aparece ao rolar. Arrastar percorre o evento inteiro com a
+  hora das fotos de cada ponto, que vai na página como um ponto a cada cinco minutos
+  (`horasDaGaleria`, uns 2 KB). Fotos sem a hora no arquivo: sem barra.
 - **A tela avisa:** filtros que não se cruzam mostram "Nenhuma foto com estes
   filtros" e "Limpar filtros"; um `?foto=` de foto que saiu mostra um aviso; no
   celular, o corte do link em 300 favoritas também é avisado.
@@ -1980,8 +2008,8 @@ primeira foto é pré-carregada no `<head>` com o mesmo `srcset`. Antes/depois
 
 **Script como arquivo e primeira fileira no servidor (4.1.0, #252/#253).** O
 script da galeria (~100 KB) saiu do HTML: é servido em `/galeria.<hash>.js`
-(`GALERIA_JS` em `src/ui/galeria.js`; o hash FNV-1a do próprio texto, calculado
-na carga do módulo) com `Cache-Control: immutable` de um ano, carregado com
+(fonte em `src/ui/galeria-js.js`; o hash FNV-1a é do próprio texto, calculado no
+build) com `Cache-Control: immutable` de um ano, carregado com
 `nonce` e `defer` — os dados continuam no `<script type="application/json"
 id="g-dados">`, antes dele. E a primeira linha da primeira seção vem pronta no
 `<main>` (`primeiraFileiraHTML`): a mesma conta da grade do script com os
@@ -2052,6 +2080,24 @@ grade se refazendo não troca a que já veio. Os modos:
   visualizador, a foto abre com 1 pixel por pixel da tela e sobe para a
   resolução cheia depois de 700 ms parada nela, ou na hora, ao ampliar; a
   pré-carga é só da seguinte.
+
+### Prévia borrada
+
+Enquanto a miniatura não chega, o quadrado mostra um borrão com as cores da foto
+(6.37.0, ThumbHash, `vendor/thumbhash/`). São uns 25 bytes por foto, uma linha
+por pasta em `foto_previa` (D1).
+
+- **Quem calcula é o cron** (`previasDoCron`, `src/previa-borrada.js`): a cada
+  cinco minutos, a pasta cuja lista mudou, até 240 fotos. Pede ao Google a foto
+  com 32 pontos em PNG (`=s32-rp`), que se lê sem biblioteca; o Worker não
+  decodifica JPEG. Com 429 ou erro do Google, para e continua na próxima. Foto
+  que o Google não abre é tentada três vezes. Não há custo: nem Amazon, nem KV.
+- **Na página** vão as 48 primeiras, e a primeira fileira do celular já sai do
+  servidor com o fundo. O resto o script busca em `?previas`, no endereço da
+  própria galeria: mesmo acesso e mesma lista. A resposta começa com a soma dos
+  ids; se a lista do navegador já é outra, ela é ignorada.
+- **Sem prévia** (foto nova, D1 fora do ar, D1 que passou de 150 ms), fica o
+  cinza de antes.
 
 ### Ocultar uma foto
 

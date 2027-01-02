@@ -33,7 +33,10 @@ import {
   creditoDaDescricao,
 } from '../src/envio.js';
 import { limpaCacheEnvio, limpaCacheDrive, listaPasta, registraResumo, lerResumo } from '../src/drive.js';
-import { saveEvents, counterStub, hojeEmSaoPaulo, degradedHealth, resetDegraded } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { counterStub } from '../src/contadores.js';
+import { hojeEmSaoPaulo } from '../src/datas.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
 import { signToken } from '../src/security.js';
 import {
   ENVIO_SESSAO_TTL_SECS, ENVIO_MARGEM_DRIVE_BYTES, ENVIO_AVISO_DRIVE_BYTES, ENVIO_TETO_ARQUIVOS_DIA, ENVIO_TETO_MB_DIA,

@@ -11,7 +11,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { FONTS } from '../src/content/fonts.js';
-import { fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML } from '../src/utils.js';
+import { fontFaceCSS, fontFaceAlbumCSS, fontPreloadHTML } from '../src/html.js';
 import { contentSecurityPolicy } from '../src/security.js';
 import worker from '../src/index.js';
 

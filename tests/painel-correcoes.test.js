@@ -1,7 +1,8 @@
-// Defeitos do painel que erravam calados (revisão do src/ui/dashboard.js).
-import { describe, it, expect } from 'vitest';
+// Defeitos do painel que erravam calados (revisão do fonte do painel).
+import { describe, it, expect, vi } from 'vitest';
 import { painel, assenta } from './helpers/painel-dom.js';
-import { dashboardHTML, PAINEL_JS } from '../src/ui/dashboard.js';
+import { dashboardHTML } from '../src/ui/dashboard.js';
+import { PAINEL_JS } from '../src/ui/painel-js.js';
 import { handleCreateEvent, handleUpdateEvent, handleBulkAccessType, handleBulkCategory } from '../src/rota-projetos.js';
 
 const PASTA = 'https://drive.google.com/drive/folders/AAAAAAAAAAAAAAAAAAAA';
@@ -251,6 +252,25 @@ describe('alterações não salvas', () => {
     expect(p.g.isFormDirty()).toBe(true);
   });
 
+  it('o rascunho volta já na abertura do painel, com as capas', async () => {
+    // restoreDraft() roda antes de o resto do script acabar: uma `let` declarada depois dele, e
+    // usada no caminho, derruba a recuperação em silêncio (só um console.error).
+    const guardado = new Map();
+    const troca = { sessionStorage: { getItem: (/** @type {string} */ k) => guardado.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => guardado.set(k, v), removeItem: (/** @type {string} */ k) => guardado.delete(k) } };
+    const capas = ['https://lh3.googleusercontent.com/d/CAPA_1', 'https://lh3.googleusercontent.com/d/CAPA_2'];
+    const antes = painel([ev({ photos: capas })], api, ['openForm', 'stashDraft'], troca);
+    antes.g.openForm('e1');
+    await assenta();
+    antes.el('f-title').value = 'Mudei o título';
+    expect(antes.g.stashDraft()).toBe(true);
+    const erros = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const depois = painel([ev({ photos: capas })], api, ['photoList'], troca);
+    expect(erros.mock.calls).toEqual([]);
+    expect(depois.aviso()).toContain('Recuperei');
+    expect([depois.el('f-title').value, depois.g.photoList]).toEqual(['Mudei o título', capas]);
+    erros.mockRestore();
+  });
+
   it('senha digitada ou "Tirar a senha" contam, sem ir para o rascunho', async () => {
     for (const [campo, chave, v] of [['f-ctl-senha', 'value', 'segredo123'], ['f-ctl-senha-remover', 'checked', true], ['f-previa-remover', 'checked', true], ['f-editora-senha', 'value', 'segredo123']]) {
       const p = abre();
@@ -372,13 +392,14 @@ describe('respostas e medidas velhas', () => {
   it('o QR do capítulo anterior, chegando por último, não toma o lugar do escolhido', async () => {
     /** @type {Record<string, Function>} */
     const soltar = {};
-    const resposta = (/** @type {string} */ cap) => ({ titulo: cap || 'indice', url: 'https://fotos.test/' + cap, destino: 'capitulo', capitulos: [{ slug: 'a', nome: 'A' }, { slug: 'b', nome: 'B' }], tamanho: 21, modulos: [], linhas: [] });
+    const resposta = (/** @type {string} */ cap) => ({ titulo: cap || 'indice', url: 'https://fotos.test/' + cap, destino: 'capitulo', capitulos: [{ slug: 'a', nome: 'A' }, { slug: 'b', nome: 'B' }] });
     const p = painel([ev()], (m, url) => {
       if (!url.startsWith('/api/qr')) return [200, []];
       const cap = new URL(url, 'https://x').searchParams.get('cap') || '';
       return cap ? new Promise(r => { soltar[cap] = () => r([200, resposta(cap)]); }) : [200, resposta('')];
-    }, ['abreQr', 'desenhaQr']);
-    p.g.desenhaQr = () => {};
+    }, ['abreQr', 'modulo']);
+    p.g.modulo = async () => {};
+    /** @type {any} */ (p.window).fotosQr = { qrDoCartaz: async () => ({ tela: { setAttribute() {} }, svg: {} }) };
     await p.g.abreQr('e1');
     const janela = p.criados.find(e => e.innerHTML.includes('qr-sheet'));
     const sel = janela.querySelector('#qr-alvo');

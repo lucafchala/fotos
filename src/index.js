@@ -6,7 +6,6 @@ import { chaveVapid, SERVICE_WORKER } from './aviso.js';
 import { apagaIndicesVencidos } from './saidas.js';
 import { varreR2, varreQuadrosDoAcesso } from './foto-rota.js';
 import { INDEXNOW_CAMINHO, respostaDaChave, indexNowLigado, ehPassadaDoIndexNow } from './indexnow.js';
-import { PAINEL_JS } from './ui/dashboard.js';
 import { supportHTML } from './ui/support.js';
 import { privacyHTML } from './ui/privacy.js';
 import { termsHTML } from './ui/terms.js';
@@ -15,15 +14,18 @@ import { gearHTML } from './ui/gear.js';
 import { legalHTML } from './ui/legal.js';
 import { docHTML } from './ui/doc.js';
 import { findDoc } from './content/legal-docs.js';
-import { GALERIA_JS } from './ui/galeria.js';
-import { GALERIA_EXTRA_JS } from './ui/galeria-extra.js';
 import { usoAtualizado } from './r2-limite.js';
 import { handleVideoLeve } from './video-leve.js';
 import { ehPrevia, fetchDaPrevia } from './previa.js';
+import { apagaPreviasSoltas, previasDoCron } from './previa-borrada.js';
 import { retomaSumidas } from './sumiram.js';
 import { completaMedidas } from './voltaram.js';
 import { handleContasPagina, handleContasAPI } from './rota-contas.js';
-import { getEvents, getAgenda, CorpoGrandeDemais, EventosIlegiveis, noteDegraded, guardaDegradacoes, toCount, errMessage, sendErrorAlert } from './utils.js';
+import { getEvents, getAgenda, EventosIlegiveis } from './projetos.js';
+import { CorpoGrandeDemais } from './corpo.js';
+import { noteDegraded, guardaDegradacoes, errMessage } from './degradacao.js';
+import { toCount } from './contadores.js';
+import { sendErrorAlert } from './email.js';
 import { insiste, MudouNoMeio } from './gravacao.js';
 import { disparoDoCron } from './disparo.js';
 import { releAlbunsParados } from './rele-albuns.js';
@@ -36,10 +38,7 @@ import { mintFormToken, stripBody, checkAuth, html, jsonOk, jsonErr, notFound, s
 import { handleConsentExport, pruneOldConsent } from './consentimento.js';
 import { handleTitular } from './titular.js';
 import { handleRegistraPedido, handleIndicaFoto } from './pedido-de-fora.js';
-import {
-  handleManifest, ICONES_PNG, handleIconePng, handleIcon, handleComingSoonOgImage, FONT_BY_PATH, handleFont, VENDOR_BY_PATH, handleVendor,
-  handleManifestDoAlbum,
-} from './estaticos.js';
+import { FONT_BY_PATH, handleComingSoonOgImage, handleFont, handleIcon, handleIconePng, handleManifest, handleManifestDoAlbum, handleScript, handleVendor, ICONES_PNG, SCRIPT_BY_PATH, VENDOR_BY_PATH } from './estaticos.js';
 import { handleSitemap, indexNowDoCron, handleSitemapGalerias, handleSitemapGaleria, handleRobots, handleLlmsTxt, handleSecurityTxt, handleGpc } from './sitemap.js';
 import { pushToKuma, handleHealthz, handleCspReport } from './saude.js';
 import { handleGetBackup, handleRestoreBackup } from './backup.js';
@@ -76,6 +75,8 @@ import { handleGallery, handleRecentes, handleLancamentoICS, handleEventPage, ha
 import { handleCapaDoEvento, handleFaixaDoProjeto, handleDataDoEvento, handleOcultarFoto } from './rota-galeria-dono.js';
 import { handleNumeros, handleAjuda, handleGaleriaPagina, handleGaleriaBaixar, handleGaleriaVideo } from './rota-galeria.js';
 import { rotaDoDominioDeAlbum } from './rota-dominio.js';
+import { limpaMosaicos } from './mosaico.js';
+import { handleMosaico, handleMosaicoAlvo, handleMosaicoFotos, handleMosaicoPedaco, handleMosaicoPublica, handleMosaicoTira } from './rota-mosaico.js';
 import { handleAviso, avisosDoCron } from './rota-aviso.js';
 
 // Reexportados: os testes e os scripts importam tudo daqui.
@@ -101,7 +102,7 @@ export { handleSupportRequest, handleRemovalRequest, pruneResolvedRemovalRequest
 export { handleLogin, handleLogout, handleChangePassword, handleRevokeOtherSessions } from './rota-login.js';
 export { normalizeEventFields, erroDoEventoSoParaAprovados, pastaDentroDoAlbum, normalizaLancamento } from './rota-projetos.js';
 export { handleGaleriaApagadas, handleQr, handlePastas, handlePastaFotos } from './rota-pastas.js';
-export { handleMetricsDiario, handleMetricsFotos, errosDoBeacon, handlePerfBeacon } from './rota-metricas.js';
+export { handleMetricsDiario, handleMetricsFotos, handlePerfBeacon } from './rota-metricas.js';
 export { ehRobo } from './rota-paginas.js';
 export { normalizaDatasEventos, normalizaCapasEventos } from './rota-galeria-dono.js';
 export { handleNumeros, handleAjuda, handleGaleriaPagina, vizinhosNaFaixa, handleGaleriaBaixar, handleGaleriaVideo } from './rota-galeria.js';
@@ -123,9 +124,9 @@ export {
 export { Counter, RateLimiter } from './counters.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
- * @typedef {import('./utils.js').Pedido} Pedido
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
+ * @typedef {import('./tipos.js').Pedido} Pedido
  */
 
 // Prefill text for the support form, keyed by the ?tema= query param — cosmetic
@@ -143,7 +144,7 @@ const TEMA_PREFILLS = {
 // KV guarda contador como string; `toCount()` é o portão que transforma lixo/
 // ausência em 0, para que um valor corrompido nunca vire "NaN" gravado de
 // volta (o que envenenaria a chave permanentemente). Implementação em
-// utils.js; reexportado aqui para não quebrar quem já importava daqui.
+// contadores.js; reexportado aqui para não quebrar quem já importava daqui.
 export { toCount };
 
 // Regexes de rota, hoisted para não recompilar um RegExp por requisição —
@@ -165,6 +166,8 @@ const GALERIA_AJUDA_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/ajuda(?:\/([a-z]+))?
 // "Turma em números" (v3.9.1), também antes do capítulo.
 const RELATORIO_RE = /^\/dashboard\/relatorio\/([a-z0-9][a-z0-9-]*)$/;
 const GALERIA_NUMEROS_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/numeros$/;
+// O mosaico da turma: a página, e cada pedaço dele (src/mosaico.js).
+const MOSAICO_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/mosaico(?:\/([0-9a-f]{10})\/([a-z0-9-]{1,12}))?$/;
 const GALERIA_CAP_BAIXAR_RE = /^\/galeria\/([a-z0-9][a-z0-9-]*)\/([a-z0-9][a-z0-9-]*)\/baixar\/([A-Za-z0-9_-]{10,200})$/;
 // O vídeo tocado no próprio site (v4.4.0): o mesmo id e as mesmas checagens
 // do download, mas com Range e sem anexo nem contagem.
@@ -267,11 +270,8 @@ const worker = {
       // Bibliotecas vendorizadas (PhotoSwipe da galeria, #235). Mesmo
       // esquema das fontes: busca exata, nome com hash, cache imutável.
       if (method === 'GET' && VENDOR_BY_PATH.has(path)) return await handleVendor(path);
-      // O script da galeria (#252): mesmo esquema, nome com hash do texto.
-      if (method === 'GET' && path === GALERIA_JS.path) return new Response(GALERIA_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
-      if (method === 'GET' && path === GALERIA_EXTRA_JS.path) return new Response(GALERIA_EXTRA_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
-      // O script do painel (a parte estática; os dados seguem inline): idem.
-      if (method === 'GET' && path === PAINEL_JS.path) return new Response(PAINEL_JS.servido, { headers: { ...dataSecurityHeaders('text/javascript; charset=utf-8', { store: true }), 'Cache-Control': 'public, max-age=31536000, immutable' } });
+      // Os scripts da galeria e do painel (#252): mesmo esquema, nome com hash do texto.
+      if (method === 'GET' && SCRIPT_BY_PATH.has(path)) return handleScript(path);
 
       // SEO
       if (path === '/sitemap.xml' && method === 'GET') return await handleSitemap(env);
@@ -321,6 +321,10 @@ const worker = {
       if (path === '/api/galeria/data' && method === 'POST') return await insiste(ctx, () => handleDataDoEvento(request, env));
       if (path === '/api/editora/entrar' && method === 'POST') return await handleEditoraEntrar(request, env);
       if (path === '/api/galeria/remocao' && method === 'POST') return await handleGaleriaRemocao(request, env, ctx);
+      if (path === '/api/mosaico' && method === 'POST') return await handleMosaicoPublica(request, env, url, ctx);
+      if (path === '/api/mosaico' && method === 'DELETE') return await handleMosaicoTira(request, env, url, ctx);
+      if (path === '/api/mosaico/fotos' && method === 'GET') return await handleMosaicoFotos(request, env, url, ctx);
+      if (path === '/api/mosaico/alvo' && method === 'GET') return await handleMosaicoAlvo(request, env, url);
       if (path === '/api/rosto/buscar' && method === 'POST') return await handleRosto(request, env, 'buscar', ctx);
       if (path === '/api/rosto/atualizar' && method === 'POST') return await handleRosto(request, env, 'atualizar', ctx);
       if (path === '/api/rosto/sair' && method === 'POST') return await handleRosto(request, env, 'sair', ctx);
@@ -483,6 +487,8 @@ const worker = {
       if (ajudaMatch && method === 'GET') return await handleAjuda(request, env, ajudaMatch[1], ajudaMatch[2] || '', nonce);
       const numerosMatch = path.match(GALERIA_NUMEROS_RE);
       if (numerosMatch && method === 'GET') return await handleNumeros(request, env, numerosMatch[1], nonce, ctx);
+      const mosaicoMatch = path.match(MOSAICO_RE);
+      if (mosaicoMatch && method === 'GET') return mosaicoMatch[2] ? await handleMosaicoPedaco(request, env, mosaicoMatch[1], mosaicoMatch[2], mosaicoMatch[3]) : await handleMosaico(request, env, mosaicoMatch[1], nonce);
       const capMatch = path.match(GALERIA_CAP_RE);
       if (capMatch && method === 'GET') return await handleGaleriaPagina(request, env, capMatch[1], url, nonce, ctx, capMatch[2]);
 
@@ -535,6 +541,8 @@ const worker = {
       await releAlbunsParados(env, evs).catch(e => console.error('galeria: a releitura dos álbuns parados falhou', errMessage(e)));
       await disparoDoCron(env, evs);
     }).catch(e => console.error('rosto: disparo do cron falhou', errMessage(e))));
+    // A prévia borrada das fotos novas (src/previa-borrada.js): uma pasta por execução.
+    ctx.waitUntil(previasDoCron(env).catch(e => console.error('prévia borrada: a passada falhou', errMessage(e))));
     // Fotos sumidas do Drive que faltam conferir (v5.2.6): um lote por execução.
     ctx.waitUntil(getEvents(env).then(evs => retomaSumidas(env, evs)).catch(e => noteDegraded('fotos sumidas: fila não andou', '', e)));
     // IndexNow (v3.11.0): avisa Bing e cia. do que entrou ou saiu do site.
@@ -574,8 +582,10 @@ const worker = {
       if (r.retidos) console.log(`rosto: ${r.retidos} índice(s) marcados para apagar ficam guardados (ROSTO_APAGA_INDICE = false)`);
       if (r.falhas || r.semChave) noteDegraded('índice de rostos por apagar', `${r.falhas} com falha na AWS, ${r.semChave} sem as chaves da AWS no Worker; a próxima passada diária tenta de novo`);
     }).catch(e => noteDegraded('índice de rostos por apagar falhou', '', e)));
+    ctx.waitUntil(apagaPreviasSoltas(env).catch(e => console.error('prévia borrada: a faxina falhou', errMessage(e))));
     // A faxina das cópias de fotos ocultas no R2 (v3.8.8): ver a função.
     ctx.waitUntil(faxinaDasOcultasNoR2(env).catch(e => noteDegraded('faxina das fotos ocultas no R2 falhou', '', e)));
+    ctx.waitUntil(limpaMosaicos(env).catch(e => noteDegraded('faxina do mosaico da turma falhou', '', e)));
     // Evento só para aprovados (v6.3.0): pedido parado há 7 dias é recusado e
     // a selfie sai do R2; o dono recebe o resumo dos pedidos novos.
     ctx.waitUntil(acessoDoCron(env).catch(e => noteDegraded('acesso: poda dos pedidos falhou', '', e)));

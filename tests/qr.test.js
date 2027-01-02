@@ -4,19 +4,19 @@
 //     bytes (todas as versões 1 a 10, nível M) e com texto não ASCII; texto
 //     grande demais é recusado;
 //  2. a API (/api/qr): só o dono; o link certo (galeria, índice, capítulo,
-//     página do projeto), a matriz decodifica para esse mesmo link e o título
-//     sai com o nome do capítulo;
-//  3. o painel: o menu do projeto tem "QR code da galeria…" e o script do
-//     navegador traz o desenho do PNG e do SVG.
+//     página do projeto), o título com o nome do capítulo, a marca e a cor;
+//  3. o painel: onde mora o botão. Os cartazes em PNG e SVG (src/navegador/qr.js)
+//     são baixados e lidos de volta em scripts/verifica-painel.mjs.
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import jsQR from 'jsqr';
 import worker from '../src/index.js';
 import { qrMatriz, qrLinhas, QR_VERSAO_MAX } from '../src/qr.js';
 import { limpaCacheDrive, slugBaseDeCapitulo } from '../src/drive.js';
-import { saveEvents, validateSlug } from '../src/utils.js';
-import { DOMINIOS_DE_ALBUM } from '../src/config.js';
-import { cardProjetoPainel, ICONES } from '../src/ui/dashboard.js';
+import { saveEvents } from '../src/projetos.js';
+import { validateSlug } from '../src/slug.js';
+import { DOMINIOS_DE_ALBUM, PALETA_ALBUM } from '../src/config.js';
+import { cardProjetoPainel, ICONES } from '../src/ui/painel-cartao.js';
 import { dashboardHTML } from './helpers/painel-inline.js';
 import { withDurableObjects } from './helpers/do.js';
 
@@ -154,15 +154,13 @@ describe('GET /api/qr', () => {
     expect(j.destino).toBe('indice');
     expect(j.titulo).toBe('Formatura 2026');
     expect(j.capitulos.map(c => c.slug)).toEqual(expect.arrayContaining(['abertura', 'festa-de-gala']));
-    expect(leitura(j.linhas)).toBe(j.url);
   });
 
-  it('um capítulo: o link do capítulo, com o nome no título, e a matriz decodifica para ele', async () => {
+  it('um capítulo: o link do capítulo, com o nome no título', async () => {
     const j = await (await api('slug=formatura&cap=festa-de-gala')).json();
     expect(j.url).toBe(`${SITE}/galeria/formatura/festa-de-gala`);
     expect(j.destino).toBe('capitulo');
     expect(j.titulo).toBe('Formatura 2026 · Festa de gala');
-    expect(leitura(j.linhas)).toBe(j.url);
   });
 
   it('galeria comum: o link da galeria; capítulo inexistente ou em projeto sem capítulos: 404', async () => {
@@ -170,17 +168,22 @@ describe('GET /api/qr', () => {
     expect(j.url).toBe(`${SITE}/galeria/casamento`);
     expect(j.destino).toBe('galeria');
     expect(j.capitulos).toEqual([]);
-    expect(leitura(j.linhas)).toBe(j.url);
     expect((await api('slug=formatura&cap=nao-existe')).status).toBe(404);
     expect((await api('slug=casamento&cap=abertura')).status).toBe(404);
     expect((await api('slug=nao-existe')).status).toBe(404);
+  });
+
+  it('a marca e a cor do cartaz: as do álbum com domínio próprio, ou as do site', async () => {
+    const [[dominio, album]] = Object.entries(DOMINIOS_DE_ALBUM);
+    await saveEvents(env, [...structuredClone(EVENTOS), { id: '9', slug: album.slug, title: 'O álbum', accessType: 'public', galeriaCapitulos: true, driveUrl: `https://drive.google.com/drive/folders/${RAIZ}` }]);
+    expect(await (await api('slug=casamento')).json()).toMatchObject({ icone: '/icon-512.png', cor: '#141414' });
+    expect(await (await api(`slug=${album.slug}`)).json()).toMatchObject({ url: `https://${dominio}/`, icone: '/apple-touch-entrenos.png', cor: PALETA_ALBUM.azul });
   });
 
   it('projeto sem pasta do Drive: o QR leva à página do projeto', async () => {
     const j = await (await api('slug=sem-pasta')).json();
     expect(j.url).toBe(`${SITE}/sem-pasta`);
     expect(j.destino).toBe('projeto');
-    expect(leitura(j.linhas)).toBe(j.url);
   });
 
   it('o Drive fora do ar não derruba o QR do índice (só vem sem a lista)', async () => {
@@ -190,7 +193,7 @@ describe('GET /api/qr', () => {
     expect(r.status).toBe(200);
     const j = await r.json();
     expect(j.capitulos).toEqual([]);
-    expect(leitura(j.linhas)).toBe(`${SITE}/galeria/formatura`);
+    expect(j.url).toBe(`${SITE}/galeria/formatura`);
   });
 });
 
@@ -204,10 +207,5 @@ describe('o painel', () => {
     expect(pagina).toMatch(/id="fa-qr" data-onclick="formQr">[\s\S]*?QR code…/);
     expect(pagina).toContain('function formQr(btn) { if (editingId) abreQr(editingId, btn); }');
     expect(ICONES.qr).toContain('<svg');
-  });
-
-  it('o script da página traz o desenho do PNG, do SVG e a chamada à API', () => {
-    const h = dashboardHTML([BASE], [], 'NONCE');
-    for (const trecho of ['function abreQr', 'function desenhaQr', 'function svgDoQr', '/api/qr?slug=', "'image/png'", 'image/svg+xml', 'Baixar PNG', 'Baixar SVG']) expect(h).toContain(trecho);
   });
 });

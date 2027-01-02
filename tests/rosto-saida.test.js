@@ -14,7 +14,7 @@ import worker, { mintFormToken } from '../src/index.js';
 import { buscaPorRosto, atualizaPorFaces, sairDaBusca, colecoes, apagaColecoes, MARCA_SAIU } from '../src/rosto.js';
 import { apagaIndicesVencidos, listaSaidas, marcaIndiceParaApagar } from '../src/saidas.js';
 import { inscreve } from '../src/aviso.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { ROSTO_LIMIAR, ROSTO_LIMIAR_BUSCA, ROSTO_LIMIAR_SAIR, ROSTO_SAIR_POR_DIA, ROSTO_APAGA_APOS_DESLIGAR_H, AVISO_INSCRICAO_TTL_S } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 import { rekognitionFalsa } from './helpers/rekognition.js';

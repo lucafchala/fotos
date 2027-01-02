@@ -89,7 +89,7 @@ issue before any public disclosure.
   but for a restricted album, and only on that path (the one with no
   challenge), it is tightened:
   - **a name is required** (2+ characters, at least one letter —
-    `nomeDeConsentimento()` in `src/utils.js`), so the consent record of an
+    `nomeDeConsentimento()` in `src/termos.js`), so the consent record of an
     unverified grant is not anonymous. It is not verified and can be made up;
     what it changes is that a scripted grant now carries a declaration in
     somebody's name. The page opens the field by itself and only asks for the
@@ -144,7 +144,7 @@ issue before any public disclosure.
   never the address — and of its *canonical* form: `+tag` aliases are
   refused outright, and Gmail dots / `googlemail.com` collapse into one key,
   so `ana+1@`, `a.n.a@` and `ana@googlemail.com` can't each get their own
-  quota against the same inbox; `emailCanonico()` in `src/utils.js`), per IP per
+  quota against the same inbox; `emailCanonico()` in `src/email.js`), per IP per
   day (15 — `EMAIL_CODE_PER_IP_PER_DAY`) and per day for the whole account (40 —
   `EMAIL_CODE_DAILY_CAP`; the entry code of access-controlled projects has its
   own 40, spent only by addresses on the owner's list), which protects the Resend quota shared with the
@@ -165,7 +165,7 @@ issue before any public disclosure.
   not a confidentiality ACL. The event still opens on a direct
   link and appears in the gallery/self-test like any other visible event;
   only search-engine discovery is affected (`isRestrictedAccess()` in
-  `src/utils.js`).
+  `src/termos.js`).
 - Counters (`views`, `drive_clicks`) are **atomic** since they moved from KV to
   Durable Objects: one object holds every counter, and the runtime serializes
   calls to it. The undercounting-under-load caveat that used to live here no
@@ -181,7 +181,7 @@ issue before any public disclosure.
   when they cannot be recorded" below. They are not, however, optional: see the
   same section for why `/api/track-drive` keeps its per-IP limit even with an
   atomic counter behind it. "Per IP" means per IPv4 address or per IPv6 **/64**
-  (`ipParaLimite()` in `src/utils.js`): a client gets a whole /64 from its ISP,
+  (`ipParaLimite()` in `src/limites.js`): a client gets a whole /64 from its ISP,
   so counting full IPv6 addresses gave anyone unlimited buckets.
 - Automated-scanner output with no demonstrated impact, "best-practice" header
   nitpicks already covered by our CSP/HSTS, volumetric DoS, and
@@ -219,7 +219,7 @@ policy itself lives in one place, `src/security.js`.
 | Escape-before-format markdown rendering | `src/ui/markdown.js` | HTML in a compliance document becoming markup on the page |
 | Link allowlist in rendered documents | `resolveDocHref()` | Dead links, `javascript:` targets, and any link off to GitHub |
 | Gallery access decided by album access: **public** albums open to everyone with no gate, **family**/private require the Drive gate's signed pass (cookie `galeria`, 12 h, bound to the `/galeria/<slug>` path): without it the gallery and its chapters, existing or not, answer 302 to the project page, where the gate is (that page already answers anyone who has the link), and files answer 403. "Coming soon" keeps the **same 404** as an unknown route. Only public, listed galleries are indexable (`galeriaIndexavel()`): family/private keep `noindex` + `no-store`, and only indexable ones appear in the sitemaps; downloads are `Disallow`ed in `robots.txt` and sent with `X-Robots-Tag: noindex` | `podeVerGaleria()`, `galeriaIndexavel()`, `/galeria/*`, `/sitemap-galeria-*.xml` | Family and private galleries being reachable without the pass the Drive gate issues after the access declaration, or being found through search or a sitemap; "coming soon" remaining closed; crawlers pulling originals through the Worker on our Drive quota |
-| One answer to "can the public see this album?" for the whole site: an album with its own domain is closed while it is "coming soon" **or** unlisted; a regular project is closed only while "coming soon" (unlisted still opens on a direct link) | `albumAbertoAoPublico()` in `src/utils.js`, used by the gallery, the album domain root, the home page, `/api/recentes`, the sitemaps, the Drive gate and `/f/` | Routes disagreeing about a not-yet-launched album: the domain root saying "coming soon" while `/galeria/<slug>` opened the whole album, or its title showing on the home page |
+| One answer to "can the public see this album?" for the whole site: an album with its own domain is closed while it is "coming soon" **or** unlisted; a regular project is closed only while "coming soon" (unlisted still opens on a direct link) | `albumAbertoAoPublico()` in `src/albuns.js`, used by the gallery, the album domain root, the home page, `/api/recentes`, the sitemaps, the Drive gate and `/f/` | Routes disagreeing about a not-yet-launched album: the domain root saying "coming soon" while `/galeria/<slug>` opened the whole album, or its title showing on the home page |
 | Photos served by the site (`/f/<id>/<width>`) are bound to the site's albums: the address carries `k=<album>.<signature>` (short HMAC over album + photo, issued only by the pages, for the photos they list), and the route checks — before reading the cache, R2 or Google — the signature, that the album is open to the public, and that the photo is not hidden. Otherwise: 404, nothing fetched, nothing stored | `handleFoto()`, `assinadorDeFotos()` (`src/foto-rota.js`), `assinaCurta()` | The route acting as an open proxy for any public Drive image (our domain in front, a permanent copy in R2, unbounded cost); a hidden or removed photo, or a photo of an album not yet public, still being served to anyone holding its address |
 | Hiding or removing a photo deletes its copies from R2 (thumbnails and original) and takes it off every public cover and link preview; the browser and edge cache keep a photo for 4 hours | `apagaCopiasDaFoto()`, `apagaCopiasDasOcultadas()`, `comCapasVisiveis()`, `FOTO_CACHE_S` | A removed photo living on in our own storage after the owner — or a removal request — took it down |
 | The face-search indexer runs in the Actions of a **public** repository: its log carries counts only (never an album, an event name, a photo id or a raw error message), and its state lives in KV behind the indexer token, not in the Actions cache | `scripts/rosto-indexa.mjs` (`tipoDoErro`), `/api/busca/estado` | A public CI log, or a cache a fork's pull request can restore, exposing an album before its launch |
@@ -696,7 +696,7 @@ door. The password sweep had the mirror bug: it preserved the token named by
 the planted cookie and deleted the admin's own.
 
 The repair is structural, not another regex: `sessionTokenFromCookie()` in
-`src/utils.js` is now the single reader, and all three call sites go through
+`src/sessao.js` is now the single reader, and all three call sites go through
 it. **Never re-derive the session token from the `Cookie` header at a call
 site** — precedence between the two names *is* the control, and a duplicated
 pattern is how it was lost twice.
@@ -808,7 +808,7 @@ Three guards are easy to half-apply. All are pinned by tests (`tests/drive-gate.
 The top-level `fetch()` handler catches any unhandled exception from any
 route, returns a generic 500 to the visitor (with a link back to the gallery
 and to `/suporte`, never a stack trace), and fires a best-effort email to
-`ADMIN_EMAIL` via Resend (`sendErrorAlert()` in `src/utils.js`) — a tripwire
+`ADMIN_EMAIL` via Resend (`sendErrorAlert()` in `src/email.js`) — a tripwire
 so an outage or regression is noticed without watching logs. The alert
 contains only the error message, a truncated stack, and the route — never
 request bodies, headers, or visitor IP — and is throttled by a single global
@@ -826,7 +826,7 @@ the site keeps working, you just won't be emailed.
 Server-side features that depend on an optional integration (e-mail
 notifications, Web Analytics) already fail closed to "not available" rather
 than breaking the page they're on — see the `sendXEmail()` helpers in
-`src/utils.js`, all of which catch their own errors and return `null`/`false`
+`src/email.js`, all of which catch their own errors and return `null`/`false`
 instead of throwing into the caller.
 
 The 03:00 UTC run of the cron (`scheduled()` in `src/index.js`; it fires every

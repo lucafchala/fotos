@@ -3,10 +3,13 @@
 //
 // O estado daqui (`perfErrJanela`, `perfSomaJanela`) existe uma vez só, por isolate.
 
-import {
-  getEvents, readCounters, readSerie, hojeEmSaoPaulo, diaMenos, validateSlug, readTopFotos, verifySession, noteKvFailure, limparMensagemErro,
-  PERF_ERR_MAX,
-} from './utils.js';
+import { getEvents } from './projetos.js';
+import { readCounters, readSerie, readTopFotos } from './contadores.js';
+import { hojeEmSaoPaulo, diaMenos } from './datas.js';
+import { validateSlug } from './slug.js';
+import { verifySession } from './sessao.js';
+import { noteKvFailure } from './degradacao.js';
+import { errosDoBeacon } from './erro-de-js.js';
 import { checkAuth, jsonOk, jsonErr, adminHtml, redirect, notFound, readJsonBody } from './respostas.js';
 import { alvoDaGaleria, urlLh3, parseCreditos, comCapasVisiveis, normalizaOcultas } from './drive.js';
 import { METRICAS_DIAS_MAX, GATE_METODOS } from './config.js';
@@ -14,7 +17,7 @@ import { relatorioHTML } from './ui/relatorio.js';
 import { PAINEL_INDISPONIVEL_HTML } from './rota-login.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
+ * @typedef {import('./tipos.js').Env} Env
  */
 
 // ---------------------------------------------------------------------------
@@ -289,9 +292,9 @@ export async function handleRelatorioPage(request, env, slug, url, nonce) {
 }
 
 // Beacon de performance real dos visitantes (um por visita, amostrado a 10%
-// no cliente — ver perfBootScript em utils.js). Além dos tempos de carga leva
-// INP e CLS (PerformanceObserver) e até PERF_ERR_MAX erros de JavaScript da
-// visita, já sem URL/e-mail/token (ver limparMensagemErro).
+// no cliente — ver perf-pagina.js e navegador/vitais.js). Além dos tempos de carga leva
+// INP e CLS e até PERF_ERR_MAX erros de JavaScript da visita, já sem URL, e-mail
+// nem token (erro-de-js.js).
 //
 // Não escreve em KV de propósito: a cota (1000/dia) é compartilhada com
 // eventos/sessões/consentimento. Vai para log estruturado (grátis, visível em
@@ -311,29 +314,6 @@ const perfErrJanela = { desde: 0, n: 0 };
 // este endereço é público.
 const PERF_SOMAS_POR_MIN = 120;
 const perfSomaJanela = { desde: 0, n: 0 };
-
-/**
- * Valida a lista de erros do corpo: só strings, no máximo PERF_ERR_MAX, sem
- * repetição, sem URL. Qualquer outra forma (objeto, número, null) é descartada.
- * @param {unknown} v
- * @returns {{ k: 'error' | 'rejection', m: string }[]}
- */
-export function errosDoBeacon(v) {
-  if (!Array.isArray(v)) return [];
-  /** @type {{ k: 'error' | 'rejection', m: string }[]} */
-  const out = [];
-  const vistos = new Set();
-  // Percorre só o começo: um array de 100 mil itens não custa CPU.
-  for (const e of v.slice(0, PERF_ERR_MAX * 4)) {
-    if (out.length >= PERF_ERR_MAX) break;
-    if (!e || typeof e !== 'object' || typeof e.m !== 'string') continue;
-    const m = limparMensagemErro(e.m);
-    if (!m || vistos.has(m)) continue;
-    vistos.add(m);
-    out.push({ k: e.k === 'rejection' ? 'rejection' : 'error', m });
-  }
-  return out;
-}
 
 /**
  * @param {Request} request

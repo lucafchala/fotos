@@ -1,10 +1,15 @@
 // Rotas do envio de fotos pelo site. A conversa com o Google fica em envio.js.
 
 import { DriveError, alvoDaGaleria, pastasDeEnvio, chavesDeEnvio, lerResumo, parseCreditos, chavePasta, idDriveValido } from './drive.js';
-import {
-  getEvents, validateSlug, isRestrictedAccess, exigeAprovacao, baseDaGaleria, takeToken, CONSENT_LABEL, counterStub, noteDegraded, errMessage,
-  hojeEmSaoPaulo, devolveToken, CorpoGrandeDemais, lerCorpo, bumpCounter,
-} from './utils.js';
+import { getEvents } from './projetos.js';
+import { validateSlug } from './slug.js';
+import { isRestrictedAccess, exigeAprovacao, CONSENT_LABEL } from './termos.js';
+import { baseDaGaleria } from './albuns.js';
+import { takeToken, devolveToken } from './limites.js';
+import { counterStub, bumpCounter } from './contadores.js';
+import { noteDegraded, errMessage } from './degradacao.js';
+import { hojeEmSaoPaulo } from './datas.js';
+import { CorpoGrandeDemais, lerCorpo } from './corpo.js';
 import { jsonOk, jsonErr, mintFormToken, html, errorPage, notFound, signingSecret, verifyTurnstile, tooManyRequests, readJsonBody } from './respostas.js';
 import { podeVerGaleria, CAP_SLUG_RE } from './galeria-acesso.js';
 import { foiRemovido } from './voltaram.js';
@@ -21,8 +26,8 @@ import {
 import { registraAceite } from './aceite.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 /**

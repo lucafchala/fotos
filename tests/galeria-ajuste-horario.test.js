@@ -11,7 +11,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { listaPasta, limpaCacheDrive, normalizaAjusteHorario, parseAjusteHorario, somaMinutosNaHora, opcoesBasicasDaLista } from '../src/drive.js';
 import { DEFAULT_EVENT } from '../src/config.js';
 import { normalizeEventFields } from '../src/index.js';
-import { saveEvents } from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
 import { withDurableObjects } from './helpers/do.js';
 
 const RAIZ = 'RAIZ_PASTA_0001';

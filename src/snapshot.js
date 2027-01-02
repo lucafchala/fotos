@@ -10,7 +10,7 @@
 // operação no D1 conta como uma. Ler = 1; gravar = 1; marcar como conferida = 1.
 
 import { AUTOR_PADRAO, FOTO_ALBUM_MEM_S, GALERIA_SNAPSHOT_CONFERE_S, SUMIRAM_FILA_MAX } from './config.js';
-import { ehPromessaDeOutroPedido, noteDegraded } from './utils.js';
+import { ehPromessaDeOutroPedido, noteDegraded } from './degradacao.js';
 
 /** @typedef {{ CONSENT_DB?: D1Database }} EnvSnapshot */
 
@@ -324,7 +324,7 @@ export function semeiaVooDoAlbum(slug, p) { idsEmVoo.set(slug, p); }
  * @param {string} slug
  * @returns {Promise<Set<string> | null>}
  */
-function idsDoAlbum(env, slug) {
+export function idsDoAlbum(env, slug) {
   const mem = idsDoAlbumMem.get(slug);
   if (mem && mem.ate > Date.now()) return Promise.resolve(mem.ids);
   const voo = idsEmVoo.get(slug);

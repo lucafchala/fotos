@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../src/index.js';
-import {
-  saveEvents, bumpCounter, readCounter, readSerie, diaMenos, hojeEmSaoPaulo,
-  degradedHealth, resetDegraded,
-} from '../src/utils.js';
+import { saveEvents } from '../src/projetos.js';
+import { bumpCounter, readCounter, readSerie } from '../src/contadores.js';
+import { diaMenos, hojeEmSaoPaulo } from '../src/datas.js';
+import { degradedHealth, resetDegraded } from '../src/degradacao.js';
 import { METRICAS_RETENCAO_DIAS, METRICAS_DIAS_MAX, GATE_METODOS } from '../src/config.js';
 import { withDurableObjects, brokenDONamespace } from './helpers/do.js';
 

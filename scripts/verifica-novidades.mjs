@@ -16,12 +16,12 @@
 // A AWS e o Google são simulados (page.route e `externo`); o resto é o código
 // do site. Câmera: Chromium com --use-fake-device-for-media-stream.
 
-/* global document, window, localStorage, navigator, getComputedStyle, innerHeight, innerWidth */
-import { mkdirSync } from 'node:fs';
+/* global document, window, localStorage, navigator, getComputedStyle, innerHeight, innerWidth, btoa */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { abreNavegador } from './roteiro.mjs';
 import { sobeWorker, entraNoPainel } from './worker-local.mjs';
 import { vigiaCsp, provaOVigia } from './vigia-csp.mjs';
-import { hashPassword } from '../src/utils.js';
+import { hashPassword } from '../src/cripto.js';
 import { normalizaListaDeEmails, gravaListaDeEmails } from '../src/controle.js';
 import { d1Sqlite } from '../tests/helpers/d1.js';
 import { r2Falso } from '../tests/helpers/r2.js';
@@ -463,6 +463,44 @@ await cenario('5', 'galeria: baixar todas, ZIP, faixa', async () => {
   await foto1(d.page, '5-zip-pronto-1440');
   limpo(d, '5. ZIP');
   await d.ctx.close();
+
+  // Chrome e Edge: gravado no disco aos poucos, num arquivo só. O seletor do sistema não
+  // abre aqui; o arquivo vai para o disco particular da página, com a mesma interface.
+  const g = await aparelho({ celular: false });
+  await g.ctx.addInitScript(() => {
+    /** @type {any} */ (window).showSaveFilePicker = async (/** @type {any} */ o) => {
+      if (/** @type {any} */ (window).semPasta) { const e = new Error('fechou'); e.name = 'AbortError'; throw e; }
+      /** @type {any} */ (window).nomeDoZip = o.suggestedName;
+      return (await navigator.storage.getDirectory()).getFileHandle('teste.zip', { create: true });
+    };
+  });
+  await g.page.goto(`${w.url}/galeria/unica`);
+  await g.page.click('[data-acao="baixar-tudo"]');
+  await g.page.locator('button:has-text("Baixar todas (14)")').first().click();
+  await g.page.click('[data-acao="conf-baixa"]');
+  const botao = g.page.locator('[data-zip="1"]');
+  await botao.waitFor({ timeout: 5000 });
+  registra(/Um arquivo só/.test(await botao.innerText()), '5. Com o seletor de arquivo, o botão promete um arquivo só', await botao.innerText());
+  await g.page.evaluate(() => { /** @type {any} */ (window).semPasta = true; });
+  await botao.click();
+  await g.page.waitForFunction(() => /Cancelado/.test(document.getElementById('g-folha-msg')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  registra(/Cancelado/.test(await txt(g.page, '#g-folha-msg')), '5. Fechar o seletor cancela, e o botão continua valendo', await txt(g.page, '#g-folha-msg'));
+  await g.page.evaluate(() => { /** @type {any} */ (window).semPasta = false; });
+  await botao.click();
+  await g.page.waitForFunction(() => /ZIP pronto/.test(document.getElementById('g-folha-msg')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
+  const noDisco = await g.page.evaluate(async () => {
+    const arq = await (await (await navigator.storage.getDirectory()).getFileHandle('teste.zip')).getFile(), u = new Uint8Array(await arq.arrayBuffer());
+    let s = '';
+    for (const b of u) s += String.fromCharCode(b);
+    return { nome: /** @type {any} */ (window).nomeDoZip, b64: btoa(s) };
+  });
+  const arqDisco = `${PRINTS || '/tmp'}/disco.zip`;
+  writeFileSync(arqDisco, Buffer.from(noDisco.b64, 'base64'));
+  let testeDisco;
+  try { testeDisco = execFileSync('unzip', ['-t', arqDisco], { encoding: 'utf8' }); } catch (e) { testeDisco = String(/** @type {any} */ (e).stdout || e); }
+  registra(noDisco.nome === 'unica.zip' && /No errors detected/.test(testeDisco) && (testeDisco.match(/testing:/g) || []).length === 14, '5. ZIP gravado no disco: um arquivo só, inteiro, com as 14 fotos', { nome: noDisco.nome, msg: await txt(g.page, '#g-folha-msg'), teste: testeDisco.slice(-80) });
+  limpo(g, '5. ZIP no disco');
+  await g.ctx.close();
 
   // O dono: botão "Na faixa" no visualizador; a página do projeto mostra a faixa.
   const o = await aparelho();

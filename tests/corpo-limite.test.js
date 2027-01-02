@@ -9,7 +9,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import worker from '../src/index.js';
-import { lerCorpo, lerTexto, lerFormulario, CorpoGrandeDemais, saveEvents } from '../src/utils.js';
+import { lerCorpo, lerTexto, lerFormulario, CorpoGrandeDemais } from '../src/corpo.js';
+import { saveEvents } from '../src/projetos.js';
 import { CORPO_JSON_MAX, CORPO_FORMULARIO_MAX } from '../src/config.js';
 import { withDurableObjects } from './helpers/do.js';
 
@@ -117,7 +118,7 @@ describe('o roteador responde 413 a corpo grande demais', () => {
 // A regra única: nenhum handler lê o corpo sem passar por lerCorpo. Uma rota
 // nova escrita daqui a um ano não pode depender de alguém lembrar do teto.
 describe('nenhum código do servidor lê o corpo do pedido sem teto', () => {
-  it('request.json/text/formData/arrayBuffer só dentro de lerCorpo (src/utils.js)', () => {
+  it('request.json/text/formData/arrayBuffer só dentro de lerCorpo (src/corpo.js)', () => {
     const achados = [];
     for (const nome of readdirSync(new URL('../src/', import.meta.url), { recursive: true }).map(String)) {
       if (!nome.endsWith('.js')) continue;
@@ -128,6 +129,6 @@ describe('nenhum código do servidor lê o corpo do pedido sem teto', () => {
         if (/\b(request|req)(\.clone\(\))?\.(json|text|formData|arrayBuffer|blob)\(\)/.test(linha)) achados.push(`src/${nome}:${i + 1}`);
       });
     }
-    expect(achados).toEqual(['src/utils.js:' + (readFileSync(new URL('../src/utils.js', import.meta.url), 'utf8').split('\n').findIndex(l => l.includes('await request.arrayBuffer()')) + 1)]);
+    expect(achados).toEqual(['src/corpo.js:' + (readFileSync(new URL('../src/corpo.js', import.meta.url), 'utf8').split('\n').findIndex(l => l.includes('await request.arrayBuffer()')) + 1)]);
   });
 });

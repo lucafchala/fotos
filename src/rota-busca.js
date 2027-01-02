@@ -1,9 +1,13 @@
 // Rotas da busca pelo rosto e por texto, e as que o indexador chama.
 
-import {
-  verifySession, exigeAprovacao, getEvents, validateSlug, albumLancado, checkRateLimit, takeToken, devolveToken, noteDegraded, errMessage,
-  paiDoAlbum, sendSaidasAlert, origemDoAlbum, sendModeracaoEmail,
-} from './utils.js';
+import { verifySession } from './sessao.js';
+import { exigeAprovacao } from './termos.js';
+import { getEvents } from './projetos.js';
+import { validateSlug } from './slug.js';
+import { albumLancado, paiDoAlbum, origemDoAlbum } from './albuns.js';
+import { checkRateLimit, takeToken, devolveToken } from './limites.js';
+import { noteDegraded, errMessage } from './degradacao.js';
+import { sendSaidasAlert, sendModeracaoEmail } from './email.js';
 import { temAcesso } from './acesso.js';
 import { signingSecret, verifyTurnstile, tooManyRequests, readJsonBody, jsonOk, jsonErr, notFound, checkAuth } from './respostas.js';
 import { temPrevia, temEditora } from './rota-previa.js';
@@ -29,8 +33,8 @@ import { progressoDosProjetos, pendenciaDoAlbum, tokenDeDisparo, disparaIndexado
 import { marcaFotosNovas } from './aviso.js';
 
 /**
- * @typedef {import('./utils.js').Env} Env
- * @typedef {import('./utils.js').Evento} Evento
+ * @typedef {import('./tipos.js').Env} Env
+ * @typedef {import('./tipos.js').Evento} Evento
  */
 
 // ---------------------------------------------------------------------------
@@ -44,7 +48,7 @@ import { marcaFotosNovas } from './aviso.js';
  * @param {Env} env
  * @param {Evento | undefined} evento
  */
-async function liberadoNasBuscas(request, env, evento) {
+export async function liberadoNasBuscas(request, env, evento) {
   if (!evento) return false;
   if (await verifySession(env, request)) return true;
   // Controle de acesso (#136) e validade (#441): as buscas só para quem passou.

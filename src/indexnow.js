@@ -18,7 +18,7 @@
 // aviso foi aceito. Sem mudança, zero gravações (o KV tem 1.000/dia, dividido
 // com o resto da conta).
 
-import { ehPrevia } from './utils.js';
+import { ehPrevia } from './ambiente.js';
 import { PRAZO_REDE_CURTO_MS } from './config.js';
 
 // A chave do IndexNow é PÚBLICA por desenho: o buscador confere que ela está

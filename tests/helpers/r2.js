@@ -6,7 +6,7 @@
  * @param {Record<string, string>} [inicial] chave → conteúdo
  */
 export function r2Falso(inicial = {}) {
-  /** @type {Map<string, { corpo: string, tipo: string, uploaded?: Date }>} */
+  /** `corpo`: texto, ou os bytes quando foi gravado em bytes. @type {Map<string, { corpo: any, tipo: string, uploaded?: Date }>} */
   const objetos = new Map(Object.entries(inicial).map(([k, v]) => [k, { corpo: v, tipo: 'image/webp' }]));
   /** @type {string[]} */
   const gravadas = [];
@@ -24,15 +24,15 @@ export function r2Falso(inicial = {}) {
       if (!o) return null;
       const r = opcoes.range;
       const corpo = r ? o.corpo.slice(r.offset, r.length === undefined ? undefined : r.offset + r.length) : o.corpo;
-      return { body: new Response(corpo).body, size: o.corpo.length, httpMetadata: { contentType: o.tipo } };
+      return { body: new Response(corpo).body, text: () => new Response(corpo).text(), arrayBuffer: () => new Response(corpo).arrayBuffer(), size: o.corpo.length, httpMetadata: { contentType: o.tipo } };
     },
     async head(/** @type {string} */ k) {
       const o = objetos.get(k);
       return o ? { size: o.corpo.length, httpMetadata: { contentType: o.tipo } } : null;
     },
     async put(/** @type {string} */ k, /** @type {any} */ corpo, /** @type {any} */ opcoes = {}) {
-      const texto = typeof corpo === 'string' ? corpo : await new Response(corpo).text();
-      objetos.set(k, { corpo: texto, tipo: (opcoes.httpMetadata && opcoes.httpMetadata.contentType) || '', uploaded: new Date() });
+      const conteudo = typeof corpo === 'string' ? corpo : corpo instanceof Uint8Array || corpo instanceof ArrayBuffer ? new Uint8Array(corpo).slice() : await new Response(corpo).text();
+      objetos.set(k, { corpo: conteudo, tipo: (opcoes.httpMetadata && opcoes.httpMetadata.contentType) || '', uploaded: new Date() });
       gravadas.push(k);
       return {};
     },

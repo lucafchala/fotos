@@ -3,7 +3,14 @@
 import { capaDoCartao } from '../drive.js';
 import { capaDoSite, capaDoSiteSrcset, capaDoCartaoDeLink } from '../foto-rota.js';
 import { albumEmDestaque, faixaDestaqueHTML, cartaoDestaqueHTML, contagemDestaqueHTML, DESTAQUE_CSS } from './destaque.js';
-import { escape, jsonParaScript, PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, formatDateCurta, formatDatePT, sortEvents, eventYear, perfBootScript, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, safeUrl, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, socialMetaHTML, previewDescription, analyticsBeaconHTML, albumListado } from '../utils.js';
+import { escape, jsonParaScript, footerLegalLinksHTML, FOOTER_CSS, CAMPOS_CSS, fontPreloadHTML, fontFaceCSS, photoPreconnectHTML, analyticsBeaconHTML } from '../html.js';
+import { PERSON_LD, PERSON_LD_COMPLETO, SITE_NAME, socialMetaHTML, previewDescription } from '../cartao.js';
+import { formatDateCurta, formatDatePT, sortEvents, eventYear } from '../datas.js';
+import { SCRIPTS } from '../content/min.js';
+import { perfBootScript } from '../perf-pagina.js';
+import { safeUrl } from '../urls.js';
+import { albumListado } from '../albuns.js';
+import { icone, iconeEmCss } from './icone.js';
 
 const SITE_URL = 'https://fotos.lucafchala.com';
 const SITE_TITLE = 'Fotos de Luca F. Chala · Eventos, formaturas e viagens';
@@ -37,7 +44,7 @@ const SOON_WIDTHS = [320];
 const SOON_FEATURED_WIDTHS = [640];
 
 /**
- * @param {import('../utils.js').Evento[]} events
+ * @param {import('../tipos.js').Evento[]} events
  * @param {string|null} analyticsToken
  * @param {string} [nonce]
  * @param {string} [agenda] selo de agenda (#211); vazio, nada aparece
@@ -51,13 +58,13 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
   const visible = sortEvents(safe.filter(e => albumListado(e)));
   // Destaque máximo (v3.3): álbum marcado, lançado ou em contagem (src/ui/destaque.js).
   const destaque = albumEmDestaque(safe);
-  /** @type {import('../utils.js').Evento[]} */
+  /** @type {import('../tipos.js').Evento[]} */
   const pinned = [];
-  /** @type {import('../utils.js').Evento[]} */
+  /** @type {import('../tipos.js').Evento[]} */
   const rest = [];
   for (const e of visible) (e.pinned === true ? pinned : rest).push(e);
 
-  /** @param {import('../utils.js').Evento} e */
+  /** @param {import('../tipos.js').Evento} e */
   const yearOf = eventYear;
 
   // Uma <picture> em vez de uma <img> solta: o `<source type="image/webp">`
@@ -70,7 +77,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
   // simples com o `src` de sempre, que é o comportamento certo para um host
   // cujas larguras não controlamos.
   /**
-   * @param {import('../utils.js').Evento} e o álbum dono da capa
+   * @param {import('../tipos.js').Evento} e o álbum dono da capa
    * @param {string} base URL já normalizada por safeUrl()
    * @param {number[]} widths
    * @param {string} sizes
@@ -92,11 +99,11 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
   // O cartão abre a PÁGINA DO PROJETO (02/12/2026, pedido do dono; desfaz a
   // "galeria direta" de 01/12): a descrição, os créditos e os vídeos moram
   // nela, e o botão "Ver e baixar as fotos" leva à galeria.
-  /** @param {import('../utils.js').Evento} e */
+  /** @param {import('../tipos.js').Evento} e */
   const destinoDoCartao = e => `/${e.slug}`;
 
   /**
-   * @param {import('../utils.js').Evento} e
+   * @param {import('../tipos.js').Evento} e
    * @param {{ hidden?: boolean, featured?: boolean, pinned?: boolean, priority?: boolean, year?: string }} [opts]
    */
   const cardHTML = (e, { hidden = false, featured = false, pinned: isPinned = false, priority = false, year = yearOf(e) } = {}) => {
@@ -134,7 +141,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
                 // mesmo srcset: o navegador baixa uma vez só.
                 + (featured ? pictureHTML(e, base, FEATURED_WIDTHS, FEATURED_SIZES, width, `alt="" aria-hidden="true" class="thumb-fundo" ${loadAttrs}`) : '')
               : `<div class="thumb-ph">${iconCamera()}</div>`}
-          ${(e.driveUrlVideos || e.youtubeId) && !e.comingSoon ? `<span class="video-badge"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>Vídeos</span>` : ''}
+          ${(e.driveUrlVideos || e.youtubeId) && !e.comingSoon ? `<span class="video-badge">${icone('play', { cheio: true })}Vídeos</span>` : ''}
         </div>
         <div class="info">
           ${(e.date || featured || isPinned) ? `<div class="meta-line">${e.date ? `<span class="date">${escape(featured ? formatDatePT(e.date) : formatDateCurta(e.date))}</span>` : ''}${(featured || isPinned) ? `<span class="featured-badge">Em destaque</span>` : ''}</div>` : ''}
@@ -362,7 +369,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
     /* Foto que não veio mostra o MESMO ícone do card sem capa. Antes daqui ela
        virava um retângulo vazio: quem não tem foto se explicava, quem perdeu a
        foto não. Em CSS, e não em marcação, para não pagar o SVG em todo card. */
-    .thumb.failed::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='%23252525' stroke-width='1.25'%3E%3Crect x='3' y='5' width='18' height='15' rx='2'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M9 5l1.5-2h3L15 5'/%3E%3C/svg%3E") center no-repeat}
+    .thumb.failed::after{content:"";position:absolute;inset:0;background:${iconeEmCss('camera', '#252525')} center no-repeat}
     .thumb.loading img{opacity:0}
     .soon-badge{position:absolute;top:.75rem;right:.75rem;background:rgba(10,10,10,.82);color:#f0ebe5;font-size:.75rem;font-weight:500;letter-spacing:0;line-height:1;padding:.375rem .5rem;border-radius:6px;z-index:2}
     /* Uma única regra de transition: opacity e transform em regras separadas
@@ -524,10 +531,23 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
       }
       // "aniversario" acha "Aniversário".
       function semAcento(s){ return String(s || '').normalize('NFD').replace(/\\p{M}/gu, ''); }
-      function matches(card, q){
+      function textoDe(card){ return card.getAttribute('data-title') + ' ' + card.getAttribute('data-cat'); }
+      // A busca que perdoa erro (src/navegador/busca.js) vem quando alguém toca no campo;
+      // enquanto não chega, vale só o texto igual.
+      var busca = null, buscaPedida = false, achados = null;
+      function trazBusca(){
+        if (buscaPedida) return;
+        buscaPedida = true;
+        var s = document.createElement('script');
+        s.src = '${SCRIPTS.busca.path}';
+        s.onload = function(){ busca = /** @type {any} */ (window).fotosBusca(allCards.map(textoDe)); if (isFiltering()) apply(); };
+        s.onerror = function(){ buscaPedida = false; s.remove(); };
+        document.head.appendChild(s);
+      }
+      function matches(card, q, i){
         if (activeCat !== 'all' && card.getAttribute('data-cat') !== activeCat) return false;
         if (!q) return true;
-        return semAcento(card.getAttribute('data-title') + ' ' + card.getAttribute('data-cat')).indexOf(semAcento(q)) !== -1;
+        return achados ? achados.achou[i] : semAcento(textoDe(card)).toLowerCase().indexOf(semAcento(q)) !== -1;
       }
       function syncHeadings(){
         var heads = document.querySelectorAll('[data-year-head]');
@@ -542,10 +562,11 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
         var q = searchEl ? searchEl.value.trim().toLowerCase() : '';
         var filtering = isFiltering();
         var idx = 0, matchCount = 0;
+        achados = q && busca ? busca(q) : null;
         for (var i = 0; i < allCards.length; i++){
           var card = allCards[i], show;
           if (filtering){
-            show = matches(card, q);
+            show = matches(card, q, i);
           } else if (card.hasAttribute('data-card')){
             show = idx < shown; idx++;
           } else {
@@ -559,7 +580,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
         if (filterStatus) {
           filterStatus.classList.toggle('show', filtering);
           if (filtering && resultCount) {
-            resultCount.textContent = matchCount + ' projeto' + (matchCount !== 1 ? 's' : '') + ' encontrado' + (matchCount !== 1 ? 's' : '');
+            var s = matchCount !== 1 ? 's' : '';
+            resultCount.textContent = matchCount + ' projeto' + s + (achados && achados.parecido ? ' parecido' : ' encontrado') + s;
           }
         }
         syncHeadings();
@@ -585,7 +607,8 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
         } catch(_) {}
       }
 
-      if (searchEl) searchEl.addEventListener('input', function(){ shown = BATCH; apply(); });
+      if (searchEl) searchEl.addEventListener('focus', trazBusca);
+      if (searchEl) searchEl.addEventListener('input', function(){ trazBusca(); shown = BATCH; apply(); });
       if (chips) chips.addEventListener('click', function(ev){
         var chip = ev.target.closest('[data-cat]');
         if (!chip) return;
@@ -631,7 +654,7 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
       try {
         var qp = new URLSearchParams(location.search);
         var qVal = qp.get('q'), catVal = qp.get('cat');
-        if (qVal && searchEl) searchEl.value = qVal;
+        if (qVal && searchEl) { searchEl.value = qVal; trazBusca(); }
         if (catVal && chips) {
           var chipEls = chips.querySelectorAll('.chip'), found = null;
           for (var ci = 0; ci < chipEls.length; ci++) {
@@ -736,13 +759,13 @@ export function galleryHTML(events, analyticsToken, nonce = '', agenda = '', ass
 }
 
 function iconCamera() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M9 5l1.5-2h3L15 5"/></svg>`;
+  return icone('camera', { tam: 28, traco: 1.5 });
 }
 
 function iconChevron() {
-  return `<svg class="filters-chev" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
+  return icone('chevronDown', { tam: 16, classe: 'filters-chev' });
 }
 
 function iconClock() {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
+  return icone('clock', { tam: 28, traco: 1.5 });
 }
