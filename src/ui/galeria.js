@@ -191,17 +191,27 @@ function assinaturasDaSecao(fotos, assina) {
  * @param {import('../drive.js').ListagemDrive} listagem @returns {{ dia: string, p: number[] } | null} null se as fotos não dizem a hora, ou se é tudo da mesma
  */
 export function horasDaGaleria(listagem) {
-  const fotos = listagem.secoes.flatMap(s => s.fotos), horas = fotos.map(f => Number(f[6]) || 0), com = horas.filter(Boolean);
-  if (com.length < fotos.length * 0.6) return null;
-  const dia = String(Math.min(...com)).slice(0, 8), d0 = Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(4, 6)) - 1, Number(dia.slice(6, 8)));
+  let total = 0, com = 0, primeira = Infinity;
+  for (const s of listagem.secoes) for (const f of s.fotos) { total++; const h = f[6] || 0; if (h) { com++; if (h < primeira) primeira = h; } }
+  if (!com || com < total * 0.6) return null;
+  // Só contas: uma galeria de 6 mil fotos passa por aqui a cada visita.
+  const meiaNoite = (/** @type {number} */ dia) => Date.UTC(Math.floor(dia / 1e4), Math.floor(dia / 100) % 100 - 1, dia % 100) / 60000;
+  const dia = Math.floor(primeira / 1e6), d0 = meiaNoite(dia);
   /** @type {number[]} */
   const p = [];
-  horas.forEach((h, i) => {
-    if (!h) return;
-    const t = String(h), m = Math.round((Date.UTC(Number(t.slice(0, 4)), Number(t.slice(4, 6)) - 1, Number(t.slice(6, 8))) - d0) / 60000) + Number(t.slice(8, 10)) * 60 + Math.floor(Number(t.slice(10, 12)) / 5) * 5;
-    if (p[p.length - 1] !== m) p.push(i, m);
-  });
-  return p.length > 4 ? { dia, p } : null;
+  let i = 0, cinco = 0, diaDaVez = dia, base = 0;
+  for (const s of listagem.secoes) for (const f of s.fotos) {
+    const h = f[6] || 0;
+    // AAAAMMDDHHMMSS por 500: muda a cada cinco minutos.
+    if (h && Math.floor(h / 500) !== cinco) {
+      cinco = Math.floor(h / 500);
+      const d = Math.floor(h / 1e6), hm = Math.floor(h / 100) % 1e4;
+      if (d !== diaDaVez) { diaDaVez = d; base = meiaNoite(d) - d0; }
+      p.push(i, base + Math.floor(hm / 100) * 60 + Math.floor(hm % 100 / 5) * 5);
+    }
+    i++;
+  }
+  return p.length > 4 ? { dia: String(dia), p } : null;
 }
 
 /**
