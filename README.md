@@ -9,7 +9,7 @@ com JavaScript puro e HTML renderizado no servidor, sem framework e sem bundler
 
 - Produção: <https://fotos.lucafchala.com> e o álbum da Turma 2026 em
   <https://entrenos2026.com> (lançado).
-- Versão atual: **6.36.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
+- Versão atual: **6.37.x** — o que mudou está no [CHANGELOG](./CHANGELOG.md).
   O número só sobe quando quem usa nota a mudança; a regra está no comentário
   de `VERSAO`, em `src/config.js`.
 - Referência completa: [docs/REFERENCIA.md](./docs/REFERENCIA.md).
@@ -455,7 +455,7 @@ npm run build:min
 | [docs/VERIFICACAO.md](./docs/VERIFICACAO.md) | Dirigir o site de verdade num navegador. |
 | [docs/ENSAIO-DE-CARGA.md](./docs/ENSAIO-DE-CARGA.md) | Medir o pico contra a prévia antes de um lançamento. |
 | [docs/CODEQL.md](./docs/CODEQL.md) | Ler um alerta do CodeQL que o PR não mostra. |
-| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.36. |
+| [CHANGELOG.md](./CHANGELOG.md) | O que mudou em cada versão, da 2.0.0 à 6.37. |
 | [TODO.md](./TODO.md) | Ideias e o que foi decidido não fazer. Tarefas ficam nas Issues. |
 | [SECURITY.md](./SECURITY.md) | Modelo de ameaça, escopo e como reportar uma vulnerabilidade. |
 | [docs/legal/](./docs/legal/) | Conformidade LGPD: ROPA, RIPD, LIA, retenção, transferência, direitos, incidentes e acessibilidade. |
