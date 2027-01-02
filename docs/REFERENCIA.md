@@ -1980,6 +1980,16 @@ Sem a chave, a página mostra esse passo a passo, e nada mais muda.
   está em foco, e Esc, o ✕ ou o voltar largam. "Favoritar" e "Baixar" valem para
   todas; mudar o filtro larga as que saíram da tela. Não é uma segunda marca:
   some quando o download começa.
+- **Tamanho das fotos** (6.37.0, `src/navegador/grade.js`): dois dedos mudam a
+  altura das linhas entre quatro tamanhos no celular (uma foto deitada por linha,
+  duas, três ou cinco) e três no computador, onde vale a pinça do trackpad, Ctrl e a
+  roda, ou o botão. A foto sob os dedos fica parada, e as outras andam do lugar
+  antigo ao novo. Abre sempre no maior; a escolha vale para as outras páginas da
+  mesma aba (`sessionStorage`).
+- **Barra da hora** (6.37.0, `src/navegador/barra.js`): em galeria com mais de seis
+  telas, uma alça na lateral aparece ao rolar. Arrastar percorre o evento inteiro com a
+  hora das fotos de cada ponto, que vai na página como um ponto a cada cinco minutos
+  (`horasDaGaleria`, uns 2 KB). Fotos sem a hora no arquivo: sem barra.
 - **A tela avisa:** filtros que não se cruzam mostram "Nenhuma foto com estes
   filtros" e "Limpar filtros"; um `?foto=` de foto que saiu mostra um aviso; no
   celular, o corte do link em 300 favoritas também é avisado.

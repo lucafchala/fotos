@@ -90,7 +90,18 @@ function cria(G) {
   };
   for (const t of ['touchend', 'touchcancel']) main.addEventListener(t, /** @type {any} */ (solta), { passive: true });
 
-  // ---- O trackpad (o navegador manda a pinça como roda com Ctrl) ----
+  // ---- O Safari: no Mac, a pinça do trackpad vem só assim; no iPhone, os dedos já cuidam ----
+  let escala = 1;
+  main.addEventListener('gesturestart', e => { e.preventDefault(); escala = 1; });
+  main.addEventListener('gesturechange', ev => {
+    const e = /** @type {any} */ (ev);
+    e.preventDefault();
+    if (pinca || G.ocupada()) return;
+    const s = e.scale / escala, sentido = s < JUNTA ? 1 : s > ABRE ? -1 : 0;
+    if (sentido && troca(G.nivel() + sentido, e.clientX, e.clientY)) escala = e.scale;
+  });
+
+  // ---- O trackpad nos outros (o navegador manda a pinça como roda com Ctrl) ----
   let soma = 0, ultima = 0;
   main.addEventListener('wheel', e => {
     if (!e.ctrlKey || G.ocupada()) return;

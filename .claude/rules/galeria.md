@@ -5,7 +5,7 @@ paths:
   - "src/{drive,snapshot,sumiram,rele-albuns,nomes,data-download,sem-posicao,r2-limite,video-leve,previa-borrada,borrao}.js"
   - "src/{foto-rota,foto-copias,rota-foto,rota-galeria}.js"
   - "vendor/**"
-  - "src/navegador/{zip,visor,subida,selecao,previa}.js"
+  - "src/navegador/{zip,visor,subida,selecao,previa,grade,barra}.js"
   - "src/{mosaico,mosaico-regras,rota-mosaico}.js"
   - "src/navegador/mosaico/**"
   - "src/ui/mosaico.js"
@@ -45,6 +45,7 @@ paths:
 - O voltar fecha a foto, não a galeria: abrir o visor empilha uma entrada no histórico. O endereço muda quando a foto assenta (`acertaEndereco`); o Safari lança erro a partir de 100 trocas em 10 s.
 - **Fora da galeria** (página de projeto, "Minhas fotos", busca nas fotos) a foto em tela cheia é `src/navegador/visor.js`: o mesmo PhotoSwipe, buscado no toque. A página entrega a lista (`url(w)`, a miniatura) e acompanha por `aoTrocar`.
 - **Escolher várias** (`src/navegador/selecao.js`, buscado com a página parada): conta a ordem da grade e guarda as fotos, não os elementos, porque a grade tira da página o que ficou longe (foi o que impediu a Viselect). É passageira e termina quando o download começa; a marca que fica é o coração.
+- **Tamanho das fotos e barra da hora** (`src/navegador/{grade,barra}.js`): mudar o tamanho é diagramar tudo de novo, então quem guarda posição de foto na tela não pode contar com ela depois. A foto sob os dedos é a âncora. A hora vem da página (`horasDaGaleria`), por posição na galeria inteira, e não na lista filtrada.
 - **Mosaico da turma** (`src/mosaico.js`, `src/navegador/mosaico/`): quem monta é o navegador do dono; o Worker guarda o pacote no R2 e serve pedaços dele. Grade, recorte e níveis, que os dois lados precisam dizer igual, moram em `mosaico-regras.js`. Caminho novo que leia o mosaico passa por `foraDoAr()`, senão a foto oculta volta por ali. Mudou o formato do pacote, os já publicados têm de continuar abrindo.
 - O zoom só ganha resolução porque o `srcset` vai até o original: o PhotoSwipe guarda o maior `sizes` já usado.
 - `medeTopo()` mede o que fica preso no alto (`--topo`, `--recua`). Não use `content-visibility` nas seções: o navegador supõe a altura, e tocar num chip para longe do título.

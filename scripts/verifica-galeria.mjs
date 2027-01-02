@@ -3255,6 +3255,10 @@ await cenario('Tamanho das fotos no computador', async () => {
   await page.keyboard.up('Control');
   const volta = await grade(page, 640);
   registra(menor.porLinha > antes.porLinha && volta.porLinha === antes.porLinha && Math.abs(menor.foto - antes.foto) <= 6, 'Tamanho (computador): Ctrl e a roda mudam o tamanho, sem perder o lugar', { antes, menor, volta });
+  // O Safari do Mac manda a pinça do trackpad em eventos próprios, com a escala.
+  await page.evaluate(() => { const m = /** @type {HTMLElement} */ (document.getElementById('g-main')), manda = (/** @type {string} */ t, scale = 1) => m.dispatchEvent(Object.assign(new Event(t, { bubbles: true, cancelable: true }), { scale, clientX: 640, clientY: 430 })); manda('gesturestart'); manda('gesturechange', 0.9); manda('gesturechange', 0.7); });
+  await espera(page, 400);
+  registra((await grade(page, 640)).porLinha === menor.porLinha, 'Tamanho (computador): a pinça do trackpad no Safari também', await grade(page, 640));
   registra(estado.erros.length === 0 && estado.csp.length === 0, 'Tamanho (computador): sem erro de JS nem CSP', [...estado.erros, ...estado.csp]);
   await ctx.close();
 });
@@ -3281,6 +3285,9 @@ await cenario('A barra da hora', async () => {
   await espera(page, 200);
   registra((await barra()).rolagem > fim.rolagem + 500, `${nome}: pelo teclado também`, await barra());
   await verificaAxe(page, registra, 'Galeria com a barra da hora');
+  for (let i = 0; i < 3; i++) await d.pinca(110, 430, 90, 60);
+  await d.desliza([195, 600], [195, 400]);
+  registra(await page.locator('.g-hora').isHidden(), `${nome}: com a galeria curta (cinco por linha), ela não aparece`, await grade(page));
   registra(estado.erros.length === 0 && estado.csp.length === 0, `${nome}: sem erro de JS nem CSP`, [...estado.erros, ...estado.csp]);
   await ctx.close();
   const curta = await abre({ viewport: { width: 390, height: 844 }, toque: true });

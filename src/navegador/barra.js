@@ -9,6 +9,7 @@
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const CSS = `
 .g-hora{position:fixed;z-index:35;right:0;top:0;width:52px;height:56px;padding:0;border:0;background:none;touch-action:none;cursor:grab;opacity:0;pointer-events:none;transition:opacity .25s;-webkit-tap-highlight-color:transparent}
+.g-hora[hidden]{display:none}
 .g-hora.on,.g-hora.puxa,.g-hora:focus-visible{opacity:1;pointer-events:auto}
 .g-hora i{position:absolute;right:0;top:5px;width:34px;height:46px;border-radius:23px 0 0 23px;background:var(--accent);box-shadow:0 2px 12px rgba(0,0,0,.35);transition:width .16s cubic-bezier(.23,1,.32,1)}
 .g-hora i::before,.g-hora i::after{content:"";position:absolute;left:13px;width:9px;height:9px;border:solid var(--accent-text);border-width:2px 0 0 2px}
@@ -50,11 +51,12 @@ function cria(G) {
   const dia = (/** @type {number} */ m) => (variosDias ? SEMANA[new Date(d0 + m * 60000).getUTCDay()] + ' ' : '');
   const hora = (/** @type {number} */ m) => `${dia(m)}${doisDigitos(Math.floor(m / 60) % 24)}:${doisDigitos(m % 60)}`;
 
-  /** O trecho da página que a barra percorre, e o trilho dela na tela. */
-  const mede = () => { const r = G.main.getBoundingClientRect(), y0 = r.top + scrollY - G.topo(), y1 = r.bottom + scrollY - innerHeight; return { y0, vao: Math.max(1, y1 - y0), a: Math.max(70, G.topo() + 12), b: innerHeight - 76 }; };
+  /** O trecho da página que a barra percorre, e o trilho dela na tela (acima do botão de voltar ao topo). */
+  const mede = () => { const r = G.main.getBoundingClientRect(), y0 = r.top + scrollY - G.topo(), y1 = r.bottom + scrollY - innerHeight; return { y0, vao: Math.max(1, y1 - y0), a: Math.max(70, G.topo() + 12), b: innerHeight - 140 }; };
   let some = 0, puxando = false, pega = 0;
   const longa = () => G.main.offsetHeight > innerHeight * 6;
   function poe() {
+    alca.hidden = !longa();
     const m = mede(), f = Math.min(1, Math.max(0, (scrollY - m.y0) / m.vao));
     alca.style.transform = `translateY(${m.a + (m.b - m.a) * f}px)`;
     const v = G.vistas(), t = v.length ? hora(minutos(v[Math.round(f * (v.length - 1))].i)) : '';
@@ -67,8 +69,8 @@ function cria(G) {
     if (marcado) return;
     marcado = requestAnimationFrame(() => {
       marcado = 0;
-      if (G.ocupada() || !longa()) { alca.classList.remove('on'); return; }
       poe();
+      if (G.ocupada() || alca.hidden) { alca.classList.remove('on'); return; }
       if (scrollY > mede().y0) alca.classList.add('on');
       clearTimeout(some);
       if (!puxando) some = window.setTimeout(() => alca.classList.remove('on'), 1600);
@@ -106,6 +108,7 @@ function cria(G) {
     const m = mede(), f = Math.min(1, Math.max(0, (e.clientY - pega - m.a) / (m.b - m.a)));
     scrollTo({ top: m.y0 + m.vao * f, behavior: 'instant' });
   });
+  poe();
   const solta = () => { if (!puxando) return; puxando = false; alca.classList.remove('puxa'); horas.classList.remove('on'); some = window.setTimeout(() => alca.classList.remove('on'), 1600); };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) alca.addEventListener(t, solta);
   alca.addEventListener('keydown', e => {

@@ -8,11 +8,13 @@ Quando o número sobe, e em que nível, está no comentário de `VERSAO`
 (`src/config.js`). `tests/versao.test.js` reprova se `package.json`, `VERSAO` e a
 primeira seção daqui divergirem, ou se o README ficar para trás.
 
-## [6.37.0] — ainda não publicada
+## [6.37.0] — 02/01/2027
 
 - **Retrospectiva: o álbum conta a história da turma, e a de cada pessoa.** São histórias em tela cheia, como as do Spotify e do Google Fotos, com música e as fotos trocando na batida. A da turma abre pelo círculo ao lado do título do álbum. A de cada um sai da busca pelo rosto: em quantas fotos a pessoa aparece, onde tudo começou, o evento em que mais apareceu. Não gostou de uma foto? "Trocar fotos" põe outra do mesmo evento. No fim ela vira vídeo ou imagem para os stories. Tudo é feito no próprio aparelho: nada é enviado.
 - **Vídeo das favoritas.** Com quatro fotos marcadas com o coração, o filtro *Favoritas* oferece "Fazer um vídeo": vertical, com música, pronto para postar. Vale em todas as galerias.
 - **Mosaico da turma.** A foto da turma feita com as fotos do álbum: de longe é ela; com zoom, são milhares de fotos, e um toque diz de que evento é cada uma. "Me achar" leva às fotos em que a pessoa aparece. O dono monta pelo painel, em poucos minutos, vê como fica antes de publicar, e pode baixar em tamanho de pôster. Enquanto não publicar, nada aparece.
+- **Mais fotos na tela, com dois dedos.** No celular, a galeria mostrava uma foto por linha. Junte dois dedos na grade e aparecem duas, três ou cinco, como no Google Fotos; abra os dedos e elas crescem de novo, sem sair do lugar. No computador, a pinça do trackpad ou o botão *Tamanho*.
+- **Barra da hora.** Num evento longo, ao rolar aparece uma alça na lateral. Arraste e vá direto à hora que quiser.
 - **Escolher várias fotos de uma vez.** Na galeria, segure uma foto e arraste até a última, como no Google Fotos; no computador, arraste com o mouse. Um toque põe ou tira outra, e a barra de baixo baixa ou favorita todas.
 - **As cores da foto enquanto ela carrega.** No lugar do quadrado cinza, a galeria mostra um borrão da própria foto até ela chegar.
 - **Apresentação.** O botão ▶ passa as fotos do evento sozinhas, em tela cheia, com a tela acordada.
