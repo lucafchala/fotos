@@ -152,7 +152,9 @@ const SO_PREPARO = 'fotos.lucafchala.com';
  * é recusado e leva o preparo junto.
  *
  * Link com "?" fica fora: cada foto da grade é um `?foto=…` que abre o visor, e
- * até a 6.37.1 todo toque numa foto baixava a galeria inteira de novo.
+ * até a 6.37.1 todo toque numa foto baixava a galeria inteira de novo. E o
+ * suporte também: a verificação anti-robô dele começa ao carregar, e não é para
+ * começar escondida.
  *
  * Só em página cujo link leva direto ao destino. Na do projeto, "Ver as fotos"
  * abre antes a janela de aceite, e a galeria seria preparada sem ele.
@@ -162,7 +164,7 @@ const SO_PREPARO = 'fotos.lucafchala.com';
  */
 export function regrasDeBuscaHTML(nonce, host = SO_PREPARO) {
   if (!nonce) return '';
-  const where = { and: [{ href_matches: '/*' }, ...['/api/*', '/dashboard*', '*/baixar/*', '/f/*', '/sair', '/*\\?(.+)'].map(f => ({ not: { href_matches: f } }))] };
+  const where = { and: [{ href_matches: '/*' }, ...['/api/*', '/dashboard*', '/suporte', '*/baixar/*', '/f/*', '/sair', '/*\\?(.+)'].map(f => ({ not: { href_matches: f } }))] };
   const regras = host === SO_PREPARO ? { prerender: [{ where, eagerness: 'conservative' }] } : { prefetch: [{ where, eagerness: 'moderate' }] };
   return `<script type="speculationrules" nonce="${escape(nonce)}">${JSON.stringify(regras)}</script>`;
 }

@@ -336,7 +336,7 @@ describe('galeria: prioridade e tamanho das capas', () => {
     expect(album.prefetch[0].eagerness).toBe('moderate');
     // O "?": cada foto da grade é um link `?foto=…` que abre o visor, e baixava a galeria de novo.
     for (const r of [album.prefetch[0], fotos.prerender[0]]) {
-      expect(r.where.and.filter(c => c.not).map(c => c.not.href_matches)).toEqual(['/api/*', '/dashboard*', '*/baixar/*', '/f/*', '/sair', '/*\\?(.+)']);
+      expect(r.where.and.filter(c => c.not).map(c => c.not.href_matches)).toEqual(['/api/*', '/dashboard*', '/suporte', '*/baixar/*', '/f/*', '/sair', '/*\\?(.+)']);
     }
     // Na página do projeto, "Ver as fotos" abre antes a janela de aceite: nada é preparado sem ele.
     expect(eventHTML(evento(0), '2026', null, 'NONCE', 'dn', 'ft')).not.toContain('speculationrules');
