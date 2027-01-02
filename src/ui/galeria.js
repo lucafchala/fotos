@@ -862,7 +862,7 @@ export function galeriaHTML({ event, listagem, erro, nonce, previas = {}, dono =
       @starting-style{ .g-folha-c{transform:none} }
     }
   </style>
-  ${navegacaoFluidaHTML(nonce)}
+  ${navegacaoFluidaHTML(nonce, host)}
   ${destaque ? `<style nonce="${nonce}">${DESTAQUE_CSS}</style>` : ''}
 </head>
 <body>

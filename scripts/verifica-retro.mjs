@@ -1,7 +1,7 @@
 // A retrospectiva no navegador de verdade (src/ui/retro.js e src/navegador/retro/), com o Worker
 // real: o anel na abertura do álbum, a história da turma, a da pessoa (com o resultado da busca
 // pelo rosto já guardado no aparelho), a das favoritas, a música e o vídeo, que tem de sair
-// tocável.
+// tocável. E, no mesmo álbum, a página seguinte que o navegador busca antes do clique.
 /* global document, window, navigator, performance, sessionStorage, createImageBitmap, VideoEncoder, AudioEncoder, AudioContext, AudioBufferSourceNode, btoa */
 import { sobeWorker } from './worker-local.mjs';
 import { abreNavegador, roteiro } from './roteiro.mjs';
@@ -268,6 +268,33 @@ await cenario('Sem rede no toque, e menos movimento', async () => {
   await page.locator('#al-retro').tap();
   const v = await ate(page, x => x.aberta && x.partes[0] > 0.05);
   registra(v.aberta && await cores(page) > 4, 'o toque seguinte abre, também com "reduzir movimento"', v);
+  await ctx.close();
+});
+
+await cenario('A página seguinte chega antes do clique, e a visita conta', async () => {
+  const { ctx, page } = await abre({ viewport: { width: 1280, height: 800 } }, `/${slugDe(0)}`);
+  /** @type {string[]} */
+  const avisos = [];
+  page.on('response', r => { if (r.url().endsWith('?abriu')) avisos.push(`${new URL(r.url()).pathname} ${r.status()}`); });
+  const fotos = page.locator('a[href^="?foto="]');
+  await fotos.nth(1).waitFor();
+  w.antemao.length = 0;
+  for (const i of [0, 1, 2]) { await fotos.nth(i).hover(); await page.waitForTimeout(350); }
+  await fotos.nth(1).click();
+  await page.locator('.pswp--open').waitFor();
+  registra(w.antemao.length === 0, 'mexer nas fotos e abrir uma não baixa a galeria de novo', w.antemao);
+  await page.keyboard.press('Escape');
+  await page.locator('.pswp--open').waitFor({ state: 'detached' });
+  const proximo = page.locator('a.g-ev-seta[rel="next"]'), destino = String(await proximo.getAttribute('href'));
+  await proximo.hover();
+  await page.waitForTimeout(600);
+  const antes = [...w.antemao];
+  await proximo.click();
+  await page.waitForURL(`**${destino}`);
+  await page.waitForTimeout(600);
+  const entrega = await page.evaluate(() => /** @type {any} */ (performance.getEntriesByType('navigation')[0]).deliveryType);
+  registra(antes.length === 1 && antes[0] === `${destino} prefetch` && entrega === 'navigational-prefetch', 'o evento seguinte já chegou quando a pessoa clica', { antes, entrega });
+  registra(avisos.length === 1 && avisos[0] === `${destino} 204` && (await ctx.cookies()).some(c => c.name === `gv_album_${destino.split('/').pop()}`), 'e a abertura dele conta, uma vez', avisos);
   await ctx.close();
 });
 

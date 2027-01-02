@@ -81,9 +81,6 @@ fazer, com o motivo. Entrada que deixou de valer se apaga.
   > conformidade (DPA para o art. 33, II), não de armazenamento.
 - **Avaliações por estrelas** — foi implementado e removido a pedido do dono.
   Não reintroduzir sem necessidade nova.
-- **QR Code com biblioteca de terceiro** — removido junto com a lib quebrada
-  (e a entrada de CSP do jsDelivr). O QR voltou sem dependência, gerado pelo
-  próprio site (`src/qr.js`, no menu ⋯ do projeto no painel).
 - **Contagem de fotos** (manual + auto-contagem opcional via Google Drive API)
   — implementada e removida por completo a pedido: as fotos já vêm numeradas, o
   dado era redundante. Não reintroduzir sem necessidade nova.

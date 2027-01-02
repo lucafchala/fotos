@@ -693,12 +693,12 @@ describe('contagem de visita da página de projeto', () => {
     date: '2026-01-15', category: 'Casamento',
   };
 
-  async function pede(headers = {}) {
-    const env = withDurableObjects({ FOTOS: fakeKV() });
-    await saveEvents(env, [structuredClone(EVENTO)]);
+  async function pede(headers = {}, busca = '', antes = null) {
+    const env = antes || withDurableObjects({ FOTOS: fakeKV() });
+    if (!antes) await saveEvents(env, [structuredClone(EVENTO)]);
     const ctx = fakeCtx();
     const res = await worker.fetch(
-      new Request('https://fotos.lucafchala.com/casamento-ana', { headers }),
+      new Request('https://fotos.lucafchala.com/casamento-ana' + busca, { headers }),
       env,
       ctx,
     );
@@ -726,6 +726,27 @@ describe('contagem de visita da página de projeto', () => {
     // deixaria passar, e a forma composta é a que o browser realmente envia.
     const { env } = await pede({ 'Sec-Purpose': 'prefetch;prerender' });
     expect(await readCounter(env, 'views:casamento-ana')).toBe(0);
+  });
+
+  // O clique usa a página que já chegou e não faz outro pedido: sem o aviso, a visita sumia.
+  it('a página buscada antes do clique avisa quando abre, e a visita conta aí, uma vez', async () => {
+    const { res, env } = await pede({ 'Sec-Purpose': 'prefetch' });
+    const html = await res.text(), nonce = /nonce-([^']+)'/.exec(res.headers.get('Content-Security-Policy'))[1];
+    expect(html).toMatch(new RegExp(`<script nonce="${nonce.replace(/[+/=]/g, '\\$&')}">[^<]*\\?abriu[^<]*</script></body>`));
+    const { res: aviso } = await pede({}, '?abriu', env);
+    expect(aviso.status).toBe(204);
+    const cookie = aviso.headers.get('Set-Cookie') || '';
+    expect(cookie).toContain('fv_casamento-ana=1');
+    expect(await readCounter(env, 'views:casamento-ana')).toBe(1);
+    await pede({ Cookie: 'fv_casamento-ana=1' }, '?abriu', env);
+    await pede({ 'User-Agent': 'Googlebot/2.1' }, '?abriu', env);
+    expect(await readCounter(env, 'views:casamento-ana')).toBe(1);
+  });
+
+  it('sem nada a contar, a página não leva o aviso', async () => {
+    for (const headers of [{}, { 'Sec-Purpose': 'prefetch', Cookie: 'fv_casamento-ana=1' }, { 'Sec-Purpose': 'prefetch', 'User-Agent': 'Googlebot/2.1' }]) {
+      expect(await (await pede(headers)).res.text()).not.toContain('?abriu');
+    }
   });
 });
 

@@ -32,7 +32,7 @@ import { privacyHTML } from '../src/ui/privacy.js';
 import { termsHTML } from '../src/ui/terms.js';
 import { perfBootScript } from '../src/perf-pagina.js';
 import { degradedHealth, resetDegraded } from '../src/degradacao.js';
-import { fontPreloadHTML, fontFaceCSS } from '../src/html.js';
+import { fontPreloadHTML, fontFaceCSS, navegacaoFluidaHTML } from '../src/html.js';
 import { TURNSTILE_SITE_KEY } from '../src/config.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
@@ -318,19 +318,28 @@ describe('galeria: prioridade e tamanho das capas', () => {
     expect(ns[2]).toContain('.thumb.loading img{opacity:1}');
   });
 
-  it('o prefetch é prefetch, com nonce, e não alcança o painel', () => {
-    // `prerender` executaria o JS da página — beacon de performance e o da
-    // Cloudflare disparariam por uma visita que talvez não aconteça.
-    const html = galeria(evento(0));
-    const bloco = varreBlocos(html, 'script').find(m => m[1].toLowerCase().includes('type="speculationrules"'));
-    expect(bloco, 'bloco de speculation rules ausente').toBeDefined();
-    expect(bloco[0]).toContain('nonce="NONCE"');
-    const regras = JSON.parse(bloco[2]);
-    expect(regras.prerender).toBeUndefined();
-    expect(regras.prefetch[0].eagerness).toBe('moderate');
-    const nots = regras.prefetch[0].where.and.filter(c => c.not).map(c => c.not.href_matches);
-    expect(nots).toContain('/dashboard*');
-    expect(nots).toContain('/api/*');
+  it('a página seguinte chega antes do clique, com nonce, e nunca o painel, a API ou um download', () => {
+    const regrasDe = html => {
+      const bloco = varreBlocos(html, 'script').find(m => m[1].toLowerCase().includes('type="speculationrules"'));
+      expect(bloco, 'bloco de speculation rules ausente').toBeDefined();
+      expect(bloco[0]).toContain('nonce="NONCE"');
+      return JSON.parse(bloco[2]);
+    };
+    // No fotos a Cloudflare recusa o "prefetch" (#483), e com ele na página o preparo cai junto. O
+    // preparo abre a página escondida: só no toque, quando a pessoa já está abrindo.
+    const fotos = regrasDe(galeria(evento(0)));
+    expect(fotos.prefetch).toBeUndefined();
+    expect(fotos.prerender[0].eagerness).toBe('conservative');
+    // No álbum o "prefetch" funciona, e só baixa o HTML.
+    const album = regrasDe(navegacaoFluidaHTML('NONCE', 'entrenos2026.com'));
+    expect(album.prerender).toBeUndefined();
+    expect(album.prefetch[0].eagerness).toBe('moderate');
+    // O "?": cada foto da grade é um link `?foto=…` que abre o visor, e baixava a galeria de novo.
+    for (const r of [album.prefetch[0], fotos.prerender[0]]) {
+      expect(r.where.and.filter(c => c.not).map(c => c.not.href_matches)).toEqual(['/api/*', '/dashboard*', '*/baixar/*', '/f/*', '/sair', '/*\\?(.+)']);
+    }
+    // Na página do projeto, "Ver as fotos" abre antes a janela de aceite: nada é preparado sem ele.
+    expect(eventHTML(evento(0), '2026', null, 'NONCE', 'dn', 'ft')).not.toContain('speculationrules');
   });
 });
 

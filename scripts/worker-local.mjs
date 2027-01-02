@@ -36,6 +36,7 @@ export const SENHA_DE_TESTE = 'Senha-De-Teste-2026!';
  *   escritas: string[],
  *   apagadas: string[],
  *   emails: { para: unknown, assunto: unknown }[],
+ *   antemao: string[],
  *   fecha: () => Promise<void>,
  * }} WorkerLocal
  */
@@ -146,7 +147,10 @@ export async function sobeWorker(o = {}) {
   const pendentes = [];
   /** @type {string} */
   let base = '';
+  /** O que o navegador pediu antes do clique (Sec-Purpose): endereço e tipo. @type {string[]} */
+  const antemao = [];
   const servidor = http.createServer(async (req, res) => {
+    if (req.headers['sec-purpose']) antemao.push(`${req.url} ${req.headers['sec-purpose']}`);
     try {
       /** @type {Buffer[]} */
       const pedacos = [];
@@ -191,6 +195,7 @@ export async function sobeWorker(o = {}) {
     escritas,
     emails,
     apagadas,
+    antemao,
     async fecha() {
       await Promise.all(pendentes);
       await new Promise(ok => servidor.close(() => ok(undefined)));

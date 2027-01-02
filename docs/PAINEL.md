@@ -964,8 +964,9 @@ De cima para baixo, na ordem em que se lê:
    dia (`abriram_galeria`, `baixadas_redes`, `baixadas_max`) seguem a mesma
    contagem (v3.0).
    A nota lembra: conta **visitante único por hora, não recarregamento** (cookie
-   `fv_<slug>` de 1 h; HEAD e prefetch também não contam) — recarregar para
-   testar não mexe no número, de propósito.
+   `fv_<slug>` de 1 h; HEAD também não conta) — recarregar para testar não mexe
+   no número, de propósito. A página que o navegador busca antes do clique conta
+   quando abre (`src/busca-antecipada.js`).
 
 **Aba "Galeria" (v3.1).** Acima de tudo isto há duas abas (`role="tablist"`,
 `#metrics-abas`): **Geral** (o que está descrito acima) e **Galeria**. Setas

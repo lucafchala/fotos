@@ -1566,7 +1566,7 @@ Todos enviam via `POST https://api.resend.com/emails` com `Authorization: Bearer
 
 Dois contadores por evento, num **Durable Object** (`Counter`, `src/counters.js`) — não no KV:
 
-- `views:<slug>`: incrementado em cada `GET /<slug>` via `ctx.waitUntil`. HEAD, prefetch do navegador (`Sec-Purpose: prefetch`) e quem já tem o cookie `fv_<slug>` da última hora não contam.
+- `views:<slug>`: incrementado em cada `GET /<slug>` via `ctx.waitUntil`. HEAD e quem já tem o cookie `fv_<slug>` da última hora não contam. A página que o navegador busca antes do clique (`Sec-Purpose`) conta quando abre: ela mesma pede `?abriu`, que responde 204 com o cookie (`src/busca-antecipada.js`). Na galeria é igual.
 - `drive_clicks:<slug>`: incrementado em `POST /api/track-drive`, chamado pelo botão "Ir para o Drive". Rate-limit: balde por IP, 1000 de rajada e 200/h (um evento inteiro no mesmo Wi-Fi cabe na rajada).
 
 Desde a v2.0 há um terceiro: `gate:<modo>` — quantos acessos ao Drive o portão liberou por **modo de verificação** (`turnstile`, `email`, `noscript`; só o número, sem projeto nem IP).

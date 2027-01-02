@@ -85,7 +85,7 @@ export function mosaicoHTML({ event, mosaico: m, base, dono, rosto, nonce, orige
   <title>Mosaico da turma · ${escape(album)}</title>
   ${m ? socialMetaHTML({ title: `Mosaico da turma · ${album}`, description: frase, url: `${origem}${aqui}`, image: `${origem}${aqui}/${m.v}/cartao`, imageAlt: 'A foto da turma, feita com as fotos do álbum', imageWidth: 1200, imageHeight: 630, ...(marca ? { siteName: marca.siteName } : {}) }) : ''}
   <style>${marca ? fontFaceAlbumCSS() : fontFaceCSS()}${CSS}</style>
-  ${navegacaoFluidaHTML(nonce)}
+  ${navegacaoFluidaHTML(nonce, new URL(origem).hostname)}
 </head>
 <body${m ? ' class="ms-vendo"' : ''}>
   ${m ? `<div id="ms-pagina">

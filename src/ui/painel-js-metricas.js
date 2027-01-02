@@ -194,6 +194,9 @@ export const METRICAS_JS = `
     // voltava lá). Os dias antigos não têm como ser corrigidos: o painel avisa.
     const GALERIA_CONTAGEM_CERTA = '2026-12-14';
     const NOTA_GALERIA_INFLADA = 'Até 13/12/2026, “Abriram a galeria” contava também o indexador da busca pelo rosto e cada página aberta no entrenos2026.com: esses dias estão inflados (no Entre Nós, perto de 10 mil por dia a mais). Do dia 14 em diante, a contagem é uma por navegador por hora.';
+    // E a de cada capítulo, até a 6.37.2: a página que o Chrome buscava antes do clique não contava.
+    const CAPITULO_CONTAGEM_CERTA = '2027-01-03';
+    const NOTA_CAPITULO_FALTA = 'Até 02/01/2027, quem passava de um capítulo para outro pelo Chrome quase não entrava na conta: esses dias estão abaixo do real.';
     function renderGraficoAcessos() {
       const box = document.getElementById('grafico-acessos');
       if (!box) return;
@@ -573,7 +576,8 @@ export const METRICAS_JS = `
           dc.textContent = 'Nenhum capítulo foi aberto no período.';
           lista.innerHTML = '';
         } else {
-          dc.textContent = 'Aberturas de cada capítulo nos últimos ' + metricsPeriodo + ' dias' + (g.temAnterior ? ', com a variação sobre o período anterior' : '') + '.';
+          dc.textContent = 'Aberturas de cada capítulo nos últimos ' + metricsPeriodo + ' dias' + (g.temAnterior ? ', com a variação sobre o período anterior' : '') + '.'
+            + (g.dias[0] < CAPITULO_CONTAGEM_CERTA ? ' ' + NOTA_CAPITULO_FALTA : '');
           const max = Math.max(1, g.capitulos[0].total);
           lista.innerHTML = g.capitulos.map(function (c) {
             const v = g.temAnterior ? variacao(c.total, c.ant) : null;

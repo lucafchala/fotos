@@ -115,7 +115,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
   if (String(event.galeriaAbertura || '').trim()) {
     return albumHTML({
       event, titulo, caps: visiveis, resumo, ocultasSet, restrito, indexavel, origem: origemDoAlbum(slug),
-      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base, { cartao: true, folha: true, mosaico: !!mosaicoDoProjeto(event) }) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, assina, envioSite, acessoComo, fechados, contas,
+      base, barraDono, avisoTrunc, botaoRosto: comRosto, rostoDialog: comRosto ? rostoHTML(base, { cartao: true, folha: true, mosaico: !!mosaicoDoProjeto(event) }) : '', buscaFotos: comBusca ? buscaHTML() : '', scripts, nonce, host, assina, envioSite, acessoComo, fechados, contas,
     });
   }
 
@@ -179,7 +179,7 @@ export function galeriaIndiceHTML({ event, caps, resumo, ocultas, dono, indexave
     ${comBusca ? BUSCA_CSS : ''}
     ${HONEYPOT_CSS}
   </style>
-  ${navegacaoFluidaHTML(nonce)}
+  ${navegacaoFluidaHTML(nonce, host)}
 </head>
 <body>
   ${barraDono}
